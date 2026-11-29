@@ -30,7 +30,18 @@
   `text dump` -> `nieuporządkowany tekst`; `human-gated` -> `dopiero po Twoim
   zatwierdzeniu`; `reasons over data` -> `analizuje Twoje dane`.
 
-## 4. Terminology
+## 4. Address, Numbers, Dates and Punctuation
+
+- Prefer the impersonal or gender-neutral construction (or the register the
+  repository defines locally); when direct address is required, use it
+  consistently and inflect names and terms naturally.
+- Use a space for thousands and a comma as the decimal separator: `1 000`,
+  `1,5`, `10,5 %`.
+- Write dates as `25 listopada 2026` and times as `10:30`.
+- Use Polish sentence case and punctuation, including the correct quotation
+  marks and dashes; do not copy English title case or dash-heavy phrasing.
+
+## 5. Terminology
 - Retain established technical terms where natural: `self-hosted`, `local-first`,
   `browser`, `desktop`, `web app`, `OCR`, `embeddings`, `API`, `Docker`,
   `markdown`, `streaming`, `hotkey`, `keyring`.
