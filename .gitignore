@@ -134,3 +134,5 @@ secrets.json
 
 # keep the value-free template
 !.env.example
+
+.translations-state/

@@ -1,23 +1,29 @@
-# German Localization Instructions
+# German Localization Instructions (delta)
 
-## 1. Native Flow and Meaning
-- Write natural, idiomatic German as an articulate native speaker would. Convey
-  the full meaning and intent, but never translate word-for-word or mechanically
-  reproduce English syntax.
-- Freely reorder clauses, split overly long sentences, and prefer direct verbs
-  over noun-heavy or passive constructions. The result must read as originally
-  written in German, not translated copy.
-- Keep UI labels, buttons, and badges short and clear. Marketing and feature
-  copy should be confident, modern, and concrete without exaggerated claims.
+The family doctrine covers native flow, meaning, placeholders and the output
+contract. This file adds the German-specific rules.
 
-## 2. Register and Grammar
+## 1. Register and grammar
+
 - Use one form of address (`du` or `Sie`) consistently. The repository's
   `instructions/de.local.md` determines which form applies.
 - Follow standard German capitalization for nouns, correct compound-word
   spelling, and natural German punctuation. Do not mechanically retain English
   em-dash-heavy sentence structure where a full stop or colon reads better.
+- Prefer direct verbs to noun-heavy or passive constructions; split long
+  sentences where German rhythm requires it.
+- Keep UI labels, buttons and badges short and clear; marketing copy stays
+  confident, modern and concrete without exaggerated claims.
 
-## 3. Avoid Literal Calques
+## 2. Numbers, dates, units
+
+- Use a comma as the decimal separator and a dot for thousands: `1.000`,
+  `1,5`, `10,5 %`.
+- Write dates as `25. November 2026` or `25.11.2026`; times as `10:30 Uhr`.
+- Keep versions, IDs, ports and code unchanged (`1.6.0`, `v2`, `8080`).
+
+## 3. Avoid literal calques
+
 - `under the hood` -> `Technische Grundlagen`, `Technik im Überblick`, or
   `So funktioniert es` (never `Unter der Haube`).
 - `on your machine / device` -> `auf Ihrem Rechner`, `auf Ihrem Computer`, or
@@ -41,6 +47,7 @@
   anhand Ihrer Daten` (never a literal translation of `reasoning over`).
 
 ## 4. Terminology
+
 - Keep established technical terms in English where that is natural in German:
   `Browser`, `Desktop`, `Open Source`, `Release`, `Live`, `Dashboard`,
   `Feedback`, `Login`, `Newsletter`, `OCR`, `Embeddings`, `Markdown`,

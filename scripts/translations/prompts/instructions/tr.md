@@ -33,7 +33,18 @@
   -> `yapılandırılmamış metin`; `human-gated` -> `yalnızca onayınızdan sonra`;
   `reasons over data` -> `verilerinizi analiz eder`.
 
-## 4. Terminology
+## 4. Address, Numbers, Dates and Punctuation
+
+- Use respectful but approachable second-person language consistently; do not
+  alternate formal and informal address, and avoid redundant pronouns where a
+  suffix already marks the person.
+- Use a dot for thousands and a comma as the decimal separator: `1.000`,
+  `1,5`, `10,5 %`.
+- Write dates as `25 Kasım 2026` and times as `10:30`.
+- Use Turkish sentence case and punctuation, including the apostrophe for
+  proper names and abbreviations; do not copy English title case.
+
+## 5. Terminology
 - Retain established technical terms where natural: `self-hosted`, `local-first`,
   `browser`, `desktop`, `web app`, `OCR`, `embeddings`, `API`, `Docker`,
   `markdown`, `streaming`, `hotkey`, `keyring`.

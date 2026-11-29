@@ -1,0 +1,28 @@
+name: i18n gate
+
+# Repo-local translation gate for product repos (plan 73, P2). Runs the repo's
+# own synced check_translations.py against its dictionaries: missing required
+# CLDR categories, extra keys, and an unreadable config all fail here.
+#
+# This is deliberately NOT the dev-side `i18n-drift.yml`: that one compares a
+# repo's copy with the dev canonical and needs the six sibling checkouts, so it
+# only makes sense on the developer machine / dev CI. A product repo checks its
+# own catalogue.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  i18n:
+    name: Translation gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the translation gate
+        run: python3 scripts/translations/check_translations.py
