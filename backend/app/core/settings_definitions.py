@@ -199,6 +199,7 @@ SETTINGS_REGISTRY: list[SettingDefinition] = [
             SettingEnumOption(value="es"),
             SettingEnumOption(value="de"),
             SettingEnumOption(value="fr"),
+            SettingEnumOption(value="zh-Hans"),
         ],
         order=10,
     ),

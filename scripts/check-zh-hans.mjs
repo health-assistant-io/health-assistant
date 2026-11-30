@@ -19,10 +19,13 @@
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const SOURCE = 'frontend/src/locales/en.json';
-const TARGET = 'frontend/src/locales/zh-Hans.json';
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..');
+const SOURCE = join(ROOT, 'frontend/src/locales/en.json');
+const TARGET = join(ROOT, 'frontend/src/locales/zh-Hans.json');
 
 // Unambiguous Traditional-only forms (standard Simplified uses a different
 // character). Curated, not exhaustive: the premium pass is the quality gate;
@@ -58,6 +61,8 @@ const UNTRANSLATED_OK = new Set([
   'CV Studio', 'SRS', 'LaTeX', 'Markdown',
   'KaTeX', 'PDF', 'EPUB', 'Study Assistant', 'YouTube', 'arXiv',
   'OpenAlex', 'Crossref', 'SSE',
+  'Health Assistant AI', 'YYYY-MM-DD (ISO)', 'MacBook Touch ID',
+  '123 Main St', '123 Main St, Athens, 10000, GR',
 ]);
 
 
@@ -90,7 +95,8 @@ function checkZhHans(sourcePath, targetPath) {
   const sourceByPath = new Map(sourceLeaves.map((leaf) => [leaf.path.join('.'), leaf.value]));
 
   if (!existsSync(targetPath)) {
-    return { findings, strings: 0, skipped: 'absent' };
+    findings.push(`${targetPath}: missing — the translation run must create it`);
+    return { findings, strings: 0 };
   }
 
   const raw = readFileSync(targetPath, 'utf8');
@@ -104,7 +110,8 @@ function checkZhHans(sourcePath, targetPath) {
 
   const targetLeaves = flatten(target);
   if (targetLeaves.length === 0) {
-    return { findings, strings: 0, skipped: 'empty' };
+    findings.push(`${targetPath}: empty (0 strings) — the translation run must fill it`);
+    return { findings, strings: 0 };
   }
 
   const lines = raw.split('\n');
@@ -259,6 +266,10 @@ function selfTest() {
       f.includes('untranslated string'),
     ),
   );
+  check(
+    'empty catalogue is rejected',
+    run({}).some((f) => f.includes('empty (0 strings)')),
+  );
 
   rmSync(dir, { recursive: true, force: true });
   if (failures > 0) {
@@ -271,16 +282,10 @@ function selfTest() {
 if (process.argv.includes('--self-test')) {
   selfTest();
 } else {
-  const { findings, strings, skipped } = checkZhHans(SOURCE, TARGET);
+  const { findings, strings } = checkZhHans(SOURCE, TARGET);
   if (findings.length > 0) {
     console.error(`check-zh-hans: FAIL — ${findings.length} problem(s):\n${findings.map((f) => `  - ${f}`).join('\n')}`);
     process.exit(1);
   }
-  if (skipped === 'absent') {
-    console.log('check-zh-hans: OK — zh-Hans.json absent; the manual translation run fills it (0 strings to check).');
-  } else if (skipped === 'empty') {
-    console.log('check-zh-hans: OK — zh-Hans.json is empty; the manual translation run fills it (0 strings to check).');
-  } else {
-    console.log(`check-zh-hans: OK — ${strings} strings: no Traditional-only characters, register consistent, placeholders/markup intact, no untranslated strings.`);
-  }
+  console.log(`check-zh-hans: OK — ${strings} strings: no Traditional-only characters, register consistent, placeholders/markup intact, no untranslated strings.`);
 }

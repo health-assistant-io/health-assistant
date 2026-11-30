@@ -7,6 +7,7 @@ describe('languageOptionLabel', () => {
     expect(languageOptionLabel('el', 'en')).toBe('Ελληνικά');
     expect(languageOptionLabel('en', 'el')).toBe('English');
     expect(languageOptionLabel('de', 'en')).toBe('Deutsch');
+    expect(languageOptionLabel('zh-Hans', 'en')).toBe('中文');
   });
 
   it('resolves a non-shipped code through the catalog in the current UI language', () => {

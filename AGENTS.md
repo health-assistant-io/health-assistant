@@ -61,8 +61,9 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
   Neuronection assistants) — extend the library rather than forking it; its
   repo documents the contribution flow.
 - **Translations ship complete, in the same change**: `frontend/src/locales/en.json`
-  is the source of truth and every shipped locale (`el`, `es`, `de`, `fr`) must
-  match it CLDR-complete — `es`/`fr` add `_many`
+  is the source of truth and every shipped locale (`el`, `es`, `de`, `fr`,
+  `zh-Hans`) must match it CLDR-complete — `es`/`fr` add `_many`, `zh-Hans`
+  carries `_other` only
   (`python3 scripts/translations/check_translations.py` — the family manager,
   CI-gated). Four walls guard it: that gate (dictionary ↔ dictionary),
   `frontend/src/tests/i18n.audit.test.ts` (static `t()` keys + dynamic
@@ -71,8 +72,7 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
   `scripts/translations/inventory.py --check` (reachability — no key that
   nothing renders). `scripts/check-zh-hans.mjs` is the H3-substitute Chinese
   gate (Traditional characters, 您/你 mixing, placeholders, untranslated
-  strings), wired for the `zh-Hans` locale planned in `translations.toml`.
-  Never leave
+  strings, absent/empty catalogue). Never leave
   an English `defaultValue` where a key belongs: a missing key renders the raw
   key to the user. See `docs/DEVELOPMENT.md § Internationalization`.
 

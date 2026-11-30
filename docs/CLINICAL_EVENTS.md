@@ -188,7 +188,7 @@ The `general-event` category is **always present** (seeded by `concepts.json` + 
 
 ## 8. Localization (i18n)
 
-The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr}.json`):
+The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr,zh-Hans}.json`):
 
 ```
 events.type.{slug}.name           → "Pregnancy" / "Εγκυμοσύνη"
@@ -199,7 +199,7 @@ events.category.{slug}.description → "Pregnancy, fertility, and..." / "Εγκ�
 
 **Fallback behavior:** every display site calls `t(`events.type.${slug}.name`, type.name)` — the second argument is the fallback. A custom tenant-created type whose slug isn't in the i18n files renders its raw backend `name`/`description` instead of breaking. Localization is **progressive** — you don't have to ship translations for every custom type.
 
-**Multilingual search:** the type-picker search (`buildSearchableIndex` in `frontend/src/utils/clinicalEventSearch.ts`) matches **both** the English source strings and the current locale's translations. A Greek user can find "Pregnancy" by typing either `pregnancy` or `εγκυμοσύνη`; the same holds for every shipped locale.
+**Multilingual search:** the type-picker search (`buildSearchableIndex` in `frontend/src/utils/clinicalEventSearch.ts`) matches **both** the English source strings and the current locale's translations. A Greek user can find "Pregnancy" by typing either `pregnancy` or `εγκυμοσύνη`; a Chinese user by typing `怀孕`.
 
 ## 9. Occurrences (point-in-time episodes)
 

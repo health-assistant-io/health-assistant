@@ -7,6 +7,7 @@ import commonEl from './locales/el.json';
 import commonEs from './locales/es.json';
 import commonDe from './locales/de.json';
 import commonFr from './locales/fr.json';
+import commonZhHans from './locales/zh-Hans.json';
 
 import { SHIPPED_LOCALES } from './lib/locales';
 
@@ -28,6 +29,7 @@ i18n
       es: { translation: commonEs },
       de: { translation: commonDe },
       fr: { translation: commonFr },
+      'zh-Hans': { translation: commonZhHans },
     },
     supportedLngs: [...SHIPPED_LOCALES],
     fallbackLng: 'en',

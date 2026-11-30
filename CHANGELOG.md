@@ -13,18 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Five interface languages.** The UI now ships English, Greek, Spanish,
-  German and French. One locale registry (`frontend/src/lib/locales.ts`) drives
-  the i18n resources, the language menus, the family translation config and the
-  backend `localization.language` setting. Dates and numbers use a `date-fns`
-  locale per shipped language (German/Spanish/French month names and word
-  order), `<html lang>` carries the resolved tag instead of a truncated
-  language subtag, and translation parity is CLDR-aware (`es`/`fr` add `_many`).
+- **Six interface languages.** The UI now ships English, Greek, Spanish,
+  German, French and Simplified Chinese (`zh-Hans`). One locale registry
+  (`frontend/src/lib/locales.ts`) drives the i18n resources, the language menus,
+  the family translation config and the backend `localization.language`
+  setting; the menu keeps the full `zh-Hans` tag even though the shared
+  language catalogue only knows `zh`. Dates and numbers use a `date-fns` locale
+  per shipped language (German/Spanish/French month names and word order,
+  Chinese `年/月/日`), `<html lang>` carries the resolved full tag instead of a
+  truncated language subtag, and translation parity is CLDR-aware (`es`/`fr`
+  add `_many`, `zh-Hans` carries `_other` only).
   `scripts/check-zh-hans.mjs` (H3 substitute: Traditional-only characters,
-  mixed 您/你 register, placeholder/markup drift, untranslated strings) and its
-  five negative controls are wired into CI; the `zh-Hans` catalogue itself is
-  the next locale and is listed under `planned` in `translations.toml` until it
-  is translated.
+  mixed 您/你 register, placeholder/markup drift, untranslated strings, and an
+  absent/empty catalogue) and its six negative controls are wired into CI.
 - **Server → frontend i18n key contract.** `backend/tests/test_frontend_i18n_keys.py`
   proves that every key the backend emits for copy it causes to render exists in
   every shipped locale: catalog `label_key` values, settings definitions /

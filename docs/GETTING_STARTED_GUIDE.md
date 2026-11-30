@@ -296,7 +296,7 @@ review, edit, and approve.
 - **Notifications** — `/notifications/settings` for medication
   reminders, follow-ups, out-of-range biomarker alerts, and per-kind
   mute preferences.
-- **Languages** — English, Greek, Spanish, German and French, switchable in preferences.
+- **Languages** — English, Greek, Spanish, German, French and Simplified Chinese, switchable in preferences.
 - **Backups** — admins can export a FHIR R4B Bundle + ZIP from
   `/settings/export-import`.
 

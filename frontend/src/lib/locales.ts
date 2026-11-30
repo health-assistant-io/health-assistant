@@ -15,7 +15,7 @@
  * Adding a locale means adding it here first; the test fails until the
  * dictionary, the config and the backend enum agree.
  */
-export const SHIPPED_LOCALES = ['en', 'el', 'es', 'de', 'fr'] as const;
+export const SHIPPED_LOCALES = ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'] as const;
 
 export type ShippedLocale = (typeof SHIPPED_LOCALES)[number];
 

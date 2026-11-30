@@ -169,12 +169,11 @@ pnpm run lint
 
 ### Internationalization (i18n)
 
-The UI ships `en` (source of truth), `el`, `es`, `de` and `fr`, catalogued as
-one nested-namespace JSON file per locale under `frontend/src/locales/`
-(`en.json`, `el.json`, …); `zh-Hans` is the next locale and is listed under
-`planned` in `translations.toml`. The manager is the family tool, kept
-byte-identical to `dev/templates/scripts/translations/` by the wiring drift
-gate — edit `scripts/translations/translations.toml`, never the script.
+The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,
+catalogued as one nested-namespace JSON file per locale under
+`frontend/src/locales/` (`en.json`, `el.json`, …). The manager is the family
+tool, kept byte-identical to `dev/templates/scripts/translations/` by the wiring
+drift gate — edit `scripts/translations/translations.toml`, never the script.
 
 ```bash
 # CI gate: fails on a missing, empty or orphan key in any shipped locale
@@ -192,9 +191,10 @@ Rules that keep the catalogue honest:
 
 - Every `t('key')` must exist in `en.json`; `frontend/src/tests/i18n.audit.test.ts`
   enforces that plus CLDR-complete key parity for every shipped locale
-  (`es`/`fr` add `_many`), identical interpolation placeholders, and a **floor
-  for every dynamic family** (a ``t(`prefix.${value}`)`` shape must match
-  catalogue keys or be listed as deliberately value-driven).
+  (`es`/`fr` add `_many`, `zh-Hans` carries `_other` only), identical
+  interpolation placeholders, and a **floor for every dynamic family** (a
+  ``t(`prefix.${value}`)`` shape must match catalogue keys or be listed as
+  deliberately value-driven).
 - Every key the **backend** emits for rendered copy — catalog `label_key`,
   settings definitions/categories/options, setup step titles and descriptions,
   seeded event type/category slugs — is validated by

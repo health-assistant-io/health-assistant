@@ -54,6 +54,15 @@ describe('dateFormats', () => {
     expect(formatDate(DATE, WEEKDAY_LONG)).toBe('jeudi');
   });
 
+  it('renders Simplified Chinese month and weekday names', async () => {
+    await i18n.changeLanguage('zh-Hans');
+    expect(uiLocale()).toBe('zh-Hans');
+    expect(formatDate(DATE, DATE_SHORT)).toBe('1月15日');
+    expect(formatDate(DATE, DATE_LONG)).toBe('2026年1月15日');
+    expect(formatDate(DATE, WEEKDAY_SHORT)).toBe('周四');
+    expect(formatDate(DATE, WEEKDAY_LONG)).toBe('星期四');
+  });
+
   it('renders English names in English', async () => {
     await i18n.changeLanguage('en');
     expect(formatDate(DATE, DATE_SHORT)).toBe('Jan 15');

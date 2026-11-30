@@ -12,10 +12,7 @@ locale = "en"
 [dictionaries]
 dir = "frontend/src/locales"
 format = "json"
-locales = ["el", "es", "de", "fr"]
-# Deferred until the translation API account has credits again: the frontend
-# registry and backend enum stay five-locale until this catalogue lands.
-planned = ["zh-Hans"]
+locales = ["el", "es", "de", "fr", "zh-Hans"]
 # Keep in sync with the app's locale registry (frontend/src/lib/locales.ts):
 #   frontend/src/lib/uiLanguages.ts (UI_LANGUAGES, one per SHIPPED_LOCALES)
 #   frontend/src/i18n.ts (resources: one per shipped locale)
@@ -45,3 +42,6 @@ name = "German"
 
 [locales.fr]
 name = "French"
+
+[locales.zh-Hans]
+name = "Chinese (Simplified)"

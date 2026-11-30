@@ -45,7 +45,7 @@ afterEach(async () => {
 
 describe('i18n — one locale registry', () => {
   it('registers the same languages in i18n, the menus, the gate config and the backend', () => {
-    expect([...SHIPPED_LOCALES]).toEqual(['en', 'el', 'es', 'de', 'fr']);
+    expect([...SHIPPED_LOCALES]).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans']);
     expect(UI_LANGUAGES.map((language) => language.code)).toEqual([...SHIPPED_LOCALES]);
 
     const { source, targets } = tomlLocales();
@@ -68,5 +68,19 @@ describe('i18n — one locale registry', () => {
     await i18n.changeLanguage('de-DE');
     expect(SHIPPED_LOCALES).toContain(i18n.resolvedLanguage);
     expect(document.documentElement.lang).toBe(i18n.resolvedLanguage);
+  });
+
+  it('resolves the Simplified Chinese script tag to its own bundle', async () => {
+    await i18n.changeLanguage('zh-Hans');
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
+    expect(document.documentElement.lang).toBe('zh-Hans');
+
+    await i18n.changeLanguage('zh-CN');
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
+
+    // Traditional Chinese is not shipped; the only Chinese catalogue is the
+    // Simplified one, so a region-only tag lands there rather than on English.
+    await i18n.changeLanguage('zh-TW');
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
   });
 });
