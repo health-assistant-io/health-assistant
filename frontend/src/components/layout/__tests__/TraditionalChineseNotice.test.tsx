@@ -163,6 +163,7 @@ describe('TraditionalChineseNotice — authenticated settings load (H14)', () =>
 
     expect(i18n.resolvedLanguage).toBe('zh-Hans');
     expect(useSettingsStore.getState().language).toBe('zh-Hans');
+    expect(useSettingsStore.getState().getSetting('localization.language')).toBe('zh-Hans');
     expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
 
     renderNotice();

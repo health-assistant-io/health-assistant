@@ -10,6 +10,7 @@ import {
   SettingLevel,
 } from '../../services/settingsService';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
+import i18n from '../../i18n';
 import { languageOptionLabel } from '../../lib/languageOptionLabel';
 import { PageHeader } from '../ui/PageHeader';
 import { LoadingState } from '../ui/LoadingState';
@@ -44,6 +45,22 @@ const USER_SURFACE_OWNED_CATEGORIES: Record<
   },
 };
 
+/**
+ * The server's effective payload carries `en` with source `default` when the
+ * user has no saved language. The app runs the detector's resolved language
+ * in that case, so show that language instead of the unused default.
+ */
+function effectiveWithUiLanguage(effRes: {
+  settings?: Record<string, any>;
+  sources?: Record<string, string>;
+}): Record<string, any> {
+  const settings = { ...(effRes.settings || {}) };
+  if (effRes.sources?.['localization.language'] === 'default') {
+    settings['localization.language'] = i18n.resolvedLanguage ?? i18n.language;
+  }
+  return settings;
+}
+
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subtitle, icon }) => {
   const { t } = useTranslation();
   const theme = useSettingsStore(state => state.theme);
@@ -72,7 +89,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
         setDefinitions(defsRes.definitions || []);
         setCategories(defsRes.categories || []);
         setOverrides(overridesRes.settings || {});
-        setEffective(effRes.settings || {});
+        setEffective(effectiveWithUiLanguage(effRes));
       })
       .catch((e: any) => {
         if (cancelled) return;
@@ -203,7 +220,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
                     settingsService.getEffective(),
                   ]);
                   setOverrides(overridesRes.settings || {});
-                  setEffective(effRes.settings || {});
+                  setEffective(effectiveWithUiLanguage(effRes));
                 }).catch((e: any) => setError(e?.message || 'Error')).finally(() => setLoading(false));
               }}
               className="mt-3 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors"

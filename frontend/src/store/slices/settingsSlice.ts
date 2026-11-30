@@ -168,9 +168,15 @@ export const useSettingsStore = create<SettingsState>()(
               // No saved preference: the server's `en` default must not
               // override the language the browser detector resolved (a
               // Traditional browser resolves to zh-Hans). Mirror that
-              // resolved language into the store so the header and the
-              // settings panel agree with i18n.
-              patch.language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+              // resolved language into the store AND the effective cache so
+              // `getSetting('localization.language')` and the settings panel
+              // show the language the app is actually running in.
+              const resolved = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+              patch.language = resolved;
+              patch.effectiveSettings = {
+                ...(effRes.settings || {}),
+                'localization.language': resolved,
+              };
             }
           }
           set(patch);
