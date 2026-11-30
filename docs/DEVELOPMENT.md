@@ -169,15 +169,17 @@ pnpm run lint
 
 ### Internationalization (i18n)
 
-The UI ships `en` (source of truth) and `el`, catalogued in
-`frontend/src/locales/en.json` and `frontend/src/locales/el.json` (one
-`common` namespace, flat file per locale). The manager is the family tool,
-kept byte-identical to `dev/templates/scripts/translations/` by the wiring
+The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,
+catalogued as one nested-namespace JSON file per locale under
+`frontend/src/locales/` (`en.json`, `el.json`, …). The manager is the family
+tool, kept byte-identical to `dev/templates/scripts/translations/` by the wiring
 drift gate — edit `scripts/translations/translations.toml`, never the script.
 
 ```bash
 # CI gate: fails on a missing, empty or orphan key in any shipped locale
 python3 scripts/translations/check_translations.py
+# H3-substitute Chinese gate (Traditional characters, 您/你 mixing, placeholders)
+node scripts/check-zh-hans.mjs --self-test && node scripts/check-zh-hans.mjs
 # inside frontend/: pnpm i18n · pnpm i18n:review · pnpm i18n:fix
 
 # LLM flows (-fix/-review) need TRANSLATION_API_KEY / TRANSLATION_MODEL in .env;
@@ -188,8 +190,9 @@ python3 scripts/translations/check_translations.py
 Rules that keep the catalogue honest:
 
 - Every `t('key')` must exist in `en.json`; `frontend/src/tests/i18n.audit.test.ts`
-  enforces that plus `en`/`el` key parity, identical interpolation
-  placeholders, and a **floor for every dynamic family** (a
+  enforces that plus CLDR-complete key parity for every shipped locale
+  (`es`/`fr` add `_many`, `zh-Hans` carries `_other` only), identical
+  interpolation placeholders, and a **floor for every dynamic family** (a
   ``t(`prefix.${value}`)`` shape must match catalogue keys or be listed as
   deliberately value-driven).
 - Every key the **backend** emits for rendered copy — catalog `label_key`,
@@ -223,6 +226,10 @@ Rules that keep the catalogue honest:
   resources, the language menus, `translations.toml` and the backend
   `localization.language` enum together, so a locale cannot be registered on
   one side only.
+- A `zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant` browser tag resolves to `zh-Hans` (the
+  only Chinese catalogue). `TraditionalChineseNotice` shows the signed H14
+  copy once, with an English switch and a labelled dismiss; dismissal and an
+  explicit language choice persist in `localStorage`.
 - Do not pass an English default (`t('key', 'English')`) for a string that
   should be translated — add the key instead. A missing key renders the raw
   key string in the UI.
@@ -468,7 +475,7 @@ async def my_evaluator(db, user: TokenData, scope: dict) -> StepResult:
     )
 ```
 
-Add it to the right registry tuple — `ROLE_CHECKLISTS[Role.ADMIN]` for role steps, `ENTITY_CHECKLISTS["patient"]` for patient-entity steps. The endpoint, schema, and frontend pick it up automatically (the wizard is data-driven). Guided multi-page steps use `"external_config"` with a `payload_hint={"sub_steps": [{"id", "done", "route"}, …]}` — the frontend's `GuidedExternalStep` renders the checklist with no frontend code. Add the step's title/description to both `frontend/src/locales/en.json` and `frontend/src/locales/el.json` under `setup.steps` / `setup.step_desc` (step description keys use `__` where the step id has a `.`); `inline_form` steps also register a section component in `components/setup/sections/registry.ts`. Finish with `python3 scripts/translations/check_translations.py` — it fails on any locale gap. Patient-entity steps run after `check_patient_access` (`USER` → own patient only).
+Add it to the right registry tuple — `ROLE_CHECKLISTS[Role.ADMIN]` for role steps, `ENTITY_CHECKLISTS["patient"]` for patient-entity steps. The endpoint, schema, and frontend pick it up automatically (the wizard is data-driven). Guided multi-page steps use `"external_config"` with a `payload_hint={"sub_steps": [{"id", "done", "route"}, …]}` — the frontend's `GuidedExternalStep` renders the checklist with no frontend code. Add the step's title/description to `frontend/src/locales/en.json` and every shipped locale file under `setup.steps` / `setup.step_desc` (step description keys use `__` where the step id has a `.`); `inline_form` steps also register a section component in `components/setup/sections/registry.ts`. Finish with `python3 scripts/translations/check_translations.py` — it fails on any locale gap. Patient-entity steps run after `check_patient_access` (`USER` → own patient only).
 
 Key files: `setup_checklist_service.py` (evaluator registries + extension-catalog builder), `schemas/setup_checklist.py`, `api/v1/endpoints/setup_checklist.py`, `services/fhir/fhir_extensions.py`, `data/seeds/omb_race_ethnicity.json`; frontend: `pages/Setup/RoleSetupWizard.tsx`, `pages/Patients/PatientSetupWizard.tsx`, `components/setup/**` (drawer, layout, stepper, step renderers, inline sections + registry), `services/setupService.ts`, `types/setup.ts`.
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import i18n from '../../i18n';
+import i18n, { LANGUAGE_DETECTION_STORAGE_KEY } from '../../i18n';
+import { clearLanguagePreference, markLanguagePreference } from '../../lib/languagePreference';
 import {
   settingsService,
   SettingDefinition,
@@ -83,6 +84,9 @@ interface SettingsState {
   getSettingSource: (key: string) => string;
   updateUserSetting: (key: string, value: any) => Promise<void>;
   applyEffectivePatch: (key: string, value: any) => void;
+  /** Reset-to-inherited for the language setting: clear the explicit marker,
+   *  re-run browser detection, and return the resolved UI language. */
+  resetLanguage: () => Promise<string>;
 
   // Device-local setters
   setTheme: (theme: 'light' | 'dark') => void;
@@ -156,8 +160,26 @@ export const useSettingsStore = create<SettingsState>()(
             patch.settingsSources = effRes.sources;
             Object.assign(patch, applyEffectiveToFields(get(), effRes.settings));
             const lang = effRes.settings['localization.language'];
-            if (lang && lang !== i18n.language) {
-              i18n.changeLanguage(lang).catch(() => undefined);
+            const source = effRes.sources['localization.language'];
+            if (lang && source && source !== 'default') {
+              // A real saved preference (user/tenant/system) owns the language.
+              markLanguagePreference();
+              if (lang !== i18n.language) {
+                i18n.changeLanguage(lang).catch(() => undefined);
+              }
+            } else {
+              // No saved preference: the server's `en` default must not
+              // override the language the browser detector resolved (a
+              // Traditional browser resolves to zh-Hans). Mirror that
+              // resolved language into the store AND the effective cache so
+              // `getSetting('localization.language')` and the settings panel
+              // show the language the app is actually running in.
+              const resolved = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+              patch.language = resolved;
+              patch.effectiveSettings = {
+                ...(effRes.settings || {}),
+                'localization.language': resolved,
+              };
             }
           }
           set(patch);
@@ -182,6 +204,7 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => applyEffectiveToFields(state, { ...state.effectiveSettings, [key]: value }) as SettingsState);
         // Keep i18n in sync for language changes
         if (key === 'localization.language') {
+          markLanguagePreference();
           i18n.changeLanguage(value).catch(() => undefined);
         }
         try {
@@ -196,13 +219,53 @@ export const useSettingsStore = create<SettingsState>()(
       applyEffectivePatch: (key, value) => {
         set((state) => applyEffectiveToFields(state, { ...state.effectiveSettings, [key]: value }) as SettingsState);
         if (key === 'localization.language') {
+          // An explicit settings-panel choice is a saved preference: suppress
+          // the H14 notice even though the server source has not reloaded yet.
+          markLanguagePreference();
           i18n.changeLanguage(value).catch(() => undefined);
         }
+      },
+
+      resetLanguage: async () => {
+        // Resetting the user override returns the language to what the lower
+        // tiers (or, with no saved preference, the browser) resolve.
+        clearLanguagePreference();
+        let inherited: string | undefined;
+        let source = 'default';
+        try {
+          const eff = await settingsService.getEffective();
+          source = eff.sources['localization.language'] || 'default';
+          if (source !== 'default') {
+            inherited = eff.settings['localization.language'];
+          }
+        } catch {
+          /* offline: fall back to browser detection below */
+        }
+        if (!inherited) {
+          // The detector caches the previous (explicit) choice under its own
+          // key, so clear that too before re-detecting from navigator.
+          try {
+            localStorage.removeItem(LANGUAGE_DETECTION_STORAGE_KEY);
+          } catch {
+            /* storage unavailable — changeLanguage still detects from navigator */
+          }
+          await i18n.changeLanguage();
+          inherited = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+        } else if (inherited !== (i18n.resolvedLanguage ?? i18n.language)) {
+          await i18n.changeLanguage(inherited);
+        }
+        set((state) => ({
+          language: inherited,
+          effectiveSettings: { ...state.effectiveSettings, 'localization.language': inherited },
+          settingsSources: { ...state.settingsSources, 'localization.language': source },
+        }));
+        return inherited;
       },
 
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => {
         set({ language });
+        markLanguagePreference();
         i18n.changeLanguage(language);
         get().updateUserSetting('localization.language', language).catch(() => undefined);
       },

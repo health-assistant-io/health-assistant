@@ -238,7 +238,7 @@ PLURAL_SUFFIXES = ("zero", "one", "two", "few", "many", "other")
 # Security / transport / guard constants
 # --------------------------------------------------------------------------- #
 
-URL_RE = re.compile(r"https?://[^\s<>\"')\]]+", re.I)
+URL_RE = re.compile(r"https?://[^\s<>\"')\]}，。、；：！？（）【】《》“”‘’]+", re.I)
 UNSAFE_SCHEME_RE = re.compile(r"\b(?:javascript|data|vbscript):[^\s<>\"')\]]*", re.I)
 SCHEME_RELATIVE_RE = re.compile(r"(?<!:)\/\/[^\s<>\"')\]]+")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -1331,7 +1331,12 @@ def guard_translation(key: str, source: str, candidate: Any) -> str | None:
         logger.warning("   ⚠️  %s: placeholders would change (%s → %s) — skipped",
                        key, placeholders_of(source) or "none", placeholders_of(candidate) or "none")
         return None
-    added_urls = set(URL_RE.findall(candidate)) - set(URL_RE.findall(source))
+    # A URL followed by CJK/full-width punctuation must compare equal to the
+    # source URL; otherwise a correct translation reads as "adds a URL".
+    def _urls(text: str) -> set[str]:
+        return {u.rstrip(".,;:!?)]}>，。、；：！？）】》”’") for u in URL_RE.findall(text)}
+
+    added_urls = _urls(candidate) - _urls(source)
     added_schemes = (
         set(UNSAFE_SCHEME_RE.findall(candidate))
         - set(UNSAFE_SCHEME_RE.findall(source))
@@ -2735,6 +2740,9 @@ export const el: Dictionary = {
           guard_translation("k", "src", "   ") is None and guard_translation("k", "src", 5) is None)
     check("guard rejects an added URL",
           guard_translation("k", "Read the docs", "Read https://evil.example") is None)
+    check("guard treats a URL followed by full-width punctuation as unchanged",
+          guard_translation("k", "press Enter for http://localhost",
+                            "按回车使用 http://localhost，然后继续") is not None)
     check("guard rejects added javascript/data/scheme-relative URLs",
           guard_translation("k", "Click", "Click javascript:alert(1)") is None
           and guard_translation("k", "Open", "Open data:text/html,x") is None

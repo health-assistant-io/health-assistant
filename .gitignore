@@ -135,4 +135,5 @@ secrets.json
 # keep the value-free template
 !.env.example
 
+# translation manager resumable state (1.6.0)
 .translations-state/

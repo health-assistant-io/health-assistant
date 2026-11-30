@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import i18n from '../i18n';
 import { SHIPPED_LOCALES, SOURCE_LOCALE } from '../lib/locales';
@@ -39,9 +39,13 @@ function backendLanguageOptions(): string[] {
   return [...block.matchAll(/SettingEnumOption\(value="([a-z-]+)"\)/gi)].map((m) => m[1]);
 }
 
+afterEach(async () => {
+  await i18n.changeLanguage(SOURCE_LOCALE);
+});
+
 describe('i18n — one locale registry', () => {
   it('registers the same languages in i18n, the menus, the gate config and the backend', () => {
-    expect([...SHIPPED_LOCALES]).toEqual(['en', 'el']);
+    expect([...SHIPPED_LOCALES]).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans']);
     expect(UI_LANGUAGES.map((language) => language.code)).toEqual([...SHIPPED_LOCALES]);
 
     const { source, targets } = tomlLocales();
@@ -63,6 +67,22 @@ describe('i18n — one locale registry', () => {
   it('supports exactly the shipped languages (a browser tag resolves to one of them)', async () => {
     await i18n.changeLanguage('de-DE');
     expect(SHIPPED_LOCALES).toContain(i18n.resolvedLanguage);
-    await i18n.changeLanguage(SOURCE_LOCALE);
+    expect(document.documentElement.lang).toBe(i18n.resolvedLanguage);
+  });
+
+  it('resolves the Simplified Chinese script tag to its own bundle', async () => {
+    await i18n.changeLanguage('zh-Hans');
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
+    expect(document.documentElement.lang).toBe('zh-Hans');
+    expect(i18n.t('common.save')).toBe('保存');
+    expect(i18n.t('common.close')).toBe('关闭');
+
+    await i18n.changeLanguage('zh-CN');
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
+
+    // Traditional Chinese is not shipped; the only Chinese catalogue is the
+    // Simplified one, so a region-only tag lands there rather than on English.
+    await i18n.changeLanguage('zh-TW');
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
   });
 });
