@@ -24,3 +24,12 @@ export function hasSavedLanguagePreference(): boolean {
     return false;
   }
 }
+
+/** Reset-to-inherited: forget the explicit choice so detection can win again. */
+export function clearLanguagePreference(): void {
+  try {
+    localStorage.removeItem(LANGUAGE_PREFERENCE_KEY);
+  } catch {
+    /* storage unavailable — nothing to clear */
+  }
+}

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import i18n from '../../i18n';
-import { markLanguagePreference } from '../../lib/languagePreference';
+import i18n, { LANGUAGE_DETECTION_STORAGE_KEY } from '../../i18n';
+import { clearLanguagePreference, markLanguagePreference } from '../../lib/languagePreference';
 import {
   settingsService,
   SettingDefinition,
@@ -84,6 +84,9 @@ interface SettingsState {
   getSettingSource: (key: string) => string;
   updateUserSetting: (key: string, value: any) => Promise<void>;
   applyEffectivePatch: (key: string, value: any) => void;
+  /** Reset-to-inherited for the language setting: clear the explicit marker,
+   *  re-run browser detection, and return the resolved UI language. */
+  resetLanguage: () => Promise<string>;
 
   // Device-local setters
   setTheme: (theme: 'light' | 'dark') => void;
@@ -221,6 +224,40 @@ export const useSettingsStore = create<SettingsState>()(
           markLanguagePreference();
           i18n.changeLanguage(value).catch(() => undefined);
         }
+      },
+
+      resetLanguage: async () => {
+        // Resetting the user override returns the language to what the lower
+        // tiers (or, with no saved preference, the browser) resolve.
+        clearLanguagePreference();
+        let inherited: string | undefined;
+        try {
+          const eff = await settingsService.getEffective();
+          const source = eff.sources['localization.language'];
+          if (source && source !== 'default') {
+            inherited = eff.settings['localization.language'];
+          }
+        } catch {
+          /* offline: fall back to browser detection below */
+        }
+        if (!inherited) {
+          // The detector caches the previous (explicit) choice under its own
+          // key, so clear that too before re-detecting from navigator.
+          try {
+            localStorage.removeItem(LANGUAGE_DETECTION_STORAGE_KEY);
+          } catch {
+            /* storage unavailable — changeLanguage still detects from navigator */
+          }
+          await i18n.changeLanguage();
+          inherited = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+        } else if (inherited !== (i18n.resolvedLanguage ?? i18n.language)) {
+          await i18n.changeLanguage(inherited);
+        }
+        set((state) => ({
+          language: inherited,
+          effectiveSettings: { ...state.effectiveSettings, 'localization.language': inherited },
+        }));
+        return inherited;
       },
 
       setTheme: (theme) => set({ theme }),

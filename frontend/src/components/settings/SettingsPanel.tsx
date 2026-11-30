@@ -66,6 +66,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
   const theme = useSettingsStore(state => state.theme);
   const setTheme = useSettingsStore(state => state.setTheme);
   const applyEffectivePatch = useSettingsStore(state => state.applyEffectivePatch);
+  const resetLanguage = useSettingsStore(state => state.resetLanguage);
 
   const [definitions, setDefinitions] = useState<SettingDefinition[]>([]);
   const [categories, setCategories] = useState<SettingCategory[]>([]);
@@ -164,9 +165,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
       // For user-level edits, sync the live effective cache so dependent UI
       // (biomarker cards, reference-range toggles, i18n) updates immediately.
       if (level === 'user') {
-        const synced = reset ? (key in effective ? effective[key] : d.default) : value;
-        setEffective((cur) => ({ ...cur, [key]: synced }));
-        applyEffectivePatch(key, synced);
+        if (reset && key === 'localization.language') {
+          // Reset returns to the browser-detected language. Clearing the
+          // explicit marker and re-running detection is what makes the H14
+          // notice eligible again.
+          const resolved = await resetLanguage();
+          setEffective((cur) => ({ ...cur, [key]: resolved }));
+        } else {
+          const synced = reset ? (key in effective ? effective[key] : d.default) : value;
+          setEffective((cur) => ({ ...cur, [key]: synced }));
+          applyEffectivePatch(key, synced);
+        }
       }
     } catch (e: any) {
       setOverrides((cur) => ({ ...cur, [key]: prev }));

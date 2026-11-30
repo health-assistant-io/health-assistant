@@ -1,14 +1,16 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../i18n';
+import { LANGUAGE_PREFERENCE_KEY } from '../../lib/languagePreference';
 import {
   settingsService,
   type SettingCategory,
   type SettingDefinition,
 } from '../../services/settingsService';
+import { shouldShowTraditionalNotice } from '../layout/TraditionalChineseNotice';
 import { SettingsPanel } from './SettingsPanel';
 
 const LANGUAGE_DEFINITION: SettingDefinition = {
@@ -92,5 +94,58 @@ describe('SettingsPanel — language row reflects the running UI language', () =
 
     const select = await screen.findByRole('combobox');
     expect((select as HTMLSelectElement).value).toBe('en');
+  });
+
+  it('reset returns to the detected language and re-arms the notice', async () => {
+    setBrowserLanguages(['zh-TW']);
+    let overrides: Record<string, any> = {};
+    vi.spyOn(settingsService, 'getDefinitions').mockResolvedValue({
+      definitions: [LANGUAGE_DEFINITION],
+      categories: [LOCALIZATION_CATEGORY],
+    });
+    vi.spyOn(settingsService, 'getOverrides').mockImplementation(async () => ({
+      level: 'user',
+      settings: { ...overrides },
+    }));
+    vi.spyOn(settingsService, 'getEffective').mockResolvedValue({
+      settings: { 'localization.language': 'en' },
+      sources: { 'localization.language': 'default' },
+    });
+    vi.spyOn(settingsService, 'updateOverride').mockImplementation(
+      async (_level, key, value) => {
+        overrides = { ...overrides, [key]: value };
+      },
+    );
+    vi.spyOn(settingsService, 'resetOverride').mockImplementation(async (_level, key) => {
+      overrides = { ...overrides };
+      delete overrides[key];
+    });
+
+    renderPanel();
+    const select = await screen.findByRole('combobox');
+    expect((select as HTMLSelectElement).value).toBe('zh-Hans');
+
+    fireEvent.change(select, { target: { value: 'en' } });
+    await waitFor(() =>
+      expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('en'),
+    );
+    const resetButton = await screen.findByTitle('Reset to inherited');
+    expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('1');
+
+    fireEvent.click(resetButton);
+
+    await waitFor(() =>
+      expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('zh-Hans'),
+    );
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
+    expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
+    expect(
+      shouldShowTraditionalNotice({
+        resolvedLanguage: i18n.resolvedLanguage,
+        browserLanguages: ['zh-TW'],
+        dismissed: false,
+        savedPreference: false,
+      }),
+    ).toBe(true);
   });
 });

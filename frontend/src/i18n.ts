@@ -11,6 +11,9 @@ import commonZhHans from './locales/zh-Hans.json';
 
 import { SHIPPED_LOCALES } from './lib/locales';
 
+/** The detector's localStorage slot; reset-to-inherited clears it. */
+export const LANGUAGE_DETECTION_STORAGE_KEY = 'i18nextLng';
+
 const syncDocumentLanguage = (language: string | undefined) => {
   if (typeof document === 'undefined') return;
   // `resolvedLanguage` is already the normalized shipped tag (`zh-Hans`), so
@@ -39,6 +42,7 @@ i18n
     detection: {
       order: ['localStorage', 'navigator'],
       caches: ['localStorage'],
+      lookupLocalStorage: LANGUAGE_DETECTION_STORAGE_KEY,
     },
     react: {
       useSuspense: false, // Prevents white screen during loading
