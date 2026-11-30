@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { hasSavedLanguagePreference, markLanguagePreference } from '../../lib/languagePreference';
+import { hasSavedLanguagePreference } from '../../lib/languagePreference';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
 
 /**
@@ -67,6 +67,7 @@ function TraditionalChineseNotice() {
   const { t, i18n } = useTranslation();
   const settingsLoaded = useSettingsStore((state) => state.settingsLoaded);
   const languageSource = useSettingsStore((state) => state.settingsSources['localization.language']);
+  const setLanguage = useSettingsStore((state) => state.setLanguage);
   const serverPreference = settingsLoaded && !!languageSource && languageSource !== 'default';
   const [visible, setVisible] = useState(() =>
     shouldShowTraditionalNotice(
@@ -100,9 +101,8 @@ function TraditionalChineseNotice() {
   };
 
   const switchToEnglish = () => {
-    markLanguagePreference();
     setVisible(false);
-    i18n.changeLanguage('en').catch(() => undefined);
+    setLanguage('en');
   };
 
   return (

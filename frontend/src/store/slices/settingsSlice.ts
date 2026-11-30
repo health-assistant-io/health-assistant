@@ -157,11 +157,20 @@ export const useSettingsStore = create<SettingsState>()(
             patch.settingsSources = effRes.sources;
             Object.assign(patch, applyEffectiveToFields(get(), effRes.settings));
             const lang = effRes.settings['localization.language'];
-            if (lang && effRes.sources['localization.language'] !== 'default') {
+            const source = effRes.sources['localization.language'];
+            if (lang && source && source !== 'default') {
+              // A real saved preference (user/tenant/system) owns the language.
               markLanguagePreference();
-            }
-            if (lang && lang !== i18n.language) {
-              i18n.changeLanguage(lang).catch(() => undefined);
+              if (lang !== i18n.language) {
+                i18n.changeLanguage(lang).catch(() => undefined);
+              }
+            } else {
+              // No saved preference: the server's `en` default must not
+              // override the language the browser detector resolved (a
+              // Traditional browser resolves to zh-Hans). Mirror that
+              // resolved language into the store so the header and the
+              // settings panel agree with i18n.
+              patch.language = i18n.resolvedLanguage ?? i18n.language ?? 'en';
             }
           }
           set(patch);
@@ -201,6 +210,9 @@ export const useSettingsStore = create<SettingsState>()(
       applyEffectivePatch: (key, value) => {
         set((state) => applyEffectiveToFields(state, { ...state.effectiveSettings, [key]: value }) as SettingsState);
         if (key === 'localization.language') {
+          // An explicit settings-panel choice is a saved preference: suppress
+          // the H14 notice even though the server source has not reloaded yet.
+          markLanguagePreference();
           i18n.changeLanguage(value).catch(() => undefined);
         }
       },

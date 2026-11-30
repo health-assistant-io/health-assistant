@@ -32,7 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `您正在浏览简体中文；繁体中文将随后推出` in a `role="status"` banner, an English
   switch and a labelled dismiss button. Dismissal and an explicit language
   choice persist in `localStorage`; the banner copy is localized in all six
-  catalogues.
+  catalogues. The effective-settings load keeps the browser-detected language
+  when the server only has its `en` default, so the notice survives login.
 - **Server → frontend i18n key contract.** `backend/tests/test_frontend_i18n_keys.py`
   proves that every key the backend emits for copy it causes to render exists in
   every shipped locale: catalog `label_key` values, settings definitions /

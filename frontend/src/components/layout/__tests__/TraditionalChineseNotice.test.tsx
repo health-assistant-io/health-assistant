@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import i18n from '../../../i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '../../../lib/languagePreference';
+import { settingsService } from '../../../services/settingsService';
 import { useSettingsStore } from '../../../store/slices/settingsSlice';
 import TraditionalChineseNotice, {
   ZH_HANT_NOTICE_KEY,
@@ -26,15 +27,32 @@ function renderNotice() {
   );
 }
 
+function resetSettingsStore() {
+  useSettingsStore.setState({
+    settingsLoaded: false,
+    settingsLoading: false,
+    settingsSources: {},
+    effectiveSettings: {},
+    language: 'en',
+    definitions: [],
+    categories: [],
+  });
+}
+
 beforeEach(async () => {
   localStorage.clear();
+  resetSettingsStore();
+  // The notice's English switch goes through `setLanguage`, which persists the
+  // choice; keep that off the network in tests.
+  vi.spyOn(settingsService, 'updateOverride').mockResolvedValue(undefined);
   await i18n.changeLanguage('zh-Hans');
 });
 
 afterEach(async () => {
   cleanup();
   localStorage.clear();
-  useSettingsStore.setState({ settingsLoaded: false, settingsSources: {} });
+  resetSettingsStore();
+  vi.restoreAllMocks();
   await i18n.changeLanguage('en');
   Reflect.deleteProperty(window.navigator, 'languages');
   Reflect.deleteProperty(window.navigator, 'language');
@@ -88,13 +106,14 @@ describe('TraditionalChineseNotice (H14)', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('switches to English and records the explicit preference', async () => {
+  it('switches to English through the real setter and records the preference', async () => {
     setBrowserLanguages(['zh-MO']);
     renderNotice();
 
     fireEvent.click(screen.getByRole('button', { name: '切换到英文' }));
 
     await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
+    expect(useSettingsStore.getState().language).toBe('en');
     expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('1');
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -124,5 +143,53 @@ describe('TraditionalChineseNotice (H14)', () => {
         savedPreference: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe('TraditionalChineseNotice — authenticated settings load (H14)', () => {
+  it('keeps the detector language and shows the notice when getEffective returns the default', async () => {
+    setBrowserLanguages(['zh-TW']);
+    vi.spyOn(settingsService, 'getDefinitions').mockResolvedValue({
+      definitions: [],
+      categories: [],
+    });
+    vi.spyOn(settingsService, 'getEffective').mockResolvedValue({
+      settings: { 'localization.language': 'en' },
+      sources: { 'localization.language': 'default' },
+    });
+
+    await i18n.changeLanguage('zh-Hans'); // what the browser detector resolved
+    await useSettingsStore.getState().loadSettings();
+
+    expect(i18n.resolvedLanguage).toBe('zh-Hans');
+    expect(useSettingsStore.getState().language).toBe('zh-Hans');
+    expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
+
+    renderNotice();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '您正在浏览简体中文；繁体中文将随后推出',
+    );
+  });
+
+  it('lets an explicit saved English preference win and hides the notice', async () => {
+    setBrowserLanguages(['zh-TW']);
+    vi.spyOn(settingsService, 'getDefinitions').mockResolvedValue({
+      definitions: [],
+      categories: [],
+    });
+    vi.spyOn(settingsService, 'getEffective').mockResolvedValue({
+      settings: { 'localization.language': 'en' },
+      sources: { 'localization.language': 'user' },
+    });
+
+    await i18n.changeLanguage('zh-Hans');
+    await useSettingsStore.getState().loadSettings();
+
+    await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
+    expect(useSettingsStore.getState().language).toBe('en');
+    expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('1');
+
+    renderNotice();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });
