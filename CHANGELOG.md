@@ -25,7 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   add `_many`, `zh-Hans` carries `_other` only).
   `scripts/check-zh-hans.mjs` (H3 substitute: Traditional-only characters,
   mixed 您/你 register, placeholder/markup drift, untranslated strings, and an
-  absent/empty catalogue) and its six negative controls are wired into CI.
+  absent/empty catalogue) and its eight negative controls are wired into CI.
+- **H14 notice for Traditional-Chinese browsers.** A `zh-TW`/`zh-HK`/`zh-MO`/
+  `zh-Hant` browser tag resolves to the only Chinese catalogue we ship
+  (`zh-Hans`). The app now says so once, with the signed copy
+  `您正在浏览简体中文；繁体中文将随后推出` in a `role="status"` banner, an English
+  switch and a labelled dismiss button. Dismissal and an explicit language
+  choice persist in `localStorage`; the banner copy is localized in all six
+  catalogues.
 - **Server → frontend i18n key contract.** `backend/tests/test_frontend_i18n_keys.py`
   proves that every key the backend emits for copy it causes to render exists in
   every shipped locale: catalog `label_key` values, settings definitions /

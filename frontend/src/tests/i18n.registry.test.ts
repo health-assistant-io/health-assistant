@@ -74,6 +74,8 @@ describe('i18n — one locale registry', () => {
     await i18n.changeLanguage('zh-Hans');
     expect(i18n.resolvedLanguage).toBe('zh-Hans');
     expect(document.documentElement.lang).toBe('zh-Hans');
+    expect(i18n.t('common.save')).toBe('保存');
+    expect(i18n.t('common.close')).toBe('关闭');
 
     await i18n.changeLanguage('zh-CN');
     expect(i18n.resolvedLanguage).toBe('zh-Hans');

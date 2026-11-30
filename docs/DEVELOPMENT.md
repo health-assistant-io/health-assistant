@@ -226,6 +226,10 @@ Rules that keep the catalogue honest:
   resources, the language menus, `translations.toml` and the backend
   `localization.language` enum together, so a locale cannot be registered on
   one side only.
+- A `zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant` browser tag resolves to `zh-Hans` (the
+  only Chinese catalogue). `TraditionalChineseNotice` shows the signed H14
+  copy once, with an English switch and a labelled dismiss; dismissal and an
+  explicit language choice persist in `localStorage`.
 - Do not pass an English default (`t('key', 'English')`) for a string that
   should be translated — add the key instead. A missing key renders the raw
   key string in the UI.

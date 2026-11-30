@@ -3732,5 +3732,12 @@
     "select_category": "Select category...",
     "ocr_hint": "OCR results and text extraction from document",
     "no_matches": "No documents found matching the criteria."
+  },
+  "notice": {
+    "zh_hant": {
+      "body": "You are browsing in Simplified Chinese. Traditional Chinese will be available soon.",
+      "switch_to_english": "Switch to English",
+      "dismiss": "Dismiss"
+    }
   }
 }

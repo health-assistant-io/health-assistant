@@ -4,11 +4,9 @@ import type { Locale } from 'date-fns';
 import { type ShippedLocale } from './locales';
 
 /**
- * Locales date formatting knows. `zh-Hans` is prepared ahead of the UI locale
- * being registered: the translation-manager catalogue for it is still pending,
- * but the date/number layer must not fall back to English once it lands.
+ * Locales date formatting ships: one date-fns locale per shipped UI locale.
  */
-export type DateLocaleKey = ShippedLocale | 'zh-Hans';
+export type DateLocaleKey = ShippedLocale;
 
 const DATE_LOCALES: Record<DateLocaleKey, Locale> = {
   en: enUS,

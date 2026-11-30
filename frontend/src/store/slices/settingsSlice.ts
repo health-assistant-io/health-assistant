@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import i18n from '../../i18n';
+import { markLanguagePreference } from '../../lib/languagePreference';
 import {
   settingsService,
   SettingDefinition,
@@ -156,6 +157,9 @@ export const useSettingsStore = create<SettingsState>()(
             patch.settingsSources = effRes.sources;
             Object.assign(patch, applyEffectiveToFields(get(), effRes.settings));
             const lang = effRes.settings['localization.language'];
+            if (lang && effRes.sources['localization.language'] !== 'default') {
+              markLanguagePreference();
+            }
             if (lang && lang !== i18n.language) {
               i18n.changeLanguage(lang).catch(() => undefined);
             }
@@ -182,6 +186,7 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => applyEffectiveToFields(state, { ...state.effectiveSettings, [key]: value }) as SettingsState);
         // Keep i18n in sync for language changes
         if (key === 'localization.language') {
+          markLanguagePreference();
           i18n.changeLanguage(value).catch(() => undefined);
         }
         try {
@@ -203,6 +208,7 @@ export const useSettingsStore = create<SettingsState>()(
       setTheme: (theme) => set({ theme }),
       setLanguage: (language) => {
         set({ language });
+        markLanguagePreference();
         i18n.changeLanguage(language);
         get().updateUserSetting('localization.language', language).catch(() => undefined);
       },

@@ -28,13 +28,20 @@ const SOURCE = join(ROOT, 'frontend/src/locales/en.json');
 const TARGET = join(ROOT, 'frontend/src/locales/zh-Hans.json');
 
 // Unambiguous Traditional-only forms (standard Simplified uses a different
-// character). Curated, not exhaustive: the premium pass is the quality gate;
+// character). Curated, not exhaustive: the review pass is the quality gate;
 // this is the mechanical smoke test the H3 waiver names. 臺/灣 are proper-name
 // forms (see PROPER_NAME_EXCEPTIONS) and remain in the list so the scanner
 // still sees them outside those names.
 const TRADITIONAL_ONLY = new Set([
   '與','為','這','個','們','來','時','說','會','對','開','關','國','學','覺','應','當','經','過','還','進','樣','麼','點','電','話','語','讀','寫','聽','見','讓','給','從','東','車','門','問','間','實','現','發','變','體','認','識','謝','請','誰','嗎','雖','隨','難','雞','鳥','魚','龍','龜','雲','臺','灣','爺','媽','兒','孫','愛','戀','憂','慮','歡','樂','傷','腦','軟','網','資','訊','設','備','驗','證','儲','檔','選','擇','刪','編','輯','複','製','貼','連','線','帳','號','碼','隱','錯','誤','幫','裡','於','項','內','圖','聲','視','麥','風','鍵','盤','螢','頁','結','載','預','階','簡','單','雜','確','敗','輸','夾','統','務','機','遠','離','註','冊','員','戶','轉','傳','級','無','啟','鎖','鑰','憑','權','絕','許','訂','別','數','總','計','範','圍','週','鐘','現','齡','餘','該','須','夠','沒','則','後','馬','暫','繼','續','試','匯',
 ]);
+
+// Common medical/administrative Traditional-only forms. Their Simplified
+// forms are 医药检报导动态际画标题类组织构制厂业产质据库显输. `Set.add`
+// dedupes the ones already curated above (現, 輸).
+for (const char of '醫藥檢報導動態際畫標題類組織構製廠業產質據庫顯輸') {
+  TRADITIONAL_ONLY.add(char);
+}
 
 // Proper names that legitimately keep a Traditional form in zh-Hans copy.
 // Removed from the value before the character scan, so 臺灣/臺北 pass while a
@@ -248,6 +255,14 @@ function selfTest() {
       f.includes('Traditional-only'),
     ),
   );
+  for (const char of ['醫', '藥', '檢']) {
+    check(
+      `medical Traditional character ${char} is rejected`,
+      run({ common: { close: char, help: '帮助 {count} <code>x</code>' } }).some((f) =>
+        f.includes('Traditional-only'),
+      ),
+    );
+  }
   check(
     'mixed register is rejected',
     run({ common: { close: '关闭', help: '您好，你 {count} <code>x</code>' } }).some((f) =>

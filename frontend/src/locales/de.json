@@ -3732,5 +3732,12 @@
     "select_category": "Kategorie auswählen...",
     "ocr_hint": "OCR-Ergebnisse und Textextraktion aus dem Dokument",
     "no_matches": "Keine Dokumente gefunden, die den Kriterien entsprechen."
+  },
+  "notice": {
+    "zh_hant": {
+      "body": "Sie surfen auf Vereinfachtem Chinesisch. Traditionelles Chinesisch wird bald verfügbar sein.",
+      "switch_to_english": "Zu Englisch wechseln",
+      "dismiss": "Schließen"
+    }
   }
 }

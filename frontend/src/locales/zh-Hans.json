@@ -3720,5 +3720,12 @@
     "no_correlation": "无显著相关性",
     "range_90d": "最近 90 天",
     "range_12m": "最近 12 个月"
+  },
+  "notice": {
+    "zh_hant": {
+      "body": "您正在浏览简体中文；繁体中文将随后推出",
+      "switch_to_english": "切换到英文",
+      "dismiss": "关闭"
+    }
   }
 }
