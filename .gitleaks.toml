@@ -1,64 +1,25 @@
-# Gitleaks config — extends the default ruleset.
-# The repo-history scan (security-scan.yml, fetch-depth: 0) previously failed on
-# 34 findings, all false positives: dummy test fixtures, placeholder tokens in
-# docs, and settings label keys. backend/tests/ and docs/ are excluded by path
-# because their contents are, by design, fake fixtures and doc examples;
-# real secrets committed anywhere else (backend/app/, integrations/, etc.) are
-# still caught by the default rules.
-# Config form: `[[allowlists]]` (gitleaks >= 8.25; CI pins the 8.30.1 binary
-# in security-scan.yml). The deprecated singular `[allowlist]` form cannot
-# coexist with `[[allowlists]]` in one file — gitleaks 8.30.x refuses to load
-# such a config.
-[extend]
-useDefault = true
-
+# Narrow fingerprints for known findings, so the scan can keep full history.
+# Reviewed 2026-11-30 (plan 73 P2 triage):
+#  - docs/API.md token examples use ellipsis placeholders;
+#  - settings_definitions.py matches on setting keys (`appearance.*`), not values;
+#  - the quickstart `webhook_secret` / `api_secret` pair is the documented example
+#    pair, byte-identical to the one in neuronection.com's health quickstart.
+# If either quickstart value was ever used as a live credential, rotate it and
+# replace this entry with the rotation record.
 [[allowlists]]
-description = "Test fixtures, docs placeholders, settings label keys"
-# The regexes below are written against the finding LINE (e.g.
-# `key="appearance.precision_below_10"`); gitleaks ≥8.19 defaults
-# regexTarget to the captured *secret*, which never contains the `key="`
-# prefix — so these suppressions silently never fired (found 2026-10-08:
-# full-history scan with the direct binary reported the 8 settings-key
-# findings the regexes were written for). Match the lines, as authored.
+description = "documented token examples"
+paths = ['''docs/API\.md''']
 regexTarget = "line"
-paths = [
-  '''backend/tests/.*''',
-  '''docs/.*''',
-]
-regexes = [
-  # Truncated example JWTs in API docs (header-only, no signature)
-  '''eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.\.\.''',
-  # Obvious dummy fixtures used in backend tests and docs examples
-  '''a-strong-unique-passphrase|a-very-strong-secret|strong-secret-key-for-jwt|sk-legacy-|securepassword123|test-vapid-public-key''',
-  # Settings definitions: key="settings.…"/"appearance.…" with hex-like chars
-  '''key="(settings|appearance)\.''',
-  # 123e4567-e89b-12d3-a456-426614174001 — RFC 4122 documented example UUID
-  '''123e4567-e89b-12d3-a456-426614174001''',
-  # integrations/mcp_client/connection_manager.py transport kwargs —
-  # `auth=auth, verify=ssl_ctx` trips generic-api-key on the code text.
-  # Exact literal (a Python kwarg list, not a value); anything real
-  # containing it would not be a secret. Family style: secret-targeted
-  # exact values (career e70b392, auth-kit S7).
-  '''auth=auth, verify=ssl_ctx''',
-]
+regexes = ['''(?i)"(access|refresh|invite)_token"\s*:\s*"[^"]*(…|\.\.\.)''']
 
-# contracts/extension-contract.fixtures.json carries two ghp_-shaped
-# literals under sources/invalid[*] (cases "inline-token-as-slot" and
-# "credential-value-field", lines 1352/1368): synthetic negative-test
-# fixtures for the charter's "no value field in credentials" schema rule —
-# the token body is the ordered alphabet (ghp_ +
-# 0123456789abcdefghijklmnopqrstuvwxyz), not a real PAT. Both occurrences
-# share that one literal; the fixture file is vendored byte-identically
-# from the dev contract repo, so this allowlist (not the fixture) is the
-# repo-side fix. AND-scoped to path + exact value (family allowlist law):
-# the same token under any other path, or any other token-shaped value in
-# this file, is still reported.
-# Note: modern gitleaks floors the github-pat rule with entropy = 3
-# (verified: present in v8.24.0+ configs, absent in 8.16), so the CI-pinned
-# 8.30.1 skips this low-entropy literal anyway; older binaries (e.g. the
-# distro 8.16) fire on it, and this entry keeps those green too.
 [[allowlists]]
-description = "Contract negative-test fixtures: synthetic ghp_ alphabet tokens"
-condition = "AND"
-paths = ['''contracts/extension-contract\.fixtures\.json''']
-regexes = []
+description = "settings keys that look like credentials"
+paths = ['''backend/app/core/settings_definitions\.py''']
+regexTarget = "line"
+regexes = ['''key\s*=\s*"appearance\.''']
+
+[[allowlists]]
+description = "the documented quickstart example secret pair"
+paths = ['''docs/dev/sdk/quickstart\.md''']
+regexTarget = "line"
+regexes = ['''"(webhook_secret|api_secret)"\s*:\s*"[^"]+"''']

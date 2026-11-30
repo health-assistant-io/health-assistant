@@ -134,8 +134,8 @@ map to 409 except `PACK_INVALID` (422), grammar/`INVALID_*` (400) and
   re-verifies the digest (`DIGEST_DRIFT` if the upstream moved). Deleting a
   source orphans its cache dir — harmless leftovers, safe to remove
   manually.
-- **Tenant identity:** overlay rows derive `uuid5(NS,
-  "<tenant>/<type>:<key>")` (`identity_id(..., tenant_id=...)` /
+- **Tenant identity:** overlay rows derive
+  `uuid5(NS, "<tenant>/<type>:<key>")` (`identity_id(..., tenant_id=...)` /
   `scoped_seed_uuid`) — the deterministic-id law extends per scope so an
   overlay may reuse a system `seed_key`. Provider claims and the
   "still provided" checks match on the entity id (which encodes the
