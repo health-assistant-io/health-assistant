@@ -514,7 +514,7 @@ The bell, WebSocket fan-out, inbox, admin feed, delivery log, and detail modals 
 
 The taxonomy schema is part of the Alembic baseline (`alembic/versions/0001_baseline.py`). Legacy link tables (`biomarker_relationships`, `biomarker_event_correlations`, `anatomy_relations`) were folded into `concept_edges` — biomarker↔biomarker → `CORRELATES_WITH`, biomarker↔event-type → `MONITORS` (with `correlation_type`/`description` on the edge's `properties` JSONB); the clinical-event binding endpoints and the recommended-biomarker insight query `concept_edges`. Concept FK naming is pinned by `backend/tests/test_concept_fk_naming_convention.py`.
 
-## Translation coverage laws (plan 73)
+## Translation coverage laws
 
 The family i18n contract is not only "every key is translated". These laws
 cover the failure modes a dictionary gate cannot see; each is enforced or
