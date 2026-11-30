@@ -513,3 +513,25 @@ The bell, WebSocket fan-out, inbox, admin feed, delivery log, and detail modals 
 ### Taxonomy internals (schema + naming)
 
 The taxonomy schema is part of the Alembic baseline (`alembic/versions/0001_baseline.py`). Legacy link tables (`biomarker_relationships`, `biomarker_event_correlations`, `anatomy_relations`) were folded into `concept_edges` — biomarker↔biomarker → `CORRELATES_WITH`, biomarker↔event-type → `MONITORS` (with `correlation_type`/`description` on the edge's `properties` JSONB); the clinical-event binding endpoints and the recommended-biomarker insight query `concept_edges`. Concept FK naming is pinned by `backend/tests/test_concept_fk_naming_convention.py`.
+
+## Translation coverage laws (plan 73)
+
+The family i18n contract is not only "every key is translated". These laws
+cover the failure modes a dictionary gate cannot see; each is enforced or
+audited in CI:
+
+- **Unreachable key** — a key can be complete in every locale and still never
+  render. `scripts/translations/inventory.py --check` fails when a catalogue
+  key has no static consumer.
+- **Server-emitted keys** — backend labels render as raw keys in the UI unless
+  the key exists in the frontend catalogue; `tests/test_frontend_i18n_keys.py`
+  pins every server-emitted key.
+- **Dynamic family** — a `t(`prefix.${value}`)` shape must match catalogue keys
+  or be declared value-driven, or the family silently empties out; the audit
+  lists each dynamic family and its allowed values.
+- **Hardcoded copy** — copy that never calls `t()` is invisible to every
+  dictionary gate; it carries an explicit budget and a documented list until a
+  lint rule can gate it (`docs/STATUS.md`).
+- **Locale registry** — the shipped-locale list drifts between i18n, menus, the
+  gate config and the backend enum; `SHIPPED_LOCALES` is the one source and
+  `i18n.registry.test.ts` pins the resources, TOML, enum and UI map to it.
