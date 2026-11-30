@@ -52,7 +52,7 @@ def _locale_keys(locale: str) -> set[str]:
 
 @pytest.fixture(scope="module")
 def catalogues() -> dict[str, set[str]]:
-    assert SHIPPED >= ["el", "en"], f"both shipped locales must exist, found {SHIPPED}"
+    assert set(SHIPPED) >= {"el", "en"}, f"both shipped locales must exist, found {SHIPPED}"
     return {locale: _locale_keys(locale) for locale in SHIPPED}
 
 

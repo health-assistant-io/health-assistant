@@ -181,14 +181,14 @@ Every `ClinicalEventType` belongs to exactly one **category** — a `Concept` of
 
 1. Add a concept entry to `backend/data/seeds/concepts.json` with `"kinds": ["event_category"]` and a unique `slug`.
 2. Add the slug to the `case` block in `frontend/src/components/events/EventTypeCard.tsx:getEventIcon` so the picker shows an icon for it.
-3. Add frontend translations under `events.category.{slug}.{name,description}` in both `frontend/src/locales/en.json` and `frontend/src/locales/el.json` (see *Localization*).
+3. Add frontend translations under `events.category.{slug}.{name,description}` in `frontend/src/locales/en.json` and every shipped locale file (see *Localization*).
 4. Restart — the seed loader reconciles the new concept, and types can reference it via `category_slug`.
 
 The `general-event` category is **always present** (seeded by `concepts.json` + defensively re-inserted by migration `p8e5f6g7h8i9` on fresh DBs). It's the NOT-NULL backfill target for types whose seed entry omits `category_slug`. You should rarely need to assign a type to it — every shipped type fits one of the four domain categories above.
 
 ## 8. Localization (i18n)
 
-The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in `frontend/src/locales/{en,el}.json`:
+The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr}.json`):
 
 ```
 events.type.{slug}.name           → "Pregnancy" / "Εγκυμοσύνη"
@@ -199,7 +199,7 @@ events.category.{slug}.description → "Pregnancy, fertility, and..." / "Εγκ�
 
 **Fallback behavior:** every display site calls `t(`events.type.${slug}.name`, type.name)` — the second argument is the fallback. A custom tenant-created type whose slug isn't in the i18n files renders its raw backend `name`/`description` instead of breaking. Localization is **progressive** — you don't have to ship translations for every custom type.
 
-**Bilingual search:** the type-picker search (`buildSearchableIndex` in `frontend/src/utils/clinicalEventSearch.ts`) matches **both** the English source strings and the current locale's translations. A Greek user can find "Pregnancy" by typing either `pregnancy` or `εγκυμοσύνη`.
+**Multilingual search:** the type-picker search (`buildSearchableIndex` in `frontend/src/utils/clinicalEventSearch.ts`) matches **both** the English source strings and the current locale's translations. A Greek user can find "Pregnancy" by typing either `pregnancy` or `εγκυμοσύνη`; the same holds for every shipped locale.
 
 ## 9. Occurrences (point-in-time episodes)
 

@@ -31,7 +31,17 @@
   `text dump` -> `texto sem estrutura`; `human-gated` -> `após sua aprovação`;
   `reasons over data` -> `analisa seus dados`.
 
-## 4. Terminology
+## 4. Address, Numbers, Dates and Punctuation
+
+- Address the reader as `você` consistently (unless a repository-local file
+  selects another form); avoid redundant `você`, `seu`, and `sua`.
+- Use a dot for thousands and a comma as the decimal separator: `1.000`,
+  `1,5`, `10,5 %`.
+- Write dates as `25 de novembro de 2026` and times as `10:30`.
+- Use Brazilian Portuguese sentence case and punctuation; use “…” for quotes
+  and do not copy English title case or dash-heavy phrasing.
+
+## 5. Terminology
 - Retain established technical terms where natural: `self-hosted`, `local-first`,
   `browser`, `desktop`, `web app`, `OCR`, `embeddings`, `API`, `Docker`,
   `markdown`, `streaming`, `hotkey`, `keyring`.

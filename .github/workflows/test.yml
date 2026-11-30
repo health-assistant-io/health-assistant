@@ -190,6 +190,16 @@ jobs:
           python3 scripts/translations/check_translations.py
           python3 scripts/translations/inventory.py --check
 
+      - name: Run zh-Hans Mechanical Gate
+        # H3 is waived via H12 (no native Chinese reviewer): the premium
+        # review pass plus this deterministic gate stand in. It rejects
+        # Traditional-only characters, mixed 您/你 register, placeholder or
+        # markup drift, and untranslated strings. The self-test proves the
+        # five negative controls still fail.
+        run: |
+          node scripts/check-zh-hans.mjs --self-test
+          node scripts/check-zh-hans.mjs
+
       - name: Run Frontend Vitest Suite
         run: |
           cd frontend
