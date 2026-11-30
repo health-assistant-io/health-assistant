@@ -10,7 +10,8 @@ import {
   type SettingCategory,
   type SettingDefinition,
 } from '../../services/settingsService';
-import { shouldShowTraditionalNotice } from '../layout/TraditionalChineseNotice';
+import { useSettingsStore } from '../../store/slices/settingsSlice';
+import TraditionalChineseNotice from '../layout/TraditionalChineseNotice';
 import { SettingsPanel } from './SettingsPanel';
 
 const LANGUAGE_DEFINITION: SettingDefinition = {
@@ -68,6 +69,12 @@ beforeEach(async () => {
 afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
+  localStorage.clear();
+  useSettingsStore.setState({
+    settingsLoaded: false,
+    settingsSources: {},
+    language: 'en',
+  });
   await i18n.changeLanguage('en');
   Reflect.deleteProperty(window.navigator, 'languages');
   Reflect.deleteProperty(window.navigator, 'language');
@@ -131,6 +138,12 @@ describe('SettingsPanel — language row reflects the running UI language', () =
     );
     const resetButton = await screen.findByTitle('Reset to inherited');
     expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('1');
+    // Simulate the store after an explicit save + reload: the server source is
+    // `user` (and the notice would still treat the preference as saved).
+    useSettingsStore.setState({
+      settingsLoaded: true,
+      settingsSources: { 'localization.language': 'user' },
+    });
 
     fireEvent.click(resetButton);
 
@@ -139,13 +152,15 @@ describe('SettingsPanel — language row reflects the running UI language', () =
     );
     expect(i18n.resolvedLanguage).toBe('zh-Hans');
     expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
-    expect(
-      shouldShowTraditionalNotice({
-        resolvedLanguage: i18n.resolvedLanguage,
-        browserLanguages: ['zh-TW'],
-        dismissed: false,
-        savedPreference: false,
-      }),
-    ).toBe(true);
+    expect(useSettingsStore.getState().settingsSources['localization.language']).toBe('default');
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <TraditionalChineseNotice />
+      </I18nextProvider>,
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '您正在浏览简体中文；繁体中文将随后推出',
+    );
   });
 });

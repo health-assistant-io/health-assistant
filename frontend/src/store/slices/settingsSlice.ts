@@ -231,10 +231,11 @@ export const useSettingsStore = create<SettingsState>()(
         // tiers (or, with no saved preference, the browser) resolve.
         clearLanguagePreference();
         let inherited: string | undefined;
+        let source = 'default';
         try {
           const eff = await settingsService.getEffective();
-          const source = eff.sources['localization.language'];
-          if (source && source !== 'default') {
+          source = eff.sources['localization.language'] || 'default';
+          if (source !== 'default') {
             inherited = eff.settings['localization.language'];
           }
         } catch {
@@ -256,6 +257,7 @@ export const useSettingsStore = create<SettingsState>()(
         set((state) => ({
           language: inherited,
           effectiveSettings: { ...state.effectiveSettings, 'localization.language': inherited },
+          settingsSources: { ...state.settingsSources, 'localization.language': source },
         }));
         return inherited;
       },
