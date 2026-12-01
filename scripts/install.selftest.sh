@@ -797,15 +797,26 @@ make_release_fixtures() { # dir-with-a-copy-of-the-sums
     printf '{"product": "health"}\n' > "$R/inner/installer.json"
     printf 'services: {}\n' > "$R/inner/docker/docker-compose.standalone.yml"
     tar -czf "$R/health-compose-v0.10.3.tar.gz" -C "$R/inner" .
+    BUNDLE_SHA="$(sha256sum "$R/health-compose-v0.10.3.tar.gz" | cut -d' ' -f1)"
+    BUNDLE_BYTES="$(wc -c < "$R/health-compose-v0.10.3.tar.gz")"
     cat > "$R/manifest.json" <<JSON
 {
   "schemaVersion": 2,
   "product": "health",
   "version": "0.10.3",
+  "tag": "v0.10.3",
+  "commit": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+  "contractVersion": "1",
   "images": {
     "backend": "$BACKEND_PIN",
     "frontend": "$FRONTEND_PIN"
-  }
+  },
+  "bundle": {
+    "file": "health-compose-v0.10.3.tar.gz",
+    "sha256": "$BUNDLE_SHA",
+    "bytes": $BUNDLE_BYTES
+  },
+  "sha256sums": {}
 }
 JSON
     ( cd "$R" && sha256sum health-compose-v0.10.3.tar.gz manifest.json > SHA256SUMS )

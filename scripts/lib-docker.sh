@@ -120,21 +120,34 @@ set_env_value() {
 
 # ── JSON helpers (manifest.json / installer.json in the bundle) ──────────────
 
-# backfill_env EXAMPLE ENV_FILE -> append release keys the env lacks, but only
-# non-secret keys with a non-empty default. Never overwrites an operator value.
+# backfill_env NEW_EXAMPLE OLD_EXAMPLE ENV_FILE -> append keys that are newly
+# introduced by this release (absent from the installed tree's example), are
+# not secret, and cannot change networking/security/debug posture. Never
+# overwrites; runs after the image pull so a failed pull leaves .env untouched.
 backfill_env() {
-    local example="$1" envf="$2" line key value
-    [ -f "$example" ] && [ -f "$envf" ] || return 0
+    local new_ex="$1" old_ex="$2" envf="$3" line key value old_keys=" "
+    [ -f "$new_ex" ] && [ -n "$old_ex" ] && [ -f "$old_ex" ] && [ -f "$envf" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in ''|'#'*) continue ;; esac
+        key="${line%%=*}"
+        case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+        old_keys="$old_keys$key "
+    done < "$old_ex"
     while IFS= read -r line || [ -n "$line" ]; do
         case "$line" in ''|'#'*) continue ;; esac
         key="${line%%=*}"; value="${line#*=}"
         case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+        case "$old_keys" in *" $key "*) continue ;; esac
         grep -q "^${key}=" "$envf" && continue
-        case "$key" in *SECRET*|*PASSWORD*|*TOKEN*|*KEY*|*URL*) continue ;; esac
+        case "$key" in
+            *PORT*|*HOST*|*BIND*|*URL*|*SECRET*|*PASSWORD*|*TOKEN*|*KEY*|DEBUG|*_ENV|*_MODE)
+                continue
+                ;;
+        esac
         [ -n "$value" ] || continue
         printf '%s=%s\n' "$key" "$value" >> "$envf"
         echo "Added ${key} to ${envf} from the release example"
-    done < "$example"
+    done < "$new_ex"
 }
 
 # install state (non-secret): the product, absolute install dir, port and

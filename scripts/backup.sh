@@ -93,6 +93,32 @@ STORAGE_BACKEND="${HA_OBJECT_STORAGE_BACKEND:-}"
 CLOUD="${HA_CLOUD_PROFILE:-}"
 DESTINATION="${BACKUP_DESTINATION:-}"
 
+# --check is a posture probe, never a backup: it must not mkdir, dump,
+# archive, upload, write a ledger row or prune. The bootstrap calls it before
+# the upgrade prompt.
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  if ! "${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx postgres; then
+    echo "backup check: the postgres service is not running — start the stack first." >&2
+    exit 2
+  fi
+  if [[ -n "${BACKUP_ENCRYPTION_KEY:-}" ]]; then
+    echo "backup check: encryption key is set (openssl)"
+    exit 0
+  fi
+  if command -v age >/dev/null 2>&1 && [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; then
+    echo "backup check: age recipient is set"
+    exit 0
+  fi
+  if [[ "${BACKUP_ALLOW_UNENCRYPTED:-}" == "1" ]]; then
+    echo "backup check: BACKUP_ALLOW_UNENCRYPTED=1 (local-only; not acceptable off-host)" >&2
+    exit 0
+  fi
+  echo "backup check: no backup encryption configured." >&2
+  echo "  Set BACKUP_ENCRYPTION_KEY, or install age and set BACKUP_AGE_RECIPIENT," >&2
+  echo "  then re-run the upgrade." >&2
+  exit 2
+fi
+
 if [ -z "${1:-}" ]; then
   if [ -n "${BACKUP_DIR:-}" ]; then
     OUT_DIR="$BACKUP_DIR"

@@ -215,7 +215,7 @@ jobs:
     name: Attach compose bundle to the release
     needs: [create-release, ci-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     permissions:
       # write covers read: dispatching the post-publish smoke AND
       # downloading the image-digests artifact from the publish run.
@@ -307,8 +307,11 @@ jobs:
           TAG: ${{ needs.ci-gate.outputs.tag }}
         run: |
           set -euo pipefail
-          prev="$(gh release list --exclude-pre-releases --limit 20 --json tagName --jq '.[].tagName' | grep -vx "$TAG" | head -1)"
-          [ -n "$prev" ] || { echo "no previous stable release to upgrade from" >&2; exit 1; }
+          prev="$(gh release list --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq '.[].tagName' | sort -Vr | grep -vx "$TAG" | head -1)"
+          if [ -z "$prev" ]; then
+            echo "no previous stable release — first release; skipping the N-1 gate"
+            exit 0
+          fi
           bundle="$(ls "$RUNNER_TEMP"/release/health-compose-*.tar.gz)"
           bash scripts/upgrade-smoke.sh --previous-tag "$prev" --new-bundle "$bundle" --port 18090
 

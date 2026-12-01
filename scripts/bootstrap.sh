@@ -303,7 +303,7 @@ has_terminal() {
 # script; a missing terminal reads as "no".
 ask_yes_no() {
   local ans=""
-  printf '%s' "$1"
+  printf '%s' "$1" >&2
   if [ -t 0 ]; then
     read -r ans || ans=""
   else
@@ -416,6 +416,14 @@ OFFLINE_FLAG="${OFFLINE_FLAG:-$(env_opt BUNDLE)}"
 env_image="$(env_opt IMAGE)"
 [ -z "$env_image" ] || USER_IMAGES+=("$env_image")
 [ -z "$REF_FLAG" ] || [ "$EDGE_MODE" -eq 0 ] || usage_error "--ref and --edge are mutually exclusive"
+case "${REF_FLAG:-}" in
+  latest|main|master)
+    usage_error "refusing mutable ref '$REF_FLAG' — pass an explicit release tag (e.g. vX.Y.Z). The release alias resolves a stable tag itself."
+    ;;
+esac
+if [ "$EDGE_MODE" -eq 1 ]; then
+  die 2 "--edge selects a branch, which is not a release — a branch has no release assets to verify. This bootstrap installs releases only; pass --ref vX.Y.Z."
+fi
 [ "$ROLLBACK" -eq 0 ] || [ "$UPGRADE" -eq 0 ] || usage_error "--rollback and --upgrade are mutually exclusive"
 [ "$ROLLBACK" -eq 0 ] || [ -z "$REF_FLAG" ] || usage_error "--rollback does not take --ref"
 
@@ -457,6 +465,13 @@ if [ "$CHECK_MODE" -eq 1 ]; then
   CHECK_DIR="${DIR_FLAG:-$DEFAULT_DIR}"
   CHECK_DIR="${CHECK_DIR/#\~/$HOME}"
   CHECK_DIR="${CHECK_DIR%/}"
+  if [ -z "$DIR_FLAG" ] && [ ! -d "$CHECK_DIR" ]; then
+    state_file="${NEURONECTION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/neuronection}/$PRODUCT/install.json"
+    if [ -f "$state_file" ]; then
+      state_dir="$(sed -n 's/.*"dir"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$state_file" | head -n1)"
+      [ -n "$state_dir" ] && [ -d "$state_dir" ] && CHECK_DIR="$state_dir"
+    fi
+  fi
   installed=""
   [ -f "$CHECK_DIR/manifest.json" ] && installed="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CHECK_DIR/manifest.json" | head -n1)"
   latest=""
@@ -466,7 +481,7 @@ if [ "$CHECK_MODE" -eq 1 ]; then
     latest="$(api_latest_tag 2>/dev/null || true)"
   fi
   # shellcheck disable=SC2012  # backup names are product-controlled
-  snapshot="$(ls -1t "$CHECK_DIR"/backups/*.tar.gz* "${XDG_DATA_HOME:-$HOME/.local/share}/neuronection/$PRODUCT/backups"/*.tar.gz* 2>/dev/null | head -n1 || true)"
+  snapshot="$(ls -1t "$CHECK_DIR"/backups/*.tar.gz* ${BACKUP_DIR:+"$BACKUP_DIR"/*.tar.gz*} "${XDG_DATA_HOME:-$HOME/.local/share}/neuronection/$PRODUCT/backups"/*.tar.gz* 2>/dev/null | head -n1 || true)"
   printf 'install dir: %s\n' "$CHECK_DIR"
   printf 'installed release: %s\n' "${installed:-unknown}"
   printf 'latest stable: %s\n' "${latest:-unresolved}"
@@ -543,6 +558,7 @@ fi
 # old tree, never a silent migration.
 UPGRADE_MODE=0
 EXISTING_FOUND=0
+installed_version=""; candidate_version=""; vcmp=0; behind=0; ahead=0
 if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   EXISTING_FOUND=1
   [ "$DRY_RUN" -eq 1 ] || lock_install
@@ -568,6 +584,8 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       candidate_version="$(api_latest_tag 2>/dev/null || true)"
       candidate_version="${candidate_version#v}"
     fi
+  elif [ -f "$(dirname "$OFFLINE_FLAG")/manifest.json" ]; then
+    candidate_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$(dirname "$OFFLINE_FLAG")/manifest.json" | head -n1)"
   fi
   vcmp=0
   if [ -n "$candidate_version" ] && [ -n "$installed_version" ]; then
@@ -596,7 +614,7 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       info "Dry run — the upgrade would download v${candidate_version}, take a backup, then run the new release's update.sh."
       UPGRADE_MODE=1
     elif has_terminal; then
-      if ask_yes_no "    Upgrade to v${candidate_version} now? A backup is taken first, then the image pin moves, migrations run and /health is checked; the previous pin is kept for rollback. [y/N] "; then
+      if ask_yes_no "    Upgrade to v${candidate_version} now? A local snapshot is taken first (encrypted when a backup key is configured), then the image pin moves, migrations run and health is checked; the previous pin is kept for rollback. [y/N] "; then
         UPGRADE_MODE=1
       else
         info "Not upgrading. To update later:"
@@ -655,7 +673,12 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
     for img in ${USER_IMAGES[@]+"${USER_IMAGES[@]}"}; do
       case "$img" in
         *=*) pin="$img" ;;
-        *)   pin="${IMAGE_KEYS%% *}=$img" ;;
+        *)
+          case "$IMAGE_KEYS" in
+            *" "*) die 1 "this product has multiple images — pass --image KEY=REF for each (keys: $IMAGE_KEYS)" ;;
+          esac
+          pin="${IMAGE_KEYS%% *}=$img"
+          ;;
       esac
       EXISTING_ARGS+=(--image "$pin")
     done
@@ -672,7 +695,7 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   fi
 fi
 if [ "$UPGRADE" -eq 1 ] && [ "$EXISTING_FOUND" -eq 0 ]; then
-  warn "--upgrade had no existing install to update — installing a fresh copy instead."
+  die 1 "--upgrade found no install in $DIR — check --dir, or run without --upgrade to install a fresh copy."
 fi
 if [ "$NO_BACKUP" -eq 1 ] && [ "$UPGRADE_MODE" -eq 0 ]; then
   warn "--no-backup only applies with an upgrade; nothing to skip."
@@ -771,10 +794,12 @@ if [ -n "$MANIFEST_FILE" ]; then
   manifest_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
   [ -z "$manifest_version" ] || RELEASE_DESC="$RELEASE_DESC (manifest version $manifest_version)"
   manifest_tag="$(sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
+  [ -n "$manifest_tag" ] || die 2 "manifest is missing its tag — refusing an unverifiable manifest; nothing was extracted."
   if [ -n "$manifest_tag" ] && [ -n "$REF" ] && [ "$manifest_tag" != "$REF" ]; then
     die 2 "manifest tag '$manifest_tag' does not match the requested release '$REF' — aborting; nothing was extracted."
   fi
   manifest_contract="$(sed -n 's/.*"contractVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
+  [ -n "$manifest_contract" ] || die 2 "manifest is missing its contractVersion — refusing an unverifiable manifest; nothing was extracted."
   if [ -n "$manifest_contract" ] && [ "$manifest_contract" != "$CONTRACT_VERSION" ]; then
     die 2 "manifest contractVersion '$manifest_contract' is not supported (this bootstrap is $CONTRACT_VERSION) — aborting; nothing was extracted."
   fi
@@ -786,6 +811,7 @@ if [ -n "$MANIFEST_FILE" ]; then
     fi
   fi
   manifest_bundle_sha="$(sed -n '/"bundle"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"sha256"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  [ -n "$manifest_bundle_sha" ] || die 2 "manifest is missing bundle.sha256 — refusing an unverifiable manifest; nothing was extracted."
   if [ -n "$manifest_bundle_sha" ] && [ "$manifest_bundle_sha" != "$ACTUAL_SHA" ]; then
     die 2 "manifest bundle.sha256 does not match the downloaded bundle — aborting; nothing was extracted."
   fi
@@ -830,7 +856,12 @@ done
 for img in ${USER_IMAGES[@]+"${USER_IMAGES[@]}"}; do
   case "$img" in
     *=*) pin="$img" ;;
-    *)   pin="${IMAGE_KEYS%% *}=$img" ;;
+    *)
+      case "$IMAGE_KEYS" in
+        *" "*) die 1 "this product has multiple images — pass --image KEY=REF for each (keys: $IMAGE_KEYS)" ;;
+      esac
+      pin="${IMAGE_KEYS%% *}=$img"
+      ;;
   esac
   INSTALL_ARGS+=(--image "$pin")
 done
@@ -878,25 +909,6 @@ if [ ! -f "$NEW_DIR/scripts/install.sh" ]; then
   die 2 "extracted bundle is incomplete (scripts/install.sh missing) — nothing was swapped."
 fi
 
-# Operator state the bundle does not carry.
-for rel in docker/.env .env \
-           docker/docker-compose.override.yml docker/docker-compose.override.yaml \
-           docker/docker-compose.integrations.yml \
-           docker/certs docker/nginx-TLS.conf; do
-  if [ -e "$DIR/$rel" ]; then
-    if ! mkdir -p "$NEW_DIR/$(dirname "$rel")" || ! cp -a "$DIR/$rel" "$NEW_DIR/$rel"; then
-      rm -rf "$NEW_DIR"
-      die 2 "could not preserve $rel — nothing was swapped."
-    fi
-  fi
-done
-if [ -d "$DIR/backups" ]; then
-  if ! cp -a "$DIR/backups" "$NEW_DIR/backups"; then
-    rm -rf "$NEW_DIR"
-    die 2 "could not preserve backups — nothing was swapped."
-  fi
-fi
-
 # Per-file verification against the release manifest (defence in depth; the
 # bundle SHA is already verified). python3 is optional here.
 if [ -n "$MANIFEST_FILE" ] && command -v python3 >/dev/null 2>&1; then
@@ -921,6 +933,25 @@ PYVERIFY
   then
     rm -rf "$NEW_DIR"
     die 2 "the extracted tree does not match the release manifest hashes — nothing was swapped."
+  fi
+fi
+
+# Operator state the bundle does not carry.
+for rel in docker/.env .env \
+           docker/docker-compose.override.yml docker/docker-compose.override.yaml \
+           docker/docker-compose.integrations.yml \
+           docker/certs docker/nginx-TLS.conf; do
+  if [ -e "$DIR/$rel" ]; then
+    if ! mkdir -p "$NEW_DIR/$(dirname "$rel")" || ! cp -a "$DIR/$rel" "$NEW_DIR/$rel"; then
+      rm -rf "$NEW_DIR"
+      die 2 "could not preserve $rel — nothing was swapped."
+    fi
+  fi
+done
+if [ -d "$DIR/backups" ]; then
+  if ! cp -a "$DIR/backups" "$NEW_DIR/backups"; then
+    rm -rf "$NEW_DIR"
+    die 2 "could not preserve backups — nothing was swapped."
   fi
 fi
 
@@ -952,6 +983,7 @@ fi
 cd "$DIR"
 if [ "$UPGRADE_MODE" -eq 1 ]; then
   info "Handing off to the new release's updater (interactive questions go to your terminal)."
+  export PREVIOUS_TREE="$OLD_DIR"
   rc=0
   if [ ! -t 0 ] && { : < /dev/tty; } 2>/dev/null; then
     bash scripts/update.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} < /dev/tty || rc=$?
@@ -959,10 +991,18 @@ if [ "$UPGRADE_MODE" -eq 1 ]; then
     bash scripts/update.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} || rc=$?
   fi
   if [ "$rc" -ne 0 ]; then
-    printf '\n%s\n' "==> Upgrade did not complete (exit ${rc}). The current containers were not removed."
-    printf '%s\n' "    The previous image pin is kept as a comment in docker/.env."
-    printf '%s\n' "    Retry / roll back:  bash scripts/update.sh --image <previous pin>"
-    printf '%s\n' "    Data restore:       bash scripts/restore.sh <pre-upgrade archive>"
+    # The updater persists the pin only after health, so .env is still the
+    # previous release; restore the old manifest so a re-run offers the same
+    # upgrade again instead of claiming the new version is installed.
+    if [ -f "$OLD_DIR/manifest.json" ]; then
+      cp "$OLD_DIR/manifest.json" "$DIR/manifest.json" 2>/dev/null || true
+    fi
+    printf '\n%s\n' "==> Upgrade did not complete (exit ${rc})."
+    printf '%s\n' "    .env still has the previous image pin (the new pin is written only after health)."
+    printf '%s\n' "    THE CURRENT TREE IS THE NEW RELEASE; the previous tree is at $OLD_DIR."
+    printf '%s\n' "    Restore the previous tree:  curl -fsSL https://neuronection.com/install/$PRODUCT.sh | bash -s -- --rollback --dir $DIR"
+    printf '%s\n' "    Containers may already run the new images; inspect with 'docker compose ps'."
+    printf '%s\n' "    If the migration ran, restore the pre-upgrade snapshot."
   fi
   exit "$rc"
 fi

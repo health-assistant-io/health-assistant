@@ -86,9 +86,6 @@ check_docker
 # ── product config (installer.json ships with the bundle) ───────────────────
 HEALTH_PATH="$(json_field installer.json healthPath)"; [ -n "$HEALTH_PATH" ] || HEALTH_PATH="/health"
 READY_PATH="$(json_field installer.json readyPath)"
-for ex in docker/.env.production.example .env.production.example docker/.env.example; do
-    [ -f "$ex" ] && { backfill_env "$ex" "$ENV_FILE"; break; }
-done
 IMAGE_ENV="$(json_field installer.json imageEnv)"; [ -n "$IMAGE_ENV" ] || IMAGE_ENV="IMAGE_TAG"
 IMAGE_KEYS="$(json_keys installer.json imageKeys)"
 if [ -z "$IMAGE_KEYS" ]; then
@@ -301,6 +298,14 @@ if [ "$NO_PULL" -eq 0 ]; then
         echo "  local images, or fix the network/credentials." >&2
         exit 2
     fi
+fi
+
+# Non-secret keys introduced by this release are added only after the image
+# pull; the installed tree's example tells new from existing keys.
+if [ -n "${PREVIOUS_TREE:-}" ]; then
+    for ex in docker/.env.production.example .env.production.example docker/.env.example; do
+        [ -f "$ex" ] && { backfill_env "$ex" "$PREVIOUS_TREE/$ex" "$ENV_FILE"; break; }
+    done
 fi
 
 # One-time ADR-0022 DB/role rename (neuro_* → neuronection_*), before the

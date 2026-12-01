@@ -53,6 +53,16 @@ if grep -q -- '--no-token' "$INST/scripts/install.sh"; then
 fi
 ( cd "$INST" && bash scripts/install.sh "${INSTALL_ARGS[@]}" )
 
+# Health runs with HA_APP_ENV=production and TrustedHostMiddleware rejects a
+# bare 127.0.0.1 Host; probe through the configured public host instead.
+probe() { # PATH
+  local path="$1" origin host
+  origin="$(grep -m1 -E '^(APP_URL|FRONTEND_URL|HA_APP_URL)=' "$INST/.env" 2>/dev/null | cut -d= -f2- || true)"
+  host="${origin#*://}"; host="${host%%/*}"; host="${host%%:*}"
+  [ -n "$host" ] || host="localhost"
+  curl -fsS -H "Host: $host" "http://127.0.0.1:$PORT$path" >/dev/null
+}
+
 echo "==> Upgrading to the bundle built by this release"
 bash "$ROOT/scripts/bootstrap.sh" --upgrade --offline "$NEW" --dir "$INST"
 
@@ -69,11 +79,11 @@ EXPECTED_FRONTEND="$(sed -n 's/.*"frontend"[[:space:]]*:[[:space:]]*"\([^"]*\)".
   || { echo "FAIL: backend pin is '$NEW_BACKEND', expected '$EXPECTED_BACKEND'" >&2; exit 1; }
 [ "$NEW_FRONTEND" = "$EXPECTED_FRONTEND" ] \
   || { echo "FAIL: frontend pin is '$NEW_FRONTEND', expected '$EXPECTED_FRONTEND'" >&2; exit 1; }
-curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null
-curl -fsS "http://127.0.0.1:$PORT/ready" >/dev/null
+probe /health
+probe /ready
 
 echo "==> Idempotent second upgrade"
 bash "$ROOT/scripts/bootstrap.sh" --upgrade --offline "$NEW" --dir "$INST" --no-backup
-curl -fsS "http://127.0.0.1:$PORT/health" >/dev/null
+probe /health
 
 echo "upgrade smoke: OK ($PREV -> $(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(dirname "$NEW")/manifest.json" | head -1))"

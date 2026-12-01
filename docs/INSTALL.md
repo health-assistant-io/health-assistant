@@ -128,7 +128,7 @@ Working from a clone runs the same installer against the repo layout:
    ```bash
    curl http://localhost:8090/health
    # Expected: {"status":"healthy",...}
-   curl http://localhost/ready
+   curl http://localhost:8090/ready
    # Expected: {"status":"ready",...}
    ```
 
@@ -270,7 +270,8 @@ Either path takes a backup first (`scripts/backup.sh`; skip with
 bundle over the install directory (the bundle carries no `.env`), places the
 new `manifest.json`, and runs the new release's `scripts/update.sh` — pins
 move, the stack is recreated and `/health` + `/ready` are awaited, with the
-previous pins kept for rollback. With no terminal it prints the `--upgrade`
+previous pins kept for rollback. The previous tree is kept at `<install>.old`;
+re-run the one-liner with `--rollback` to swap it back. With no terminal it prints the `--upgrade`
 command instead of prompting and re-runs the current installer.
 
 An update moves the image pins to a new release — deliberately, with the
