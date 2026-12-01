@@ -16,7 +16,7 @@ import { TenantSwitcher } from './TenantSwitcher';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { useTenantSwitchStore } from '../../store/slices/tenantSwitchSlice';
-import { UI_LANGUAGES } from '../../lib/uiLanguages';
+import { uiLocaleOptions } from '../../lib/uiLanguages';
 
 function Header() {
   const { t } = useTranslation();
@@ -296,9 +296,9 @@ function Header() {
             status={menuStatus}
             language={language}
             onLanguageChange={setLanguage}
-            languages={UI_LANGUAGES.map((language) => ({
-              id: language.code,
-              label: language.nativeName,
+            languages={uiLocaleOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
             }))}
             theme={theme === 'dark' ? 'dark' : 'light'}
             onThemeChange={(next) => setTheme(next === 'dark' ? 'dark' : 'light')}
