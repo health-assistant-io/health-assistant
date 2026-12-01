@@ -33,6 +33,9 @@
 #                        and for restores into a second, empty Timescale instance.
 #   --pg-network NET     Docker network of that container (required with
 #                        --pg-container; the timescale image provides psql).
+#   --with-env           Write the env file carried in the archive beside the
+#                        live .env (never over it, mode 600) and print a
+#                        key-level diff.
 #   -h, --help           This help.
 #
 # Exit codes: 0 ok · 1 usage · 2 refused/safety stop · 3 restore failed ·
@@ -81,6 +84,7 @@ PROBE_TENANT=""
 PG_MODE="compose"
 PG_CONTAINER=""
 PG_NETWORK=""
+WITH_ENV=0
 
 usage() {
   awk 'FNR==1 { next } /^# Usage:/ { p=1 } p && /^#/ { sub(/^# ?/, ""); print; next } p { exit }' "$0"
@@ -97,6 +101,7 @@ while [[ $# -gt 0 ]]; do
     --skip-app-tier) SKIP_APP_TIER=1; SKIP_ERASURE=1; shift ;;
     --pg-container) PG_MODE="container"; PG_CONTAINER="${2:?--pg-container requires a container name}"; shift 2 ;;
     --pg-network) PG_NETWORK="${2:?--pg-network requires a network name}"; shift 2 ;;
+    --with-env) WITH_ENV=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
     *) [[ -z "$ARCHIVE" ]] || { echo "Unexpected argument: $1" >&2; exit 1; }; ARCHIVE="$1"; shift ;;
@@ -104,12 +109,15 @@ while [[ $# -gt 0 ]]; do
 done
 
 # ── Usage-level validation (no docker needed) ───────────────────────────────
+# The lock is taken only once the arguments are valid: --help never blocks.
+
 if [[ -z "$ARCHIVE" || -z "$TARGET" ]]; then
   echo "Usage: scripts/restore.sh <archive.tar.gz> --target <new-db-name> [--yes] [options]" >&2
   [[ -n "$ARCHIVE" ]] || echo "  missing: <archive.tar.gz>" >&2
   [[ -n "$TARGET" ]] || echo "  missing: --target <new-db-name> (a THROWAWAY database — the live DB is never a target)" >&2
   exit 1
 fi
+take_install_lock "$ROOT"
 if [[ ! -f "$ARCHIVE" ]]; then
   echo "No such archive: $ARCHIVE" >&2
   exit 2
@@ -317,9 +325,43 @@ WORK="$(mktemp -d)"
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT
 
+# Decrypt with the operator-held key before extracting. Health backups are
+# .enc: OpenSSL (BACKUP_ENCRYPTION_KEY) or age (age identity).
+case "$ARCHIVE" in
+  *.age)
+    command -v age >/dev/null 2>&1 \
+      || { echo "age is not installed — needed to decrypt $ARCHIVE" >&2; exit 1; }
+    PLAINTEXT="$WORK/$(basename "${ARCHIVE%.age}")"
+    echo "==> Decrypting $ARCHIVE (age)"
+    age -d -o "$PLAINTEXT" "$ARCHIVE" || { echo "age decryption failed" >&2; exit 1; }
+    ARCHIVE="$PLAINTEXT"
+    ;;
+  *.enc)
+    PLAINTEXT="$WORK/$(basename "${ARCHIVE%.enc}")"
+    if [[ -n "${BACKUP_ENCRYPTION_KEY:-}" ]]; then
+      command -v openssl >/dev/null 2>&1 \
+        || { echo "openssl is not installed — needed to decrypt $ARCHIVE" >&2; exit 1; }
+      echo "==> Decrypting $ARCHIVE (OpenSSL)"
+      openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+        -in "$ARCHIVE" -out "$PLAINTEXT" -pass env:BACKUP_ENCRYPTION_KEY \
+        || { echo "OpenSSL decryption failed (wrong BACKUP_ENCRYPTION_KEY?)" >&2; exit 1; }
+    elif command -v age >/dev/null 2>&1; then
+      echo "==> Decrypting $ARCHIVE (age)"
+      age -d -o "$PLAINTEXT" "$ARCHIVE" || { echo "age decryption failed" >&2; exit 1; }
+    else
+      echo "refusing: $ARCHIVE is encrypted; set BACKUP_ENCRYPTION_KEY (OpenSSL) or install age" >&2
+      exit 1
+    fi
+    ARCHIVE="$PLAINTEXT"
+    ;;
+esac
+
 echo "==> Extracting $ARCHIVE"
 tar xzf "$ARCHIVE" -C "$WORK"
 [[ -f "$WORK/database.dump" ]] || { echo "refusing: archive has no database.dump" >&2; exit 2; }
+if [[ "$WITH_ENV" -eq 1 ]]; then
+  place_archived_env "$WORK/env" "$ROOT" ".env" || exit 1
+fi
 if [[ -f "$WORK/manifest.json" ]]; then
   echo "==> Manifest:"
   sed 's/^/    /' "$WORK/manifest.json"

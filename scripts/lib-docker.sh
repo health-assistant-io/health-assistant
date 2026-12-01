@@ -34,6 +34,57 @@ ENV_FILE=".env"
 # sibling scripts (upgrade-check.sh) without relying on the caller's cwd.
 LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+
+# take_install_lock [ROOT] — serialise install/update/backup/restore on one
+# install tree. The bootstrap exports NEURONECTION_LOCK_HELD=1 (and
+# NEURONECTION_LOCK_FILE) when it already holds the lock; children then skip
+# it so flock cannot deadlock against itself.
+take_install_lock() {
+    local root="${1:-$(pwd)}"
+    if [ "${NEURONECTION_LOCK_HELD:-0}" = "1" ]; then return 0; fi
+    if ! command -v flock >/dev/null 2>&1; then
+        echo "warning: flock not available — the install lock is skipped." >&2
+        return 0
+    fi
+    local lockfile="${NEURONECTION_LOCK_FILE:-${root%/}.installer.lock}"
+    exec 9>"$lockfile" || { echo "error: cannot create $lockfile" >&2; exit 1; }
+    if ! flock -w 30 9; then
+        echo "error: another install, upgrade, backup or restore is running for $root — wait for it to finish." >&2
+        exit 1
+    fi
+    export NEURONECTION_LOCK_HELD=1
+    export NEURONECTION_LOCK_FILE="$lockfile"
+}
+
+
+# place_archived_env SRC ROOT REL — write the env file carried in a backup
+# beside (never over) the live one, mode 600, and print a key-level diff.
+# Values are compared but never printed: the archive is secret material.
+place_archived_env() {
+    local src="$1" root="$2" rel="${3:-docker/.env}" target out key val
+    if [ ! -f "$src" ]; then
+        echo "warning: this archive carries no env file — nothing to place." >&2
+        return 0
+    fi
+    target="$root/$rel"
+    out="$target.restored"
+    install -m 600 "$src" "$out" || { echo "error: cannot write $out" >&2; return 1; }
+    echo "==> Archived environment written to $out (mode 600)."
+    echo "    The live $target was NOT modified. Review the key-level diff below,"
+    echo "    merge what you need by hand, then remove $out."
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in ''|'#'*) continue ;; esac
+        key="${line%%=*}"; val="${line#*=}"
+        case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+        if ! grep -q "^${key}=" "$target" 2>/dev/null; then
+            echo "    only in archive: $key"
+        elif [ "$(grep -m1 "^${key}=" "$target" | cut -d= -f2-)" != "$val" ]; then
+            echo "    differs:         $key"
+        fi
+    done < "$src"
+    return 0
+}
+
 die() {
     echo -e "${RED}Error: $1${NC}" >&2
     exit 1

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Restore places the archived env, and PHI snapshots need consent.** `restore.sh --with-env` writes `.env.restored` (mode 600, key-level diff, never over the live file) and decrypts `.enc`/`.age` archives. One `<install>.installer.lock` serialises install/update/backup/restore. An unencrypted pre-upgrade snapshot of PHI now requires explicit consent before any download. Releases attach to a draft and publish only after the N-1 smoke.
+
 - **Upgrades swap a staged tree and keep a rollback.** The bundle extracts into
   `<install>.new`, carries over `.env`, the compose override, certificates and
   backups, swaps only after verification, and keeps the previous tree at

@@ -302,7 +302,7 @@ one-time post-upgrade actions.
 bash scripts/update.sh --image backend=<previous pin> --image frontend=<previous pin>
 ```
 
-Restore data from the pre-upgrade backup with `scripts/restore.sh` when the
+Restore data from the pre-upgrade backup into a throwaway target with `scripts/restore.sh --target <new-db> --yes` (add `--with-env` to place the archived env beside `.env`) when the
 release changed the schema. The installer/updater never migrates data
 itself — migrations run in the one-shot `migrate` service at stack start.
 

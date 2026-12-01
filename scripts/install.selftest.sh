@@ -388,7 +388,7 @@ required = ["product", "title", "repo", "repoDir", "targetPath", "phase",
             "bundlePrefix", "bootstrapAsset", "envPrefix", "imageEnv",
             "imageKeys", "defaultDirName", "defaultPort", "healthPath",
             "readyPath", "setupMode", "minRamGb", "docsUrl", "installUrl",
-            "contractVersion", "installFlags", "cookiePrefix"]
+            "contractVersion", "installFlags", "cookiePrefix", "sensitiveBackups"]
 cfg = json.load(open(sys.argv[1]))
 missing = [k for k in required if k not in cfg]
 extra = [k for k in cfg if k not in required]
@@ -410,6 +410,7 @@ need = {"no-pull", "no-wait", "auto-ports", "no-ports", "http-port", "app-url", 
         "env-only", "reset", "yes", "image-tag", "no-token"}
 assert need <= flags, "installFlags missing: %s" % (need - flags)
 assert cfg["cookiePrefix"] == "ha_", cfg["cookiePrefix"]
+assert cfg["sensitiveBackups"] is True, cfg["sensitiveBackups"]
 print("installer.json schema shape OK")
 PY
 }

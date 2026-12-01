@@ -11,6 +11,11 @@ on:
         required: true
         type: string
 
+# One release pipeline at a time: two tags must never race the latest alias.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   create-release:
     runs-on: ubuntu-latest
@@ -206,21 +211,20 @@ jobs:
   #                                      and health-assistant.io/install.sh
   #                                      redirect to)
   #
-  # The release is a DRAFT while all of the above is uploaded and verified;
-  # the last two steps of this job then (1) publish it — the only moment it
-  # becomes releases/latest, with every asset already attached — and
-  # (2) dispatch the release smoke on the published tag. A failure anywhere
-  # earlier leaves the release a draft: no 404 window on the one-liner.
+  # The release stays a DRAFT while all of the above is uploaded and
+  # verified. The separate upgrade-smoke job then proves the N-1 -> N
+  # upgrade against that draft, and publish-release is the only moment it
+  # becomes public (and takes releases/latest). A failure anywhere earlier
+  # leaves the release a draft: no 404 window and no unproven release.
   attach-release-artifacts:
     name: Attach compose bundle to the release
     needs: [create-release, ci-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
-      # write covers read: dispatching the post-publish smoke AND
-      # downloading the image-digests artifact from the publish run.
-      actions: write
-      contents: write # upload assets to the draft release, then publish it
+      # Upload assets to the draft release (the digest artifact download
+      # needs only read, which contents: write also covers).
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -300,22 +304,71 @@ jobs:
             --clobber
           echo "Attached compose bundle, manifest, SHA256SUMS and the bootstrap assets to release $TAG"
 
-      - name: Upgrade smoke (N-1 -> N)
+  upgrade-smoke:
+    name: Upgrade smoke (N-1 -> N)
+    needs: [create-release, ci-gate, attach-release-artifacts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      # Draft releases are only visible to writers; this job downloads the
+      # just-uploaded draft bundle to prove the upgrade before publication.
+      contents: write
+      packages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Previous stable tag
+        id: prev
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.ci-gate.outputs.tag }}
         run: |
           set -euo pipefail
-          prev="$(gh release list --exclude-drafts --exclude-pre-releases --limit 50 --json tagName --jq '.[].tagName' | sort -Vr | grep -vx "$TAG" | head -1)"
-          if [ -z "$prev" ]; then
+          tag="$(timeout 2m gh release list --exclude-drafts --exclude-pre-releases --limit 50 \
+                  --json tagName --jq '.[].tagName' | sort -Vr | grep -vx "$TAG" | head -1 || true)"
+          if [ -z "$tag" ]; then
             echo "no previous stable release — first release; skipping the N-1 gate"
+            echo "tag=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          bundle="$(ls "$RUNNER_TEMP"/release/health-compose-*.tar.gz)"
-          bash scripts/upgrade-smoke.sh --previous-tag "$prev" --new-bundle "$bundle" --port 18090
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Publish the release (all assets attached and verified)
+      - name: Download this release's draft bundle
+        if: steps.prev.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.ci-gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/new"
+          timeout 10m gh release download "$TAG" \
+            --pattern 'health-compose-*.tar.gz' --pattern manifest.json --pattern SHA256SUMS \
+            --dir "$RUNNER_TEMP/new"
+
+      - name: Install N-1 and upgrade
+        if: steps.prev.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          bundle="$(ls "$RUNNER_TEMP"/new/health-compose-*.tar.gz)"
+          timeout 40m bash scripts/upgrade-smoke.sh --previous-tag "${{ steps.prev.outputs.tag }}" --new-bundle "$bundle" --port 18090
+
+  publish-release:
+    name: Publish the release
+    needs: [create-release, ci-gate, attach-release-artifacts, upgrade-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - name: Publish the release (all assets attached and the smoke green)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -326,16 +379,24 @@ jobs:
           # This is the ONLY moment the release becomes public. It is a draft
           # right now, so releases/latest still points at the previous
           # release and the one-liner never 404'd while these assets were
-          # uploading. Everything above (digest download, bundle build,
-          # staged SHA256SUMS verification, asset upload) has run green to
-          # get here; a failure anywhere earlier simply left the release a
-          # draft.
+          # uploading, nor can it reach an unproven release.
           if [ "$IS_PRERELEASE" = "true" ]; then
-            # Prereleases never take the releases/latest alias.
-            gh release edit "$TAG" --draft=false
-          else
-            gh release edit "$TAG" --draft=false --latest
+            gh release edit "$TAG" --draft=false --latest=false
+            echo "Published prerelease $TAG — the latest alias stays put."
+            exit 0
           fi
+          # Never move the latest alias backwards for a backport/older tag.
+          prev="$(timeout 2m gh release list --exclude-drafts --exclude-pre-releases --limit 50 \
+                    --json tagName --jq '.[].tagName' | grep -vx "$TAG" | sort -Vr | head -1 || true)"
+          if [ -n "$prev" ]; then
+            newest="$(printf '%s\n%s\n' "${prev#v}" "${TAG#v}" | sort -V | tail -1)"
+            if [ "$newest" != "${TAG#v}" ]; then
+              gh release edit "$TAG" --draft=false --latest=false
+              echo "::warning::$TAG is older than the current latest ($prev) — published without moving the alias."
+              exit 0
+            fi
+          fi
+          gh release edit "$TAG" --draft=false --latest
           echo "Published release $TAG — releases/latest now resolves to it with all assets attached."
 
       - name: Trigger the release smoke on the published release
@@ -350,10 +411,7 @@ jobs:
           # rule), so the `release: published` trigger in release-smoke.yml
           # never fires for a pipeline publish. Dispatch it explicitly, by
           # tag, now that the release is live with its assets.
-          # Non-fatal by design: the release is already published and
-          # latest — a missing smoke workflow on this ref must not fail the
-          # release; run the smoke manually (workflow_dispatch, tag) instead.
-          if gh workflow run release-smoke.yml --ref "$TAG" -f tag="$TAG"; then
+          if timeout 2m gh workflow run release-smoke.yml --ref "$TAG" -f tag="$TAG"; then
             echo "Dispatched release-smoke.yml for $TAG (the post-publish G4 gate)."
           else
             echo "::warning::could not dispatch release-smoke.yml for $TAG — it may not exist on this ref yet. Run it manually (workflow_dispatch, tag=$TAG)."

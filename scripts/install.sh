@@ -65,7 +65,9 @@ print_help() {
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
 source "$SCRIPT_DIR/lib-docker.sh"
+
 
 # ── flags ───────────────────────────────────────────────────────────────────
 ENV_ONLY=0 NO_PULL=0 NO_WAIT=0 AUTO_PORTS=0 NO_PORTS=0 RESET=0 RESET_YES=0 RESET_ALL=0
@@ -128,6 +130,8 @@ if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
 fi
 
 check_cwd
+take_install_lock "$(cd "$SCRIPT_DIR/.." && pwd)"
+
 check_docker
 # The standalone stack relies on compose-spec features (service_completed_
 # successfully, profiles) — the v1 fallback lib-docker.sh tolerates elsewhere

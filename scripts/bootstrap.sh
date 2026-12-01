@@ -72,6 +72,7 @@ readonly DEFAULT_DIR="~/health-assistant"
 readonly DOCS_URL="https://health-assistant.io/docs"
 readonly MIN_RAM_GB="8"
 readonly IMAGE_KEYS="backend frontend"
+readonly SENSITIVE_BACKUPS="1"
 
 if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
   printf 'error: bash >= 4 is required (this is bash %s).\n' "$BASH_VERSION" >&2
@@ -341,8 +342,25 @@ snapshot_backup_env() {
   grep -qE '^(BACKUP_ENCRYPTION_KEY|BACKUP_AGE_RECIPIENT|SA_BACKUP_AGE_RECIPIENT)=' "$envf" && has_crypto=1
   grep -qE '^(BACKUP_REMOTE|BACKUP_DESTINATION|SA_BACKUP_RCLONE_REMOTE|SA_BACKUP_S3_URI|SA_BACKUP_AZURE_URL)=' "$envf" && has_remote=1
   if [ "$has_crypto" -eq 0 ] && [ "$has_remote" -eq 0 ]; then
-    warn "no backup encryption configured — the local pre-upgrade snapshot is unencrypted (mode 600). Set BACKUP_AGE_RECIPIENT if you want it encrypted."
-    export BACKUP_ALLOW_UNENCRYPTED="${BACKUP_ALLOW_UNENCRYPTED:-1}"
+    if [ "$SENSITIVE_BACKUPS" -eq 1 ]; then
+      # PHI policy: encryption is the default, so an unencrypted snapshot is
+      # an explicit, informed choice — asked BEFORE the upgrade prompt so the
+      # operator never agrees to an upgrade whose snapshot cannot be trusted.
+      warn "no backup encryption configured — this instance holds sensitive data and the local pre-upgrade snapshot would be UNENCRYPTED (mode 600)."
+      printf '    Set BACKUP_AGE_RECIPIENT (or BACKUP_ENCRYPTION_KEY) to encrypt it.\n' >&2
+      if [ "$NO_BACKUP" -eq 1 ]; then
+        warn "--no-backup: this upgrade will run with NO snapshot of sensitive data."
+      elif ! has_terminal; then
+        die 1 "refusing an unencrypted snapshot of sensitive data without explicit consent. Set BACKUP_AGE_RECIPIENT, or re-run interactively. Nothing was downloaded or changed."
+      elif ! ask_yes_no "    Continue with an UNENCRYPTED local snapshot anyway? [y/N] "; then
+        die 1 "aborted — configure backup encryption (BACKUP_AGE_RECIPIENT) or pass --no-backup explicitly. Nothing was downloaded or changed."
+      else
+        export BACKUP_ALLOW_UNENCRYPTED="${BACKUP_ALLOW_UNENCRYPTED:-1}"
+      fi
+    else
+      warn "no backup encryption configured — the local pre-upgrade snapshot is unencrypted (mode 600). Set BACKUP_AGE_RECIPIENT if you want it encrypted."
+      export BACKUP_ALLOW_UNENCRYPTED="${BACKUP_ALLOW_UNENCRYPTED:-1}"
+    fi
   elif [ "$has_crypto" -eq 0 ] && [ "$has_remote" -eq 1 ]; then
     SNAPSHOT_NEEDS_CRYPTO=1
   fi
@@ -368,11 +386,19 @@ backup_check() {
 # the install dir; the kernel releases it on exit.
 lock_install() {
   command -v flock >/dev/null 2>&1 || { warn "flock not available — skipping the concurrent-run lock."; return 0; }
+  # One lock per install tree, shared with install/update/backup/restore.
+  # It lives BESIDE the install dir (<dir>.installer.lock) so the path is the
+  # same before the dir exists (fresh install) and afterwards; every child
+  # script reuses it via the exported NEURONECTION_LOCK_FILE.
   local lockfile="${DIR%/}.installer.lock"
   exec 9>"$lockfile" || { warn "could not create $lockfile — skipping the lock."; return 0; }
   if ! flock -n 9; then
     die 1 "another install or upgrade is already running for $DIR — wait for it to finish."
   fi
+  # The child installer/updater/backup must not take the same lock again
+  # (flock is per open file description; a second open would deadlock).
+  export NEURONECTION_LOCK_HELD=1
+  export NEURONECTION_LOCK_FILE="$lockfile"
 }
 
 # ── parse flags ──────────────────────────────────────────────────────────────
@@ -595,6 +621,21 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   [ "$vcmp" = "1" ] && behind=1
   [ "$vcmp" = "-1" ] && ahead=1
 
+  # Backup posture BEFORE the upgrade prompt: the operator must not agree to
+  # an upgrade whose snapshot cannot be taken (or, for PHI, cannot be
+  # trusted). Every check here is read-only; the real snapshot still happens
+  # after the bundle has been downloaded and verified.
+  if [ "$NO_BACKUP" -eq 0 ] && [ "$DRY_RUN" -eq 0 ] \
+      && { [ "$UPGRADE" -eq 1 ] || [ "$behind" -eq 1 ] || [ "$ahead" -eq 1 ]; }; then
+    snapshot_backup_env
+    if [ "$SNAPSHOT_NEEDS_CRYPTO" -eq 1 ]; then
+      die 1 "a backup destination is configured without encryption — refusing to upload the pre-upgrade snapshot unencrypted. Set BACKUP_AGE_RECIPIENT (or a key), or re-run with --no-backup explicitly. Nothing was downloaded."
+    fi
+    if ! backup_check; then
+      die 1 "the pre-upgrade backup is not ready (see above). Fix it, or re-run with --no-backup to skip the snapshot explicitly. Nothing was downloaded or changed."
+    fi
+  fi
+
   if [ "$UPGRADE" -eq 1 ]; then
     if [ -z "$REF_FLAG" ] && [ -z "$OFFLINE_FLAG" ] && [ -z "$candidate_version" ]; then
       die 2 "could not resolve the release to upgrade to (GitHub API unreachable). Pass --ref vX.Y.Z, or use --offline BUNDLE."
@@ -653,16 +694,6 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       info "Updating to v${offline_version:-unknown} (offline) ..."
     else
       info "Running the release's updater ..."
-    fi
-  fi
-
-  if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ] && [ "$DRY_RUN" -eq 0 ]; then
-    snapshot_backup_env
-    if [ "$SNAPSHOT_NEEDS_CRYPTO" -eq 1 ]; then
-      die 1 "a backup destination is configured without encryption — refusing to upload the pre-upgrade snapshot unencrypted. Set BACKUP_AGE_RECIPIENT (or a key), or re-run with --no-backup explicitly. Nothing was downloaded."
-    fi
-    if ! backup_check; then
-      die 1 "the pre-upgrade backup is not ready (see above). Fix it, or re-run with --no-backup to skip the snapshot explicitly. Nothing was downloaded or changed."
     fi
   fi
 
@@ -888,6 +919,9 @@ fi
 # ── upgrade: back up the current tree before anything is replaced ───────────
 # The backup script is the current release's (the new one is not extracted
 # yet); a failed backup aborts with nothing written unless --no-backup.
+if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 1 ]; then
+  warn "--no-backup: this upgrade runs WITHOUT a pre-upgrade snapshot. If it fails after the migrations run, there is no data rollback point."
+fi
 if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ]; then
   info "Backing up the current install before the upgrade ..."
   ( cd "$DIR" && bash scripts/backup.sh ) \
@@ -1002,7 +1036,16 @@ if [ "$UPGRADE_MODE" -eq 1 ]; then
     printf '%s\n' "    THE CURRENT TREE IS THE NEW RELEASE; the previous tree is at $OLD_DIR."
     printf '%s\n' "    Restore the previous tree:  curl -fsSL https://neuronection.com/install/$PRODUCT.sh | bash -s -- --rollback --dir $DIR"
     printf '%s\n' "    Containers may already run the new images; inspect with 'docker compose ps'."
-    printf '%s\n' "    If the migration ran, restore the pre-upgrade snapshot."
+    printf '%s\n' "    If the migration ran, restore the pre-upgrade snapshot:"
+    case "$PRODUCT" in
+      health)
+        printf '%s\n' "      bash scripts/restore.sh <snapshot> --target ${PRODUCT}_restored --yes   # throwaway DB; never the live one"
+        ;;
+      *)
+        printf '%s\n' "      bash scripts/restore.sh <snapshot>   # add --with-env to place the archived env beside the live one"
+        ;;
+    esac
+    printf '%s\n' "    Encryption: restore.sh decrypts .age/.enc archives; keep the key available."
   fi
   exit "$rc"
 fi

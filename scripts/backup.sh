@@ -51,6 +51,8 @@ CHECK_ONLY=0
 case "${1:-}" in -h|--help) print_help ;; --check) CHECK_ONLY=1 ;; esac
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+if [ "$CHECK_ONLY" -eq 0 ]; then take_install_lock "$ROOT"; fi
 if [ "$CHECK_ONLY" -eq 1 ]; then OUT_DIR="$ROOT/backups"; else OUT_DIR="${1:-$ROOT/backups}"; fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -9,7 +9,10 @@
   "bootstrapAsset": "health-bootstrap",
   "envPrefix": "HEALTH",
   "imageEnv": "IMAGE_TAG",
-  "imageKeys": ["backend", "frontend"],
+  "imageKeys": [
+    "backend",
+    "frontend"
+  ],
   "defaultDirName": "health-assistant",
   "defaultPort": 8090,
   "healthPath": "/health",
@@ -19,6 +22,20 @@
   "docsUrl": "https://health-assistant.io/docs",
   "installUrl": "https://neuronection.com/install/health.sh",
   "contractVersion": "1",
-  "installFlags": ["no-pull", "no-wait", "auto-ports", "no-ports", "http-port", "app-url", "bind", "env-only", "reset", "yes", "image-tag", "no-token"],
-  "cookiePrefix": "ha_"
+  "installFlags": [
+    "no-pull",
+    "no-wait",
+    "auto-ports",
+    "no-ports",
+    "http-port",
+    "app-url",
+    "bind",
+    "env-only",
+    "reset",
+    "yes",
+    "image-tag",
+    "no-token"
+  ],
+  "cookiePrefix": "ha_",
+  "sensitiveBackups": true
 }

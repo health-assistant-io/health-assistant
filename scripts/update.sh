@@ -41,7 +41,9 @@ print_help() {
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
 source "$SCRIPT_DIR/lib-docker.sh"
+
 
 # ── flags ───────────────────────────────────────────────────────────────────
 NO_PULL=0 NO_WAIT=0
@@ -77,6 +79,8 @@ fi
 [ -n "$ALLOW_ROOT" ] && echo -e "${YELLOW}--allow-root: continuing as root (CI/disposable use only).${NC}"
 
 check_cwd
+take_install_lock "$(cd "$SCRIPT_DIR/.." && pwd)"
+
 check_docker
 [ "$DOCKER_COMPOSE_CMD" = "docker compose" ] \
     || die "Docker Compose v2 ('docker compose') is required; legacy docker-compose v1 cannot run the standalone stack."
