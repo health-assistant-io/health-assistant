@@ -215,7 +215,7 @@ jobs:
     name: Attach compose bundle to the release
     needs: [create-release, ci-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     permissions:
       # write covers read: dispatching the post-publish smoke AND
       # downloading the image-digests artifact from the publish run.
