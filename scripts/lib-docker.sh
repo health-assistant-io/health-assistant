@@ -120,6 +120,23 @@ set_env_value() {
 
 # ── JSON helpers (manifest.json / installer.json in the bundle) ──────────────
 
+# backfill_env EXAMPLE ENV_FILE -> append release keys the env lacks, but only
+# non-secret keys with a non-empty default. Never overwrites an operator value.
+backfill_env() {
+    local example="$1" envf="$2" line key value
+    [ -f "$example" ] && [ -f "$envf" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in ''|'#'*) continue ;; esac
+        key="${line%%=*}"; value="${line#*=}"
+        case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
+        grep -q "^${key}=" "$envf" && continue
+        case "$key" in *SECRET*|*PASSWORD*|*TOKEN*|*KEY*|*URL*) continue ;; esac
+        [ -n "$value" ] || continue
+        printf '%s=%s\n' "$key" "$value" >> "$envf"
+        echo "Added ${key} to ${envf} from the release example"
+    done < "$example"
+}
+
 # install state (non-secret): the product, absolute install dir, port and
 # version, under XDG state. A bare re-run without --dir uses it to find a
 # non-default install instead of creating a second tree.

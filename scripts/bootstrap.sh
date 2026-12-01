@@ -555,6 +555,8 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   installed_version=""
   if [ -f "$DIR/manifest.json" ]; then
     installed_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DIR/manifest.json" | head -n1)"
+  else
+    warn "the installed release has no readable manifest.json — the upgrade check is skipped; pass --ref vX.Y.Z to force a release."
   fi
   candidate_version=""
   if [ -n "$REF_FLAG" ]; then
@@ -651,7 +653,11 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
     # old tree that does not understand them fails loudly, never silently.
     EXISTING_ARGS=()
     for img in ${USER_IMAGES[@]+"${USER_IMAGES[@]}"}; do
-      EXISTING_ARGS+=(--image "$img")
+      case "$img" in
+        *=*) pin="$img" ;;
+        *)   pin="${IMAGE_KEYS%% *}=$img" ;;
+      esac
+      EXISTING_ARGS+=(--image "$pin")
     done
     EXISTING_ARGS+=(${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"})
     if [ "$DRY_RUN" -eq 1 ]; then
@@ -772,6 +778,13 @@ if [ -n "$MANIFEST_FILE" ]; then
   if [ -n "$manifest_contract" ] && [ "$manifest_contract" != "$CONTRACT_VERSION" ]; then
     die 2 "manifest contractVersion '$manifest_contract' is not supported (this bootstrap is $CONTRACT_VERSION) — aborting; nothing was extracted."
   fi
+  manifest_min="$(sed -n '/"upgrade"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"minUpgradeFrom"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  manifest_reason="$(sed -n '/"upgrade"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"unsupportedReason"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  if [ -n "$manifest_min" ] && [ -n "$installed_version" ] && [ "$UPGRADE_MODE" -eq 1 ]; then
+    if [ "$(version_cmp "$installed_version" "$manifest_min")" = "-1" ]; then
+      die 2 "this release cannot upgrade from v${installed_version} (minimum v${manifest_min})${manifest_reason:+ — $manifest_reason}. Nothing was extracted."
+    fi
+  fi
   manifest_bundle_sha="$(sed -n '/"bundle"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"sha256"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
   if [ -n "$manifest_bundle_sha" ] && [ "$manifest_bundle_sha" != "$ACTUAL_SHA" ]; then
     die 2 "manifest bundle.sha256 does not match the downloaded bundle — aborting; nothing was extracted."
@@ -815,7 +828,11 @@ for pin in ${MANIFEST_PINS[@]+"${MANIFEST_PINS[@]}"}; do
   INSTALL_ARGS+=(--image "$pin")
 done
 for img in ${USER_IMAGES[@]+"${USER_IMAGES[@]}"}; do
-  INSTALL_ARGS+=(--image "$img")
+  case "$img" in
+    *=*) pin="$img" ;;
+    *)   pin="${IMAGE_KEYS%% *}=$img" ;;
+  esac
+  INSTALL_ARGS+=(--image "$pin")
 done
 INSTALL_ARGS+=(${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"})
 

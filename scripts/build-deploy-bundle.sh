@@ -277,6 +277,11 @@ manifest = {
     },
     "sha256sums": dict(sorted(members.items())),
 }
+if os.environ.get("MIN_UPGRADE_FROM"):
+    upgrade = {"minUpgradeFrom": os.environ["MIN_UPGRADE_FROM"]}
+    if os.environ.get("UNSUPPORTED_REASON"):
+        upgrade["unsupportedReason"] = os.environ["UNSUPPORTED_REASON"]
+    manifest["upgrade"] = upgrade
 
 with open(os.environ["MANIFEST"], "w") as fh:
     json.dump(manifest, fh, indent=2)
