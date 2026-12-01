@@ -260,6 +260,8 @@ unencrypted when no key is configured (the installer warns), while scheduled and
 off-host backups keep the strict PHI encryption policy. Set
 `BACKUP_AGE_RECIPIENT` (private key off-host) or `BACKUP_ENCRYPTION_KEY` to
 encrypt the snapshot too.
+`BACKUP_KEEP=N` prunes older local archives after a successful run (remote
+copies are never pruned).
 
 Either path takes a backup first (`scripts/backup.sh`; skip with
 `--no-backup`), stops if the backup fails, verifies and extracts the new

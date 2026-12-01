@@ -271,6 +271,16 @@ else
   echo "    off-host target (s3://…, azure://…, rclone remote:path) for T1." >&2
 fi
 
+
+# Optional local retention: BACKUP_KEEP=N prunes older archives in OUT_DIR
+# after a successful run (never remote copies, never the newest N).
+if [[ "${BACKUP_KEEP:-}" =~ ^[0-9]+$ ]] && [ "$BACKUP_KEEP" -gt 0 ]; then
+  echo "==> Pruning local archives (keep $BACKUP_KEEP)"
+  ls -1t "$OUT_DIR"/health-assistant-*.tar.gz* 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | while IFS= read -r old; do
+    rm -f "$old" && echo "    removed $(basename "$old")"
+  done
+fi
+
 ledger "success" "$BYTES" "$FINAL_DESTINATION" "$CHECKSUM" "" \
   || echo "    (the run itself succeeded — fix the ledger writer)" >&2
 

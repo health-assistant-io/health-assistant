@@ -300,6 +300,18 @@ jobs:
             --clobber
           echo "Attached compose bundle, manifest, SHA256SUMS and the bootstrap assets to release $TAG"
 
+      - name: Upgrade smoke (N-1 -> N)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.ci-gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          prev="$(gh release list --exclude-pre-releases --limit 20 --json tagName --jq '.[].tagName' | grep -vx "$TAG" | head -1)"
+          [ -n "$prev" ] || { echo "no previous stable release to upgrade from" >&2; exit 1; }
+          bundle="$(ls "$RUNNER_TEMP"/release/health-compose-*.tar.gz)"
+          bash scripts/upgrade-smoke.sh --previous-tag "$prev" --new-bundle "$bundle" --port 18090
+
       - name: Publish the release (all assets attached and verified)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
