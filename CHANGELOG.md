@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Existing `.env` files are migrated off inline comments.** Old templates wrote
+  `CELERY_MAX_TASKS_PER_CHILD=100 # note`; bash kept the note in the value and
+  Compose then rejected the worker command, which broke every backup. The
+  installer and updater strip it, and the pre-upgrade snapshot sanitizes the
+  installed tree so the first upgrade can still back up.
+
+- **An upgrade recreates nginx after the backend.** A recreated backend gets a
+  new container IP; nginx had cached the old one and returned 502 on `/health`
+  and `/ready` even though the backend was healthy.
+
 - **Restore places the archived env, and PHI snapshots need consent.** `restore.sh --with-env` writes `.env.restored` (mode 600, key-level diff, never over the live file) and decrypts `.enc`/`.age` archives. One `<install>.installer.lock` serialises install/update/backup/restore. An unencrypted pre-upgrade snapshot of PHI now requires explicit consent before any download. Releases attach to a draft and publish only after the N-1 smoke.
 
 - **Upgrades swap a staged tree and keep a rollback.** The bundle extracts into

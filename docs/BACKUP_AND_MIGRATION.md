@@ -11,9 +11,9 @@ Cross-VM mechanics live in the canonical runbook:
 
 - `database.dump` — `pg_dump` custom format of the Postgres database
 - `uploads.tar.gz` — the uploads volume (documents, OCR artifacts)
-- `manifest.json` — contents + versions (ledger row in `backup_runs.jsonl`)
+- `manifest.json` — contents + versions (ledger row in the `backup_runs` table)
 
-Archives never contain secrets; the root `.env` is excluded on purpose.
+Archives contain the root `.env` (mode 600) and are secret material: encrypt them whenever they leave the host, and never share one unencrypted.
 
 ## Off-host destination (set in the root `.env` or the shell)
 

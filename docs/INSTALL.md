@@ -397,7 +397,7 @@ Port conflict — the stack cannot start:
 
 | Port | Variable | Default |
 |---|---|---|
-| 80 | `HTTP_PORT` | 80 — the single public port (nginx) |
+| 8090 | `HTTP_PORT` | 8090 — the single public port (nginx) |
 | 5432 | `POSTGRES_PORT` | 5432 (loopback) |
 | 6379 | `REDIS_PORT` | 6379 (loopback) |
 | 8000 | `BACKEND_PORT` | 8000 (loopback) |

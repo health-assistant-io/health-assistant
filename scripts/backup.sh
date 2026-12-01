@@ -51,13 +51,13 @@ CHECK_ONLY=0
 case "${1:-}" in -h|--help) print_help ;; --check) CHECK_ONLY=1 ;; esac
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-
-if [ "$CHECK_ONLY" -eq 0 ]; then take_install_lock "$ROOT"; fi
-if [ "$CHECK_ONLY" -eq 1 ]; then OUT_DIR="$ROOT/backups"; else OUT_DIR="${1:-$ROOT/backups}"; fi
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib-docker.sh"
+
+# The lock helper is defined in lib-docker.sh, so it must be sourced first.
+if [ "$CHECK_ONLY" -eq 0 ]; then take_install_lock "$ROOT"; fi
+if [ "$CHECK_ONLY" -eq 1 ]; then OUT_DIR="$ROOT/backups"; else OUT_DIR="${1:-$ROOT/backups}"; fi
 
 check_cwd
 check_docker
@@ -69,6 +69,13 @@ if [[ -f "$ROOT/.env" ]]; then
   while IFS='=' read -r key value; do
     [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
     if [[ -z "${!key:-}" ]]; then
+      # Old templates shipped `KEY=value # note`; bash keeps the note in the
+      # value and Compose then rejects a service command line. A migration.
+      case "$key" in
+        HA_APP_ENV|DEBUG|CELERY_WORKER_CONCURRENCY|CELERY_MAX_TASKS_PER_CHILD)
+          value="${value%% #*}"
+          value="$(printf '%s' "$value" | sed 's/[[:space:]]*$//')" ;;
+      esac
       export "$key=$value"
     fi
   done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$ROOT/.env")
@@ -110,6 +117,11 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
   if command -v age >/dev/null 2>&1 && [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; then
     echo "backup check: age recipient is set"
     exit 0
+  fi
+  if [[ -n "${BACKUP_DESTINATION:-}" && -z "${BACKUP_ENCRYPTION_KEY:-}" ]] \
+      && ! { command -v age >/dev/null 2>&1 && [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; }; then
+    echo "backup check: BACKUP_DESTINATION is set without encryption — the upload would be refused." >&2
+    exit 2
   fi
   if [[ "${BACKUP_ALLOW_UNENCRYPTED:-}" == "1" ]]; then
     echo "backup check: BACKUP_ALLOW_UNENCRYPTED=1 (local-only; not acceptable off-host)" >&2

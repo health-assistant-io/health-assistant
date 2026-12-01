@@ -348,7 +348,10 @@ snapshot_backup_env() {
       # operator never agrees to an upgrade whose snapshot cannot be trusted.
       warn "no backup encryption configured — this instance holds sensitive data and the local pre-upgrade snapshot would be UNENCRYPTED (mode 600)."
       printf '    Set BACKUP_AGE_RECIPIENT (or BACKUP_ENCRYPTION_KEY) to encrypt it.\n' >&2
-      if [ "$NO_BACKUP" -eq 1 ]; then
+      if [ "${BACKUP_ALLOW_UNENCRYPTED:-0}" = "1" ]; then
+        # Explicit non-interactive consent (CI/drill): local-only, never off-host.
+        warn "unencrypted snapshot explicitly allowed via BACKUP_ALLOW_UNENCRYPTED=1 (local only)."
+      elif [ "$NO_BACKUP" -eq 1 ]; then
         warn "--no-backup: this upgrade will run with NO snapshot of sensitive data."
       elif ! has_terminal; then
         die 1 "refusing an unencrypted snapshot of sensitive data without explicit consent. Set BACKUP_AGE_RECIPIENT, or re-run interactively. Nothing was downloaded or changed."
@@ -496,6 +499,19 @@ if [ "$CHECK_MODE" -eq 1 ]; then
     if [ -f "$state_file" ]; then
       state_dir="$(sed -n 's/.*"dir"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$state_file" | head -n1)"
       [ -n "$state_dir" ] && [ -d "$state_dir" ] && CHECK_DIR="$state_dir"
+    fi
+  fi
+  # BACKUP_DIR may be configured only in the install's env file; the product
+  # backup scripts read it there, and --check must report the same snapshot.
+  if [ -z "${BACKUP_DIR:-}" ]; then
+    check_env=""
+    for rel in docker/.env .env; do
+      if [ -f "$CHECK_DIR/$rel" ]; then check_env="$CHECK_DIR/$rel"; break; fi
+    done
+    if [ -n "$check_env" ]; then
+      BACKUP_DIR="$(sed -n 's/^[[:space:]]*BACKUP_DIR[[:space:]]*=[[:space:]]*//p' "$check_env" | tail -n1)"
+      BACKUP_DIR="${BACKUP_DIR%\"}"; BACKUP_DIR="${BACKUP_DIR#\"}"
+      BACKUP_DIR="${BACKUP_DIR%\'}"; BACKUP_DIR="${BACKUP_DIR#\'}"
     fi
   fi
   installed=""
@@ -923,6 +939,22 @@ if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 1 ]; then
   warn "--no-backup: this upgrade runs WITHOUT a pre-upgrade snapshot. If it fails after the migrations run, there is no data rollback point."
 fi
 if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ]; then
+  # Health's older .env templates shipped `KEY=value # note`; the value is
+  # exported with the note, which makes Compose reject the worker command and
+  # the pre-upgrade snapshot fail. Export the clean value for this run so the
+  # first upgrade from such a tree can still back up.
+  if [ "$PRODUCT" = "health" ] && [ -f "$DIR/.env" ]; then
+    for key in HA_APP_ENV DEBUG CELERY_WORKER_CONCURRENCY CELERY_MAX_TASKS_PER_CHILD; do
+      legacy="$(sed -n "s/^${key}=//p" "$DIR/.env" | tail -n1)"
+      case "$legacy" in
+        *" #"*)
+          legacy="${legacy%% #*}"
+          legacy="$(printf '%s' "$legacy" | sed 's/[[:space:]]*$//')"
+          export "${key}=${legacy}"
+          ;;
+      esac
+    done
+  fi
   info "Backing up the current install before the upgrade ..."
   ( cd "$DIR" && bash scripts/backup.sh ) \
     || die 1 "backup failed — nothing was extracted or changed. Fix the backup (docker/.env / BACKUP_REMOTE) and re-run, or pass --no-backup explicitly."
@@ -1040,6 +1072,9 @@ if [ "$UPGRADE_MODE" -eq 1 ]; then
     case "$PRODUCT" in
       health)
         printf '%s\n' "      bash scripts/restore.sh <snapshot> --target ${PRODUCT}_restored --yes   # throwaway DB; never the live one"
+        ;;
+      study)
+        printf '%s\n' "      bash scripts/restore.sh <snapshot> --yes   # add --with-env to place the archived env beside the live one"
         ;;
       *)
         printf '%s\n' "      bash scripts/restore.sh <snapshot>   # add --with-env to place the archived env beside the live one"

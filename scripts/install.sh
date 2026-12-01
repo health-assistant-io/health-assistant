@@ -470,6 +470,7 @@ else
     echo -e "${GREEN}Generated fresh per-instance secrets (values not printed).${NC}"
     ENV_WAS_FRESH=1
 fi
+normalize_env_inline_comments
 
 # ── persist the resolved pins (only when they change) ───────────────────────
 # Pins — digest or tag — live in the compose files' immutable override vars

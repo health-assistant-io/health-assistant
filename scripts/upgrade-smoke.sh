@@ -29,7 +29,11 @@ done
 [ -f "$NEW" ] || { echo "new bundle not found: $NEW" >&2; exit 2; }
 [ -f "$(dirname "$NEW")/manifest.json" ] || { echo "manifest.json must sit beside $NEW" >&2; exit 2; }
 
+# Isolate this smoke from a developer stack using the default project.
+export HA_COMPOSE_PROJECT="health-assistant-smoke-$$"
+
 WORK="${DIR:-$(mktemp -d)}"
+export NEURONECTION_STATE_DIR="$WORK/state"
 INST="$WORK/install"
 PREVDIR="$WORK/prev"
 mkdir -p "$INST" "$PREVDIR"
@@ -51,7 +55,14 @@ INSTALL_ARGS=(--http-port "$PORT")
 if grep -q -- '--no-token' "$INST/scripts/install.sh"; then
   INSTALL_ARGS+=(--no-token)
 fi
+# A developer host may have redis/postgres ports busy; let the installer move
+# them, then probe the port it actually chose.
+if grep -q -- '--auto-ports' "$INST/scripts/install.sh"; then
+  INSTALL_ARGS+=(--auto-ports)
+fi
 ( cd "$INST" && bash scripts/install.sh "${INSTALL_ARGS[@]}" )
+PORT="$(grep -m1 '^HTTP_PORT=' "$INST/.env" | cut -d= -f2-)"
+[ -n "$PORT" ] || { echo "FAIL: install did not record HTTP_PORT" >&2; exit 1; }
 
 # Health runs with HA_APP_ENV=production and TrustedHostMiddleware rejects a
 # bare 127.0.0.1 Host; probe through the configured public host instead.
@@ -63,8 +74,16 @@ probe() { # PATH
   curl -fsS -H "Host: $host" "http://127.0.0.1:$PORT$path" >/dev/null
 }
 
+echo "==> Waiting for the N-1 install to be ready before upgrading"
+ready_ok=0
+for _ in $(seq 1 90); do
+  if probe /ready; then ready_ok=1; break; fi
+  sleep 2
+done
+[ "$ready_ok" -eq 1 ] || { echo "FAIL: N-1 install never became ready" >&2; exit 1; }
+
 echo "==> Upgrading to the bundle built by this release"
-bash "$ROOT/scripts/bootstrap.sh" --upgrade --offline "$NEW" --dir "$INST"
+BACKUP_ALLOW_UNENCRYPTED=1 bash "$ROOT/scripts/bootstrap.sh" --upgrade --offline "$NEW" --dir "$INST"
 
 echo "==> Verifying the pin moves"
 grep -q '^# previous HA_BACKEND_IMAGE' "$INST/.env" \
@@ -81,6 +100,16 @@ EXPECTED_FRONTEND="$(sed -n 's/.*"frontend"[[:space:]]*:[[:space:]]*"\([^"]*\)".
   || { echo "FAIL: frontend pin is '$NEW_FRONTEND', expected '$EXPECTED_FRONTEND'" >&2; exit 1; }
 probe /health
 probe /ready
+
+[ -f "$WORK/state/health/install.json" ] \
+  && grep -q "\"dir\":\"$INST\"" "$WORK/state/health/install.json" \
+  || { echo "FAIL: install state not written for $INST" >&2; exit 1; }
+
+echo "==> The new release's backup runs (lock + archive path)"
+( cd "$INST" && BACKUP_ALLOW_UNENCRYPTED=1 bash scripts/backup.sh "$WORK/backup-check" ) >/dev/null \
+  || { echo "FAIL: the upgraded tree's backup.sh failed" >&2; exit 1; }
+[ -n "$(ls -1 "$WORK"/backup-check/*.tar.gz* 2>/dev/null)" ] \
+  || { echo "FAIL: backup.sh produced no archive" >&2; exit 1; }
 
 echo "==> Idempotent second upgrade"
 bash "$ROOT/scripts/bootstrap.sh" --upgrade --offline "$NEW" --dir "$INST" --no-backup

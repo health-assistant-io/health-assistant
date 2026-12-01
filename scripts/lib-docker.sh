@@ -74,11 +74,12 @@ place_archived_env() {
     echo "    merge what you need by hand, then remove $out."
     while IFS= read -r line || [ -n "$line" ]; do
         case "$line" in ''|'#'*) continue ;; esac
+        line="${line#export }"
         key="${line%%=*}"; val="${line#*=}"
         case "$key" in *[!A-Za-z0-9_]*) continue ;; esac
-        if ! grep -q "^${key}=" "$target" 2>/dev/null; then
+        if ! grep -qE "^[[:space:]]*(export[[:space:]]+)?${key}=" "$target" 2>/dev/null; then
             echo "    only in archive: $key"
-        elif [ "$(grep -m1 "^${key}=" "$target" | cut -d= -f2-)" != "$val" ]; then
+        elif [ "$(grep -m1 -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "$target" | cut -d= -f2-)" != "$val" ]; then
             echo "    differs:         $key"
         fi
     done < "$src"
@@ -154,6 +155,25 @@ env_value() {
 # The caller is responsible for never clobbering a KEY the operator set by
 # hand — the installer only writes pins/ports and freshly generated secrets.
 # Usage: set_env_value KEY VALUE
+# normalize_env_inline_comments -> old .env templates shipped `KEY=value # note`;
+# bash sources the note as part of the value, which makes Compose reject a
+# service command. Strip it for the known keys (a migration, not a general
+# dotenv rewrite; values with legitimate '#' are left alone elsewhere).
+normalize_env_inline_comments() {
+    local key value
+    [ -f "$ENV_FILE" ] || return 0
+    for key in HA_APP_ENV DEBUG CELERY_WORKER_CONCURRENCY CELERY_MAX_TASKS_PER_CHILD; do
+        value="$(env_value "$key" '')"
+        case "$value" in
+            *" #"*)
+                value="${value%% #*}"
+                value="$(printf '%s' "$value" | sed 's/[[:space:]]*$//')"
+                set_env_value "$key" "$value"
+                ;;
+        esac
+    done
+}
+
 set_env_value() {
     local KEY="$1" VALUE="$2" TMP
     [ -f "$ENV_FILE" ] || die "set_env_value: $ENV_FILE not found in $(pwd)"
@@ -740,7 +760,7 @@ wait_for_ready() {
     local url="$1"
     local host="${2:-}"
     local interval="${READY_WAIT_INTERVAL:-5}"
-    local attempts="${READY_WAIT_ATTEMPTS:-24}"
+    local attempts="${READY_WAIT_ATTEMPTS:-48}"
     local -a curl_args=(-fsS)
     [ -n "$url" ] || return 0
     [ -n "$host" ] && curl_args+=(-H "Host: ${host}")

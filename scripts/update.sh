@@ -86,6 +86,7 @@ check_docker
     || die "Docker Compose v2 ('docker compose') is required; legacy docker-compose v1 cannot run the standalone stack."
 [ -f "$ENV_FILE" ] \
     || die "${ENV_FILE} not found — this is not an existing install. Run scripts/install.sh first."
+normalize_env_inline_comments
 
 # ── product config (installer.json ships with the bundle) ───────────────────
 HEALTH_PATH="$(json_field installer.json healthPath)"; [ -n "$HEALTH_PATH" ] || HEALTH_PATH="/health"
@@ -322,6 +323,16 @@ if ! run_compose up -d; then
     report_stack_failure
     echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
     exit 3
+fi
+# nginx resolves `backend` once at startup. A recreated backend gets a new
+# container IP, and the old nginx keeps the stale one (502 on /health and
+# /ready). Recreate it after the backend so the upstream is resolved again.
+if run_compose config --services 2>/dev/null | grep -qx nginx; then
+    if ! run_compose up -d --force-recreate nginx >/dev/null; then
+        echo -e "${RED}could not recreate nginx after the backend restart.${NC}" >&2
+        report_stack_failure
+        exit 3
+    fi
 fi
 
 if [ "$NO_WAIT" -eq 0 ]; then

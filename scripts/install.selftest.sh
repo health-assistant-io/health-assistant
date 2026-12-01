@@ -903,6 +903,38 @@ assert_contains "offline mode is announced" "$CASE_OUT" "Offline mode"
 assert_contains "the hand-off reached the bundle installer" "$CASE_OUT" "stub installer ran"
 
 # ── summary ──────────────────────────────────────────────────────────────────
+
+# place_archived_env: writes beside the live file (never over it), mode 600.
+say "${YELLOW}place_archived_env: --with-env safety${NC}"
+PE="$(mktemp -d)"
+mkdir -p "$PE/docker"
+printf 'A=1\nB=old\n' > "$PE/docker/.env"
+printf 'A=1\nB=new\nC=3\n' > "$PE/env"
+( source "$CORE/scripts/lib-docker.sh"; place_archived_env "$PE/env" "$PE" docker/.env ) >/dev/null 2>&1
+[ -f "$PE/docker/.env.restored" ] && ok "archived env is written beside the live file" \
+  || bad "archived env is written beside the live file"
+[ "$(stat -c '%a' "$PE/docker/.env.restored" 2>/dev/null)" = "600" ] \
+  && ok "archived env is mode 600" || bad "archived env is mode 600"
+grep -qx 'B=old' "$PE/docker/.env" && ok "the live env is not overwritten" \
+  || bad "the live env is not overwritten"
+grep -qx 'C=3' "$PE/docker/.env.restored" && ok "the archived env is complete" \
+  || bad "the archived env is complete"
+rm -rf "$PE"
+
+
+# Legacy `.env` templates wrote `KEY=value # note`; bash keeps the note in the
+# value and Compose rejects a service command. The migration strips it.
+say "${YELLOW}normalize_env_inline_comments: legacy inline comments${NC}"
+PE="$(mktemp -d)"
+printf 'HA_APP_ENV=production\nCELERY_MAX_TASKS_PER_CHILD=100   # recycle worker\n' > "$PE/.env"
+( source "$CORE/scripts/lib-docker.sh"; ENV_FILE="$PE/.env"; normalize_env_inline_comments ) >/dev/null 2>&1
+grep -qx 'CELERY_MAX_TASKS_PER_CHILD=100' "$PE/.env" \
+  && ok "inline comment stripped from the worker setting" \
+  || bad "inline comment stripped from the worker setting"
+grep -qx 'HA_APP_ENV=production' "$PE/.env" \
+  && ok "clean values are left alone" || bad "clean values are left alone"
+rm -rf "$PE"
+
 say ""
 if [ "$FAIL" -eq 0 ]; then
     printf "${GREEN}install self-test: %s passed${NC}\n" "$PASS"
