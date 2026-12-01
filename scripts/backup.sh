@@ -41,15 +41,17 @@
 #   OnCalendar=*-*-* 03:15:00
 # or plain cron:  15 3 * * * cd /opt/health-assistant && scripts/backup.sh
 set -euo pipefail
+umask 077
 
 print_help() {
     sed -n '3,/^[^#]/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
     exit 0
 }
-case "${1:-}" in -h|--help) print_help ;; esac
+CHECK_ONLY=0
+case "${1:-}" in -h|--help) print_help ;; --check) CHECK_ONLY=1 ;; esac
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT_DIR="${1:-$ROOT/backups}"
+if [ "$CHECK_ONLY" -eq 1 ]; then OUT_DIR="$ROOT/backups"; else OUT_DIR="${1:-$ROOT/backups}"; fi
 mkdir -p "$OUT_DIR"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -163,10 +165,25 @@ else
   echo "==> Object storage backend '${STORAGE_BACKEND:-${CLOUD}}': object bytes are provider-durable; skipping the uploads volume"
 fi
 
+# ─── 3b. Env snapshot ────────────────────────────────────────────────────────
+echo "==> Archiving .env (mode 600; key redacted when encrypted with it)"
+if [[ -f "$ROOT/.env" ]]; then
+  if [[ "$ENCRYPTION" == openssl-* ]]; then
+    sed '/^BACKUP_ENCRYPTION_KEY=/d' "$ROOT/.env" > "$WORK/env"
+    printf '\n# BACKUP_ENCRYPTION_KEY is not archived; supply it from your vault on restore.\n' >> "$WORK/env"
+  else
+    cp "$ROOT/.env" "$WORK/env"
+  fi
+  chmod 600 "$WORK/env"
+fi
+
 # ─── 4. Manifest + archive ───────────────────────────────────────────────────
 CONTENTS='"database.dump (pg_dump custom format)"'
 if [[ -f "$WORK/uploads.tar.gz" ]]; then
   CONTENTS+=' , "uploads.tar.gz (HA_UPLOAD_DIR volume)"'
+fi
+if [[ -f "$WORK/env" ]]; then
+  CONTENTS+=', "env (.env, mode 600)"'
 fi
 cat > "$WORK/manifest.json" <<EOF
 {
@@ -180,11 +197,10 @@ cat > "$WORK/manifest.json" <<EOF
 EOF
 
 ARCHIVE_NAME="health-assistant-$STAMP.tar.gz"
-if [[ -f "$WORK/uploads.tar.gz" ]]; then
-  tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" ./database.dump ./manifest.json ./uploads.tar.gz
-else
-  tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" ./database.dump ./manifest.json
-fi
+FILES=(./database.dump ./manifest.json)
+[[ -f "$WORK/uploads.tar.gz" ]] && FILES+=(./uploads.tar.gz)
+[[ -f "$WORK/env" ]] && FILES+=(./env)
+tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" "${FILES[@]}"
 
 # ─── 5. Encrypt ──────────────────────────────────────────────────────────────
 case "$ENCRYPTION" in
@@ -211,7 +227,13 @@ CHECKSUM="$(sha256sum "$WORK/$ARCHIVE_NAME" | awk '{print $1}')"
 BYTES="$(stat -c %s "$WORK/$ARCHIVE_NAME")"
 
 mv "$WORK/$ARCHIVE_NAME" "$FINAL_DESTINATION"
+chmod 600 "$FINAL_DESTINATION"
 echo "==> Archive: $FINAL_DESTINATION ($BYTES bytes, sha256 $CHECKSUM)"
+
+if [[ -n "$DESTINATION" && "$ENCRYPTION" == none* ]]; then
+  echo "refusing to upload an unencrypted archive: configure BACKUP_ENCRYPTION_KEY or age." >&2
+  fail_run "unencrypted-remote"
+fi
 
 # ─── 7. Off-host upload (T1 requires an off-host target — ADR-0063 §2) ──────
 if [[ -n "$DESTINATION" ]]; then

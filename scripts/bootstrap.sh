@@ -321,6 +321,44 @@ hand_off() {
   exit $?
 }
 
+# snapshot_backup_env -> set the explicit local-snapshot posture before the
+# pre-upgrade backup: when no key/age and no remote are configured, the
+# snapshot is allowed unencrypted (mode 600) with a warning; when a remote
+# is configured without encryption the upgrade is refused.
+SNAPSHOT_NEEDS_CRYPTO=0
+snapshot_backup_env() {
+  local envf="" has_crypto=0 has_remote=0
+  if [ -f "$DIR/docker/.env" ]; then
+    envf="$DIR/docker/.env"
+  elif [ -f "$DIR/.env" ]; then
+    envf="$DIR/.env"
+  fi
+  [ -n "$envf" ] || return 0
+  grep -qE '^(BACKUP_ENCRYPTION_KEY|BACKUP_AGE_RECIPIENT|SA_BACKUP_AGE_RECIPIENT)=' "$envf" && has_crypto=1
+  grep -qE '^(BACKUP_REMOTE|BACKUP_DESTINATION|SA_BACKUP_RCLONE_REMOTE|SA_BACKUP_S3_URI|SA_BACKUP_AZURE_URL)=' "$envf" && has_remote=1
+  if [ "$has_crypto" -eq 0 ] && [ "$has_remote" -eq 0 ]; then
+    warn "no backup encryption configured — the local pre-upgrade snapshot is unencrypted (mode 600). Set BACKUP_AGE_RECIPIENT if you want it encrypted."
+    export BACKUP_ALLOW_UNENCRYPTED="${BACKUP_ALLOW_UNENCRYPTED:-1}"
+  elif [ "$has_crypto" -eq 0 ] && [ "$has_remote" -eq 1 ]; then
+    SNAPSHOT_NEEDS_CRYPTO=1
+  fi
+}
+
+# backup_check -> ask the current tree's backup script whether the snapshot
+# can run (new releases support --check; older ones are warned and left to
+# fail loudly at backup time).
+backup_check() {
+  local script="$DIR/scripts/backup.sh"
+  [ -f "$script" ] || { warn "no scripts/backup.sh — the pre-upgrade snapshot cannot be verified."; return 0; }
+  if grep -q -- '--check' "$script" 2>/dev/null; then
+    ( cd "$DIR" && bash scripts/backup.sh --check )
+  else
+    warn "this release's backup script has no --check; the snapshot runs after the download and may fail."
+    return 0
+  fi
+}
+
+
 # ── parse flags ──────────────────────────────────────────────────────────────
 DIR_FLAG=""; REF_FLAG=""; OFFLINE_FLAG=""
 USER_IMAGES=(); FORWARD_ARGS=()
@@ -510,6 +548,16 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       info "Updating to v${candidate_version} ..."
     else
       info "Running the release's updater ..."
+    fi
+  fi
+
+  if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+    snapshot_backup_env
+    if [ "$SNAPSHOT_NEEDS_CRYPTO" -eq 1 ]; then
+      die 1 "a backup destination is configured without encryption — refusing to upload the pre-upgrade snapshot unencrypted. Set BACKUP_AGE_RECIPIENT (or a key), or re-run with --no-backup explicitly. Nothing was downloaded."
+    fi
+    if ! backup_check; then
+      die 1 "the pre-upgrade backup is not ready (see above). Fix it, or re-run with --no-backup to skip the snapshot explicitly. Nothing was downloaded or changed."
     fi
   fi
 

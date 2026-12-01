@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prints the command instead of prompting, and re-running a current install
   still just repairs it.
 
+- **The pre-upgrade snapshot includes the environment file.** `docker/.env`
+  (mode 600) is archived with the database and uploads, so a rollback keeps the
+  data keys and the DB password. It is local and unencrypted by default; set
+  the age recipient to encrypt it, and note that an off-host destination
+  requires encryption.
+
 - **Six interface languages.** The UI now ships English, Greek, Spanish,
   German, French and Simplified Chinese (`zh-Hans`). One locale registry
   (`frontend/src/lib/locales.ts`) drives the i18n resources, the language menus,
