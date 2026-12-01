@@ -52,7 +52,6 @@ case "${1:-}" in -h|--help) print_help ;; --check) CHECK_ONLY=1 ;; esac
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$CHECK_ONLY" -eq 1 ]; then OUT_DIR="$ROOT/backups"; else OUT_DIR="${1:-$ROOT/backups}"; fi
-mkdir -p "$OUT_DIR"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
@@ -93,6 +92,15 @@ fi
 STORAGE_BACKEND="${HA_OBJECT_STORAGE_BACKEND:-}"
 CLOUD="${HA_CLOUD_PROFILE:-}"
 DESTINATION="${BACKUP_DESTINATION:-}"
+
+if [ -z "${1:-}" ]; then
+  if [ -n "${BACKUP_DIR:-}" ]; then
+    OUT_DIR="$BACKUP_DIR"
+  elif [ ! -d "$ROOT/backups" ]; then
+    OUT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/neuronection/health/backups"
+  fi
+fi
+mkdir -p "$OUT_DIR"
 
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

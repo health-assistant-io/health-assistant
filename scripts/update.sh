@@ -331,6 +331,8 @@ if [ "$PIN_WILL_MOVE" -eq 1 ]; then
     fi
 fi
 
+write_install_state "$(pwd)" "${HTTP_PORT}" "${MANIFEST_VERSION:-}"
+
 echo
 echo -e "${GREEN}Update complete.${NC}"
 [ -n "$MANIFEST_VERSION" ] && echo "  Version:  ${MANIFEST_VERSION}"

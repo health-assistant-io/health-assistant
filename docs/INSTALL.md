@@ -262,6 +262,8 @@ off-host backups keep the strict PHI encryption policy. Set
 encrypt the snapshot too.
 `BACKUP_KEEP=N` prunes older local archives after a successful run (remote
 copies are never pruned).
+New installs write snapshots to `${XDG_DATA_HOME:-~/.local/share}/neuronection/health/backups`;
+an existing `<install>/backups` is kept, and `BACKUP_DIR` overrides either.
 
 Either path takes a backup first (`scripts/backup.sh`; skip with
 `--no-backup`), stops if the backup fails, verifies and extracts the new

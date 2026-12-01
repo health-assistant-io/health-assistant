@@ -316,7 +316,7 @@ run_docker_script() { # sandbox script args...
         READY_WAIT_INTERVAL=1 READY_WAIT_ATTEMPTS=2 \
         PULL_MODE="${PULL_MODE:-ok}" \
         CURL_MODE="${CURL_MODE:-ok}" \
-        bash "$CORE/scripts/$SCRIPT" "$@" </dev/null 2>&1)"
+        NEURONECTION_STATE_DIR="$DIR/state" bash "$CORE/scripts/$SCRIPT" "$@" </dev/null 2>&1)"
     RUN_STATUS=$?
     RUN_CALLS="$(cat "$DIR/calls" 2>/dev/null || true)"
     RUN_CURLS="$(cat "$DIR/curl_calls" 2>/dev/null || true)"

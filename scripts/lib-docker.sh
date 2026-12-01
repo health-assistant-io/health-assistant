@@ -119,6 +119,22 @@ set_env_value() {
 }
 
 # ── JSON helpers (manifest.json / installer.json in the bundle) ──────────────
+
+# install state (non-secret): the product, absolute install dir, port and
+# version, under XDG state. A bare re-run without --dir uses it to find a
+# non-default install instead of creating a second tree.
+write_install_state() { # DIR PORT VERSION
+    local dir="$1" port="$2" version="$3" product state
+    product="$(json_field installer.json product 2>/dev/null || true)"
+    [ -n "$product" ] || product="unknown"
+    state="${NEURONECTION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/neuronection}/$product"
+    mkdir -p "$state" 2>/dev/null || return 0
+    chmod 700 "$state" 2>/dev/null || true
+    ( umask 077
+      printf '{"product":"%s","dir":"%s","port":"%s","version":"%s","written_at":"%s"}\n' \
+        "$product" "$dir" "$port" "$version" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$state/install.json" ) 2>/dev/null || true
+}
+
 # One scalar field from a JSON file, dotted-path form ("images.backend").
 # Strings and numbers; booleans and null read as empty. python3 when
 # available, sed fallback for flat fields, empty when the file or key is

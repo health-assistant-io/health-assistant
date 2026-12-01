@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Upgrades swap a staged tree and keep a rollback.** The bundle extracts into
+  `<install>.new`, carries over `.env`, the compose override, certificates and
+  backups, swaps only after verification, and keeps the previous tree at
+  `<install>.old` (`--rollback`). Install state and new snapshots use XDG paths
+  (`~/.local/state/...` and `~/.local/share/...`).
+
 - **Upgrades persist both image pins only after the new stack is healthy.** A failed pull,
   compose start or health/readiness check leaves the env file on the previous pins and
   prints the rollback. TLS/customisation now goes in

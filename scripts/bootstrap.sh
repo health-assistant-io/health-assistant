@@ -33,6 +33,7 @@
 #                     nothing outside a temp dir
 #   --version         print the bootstrap contract version + resolved release
 #   --check           print the install dir, installed/latest release and snapshot (read-only)
+#   --rollback        swap back to the previous tree kept by the last upgrade
 #   --offline BUNDLE  install from a local bundle (SHA256SUMS beside it)
 #   --image REF       override the image pin (advanced; KEY=REF names one image)
 #   --edge            reserved: the explicit branch path — accepted and
@@ -124,6 +125,7 @@ Flags:
   --dry-run         resolve + fetch + verify, print the hand-off, write nothing
   --version         print the bootstrap contract version + resolved release
   --check           print the install dir, installed/latest release and snapshot (read-only)
+  --rollback        swap back to the previous tree kept by the last upgrade
   --offline BUNDLE  install from a local bundle (SHA256SUMS beside it)
   --image REF       override the image pin (advanced; KEY=REF names one image)
   --edge            reserved: the explicit branch path — refused, loudly
@@ -376,7 +378,7 @@ lock_install() {
 # ── parse flags ──────────────────────────────────────────────────────────────
 DIR_FLAG=""; REF_FLAG=""; OFFLINE_FLAG=""
 USER_IMAGES=(); FORWARD_ARGS=()
-DRY_RUN=0; VERSION_MODE=0; CHECK_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0; ALLOW_DOWNGRADE=0
+DRY_RUN=0; VERSION_MODE=0; CHECK_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0; ALLOW_DOWNGRADE=0; ROLLBACK=0
 case "$(env_opt UPGRADE)" in
   1|true|TRUE|yes|YES) UPGRADE=1 ;;
 esac
@@ -397,6 +399,7 @@ while [ "$#" -gt 0 ]; do
     --dry-run) DRY_RUN=1 ;;
     --version) VERSION_MODE=1 ;;
     --check) CHECK_MODE=1 ;;
+    --rollback) ROLLBACK=1 ;;
     --edge) EDGE_MODE=1 ;;
     --allow-root) ALLOW_ROOT=1 ;;
     --) shift; FORWARD_ARGS=("$@"); break ;;
@@ -413,6 +416,8 @@ OFFLINE_FLAG="${OFFLINE_FLAG:-$(env_opt BUNDLE)}"
 env_image="$(env_opt IMAGE)"
 [ -z "$env_image" ] || USER_IMAGES+=("$env_image")
 [ -z "$REF_FLAG" ] || [ "$EDGE_MODE" -eq 0 ] || usage_error "--ref and --edge are mutually exclusive"
+[ "$ROLLBACK" -eq 0 ] || [ "$UPGRADE" -eq 0 ] || usage_error "--rollback and --upgrade are mutually exclusive"
+[ "$ROLLBACK" -eq 0 ] || [ -z "$REF_FLAG" ] || usage_error "--rollback does not take --ref"
 
 # ── root refusal ─────────────────────────────────────────────────────────────
 # --version may probe as root (it installs nothing); everything else may not.
@@ -461,7 +466,7 @@ if [ "$CHECK_MODE" -eq 1 ]; then
     latest="$(api_latest_tag 2>/dev/null || true)"
   fi
   # shellcheck disable=SC2012  # backup names are product-controlled
-  snapshot="$(ls -1t "$CHECK_DIR"/backups/*.tar.gz* 2>/dev/null | head -n1 || true)"
+  snapshot="$(ls -1t "$CHECK_DIR"/backups/*.tar.gz* "${XDG_DATA_HOME:-$HOME/.local/share}/neuronection/$PRODUCT/backups"/*.tar.gz* 2>/dev/null | head -n1 || true)"
   printf 'install dir: %s\n' "$CHECK_DIR"
   printf 'installed release: %s\n' "${installed:-unknown}"
   printf 'latest stable: %s\n' "${latest:-unresolved}"
@@ -500,6 +505,35 @@ fi
 DIR="${DIR_FLAG:-$DEFAULT_DIR}"
 DIR="${DIR/#\~/$HOME}"
 DIR="${DIR%/}"
+# A previous --dir install records its location in XDG state; a bare re-run
+# without --dir should find it instead of creating a second tree.
+if [ -z "$DIR_FLAG" ] && [ -z "$(env_opt INSTALL_DIR)" ] && [ ! -d "$DIR" ]; then
+  state_file="${NEURONECTION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/neuronection}/$PRODUCT/install.json"
+  if [ -f "$state_file" ]; then
+    state_dir="$(sed -n 's/.*"dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$state_file" | head -n1)"
+    if [ -n "$state_dir" ] && [ -d "$state_dir" ]; then
+      info "Using the recorded install directory: $state_dir"
+      DIR="$state_dir"
+    fi
+  fi
+fi
+
+# ── --rollback: swap the previous tree back ──────────────────────────────────
+if [ "$ROLLBACK" -eq 1 ]; then
+  [ -d "${DIR}.old" ] || die 1 "no previous tree at ${DIR}.old — nothing to roll back to."
+  if [ "$DRY_RUN" -eq 1 ]; then
+    info "Dry run OK — would restore ${DIR}.old over $DIR (current tree kept as ${DIR}.failed)."
+    exit 0
+  fi
+  lock_install
+  rm -rf "${DIR}.failed"
+  [ -d "$DIR" ] && mv "$DIR" "${DIR}.failed" || true
+  mv "${DIR}.old" "$DIR" || die 1 "could not restore ${DIR}.old over ${DIR}."
+  info "Restored the previous tree; the replaced tree is at ${DIR}.failed."
+  info "Start the previous release: cd $DIR && bash scripts/update.sh --no-pull"
+  info "If the failed release migrated the schema, restore the pre-upgrade snapshot."
+  exit 0
+fi
 
 # ── existing install: offer the upgrade, never a silent one ──────────────────
 # A re-run stays the repair primitive: decline, no terminal, or already-latest
@@ -812,13 +846,79 @@ if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ]; then
     || die 1 "backup failed — nothing was extracted or changed. Fix the backup (docker/.env / BACKUP_REMOTE) and re-run, or pass --no-backup explicitly."
 fi
 
-# ── extract and hand off ─────────────────────────────────────────────────────
-mkdir -p "$DIR"
-info "Extracting into $DIR ..."
-tar -xzf "$BUNDLE_FILE" -C "$DIR" \
-  || die 2 "extraction failed — the bundle may be corrupt or incomplete."
-[ -f "$DIR/scripts/install.sh" ] \
-  || die 2 "extracted bundle is incomplete (scripts/install.sh missing) — aborting."
+# ── extract into a staging tree, verify, then swap ──────────────────────────
+NEW_DIR="${DIR}.new"
+OLD_DIR="${DIR}.old"
+rm -rf "$NEW_DIR"
+mkdir -p "$NEW_DIR"
+info "Extracting into $NEW_DIR ..."
+if ! tar -xzf "$BUNDLE_FILE" -C "$NEW_DIR"; then
+  rm -rf "$NEW_DIR"
+  die 2 "extraction failed — the bundle may be corrupt or incomplete (nothing was swapped)."
+fi
+if [ ! -f "$NEW_DIR/scripts/install.sh" ]; then
+  rm -rf "$NEW_DIR"
+  die 2 "extracted bundle is incomplete (scripts/install.sh missing) — nothing was swapped."
+fi
+
+# Operator state the bundle does not carry.
+for rel in docker/.env .env \
+           docker/docker-compose.override.yml docker/docker-compose.override.yaml \
+           docker/docker-compose.integrations.yml \
+           docker/certs docker/nginx-TLS.conf; do
+  if [ -e "$DIR/$rel" ]; then
+    if ! mkdir -p "$NEW_DIR/$(dirname "$rel")" || ! cp -a "$DIR/$rel" "$NEW_DIR/$rel"; then
+      rm -rf "$NEW_DIR"
+      die 2 "could not preserve $rel — nothing was swapped."
+    fi
+  fi
+done
+if [ -d "$DIR/backups" ]; then
+  if ! cp -a "$DIR/backups" "$NEW_DIR/backups"; then
+    rm -rf "$NEW_DIR"
+    die 2 "could not preserve backups — nothing was swapped."
+  fi
+fi
+
+# Per-file verification against the release manifest (defence in depth; the
+# bundle SHA is already verified). python3 is optional here.
+if [ -n "$MANIFEST_FILE" ] && command -v python3 >/dev/null 2>&1; then
+  if ! python3 - "$MANIFEST_FILE" "$NEW_DIR" <<'PYVERIFY'
+import hashlib, json, pathlib, sys
+manifest, root = sys.argv[1], pathlib.Path(sys.argv[2])
+try:
+    sums = (json.load(open(manifest, encoding="utf-8")).get("sha256sums") or {})
+except Exception:
+    sys.exit(1)
+bad = []
+for rel, want in sums.items():
+    p = root / rel
+    if not p.is_file():
+        bad.append(rel + " (missing)")
+    elif hashlib.sha256(p.read_bytes()).hexdigest() != want:
+        bad.append(rel)
+if bad:
+    print("manifest sha256 mismatch: " + ", ".join(bad), file=sys.stderr)
+    sys.exit(1)
+PYVERIFY
+  then
+    rm -rf "$NEW_DIR"
+    die 2 "the extracted tree does not match the release manifest hashes — nothing was swapped."
+  fi
+fi
+
+# Swap only now; the previous tree is kept for --rollback.
+rm -rf "$OLD_DIR"
+if [ -d "$DIR" ]; then
+  mv "$DIR" "$OLD_DIR" || { rm -rf "$NEW_DIR"; die 2 "could not move the current tree aside — nothing was swapped."; }
+fi
+if ! mv "$NEW_DIR" "$DIR"; then
+  [ -d "$OLD_DIR" ] && mv "$OLD_DIR" "$DIR"
+  rm -rf "$NEW_DIR"
+  die 2 "could not move the new tree into place — the previous tree was restored."
+fi
+info "Previous tree kept at $OLD_DIR (rollback: re-run with --rollback)."
+
 # The bundle installer reads manifest.json for the release version and the
 # image repo. It is a release asset (not inside the tarball), already
 # verified above; place the verified copy beside the extracted bundle so the
