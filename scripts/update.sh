@@ -46,6 +46,7 @@ source "$SCRIPT_DIR/lib-docker.sh"
 # ── flags ───────────────────────────────────────────────────────────────────
 NO_PULL=0 NO_WAIT=0
 IMAGE_TAG_ARG="" ALLOW_ROOT="${ALLOW_ROOT:-}"
+case "${ALLOW_ROOT:-}" in 1|true|TRUE|yes|YES) ALLOW_ROOT=1 ;; *) ALLOW_ROOT="" ;; esac
 IMAGE_ARGS=()   # --image values (KEY=REF), resolved after the config load
 while [ "$#" -gt 0 ]; do
     case "$1" in

@@ -32,6 +32,7 @@
 #   --dry-run         resolve + fetch + verify, print the hand-off, write
 #                     nothing outside a temp dir
 #   --version         print the bootstrap contract version + resolved release
+#   --check           print the install dir, installed/latest release and snapshot (read-only)
 #   --offline BUNDLE  install from a local bundle (SHA256SUMS beside it)
 #   --image REF       override the image pin (advanced; KEY=REF names one image)
 #   --edge            reserved: the explicit branch path — accepted and
@@ -122,6 +123,7 @@ Flags:
                     (an intentional rollback; refused otherwise)
   --dry-run         resolve + fetch + verify, print the hand-off, write nothing
   --version         print the bootstrap contract version + resolved release
+  --check           print the install dir, installed/latest release and snapshot (read-only)
   --offline BUNDLE  install from a local bundle (SHA256SUMS beside it)
   --image REF       override the image pin (advanced; KEY=REF names one image)
   --edge            reserved: the explicit branch path — refused, loudly
@@ -359,10 +361,22 @@ backup_check() {
 }
 
 
+# lock_install -> one install/upgrade per directory at a time. flock is
+# Linux util-linux; macOS lacks it (warn and continue). The lock file lives in
+# the install dir; the kernel releases it on exit.
+lock_install() {
+  command -v flock >/dev/null 2>&1 || { warn "flock not available — skipping the concurrent-run lock."; return 0; }
+  local lockfile="${DIR%/}.installer.lock"
+  exec 9>"$lockfile" || { warn "could not create $lockfile — skipping the lock."; return 0; }
+  if ! flock -n 9; then
+    die 1 "another install or upgrade is already running for $DIR — wait for it to finish."
+  fi
+}
+
 # ── parse flags ──────────────────────────────────────────────────────────────
 DIR_FLAG=""; REF_FLAG=""; OFFLINE_FLAG=""
 USER_IMAGES=(); FORWARD_ARGS=()
-DRY_RUN=0; VERSION_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0; ALLOW_DOWNGRADE=0
+DRY_RUN=0; VERSION_MODE=0; CHECK_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0; ALLOW_DOWNGRADE=0
 case "$(env_opt UPGRADE)" in
   1|true|TRUE|yes|YES) UPGRADE=1 ;;
 esac
@@ -382,6 +396,7 @@ while [ "$#" -gt 0 ]; do
     --allow-downgrade) ALLOW_DOWNGRADE=1 ;;
     --dry-run) DRY_RUN=1 ;;
     --version) VERSION_MODE=1 ;;
+    --check) CHECK_MODE=1 ;;
     --edge) EDGE_MODE=1 ;;
     --allow-root) ALLOW_ROOT=1 ;;
     --) shift; FORWARD_ARGS=("$@"); break ;;
@@ -401,7 +416,7 @@ env_image="$(env_opt IMAGE)"
 
 # ── root refusal ─────────────────────────────────────────────────────────────
 # --version may probe as root (it installs nothing); everything else may not.
-if [ "${EUID:-$(id -u)}" -eq 0 ] && [ "$ALLOW_ROOT" -ne 1 ] && [ "$VERSION_MODE" -ne 1 ]; then
+if [ "${EUID:-$(id -u)}" -eq 0 ] && [ "$ALLOW_ROOT" -ne 1 ] && [ "$VERSION_MODE" -ne 1 ] && [ "$CHECK_MODE" -ne 1 ]; then
   die 1 "refusing to run as root — re-run as a normal user. --allow-root exists for CI/disposable containers only."
 fi
 # The bundle's install.sh/update.sh re-check root; carry the explicit escape
@@ -429,6 +444,28 @@ if [ "$VERSION_MODE" -eq 1 ]; then
       printf 'resolved release: unresolved (GitHub API unreachable; pass --ref)\n'
     fi
   fi
+  exit 0
+fi
+
+# ── --check: read-only status (no Docker, no writes) ─────────────────────────
+if [ "$CHECK_MODE" -eq 1 ]; then
+  CHECK_DIR="${DIR_FLAG:-$DEFAULT_DIR}"
+  CHECK_DIR="${CHECK_DIR/#\~/$HOME}"
+  CHECK_DIR="${CHECK_DIR%/}"
+  installed=""
+  [ -f "$CHECK_DIR/manifest.json" ] && installed="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$CHECK_DIR/manifest.json" | head -n1)"
+  latest=""
+  if [ -n "$OFFLINE_FLAG" ] && [ -f "$(dirname "$OFFLINE_FLAG")/manifest.json" ]; then
+    latest="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(dirname "$OFFLINE_FLAG")/manifest.json" | head -n1)"
+  elif need_cmd curl; then
+    latest="$(api_latest_tag 2>/dev/null || true)"
+  fi
+  # shellcheck disable=SC2012  # backup names are product-controlled
+  snapshot="$(ls -1t "$CHECK_DIR"/backups/*.tar.gz* 2>/dev/null | head -n1 || true)"
+  printf 'install dir: %s\n' "$CHECK_DIR"
+  printf 'installed release: %s\n' "${installed:-unknown}"
+  printf 'latest stable: %s\n' "${latest:-unresolved}"
+  printf 'latest snapshot: %s\n' "${snapshot:-none}"
   exit 0
 fi
 
@@ -474,6 +511,7 @@ UPGRADE_MODE=0
 EXISTING_FOUND=0
 if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   EXISTING_FOUND=1
+  [ "$DRY_RUN" -eq 1 ] || lock_install
   if [ -f "$DIR/installer.json" ]; then
     installed_product="$(sed -n 's/.*"product"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DIR/installer.json" | head -n1)"
     if [ -n "$installed_product" ] && [ "$installed_product" != "$PRODUCT" ]; then
@@ -610,6 +648,8 @@ if [ "$UPGRADE_MODE" -eq 0 ] && [ -d "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/nul
     Or choose another location:              --dir /new/path"
 fi
 
+if [ "$EXISTING_FOUND" -eq 0 ] && [ "$DRY_RUN" -eq 0 ]; then lock_install; fi
+
 # ── resolve the release and locate the bundle ────────────────────────────────
 BUNDLE_FILE=""; BUNDLE_NAME=""; SUMS_FILE=""; MANIFEST_FILE=""
 RELEASE_DESC=""; BUNDLE_DESC=""
@@ -667,7 +707,9 @@ if [ -f "$SUMS_FILE" ]; then
     || die 2 "SHA256SUMS has no entry for '$BUNDLE_NAME' — refusing to install an unverified bundle."
   [ "$ACTUAL_SHA" = "$sums_bundle_sha" ] \
     || die 2 "SHA-256 mismatch for '$BUNDLE_NAME' (SHA256SUMS says $sums_bundle_sha) — aborting; nothing was extracted."
-  if [ -n "$MANIFEST_FILE" ] && awk '$2 == "manifest.json" || $2 == "./manifest.json" {found = 1} END {exit !found}' "$SUMS_FILE"; then
+  if [ -n "$MANIFEST_FILE" ]; then
+    awk '$2 == "manifest.json" || $2 == "./manifest.json" {found = 1} END {exit !found}' "$SUMS_FILE" \
+      || die 2 "SHA256SUMS has no entry for manifest.json — refusing an unverified manifest; nothing was extracted."
     sums_manifest_sha="$(awk '$2 == "manifest.json" || $2 == "./manifest.json" {print $1; exit}' "$SUMS_FILE")"
     [ "$(sha256_of "$MANIFEST_FILE")" = "$sums_manifest_sha" ] \
       || die 2 "SHA-256 mismatch for manifest.json — aborting; nothing was extracted."
@@ -686,9 +728,20 @@ if [ -n "$MANIFEST_FILE" ]; then
   if [ -n "$manifest_product" ] && [ "$manifest_product" != "$PRODUCT" ]; then
     die 2 "manifest product '$manifest_product' does not match this bootstrap (expected '$PRODUCT') — aborting; nothing was extracted."
   fi
-  manifest_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE")"
-  manifest_version="${manifest_version%%$'\n'*}"
+  manifest_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
   [ -z "$manifest_version" ] || RELEASE_DESC="$RELEASE_DESC (manifest version $manifest_version)"
+  manifest_tag="$(sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
+  if [ -n "$manifest_tag" ] && [ -n "$REF" ] && [ "$manifest_tag" != "$REF" ]; then
+    die 2 "manifest tag '$manifest_tag' does not match the requested release '$REF' — aborting; nothing was extracted."
+  fi
+  manifest_contract="$(sed -n 's/.*"contractVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
+  if [ -n "$manifest_contract" ] && [ "$manifest_contract" != "$CONTRACT_VERSION" ]; then
+    die 2 "manifest contractVersion '$manifest_contract' is not supported (this bootstrap is $CONTRACT_VERSION) — aborting; nothing was extracted."
+  fi
+  manifest_bundle_sha="$(sed -n '/"bundle"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"sha256"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  if [ -n "$manifest_bundle_sha" ] && [ "$manifest_bundle_sha" != "$ACTUAL_SHA" ]; then
+    die 2 "manifest bundle.sha256 does not match the downloaded bundle — aborting; nothing was extracted."
+  fi
   while IFS= read -r pair; do
     [ -n "$pair" ] || continue
     pin_key="${pair%%=*}"
@@ -718,6 +771,9 @@ if [ "$UPGRADE_MODE" -eq 1 ]; then
 fi
 grep -Eq '^(\./)?installer\.json$' <<<"$LISTING" \
   || die 2 "the bundle does not contain installer.json — not a contract bundle; aborting."
+if grep -Eq '(^|/)\.env$' <<<"$LISTING"; then
+  die 2 "the bundle contains a live .env — refusing to extract it (it would overwrite secrets); nothing was extracted."
+fi
 
 # ── the hand-off argument list: manifest pins, then user overrides, then -- ──
 INSTALL_ARGS=()

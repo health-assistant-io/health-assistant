@@ -4,7 +4,7 @@ Health Assistant is a self-hosted, open-source health records platform. You own 
 
 ## Quick Start — Docker (recommended)
 
-Docker is the fastest way to get up and running. Everything (UI, API, task monitor) is served behind a single built-in Nginx proxy on port 80. You'll need: **Docker** with **Docker Compose v2** (Linux or WSL2) and **Python 3** + **openssl** (used once, by the installer, to generate your keys). The stack wants about 8 GB of RAM.
+Docker is the fastest way to get up and running. Everything (UI, API, task monitor) is served behind a single built-in Nginx proxy; the host publishes port 8090 by default. You'll need: **Docker** with **Docker Compose v2** (Linux or WSL2) and **Python 3** + **openssl** (used once, by the installer, to generate your keys). The stack wants about 8 GB of RAM.
 
 ### One-line install (recommended — no clone, no build)
 
@@ -126,7 +126,7 @@ Working from a clone runs the same installer against the repo layout:
 4. **Verify it's working:**
 
    ```bash
-   curl http://localhost/health
+   curl http://localhost:8090/health
    # Expected: {"status":"healthy",...}
    curl http://localhost/ready
    # Expected: {"status":"ready",...}
