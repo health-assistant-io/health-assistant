@@ -73,8 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   definitions, i18n keys and dynamic icons are unchanged, and `single: null`
   and `range` values are mapped at the boundary (range facets keep their own
   `RangeBar`/`ScaleSlider` controls).
-- `@neuronection/assistant-ui` moves to `^0.91.1`, the first release whose
-  filters module is signed on npm (SLSA provenance). No API change for callers.
+- `@neuronection/assistant-ui` moves to `^0.94.1`. The filter adapter follows
+  the library's include/exclude value shape (health stays include-only), and the
+  language selectors use the shared label contract: exact variants such as
+  `zh-Hans` render `🇨🇳 简体中文`, not the base `中文`, and the local
+  `UI_LANGUAGES` label map is gone.
 - Locale handling is stricter: `i18n` declares `supportedLngs`, loads
   `languageOnly` (so a browser `el-GR` no longer falls back to English date
   formatting) and keeps `<html lang>` in sync on every switch. Date formatting

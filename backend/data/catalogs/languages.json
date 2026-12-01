@@ -1,5 +1,5 @@
 {
-  "templateVersion": 1,
+  "templateVersion": 3,
   "languages": [
     {
       "code": "ar",
@@ -254,6 +254,23 @@
       "name": "Chinese",
       "nativeName": "中文",
       "flag": "🇨🇳"
+    }
+  ],
+  "variants": [
+    {
+      "code": "zh-Hans",
+      "base": "zh",
+      "name": "Chinese (Simplified)",
+      "nativeName": "简体中文",
+      "script": "Hans",
+      "flag": "🇨🇳"
+    },
+    {
+      "code": "pt-BR",
+      "base": "pt",
+      "name": "Portuguese (Brazil)",
+      "nativeName": "português (Brasil)",
+      "flag": "🇧🇷"
     }
   ]
 }
