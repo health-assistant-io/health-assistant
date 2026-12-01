@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Upgrades persist both image pins only after the new stack is healthy.** A failed pull,
+  compose start or health/readiness check leaves the env file on the previous pins and
+  prints the rollback. TLS/customisation now goes in
+  `docker/docker-compose.override.yml` (copy the shipped
+  `docker-compose.override.example.yml`), which upgrades never replace.
+
 - **Updating an install is the same command.** Re-running the install
   one-liner prints the installed and latest releases, offers the upgrade
   (default No), backs up first and keeps the previous image pins for

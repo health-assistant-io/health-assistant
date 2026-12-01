@@ -331,10 +331,13 @@ loopback. Health data, login credentials and bearer tokens must never cross
 the network in cleartext (audit 2026-08 CFG-H2). For internet-facing
 deployments:
 
-1. Mount `nginx-TLS.conf` over `nginx.conf` (uncomment the commented
-   volume + 443 lines in the compose file) and provide certs at
+1. Copy `docker/docker-compose.override.example.yml` to
+   `docker/docker-compose.override.yml`, uncomment the TLS volume + 443 lines
+   there, and mount `nginx-TLS.conf` over `nginx.conf`. Provide certs at
    `docker/certs/fullchain.pem` + `privkey.pem` (certbot webroot renewals
-   answer on port 80 via `/.well-known/acme-challenge/`).
+   answer on port 80 via `/.well-known/acme-challenge/`). The scripts merge the
+   override automatically; do not edit the bundled compose (an upgrade replaces
+   it).
 2. Set `SERVER_NAME` in the conf to your domain.
 3. HSTS, TLSv1.2/1.3 and a 60 MB body cap are preconfigured.
 

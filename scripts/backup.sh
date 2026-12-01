@@ -86,6 +86,9 @@ COMPOSE_FILE="${HA_COMPOSE_FILE:-docker/docker-compose.standalone.yml}"
 PROJECT="${HA_COMPOSE_PROJECT:-$(resolve_compose_project)}"
 read -r -a COMPOSE_BIN <<< "$DOCKER_COMPOSE_CMD" # "docker compose" → two words
 COMPOSE=("${COMPOSE_BIN[@]}" --env-file "$ROOT/.env" -f "$COMPOSE_FILE")
+if [[ "$COMPOSE_FILE" == *standalone* && -f "$ROOT/docker/docker-compose.override.yml" ]]; then
+  COMPOSE+=(-f "$ROOT/docker/docker-compose.override.yml")
+fi
 
 STORAGE_BACKEND="${HA_OBJECT_STORAGE_BACKEND:-}"
 CLOUD="${HA_CLOUD_PROFILE:-}"

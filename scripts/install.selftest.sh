@@ -690,7 +690,7 @@ assert_contains "backend pin moved to the manifest digest" "$(grep '^HA_BACKEND_
 assert_contains "frontend pin moved to the manifest digest" "$(grep '^HA_FRONTEND_IMAGE=' "$SB/.env")" "HA_FRONTEND_IMAGE=$FRONTEND_PIN"
 assert_contains "previous backend pin kept as a comment" "$(grep '# previous HA_BACKEND_IMAGE' "$SB/.env")" "$OLD_BACKEND_PIN"
 assert_contains "previous frontend pin kept as a comment" "$(grep '# previous HA_FRONTEND_IMAGE' "$SB/.env")" "$OLD_FRONTEND_PIN"
-assert_contains "pin move is reported" "$CASE_OUT" "backend pin moved"
+assert_contains "pin move is reported" "$CASE_OUT" "Backend pin will move"
 assert_contains "rollback command printed" "$CASE_OUT" "--image backend=$OLD_BACKEND_PIN"
 assert_contains "update pulls" "$RUN_CALLS" " pull"
 assert_contains "update recreates the stack" "$RUN_CALLS" "up -d"

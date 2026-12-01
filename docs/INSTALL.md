@@ -231,7 +231,7 @@ docker compose --env-file .env -f docker/docker-compose.standalone.yml up -d
 
 Health data must never cross the network in cleartext. The standalone nginx flavor ships HTTP-only for local/VPN use — for any internet-facing deployment pick ONE:
 
-1. **In-stack TLS (`nginx-TLS.conf`):** copy `docker/nginx-TLS.conf`, replace `SERVER_NAME` with your domain, mount your certificate (`fullchain.pem` + `privkey.pem`) as shown in the file header, and mount it over `nginx.conf`. Obtain the certificate on the host with certbot webroot:
+1. **In-stack TLS (`nginx-TLS.conf`):** copy `docker/nginx-TLS.conf`, replace `SERVER_NAME` with your domain, provide your certificate (`fullchain.pem` + `privkey.pem`) as shown in the file header, copy `docker/docker-compose.override.example.yml` to `docker/docker-compose.override.yml`, uncomment the TLS ports/volumes there, and mount `nginx-TLS.conf` over `nginx.conf`. The scripts merge the override automatically; do not edit the bundled `docker-compose.standalone.yml` (an upgrade replaces it). Obtain the certificate on the host with certbot webroot:
 
    ```bash
    sudo apt install certbot

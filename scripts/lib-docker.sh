@@ -20,6 +20,11 @@ NC='\033[0m' # No Color
 
 COMPOSE_FILE="docker/docker-compose.standalone.yml"
 COMPOSE_ENV_ARGS=(--env-file .env -f "$COMPOSE_FILE")
+# TLS/customisation seam: a local override is merged when present; the bundle
+# never ships it, so upgrades cannot overwrite it.
+OVERRIDE_FILE="docker/docker-compose.override.yml"
+[ -f "$OVERRIDE_FILE" ] || OVERRIDE_FILE="docker/docker-compose.override.yaml"
+if [ -f "$OVERRIDE_FILE" ]; then COMPOSE_ENV_ARGS+=(-f "$OVERRIDE_FILE"); fi
 
 # The stack's env file: root .env (health's family-declared location —
 # career/study use docker/.env; installer.json is the source of truth).

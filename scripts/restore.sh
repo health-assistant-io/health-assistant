@@ -199,6 +199,9 @@ if [[ "$PG_MODE" == "compose" ]]; then
   [[ "$COMPOSE_FILE" = /* ]] || COMPOSE_FILE="$ROOT/$COMPOSE_FILE"
   read -r -a COMPOSE_BIN <<< "$DOCKER_COMPOSE_CMD" # "docker compose" → two words
   COMPOSE=("${COMPOSE_BIN[@]}" --env-file "$ROOT/.env" -f "$COMPOSE_FILE")
+  if [[ "$COMPOSE_FILE" == *standalone* && -f "$ROOT/docker/docker-compose.override.yml" ]]; then
+    COMPOSE+=(-f "$ROOT/docker/docker-compose.override.yml")
+  fi
 
   compose_has_service() {
     "${COMPOSE[@]}" config --services 2>/dev/null | grep -qx "$1"

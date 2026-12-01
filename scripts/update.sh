@@ -190,39 +190,33 @@ CURRENT_BACKEND_PIN="$(env_value HA_BACKEND_IMAGE '')"
 CURRENT_FRONTEND_PIN="$(env_value HA_FRONTEND_IMAGE '')"
 STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-move_pin() { # ENV_VAR NEW_PIN CURRENT_PIN LABEL
+persist_pin() { # ENV_VAR NEW_PIN CURRENT_PIN LABEL
     local VAR="$1" NEW="$2" OLD="$3" LABEL="$4"
-    if [ -z "$NEW" ]; then
-        return 0
-    fi
-    if [ "$NEW" = "$OLD" ]; then
-        echo -e "${GREEN}Keeping the current ${LABEL} pin: ${OLD}${NC}"
-        return 0
-    fi
-    # Keep the previous pin (rollback): a comment in .env (compose ignores
-    # comments) plus the printed rollback command.
+    [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] || return 0
     if [ -n "$OLD" ]; then
         printf '# previous %s (kept by scripts/update.sh %s): %s\n' \
             "$VAR" "$STAMP" "$OLD" >> "$ENV_FILE"
     fi
     set_env_value "$VAR" "$NEW"
-    echo -e "${GREEN}${LABEL} pin moved: ${OLD:-<none>} → ${NEW}${NC}"
+    echo -e "${GREEN}${LABEL} pin saved: ${OLD:-<none>} → ${NEW}${NC}"
 }
 
-PINS_MOVED=0
+PIN_WILL_MOVE=0
+TAGPART=""
 if [ -n "$NEW_BACKEND_PIN" ] || [ -n "$NEW_FRONTEND_PIN" ]; then
     if [ -n "$NEW_BACKEND_PIN" ] && [ "$NEW_BACKEND_PIN" != "$CURRENT_BACKEND_PIN" ]; then
-        PINS_MOVED=1
-        move_pin HA_BACKEND_IMAGE "$NEW_BACKEND_PIN" "$CURRENT_BACKEND_PIN" "backend"
+        PIN_WILL_MOVE=1
+        export HA_BACKEND_IMAGE="$NEW_BACKEND_PIN"
+        echo -e "${GREEN}Backend pin will move: ${CURRENT_BACKEND_PIN:-<none>} → ${NEW_BACKEND_PIN}${NC}"
     fi
     if [ -n "$NEW_FRONTEND_PIN" ] && [ "$NEW_FRONTEND_PIN" != "$CURRENT_FRONTEND_PIN" ]; then
-        PINS_MOVED=1
-        move_pin HA_FRONTEND_IMAGE "$NEW_FRONTEND_PIN" "$CURRENT_FRONTEND_PIN" "frontend"
+        PIN_WILL_MOVE=1
+        export HA_FRONTEND_IMAGE="$NEW_FRONTEND_PIN"
+        echo -e "${GREEN}Frontend pin will move: ${CURRENT_FRONTEND_PIN:-<none>} → ${NEW_FRONTEND_PIN}${NC}"
     fi
     # Record the release tag for the operator (the IMAGE_TAG seam). For a
     # --image-tag run this is the tag itself; for digest pins it is the tag
-    # the ref carries.
-    TAGPART=""
+    # the ref carries. Persisted only after the stack is healthy.
     if [ -n "$IMAGE_TAG_ARG" ]; then
         TAGPART="${IMAGE_TAG_ARG#v}"
     else
@@ -230,19 +224,15 @@ if [ -n "$NEW_BACKEND_PIN" ] || [ -n "$NEW_FRONTEND_PIN" ]; then
             *@sha256:*) TAGPART="${NEW_BACKEND_PIN%%@*}"; TAGPART="${TAGPART##*:}" ;;
         esac
     fi
-    if [ -n "$TAGPART" ] && [ "$TAGPART" != "$(env_value "$IMAGE_ENV" '')" ]; then
-        set_env_value "$IMAGE_ENV" "$TAGPART"
-    fi
-    if [ "$PINS_MOVED" -eq 1 ] && [ -n "$CURRENT_BACKEND_PIN$CURRENT_FRONTEND_PIN" ]; then
-        echo -e "${YELLOW}Rollback (previous pins kept in ${ENV_FILE}):${NC}"
-        echo "  bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}"
+    if [ "$PIN_WILL_MOVE" -eq 1 ] && [ -n "$CURRENT_BACKEND_PIN$CURRENT_FRONTEND_PIN" ]; then
+        echo -e "${YELLOW}Rollback on failure: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}"
     fi
 else
     echo -e "${GREEN}No new pin found — refreshing the current release.${NC}"
 fi
 
-BACKEND_PIN="$(env_value HA_BACKEND_IMAGE '')"
-FRONTEND_PIN="$(env_value HA_FRONTEND_IMAGE '')"
+BACKEND_PIN="${NEW_BACKEND_PIN:-$CURRENT_BACKEND_PIN}"
+FRONTEND_PIN="${NEW_FRONTEND_PIN:-$CURRENT_FRONTEND_PIN}"
 
 # ── upgrade pre-flight (read-only): refuse a pre-0.9 database early ──────────
 run_upgrade_preflight
@@ -317,13 +307,27 @@ echo -e "${GREEN}Recreating the standalone stack...${NC}"
 if ! run_compose up -d; then
     echo -e "${RED}docker compose up -d failed (exit above).${NC}" >&2
     report_stack_failure
-    echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=<previous pin> --image frontend=<previous pin>${NC}" >&2
+    echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
     exit 3
 fi
 
 if [ "$NO_WAIT" -eq 0 ]; then
-    wait_for_backend_healthy || exit 3
-    wait_for_ready "$READY_URL" "$READY_HOST" || exit 3
+    if ! wait_for_backend_healthy; then
+        echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
+        exit 3
+    fi
+    if ! wait_for_ready "$READY_URL" "$READY_HOST"; then
+        echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
+        exit 3
+    fi
+fi
+
+if [ "$PIN_WILL_MOVE" -eq 1 ]; then
+    persist_pin HA_BACKEND_IMAGE "$NEW_BACKEND_PIN" "$CURRENT_BACKEND_PIN" "backend"
+    persist_pin HA_FRONTEND_IMAGE "$NEW_FRONTEND_PIN" "$CURRENT_FRONTEND_PIN" "frontend"
+    if [ -n "$TAGPART" ] && [ "$TAGPART" != "$(env_value "$IMAGE_ENV" '')" ]; then
+        set_env_value "$IMAGE_ENV" "$TAGPART"
+    fi
 fi
 
 echo

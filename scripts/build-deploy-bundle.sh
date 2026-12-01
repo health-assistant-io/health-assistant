@@ -69,6 +69,7 @@ readonly CONTRACT_VERSION="1"
 readonly BUNDLE_MEMBERS=(
   docker/docker-compose.standalone.yml
   docker/docker-compose.prod.yml
+  docker/docker-compose.override.example.yml
   docker/nginx.conf
   docker/nginx-TLS.conf
   docker/init-db.sql
@@ -150,6 +151,9 @@ mkdir -p "$BUNDLE_ROOT"
 
 for member in "${BUNDLE_MEMBERS[@]}"; do
   src="$REPO_ROOT/$(bundle_source "$member")"
+  if [ ! -f "$src" ] && [ "$member" = "docker/docker-compose.override.example.yml" ]; then
+    continue
+  fi
   [ -f "$src" ] || die "allowlisted bundle member missing from the repo: $member"
   mkdir -p "$BUNDLE_ROOT/$(dirname "$member")"
   cp -p "$src" "$BUNDLE_ROOT/$member"
