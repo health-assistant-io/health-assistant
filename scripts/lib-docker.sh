@@ -101,7 +101,7 @@ env_value() {
 set_env_value() {
     local KEY="$1" VALUE="$2" TMP
     [ -f "$ENV_FILE" ] || die "set_env_value: $ENV_FILE not found in $(pwd)"
-    TMP="$(mktemp)"
+    TMP="$(mktemp "${ENV_FILE}.XXXXXX")"
     awk -v k="$KEY" -v v="$VALUE" '
         index($0, k "=") == 1 { print k "=" v; next }
         { print }
@@ -109,8 +109,8 @@ set_env_value() {
     if ! grep -qE "^${KEY}=" "$TMP"; then
         printf '%s=%s\n' "$KEY" "$VALUE" >> "$TMP"
     fi
-    cat "$TMP" > "$ENV_FILE"
-    rm -f "$TMP"
+    chmod 600 "$TMP"
+    mv -f "$TMP" "$ENV_FILE"
 }
 
 # ── JSON helpers (manifest.json / installer.json in the bundle) ──────────────

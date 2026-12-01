@@ -118,6 +118,8 @@ Flags:
   --upgrade         update an existing install to the resolved release: take a
                     backup, move the pin, run the new release's update.sh
   --no-backup       skip the pre-upgrade backup (only with --upgrade)
+  --allow-downgrade allow an explicit --ref/--upgrade to move to an older release
+                    (an intentional rollback; refused otherwise)
   --dry-run         resolve + fetch + verify, print the hand-off, write nothing
   --version         print the bootstrap contract version + resolved release
   --offline BUNDLE  install from a local bundle (SHA256SUMS beside it)
@@ -135,6 +137,7 @@ Environment overrides:
   ${ENV_PREFIX}_EXPECTED_SHA256   pin a known-good bundle SHA-256
   ${ENV_PREFIX}_IMAGE             same as --image
   ${ENV_PREFIX}_UPGRADE           same as --upgrade (1/true/yes)
+  ${ENV_PREFIX}_ALLOW_DOWNGRADE   same as --allow-downgrade (1/true/yes)
 
 Exit codes: 0 ok · 1 usage/prerequisite/root refusal · 2 download/verify
 Docs: $DOCS_URL
@@ -261,22 +264,27 @@ join_args() {
   printf '%s' "$out"
 }
 
-# version_gt A B -> true when stable release A is newer than B. Numeric
-# component compare (no `sort -V`: BSD/macOS sort lacks it); prerelease
-# suffixes are not offered by the stable release channel.
-version_gt() {
-  local a="${1#v}" b="${2#v}" i x y
-  a="${a%%-*}"; b="${b%%-*}"
+# version_cmp A B -> prints -1 (A older), 0 (equal) or 1 (A newer).
+# Numeric components plus a stable/prerelease split (stable > prerelease
+# with the same main version); no `sort -V` because BSD/macOS sort lacks it.
+version_cmp() {
+  local a="${1#v}" b="${2#v}" i x y a_pre="" b_pre=""
+  case "$a" in *-*) a_pre="${a#*-}"; a="${a%%-*}" ;; esac
+  case "$b" in *-*) b_pre="${b#*-}"; b="${b%%-*}" ;; esac
   local IFS=.
   # shellcheck disable=SC2206
   local A=($a) B=($b)
-  for i in 0 1 2; do
+  for i in 0 1 2 3; do
     x="${A[$i]:-0}"; y="${B[$i]:-0}"
-    case "$x$y" in *[!0-9]*) return 1 ;; esac
-    [ "$x" -gt "$y" ] && return 0
-    [ "$x" -lt "$y" ] && return 1
+    case "$x$y" in *[!0-9]*) printf '%s' '0'; return 0 ;; esac
+    if [ "$((10#$x))" -gt "$((10#$y))" ]; then printf '%s' '1'; return 0; fi
+    if [ "$((10#$x))" -lt "$((10#$y))" ]; then printf '%s' '-1'; return 0; fi
   done
-  return 1
+  [ -n "$a_pre" ] || [ -n "$b_pre" ] || { printf '%s' '0'; return 0; }
+  [ -n "$a_pre" ] || { printf '%s' '1'; return 0; }
+  [ -n "$b_pre" ] || { printf '%s' '-1'; return 0; }
+  [ "$a_pre" = "$b_pre" ] && { printf '%s' '0'; return 0; }
+  case "$a_pre" in "$b_pre"*) printf '%s' '1' ;; *) printf '%s' '-1' ;; esac
 }
 
 # has_terminal -> an interactive terminal exists even when stdin is the
@@ -300,22 +308,28 @@ ask_yes_no() {
   case "$ans" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
 }
 
-# hand_off SCRIPT ARGS... -> exec a bundle script from the install
-# directory, reattaching the tty when this script was piped.
+# hand_off SCRIPT ARGS... -> run a bundle script from the install directory,
+# reattaching the tty when this script was piped. Runs as a child (not exec)
+# so the EXIT trap cleans the staging dir and the exit code is preserved.
 hand_off() {
   local script="$1"; shift
   if [ ! -t 0 ] && { : < /dev/tty; } 2>/dev/null; then
-    exec bash "$script" "$@" < /dev/tty
+    bash "$script" "$@" < /dev/tty
+  else
+    bash "$script" "$@"
   fi
-  exec bash "$script" "$@"
+  exit $?
 }
 
 # ── parse flags ──────────────────────────────────────────────────────────────
 DIR_FLAG=""; REF_FLAG=""; OFFLINE_FLAG=""
 USER_IMAGES=(); FORWARD_ARGS=()
-DRY_RUN=0; VERSION_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0
+DRY_RUN=0; VERSION_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0; ALLOW_DOWNGRADE=0
 case "$(env_opt UPGRADE)" in
   1|true|TRUE|yes|YES) UPGRADE=1 ;;
+esac
+case "$(env_opt ALLOW_DOWNGRADE)" in
+  1|true|TRUE|yes|YES) ALLOW_DOWNGRADE=1 ;;
 esac
 
 while [ "$#" -gt 0 ]; do
@@ -327,6 +341,7 @@ while [ "$#" -gt 0 ]; do
     --image) [ "$#" -ge 2 ] || usage_error "--image needs a value"; USER_IMAGES+=("$2"); shift ;;
     --upgrade) UPGRADE=1 ;;
     --no-backup) NO_BACKUP=1 ;;
+    --allow-downgrade) ALLOW_DOWNGRADE=1 ;;
     --dry-run) DRY_RUN=1 ;;
     --version) VERSION_MODE=1 ;;
     --edge) EDGE_MODE=1 ;;
@@ -432,18 +447,23 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
     candidate_version="$(api_latest_tag 2>/dev/null || true)"
     candidate_version="${candidate_version#v}"
   fi
-  behind=0
-  if [ -n "$candidate_version" ] && [ -n "$installed_version" ] \
-      && version_gt "$candidate_version" "$installed_version"; then
-    behind=1
+  vcmp=0
+  if [ -n "$candidate_version" ] && [ -n "$installed_version" ]; then
+    vcmp="$(version_cmp "$candidate_version" "$installed_version")"
   fi
+  behind=0; ahead=0
+  [ "$vcmp" = "1" ] && behind=1
+  [ "$vcmp" = "-1" ] && ahead=1
 
   if [ "$UPGRADE" -eq 1 ]; then
     if [ -z "$REF_FLAG" ] && [ -z "$OFFLINE_FLAG" ] && [ -z "$candidate_version" ]; then
       die 2 "could not resolve the release to upgrade to (GitHub API unreachable). Pass --ref vX.Y.Z, or use --offline BUNDLE."
     fi
-    if [ "$behind" -eq 0 ] && [ -n "$candidate_version" ] && [ -z "$REF_FLAG" ] \
-        && [ "$candidate_version" = "$installed_version" ]; then
+    if [ "$ahead" -eq 1 ] && [ "$ALLOW_DOWNGRADE" -ne 1 ]; then
+      die 1 "installed v${installed_version} is ahead of the requested release v${candidate_version} — refusing a downgrade. Pass --allow-downgrade for an intentional rollback."
+    fi
+    if [ -n "$installed_version" ] && [ -n "$candidate_version" ] && [ "$vcmp" -eq 0 ] \
+        && [ -z "$REF_FLAG" ]; then
       info "Already on the latest stable release (v${installed_version}) — re-running the installer to repair, nothing to upgrade."
     else
       UPGRADE_MODE=1
@@ -472,6 +492,8 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
         printf '    curl -fsSL https://neuronection.com/install/%s.sh | bash -s -- --upgrade\n' "$PRODUCT"
       fi
     fi
+  elif [ "$ahead" -eq 1 ]; then
+    info "Existing install found in $DIR — v${installed_version} is ahead of the latest stable (v${candidate_version}); nothing to upgrade."
   else
     info "Existing install found in $DIR — re-running its own installer (nothing downloaded, .env untouched)."
   fi
@@ -482,6 +504,8 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   if [ "$UPGRADE_MODE" -eq 1 ]; then
     if [ "$behind" -eq 1 ]; then
       info "Upgrading v${installed_version} → v${candidate_version} ..."
+    elif [ "$ahead" -eq 1 ]; then
+      info "Downgrading v${installed_version} → v${candidate_version} (--allow-downgrade) ..."
     elif [ -n "$candidate_version" ]; then
       info "Updating to v${candidate_version} ..."
     else
@@ -513,6 +537,9 @@ if [ "$UPGRADE" -eq 1 ] && [ "$EXISTING_FOUND" -eq 0 ]; then
 fi
 if [ "$NO_BACKUP" -eq 1 ] && [ "$UPGRADE_MODE" -eq 0 ]; then
   warn "--no-backup only applies with an upgrade; nothing to skip."
+fi
+if [ "$ALLOW_DOWNGRADE" -eq 1 ] && [ "$UPGRADE" -eq 0 ]; then
+  warn "--allow-downgrade only applies with --upgrade/--ref; nothing to allow."
 fi
 
 # A non-empty directory without an installer is user data — refuse, do not touch.
@@ -691,7 +718,19 @@ fi
 cd "$DIR"
 if [ "$UPGRADE_MODE" -eq 1 ]; then
   info "Handing off to the new release's updater (interactive questions go to your terminal)."
-  hand_off scripts/update.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
+  rc=0
+  if [ ! -t 0 ] && { : < /dev/tty; } 2>/dev/null; then
+    bash scripts/update.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} < /dev/tty || rc=$?
+  else
+    bash scripts/update.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"} || rc=$?
+  fi
+  if [ "$rc" -ne 0 ]; then
+    printf '\n%s\n' "==> Upgrade did not complete (exit ${rc}). The current containers were not removed."
+    printf '%s\n' "    The previous image pin is kept as a comment in docker/.env."
+    printf '%s\n' "    Retry / roll back:  bash scripts/update.sh --image <previous pin>"
+    printf '%s\n' "    Data restore:       bash scripts/restore.sh <pre-upgrade archive>"
+  fi
+  exit "$rc"
 fi
 info "Handing off to the bundle's own installer (interactive questions go to your terminal)."
 hand_off scripts/install.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
