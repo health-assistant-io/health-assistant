@@ -246,6 +246,23 @@ In both cases set **`HA_COOKIE_SECURE=true`** so the `ha_access` / `ha_refresh` 
 
 ### Docker (recommended)
 
+Re-running the install one-liner updates in place: it reads the installed
+`manifest.json`, prints current → latest, and asks before upgrading (default
+**No**). Answer `y`, or pass `--upgrade` for a non-interactive run (scripts,
+cron, Ansible):
+
+```bash
+curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --upgrade
+```
+
+Either path takes a backup first (`scripts/backup.sh`; skip with
+`--no-backup`), stops if the backup fails, verifies and extracts the new
+bundle over the install directory (the bundle carries no `.env`), places the
+new `manifest.json`, and runs the new release's `scripts/update.sh` — pins
+move, the stack is recreated and `/health` + `/ready` are awaited, with the
+previous pins kept for rollback. With no terminal it prints the `--upgrade`
+command instead of prompting and re-runs the current installer.
+
 An update moves the image pins to a new release — deliberately, with the
 previous pins kept for rollback. Download the new release bundle (the
 one-liner's exact-tag form or the release page), extract it **over your

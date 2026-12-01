@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Updating an install is the same command.** Re-running the install
+  one-liner prints the installed and latest releases, offers the upgrade
+  (default No), backs up first and keeps the previous image pins for
+  rollback; `--upgrade` performs it non-interactively. With no terminal it
+  prints the command instead of prompting, and re-running a current install
+  still just repairs it.
+
 - **Six interface languages.** The UI now ships English, Greek, Spanish,
   German, French and Simplified Chinese (`zh-Hans`). One locale registry
   (`frontend/src/lib/locales.ts`) drives the i18n resources, the language menus,

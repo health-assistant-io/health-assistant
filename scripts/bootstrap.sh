@@ -38,6 +38,7 @@
 #                     refused, loudly (a branch is not a release)
 #   --allow-root      escape hatch for CI/disposable containers only
 #   --                forward everything after this to scripts/install.sh
+#                     (or scripts/update.sh on a --upgrade)
 #   -h, --help        print this help and exit
 #
 # Environment overrides:
@@ -101,17 +102,22 @@ Resolves a stable release, downloads the source-free runtime bundle,
 verifies its SHA-256 against SHA256SUMS, extracts it, and hands off to
 the bundle's own scripts/install.sh. Never builds, never generates
 secrets, never starts Compose, installs no packages, refuses to run as
-root, and re-runs an existing install's own installer instead of
-overwriting anything.
+root, and never overwrites an existing install's .env. A re-run on an
+existing install offers the upgrade (asks first, backs up first) and
+still re-runs that install's own installer when you decline.
 
 Usage:
   curl -fsSL https://neuronection.com/install/$PRODUCT.sh | bash
   curl -fsSL https://neuronection.com/install/$PRODUCT.sh | bash -s -- --dry-run
+  curl -fsSL https://neuronection.com/install/$PRODUCT.sh | bash -s -- --upgrade
   curl -fsSL https://neuronection.com/install/$PRODUCT.sh | bash -s -- --dir /srv/$PRODUCT -- --http-port 8090
 
 Flags:
   --dir DIR         install directory (default: $DEFAULT_DIR)
   --ref REF         release tag (default: latest stable release; never a branch)
+  --upgrade         update an existing install to the resolved release: take a
+                    backup, move the pin, run the new release's update.sh
+  --no-backup       skip the pre-upgrade backup (only with --upgrade)
   --dry-run         resolve + fetch + verify, print the hand-off, write nothing
   --version         print the bootstrap contract version + resolved release
   --offline BUNDLE  install from a local bundle (SHA256SUMS beside it)
@@ -119,6 +125,7 @@ Flags:
   --edge            reserved: the explicit branch path — refused, loudly
   --allow-root      escape hatch for CI/disposable containers only
   --                forward everything after this to scripts/install.sh
+                    (or scripts/update.sh on a --upgrade)
   -h, --help        print this help and exit
 
 Environment overrides:
@@ -127,6 +134,7 @@ Environment overrides:
   ${ENV_PREFIX}_BUNDLE            same as --offline
   ${ENV_PREFIX}_EXPECTED_SHA256   pin a known-good bundle SHA-256
   ${ENV_PREFIX}_IMAGE             same as --image
+  ${ENV_PREFIX}_UPGRADE           same as --upgrade (1/true/yes)
 
 Exit codes: 0 ok · 1 usage/prerequisite/root refusal · 2 download/verify
 Docs: $DOCS_URL
@@ -214,9 +222,15 @@ filename_tag() {
 # resolve_ref -> sets REF from --ref, this file's own name, or the GitHub
 # API; never falls back to a branch.
 REF=""
+RESOLVED_REF=""
 resolve_ref() {
   if [ "$EDGE_MODE" -eq 1 ]; then
     die 2 "--edge selects a branch, which is not a release — a branch has no release assets to verify. This bootstrap installs releases only; pass --ref vX.Y.Z."
+  fi
+  if [ -n "$RESOLVED_REF" ]; then
+    REF="$RESOLVED_REF"
+    info "Updating to release: $REF"
+    return 0
   fi
   if [ -n "$REF_FLAG" ]; then
     case "$REF_FLAG" in
@@ -247,19 +261,62 @@ join_args() {
   printf '%s' "$out"
 }
 
-# hand_off ARGS... -> exec the bundle's installer from the install
+# version_gt A B -> true when stable release A is newer than B. Numeric
+# component compare (no `sort -V`: BSD/macOS sort lacks it); prerelease
+# suffixes are not offered by the stable release channel.
+version_gt() {
+  local a="${1#v}" b="${2#v}" i x y
+  a="${a%%-*}"; b="${b%%-*}"
+  local IFS=.
+  # shellcheck disable=SC2206
+  local A=($a) B=($b)
+  for i in 0 1 2; do
+    x="${A[$i]:-0}"; y="${B[$i]:-0}"
+    case "$x$y" in *[!0-9]*) return 1 ;; esac
+    [ "$x" -gt "$y" ] && return 0
+    [ "$x" -lt "$y" ] && return 1
+  done
+  return 1
+}
+
+# has_terminal -> an interactive terminal exists even when stdin is the
+# piped script. Decided on stdout/stderr, never on stdin: `curl | bash`
+# always has a pipe on fd 0 (reading it would consume the script body),
+# while a CI/command-substitution run has pipes on all three.
+has_terminal() {
+  [ -t 1 ] || [ -t 2 ]
+}
+
+# ask_yes_no PROMPT -> 0 on y/yes. Reads /dev/tty when stdin is the piped
+# script; a missing terminal reads as "no".
+ask_yes_no() {
+  local ans=""
+  printf '%s' "$1"
+  if [ -t 0 ]; then
+    read -r ans || ans=""
+  else
+    read -r ans < /dev/tty || ans=""
+  fi
+  case "$ans" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
+}
+
+# hand_off SCRIPT ARGS... -> exec a bundle script from the install
 # directory, reattaching the tty when this script was piped.
 hand_off() {
+  local script="$1"; shift
   if [ ! -t 0 ] && { : < /dev/tty; } 2>/dev/null; then
-    exec bash scripts/install.sh "$@" < /dev/tty
+    exec bash "$script" "$@" < /dev/tty
   fi
-  exec bash scripts/install.sh "$@"
+  exec bash "$script" "$@"
 }
 
 # ── parse flags ──────────────────────────────────────────────────────────────
 DIR_FLAG=""; REF_FLAG=""; OFFLINE_FLAG=""
 USER_IMAGES=(); FORWARD_ARGS=()
-DRY_RUN=0; VERSION_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0
+DRY_RUN=0; VERSION_MODE=0; ALLOW_ROOT=0; EDGE_MODE=0; UPGRADE=0; NO_BACKUP=0
+case "$(env_opt UPGRADE)" in
+  1|true|TRUE|yes|YES) UPGRADE=1 ;;
+esac
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -268,6 +325,8 @@ while [ "$#" -gt 0 ]; do
     --ref) [ "$#" -ge 2 ] || usage_error "--ref needs a value"; REF_FLAG="$2"; shift ;;
     --offline) [ "$#" -ge 2 ] || usage_error "--offline needs a bundle path"; OFFLINE_FLAG="$2"; shift ;;
     --image) [ "$#" -ge 2 ] || usage_error "--image needs a value"; USER_IMAGES+=("$2"); shift ;;
+    --upgrade) UPGRADE=1 ;;
+    --no-backup) NO_BACKUP=1 ;;
     --dry-run) DRY_RUN=1 ;;
     --version) VERSION_MODE=1 ;;
     --edge) EDGE_MODE=1 ;;
@@ -292,6 +351,9 @@ env_image="$(env_opt IMAGE)"
 if [ "${EUID:-$(id -u)}" -eq 0 ] && [ "$ALLOW_ROOT" -ne 1 ] && [ "$VERSION_MODE" -ne 1 ]; then
   die 1 "refusing to run as root — re-run as a normal user. --allow-root exists for CI/disposable containers only."
 fi
+# The bundle's install.sh/update.sh re-check root; carry the explicit escape
+# hatch into the hand-off so --allow-root does not die one layer down.
+if [ "$ALLOW_ROOT" -eq 1 ]; then export ALLOW_ROOT=1; fi
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -349,29 +411,112 @@ DIR="${DIR_FLAG:-$DEFAULT_DIR}"
 DIR="${DIR/#\~/$HOME}"
 DIR="${DIR%/}"
 
-# ── existing install: hand off, download nothing, never touch .env ──────────
-# A user --image and forwarded flags go to the existing installer too: an
-# old tree that does not understand them fails loudly, never silently.
+# ── existing install: offer the upgrade, never a silent one ──────────────────
+# A re-run stays the repair primitive: decline, no terminal, or already-latest
+# hands off to the existing installer exactly as before. `--upgrade` (or an
+# interactive yes) is the only path that falls through to the bundle swap and
+# the new release's scripts/update.sh — never a new manifest's pins onto an
+# old tree, never a silent migration.
+UPGRADE_MODE=0
+EXISTING_FOUND=0
 if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
-  info "Existing install found in $DIR — re-running its own installer (nothing downloaded, .env untouched)."
-  EXISTING_ARGS=()
-  for img in ${USER_IMAGES[@]+"${USER_IMAGES[@]}"}; do
-    EXISTING_ARGS+=(--image "$img")
-  done
-  EXISTING_ARGS+=(${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"})
-  if [ "$DRY_RUN" -eq 1 ]; then
-    info "Dry run OK — the existing installer would run next:"
-    printf '  Hand-off:   cd %s && bash scripts/install.sh %s\n' \
-      "$DIR" "$(join_args ${EXISTING_ARGS[@]+"${EXISTING_ARGS[@]}"})"
-    exit 0
+  EXISTING_FOUND=1
+  installed_version=""
+  if [ -f "$DIR/manifest.json" ]; then
+    installed_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DIR/manifest.json" | head -n1)"
   fi
-  cd "$DIR"
-  info "Handing off to the existing install's own installer (interactive questions go to your terminal)."
-  hand_off ${EXISTING_ARGS[@]+"${EXISTING_ARGS[@]}"}
+  candidate_version=""
+  if [ -n "$REF_FLAG" ]; then
+    candidate_version="${REF_FLAG#v}"
+  elif [ -z "$OFFLINE_FLAG" ] && { [ -n "$installed_version" ] || [ "$UPGRADE" -eq 1 ]; }; then
+    candidate_version="$(api_latest_tag 2>/dev/null || true)"
+    candidate_version="${candidate_version#v}"
+  fi
+  behind=0
+  if [ -n "$candidate_version" ] && [ -n "$installed_version" ] \
+      && version_gt "$candidate_version" "$installed_version"; then
+    behind=1
+  fi
+
+  if [ "$UPGRADE" -eq 1 ]; then
+    if [ -z "$REF_FLAG" ] && [ -z "$OFFLINE_FLAG" ] && [ -z "$candidate_version" ]; then
+      die 2 "could not resolve the release to upgrade to (GitHub API unreachable). Pass --ref vX.Y.Z, or use --offline BUNDLE."
+    fi
+    if [ "$behind" -eq 0 ] && [ -n "$candidate_version" ] && [ -z "$REF_FLAG" ] \
+        && [ "$candidate_version" = "$installed_version" ]; then
+      info "Already on the latest stable release (v${installed_version}) — re-running the installer to repair, nothing to upgrade."
+    else
+      UPGRADE_MODE=1
+    fi
+  elif [ "$behind" -eq 1 ]; then
+    info "Existing install found in $DIR — v${installed_version} (latest stable: v${candidate_version})."
+    if [ "$DRY_RUN" -eq 1 ]; then
+      info "Dry run — the upgrade would download v${candidate_version}, take a backup, then run the new release's update.sh."
+      UPGRADE_MODE=1
+    elif has_terminal; then
+      if ask_yes_no "    Upgrade to v${candidate_version} now? A backup is taken first, then the image pin moves, migrations run and /health is checked; the previous pin is kept for rollback. [y/N] "; then
+        UPGRADE_MODE=1
+      else
+        info "Not upgrading. To update later:"
+        if [ -n "$REF_FLAG" ]; then
+          printf '    curl -fsSL https://neuronection.com/install/%s.sh | bash -s -- --upgrade --ref %s\n' "$PRODUCT" "$REF_FLAG"
+        else
+          printf '    curl -fsSL https://neuronection.com/install/%s.sh | bash -s -- --upgrade\n' "$PRODUCT"
+        fi
+      fi
+    else
+      info "No terminal to ask: nothing was upgraded. Re-run with --upgrade:"
+      if [ -n "$REF_FLAG" ]; then
+        printf '    curl -fsSL https://neuronection.com/install/%s.sh | bash -s -- --upgrade --ref %s\n' "$PRODUCT" "$REF_FLAG"
+      else
+        printf '    curl -fsSL https://neuronection.com/install/%s.sh | bash -s -- --upgrade\n' "$PRODUCT"
+      fi
+    fi
+  else
+    info "Existing install found in $DIR — re-running its own installer (nothing downloaded, .env untouched)."
+  fi
+
+  if [ "$UPGRADE_MODE" -eq 1 ] && [ -z "$REF_FLAG" ] && [ -n "$candidate_version" ]; then
+    RESOLVED_REF="v${candidate_version}"
+  fi
+  if [ "$UPGRADE_MODE" -eq 1 ]; then
+    if [ "$behind" -eq 1 ]; then
+      info "Upgrading v${installed_version} → v${candidate_version} ..."
+    elif [ -n "$candidate_version" ]; then
+      info "Updating to v${candidate_version} ..."
+    else
+      info "Running the release's updater ..."
+    fi
+  fi
+
+  if [ "$UPGRADE_MODE" -eq 0 ]; then
+    # A user --image and forwarded flags go to the existing installer too: an
+    # old tree that does not understand them fails loudly, never silently.
+    EXISTING_ARGS=()
+    for img in ${USER_IMAGES[@]+"${USER_IMAGES[@]}"}; do
+      EXISTING_ARGS+=(--image "$img")
+    done
+    EXISTING_ARGS+=(${FORWARD_ARGS[@]+"${FORWARD_ARGS[@]}"})
+    if [ "$DRY_RUN" -eq 1 ]; then
+      info "Dry run OK — the existing installer would run next:"
+      printf '  Hand-off:   cd %s && bash scripts/install.sh %s\n' \
+        "$DIR" "$(join_args ${EXISTING_ARGS[@]+"${EXISTING_ARGS[@]}"})"
+      exit 0
+    fi
+    cd "$DIR"
+    info "Handing off to the existing install's own installer (interactive questions go to your terminal)."
+    hand_off scripts/install.sh ${EXISTING_ARGS[@]+"${EXISTING_ARGS[@]}"}
+  fi
+fi
+if [ "$UPGRADE" -eq 1 ] && [ "$EXISTING_FOUND" -eq 0 ]; then
+  warn "--upgrade had no existing install to update — installing a fresh copy instead."
+fi
+if [ "$NO_BACKUP" -eq 1 ] && [ "$UPGRADE_MODE" -eq 0 ]; then
+  warn "--no-backup only applies with an upgrade; nothing to skip."
 fi
 
 # A non-empty directory without an installer is user data — refuse, do not touch.
-if [ -d "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
+if [ "$UPGRADE_MODE" -eq 0 ] && [ -d "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ]; then
   die 1 "target directory '$DIR' already exists and is not empty, and holds no installer to re-run.
     Move it aside, then re-run this command:  mv '$DIR' '${DIR}.bak'
     Or choose another location:              --dir /new/path"
@@ -391,6 +536,9 @@ if [ -n "$OFFLINE_FLAG" ]; then
   RELEASE_DESC="offline bundle"
   BUNDLE_DESC="$OFFLINE_FLAG"
   if [ ! -f "$MANIFEST_FILE" ]; then
+    if [ "$UPGRADE_MODE" -eq 1 ] && [ "${#USER_IMAGES[@]}" -eq 0 ]; then
+      die 2 "an offline upgrade needs manifest.json beside the bundle (or --image) — without a new pin the updater would keep the current release. Nothing was extracted."
+    fi
     warn "no manifest.json beside the offline bundle — no image pins will be forwarded."
     MANIFEST_FILE=""
   fi
@@ -476,6 +624,10 @@ LISTING="$(tar -tzf "$BUNDLE_FILE")" \
   || die 2 "could not list the bundle (corrupt or incomplete archive?) — aborting."
 grep -Eq '^(\./)?scripts/install\.sh$' <<<"$LISTING" \
   || die 2 "the bundle does not contain scripts/install.sh — not a contract bundle; aborting."
+if [ "$UPGRADE_MODE" -eq 1 ]; then
+  grep -Eq '^(\./)?scripts/update\.sh$' <<<"$LISTING" \
+    || die 2 "the bundle does not contain scripts/update.sh — cannot upgrade to it; aborting."
+fi
 grep -Eq '^(\./)?installer\.json$' <<<"$LISTING" \
   || die 2 "the bundle does not contain installer.json — not a contract bundle; aborting."
 
@@ -497,9 +649,23 @@ if [ "$DRY_RUN" -eq 1 ]; then
   printf '  Images:     %s\n' "$(join_args ${MANIFEST_PINS[@]+"${MANIFEST_PINS[@]}"})"
   printf '  Target dir: %s\n' "$DIR"
   info "Dry run OK — nothing was written to the target directory."
-  printf '  Hand-off:   cd %s && bash scripts/install.sh %s\n' \
-    "$DIR" "$(join_args ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"})"
+  if [ "$UPGRADE_MODE" -eq 1 ]; then
+    printf '  Hand-off:   cd %s && bash scripts/update.sh %s\n' \
+      "$DIR" "$(join_args ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"})"
+  else
+    printf '  Hand-off:   cd %s && bash scripts/install.sh %s\n' \
+      "$DIR" "$(join_args ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"})"
+  fi
   exit 0
+fi
+
+# ── upgrade: back up the current tree before anything is replaced ───────────
+# The backup script is the current release's (the new one is not extracted
+# yet); a failed backup aborts with nothing written unless --no-backup.
+if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ]; then
+  info "Backing up the current install before the upgrade ..."
+  ( cd "$DIR" && bash scripts/backup.sh ) \
+    || die 1 "backup failed — nothing was extracted or changed. Fix the backup (docker/.env / BACKUP_REMOTE) and re-run, or pass --no-backup explicitly."
 fi
 
 # ── extract and hand off ─────────────────────────────────────────────────────
@@ -523,5 +689,9 @@ if [ "${#MANIFEST_PINS[@]}" -gt 0 ]; then
 fi
 
 cd "$DIR"
+if [ "$UPGRADE_MODE" -eq 1 ]; then
+  info "Handing off to the new release's updater (interactive questions go to your terminal)."
+  hand_off scripts/update.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
+fi
 info "Handing off to the bundle's own installer (interactive questions go to your terminal)."
-hand_off ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
+hand_off scripts/install.sh ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
