@@ -474,6 +474,12 @@ UPGRADE_MODE=0
 EXISTING_FOUND=0
 if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   EXISTING_FOUND=1
+  if [ -f "$DIR/installer.json" ]; then
+    installed_product="$(sed -n 's/.*"product"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DIR/installer.json" | head -n1)"
+    if [ -n "$installed_product" ] && [ "$installed_product" != "$PRODUCT" ]; then
+      die 1 "target directory '$DIR' holds '$installed_product', not $PRODUCT — refusing to touch it. Choose another --dir."
+    fi
+  fi
   installed_version=""
   if [ -f "$DIR/manifest.json" ]; then
     installed_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DIR/manifest.json" | head -n1)"
@@ -481,9 +487,13 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   candidate_version=""
   if [ -n "$REF_FLAG" ]; then
     candidate_version="${REF_FLAG#v}"
-  elif [ -z "$OFFLINE_FLAG" ] && { [ -n "$installed_version" ] || [ "$UPGRADE" -eq 1 ]; }; then
-    candidate_version="$(api_latest_tag 2>/dev/null || true)"
+  elif [ -z "$OFFLINE_FLAG" ]; then
+    candidate_version="$(filename_tag)"
     candidate_version="${candidate_version#v}"
+    if [ -z "$candidate_version" ] && { [ -n "$installed_version" ] || [ "$UPGRADE" -eq 1 ]; }; then
+      candidate_version="$(api_latest_tag 2>/dev/null || true)"
+      candidate_version="${candidate_version#v}"
+    fi
   fi
   vcmp=0
   if [ -n "$candidate_version" ] && [ -n "$installed_version" ]; then
@@ -546,6 +556,9 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       info "Downgrading v${installed_version} → v${candidate_version} (--allow-downgrade) ..."
     elif [ -n "$candidate_version" ]; then
       info "Updating to v${candidate_version} ..."
+    elif [ -n "$OFFLINE_FLAG" ] && [ -f "$(dirname "$OFFLINE_FLAG")/manifest.json" ]; then
+      offline_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(dirname "$OFFLINE_FLAG")/manifest.json" | head -n1)"
+      info "Updating to v${offline_version:-unknown} (offline) ..."
     else
       info "Running the release's updater ..."
     fi
