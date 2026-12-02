@@ -1,4 +1,6 @@
 #!/bin/bash
+# DEPRECATED (2026-12-02): this compatibility alias forwards to scripts/update.sh
+# (the family installer contract). It will be removed after 2027-06-30.
 
 # Health Assistant — update compatibility alias
 #
