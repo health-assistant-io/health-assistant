@@ -170,6 +170,30 @@ sha256_of() {
   fi
 }
 
+# state_install_dir FILE -> the install directory recorded in install.json.
+# Schema v2 names `installDir`; an unversioned/older file names `dir`. The
+# compatibility read is deliberate: --check must never rewrite old state.
+state_install_dir() {
+  local file="$1" dir=""
+  if command -v python3 >/dev/null 2>&1; then
+    dir="$(python3 -c '
+import json, sys
+try:
+    data = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    sys.exit(0)
+print(data.get("installDir") or data.get("dir") or "")
+' "$file" 2>/dev/null || true)"
+  fi
+  if [ -z "$dir" ]; then
+    dir="$(sed -n 's/.*"installDir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" 2>/dev/null | head -n1)"
+  fi
+  if [ -z "$dir" ]; then
+    dir="$(sed -n 's/.*"dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" 2>/dev/null | head -n1)"
+  fi
+  printf '%s' "$dir"
+}
+
 # host_of URL -> hostname (scheme, path, query and port stripped)
 host_of() {
   local h="$1"
@@ -501,7 +525,7 @@ if [ "$CHECK_MODE" -eq 1 ]; then
   if [ -z "$DIR_FLAG" ] && [ ! -d "$CHECK_DIR" ]; then
     state_file="${NEURONECTION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/neuronection}/$PRODUCT/install.json"
     if [ -f "$state_file" ]; then
-      state_dir="$(sed -n 's/.*"dir"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$state_file" | head -n1)"
+      state_dir="$(state_install_dir "$state_file")"
       [ -n "$state_dir" ] && [ -d "$state_dir" ] && CHECK_DIR="$state_dir"
     fi
   fi
@@ -571,7 +595,7 @@ DIR="${DIR%/}"
 if [ -z "$DIR_FLAG" ] && [ -z "$(env_opt INSTALL_DIR)" ] && [ ! -d "$DIR" ]; then
   state_file="${NEURONECTION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/neuronection}/$PRODUCT/install.json"
   if [ -f "$state_file" ]; then
-    state_dir="$(sed -n 's/.*"dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$state_file" | head -n1)"
+    state_dir="$(state_install_dir "$state_file")"
     if [ -n "$state_dir" ] && [ -d "$state_dir" ]; then
       info "Using the recorded install directory: $state_dir"
       DIR="$state_dir"

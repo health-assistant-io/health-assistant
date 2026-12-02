@@ -223,8 +223,34 @@ echo "==> Verifying install state under NEURONECTION_STATE_DIR"
 STATE_FILE="$NEURONECTION_STATE_DIR/$PRODUCT/install.json"
 [ -f "$STATE_FILE" ] \
   || { echo "FAIL: install state not written at $STATE_FILE" >&2; exit 1; }
-grep -Fq -- "$INST" "$STATE_FILE" \
-  || { echo "FAIL: install state does not name $INST" >&2; exit 1; }
+# Schema v2 names installDir/httpPort; an unversioned/older file names `dir`.
+# The reader accepts both, but the upgraded tree must have written v2.
+if ! python3 - "$STATE_FILE" "$INST" "$PRODUCT" "$PORT" <<'PY'
+import json
+import sys
+
+path, install, product, port = sys.argv[1:5]
+try:
+    state = json.load(open(path, encoding="utf-8"))
+except (OSError, ValueError) as exc:
+    sys.exit(f"install state is unreadable: {exc}")
+if state.get("schemaVersion") != 2:
+    sys.exit(f"install state schemaVersion is {state.get('schemaVersion')!r}, expected 2")
+recorded = state.get("installDir") or state.get("dir")
+if recorded != install:
+    sys.exit(f"install state does not name {install} (got {recorded!r})")
+if state.get("product") != product:
+    sys.exit(f"install state product is {state.get('product')!r}, expected {product!r}")
+if str(state.get("httpPort")) != str(port):
+    sys.exit(f"install state httpPort is {state.get('httpPort')!r}, expected {port!r}")
+for field in ("contractVersion", "installedAt"):
+    if not state.get(field):
+        sys.exit(f"install state is missing {field}")
+PY
+then
+  echo "FAIL: install state at $STATE_FILE does not match the v2 contract" >&2
+  exit 1
+fi
 
 echo "==> The new release's backup runs (lock + archive path)"
 ( cd "$INST" && BACKUP_ALLOW_UNENCRYPTED=1 bash scripts/backup.sh "$WORK/backup-check" ) >/dev/null \

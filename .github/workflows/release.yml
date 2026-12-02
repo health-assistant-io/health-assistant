@@ -248,6 +248,9 @@ jobs:
           ref: ${{ needs.ci-gate.outputs.tag }}
           fetch-depth: 0
 
+      - name: Verify generated artifacts
+        run: sha256sum -c scripts/generated.sha256
+
       - name: Download the image digests from the publish run
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

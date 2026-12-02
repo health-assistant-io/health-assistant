@@ -179,19 +179,39 @@ backfill_env() {
     done < "$new_ex"
 }
 
-# install state (non-secret): the product, absolute install dir, port and
-# version, under XDG state. A bare re-run without --dir uses it to find a
-# non-default install instead of creating a second tree.
+# json_escape_string VALUE — escape a value for interpolation inside a JSON
+# string. Bash parameter expansion only; no jq/python dependency at runtime.
+json_escape_string() {
+    local value="$1"
+    value="${value//\\/\\\\}"
+    value="${value//\"/\\\"}"
+    value="${value//$'\n'/\\n}"
+    value="${value//$'\r'/\\r}"
+    value="${value//$'\t'/\\t}"
+    printf '%s' "$value"
+}
+
+# install state (non-secret), schema v2, under XDG state:
+#   {schemaVersion, product, version, installDir, httpPort, contractVersion,
+#    installedAt}
+# A bare re-run without --dir uses installDir to find a non-default install
+# instead of creating a second tree. The compatibility reader
+# (bootstrap/upgrade-smoke) also accepts the unversioned v1 field `dir`.
 write_install_state() { # DIR PORT VERSION
-    local dir="$1" port="$2" version="$3" product state
+    local dir="$1" port="$2" version="$3" product contract state
     product="$(json_field installer.json product 2>/dev/null || true)"
     [ -n "$product" ] || product="unknown"
+    contract="$(json_field installer.json contractVersion 2>/dev/null || true)"
+    [ -n "$contract" ] || contract="1"
+    case "$port" in ''|*[!0-9]*) port=0 ;; esac
     state="${NEURONECTION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/neuronection}/$product"
     mkdir -p "$state" 2>/dev/null || return 0
     chmod 700 "$state" 2>/dev/null || true
     ( umask 077
-      printf '{"product":"%s","dir":"%s","port":"%s","version":"%s","written_at":"%s"}\n' \
-        "$product" "$dir" "$port" "$version" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$state/install.json" ) 2>/dev/null || true
+      printf '{"schemaVersion":2,"product":"%s","version":"%s","installDir":"%s","httpPort":%s,"contractVersion":"%s","installedAt":"%s"}\n' \
+        "$(json_escape_string "$product")" "$(json_escape_string "$version")" \
+        "$(json_escape_string "$dir")" "$port" "$(json_escape_string "$contract")" \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$state/install.json" ) 2>/dev/null || true
 }
 
 # One scalar field from a JSON file, dotted-path form ("images.app").

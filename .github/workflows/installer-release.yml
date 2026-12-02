@@ -13,7 +13,11 @@ name: Installer release gate (reusable)
 #   1. `needs` every job that produces or attaches an installer asset (and
 #      keep the product's `ci-gate` / image-digest dependency in those jobs —
 #      it is never re-implemented here);
-#   2. call the generated copy of this workflow from a job of its own:
+#   2. run `sha256sum -c scripts/generated.sha256` before the bundle build
+#      (`scripts/build-deploy-bundle.sh`). The manifest is written by
+#      dev/scripts/sync-installer.sh from the canonical render; a drift fails
+#      the release. It is never a bundle member.
+#   3. call the generated copy of this workflow from a job of its own:
 #
 #        installer-release:
 #          needs: [linux, windows, deploy-bundle]
