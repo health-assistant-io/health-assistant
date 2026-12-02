@@ -42,7 +42,7 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_FALLBACK="health-assistant"
 
 # Shared installer primitives (lock, env, JSON and port helpers). Generated
-# and vendored from dev/templates/scripts/lib-family.sh — never edit in place.
+# and vendored from the family template — never edit in place.
 # Sourced only after the globals above, which it reads.
 # shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/lib-family.sh"

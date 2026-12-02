@@ -172,7 +172,7 @@ pnpm run lint
 The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,
 catalogued as one nested-namespace JSON file per locale under
 `frontend/src/locales/` (`en.json`, `el.json`, …). The manager is the family
-tool, kept byte-identical to `dev/templates/scripts/translations/` by the wiring
+tool, kept byte-identical to the family translation template by the wiring
 drift gate — edit `scripts/translations/translations.toml`, never the script.
 
 ```bash
