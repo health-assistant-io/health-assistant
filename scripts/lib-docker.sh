@@ -26,9 +26,11 @@ OVERRIDE_FILE="docker/docker-compose.override.yml"
 [ -f "$OVERRIDE_FILE" ] || OVERRIDE_FILE="docker/docker-compose.override.yaml"
 if [ -f "$OVERRIDE_FILE" ]; then COMPOSE_ENV_ARGS+=(-f "$OVERRIDE_FILE"); fi
 
-# The stack's env file: root .env (health's family-declared location —
-# career/study use docker/.env; installer.json is the source of truth).
+# The stack's env file: root .env (contract v2 makes it canonical for every
+# product; installer.json is the source of truth). Health is PHI-isolated:
+# LEGACY_ENV_FILE is empty so no code path may read a legacy env file.
 ENV_FILE=".env"
+LEGACY_ENV_FILE=""
 
 # Directory of this library (the bundle's scripts/ dir) — used to reach
 # sibling scripts (upgrade-check.sh) without relying on the caller's cwd.
@@ -44,6 +46,7 @@ PROJECT_FALLBACK="health-assistant"
 # Sourced only after the globals above, which it reads.
 # shellcheck source=/dev/null
 . "$(dirname "${BASH_SOURCE[0]}")/lib-family.sh"
+resolve_env_file "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # ── layout check ─────────────────────────────────────────────────────────────
 # Source checkout: the classic repo layout… or the source-free release bundle

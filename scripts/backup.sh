@@ -102,6 +102,10 @@ STORAGE_BACKEND="${HA_OBJECT_STORAGE_BACKEND:-}"
 CLOUD="${HA_CLOUD_PROFILE:-}"
 DESTINATION="${BACKUP_DESTINATION:-}"
 
+# Destination values may be signed URLs (a bearer credential). Echo and
+# ledger only the redacted form; the uploader still receives the raw value.
+redact_destination() { printf '%s' "${1%%\?*}"; }
+
 # --check is a posture probe, never a backup: it must not mkdir, dump,
 # archive, upload, write a ledger row or prune. The bootstrap calls it before
 # the upgrade prompt.
@@ -179,7 +183,7 @@ SQL
 
 fail_run() {
   ERROR_CLASS="$1"
-  ledger "failed" "$BYTES" "$DESTINATION" "$CHECKSUM" "$ERROR_CLASS" || true
+  ledger "failed" "$BYTES" "$(redact_destination "$DESTINATION")" "$CHECKSUM" "$ERROR_CLASS" || true
   echo "==> backup FAILED ($ERROR_CLASS)" >&2
   exit 1
 }
@@ -197,7 +201,7 @@ else
   echo "refusing: no encryption configured (health/PHI backups are encrypted: required — ADR-0063)." >&2
   echo "Set BACKUP_ENCRYPTION_KEY (recommended) or BACKUP_AGE_RECIPIENT (+ age)." >&2
   echo "Local-only convenience runs may set BACKUP_ALLOW_UNENCRYPTED=1 to override." >&2
-  ledger "refused" "0" "$DESTINATION" "" "encryption_required" || true
+  ledger "refused" "0" "$(redact_destination "$DESTINATION")" "" "encryption_required" || true
   exit 2
 fi
 
@@ -229,9 +233,18 @@ if [[ -f "$ROOT/.env" ]]; then
 fi
 
 # ─── 4. Manifest + archive ───────────────────────────────────────────────────
+if [[ -f "$ROOT/installer.json" ]]; then
+  echo "==> Archiving installer.json"
+  cp "$ROOT/installer.json" "$WORK/installer.json"
+  chmod 644 "$WORK/installer.json"
+fi
+
 CONTENTS='"database.dump (pg_dump custom format)"'
 if [[ -f "$WORK/uploads.tar.gz" ]]; then
   CONTENTS+=' , "uploads.tar.gz (HA_UPLOAD_DIR volume)"'
+fi
+if [[ -f "$WORK/installer.json" ]]; then
+  CONTENTS+=', "installer.json"'
 fi
 if [[ -f "$WORK/env" ]]; then
   CONTENTS+=', "env (.env, mode 600)"'
@@ -249,6 +262,7 @@ EOF
 
 ARCHIVE_NAME="health-assistant-$STAMP.tar.gz"
 FILES=(./database.dump ./manifest.json)
+[[ -f "$WORK/installer.json" ]] && FILES+=(./installer.json)
 [[ -f "$WORK/uploads.tar.gz" ]] && FILES+=(./uploads.tar.gz)
 [[ -f "$WORK/env" ]] && FILES+=(./env)
 tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" "${FILES[@]}"
@@ -294,7 +308,7 @@ if [[ -n "$DESTINATION" ]]; then
     azure://*) [[ "$TOOL" == "auto" ]] && { command -v azcopy >/dev/null 2>&1 && TOOL=azcopy || TOOL=rclone; } ;;
     *) [[ "$TOOL" == "auto" ]] && TOOL=rclone ;;
   esac
-  echo "==> Uploading off-host to $DESTINATION (tool: $TOOL)"
+  echo "==> Uploading off-host to $(redact_destination "$DESTINATION") (tool: $TOOL)"
   case "$TOOL" in
     aws)
       # s3://bucket/prefix — aws cli reads credentials from env/instance profile
@@ -329,10 +343,10 @@ if [[ "${BACKUP_KEEP:-}" =~ ^[0-9]+$ ]] && [ "$BACKUP_KEEP" -gt 0 ]; then
   done
 fi
 
-ledger "success" "$BYTES" "$FINAL_DESTINATION" "$CHECKSUM" "" \
+ledger "success" "$BYTES" "$(redact_destination "$FINAL_DESTINATION")" "$CHECKSUM" "" \
   || echo "    (the run itself succeeded — fix the ledger writer)" >&2
 
-echo "==> Done: $ARCHIVE_NAME → $FINAL_DESTINATION"
+echo "==> Done: $ARCHIVE_NAME → $(redact_destination "$FINAL_DESTINATION")"
 echo "    Restore (throwaway target, never the live DB): decrypt if needed, then"
 echo "      scripts/restore.sh <plain.tar.gz> --target ${DB_NAME}_restored --yes"
 echo "    Ledger row written to backup_runs (stale runs > 2× interval should alert)."

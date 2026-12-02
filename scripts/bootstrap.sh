@@ -361,10 +361,10 @@ hand_off() {
 SNAPSHOT_NEEDS_CRYPTO=0
 snapshot_backup_env() {
   local envf="" has_crypto=0 has_remote=0
-  if [ -f "$DIR/docker/.env" ]; then
-    envf="$DIR/docker/.env"
-  elif [ -f "$DIR/.env" ]; then
+  if [ -f "$DIR/.env" ]; then
     envf="$DIR/.env"
+  elif [ -f "$DIR/docker/.env" ]; then
+    envf="$DIR/docker/.env"
   fi
   [ -n "$envf" ] || return 0
   grep -qE '^(BACKUP_ENCRYPTION_KEY|BACKUP_AGE_RECIPIENT|SA_BACKUP_AGE_RECIPIENT)=' "$envf" && has_crypto=1
@@ -533,7 +533,7 @@ if [ "$CHECK_MODE" -eq 1 ]; then
   # backup scripts read it there, and --check must report the same snapshot.
   if [ -z "${BACKUP_DIR:-}" ]; then
     check_env=""
-    for rel in docker/.env .env; do
+    for rel in .env docker/.env; do
       if [ -f "$CHECK_DIR/$rel" ]; then check_env="$CHECK_DIR/$rel"; break; fi
     done
     if [ -n "$check_env" ]; then
@@ -992,7 +992,7 @@ if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ]; then
   fi
   info "Backing up the current install before the upgrade ..."
   ( cd "$DIR" && bash scripts/backup.sh ) \
-    || die 1 "backup failed — nothing was extracted or changed. Fix the backup (docker/.env / BACKUP_REMOTE) and re-run, or pass --no-backup explicitly."
+    || die 1 "backup failed — nothing was extracted or changed. Fix the backup (.env / BACKUP_REMOTE) and re-run, or pass --no-backup explicitly."
 fi
 
 # ── extract into a staging tree, verify, then swap ──────────────────────────

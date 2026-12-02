@@ -139,6 +139,26 @@ HTTP_PORT=$FREE_PORT
 ENV
 }
 
+# Run a script from the sandbox's own scripts/ copy so ROOT/SCRIPT_DIR is the
+# sandbox (harness_run always runs the repo copy).
+run_sandbox_script() { # DIR SCRIPT [ARGS...]
+    local DIR="$1" script="$2"
+    shift 2
+    CASE_OUT="$(cd "$DIR" && env \
+        HOME="$DIR/home" \
+        XDG_STATE_HOME="$DIR/home/.local/state" \
+        XDG_DATA_HOME="$DIR/home/.local/share" \
+        NEURONECTION_STATE_DIR="$DIR/state" \
+        DOCKER_FIXTURES="$DIR/fixtures" \
+        DOCKER_CALLS="$DIR/calls" \
+        CURL_FIXTURES="$DIR/fixtures" \
+        CURL_CALLS="$DIR/curl_calls" \
+        CURL_MODE="${CURL_MODE:-ok}" PULL_MODE="${PULL_MODE:-ok}" \
+        bash "$DIR/scripts/$script" "$@" </dev/null 2>&1)"
+    RUN_STATUS=$?
+    RUN_CALLS="$(cat "$DIR/calls" 2>/dev/null || true)"
+}
+
 # installer.json must match the contract schema shape (installer.schema.json:
 # required keys, additionalProperties:false, the health values the family
 # contract pins — contractVersion 2, the four runtime facts, PHI invariants).
@@ -319,7 +339,9 @@ assert_contains "ENV_FILE stays .env" "$SRC_OUT" "env_file=.env"
 assert_not_contains "all 17 moved helpers are defined (lib-family sourced)" "$SRC_OUT" "missing="
 assert_contains "resolve_compose_project uses health's PROJECT_FALLBACK" "$SRC_OUT" "resolved=health-assistant"
 assert_contains "resolve_compose_project follows a product's PROJECT_FALLBACK" "$SRC_OUT" "followed=probe-project"
-if grep -qE '(health|career|study|HA_|8090|8091|8092)' "$CORE/scripts/lib-family.sh"; then
+# The shared runtime is product-neutral in code; its docs may name the products
+# when explaining the legacy env migration.
+if sed 's/#.*//' "$CORE/scripts/lib-family.sh" | grep -qE '(health|career|study|HA_|8090|8091|8092)'; then
     bad "lib-family.sh carries no product literal, env prefix or port"
 else
     ok "lib-family.sh carries no product literal, env prefix or port"
@@ -809,24 +831,54 @@ assert_eq "offline with sums exits 0 (stub installer ran)" "$RUN_STATUS" "0"
 assert_contains "offline mode is announced" "$CASE_OUT" "Offline mode"
 assert_contains "the hand-off reached the bundle installer" "$CASE_OUT" "stub installer ran"
 
+# ── PHI isolation: no legacy env read ───────────────────────────────────────
+say "${HARNESS_YELLOW}install.sh: never reads a legacy docker/.env (PHI isolation)${HARNESS_NC}"
+SB="$(new_sandbox phi-legacy "$FREE_PORT")"
+mkdir -p "$SB/docker"
+cat > "$SB/docker/.env" <<ENV
+HA_SESSION_KEY=legacy-marker-do-not-read
+POSTGRES_PASSWORD=legacy-owner-pw
+HTTP_PORT=$FREE_PORT
+ENV
+LEGACY_SHA="$(sha256sum "$SB/docker/.env" | awk '{print $1}')"
+harness_run "$SB" install.sh --env-only
+assert_eq "install exits 0 with only a legacy env" "$RUN_STATUS" "0"
+assert_eq "root .env is created" "$([ -f "$SB/.env" ] && echo yes)" "yes"
+assert_eq "root .env is mode 600" "$(stat -c %a "$SB/.env" 2>/dev/null)" "600"
+assert_eq "the legacy env is untouched" "$(sha256sum "$SB/docker/.env" | awk '{print $1}')" "$LEGACY_SHA"
+assert_not_contains "the legacy secret is never read" "$(cat "$SB/.env")" "legacy-marker-do-not-read"
+
+# ── backup archive members ───────────────────────────────────────────────────
+say "${HARNESS_YELLOW}backup.sh: archive carries installer.json and env${HARNESS_NC}"
+SB="$(new_sandbox backup-archive "$FREE_PORT")"
+seed_env "$SB"
+printf 'BACKUP_ALLOW_UNENCRYPTED=1\n' >> "$SB/.env"
+cp "$CORE/scripts/backup.sh" "$SB/scripts/backup.sh"
+OUT="$HARNESS_WORK/backup-archive"
+run_sandbox_script "$SB" backup.sh "$OUT"
+assert_eq "backup run exits 0" "$RUN_STATUS" "0"
+ARCHIVE="$(find "$OUT" -maxdepth 1 -name 'health-assistant-*.tar.gz' -print -quit)"
+TARLIST="$(tar -tzf "$ARCHIVE" 2>/dev/null)"
+assert_contains "archive lists installer.json" "$TARLIST" "./installer.json"
+assert_contains "archive lists env" "$TARLIST" "./env"
+
 # ── summary ──────────────────────────────────────────────────────────────────
 
 # place_archived_env: writes beside the live file (never over it), mode 600.
 say "${HARNESS_YELLOW}place_archived_env: --with-env safety${HARNESS_NC}"
 PE="$(mktemp -d)"
-mkdir -p "$PE/docker"
-printf 'A=1\nB=old\n' > "$PE/docker/.env"
+printf 'A=1\nB=old\n' > "$PE/.env"
 printf 'A=1\nB=new\nC=3\n' > "$PE/env"
-( source "$CORE/scripts/lib-docker.sh"; place_archived_env "$PE/env" "$PE" docker/.env ) >/dev/null 2>&1
-[ -f "$PE/docker/.env.restored" ] && ok "archived env is written beside the live file" \
+( source "$CORE/scripts/lib-docker.sh"; place_archived_env "$PE/env" "$PE" .env ) >/dev/null 2>&1
+[ -f "$PE/.env.restored" ] && ok "archived env is written beside the live file" \
   || bad "archived env is written beside the live file"
-[ "$(stat -c '%a' "$PE/docker/.env.restored" 2>/dev/null)" = "600" ] \
+[ "$(stat -c '%a' "$PE/.env.restored" 2>/dev/null)" = "600" ] \
   && ok "archived env is mode 600" || bad "archived env is mode 600"
-grep -qx 'B=old' "$PE/docker/.env" && ok "the live env is not overwritten" \
+grep -qx 'B=old' "$PE/.env" && ok "the live env is not overwritten" \
   || bad "the live env is not overwritten"
-grep -qx 'C=3' "$PE/docker/.env.restored" && ok "the archived env is complete" \
+grep -qx 'C=3' "$PE/.env.restored" && ok "the archived env is complete" \
   || bad "the archived env is complete"
-# Health's live env is .env, not docker/.env: the same exclusive rule applies.
+# Health's live env is .env: the same exclusive rule applies.
 # An existing <env>.restored is the operator's to inspect: never overwrite it.
 rm -f "$PE/.env.restored"
 printf 'SENTINEL=keep\n' > "$PE/.env.restored"

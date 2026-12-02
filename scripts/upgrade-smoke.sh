@@ -107,10 +107,22 @@ export STUDY_COMPOSE_PROJECT="$SMOKE_PROJECT"
 export SA_COMPOSE_PROJECT="$SMOKE_PROJECT"
 export HA_COMPOSE_PROJECT="$SMOKE_PROJECT"
 
+# The N-1 tree predates the root .env contract: it may have recorded its env
+# at the root or under the legacy docker/ path. The new installer.json (.env)
+# must not be used to read the N-1 tree; resolve the tree's own file instead.
+RESOLVED_ENV=""
+resolve_tree_env() {
+  if [ -f "$INST/.env" ]; then
+    printf '%s' "$INST/.env"
+  elif [ -f "$INST/docker/.env" ]; then
+    printf '%s' "$INST/docker/.env"
+  fi
+}
+
 cleanup() {
   if [ -f "$INST/docker/docker-compose.standalone.yml" ]; then
     ( cd "$INST" && docker compose -f docker/docker-compose.standalone.yml \
-        --env-file "$ENV_FILE" down -v >/dev/null 2>&1 || true )
+        --env-file "${RESOLVED_ENV:-$INST/$ENV_FILE}" down -v >/dev/null 2>&1 || true )
   fi
   [ -n "$DIR" ] || rm -rf "$WORK"
 }
@@ -151,18 +163,23 @@ contains_flag no-token && INSTALL_ARGS+=(--no-token)
 contains_flag no-integrations && INSTALL_ARGS+=(--no-integrations)
 contains_flag auto-ports && INSTALL_ARGS+=(--auto-ports)
 ( cd "$INST" && bash scripts/install.sh "${INSTALL_ARGS[@]}" )
+# The N-1 tree's env file is resolved from that tree, not from the new
+# installer.json: root .env when present, else the legacy file under $INST/.
+RESOLVED_ENV="$(resolve_tree_env)"
+[ -n "$RESOLVED_ENV" ] \
+  || { echo "FAIL: the N-1 install recorded no env file at $INST/.env or $INST/docker/.env" >&2; exit 1; }
 # auto-ports may move the HTTP port; probe the one actually recorded.
-RECORDED_PORT="$(grep -m1 '^HTTP_PORT=' "$INST/$ENV_FILE" || true)"
+RECORDED_PORT="$(grep -m1 '^HTTP_PORT=' "$RESOLVED_ENV" || true)"
 RECORDED_PORT="${RECORDED_PORT#*=}"
 [ -n "$RECORDED_PORT" ] \
-  || { echo "FAIL: install did not record HTTP_PORT in $ENV_FILE" >&2; exit 1; }
+  || { echo "FAIL: install did not record HTTP_PORT in $RESOLVED_ENV" >&2; exit 1; }
 PORT="$RECORDED_PORT"
 
 # Host-aware probe: a production install may reject a bare 127.0.0.1 Host, so
 # send the configured public host when the env names one.
 probe() { # path
   local path="$1" origin host
-  origin="$(grep -m1 -E '^(APP_URL|FRONTEND_URL|[A-Z0-9_]+_APP_URL)=' "$INST/$ENV_FILE" || true)"
+  origin="$(grep -m1 -E '^(APP_URL|FRONTEND_URL|[A-Z0-9_]+_APP_URL)=' "$RESOLVED_ENV" || true)"
   origin="${origin#*=}"
   if [ -n "$origin" ]; then
     host="${origin#*://}"; host="${host%%/*}"; host="${host%%:*}"
@@ -195,6 +212,13 @@ wait_ready || { echo "FAIL: N-1 install never became ready" >&2; exit 1; }
 echo "==> Upgrading to the bundle built by this release"
 BACKUP_ALLOW_UNENCRYPTED=1 bash "$ROOT/scripts/bootstrap.sh" \
   --upgrade --offline "$NEW" --dir "$INST"
+
+echo "==> Verifying the legacy env migrated to the root .env"
+[ -f "$INST/.env" ] \
+  || { echo "FAIL: the upgrade did not create $INST/.env — the root .env is canonical in contract v2, so migration did not happen." >&2; exit 1; }
+[ ! -e "$INST/docker/.env" ] \
+  || { echo "FAIL: the legacy $INST/docker/.env still exists after the upgrade — migration did not run." >&2; exit 1; }
+RESOLVED_ENV="$INST/.env"
 
 echo "==> Verifying every image pin moved"
 manifest_image() { # key

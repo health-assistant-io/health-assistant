@@ -31,14 +31,137 @@ take_install_lock() {
 }
 
 
+# resolve_env_file [ROOT] — pick the live env file for one install tree.
+#
+# Contract v2 makes the root .env canonical for every product. Career/study
+# keep a read-only legacy fallback (LEGACY_ENV_FILE, normally docker/.env) so
+# an install made before the move still starts; health leaves LEGACY_ENV_FILE
+# empty so no code path can read docker/.env (PHI isolation).
+#
+# Resolution order: root .env when it exists, else the legacy file when it
+# exists, else root .env (the installer creates it). ENV_FILE stays relative
+# because callers run from the install root. The existing --env-file argument
+# in COMPOSE_ENV_ARGS is rewritten in place: products append their override or
+# integrations files differently, so the array is never rebuilt here.
+resolve_env_file() {
+    local root="${1:-$(pwd)}"
+    local legacy="${LEGACY_ENV_FILE-docker/.env}"
+    local i arg
+    if [ -f "$root/.env" ]; then
+        ENV_FILE=".env"
+    elif [ -n "$legacy" ] && [ -f "$root/$legacy" ]; then
+        ENV_FILE="$legacy"
+    else
+        ENV_FILE=".env"
+    fi
+    # shellcheck disable=SC2034  # ENV_FILE is consumed by the product scripts
+    for i in "${!COMPOSE_ENV_ARGS[@]}"; do
+        arg="${COMPOSE_ENV_ARGS[$i]}"
+        case "$arg" in
+            --env-file)
+                if [ "$((i + 1))" -lt "${#COMPOSE_ENV_ARGS[@]}" ]; then
+                    COMPOSE_ENV_ARGS[$((i + 1))]="$ENV_FILE"
+                fi
+                ;;
+            --env-file=*)
+                COMPOSE_ENV_ARGS[$i]="--env-file=$ENV_FILE"
+                ;;
+            "--env-file "*)
+                COMPOSE_ENV_ARGS[$i]="--env-file $ENV_FILE"
+                ;;
+        esac
+    done
+}
+
+# migrate_legacy_env [ROOT] — move a career/study docker/.env to the root .env.
+#
+# Runs in the install/update preflight after the lock, in the NEW tree after
+# the bootstrap swap; the old tree keeps its own copy for --rollback. There is
+# no merge and no truncation: the legacy file is only removed after the root
+# copy is verified (and only when the two files are byte-identical when the
+# root file already exists). A legacy symlink is refused, never followed.
+# Idempotent, so every install and update can call it.
+migrate_legacy_env() {
+    local root="${1:-$(pwd)}"
+    local legacy="${LEGACY_ENV_FILE-docker/.env}"
+    local root_env="$root/.env" legacy_env tmp
+    [ -n "$legacy" ] || return 0
+    legacy_env="$root/$legacy"
+
+    # A symlink could point anywhere: refuse before any stat or copy.
+    if [ -L "$legacy_env" ]; then
+        echo "error: refusing to follow the symlink $legacy_env — replace it with the real env file by hand." >&2
+        return 1
+    fi
+
+    # Root .env wins. Remove the legacy copy only when it is identical;
+    # otherwise warn and leave both for the operator. Never merge.
+    if [ -e "$root_env" ]; then
+        if [ -e "$legacy_env" ]; then
+            if cmp -s "$root_env" "$legacy_env"; then
+                if rm -f "$legacy_env"; then
+                    echo "==> Removed the legacy $legacy_env (byte-identical to .env)."
+                else
+                    echo "warning: could not remove the identical legacy $legacy_env." >&2
+                fi
+            else
+                echo "warning: both .env and $legacy_env exist and differ — .env is authoritative; keeping $legacy_env for you to review (never merged)." >&2
+            fi
+        fi
+        resolve_env_file "$root"
+        return 0
+    fi
+
+    # Root .env absent: copy the regular legacy file into a private temp,
+    # verify it byte-for-byte, move it into place without clobbering a racer,
+    # then remove the legacy file. A failure leaves the legacy file untouched.
+    if [ -f "$legacy_env" ]; then
+        tmp="$(mktemp "$root/.env.XXXXXX")" \
+            || { echo "error: cannot create a temp env file in $root" >&2; return 1; }
+        if ! install -m 600 "$legacy_env" "$tmp"; then
+            rm -f "$tmp"
+            echo "error: cannot copy $legacy_env to .env — the legacy file was not changed." >&2
+            return 1
+        fi
+        if ! cmp -s "$tmp" "$legacy_env"; then
+            rm -f "$tmp"
+            echo "error: the migrated .env copy does not match $legacy_env — the legacy file was not changed." >&2
+            return 1
+        fi
+        if ! mv -n "$tmp" "$root_env"; then
+            rm -f "$tmp"
+            echo "error: cannot move the migrated env into .env — the legacy file was not changed." >&2
+            return 1
+        fi
+        if [ -e "$tmp" ]; then
+            # mv -n left the temp: .env appeared during the migration. Refuse
+            # to overwrite it and keep the legacy file for inspection.
+            rm -f "$tmp"
+            echo "error: .env appeared during migration — refusing to overwrite it; $legacy_env was kept." >&2
+            resolve_env_file "$root"
+            return 1
+        fi
+        if ! rm -f "$legacy_env"; then
+            echo "warning: migrated .env but could not remove $legacy_env." >&2
+        fi
+        ENV_FILE=".env"
+        echo "==> Migrated $legacy_env to .env (mode 600); the legacy file was removed."
+        return 0
+    fi
+
+    resolve_env_file "$root"
+    return 0
+}
+
 # place_archived_env SRC ROOT REL — write the env file carried in a backup
 # beside (never over) the live one, mode 600, and print a key-level diff.
 # Values are compared but never printed: the archive is secret material.
-# The output path is exclusive: an existing <env>.restored is the operator's to
-# inspect and remove, and a symlink must never be followed (that would let a
-# crafted archive write outside the install root).
+# The default REL is the canonical root .env; a product may pass an explicit
+# path. The output path is exclusive: an existing <env>.restored is the
+# operator's to inspect and remove, and a symlink must never be followed (that
+# would let a crafted archive write outside the install root).
 place_archived_env() {
-    local src="$1" root="$2" rel="${3:-docker/.env}" target out key val tmp
+    local src="$1" root="$2" rel="${3:-.env}" target out key val tmp
     if [ ! -f "$src" ]; then
         echo "warning: this archive carries no env file — nothing to place." >&2
         return 0

@@ -47,8 +47,9 @@ From `~/health-assistant`, run:
 bash scripts/backup.sh
 ```
 
-The archive carries the database dump, uploads, `installer.json` and the live
-env file (`0600`). The backup run ledger is recorded in `postgres`.
+The archive carries the database dump, `installer.json`, the live root `.env`
+(`0600`) and uploads when stored locally (health's object storage stays
+external). The backup run ledger is recorded in `postgres`.
 Encrypt every archive that leaves the host with `BACKUP_AGE_RECIPIENT` (age)
 or `BACKUP_ENCRYPTION_KEY` (OpenSSL AES-256-CBC, PBKDF2); an off-host
 destination without either key is refused, and the private key stays off the
