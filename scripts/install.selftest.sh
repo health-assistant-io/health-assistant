@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # API/harness globals are read by the sourced selftest harness
 
 # Health Assistant — installer self-test (the family installer contract wall)
 #
@@ -27,6 +28,7 @@
 # Exit: 0 all cases pass, 1 at least one failed.
 
 set -u
+
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CORE="$(cd "$HERE/.." && pwd)"
@@ -282,7 +284,7 @@ assert_contains "unknown flag points at --help" "$CASE_OUT" "try --help"
 say "${HARNESS_YELLOW}install.sh: refuses root${HARNESS_NC}"
 TEST_PATH="$HARNESS_WORK/bin-root"
 harness_run "$SB" install.sh --env-only
-TEST_PATH=""
+unset TEST_PATH
 assert_eq "root exits 1" "$RUN_STATUS" "1"
 assert_contains "root refusal names the fix" "$CASE_OUT" "Refusing to run as root"
 assert_not_contains "root refusal starts nothing" "$RUN_CALLS" "up -d"
