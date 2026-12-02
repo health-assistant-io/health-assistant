@@ -13,6 +13,10 @@
     "backend",
     "frontend"
   ],
+  "envFile": ".env",
+  "dbService": "postgres",
+  "backupLedger": "postgres",
+  "restoreMode": "throwaway-target",
   "defaultDirName": "health-assistant",
   "defaultPort": 8090,
   "healthPath": "/health",
@@ -21,7 +25,7 @@
   "minRamGb": 8,
   "docsUrl": "https://health-assistant.io/docs",
   "installUrl": "https://neuronection.com/install/health.sh",
-  "contractVersion": "1",
+  "contractVersion": "2",
   "installFlags": [
     "no-pull",
     "no-wait",

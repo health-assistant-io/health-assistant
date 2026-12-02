@@ -11,8 +11,8 @@
 #                template (docker/.env.example — the contract's bundle
 #                location for it) and the operator runbook (docker/README.md)
 #     scripts/   the bundle-owned installer surface (install.sh, update.sh,
-#                upgrade-check.sh), the host backup/restore helpers and the
-#                lib-docker.sh they all source
+#                upgrade-check.sh), the host backup/restore helpers, and the
+#                lib-docker.sh + lib-family.sh they all source
 #     installer.json
 #                the product's installer-contract config (byte-identical to
 #                the family contract copy) — read by install.sh/update.sh,
@@ -60,7 +60,7 @@ info()  { echo -e "${GREEN}==>${NC} $*"; }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly PRODUCT="health"
-readonly CONTRACT_VERSION="1"
+readonly CONTRACT_VERSION="2"
 
 # The complete, allowlisted bundle surface. Everything an operator (or the
 # release workflow) can extract is on this list — the source-free guard
@@ -83,6 +83,7 @@ readonly BUNDLE_MEMBERS=(
   scripts/restore.sh
   scripts/uninstall.sh
   scripts/lib-docker.sh
+  scripts/lib-family.sh
   installer.json
 )
 

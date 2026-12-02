@@ -17,8 +17,9 @@ source-free deployment bundle built from exactly this directory's deployment
 surface: both compose flavors, the nginx configs, the postgres init scripts,
 the env template (`docker/.env.example`), this README, and the bundle-owned
 installer surface under `scripts/` (`install.sh`, `update.sh`,
-`upgrade-check.sh`, `backup.sh`/`restore.sh` and the `lib-docker.sh` they
-source) plus `installer.json` (the product's installer-contract config).
+`upgrade-check.sh`, `backup.sh`/`restore.sh` and the `lib-docker.sh` +
+`lib-family.sh` they source) plus `installer.json` (the product's
+installer-contract config, contract version 2).
 Extract it anywhere and run `bash scripts/install.sh` from the extracted
 root — no source checkout, no build. The release also attaches
 `manifest.json` (the two image **digest refs** the release published — what
@@ -49,7 +50,8 @@ Ops scripts (repo `scripts/`): `run-docker.sh` (dev stack),
 `install.sh` / `update.sh` (standalone first deploy / release update —
 bundle-owned; `update-docker.sh` is a compatibility alias forwarding to
 `update.sh`), `upgrade-check.sh` (update pre-flight), `lib-docker.sh`
-(shared helpers), `reset-dev-db.sh` (dev volume reset), `backup.sh` /
+(product helpers) and `lib-family.sh` (shared installer primitives, vendored
+from the family template), `reset-dev-db.sh` (dev volume reset), `backup.sh` /
 `restore.sh` (instance backup + restore — see the
 [restore drill](#backup--restore-drill) below).
 

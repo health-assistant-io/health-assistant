@@ -65,7 +65,11 @@ readonly TITLE="Health Assistant"
 readonly REPO="health-assistant-io/health-assistant"
 readonly BUNDLE_PREFIX="health-compose"
 readonly ENV_PREFIX="HEALTH"
-readonly CONTRACT_VERSION="1"
+readonly CONTRACT_VERSION="2"
+# Compatibility window: this bootstrap renders for contract 2 and still
+# accepts a v1 bundle/manifest (contractVersion 1) so old releases keep
+# installing and upgrading. A future v3 must bump this list deliberately.
+readonly SUPPORTED_CONTRACT_VERSIONS="1 2"
 # shellcheck disable=SC2088
 # rendered as ~/<dir> on purpose; the code expands it explicitly via ${DIR/#\~/$HOME}
 readonly DEFAULT_DIR="~/health-assistant"
@@ -847,9 +851,16 @@ if [ -n "$MANIFEST_FILE" ]; then
   fi
   manifest_contract="$(sed -n 's/.*"contractVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$MANIFEST_FILE" | head -n1)"
   [ -n "$manifest_contract" ] || die 2 "manifest is missing its contractVersion — refusing an unverifiable manifest; nothing was extracted."
-  if [ -n "$manifest_contract" ] && [ "$manifest_contract" != "$CONTRACT_VERSION" ]; then
-    die 2 "manifest contractVersion '$manifest_contract' is not supported (this bootstrap is $CONTRACT_VERSION) — aborting; nothing was extracted."
-  fi
+  case " $SUPPORTED_CONTRACT_VERSIONS " in
+    *" $manifest_contract "*)
+      if [ "$manifest_contract" != "$CONTRACT_VERSION" ]; then
+        warn "manifest contractVersion '$manifest_contract' is older than this bootstrap ($CONTRACT_VERSION) — accepting the v1 compatibility window."
+      fi
+      ;;
+    *)
+      die 2 "manifest contractVersion '$manifest_contract' is not supported (accepted: $SUPPORTED_CONTRACT_VERSIONS; this bootstrap is $CONTRACT_VERSION) — aborting; nothing was extracted."
+      ;;
+  esac
   manifest_min="$(sed -n '/"upgrade"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"minUpgradeFrom"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
   manifest_reason="$(sed -n '/"upgrade"[[:space:]]*:[[:space:]]*{/,/}/p' "$MANIFEST_FILE" | sed -n 's/.*"unsupportedReason"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
   if [ -n "$manifest_min" ] && [ -n "$installed_version" ] && [ "$UPGRADE_MODE" -eq 1 ]; then

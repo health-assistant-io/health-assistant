@@ -11,7 +11,9 @@
 # pins (manifest / --image KEY=REF / --image-tag), the :latest refusal, the
 # image assert, the port pre-flight (exit 4), --auto-ports, --reset, the
 # /health + /ready waits, the setup-token rules (printed once, --no-token,
-# .env 0600) and the source-free manifest v2 bundle shape.
+# .env 0600), every operator script's --help header, the shared lib-family
+# runtime (source order + PROJECT_FALLBACK) and the source-free contract-v2
+# bundle shape (scripts/lib-family.sh, manifest contractVersion 2).
 #
 # Usage:
 #   bash scripts/install.selftest.sh          # run every case
@@ -260,7 +262,7 @@ YAML
   "product": "health",
   "version": "0.10.3",
   "tag": "v0.10.3",
-  "contractVersion": "1",
+  "contractVersion": "2",
   "images": {
     "backend": "$BIMG",
     "frontend": "$FIMG"
@@ -379,6 +381,33 @@ assert_eq "root exits 1" "$RUN_STATUS" "1"
 assert_contains "root refusal names the fix" "$CASE_OUT" "Refusing to run as root"
 assert_not_contains "root refusal starts nothing" "$RUN_CALLS" "up -d"
 
+# Every operator-facing script answers --help from its own header (the bundle
+# invokes them as scripts/<name>.sh; restore documents its flags in a
+# `# Usage:` block rather than the top banner).
+say "${YELLOW}every bundle script: --help exits 0 with its own header${NC}"
+help_of() { # script
+    CASE_OUT="$(cd "$CORE" && bash "scripts/$1" --help 2>&1)"
+    RUN_STATUS=$?
+    [ "$VERBOSE" -eq 1 ] && printf '%s\n' "$CASE_OUT"
+}
+help_of install.sh
+assert_eq "install.sh --help exits 0" "$RUN_STATUS" "0"
+assert_contains "install.sh --help prints its own header" "$CASE_OUT" "Health Assistant — bundle installer"
+help_of update.sh
+assert_eq "update.sh --help exits 0" "$RUN_STATUS" "0"
+assert_contains "update.sh --help prints its own header" "$CASE_OUT" "Health Assistant — bundle updater"
+help_of backup.sh
+assert_eq "backup.sh --help exits 0" "$RUN_STATUS" "0"
+assert_contains "backup.sh --help prints its own header" "$CASE_OUT" "BACKUP_DESTINATION"
+help_of restore.sh
+assert_eq "restore.sh --help exits 0" "$RUN_STATUS" "0"
+assert_contains "restore.sh --help prints its Usage block" "$CASE_OUT" "Usage:"
+assert_contains "restore.sh --help prints its own usage line" "$CASE_OUT" "scripts/restore.sh <archive.tar.gz> --target"
+assert_contains "restore.sh --help names --target" "$CASE_OUT" "--target NAME"
+help_of uninstall.sh
+assert_eq "uninstall.sh --help exits 0" "$RUN_STATUS" "0"
+assert_contains "uninstall.sh --help prints its own header" "$CASE_OUT" "Health Assistant — uninstall"
+
 # ── installer.json is the canonical config ────────────────────────────────────
 say "${YELLOW}installer.json: canonical contract config${NC}"
 check_installer_shape() { # file
@@ -386,9 +415,10 @@ check_installer_shape() { # file
 import json, sys
 required = ["product", "title", "repo", "repoDir", "targetPath", "phase",
             "bundlePrefix", "bootstrapAsset", "envPrefix", "imageEnv",
-            "imageKeys", "defaultDirName", "defaultPort", "healthPath",
-            "readyPath", "setupMode", "minRamGb", "docsUrl", "installUrl",
-            "contractVersion", "installFlags", "cookiePrefix", "sensitiveBackups"]
+            "imageKeys", "envFile", "dbService", "backupLedger", "restoreMode",
+            "defaultDirName", "defaultPort", "healthPath", "readyPath",
+            "setupMode", "minRamGb", "docsUrl", "installUrl", "contractVersion",
+            "installFlags", "cookiePrefix", "sensitiveBackups"]
 cfg = json.load(open(sys.argv[1]))
 missing = [k for k in required if k not in cfg]
 extra = [k for k in cfg if k not in required]
@@ -404,12 +434,19 @@ assert cfg["setupMode"] == "setup token", cfg["setupMode"]
 assert cfg["defaultPort"] == 8090, cfg["defaultPort"]  # family default (8090/8091/8092)
 assert cfg["healthPath"] == "/health"
 assert cfg["installUrl"] == "https://neuronection.com/install/health.sh", cfg["installUrl"]
-assert cfg["contractVersion"] == "1"
+assert cfg["contractVersion"] == "2", cfg["contractVersion"]
+# Contract v2 runtime facts (runtime.md §4): health's own, never career/study's.
+assert cfg["envFile"] == ".env", cfg["envFile"]
+assert cfg["dbService"] == "postgres", cfg["dbService"]
+assert cfg["backupLedger"] == "postgres", cfg["backupLedger"]
+assert cfg["restoreMode"] == "throwaway-target", cfg["restoreMode"]
 flags = set(cfg["installFlags"])
 need = {"no-pull", "no-wait", "auto-ports", "no-ports", "http-port", "app-url", "bind",
         "env-only", "reset", "yes", "image-tag", "no-token"}
 assert need <= flags, "installFlags missing: %s" % (need - flags)
 assert cfg["cookiePrefix"] == "ha_", cfg["cookiePrefix"]
+# PHI invariants: PHI backups are encrypted by default and restore is never
+# in place.
 assert cfg["sensitiveBackups"] is True, cfg["sensitiveBackups"]
 print("installer.json schema shape OK")
 PY
@@ -419,6 +456,38 @@ if check_installer_shape "$CORE/installer.json" >/dev/null 2>&1; then
 else
     bad "repo installer.json matches the schema shape"
     check_installer_shape "$CORE/installer.json" 2>&1 | sed 's/^/       | /' | head -5
+fi
+
+# ── shared family runtime (lib-family.sh, contract v2) ──────────────────────
+# lib-docker.sh must source the vendored family library AFTER its own globals,
+# so the moved primitives exist before any caller takes the lock or reads
+# .env. The library itself must stay product-free.
+say "${YELLOW}lib-docker.sh: sources lib-family.sh after its globals${NC}"
+SRC_DIR="$(mktemp -d)"
+SRC_OUT="$(cd "$SRC_DIR" && bash -c '
+    set -u
+    DOCKER_COMPOSE_CMD=false   # no daemon here: the compose model cannot render
+    . "$1"
+    [ "$ENV_FILE" = ".env" ] && echo "env_file=.env"
+    for fn in take_install_lock place_archived_env die run_compose check_docker \
+              env_value set_env_value backfill_env write_install_state json_field \
+              json_keys resolve_compose_project rendered_ports port_in_use \
+              port_owner_is_project port_env_var next_free_port; do
+        declare -F "$fn" >/dev/null || echo "missing=$fn"
+    done
+    echo "resolved=$(resolve_compose_project)"
+    PROJECT_FALLBACK="probe-project"
+    echo "followed=$(resolve_compose_project)"
+' _ "$CORE/scripts/lib-docker.sh" 2>&1)"
+rm -rf "$SRC_DIR"
+assert_contains "ENV_FILE stays .env" "$SRC_OUT" "env_file=.env"
+assert_not_contains "all 17 moved helpers are defined (lib-family sourced)" "$SRC_OUT" "missing="
+assert_contains "resolve_compose_project uses health's PROJECT_FALLBACK" "$SRC_OUT" "resolved=health-assistant"
+assert_contains "resolve_compose_project follows a product's PROJECT_FALLBACK" "$SRC_OUT" "followed=probe-project"
+if grep -qE '(health|career|study|HA_|8090|8091|8092)' "$CORE/scripts/lib-family.sh"; then
+    bad "lib-family.sh carries no product literal, env prefix or port"
+else
+    ok "lib-family.sh carries no product literal, env prefix or port"
 fi
 
 # ── image pin sources (per-slot) ─────────────────────────────────────────────
@@ -732,7 +801,7 @@ for f in docker-compose.prod.yml docker-compose.standalone.yml nginx.conf nginx-
     cp "$CORE/docker/$f" "$BB/docker/$f"
 done
 cp "$CORE/.env.example" "$BB/.env.example"
-for f in install.sh update.sh upgrade-check.sh backup.sh restore.sh uninstall.sh lib-docker.sh build-deploy-bundle.sh; do
+for f in install.sh update.sh upgrade-check.sh backup.sh restore.sh uninstall.sh lib-docker.sh lib-family.sh build-deploy-bundle.sh; do
     cp "$CORE/scripts/$f" "$BB/scripts/$f"
 done
 cp "$CORE/installer.json" "$BB/installer.json"
@@ -751,7 +820,7 @@ fi
 MANIFEST="$BB/dist/manifest.json"
 assert_contains "manifest is schemaVersion 2" "$(cat "$MANIFEST")" '"schemaVersion": 2'
 assert_contains "manifest product is the contract slug" "$(cat "$MANIFEST")" '"product": "health"'
-assert_contains "manifest carries contractVersion" "$(cat "$MANIFEST")" '"contractVersion": "1"'
+assert_contains "manifest carries contractVersion 2" "$(cat "$MANIFEST")" '"contractVersion": "2"'
 assert_contains "manifest carries the backend digest ref" "$(cat "$MANIFEST")" "\"backend\": \"${BB_BACKEND%@*}:9.9.9@sha256:${A64}\""
 assert_contains "manifest carries the frontend digest ref" "$(cat "$MANIFEST")" "\"frontend\": \"${BB_FRONTEND%@*}:9.9.9@sha256:${B64}\""
 assert_contains "manifest carries the version pair" "$(cat "$MANIFEST")" '"version": "9.9.9",'
@@ -759,6 +828,8 @@ TARLIST="$(tar -tzf "$BB/dist/health-compose-v9.9.9.tar.gz")"
 assert_contains "bundle ships scripts/install.sh" "$TARLIST" "scripts/install.sh"
 assert_contains "bundle ships scripts/update.sh" "$TARLIST" "scripts/update.sh"
 assert_contains "bundle ships scripts/upgrade-check.sh" "$TARLIST" "scripts/upgrade-check.sh"
+assert_contains "bundle ships scripts/lib-docker.sh" "$TARLIST" "scripts/lib-docker.sh"
+assert_contains "bundle ships scripts/lib-family.sh (contract v2)" "$TARLIST" "scripts/lib-family.sh"
 assert_contains "bundle ships installer.json" "$TARLIST" "installer.json"
 assert_contains "bundle ships the env example under docker/" "$TARLIST" "docker/.env.example"
 assert_contains "bundle ships backup helpers" "$TARLIST" "scripts/backup.sh"

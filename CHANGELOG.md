@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The release bundle carries the shared installer runtime.** `scripts/lib-family.sh`
+  (lock, env-file, JSON and port primitives) is vendored unchanged from the family
+  template, `scripts/lib-docker.sh` keeps only Health's helpers, and the bundle
+  manifest/`installer.json` move to installer-contract version 2 (Health's own
+  `envFile`/`dbService`/`backupLedger`/`restoreMode` facts).
+
 - **Existing `.env` files are migrated off inline comments.** Old templates wrote
   `CELERY_MAX_TASKS_PER_CHILD=100 # note`; bash kept the note in the value and
   Compose then rejected the worker command, which broke every backup. The
