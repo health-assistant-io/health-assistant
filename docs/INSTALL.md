@@ -255,7 +255,11 @@ cron, Ansible):
 curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --upgrade
 ```
 
-The pre-upgrade snapshot includes `.env` (mode 600); it is local and may be
+The pre-upgrade snapshot includes `.env` (mode 600). The first upgrade takes its
+snapshot with the *installed* release's `backup.sh`, so a release that predates
+the env-in-archive change may not include `.env` — take a manual backup
+(`scripts/backup.sh`) or verify the archive before relying on it. Snapshots from
+this release do. It is local and may be
 unencrypted when no key is configured (the installer warns), while scheduled and
 off-host backups keep the strict PHI encryption policy. Set
 `BACKUP_AGE_RECIPIENT` (private key off-host) or `BACKUP_ENCRYPTION_KEY` to

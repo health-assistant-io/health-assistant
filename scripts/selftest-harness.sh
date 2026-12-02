@@ -262,6 +262,15 @@ if "version" in args and "compose" in args and "config" not in args:
     sys.stdout.write("Docker Compose version v2.31.0\n")
     sys.exit(0)
 
+if "config" in args and "--services" in args:
+    try:
+        model = json.loads(fx("compose.json") or "{}")
+    except ValueError:
+        model = {}
+    for name in (model.get("services") or {}):
+        print(name)
+    sys.exit(0)
+
 if "config" in args and "--format" in args:
     sys.stdout.write(fx("compose.json"))
     sys.exit(0)
