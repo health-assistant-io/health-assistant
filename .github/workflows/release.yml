@@ -11,6 +11,18 @@ on:
         required: true
         type: string
 
+# One release pipeline at a time: two tags must never race the latest alias.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Read-only by default; every write is job-scoped so a job that only builds
+# or attaches an asset cannot publish the release. Asset jobs get
+# contents: write, the reusable gate caller gets the publish grant it needs,
+# and the post-publish dispatch gets actions: write.
+permissions:
+  contents: read
+
 jobs:
   create-release:
     runs-on: ubuntu-latest
@@ -26,6 +38,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          # workflow_dispatch can target an older tag: build that tree, never
+          # whatever the default branch happens to hold.
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve tag name
@@ -43,8 +58,10 @@ jobs:
 
       - name: Determine prerelease status
         id: prerelease
+        env:
+          # Passed via env, never interpolated into the run block.
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
-          TAG="${{ steps.tag.outputs.name }}"
           # Pre-release suffixes: -rc.N, -beta, -alpha, -pre, -dev
           if [[ "$TAG" =~ -(rc|beta|alpha|pre|dev)(\.|$) ]]; then
             echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
@@ -129,6 +146,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve tag name
@@ -206,26 +224,32 @@ jobs:
   #                                      and health-assistant.io/install.sh
   #                                      redirect to)
   #
-  # The release is a DRAFT while all of the above is uploaded and verified;
-  # the last two steps of this job then (1) publish it — the only moment it
-  # becomes releases/latest, with every asset already attached — and
-  # (2) dispatch the release smoke on the published tag. A failure anywhere
-  # earlier leaves the release a draft: no 404 window on the one-liner.
+  # The release stays a DRAFT while all of the above is uploaded and
+  # verified. The separate upgrade-smoke job then proves the N-1 -> N
+  # upgrade against that draft, and publish-release is the only moment it
+  # becomes public (and takes releases/latest). A failure anywhere earlier
+  # leaves the release a draft: no 404 window and no unproven release.
   attach-release-artifacts:
     name: Attach compose bundle to the release
     needs: [create-release, ci-gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
-      # write covers read: dispatching the post-publish smoke AND
-      # downloading the image-digests artifact from the publish run.
-      actions: write
-      contents: write # upload assets to the draft release, then publish it
+      # Upload assets to the draft release; the cross-workflow artifact
+      # download (gh run download) needs actions: read.
+      actions: read
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          # The resolved tag, so the bundle is built from the release tree even
+          # on a workflow_dispatch that started from a branch.
+          ref: ${{ needs.ci-gate.outputs.tag }}
           fetch-depth: 0
+
+      - name: Verify generated artifacts
+        run: sha256sum -c scripts/generated.sha256
 
       - name: Download the image digests from the publish run
         env:
@@ -300,46 +324,46 @@ jobs:
             --clobber
           echo "Attached compose bundle, manifest, SHA256SUMS and the bootstrap assets to release $TAG"
 
-      - name: Publish the release (all assets attached and verified)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.ci-gate.outputs.tag }}
-          IS_PRERELEASE: ${{ needs.create-release.outputs.is_prerelease }}
-        run: |
-          set -euo pipefail
-          # This is the ONLY moment the release becomes public. It is a draft
-          # right now, so releases/latest still points at the previous
-          # release and the one-liner never 404'd while these assets were
-          # uploading. Everything above (digest download, bundle build,
-          # staged SHA256SUMS verification, asset upload) has run green to
-          # get here; a failure anywhere earlier simply left the release a
-          # draft.
-          if [ "$IS_PRERELEASE" = "true" ]; then
-            # Prereleases never take the releases/latest alias.
-            gh release edit "$TAG" --draft=false
-          else
-            gh release edit "$TAG" --draft=false --latest
-          fi
-          echo "Published release $TAG — releases/latest now resolves to it with all assets attached."
+  # Smoke (N-1 -> N) and the draft -> publish transition are delegated to the
+  # generated reusable gate. This caller directly needs the bundle/asset job
+  # (`attach-release-artifacts`) and transitively reaches `create-release` and
+  # the same-SHA `ci-gate`; the gate owns no asset step of its own.
+  installer-release:
+    needs: [attach-release-artifacts]
+    permissions:
+      contents: write
+      packages: read
+    uses: ./.github/workflows/installer-release.yml
+    with:
+      product: health
+      bundle_prefix: health-compose
+      port: 18090
+      tag: ${{ inputs.tag || github.ref_name }}
+      is_prerelease: ${{ contains(inputs.tag || github.ref_name, '-') }}
+      bootstrap_asset: health-bootstrap.sh
 
+  # Post-publish gate: the release is now public, so dispatch the release
+  # smoke by tag. This is NOT an asset or publish job and is deliberately
+  # non-fatal (`|| true`) — a missing smoke on this ref must never red a
+  # release that already shipped. Releases published by a workflow's
+  # GITHUB_TOKEN do not deliver `release` events to other workflows
+  # (GitHub's anti-recursion rule), so this explicit dispatch is the only
+  # post-publish trigger for release-smoke.yml.
+  release-smoke-dispatch:
+    name: Dispatch the post-publish release smoke
+    needs: [installer-release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
       - name: Trigger the release smoke on the published release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.ci-gate.outputs.tag }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
-          # Releases published by a workflow's GITHUB_TOKEN do not deliver
-          # `release` events to other workflows (GitHub's anti-recursion
-          # rule), so the `release: published` trigger in release-smoke.yml
-          # never fires for a pipeline publish. Dispatch it explicitly, by
-          # tag, now that the release is live with its assets.
-          # Non-fatal by design: the release is already published and
-          # latest — a missing smoke workflow on this ref must not fail the
-          # release; run the smoke manually (workflow_dispatch, tag) instead.
-          if gh workflow run release-smoke.yml --ref "$TAG" -f tag="$TAG"; then
-            echo "Dispatched release-smoke.yml for $TAG (the post-publish G4 gate)."
-          else
-            echo "::warning::could not dispatch release-smoke.yml for $TAG — it may not exist on this ref yet. Run it manually (workflow_dispatch, tag=$TAG)."
-          fi
+          timeout 2m gh workflow run release-smoke.yml --ref "$TAG" -f tag="$TAG" \
+            || echo "::warning::could not dispatch release-smoke.yml for $TAG — it may not exist on this ref yet. Run it manually (workflow_dispatch, tag=$TAG)." \
+            || true

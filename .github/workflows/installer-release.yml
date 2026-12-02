@@ -1,0 +1,297 @@
+name: Installer release gate (reusable)
+
+# CALLER CONTRACT — read before wiring this file into a product.
+#
+# This reusable workflow owns ONLY the installer gate for one product:
+#   1. the N-1 -> N upgrade smoke against the current draft release, and
+#   2. the draft -> published transition (with the semver/latest guard).
+#
+# It deliberately owns NO asset job. Image builds, bundle builds, bootstrap
+# staging, desktop packages and their uploads stay in the product's own
+# release.yml. The caller job must therefore:
+#
+#   1. `needs` every job that produces or attaches an installer asset (and
+#      keep the product's `ci-gate` / image-digest dependency in those jobs —
+#      it is never re-implemented here);
+#   2. run `sha256sum -c scripts/generated.sha256` before the bundle build
+#      (`scripts/build-deploy-bundle.sh`). The manifest is written by
+#      the family sync from the canonical render; a drift fails
+#      the release. It is never a bundle member.
+#   3. call the generated copy of this workflow from a job of its own:
+#
+#        installer-release:
+#          needs: [linux, windows, deploy-bundle]
+#          permissions:
+#            # The called workflow may only narrow these; publish needs
+#            # contents:write and the draft smoke needs packages:read.
+#            contents: write
+#            packages: read
+#          uses: ./.github/workflows/installer-release.yml
+#          with:
+#            product: career
+#            bundle_prefix: career-compose
+#            port: 18092
+#            tag: ${{ github.ref_name }}
+#            is_prerelease: ${{ contains(github.ref_name, '-') }}
+#            bootstrap_asset: career-bootstrap.sh
+#            # previous_tag: v0.17.0   # optional: pin N-1 instead of resolving
+#
+# The called workflow inherits the caller job's token and can only downgrade
+# it. Keep the caller's `permissions:` block at least as broad as the jobs
+# below, or the publish step will be denied.
+#
+# `scripts/upgrade-smoke.sh` is the product-owned N-1 proof (pin move,
+# previous-pin comment, health, state, backup, idempotent second run). This
+# workflow never replaces it with a tag/asset dry-run: the checker's
+# self-test is the structural fixture, the smoke script is the release gate.
+
+on:
+  workflow_call:
+    inputs:
+      product:
+        description: Product slug (career|study|health); names the versioned bootstrap asset
+        required: true
+        type: string
+      bundle_prefix:
+        description: Bundle prefix, e.g. career-compose (asset is <prefix>-<tag>.tar.gz)
+        required: true
+        type: string
+      port:
+        description: Host port the N-1 install binds during the smoke
+        required: true
+        type: number
+      tag:
+        description: Exact release tag being published (e.g. v0.17.1)
+        required: true
+        type: string
+      is_prerelease:
+        description: True for a prerelease tag; a prerelease never moves the latest alias
+        required: true
+        type: boolean
+      bootstrap_asset:
+        description: Version-free bootstrap alias asset, e.g. career-bootstrap.sh
+        required: true
+        type: string
+      previous_tag:
+        description: Optional explicit N-1 tag; empty resolves the newest stable tag
+        required: false
+        type: string
+        default: ""
+
+# Read by default. Every write is job-scoped: a top-level contents: write
+# would give the whole gate (and every caller) publish rights by default.
+permissions:
+  contents: read
+
+jobs:
+  upgrade-smoke:
+    name: Upgrade smoke (N-1 -> N)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      # A draft release is visible only to writers, and this job downloads
+      # the draft bundle the caller's asset jobs attached. This is the one
+      # write permission the smoke needs; it stays scoped to this job.
+      contents: write
+      packages: read
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The smoke must run the tagged tree, never the branch head a
+          # workflow_dispatch happened to start from.
+          ref: ${{ inputs.tag }}
+
+      - name: Resolve the previous stable tag (never a draft or prerelease)
+        id: prev
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          PREVIOUS_TAG: ${{ inputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          # Semver compare without sort -V's prerelease ambiguity: returns
+          # -1 (a older), 0 (equal) or 1 (a newer).
+          version_cmp() {
+            local a="${1#v}" b="${2#v}" i x y a_pre="" b_pre=""
+            case "$a" in *-*) a_pre="${a#*-}"; a="${a%%-*}" ;; esac
+            case "$b" in *-*) b_pre="${b#*-}"; b="${b%%-*}" ;; esac
+            local IFS=.
+            local A=($a) B=($b)
+            for i in 0 1 2 3; do
+              x="${A[$i]:-0}"; y="${B[$i]:-0}"
+              case "$x$y" in *[!0-9]*) printf '%s' '0'; return 0 ;; esac
+              if [ "$((10#$x))" -gt "$((10#$y))" ]; then printf '%s' '1'; return 0; fi
+              if [ "$((10#$x))" -lt "$((10#$y))" ]; then printf '%s' '-1'; return 0; fi
+            done
+            [ -n "$a_pre" ] || [ -n "$b_pre" ] || { printf '%s' '0'; return 0; }
+            [ -n "$a_pre" ] || { printf '%s' '1'; return 0; }
+            [ -n "$b_pre" ] || { printf '%s' '-1'; return 0; }
+            [ "$a_pre" = "$b_pre" ] && { printf '%s' '0'; return 0; }
+            case "$a_pre" in "$b_pre"*) printf '%s' '1' ;; *) printf '%s' '-1' ;; esac
+          }
+          if [ -n "$PREVIOUS_TAG" ]; then
+            tag="$PREVIOUS_TAG"
+          else
+            # Fail closed: a GitHub API failure must never read as "no stable
+            # tag". Treating it as a first release would let the draft publish
+            # without the N-1 smoke this gate exists to prove.
+            #
+            # Paginate the releases API. `gh release list --limit N` truncates,
+            # and a backport whose N-1 sits outside that window would look like
+            # a first release and publish without the smoke. The jq filter keeps
+            # the same invariant: stable tags only (never a draft/prerelease).
+            if ! out="$(timeout 2m gh api --paginate \
+              "repos/${GH_REPO}/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')"; then
+              echo "::error::could not list releases to resolve N-1 — refusing to treat an API failure as a first release."
+              exit 1
+            fi
+            # Only an empty stable-tag list is a first release.
+            if [ -z "$out" ]; then
+              echo "no previous stable release — first release; skipping the N-1 gate"
+              echo "tag=" >> "$GITHUB_OUTPUT"
+              echo "skip=1" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # Non-empty: strictly below TAG, highest stable candidate. A
+            # v0.19.0 backport must smoke v0.18.0 even when v0.20.0 exists.
+            tag=""
+            while IFS= read -r candidate; do
+              [ -n "$candidate" ] || continue
+              [ "$candidate" = "$TAG" ] && continue
+              [ "$(version_cmp "$candidate" "$TAG")" = "-1" ] || continue
+              if [ -z "$tag" ] || [ "$(version_cmp "$candidate" "$tag")" = "1" ]; then
+                tag="$candidate"
+              fi
+            done <<<"$out"
+            # A non-empty list with no stable tag below TAG is not a first
+            # release: fail closed rather than publish without the N-1 smoke.
+            if [ -z "$tag" ]; then
+              echo "::error::no stable release below $TAG — refusing to publish without the N-1 smoke. Pass previous_tag explicitly if this is intentional."
+              exit 1
+            fi
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::no N-1 tag resolved but the release list was not empty — refusing to publish."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "skip=0" >> "$GITHUB_OUTPUT"
+
+      - name: Download this release's draft bundle, manifest and sums
+        if: steps.prev.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          BUNDLE_PREFIX: ${{ inputs.bundle_prefix }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/new"
+          timeout 10m gh release download "$TAG" \
+            --pattern "${BUNDLE_PREFIX}-*.tar.gz" \
+            --pattern manifest.json --pattern SHA256SUMS \
+            --dir "$RUNNER_TEMP/new"
+          test -s "$RUNNER_TEMP/new/manifest.json"
+          test -s "$RUNNER_TEMP/new/SHA256SUMS"
+          ls "$RUNNER_TEMP"/new/"${BUNDLE_PREFIX}"-*.tar.gz >/dev/null
+          # Verify only the assets this job downloaded. A release SHA256SUMS
+          # also lists the bootstrap assets, so `sha256sum -c` would fail on
+          # those absent lines; require the bundle + manifest lines instead.
+          bundle="$(ls "$RUNNER_TEMP"/new/"${BUNDLE_PREFIX}"-*.tar.gz)"
+          bundle_sha="$(sha256sum "$bundle" | cut -d' ' -f1)"
+          sums_bundle="$(awk -v f="$(basename "$bundle")" '$2 == f || $2 == "./" f {print $1; exit}' "$RUNNER_TEMP/new/SHA256SUMS")"
+          test -n "$sums_bundle" || { echo "::error::SHA256SUMS has no entry for the downloaded bundle"; exit 1; }
+          test "$bundle_sha" = "$sums_bundle" || { echo "::error::downloaded bundle SHA-256 does not match SHA256SUMS"; exit 1; }
+          manifest_sha="$(sha256sum "$RUNNER_TEMP/new/manifest.json" | cut -d' ' -f1)"
+          sums_manifest="$(awk '$2 == "manifest.json" || $2 == "./manifest.json" {print $1; exit}' "$RUNNER_TEMP/new/SHA256SUMS")"
+          test -n "$sums_manifest" || { echo "::error::SHA256SUMS has no entry for manifest.json"; exit 1; }
+          test "$manifest_sha" = "$sums_manifest" || { echo "::error::downloaded manifest.json SHA-256 does not match SHA256SUMS"; exit 1; }
+          manifest_bundle="$(python3 - "$RUNNER_TEMP/new/manifest.json" <<'PY'
+          import json, sys
+          print(json.load(open(sys.argv[1], encoding="utf-8")).get("bundle", {}).get("sha256", ""))
+          PY
+          )"
+          test -n "$manifest_bundle" || { echo "::error::manifest.json is missing bundle.sha256"; exit 1; }
+          test "$manifest_bundle" = "$bundle_sha" || { echo "::error::manifest bundle.sha256 does not match the downloaded bundle"; exit 1; }
+
+      - name: Install N-1 and assert the current pin moved
+        if: steps.prev.outputs.skip != '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREV_TAG: ${{ steps.prev.outputs.tag }}
+          BUNDLE_PREFIX: ${{ inputs.bundle_prefix }}
+          PORT: ${{ inputs.port }}
+        run: |
+          set -euo pipefail
+          bundle="$(ls "$RUNNER_TEMP"/new/"${BUNDLE_PREFIX}"-*.tar.gz)"
+          timeout 40m bash scripts/upgrade-smoke.sh \
+            --previous-tag "$PREV_TAG" \
+            --new-bundle "$bundle" \
+            --port "$PORT"
+
+  publish-release:
+    name: Validate assets and publish the draft
+    needs: [upgrade-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The only publish surface: flipping the draft to public (and choosing
+      # the latest alias). Never granted at the workflow top level.
+      contents: write
+    steps:
+      - name: Validate the contract assets and publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          PRODUCT: ${{ inputs.product }}
+          BUNDLE_PREFIX: ${{ inputs.bundle_prefix }}
+          BOOTSTRAP_ASSET: ${{ inputs.bootstrap_asset }}
+          IS_PRERELEASE: ${{ inputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          # Defense in depth: the caller's `needs:` proves the asset jobs are
+          # green, but a green job can still have attached nothing. Refuse to
+          # publish a release whose contract assets are missing — the
+          # one-liner would 404 the moment the draft becomes public.
+          have="$(timeout 2m gh release view "$TAG" --json assets --jq '.assets[].name')"
+          missing=""
+          for want in "${BUNDLE_PREFIX}-${TAG}.tar.gz" manifest.json SHA256SUMS \
+                      "${PRODUCT}-bootstrap-${TAG}.sh" "$BOOTSTRAP_ASSET"; do
+            grep -qx "$want" <<<"$have" || missing="${missing:+$missing }$want"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::release $TAG is missing contract assets: $missing — leaving the draft unpublished."
+            exit 1
+          fi
+
+          # A prerelease never takes the latest alias.
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            gh release edit "$TAG" --draft=false --latest=false
+            echo "prerelease $TAG published — latest alias unchanged."
+            exit 0
+          fi
+
+          # A stable tag may take the latest alias only when it is newer than
+          # the current latest: a backport publishes without moving it back.
+          # Fail closed: a failed lookup is not "no previous release" — it must
+          # not silently skip the alias guard.
+          if ! out="$(timeout 2m gh release list --exclude-drafts --exclude-pre-releases \
+                    --limit 50 --json tagName --jq '.[].tagName')"; then
+            echo "::error::could not list releases to compare the latest alias — refusing to publish."
+            exit 1
+          fi
+          prev="$(printf '%s\n' "$out" | grep -vx "$TAG" | sort -Vr | head -1 || true)"
+          if [ -n "$prev" ]; then
+            newest="$(printf '%s\n%s\n' "${prev#v}" "${TAG#v}" | sort -V | tail -1)"
+            if [ "$newest" != "${TAG#v}" ]; then
+              gh release edit "$TAG" --draft=false --latest=false
+              echo "::warning::$TAG is older than the current latest ($prev) — published without moving the alias."
+              exit 0
+            fi
+          fi
+          gh release edit "$TAG" --draft=false --latest
+          echo "release $TAG published — every contract asset is attached and the N-1 smoke passed."

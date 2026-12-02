@@ -13,12 +13,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The release bundle carries the shared installer runtime.** `scripts/lib-family.sh`
+  (lock, env-file, JSON and port primitives) is vendored unchanged from the family
+  template, `scripts/lib-docker.sh` keeps only Health's helpers, and the bundle
+  manifest/`installer.json` move to installer-contract version 2 (Health's own
+  `envFile`/`dbService`/`backupLedger`/`restoreMode` facts).
+
+- **Existing `.env` files are migrated off inline comments.** Old templates wrote
+  `CELERY_MAX_TASKS_PER_CHILD=100 # note`; bash kept the note in the value and
+  Compose then rejected the worker command, which broke every backup. The
+  installer and updater strip it, and the pre-upgrade snapshot sanitizes the
+  installed tree so the first upgrade can still back up.
+
+- **An upgrade recreates nginx after the backend.** A recreated backend gets a
+  new container IP; nginx had cached the old one and returned 502 on `/health`
+  and `/ready` even though the backend was healthy.
+
+- **Restore places the archived env, and PHI snapshots need consent.** `restore.sh --with-env` writes `.env.restored` (mode 600, key-level diff, never over the live file) and decrypts `.enc`/`.age` archives. One `<install>.installer.lock` serialises install/update/backup/restore. An unencrypted pre-upgrade snapshot of PHI now requires explicit consent before any download. Releases attach to a draft and publish only after the N-1 smoke.
+
+- **Upgrades swap a staged tree and keep a rollback.** The bundle extracts into
+  `<install>.new`, carries over `.env`, the compose override, certificates and
+  backups, swaps only after verification, and keeps the previous tree at
+  `<install>.old` (`--rollback`). Install state and new snapshots use XDG paths
+  (`~/.local/state/...` and `~/.local/share/...`).
+
+- **Upgrades persist both image pins only after the new stack is healthy.** A failed pull,
+  compose start or health/readiness check leaves the env file on the previous pins and
+  prints the rollback. TLS/customisation now goes in
+  `docker/docker-compose.override.yml` (copy the shipped
+  `docker-compose.override.example.yml`), which upgrades never replace.
+
 - **Updating an install is the same command.** Re-running the install
   one-liner prints the installed and latest releases, offers the upgrade
   (default No), backs up first and keeps the previous image pins for
   rollback; `--upgrade` performs it non-interactively. With no terminal it
   prints the command instead of prompting, and re-running a current install
   still just repairs it.
+
+- **The pre-upgrade snapshot includes the environment file.** `.env`
+  (mode 600) is archived with the database and uploads, so a rollback keeps the
+  data keys and the DB password. It is local and unencrypted by default; set
+  the age recipient to encrypt it, and note that an off-host destination
+  requires encryption.
 
 - **Six interface languages.** The UI now ships English, Greek, Spanish,
   German, French and Simplified Chinese (`zh-Hans`). One locale registry

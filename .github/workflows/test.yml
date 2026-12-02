@@ -16,7 +16,7 @@ jobs:
         # (Was pg14; plan 4's ai_task_assignments single-slot law uses
         # UNIQUE NULLS NOT DISTINCT, PG15+, so CI now tests the engine the
         # product actually ships.)
-        image: timescale/timescaledb:latest-pg16
+        image: timescale/timescaledb:2.32.0-pg16@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7
         env:
           POSTGRES_DB: neuronection_health_test
           POSTGRES_USER: neuronection_health_owner
