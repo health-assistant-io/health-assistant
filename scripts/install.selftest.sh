@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2034  # API/harness globals are read by the sourced selftest harness
+# shellcheck disable=SC2034,SC1091,SC2015,SC2153  # API globals, sourced harness and assertion idiom
 
 # Health Assistant — installer self-test (the family installer contract wall)
 #
