@@ -357,7 +357,7 @@ case "$ARCHIVE" in
 esac
 
 echo "==> Extracting $ARCHIVE"
-tar xzf "$ARCHIVE" -C "$WORK"
+safe_tar_extract "$ARCHIVE" "$WORK"
 [[ -f "$WORK/database.dump" ]] || { echo "refusing: archive has no database.dump" >&2; exit 2; }
 if [[ "$WITH_ENV" -eq 1 ]]; then
   place_archived_env "$WORK/env" "$ROOT" ".env" || exit 1

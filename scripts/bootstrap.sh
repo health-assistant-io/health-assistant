@@ -160,6 +160,16 @@ env_opt() {
   printf '%s' "${!name:-}"
 }
 
+# legacy_env_rel -> the legacy env path relative to an install root, or empty.
+# Health never reads, migrates or copies docker/.env (PHI isolation); career
+# and study keep the read-only compatibility fallback.
+legacy_env_rel() {
+  case "$PRODUCT" in
+    health) printf '' ;;
+    *) printf 'docker/.env' ;;
+  esac
+}
+
 need_cmd() { command -v "$1" >/dev/null 2>&1; }
 
 sha256_of() {
@@ -360,11 +370,12 @@ hand_off() {
 # is configured without encryption the upgrade is refused.
 SNAPSHOT_NEEDS_CRYPTO=0
 snapshot_backup_env() {
-  local envf="" has_crypto=0 has_remote=0
+  local envf="" has_crypto=0 has_remote=0 legacy
+  legacy="$(legacy_env_rel)"
   if [ -f "$DIR/.env" ]; then
     envf="$DIR/.env"
-  elif [ -f "$DIR/docker/.env" ]; then
-    envf="$DIR/docker/.env"
+  elif [ -n "$legacy" ] && [ -f "$DIR/$legacy" ]; then
+    envf="$DIR/$legacy"
   fi
   [ -n "$envf" ] || return 0
   grep -qE '^(BACKUP_ENCRYPTION_KEY|BACKUP_AGE_RECIPIENT|SA_BACKUP_AGE_RECIPIENT)=' "$envf" && has_crypto=1
@@ -533,9 +544,14 @@ if [ "$CHECK_MODE" -eq 1 ]; then
   # backup scripts read it there, and --check must report the same snapshot.
   if [ -z "${BACKUP_DIR:-}" ]; then
     check_env=""
-    for rel in .env docker/.env; do
-      if [ -f "$CHECK_DIR/$rel" ]; then check_env="$CHECK_DIR/$rel"; break; fi
-    done
+    if [ -f "$CHECK_DIR/.env" ]; then
+      check_env="$CHECK_DIR/.env"
+    else
+      legacy="$(legacy_env_rel)"
+      if [ -n "$legacy" ] && [ -f "$CHECK_DIR/$legacy" ]; then
+        check_env="$CHECK_DIR/$legacy"
+      fi
+    fi
     if [ -n "$check_env" ]; then
       BACKUP_DIR="$(sed -n 's/^[[:space:]]*BACKUP_DIR[[:space:]]*=[[:space:]]*//p' "$check_env" | tail -n1)"
       BACKUP_DIR="${BACKUP_DIR%\"}"; BACKUP_DIR="${BACKUP_DIR#\"}"
@@ -655,7 +671,7 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       candidate_version="${candidate_version#v}"
     fi
   elif [ -f "$(dirname "$OFFLINE_FLAG")/manifest.json" ]; then
-    candidate_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$(dirname "$OFFLINE_FLAG")/manifest.json" | head -n1)"
+    candidate_version="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(dirname "$OFFLINE_FLAG")/manifest.json" | head -n1)"
   fi
   vcmp=0
   if [ -n "$candidate_version" ] && [ -n "$installed_version" ]; then
@@ -929,6 +945,24 @@ grep -Eq '^(\./)?installer\.json$' <<<"$LISTING" \
 if grep -Eq '(^|/)\.env$' <<<"$LISTING"; then
   die 2 "the bundle contains a live .env — refusing to extract it (it would overwrite secrets); nothing was extracted."
 fi
+# Never extract a traversing, absolute or device member: the bundle is
+# untrusted input until verified. List first, refuse, then extract.
+while IFS= read -r member; do
+  [ -n "$member" ] || continue
+  case "$member" in
+    /*) die 2 "the bundle contains an absolute path '$member' — refusing to extract; nothing was extracted." ;;
+  esac
+  case "/$member/" in
+    */../*) die 2 "the bundle contains a parent-directory component in '$member' — refusing to extract; nothing was extracted." ;;
+  esac
+done <<<"$LISTING"
+TYPE_LISTING="$(tar -tvzf "$BUNDLE_FILE")" \
+  || die 2 "could not inspect the bundle member types (corrupt or incomplete archive?) — aborting."
+while IFS= read -r line; do
+  case "$line" in
+    b*|c*) die 2 "the bundle contains a device member — refusing to extract; nothing was extracted." ;;
+  esac
+done <<<"$TYPE_LISTING"
 
 # ── the hand-off argument list: manifest pins, then user overrides, then -- ──
 INSTALL_ARGS=()
@@ -1001,7 +1035,11 @@ OLD_DIR="${DIR}.old"
 rm -rf "$NEW_DIR"
 mkdir -p "$NEW_DIR"
 info "Extracting into $NEW_DIR ..."
-if ! tar -xzf "$BUNDLE_FILE" -C "$NEW_DIR"; then
+TAR_EXTRACT=( -xzf "$BUNDLE_FILE" -C "$NEW_DIR" )
+if tar --help 2>&1 | grep -q -- '--no-same-owner'; then
+  TAR_EXTRACT+=(--no-same-owner)
+fi
+if ! tar "${TAR_EXTRACT[@]}"; then
   rm -rf "$NEW_DIR"
   die 2 "extraction failed — the bundle may be corrupt or incomplete (nothing was swapped)."
 fi
@@ -1037,11 +1075,16 @@ PYVERIFY
   fi
 fi
 
-# Operator state the bundle does not carry.
-for rel in docker/.env .env \
-           docker/docker-compose.override.yml docker/docker-compose.override.yaml \
-           docker/docker-compose.integrations.yml \
-           docker/certs docker/nginx-TLS.conf; do
+# Operator state the bundle does not carry. Health never copies docker/.env:
+# it neither reads nor migrates the legacy path (PHI isolation), while
+# career/study preserve it for --rollback.
+STATE_PATHS=( .env
+              docker/docker-compose.override.yml docker/docker-compose.override.yaml
+              docker/docker-compose.integrations.yml
+              docker/certs docker/nginx-TLS.conf )
+LEGACY_ENV_REL="$(legacy_env_rel)"
+[ -z "$LEGACY_ENV_REL" ] || STATE_PATHS=( "$LEGACY_ENV_REL" "${STATE_PATHS[@]}" )
+for rel in "${STATE_PATHS[@]}"; do
   if [ -e "$DIR/$rel" ]; then
     if ! mkdir -p "$NEW_DIR/$(dirname "$rel")" || ! cp -a "$DIR/$rel" "$NEW_DIR/$rel"; then
       rm -rf "$NEW_DIR"

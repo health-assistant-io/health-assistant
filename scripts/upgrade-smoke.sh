@@ -20,6 +20,55 @@
 # install: the state dir and the Compose project are both per-run.
 set -euo pipefail
 
+# verify_release_assets DIR BUNDLE_NAME -> 0 only when the downloaded bundle
+# and manifest.json match their own SHA256SUMS lines and the manifest's
+# bundle.sha256 equals the bundle digest. A release SHA256SUMS also lists the
+# bootstrap assets, which this smoke does not download: those lines are
+# unrelated and ignored, but a missing bundle or manifest line is a failure.
+verify_release_assets() {
+  local dir="$1" bundle_name="$2"
+  local sums="$dir/SHA256SUMS" manifest="$dir/manifest.json"
+  local bundle="$dir/$bundle_name"
+  [ -f "$sums" ] || { echo "FAIL: no SHA256SUMS in $dir" >&2; return 2; }
+  [ -f "$manifest" ] || { echo "FAIL: no manifest.json in $dir" >&2; return 2; }
+  [ -f "$bundle" ] || { echo "FAIL: bundle not found: $bundle" >&2; return 2; }
+
+  local bundle_sha manifest_sha sums_bundle sums_manifest manifest_bundle
+  bundle_sha="$(sha256sum "$bundle" | cut -d' ' -f1)"
+  manifest_sha="$(sha256sum "$manifest" | cut -d' ' -f1)"
+
+  sums_bundle="$(awk -v f="$bundle_name" '$2 == f || $2 == "./" f {print $1; exit}' "$sums")"
+  [ -n "$sums_bundle" ] \
+    || { echo "FAIL: SHA256SUMS has no entry for $bundle_name — refusing an unverified bundle." >&2; return 2; }
+  [ "$bundle_sha" = "$sums_bundle" ] \
+    || { echo "FAIL: SHA-256 mismatch for $bundle_name (SHA256SUMS says $sums_bundle) — refusing." >&2; return 2; }
+
+  sums_manifest="$(awk '$2 == "manifest.json" || $2 == "./manifest.json" {print $1; exit}' "$sums")"
+  [ -n "$sums_manifest" ] \
+    || { echo "FAIL: SHA256SUMS has no entry for manifest.json — refusing an unverified manifest." >&2; return 2; }
+  [ "$manifest_sha" = "$sums_manifest" ] \
+    || { echo "FAIL: SHA-256 mismatch for manifest.json — refusing an unverified manifest." >&2; return 2; }
+
+  # Second gate: the manifest's own bundle.sha256 must agree with the bytes.
+  manifest_bundle="$(python3 - "$manifest" <<'PY'
+import json
+import sys
+print(json.load(open(sys.argv[1], encoding="utf-8")).get("bundle", {}).get("sha256", ""))
+PY
+)"
+  [ -n "$manifest_bundle" ] \
+    || { echo "FAIL: manifest is missing bundle.sha256 — refusing an unverified manifest." >&2; return 2; }
+  [ "$manifest_bundle" = "$bundle_sha" ] \
+    || { echo "FAIL: manifest bundle.sha256 does not match the downloaded bundle — refusing." >&2; return 2; }
+  return 0
+}
+
+# Test seam: the checker's self-test sources this file to exercise
+# verify_release_assets without running the smoke. Never set it in CI.
+if [ "${UPGRADE_SMOKE_LIBRARY:-0}" = "1" ]; then
+  return 0
+fi
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 PREV=""; NEW=""; PORT=""; DIR=""
@@ -107,14 +156,15 @@ export STUDY_COMPOSE_PROJECT="$SMOKE_PROJECT"
 export SA_COMPOSE_PROJECT="$SMOKE_PROJECT"
 export HA_COMPOSE_PROJECT="$SMOKE_PROJECT"
 
-# The N-1 tree predates the root .env contract: it may have recorded its env
-# at the root or under the legacy docker/ path. The new installer.json (.env)
-# must not be used to read the N-1 tree; resolve the tree's own file instead.
+# The N-1 tree predates the root .env contract: an older install may have
+# recorded its env at the root or under the legacy docker/ path. Health never
+# has a legacy docker/.env (PHI isolation), so it resolves the root .env only.
+# The new installer.json (.env) must not be used to read the N-1 tree.
 RESOLVED_ENV=""
 resolve_tree_env() {
   if [ -f "$INST/.env" ]; then
     printf '%s' "$INST/.env"
-  elif [ -f "$INST/docker/.env" ]; then
+  elif [ "$PRODUCT" != "health" ] && [ -f "$INST/docker/.env" ]; then  # PHI: health has no legacy env
     printf '%s' "$INST/docker/.env"
   fi
 }
@@ -133,6 +183,11 @@ gh release download "$PREV" --pattern "${BUNDLE_PREFIX}-*.tar.gz" \
   --pattern manifest.json --pattern SHA256SUMS --dir "$PREVDIR"
 BUNDLE="$(find "$PREVDIR" -maxdepth 1 -name "${BUNDLE_PREFIX}-*.tar.gz" -print -quit)"
 [ -n "$BUNDLE" ] || { echo "FAIL: no ${BUNDLE_PREFIX}-*.tar.gz asset in $PREV" >&2; exit 2; }
+# Verify the downloaded N-1 assets before extracting anything. SHA256SUMS
+# also lists the bootstrap assets (not downloaded here); only the bundle and
+# manifest lines are required and checked.
+verify_release_assets "$PREVDIR" "$(basename "$BUNDLE")" \
+  || { echo "FAIL: the N-1 release assets failed verification — nothing was extracted." >&2; exit 2; }
 tar -xzf "$BUNDLE" -C "$INST"
 cp "$PREVDIR/manifest.json" "$INST/"
 
@@ -166,8 +221,14 @@ contains_flag auto-ports && INSTALL_ARGS+=(--auto-ports)
 # The N-1 tree's env file is resolved from that tree, not from the new
 # installer.json: root .env when present, else the legacy file under $INST/.
 RESOLVED_ENV="$(resolve_tree_env)"
-[ -n "$RESOLVED_ENV" ] \
-  || { echo "FAIL: the N-1 install recorded no env file at $INST/.env or $INST/docker/.env" >&2; exit 1; }
+if [ -z "$RESOLVED_ENV" ]; then
+  if [ "$PRODUCT" = "health" ]; then  # PHI: health never uses docker/.env
+    echo "FAIL: the N-1 health install recorded no root .env at $INST/.env (PHI: health never uses docker/.env)." >&2
+  else
+    echo "FAIL: the N-1 install recorded no env file at $INST/.env or $INST/docker/.env" >&2
+  fi
+  exit 1
+fi
 # auto-ports may move the HTTP port; probe the one actually recorded.
 RECORDED_PORT="$(grep -m1 '^HTTP_PORT=' "$RESOLVED_ENV" || true)"
 RECORDED_PORT="${RECORDED_PORT#*=}"
@@ -209,6 +270,22 @@ probe_paths() {
 echo "==> Waiting for the N-1 install to be ready before upgrading"
 wait_ready || { echo "FAIL: N-1 install never became ready" >&2; exit 1; }
 
+# Health must never read or copy a stray legacy docker/.env (PHI isolation).
+# Plant one in the N-1 tree and require it to survive untouched in the
+# previous tree only.
+HEALTH_STRAY_SHA=""
+if [ "$PRODUCT" = "health" ]; then  # PHI: health never uses docker/.env
+  mkdir -p "$INST/docker"
+  printf 'SENTINEL=stray-health-legacy\n' > "$INST/docker/.env"
+  HEALTH_STRAY_SHA="$(sha256sum "$INST/docker/.env" | cut -d' ' -f1)"
+fi
+
+# Verify the new release's bundle + manifest against its sibling SHA256SUMS
+# and the manifest bundle.sha256 before the bootstrap is allowed to upgrade.
+NEWDIR="$(dirname "$NEW")"
+verify_release_assets "$NEWDIR" "$(basename "$NEW")" \
+  || { echo "FAIL: the new release assets failed verification — nothing was upgraded." >&2; exit 2; }
+
 echo "==> Upgrading to the bundle built by this release"
 BACKUP_ALLOW_UNENCRYPTED=1 bash "$ROOT/scripts/bootstrap.sh" \
   --upgrade --offline "$NEW" --dir "$INST"
@@ -216,8 +293,17 @@ BACKUP_ALLOW_UNENCRYPTED=1 bash "$ROOT/scripts/bootstrap.sh" \
 echo "==> Verifying the legacy env migrated to the root .env"
 [ -f "$INST/.env" ] \
   || { echo "FAIL: the upgrade did not create $INST/.env — the root .env is canonical in contract v2, so migration did not happen." >&2; exit 1; }
-[ ! -e "$INST/docker/.env" ] \
-  || { echo "FAIL: the legacy $INST/docker/.env still exists after the upgrade — migration did not run." >&2; exit 1; }
+if [ "$PRODUCT" != "health" ]; then  # PHI: health has no legacy env
+  [ ! -e "$INST/docker/.env" ] \
+    || { echo "FAIL: the legacy $INST/docker/.env still exists after the upgrade — migration did not run." >&2; exit 1; }
+else
+  [ ! -e "$INST/docker/.env" ] \
+    || { echo "FAIL: health copied a stray docker/.env into the live tree — PHI: health never reads or migrates it." >&2; exit 1; }
+  [ -f "$INST.old/docker/.env" ] \
+    || { echo "FAIL: the previous tree lost the stray docker/.env — health must leave it untouched (PHI isolation)." >&2; exit 1; }
+  [ "$(sha256sum "$INST.old/docker/.env" | cut -d' ' -f1)" = "$HEALTH_STRAY_SHA" ] \
+    || { echo "FAIL: health modified the stray docker/.env in the previous tree (PHI isolation)." >&2; exit 1; }
+fi
 RESOLVED_ENV="$INST/.env"
 
 echo "==> Verifying every image pin moved"

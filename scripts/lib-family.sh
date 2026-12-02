@@ -8,6 +8,12 @@
 # This is generated/vendored: edit the dev template, never a product copy.
 # It carries no product name, port or env prefix; product-specific helpers
 # stay product-owned in lib-docker.sh.
+#
+# Helpers: take_install_lock, safe_tar_extract, resolve_env_file,
+# migrate_legacy_env, place_archived_env, run_compose, env_value,
+# set_env_value, backfill_env, json_field/json_keys, the compose/port probes.
+# safe_tar_extract lists an archive's members and refuses absolute paths,
+# parent-directory components and device members before extracting.
 
 # take_install_lock [ROOT] — serialise install/update/backup/restore on one
 # install tree. The bootstrap exports NEURONECTION_LOCK_HELD=1 (and
@@ -28,6 +34,53 @@ take_install_lock() {
     fi
     export NEURONECTION_LOCK_HELD=1
     export NEURONECTION_LOCK_FILE="$lockfile"
+}
+
+
+# safe_tar_extract ARCHIVE DEST — extract a .tar.gz only after listing it.
+#
+# A backup archive or release bundle is untrusted input once it has travelled
+# between hosts. Before extracting anything the member list is checked and the
+# call refuses (non-zero, nothing written) on:
+#   - an absolute member (/etc/passwd, C:\…),
+#   - any parent-directory component (../escape, a/../../b),
+#   - a device/special member (block or character device).
+# It then extracts with --no-same-owner when the local tar supports it, so an
+# archive cannot chown the operator's files to an arbitrary uid. Bash-only;
+# no GNU-only tar flags are required.
+safe_tar_extract() {
+    local archive="$1" dest="$2" member line listing types
+    [ -f "$archive" ] || { echo "error: archive not found: $archive" >&2; return 1; }
+    [ -d "$dest" ] || { echo "error: destination is not a directory: $dest" >&2; return 1; }
+
+    if ! listing="$(tar -tzf "$archive")"; then
+        echo "error: cannot list $archive (corrupt or not a gzip tar)" >&2
+        return 1
+    fi
+    while IFS= read -r member; do
+        [ -n "$member" ] || continue
+        case "$member" in
+            /*) echo "error: refusing absolute path '$member' in $archive" >&2; return 1 ;;
+        esac
+        case "/$member/" in
+            */../*) echo "error: refusing parent-directory component in '$member' from $archive" >&2; return 1 ;;
+        esac
+    done <<<"$listing"
+
+    # Device members have no place in a runtime bundle or backup archive.
+    if types="$(tar -tvzf "$archive" 2>/dev/null)"; then
+        while IFS= read -r line; do
+            case "$line" in
+                b*|c*) echo "error: refusing a device member in $archive" >&2; return 1 ;;
+            esac
+        done <<<"$types"
+    fi
+
+    local opts=(-xzf "$archive" -C "$dest")
+    if tar --help 2>&1 | grep -q -- '--no-same-owner'; then
+        opts+=(--no-same-owner)
+    fi
+    tar "${opts[@]}"
 }
 
 
