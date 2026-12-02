@@ -177,7 +177,7 @@ jobs:
           ATTEMPT=0
           while :; do
             ATTEMPT=$((ATTEMPT + 1))
-            RUN="$(gh api "repos/${GH_REPO}/actions/workflows/docker-publish.yml/runs?head_sha=${SHA}&per_page=1")"
+            RUN="$(gh api "repos/${GH_REPO}/actions/workflows/docker-publish.yml/runs?head_sha=${SHA}&event=push&per_page=1")"
             RUN_ID="$(jq -r '.workflow_runs[0].id // ""' <<<"$RUN")"
             STATUS="$(jq -r '.workflow_runs[0].status // ""' <<<"$RUN")"
             CONCLUSION="$(jq -r '.workflow_runs[0].conclusion // ""' <<<"$RUN")"
