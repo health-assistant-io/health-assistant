@@ -304,8 +304,10 @@ verify_release_assets "$NEWDIR" "$(basename "$NEW")" \
   || { echo "FAIL: the new release assets failed verification — nothing was upgraded." >&2; exit 2; }
 
 echo "==> Upgrading to the bundle built by this release"
-BACKUP_ALLOW_UNENCRYPTED=1 bash "$ROOT/scripts/bootstrap.sh" \
-  --upgrade --offline "$NEW" --dir "$INST"
+# Pipe the bootstrap exactly as the public one-liner does. The backup child
+# must never consume the remaining script from stdin (the silent-stop bug).
+export BACKUP_ALLOW_UNENCRYPTED=1
+cat "$ROOT/scripts/bootstrap.sh" | bash -s -- --upgrade --offline "$NEW" --dir "$INST"
 
 echo "==> Verifying the legacy env migrated to the root .env"
 [ -f "$INST/.env" ] \
@@ -386,8 +388,7 @@ ARCHIVE="$(find "$WORK/backup-check" -maxdepth 1 -type f -name '*.tar.gz*' -prin
 [ -n "$ARCHIVE" ] || { echo "FAIL: backup.sh produced no archive" >&2; exit 1; }
 
 echo "==> Idempotent second upgrade"
-BACKUP_ALLOW_UNENCRYPTED=1 bash "$ROOT/scripts/bootstrap.sh" \
-  --upgrade --offline "$NEW" --dir "$INST" --no-backup
+cat "$ROOT/scripts/bootstrap.sh" | bash -s -- --upgrade --offline "$NEW" --dir "$INST" --no-backup
 probe_paths
 
 VERSION="$(python3 - "$NEW_MANIFEST" <<'PY'

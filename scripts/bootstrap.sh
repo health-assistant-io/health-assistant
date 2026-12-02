@@ -359,7 +359,9 @@ hand_off() {
   if [ ! -t 0 ] && { : < /dev/tty; } 2>/dev/null; then
     bash "$script" "$@" < /dev/tty
   else
-    bash "$script" "$@"
+    # Never let a child read the remaining bootstrap text from a `curl | bash`
+    # pipe; without a tty it gets EOF instead of consuming the script.
+    bash "$script" "$@" < /dev/null
   fi
   exit $?
 }
@@ -415,7 +417,10 @@ backup_check() {
   local script="$DIR/scripts/backup.sh"
   [ -f "$script" ] || { warn "no scripts/backup.sh — the pre-upgrade snapshot cannot be verified."; return 0; }
   if grep -q -- '--check' "$script" 2>/dev/null; then
-    ( cd "$DIR" && bash scripts/backup.sh --check )
+    # The backup runs Docker/Compose; a piped bootstrap's stdin is the rest
+    # of this script. Give the child /dev/null so `docker compose exec` can
+    # never drain the script (which otherwise exits silently after backup).
+    ( cd "$DIR" && bash scripts/backup.sh --check </dev/null )
   else
     warn "this release's backup script has no --check; the snapshot runs after the download and may fail."
     return 0
@@ -1037,7 +1042,10 @@ if [ "$UPGRADE_MODE" -eq 1 ] && [ "$NO_BACKUP" -eq 0 ]; then
     done
   fi
   info "Backing up the current install before the upgrade ..."
-  ( cd "$DIR" && bash scripts/backup.sh ) \
+  # /dev/null is essential for `curl | bash`: the backup's compose exec
+  # otherwise consumes the remaining bootstrap script, and the parent exits
+  # silently after the backup (the observed "no error, no upgrade" case).
+  ( cd "$DIR" && bash scripts/backup.sh </dev/null ) \
     || die 1 "backup failed — nothing was extracted or changed. Fix the backup (.env / BACKUP_REMOTE) and re-run, or pass --no-backup explicitly."
 fi
 
