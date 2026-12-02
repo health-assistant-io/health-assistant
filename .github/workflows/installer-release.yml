@@ -137,14 +137,26 @@ jobs:
             # Fail closed: a GitHub API failure must never read as "no stable
             # tag". Treating it as a first release would let the draft publish
             # without the N-1 smoke this gate exists to prove.
-            if ! out="$(timeout 2m gh release list \
-              --exclude-drafts --exclude-pre-releases --limit 50 \
-              --json tagName --jq '.[].tagName')"; then
+            #
+            # Paginate the releases API. `gh release list --limit N` truncates,
+            # and a backport whose N-1 sits outside that window would look like
+            # a first release and publish without the smoke. The jq filter keeps
+            # the same invariant: stable tags only (never a draft/prerelease).
+            if ! out="$(timeout 2m gh api --paginate \
+              "repos/${GH_REPO}/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')"; then
               echo "::error::could not list releases to resolve N-1 — refusing to treat an API failure as a first release."
               exit 1
             fi
-            # strictly below TAG: a backport must smoke the stable release
-            # immediately before it, never a newer tag.
+            # Only an empty stable-tag list is a first release.
+            if [ -z "$out" ]; then
+              echo "no previous stable release — first release; skipping the N-1 gate"
+              echo "tag=" >> "$GITHUB_OUTPUT"
+              echo "skip=1" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            # Non-empty: strictly below TAG, highest stable candidate. A
+            # v0.19.0 backport must smoke v0.18.0 even when v0.20.0 exists.
             tag=""
             while IFS= read -r candidate; do
               [ -n "$candidate" ] || continue
@@ -154,13 +166,16 @@ jobs:
                 tag="$candidate"
               fi
             done <<<"$out"
+            # A non-empty list with no stable tag below TAG is not a first
+            # release: fail closed rather than publish without the N-1 smoke.
+            if [ -z "$tag" ]; then
+              echo "::error::no stable release below $TAG — refusing to publish without the N-1 smoke. Pass previous_tag explicitly if this is intentional."
+              exit 1
+            fi
           fi
           if [ -z "$tag" ]; then
-            # Only a successful, empty tag list reaches this branch.
-            echo "no previous stable release — first release; skipping the N-1 gate"
-            echo "tag=" >> "$GITHUB_OUTPUT"
-            echo "skip=1" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::no N-1 tag resolved but the release list was not empty — refusing to publish."
+            exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "skip=0" >> "$GITHUB_OUTPUT"

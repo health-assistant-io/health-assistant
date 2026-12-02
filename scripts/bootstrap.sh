@@ -680,12 +680,22 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   behind=0; ahead=0
   [ "$vcmp" = "1" ] && behind=1
   [ "$vcmp" = "-1" ] && ahead=1
+  # A same-version --upgrade is the repair primitive, not a release change:
+  # it hands off to the existing installer and extracts nothing, so it must
+  # not demand a pre-upgrade snapshot (PHI consent included). The gate below
+  # still applies to a real upgrade/downgrade and to an explicit --ref.
+  same_version_repair=0
+  if [ -n "$installed_version" ] && [ -n "$candidate_version" ] \
+      && [ "$vcmp" -eq 0 ] && [ -z "$REF_FLAG" ]; then
+    same_version_repair=1
+  fi
 
   # Backup posture BEFORE the upgrade prompt: the operator must not agree to
   # an upgrade whose snapshot cannot be taken (or, for PHI, cannot be
   # trusted). Every check here is read-only; the real snapshot still happens
   # after the bundle has been downloaded and verified.
   if [ "$NO_BACKUP" -eq 0 ] && [ "$DRY_RUN" -eq 0 ] \
+      && [ "$same_version_repair" -eq 0 ] \
       && { [ "$UPGRADE" -eq 1 ] || [ "$behind" -eq 1 ] || [ "$ahead" -eq 1 ]; }; then
     snapshot_backup_env
     if [ "$SNAPSHOT_NEEDS_CRYPTO" -eq 1 ]; then
@@ -703,8 +713,7 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
     if [ "$ahead" -eq 1 ] && [ "$ALLOW_DOWNGRADE" -ne 1 ]; then
       die 1 "installed v${installed_version} is ahead of the requested release v${candidate_version} — refusing a downgrade. Pass --allow-downgrade for an intentional rollback."
     fi
-    if [ -n "$installed_version" ] && [ -n "$candidate_version" ] && [ "$vcmp" -eq 0 ] \
-        && [ -z "$REF_FLAG" ]; then
+    if [ "$same_version_repair" -eq 1 ]; then
       info "Already on the latest stable release (v${installed_version}) — re-running the installer to repair, nothing to upgrade."
     else
       UPGRADE_MODE=1
@@ -945,8 +954,9 @@ grep -Eq '^(\./)?installer\.json$' <<<"$LISTING" \
 if grep -Eq '(^|/)\.env$' <<<"$LISTING"; then
   die 2 "the bundle contains a live .env — refusing to extract it (it would overwrite secrets); nothing was extracted."
 fi
-# Never extract a traversing, absolute or device member: the bundle is
-# untrusted input until verified. List first, refuse, then extract.
+# Never extract a traversing, absolute, device or link member: the bundle is
+# untrusted input until verified. List first, refuse, then extract. A link
+# member is refused because tar could follow it and write outside NEW_DIR.
 while IFS= read -r member; do
   [ -n "$member" ] || continue
   case "$member" in
@@ -961,6 +971,8 @@ TYPE_LISTING="$(tar -tvzf "$BUNDLE_FILE")" \
 while IFS= read -r line; do
   case "$line" in
     b*|c*) die 2 "the bundle contains a device member — refusing to extract; nothing was extracted." ;;
+    l*) die 2 "the bundle contains a symlink member — refusing to extract; nothing was extracted." ;;
+    h*) die 2 "the bundle contains a hardlink member — refusing to extract; nothing was extracted." ;;
   esac
 done <<<"$TYPE_LISTING"
 

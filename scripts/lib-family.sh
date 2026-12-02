@@ -13,7 +13,8 @@
 # migrate_legacy_env, place_archived_env, run_compose, env_value,
 # set_env_value, backfill_env, json_field/json_keys, the compose/port probes.
 # safe_tar_extract lists an archive's members and refuses absolute paths,
-# parent-directory components and device members before extracting.
+# parent-directory components, device members and link members before
+# extracting.
 
 # take_install_lock [ROOT] — serialise install/update/backup/restore on one
 # install tree. The bootstrap exports NEURONECTION_LOCK_HELD=1 (and
@@ -44,7 +45,9 @@ take_install_lock() {
 # call refuses (non-zero, nothing written) on:
 #   - an absolute member (/etc/passwd, C:\…),
 #   - any parent-directory component (../escape, a/../../b),
-#   - a device/special member (block or character device).
+#   - a device/special member (block or character device),
+#   - a symlink or hardlink member: a later member could be written through
+#     the link and land outside DEST.
 # It then extracts with --no-same-owner when the local tar supports it, so an
 # archive cannot chown the operator's files to an arbitrary uid. Bash-only;
 # no GNU-only tar flags are required.
@@ -67,11 +70,15 @@ safe_tar_extract() {
         esac
     done <<<"$listing"
 
-    # Device members have no place in a runtime bundle or backup archive.
+    # Device, symlink and hardlink members have no place in a runtime bundle
+    # or backup archive. A link is refused because tar could follow it and
+    # write a later member outside $DEST.
     if types="$(tar -tvzf "$archive" 2>/dev/null)"; then
         while IFS= read -r line; do
             case "$line" in
                 b*|c*) echo "error: refusing a device member in $archive" >&2; return 1 ;;
+                l*) echo "error: refusing a symlink member in $archive" >&2; return 1 ;;
+                h*) echo "error: refusing a hardlink member in $archive" >&2; return 1 ;;
             esac
         done <<<"$types"
     fi
@@ -113,14 +120,14 @@ resolve_env_file() {
         case "$arg" in
             --env-file)
                 if [ "$((i + 1))" -lt "${#COMPOSE_ENV_ARGS[@]}" ]; then
-                    COMPOSE_ENV_ARGS[$((i + 1))]="$ENV_FILE"
+                    COMPOSE_ENV_ARGS[i+1]="$ENV_FILE"
                 fi
                 ;;
             --env-file=*)
-                COMPOSE_ENV_ARGS[$i]="--env-file=$ENV_FILE"
+                COMPOSE_ENV_ARGS[i]="--env-file=$ENV_FILE"
                 ;;
             "--env-file "*)
-                COMPOSE_ENV_ARGS[$i]="--env-file $ENV_FILE"
+                COMPOSE_ENV_ARGS[i]="--env-file $ENV_FILE"
                 ;;
         esac
     done
@@ -132,8 +139,8 @@ resolve_env_file() {
 # the bootstrap swap; the old tree keeps its own copy for --rollback. There is
 # no merge and no truncation: the legacy file is only removed after the root
 # copy is verified (and only when the two files are byte-identical when the
-# root file already exists). A legacy symlink is refused, never followed.
-# Idempotent, so every install and update can call it.
+# root file already exists). A symlink at either path is refused, never
+# followed. Idempotent, so every install and update can call it.
 migrate_legacy_env() {
     local root="${1:-$(pwd)}"
     local legacy="${LEGACY_ENV_FILE-docker/.env}"
@@ -144,6 +151,14 @@ migrate_legacy_env() {
     # A symlink could point anywhere: refuse before any stat or copy.
     if [ -L "$legacy_env" ]; then
         echo "error: refusing to follow the symlink $legacy_env — replace it with the real env file by hand." >&2
+        return 1
+    fi
+
+    # The root .env must be a regular file as well. If it is a symlink to the
+    # legacy file, cmp would pass and rm -f "$legacy_env" would delete the
+    # link target, leaving a dangling .env.
+    if [ -L "$root_env" ]; then
+        echo "error: refusing to use the symlink $root_env — replace the symlinked .env with a regular 0600 file by hand." >&2
         return 1
     fi
 

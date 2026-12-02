@@ -71,6 +71,12 @@ fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# safe_tar_extract is the shared extraction guard used for the N-1 bundle.
+# lib-family.sh defines functions only and has no side effects when sourced.
+# shellcheck source=lib-family.sh
+# shellcheck disable=SC1091  # source is resolved at runtime from $ROOT/scripts
+. "$ROOT/scripts/lib-family.sh"
+
 PREV=""; NEW=""; PORT=""; DIR=""
 usage() { sed -n '2,/^[^#]/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 while [ "$#" -gt 0 ]; do
@@ -171,8 +177,18 @@ resolve_tree_env() {
 
 cleanup() {
   if [ -f "$INST/docker/docker-compose.standalone.yml" ]; then
+    # After the upgrade tree swap the N-1 env path may be gone. Prefer the
+    # canonical root .env, then the N-1 legacy path, then the configured name.
+    local env_arg
+    if [ -f "$INST/.env" ]; then
+      env_arg="$INST/.env"
+    elif [ -f "$INST/docker/.env" ]; then
+      env_arg="$INST/docker/.env"
+    else
+      env_arg="$ENV_FILE"
+    fi
     ( cd "$INST" && docker compose -f docker/docker-compose.standalone.yml \
-        --env-file "${RESOLVED_ENV:-$INST/$ENV_FILE}" down -v >/dev/null 2>&1 || true )
+        --env-file "$env_arg" down -v >/dev/null 2>&1 || true )
   fi
   [ -n "$DIR" ] || rm -rf "$WORK"
 }
@@ -188,7 +204,8 @@ BUNDLE="$(find "$PREVDIR" -maxdepth 1 -name "${BUNDLE_PREFIX}-*.tar.gz" -print -
 # manifest lines are required and checked.
 verify_release_assets "$PREVDIR" "$(basename "$BUNDLE")" \
   || { echo "FAIL: the N-1 release assets failed verification — nothing was extracted." >&2; exit 2; }
-tar -xzf "$BUNDLE" -C "$INST"
+safe_tar_extract "$BUNDLE" "$INST" \
+  || { echo "FAIL: the N-1 bundle failed the extraction guard — nothing was extracted." >&2; exit 2; }
 cp "$PREVDIR/manifest.json" "$INST/"
 
 # The N-1 tree's install.sh is what runs; read its flags, falling back to the
