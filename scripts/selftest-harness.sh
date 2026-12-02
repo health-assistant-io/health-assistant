@@ -333,6 +333,11 @@ if args[:1] == ["volume"]:
 if args[:1] == ["image"]:
     sys.exit(0)
 
+if "up" in args and os.environ.get("DOCKER_FAIL_RECREATE") == "1" \
+        and "--force-recreate" in args and "nginx" in args:
+    sys.stderr.write("fixture: nginx recreate failed\n")
+    sys.exit(1)
+
 if args[:1] == ["logs"]:
     print(fx("logs_" + args[-1].replace("/", "_")) or "fixture: service log line")
     sys.exit(0)
