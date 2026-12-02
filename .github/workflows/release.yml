@@ -38,6 +38,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          # workflow_dispatch can target an older tag: build that tree, never
+          # whatever the default branch happens to hold.
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve tag name
@@ -55,8 +58,10 @@ jobs:
 
       - name: Determine prerelease status
         id: prerelease
+        env:
+          # Passed via env, never interpolated into the run block.
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
-          TAG="${{ steps.tag.outputs.name }}"
           # Pre-release suffixes: -rc.N, -beta, -alpha, -pre, -dev
           if [[ "$TAG" =~ -(rc|beta|alpha|pre|dev)(\.|$) ]]; then
             echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
@@ -141,6 +146,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve tag name
@@ -237,6 +243,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          # The resolved tag, so the bundle is built from the release tree even
+          # on a workflow_dispatch that started from a branch.
+          ref: ${{ needs.ci-gate.outputs.tag }}
           fetch-depth: 0
 
       - name: Download the image digests from the publish run

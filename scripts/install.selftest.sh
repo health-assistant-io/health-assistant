@@ -826,6 +826,30 @@ grep -qx 'B=old' "$PE/docker/.env" && ok "the live env is not overwritten" \
   || bad "the live env is not overwritten"
 grep -qx 'C=3' "$PE/docker/.env.restored" && ok "the archived env is complete" \
   || bad "the archived env is complete"
+# Health's live env is .env, not docker/.env: the same exclusive rule applies.
+# An existing <env>.restored is the operator's to inspect: never overwrite it.
+rm -f "$PE/.env.restored"
+printf 'SENTINEL=keep\n' > "$PE/.env.restored"
+if ( source "$CORE/scripts/lib-docker.sh"; place_archived_env "$PE/env" "$PE" .env ) >/dev/null 2>&1; then
+  bad "an existing .env.restored file is refused"
+else
+  ok "an existing .env.restored file is refused"
+fi
+grep -qx 'SENTINEL=keep' "$PE/.env.restored" \
+  && ok "the existing .env.restored file is not overwritten" \
+  || bad "the existing .env.restored file is not overwritten"
+# A symlink at <env>.restored must never be followed (no write outside root).
+rm -f "$PE/.env.restored"
+printf 'SENTINEL=target\n' > "$PE/keep-target"
+ln -s "$PE/keep-target" "$PE/.env.restored"
+if ( source "$CORE/scripts/lib-docker.sh"; place_archived_env "$PE/env" "$PE" .env ) >/dev/null 2>&1; then
+  bad "a symlinked .env.restored path is refused"
+else
+  ok "a symlinked .env.restored path is refused"
+fi
+grep -qx 'SENTINEL=target' "$PE/keep-target" \
+  && ok "the symlink target is never written through" \
+  || bad "the symlink target is never written through"
 rm -rf "$PE"
 
 

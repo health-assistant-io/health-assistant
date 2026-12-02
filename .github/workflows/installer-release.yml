@@ -93,6 +93,10 @@ jobs:
     steps:
       - name: Check out the release tag
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The smoke must run the tagged tree, never the branch head a
+          # workflow_dispatch happened to start from.
+          ref: ${{ inputs.tag }}
 
       - name: Resolve the previous stable tag (never a draft or prerelease)
         id: prev
@@ -106,20 +110,29 @@ jobs:
           if [ -n "$PREVIOUS_TAG" ]; then
             tag="$PREVIOUS_TAG"
           else
-            tag="$(timeout 2m gh release list \
+            # Fail closed: a GitHub API failure must never read as "no stable
+            # tag". Treating it as a first release would let the draft publish
+            # without the N-1 smoke this gate exists to prove.
+            if ! out="$(timeout 2m gh release list \
               --exclude-drafts --exclude-pre-releases --limit 50 \
-              --json tagName --jq '.[].tagName' \
-              | sort -Vr | grep -vx "$TAG" | head -1 || true)"
+              --json tagName --jq '.[].tagName')"; then
+              echo "::error::could not list releases to resolve N-1 — refusing to treat an API failure as a first release."
+              exit 1
+            fi
+            tag="$(printf '%s\n' "$out" | sort -Vr | grep -vx "$TAG" | head -1 || true)"
           fi
           if [ -z "$tag" ]; then
+            # Only a successful, empty tag list reaches this branch.
             echo "no previous stable release — first release; skipping the N-1 gate"
             echo "tag=" >> "$GITHUB_OUTPUT"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "skip=0" >> "$GITHUB_OUTPUT"
 
       - name: Download this release's draft bundle, manifest and sums
-        if: steps.prev.outputs.tag != ''
+        if: steps.prev.outputs.skip != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -137,7 +150,7 @@ jobs:
           ls "$RUNNER_TEMP"/new/"${BUNDLE_PREFIX}"-*.tar.gz >/dev/null
 
       - name: Install N-1 and assert the current pin moved
-        if: steps.prev.outputs.tag != ''
+        if: steps.prev.outputs.skip != '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PREV_TAG: ${{ steps.prev.outputs.tag }}
@@ -196,9 +209,14 @@ jobs:
 
           # A stable tag may take the latest alias only when it is newer than
           # the current latest: a backport publishes without moving it back.
-          prev="$(timeout 2m gh release list --exclude-drafts --exclude-pre-releases \
-                    --limit 50 --json tagName --jq '.[].tagName' \
-                    | grep -vx "$TAG" | sort -Vr | head -1 || true)"
+          # Fail closed: a failed lookup is not "no previous release" — it must
+          # not silently skip the alias guard.
+          if ! out="$(timeout 2m gh release list --exclude-drafts --exclude-pre-releases \
+                    --limit 50 --json tagName --jq '.[].tagName')"; then
+            echo "::error::could not list releases to compare the latest alias — refusing to publish."
+            exit 1
+          fi
+          prev="$(printf '%s\n' "$out" | grep -vx "$TAG" | sort -Vr | head -1 || true)"
           if [ -n "$prev" ]; then
             newest="$(printf '%s\n%s\n' "${prev#v}" "${TAG#v}" | sort -V | tail -1)"
             if [ "$newest" != "${TAG#v}" ]; then

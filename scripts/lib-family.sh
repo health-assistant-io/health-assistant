@@ -34,15 +34,43 @@ take_install_lock() {
 # place_archived_env SRC ROOT REL — write the env file carried in a backup
 # beside (never over) the live one, mode 600, and print a key-level diff.
 # Values are compared but never printed: the archive is secret material.
+# The output path is exclusive: an existing <env>.restored is the operator's to
+# inspect and remove, and a symlink must never be followed (that would let a
+# crafted archive write outside the install root).
 place_archived_env() {
-    local src="$1" root="$2" rel="${3:-docker/.env}" target out key val
+    local src="$1" root="$2" rel="${3:-docker/.env}" target out key val tmp
     if [ ! -f "$src" ]; then
         echo "warning: this archive carries no env file — nothing to place." >&2
         return 0
     fi
     target="$root/$rel"
     out="$target.restored"
-    install -m 600 "$src" "$out" || { echo "error: cannot write $out" >&2; return 1; }
+    if [ -e "$out" ] || [ -L "$out" ]; then
+        echo "error: refusing to overwrite $out — inspect it, merge by hand, then remove it." >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "$out")" || { echo "error: cannot create $(dirname "$out")" >&2; return 1; }
+    # Write a private temp beside the target, then atomically move it into
+    # place with -n so a path that appears during the write is never replaced.
+    tmp="$(mktemp "$(dirname "$out")/.env.restored.XXXXXX")" \
+        || { echo "error: cannot create a temp file beside $out" >&2; return 1; }
+    if ! install -m 600 "$src" "$tmp"; then
+        rm -f "$tmp"
+        echo "error: cannot write $out" >&2
+        return 1
+    fi
+    if ! mv -n "$tmp" "$out"; then
+        rm -f "$tmp"
+        echo "error: cannot place $out" >&2
+        return 1
+    fi
+    if [ -e "$tmp" ]; then
+        # mv -n left the temp in place: $out exists (a racer, or the
+        # pre-check was bypassed), so it was not replaced.
+        rm -f "$tmp"
+        echo "error: refusing to overwrite $out — it appeared during placement." >&2
+        return 1
+    fi
     echo "==> Archived environment written to $out (mode 600)."
     echo "    The live $target was NOT modified. Review the key-level diff below,"
     echo "    merge what you need by hand, then remove $out."
