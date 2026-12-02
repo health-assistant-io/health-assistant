@@ -4,7 +4,7 @@
 # Product-neutral: every product fact is read from installer.json at runtime
 # (product, bundlePrefix, defaultPort, healthPath, readyPath, envFile,
 # imageKeys, installFlags). This file is generated/vendored by
-# dev/scripts/sync-installer.sh; edit the dev template, never a product copy.
+# the family sync; edit the template, never a product copy.
 #
 # Installs the previous stable release from its published GitHub assets, then
 # runs the new bootstrap with the bundle built by this release and asserts the

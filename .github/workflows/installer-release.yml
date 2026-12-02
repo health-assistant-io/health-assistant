@@ -15,7 +15,7 @@ name: Installer release gate (reusable)
 #      it is never re-implemented here);
 #   2. run `sha256sum -c scripts/generated.sha256` before the bundle build
 #      (`scripts/build-deploy-bundle.sh`). The manifest is written by
-#      dev/scripts/sync-installer.sh from the canonical render; a drift fails
+#      the family sync from the canonical render; a drift fails
 #      the release. It is never a bundle member.
 #   3. call the generated copy of this workflow from a job of its own:
 #
