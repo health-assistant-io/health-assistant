@@ -48,6 +48,18 @@
   ]
  },
  {
+  "category": "Operations",
+  "icon": "Wrench",
+  "items": [
+   {
+    "id": "operations-page",
+    "file": "user/operations.md",
+    "title": "Install, Update & Restore",
+    "description": "The product-specific install, update, rollback, backup and restore commands for a self-hosted instance, with the canonical cross-VM runbook and health's throwaway-target restore rule."
+   }
+  ]
+ },
+ {
   "category": "Core Systems",
   "icon": "Server",
   "items": [

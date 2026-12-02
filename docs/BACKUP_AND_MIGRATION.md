@@ -4,6 +4,8 @@ Conforms to the family backup-migration doc template.
 Cross-VM mechanics live in the canonical runbook:
 [`neuronection/self-host` → docs/migration.md](https://github.com/neuronection/self-host/blob/main/docs/migration.md).
 
+> **Operations:** install, update, roll back and restore with the [operations guide](user/operations.md).
+
 ## What one backup contains
 
 `bash scripts/backup.sh [output-dir]` produces an **encrypted**
