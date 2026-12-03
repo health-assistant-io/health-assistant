@@ -1353,12 +1353,22 @@
       "owner": "admin_seed_sources"
     },
     {
+      "route": "POST /api/v1/admin/seed-sources/{source_id}/check-updates",
+      "route_class": "session",
+      "owner": "admin_seed_sources"
+    },
+    {
       "route": "POST /api/v1/admin/seed-sources/{source_id}/disable",
       "route_class": "session",
       "owner": "admin_seed_sources"
     },
     {
       "route": "POST /api/v1/admin/seed-sources/{source_id}/enable",
+      "route_class": "session",
+      "owner": "admin_seed_sources"
+    },
+    {
+      "route": "POST /api/v1/admin/seed-sources/{source_id}/pin",
       "route_class": "session",
       "owner": "admin_seed_sources"
     },

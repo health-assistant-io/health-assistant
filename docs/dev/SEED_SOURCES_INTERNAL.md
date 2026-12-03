@@ -11,7 +11,9 @@ shapes and decisions a contributor (notably the Sources UI) needs.
 |---|---|
 | `backend/app/services/seed/transport.py` | The shared fetch transport: `fetch_pack(source)` → `FetchedPack` (`manifest` dict + `files` map + pins). `SeedTransportError(code, message)` — closed code set. |
 | `backend/app/services/seed/secrets.py` | Secret-slot resolution through `nx_auth.secrets` (auth-kit 0.6.0; keyring `health-assistant/seed-sources`, env fallback `HA_SEED_SOURCE_SECRET_<SLOT>`). `redact_secret` is imported from `nx_auth.secrets` — it is no longer defined locally. |
-| `backend/app/services/seed/sources_service.py` | Registration, sync, upload, lifecycle, plan/apply/adopt/retire, content cache. `SeedSourceError(code, message)`. |
+| `backend/app/services/seed/sources_service.py` | Registration, sync, upload, lifecycle, plan/apply/adopt/retire, content cache, update discovery + pin (`check_updates` / `pin_source`). `SeedSourceError(code, message)`. |
+| `backend/app/services/seed/discovery.py` | Pure update-discovery comparison: release-tag parsing, semver/tag ordering, candidate capping and the *behind baseline* signal. |
+| `backend/app/services/seed/official_index.py` | The repository index parser, the app-shipped official snapshot validator/writer helpers and the synthetic **available** tile fallback. |
 | `backend/app/api/v1/endpoints/admin_seed_sources.py` | The admin router (`/api/v1/admin/seed-sources`, prefix set in `app/api/v1/__init__.py`). |
 | `backend/app/services/seed/planner.py` / `applier.py` | The Phase-9B engine, now tenant-aware. |
 | `backend/app/workers/tasks.py` (`sync_seed_sources`) + `celery_app.py` beat | The 6h sync cycle (soft 1500s / hard 1800s per-task limits). |
@@ -49,15 +51,17 @@ Operator notes:
 
 ## Route inventory / authz
 
-16 routes, owner `admin_seed_sources`, all `session` class. Central rules
+18 routes, owner `admin_seed_sources`, all `session` class. Central rules
 (`backend/app/core/authz/route_policy.py`): approve/reject/revoke require
 `seed_source:approve@tenant`; everything else `seed_source:read` /
 `seed_source:manage@tenant` (ADMIN holds all three at TENANT scope;
 SYSTEM_ADMIN at SYSTEM). Row-level scoping is the endpoint's job: a
 non-SYSTEM_ADMIN actor touching a source outside their tenant gets the
 hidden 404 (`SOURCE_NOT_FOUND`; the runs endpoints hide other sources'
-runs the same way, `RUN_NOT_FOUND` for unknown ids). Regenerate the
-inventory/matrix with:
+runs the same way, `RUN_NOT_FOUND` for unknown ids). The discovery/pin
+actions are additionally SYSTEM_ADMIN-only in the service (the same hidden
+404 for a tenant admin), even on a row that would otherwise be visible.
+Regenerate the inventory/matrix with:
 
 ```bash
 cd backend && HA_ENV_FILE=.env.test uv run python scripts/authz_inventory.py check
@@ -123,6 +127,32 @@ Errors: every failure is `{"detail": {"code": "<TYPED_CODE>",
 map to 409 except `PACK_INVALID` (422), grammar/`INVALID_*` (400) and
 `SOURCE_NOT_FOUND` (404).
 
+Update discovery (`POST /{source_id}/check-updates`):
+
+```json
+{
+  "source_id": "…", "uri": "https://…", "current_ref": "v2026.12.01",
+  "current_version": "2026.12.01", "current_digest": "<64 hex>",
+  "baseline": {"version": "…", "digest": "<64 hex>", "tag": "v…", "commit": "…"},
+  "behind_baseline": true,
+  "behind_baseline_reason": "newer_version|same_version_digest_change",
+  "digest_drift": false,
+  "candidates": [
+    {"tag": "v2026.12.03", "commit": "<40 hex>", "version": "2026.12.03",
+     "pack_id": "…", "pack_path": "packs/…", "digest": "<64 hex>",
+     "published_digest": "sha256:<64 hex>", "role": "catalog",
+     "same_version": false, "digest_changed": true}
+  ],
+  "errors": [{"tag": "…", "code": "…", "message": "…"}],
+  "truncated": false
+}
+```
+
+Pin (`POST /{source_id}/pin` with `{ref, digest?, pack_id?}`) returns
+`{source, sync, version, digest, commit}`; the version is `pending` and the
+source's `ref_spec`/`subpath` moved atomically with it. A `DIGEST_DRIFT` rolls
+both back.
+
 ## Decisions worth remembering
 
 - **Priority coherence (program item 5):** registration pins the manifest
@@ -174,6 +204,10 @@ map to 409 except `PACK_INVALID` (422), grammar/`INVALID_*` (400) and
 `tests/test_seed_sources.py` (service lifecycle),
 `tests/test_seed_sources_api.py` (HTTP seam + permissions + hidden 404),
 `tests/test_seed_tenant_packs.py` (overlays/isolation/edges/deferred),
+`tests/test_seed_update_discovery.py` (real fixture repo tags: check/pin,
+moved-tag drift, same-version/different-digest, hidden tenant 404, no boot
+fetch), `tests/test_seed_official_snapshot.py` (snapshot validity, synthetic
+tile without a row, `sync_official_index.py` write/check),
 `tests/test_seed_sync_job.py` (beat entry + cycle), plus the Phase-9B
 suites (`test_seed_planner/applier/identity/user_modified`) which now
 cover tenant rows too.

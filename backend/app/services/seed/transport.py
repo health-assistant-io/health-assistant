@@ -81,6 +81,8 @@ logger = logging.getLogger(__name__)
 _REDIRECT_STATUS = frozenset({301, 302, 303, 307, 308})
 _MAX_REDIRECTS = 5
 _CHUNK = 65536
+_MAX_TAG_LIST_BYTES = 2 * 1024 * 1024
+_MAX_INDEX_BYTES = 4 * 1024 * 1024
 
 
 class SeedTransportError(RuntimeError):
@@ -124,6 +126,14 @@ class FetchedPack:
     def is_not_modified(self) -> bool:
         """A conditional registry GET answered 304 — nothing new."""
         return self.not_modified
+
+
+@dataclass(frozen=True)
+class RemoteTag:
+    """One ``refs/tags/<name>`` ref from ``git ls-remote`` (name + object sha)."""
+
+    name: str
+    sha: str
 
 
 @dataclass(frozen=True)
@@ -495,6 +505,130 @@ async def fetch_git(
         if not manifest:
             raise SeedTransportError("PACK_NOT_FOUND", "manifest.json is empty")
         return FetchedPack(manifest=manifest, files=files, commit_sha=sha or None, final_url=url)
+
+
+def _git_env(token: str | None) -> dict:
+    """The git subprocess environment (credentials ride ``GIT_CONFIG_*``)."""
+    env = {**os.environ}
+    if token:
+        env.update(
+            {
+                "GIT_CONFIG_COUNT": "1",
+                "GIT_CONFIG_KEY_0": "http.extraHeader",
+                "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {token}",
+            }
+        )
+    env.pop("GIT_ASKPASS", None)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    return env
+
+
+async def ls_remote_tags(
+    uri: str,
+    *,
+    token: str | None = None,
+    resolver: polite_http.Resolver | None = None,
+    limit: int = 500,
+) -> list[RemoteTag]:
+    """List the remote's tags through a guarded ``git ls-remote --tags``.
+
+    The stored source URL is the only input (never a request body); it runs
+    through the same https-only grammar and SSRF guard as a fetch, redirects
+    are not involved (``ls-remote`` does not follow them for a plain https
+    remote), the output is capped, and only ``refs/tags/<name>`` entries are
+    returned (peeled ``^{}`` duplicate lines are ignored by ``--refs``). This
+    is discovery only: no content is fetched and no source row is mutated.
+    """
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    url = validate_https_url(uri, purpose="git uri")
+    guard = seed_net_guard()
+    await _check_and_resolve(url, guard=guard, resolver=resolver)
+    output = await _run_git(
+        ["ls-remote", "--tags", "--refs", url],
+        env=_git_env(token),
+        timeout=settings.HA_SEED_FETCH_TIMEOUT_SECONDS,
+    )
+    if len(output) > _MAX_TAG_LIST_BYTES:
+        raise SeedTransportError(
+            "FETCH_TOO_LARGE", f"tag listing exceeds the {_MAX_TAG_LIST_BYTES}-byte cap"
+        )
+    tags: list[RemoteTag] = []
+    for line in output.decode("utf-8", "replace").splitlines():
+        sha, _, name = line.partition("\t")
+        if not name.startswith("refs/tags/"):
+            continue
+        tags.append(RemoteTag(name=name.removeprefix("refs/tags/"), sha=sha.strip()))
+        if len(tags) >= max(1, limit):
+            break
+    return tags
+
+
+async def fetch_repo_index(
+    uri: str,
+    ref: str,
+    *,
+    token: str | None = None,
+    resolver: polite_http.Resolver | None = None,
+) -> tuple[bytes, str]:
+    """Fetch a repository's root ``seed-repo.json`` at one tag.
+
+    The checkout is shallow, tag/branch-pinned, redirect-disabled and run from
+    an argv list; the returned commit sha is the tag's resolved commit. This is
+    the discovery read: it returns the index bytes only, never a pack, and the
+    caller parses it through :mod:`app.services.seed.official_index`.
+    """
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    url = validate_https_url(uri, purpose="git uri")
+    parsed_ref = _parse_source_ref(ref)
+    if parsed_ref.value is None:
+        raise SeedTransportError("REF_INVALID", "an index fetch needs a pinned tag")
+    guard = seed_net_guard()
+    await _check_and_resolve(url, guard=guard, resolver=resolver)
+    env = _git_env(token)
+    with tempfile.TemporaryDirectory(prefix="seed-index-") as tmp:
+        work = Path(tmp) / "repo"
+        await _run_git(
+            [
+                "clone",
+                "--depth",
+                "1",
+                "--no-tags",
+                "-c",
+                "http.followRedirects=false",
+                "--branch",
+                parsed_ref.value,
+                "--single-branch",
+                "--",
+                url,
+                str(work),
+            ],
+            env=env,
+            timeout=settings.HA_SEED_FETCH_TIMEOUT_SECONDS,
+        )
+        sha = (
+            (
+                await _run_git(
+                    ["-C", str(work), "rev-parse", "HEAD"],
+                    env=env,
+                    timeout=settings.HA_SEED_FETCH_TIMEOUT_SECONDS,
+                )
+            )
+            .decode("utf-8", "replace")
+            .strip()
+        )
+        index_path = work / "seed-repo.json"
+        if not index_path.is_file():
+            raise SeedTransportError("PACK_NOT_FOUND", f"no seed-repo.json at {parsed_ref.value!r}")
+        data = index_path.read_bytes()
+        if len(data) > _MAX_INDEX_BYTES:
+            raise SeedTransportError(
+                "FETCH_TOO_LARGE", f"seed-repo.json exceeds the {_MAX_INDEX_BYTES}-byte cap"
+            )
+        return data, sha
 
 
 async def _run_git(args: list[str], *, env: dict, timeout: int) -> bytes:

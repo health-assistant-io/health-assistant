@@ -172,11 +172,12 @@ async def test_list_merges_synthetic_available_tile(
 
 
 @pytest.mark.asyncio
-async def test_available_tile_is_absent_without_a_baked_bundle(
+async def test_available_tile_is_absent_without_a_baked_bundle_or_snapshot(
     async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
 ):
     await _delete_default_source_rows()
     monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "missing"))
+    monkeypatch.setenv("HA_SEED_OFFICIAL_SNAPSHOT", str(tmp_path / "missing-snapshot.json"))
 
     response = await async_client.get("/api/v1/admin/seed-sources", headers=system_admin_headers)
     assert response.status_code == 200

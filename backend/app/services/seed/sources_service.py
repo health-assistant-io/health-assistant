@@ -59,6 +59,7 @@ law.
 from __future__ import annotations
 
 import io
+import json
 import logging
 import uuid
 import zipfile
@@ -562,6 +563,280 @@ async def _latest_etag(session: AsyncSession, source: SeedSource) -> str | None:
         )
     ).scalar_one_or_none()
     return row
+
+
+# -- update discovery + pin (plan 80 P2.6) -----------------------------------
+
+
+async def _current_version(session: AsyncSession, source: SeedSource) -> SeedSourceVersion | None:
+    """The applied/current version row, or ``None``."""
+    if source.current_version_id is None:
+        return None
+    return await session.get(SeedSourceVersion, source.current_version_id)
+
+
+def _source_token(source: SeedSource) -> str | None:
+    """Resolve the source's secret slot (``None`` when unset)."""
+    if not source.auth_secret_ref:
+        return None
+    return resolve_secret_slot(source.auth_secret_ref)
+
+
+async def check_updates(session: AsyncSession, source: SeedSource, *, actor) -> dict:
+    """List newer official tags + their per-tag index digests (SYSTEM_ADMIN).
+
+    Discovery only: it fetches tag refs and each candidate tag's
+    ``seed-repo.json``; it never fetches a pack, never mutates the source pins
+    (except the informational ``last_check_at``/``last_error``) and never runs
+    at boot. The caller must be a SYSTEM_ADMIN — a tenant sees the same hidden
+    404 as any out-of-scope source.
+    """
+    from app.services.seed import discovery, official_index
+    from app.services.seed.transport import SeedTransportError
+
+    if not _is_system_admin(actor):
+        raise SeedSourceError("SOURCE_NOT_FOUND", "no such source")
+    if source.kind is not SeedSourceKind.GIT:
+        raise SeedSourceError("INVALID_KIND", "update discovery is available for git sources only")
+    token = _source_token(source)
+    if source.auth_secret_ref and token is None:
+        message = f"secret slot {source.auth_secret_ref!r} did not resolve — update check refused"
+        source.last_check_at = datetime.now(UTC)
+        source.last_error = message
+        raise SeedSourceError("SECRET_MISSING", message)
+
+    source.last_check_at = datetime.now(UTC)
+    try:
+        raw_tags = await transport.ls_remote_tags(source.uri, token=token)
+    except SeedTransportError as exc:
+        source.last_error = redact_secret(str(exc), token)
+        raise
+    tags = discovery.release_tags(raw_tags)
+    eligible = discovery.select_candidates(
+        tags, current_ref=source.ref_spec, limit=discovery.MAX_TAG_LIST
+    )
+    candidates = eligible[: discovery.MAX_CANDIDATES]
+    truncated = len(eligible) > len(candidates)
+
+    current = await _current_version(session, source)
+    current_pack = _pack_summary(current.manifest if current else None)
+    current_version = current_pack.get("pack_version")
+    current_digest = current.digest if current else None
+    current_pack_id = current_pack.get("pack_id")
+
+    found: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    for tag in candidates:
+        try:
+            data, commit = await transport.fetch_repo_index(source.uri, tag.name, token=token)
+            index = official_index.parse_repo_index(json.loads(data))
+        except (SeedTransportError, json.JSONDecodeError, official_index.SeedIndexError) as exc:
+            errors.append(
+                {
+                    "tag": tag.name,
+                    "code": getattr(exc, "code", "INDEX_INVALID"),
+                    "message": str(exc)[:200],
+                }
+            )
+            continue
+        pack = discovery.pack_version_for_tag(
+            tag,
+            index,
+            pack_id=current_pack_id,
+            subpath=source.subpath,
+        )
+        if pack is None:
+            errors.append(
+                {
+                    "tag": tag.name,
+                    "code": "PACK_NOT_FOUND",
+                    "message": "the index has no matching pack",
+                }
+            )
+            continue
+        found.append(
+            {
+                "tag": tag.name,
+                "commit": commit,
+                "version": pack.get("version"),
+                "pack_id": pack.get("id"),
+                "pack_path": pack.get("path"),
+                "digest": pack["digest"],
+                "published_digest": pack["published_digest"],
+                "role": pack.get("role", "catalog"),
+                "same_version": pack.get("version") == current_version,
+                "digest_changed": current_digest is not None and pack["digest"] != current_digest,
+            }
+        )
+
+    current_entry = next((row for row in found if row["tag"] == source.ref_spec), None)
+    digest_drift = bool(
+        current_entry and current_entry.get("same_version") and current_entry.get("digest_changed")
+    )
+    # The current pin's own unchanged index entry is not an update; a
+    # same-version/different-digest move (or any changed digest) stays visible.
+    found = [
+        row
+        for row in found
+        if not (row["tag"] == source.ref_spec and not row.get("digest_changed"))
+    ]
+    baseline = await _baked_default_fact()
+    await session.refresh(source)
+    view = await source_view(session, source)
+    behind, reason = _behind_baseline_fact(view, baseline)
+    source.last_error = None
+    await log_audit_action(
+        tenant_id=source.tenant_id,
+        user_id=getattr(actor, "user_id", None),
+        action="seed.source.check",
+        resource_type="seed_source",
+        resource_id=source.id,
+        outcome="ok",
+        new_value={
+            "current_ref": source.ref_spec,
+            "tags": len(tags),
+            "candidates": len(found),
+            "behind_baseline": behind,
+            "digest_drift": digest_drift,
+            "errors": len(errors),
+        },
+        required=True,
+        session=session,
+    )
+    return {
+        "source_id": str(source.id),
+        "uri": source.uri,
+        "current_ref": source.ref_spec,
+        "current_version": current_version,
+        "current_digest": current_digest,
+        "baseline": baseline,
+        "behind_baseline": behind,
+        "behind_baseline_reason": reason,
+        "digest_drift": digest_drift,
+        "candidates": found,
+        "errors": errors,
+        "truncated": truncated,
+    }
+
+
+async def pin_source(
+    session: AsyncSession,
+    source: SeedSource,
+    *,
+    ref: str,
+    digest: str | None = None,
+    pack_id: str | None = None,
+    actor,
+) -> dict:
+    """Pin a discovered official tag and register its digest as pending.
+
+    The URL is always the stored source URI (never the request body); the tag
+    must be a ``vYYYY.MM.DD[.N]`` release tag. The candidate tag's index is
+    read first and the digest shown at pin time is asserted against it; then
+    the normal sync registers the pack and the resulting version digest is
+    asserted again after normalization (wire -> bare). Any drift rolls the
+    transaction back and refuses with ``DIGEST_DRIFT`` — the pin and the
+    registration move together or not at all.
+    """
+    from app.services.seed import discovery, official_index
+    from app.services.seed.transport import SeedTransportError
+
+    if not _is_system_admin(actor):
+        raise SeedSourceError("SOURCE_NOT_FOUND", "no such source")
+    if source.kind is not SeedSourceKind.GIT:
+        raise SeedSourceError("INVALID_KIND", "only a git source can be pinned to a tag")
+    if discovery.parse_release_tag(ref) is None:
+        raise SeedSourceError("REF_INVALID", "pin a vYYYY.MM.DD[.N] release tag")
+    transport.validate_git_ref(ref)
+
+    token = _source_token(source)
+    if source.auth_secret_ref and token is None:
+        raise SeedSourceError(
+            "SECRET_MISSING",
+            f"secret slot {source.auth_secret_ref!r} did not resolve — pin refused",
+        )
+    try:
+        data, commit = await transport.fetch_repo_index(source.uri, ref, token=token)
+        index = official_index.parse_repo_index(json.loads(data))
+    except SeedTransportError:
+        raise
+    except (json.JSONDecodeError, official_index.SeedIndexError) as exc:
+        raise SeedSourceError(
+            "INDEX_INVALID", f"the candidate tag index is invalid: {exc}"[:300]
+        ) from exc
+
+    current = await _current_version(session, source)
+    current_pack = _pack_summary(current.manifest if current else None)
+    selected = discovery.pack_version_for_tag(
+        discovery.parse_release_tag(ref),  # type: ignore[arg-type]
+        index,
+        pack_id=pack_id or current_pack.get("pack_id"),
+        subpath=source.subpath,
+    )
+    if selected is None:
+        raise SeedSourceError("PACK_NOT_FOUND", "the index has no matching pack at this tag")
+    expected = selected["digest"]
+    if digest is not None:
+        try:
+            shown = official_index.normalize_digest(digest)
+        except official_index.SeedIndexError as exc:
+            raise SeedSourceError("INVALID_DIGEST", str(exc)) from exc
+        if shown != expected:
+            raise SeedSourceError(
+                "DIGEST_DRIFT",
+                f"the digest shown ({shown[:12]}…) differs from this tag's index "
+                f"({expected[:12]}…) — re-check for updates",
+            )
+
+    previous_ref = source.ref_spec
+    previous_subpath = source.subpath
+    source.ref_spec = ref
+    if selected.get("path") and source.subpath != selected["path"]:
+        source.subpath = selected["path"]
+    try:
+        result = await sync_source(session, source, actor=actor)
+        version = None
+        versions = result.get("versions") or []
+        if versions:
+            version = await session.get(SeedSourceVersion, uuid.UUID(str(versions[0]["id"])))
+        if version is not None and version.digest != expected:
+            raise SeedSourceError(
+                "DIGEST_DRIFT",
+                f"the fetched pack hashes to {version.digest[:12]}… but the index shown "
+                f"pinned {expected[:12]}… — the tag or its content moved",
+            )
+    except Exception:
+        await session.rollback()
+        raise
+
+    await log_audit_action(
+        tenant_id=source.tenant_id,
+        user_id=getattr(actor, "user_id", None),
+        action="seed.source.pin",
+        resource_type="seed_source",
+        resource_id=source.id,
+        outcome="ok",
+        new_value={
+            "previous_ref": previous_ref,
+            "ref": ref,
+            "commit": commit,
+            "digest": expected[:12],
+            "pack_id": selected.get("id"),
+            "pack_version": selected.get("version"),
+            "subpath": source.subpath,
+            "previous_subpath": previous_subpath,
+        },
+        required=True,
+        session=session,
+    )
+    await session.refresh(source)
+    return {
+        "source": await source_view(session, source),
+        "sync": result,
+        "version": version.to_dict() if version is not None else None,
+        "digest": expected,
+        "commit": commit,
+    }
 
 
 # -- upload (the file-source content door) -----------------------------------
@@ -1306,38 +1581,92 @@ async def list_sources_for_actor(session: AsyncSession, actor) -> list[dict]:
     if _is_system_admin(actor):
         from app.services.seed import catalog_admin_service
 
+        baseline = await _baked_default_fact()
         has_default = any(view.get("kind") == SeedSourceKind.DEFAULT.value for view in views)
         if has_default:
-            baked = await _baked_default_fact()
             for view in views:
                 if view.get("kind") == SeedSourceKind.DEFAULT.value:
-                    view["update_available"] = _default_update_available(view, baked)
+                    view["update_available"] = _default_update_available(view, baseline)
         else:
             # The image default is *available* before any DB row exists: the
-            # tile is synthesised from the baked bundle (no boot write, never
-            # auto-approved). Absent bundle → no tile (plan 80 §5.10/P2.4/P2.9).
+            # tile is synthesised from the baked bundle or shipped snapshot
+            # (no boot write, never auto-approved). Absent both → no tile
+            # (plan 80 §5.10/P2.4/P2.9).
             tile = catalog_admin_service.available_default_tile()
             if tile is not None:
                 views.insert(0, tile)
+        for view in views:
+            if view.get("synthetic"):
+                continue
+            behind, reason = _behind_baseline_fact(view, baseline)
+            view["behind_baseline"] = behind
+            view["behind_baseline_reason"] = reason
     return views
 
 
-async def _baked_default_fact() -> dict[str, Any] | None:
-    """The image-baked default pack's id/version/digest, or ``None`` when absent.
+def _behind_baseline_fact(
+    view: dict[str, Any], baseline: dict[str, Any] | None
+) -> tuple[bool, str | None]:
+    """Whether an installed source's current version is behind the baseline."""
+    if baseline is None:
+        return False, None
+    current_id = view.get("current_version_id")
+    current = next(
+        (v for v in view.get("versions", []) if str(v.get("id")) == str(current_id)),
+        None,
+    )
+    if current is None:
+        return False, None
+    from app.services.seed.discovery import is_behind
 
+    return is_behind(
+        baseline_version=baseline.get("version"),
+        current_version=current.get("pack_version"),
+        baseline_digest=baseline.get("digest"),
+        current_digest=current.get("digest"),
+        baseline_tag=baseline.get("tag"),
+        current_approved_at=current.get("approved_at"),
+    )
+
+
+async def _baked_default_fact() -> dict[str, Any] | None:
+    """The baseline pack's id/version/digest, or ``None`` when absent.
+
+    Prefers the image-baked bundle; the shipped official snapshot is the
+    fetch-free fallback when the image has no bundle (plan 80 P2.4/P2.6).
     Read off the event loop: the bundle reader re-validates every item file.
     """
+    from app.services.seed import official_index
     from app.services.seed.default_source import load_baked_pack
 
     try:
         pack = await anyio.to_thread.run_sync(load_baked_pack)
     except Exception:
-        return None
+        try:
+            snapshot = official_index.load_official_snapshot()
+        except official_index.SeedIndexError:
+            return None
+        if snapshot is None:
+            return None
+        selected = official_index.select_pack(snapshot["packs"])
+        if selected is None:
+            return None
+        return {
+            "id": selected.get("id"),
+            "version": selected.get("version"),
+            "digest": official_index.normalize_digest(selected.get("digest")),
+            "tag": snapshot.get("tag"),
+            "commit": snapshot.get("commit"),
+            "provisional": bool(snapshot.get("provisional")),
+        }
     manifest = pack.manifest
     return {
         "id": manifest.get("id"),
         "version": manifest.get("version"),
         "digest": pack.digest,
+        "tag": None,
+        "commit": None,
+        "provisional": False,
     }
 
 

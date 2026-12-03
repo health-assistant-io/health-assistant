@@ -47,6 +47,7 @@ _STATUS_FOR_CODE = {
     "VERSION_NOT_APPROVED": 409,
     "ALREADY_RUNNING": 409,
     "PACK_INVALID": 422,
+    "INDEX_INVALID": 422,
     "PACK_NOT_FOUND": 409,
     "SCOPE_MISMATCH": 409,
     "PRIORITY_MISMATCH": 409,
@@ -105,6 +106,14 @@ class RejectRequest(BaseModel):
 
 class AdoptRequest(BaseModel):
     seed_key: str | None = None
+
+
+class PinRequest(BaseModel):
+    """The discovered tag/digest shown in the check result (never a URL)."""
+
+    ref: str = Field(min_length=1, max_length=128)
+    digest: str | None = Field(default=None, max_length=80)
+    pack_id: str | None = Field(default=None, max_length=64)
 
 
 async def _version_view(db: AsyncSession, version) -> dict[str, Any]:
@@ -214,6 +223,56 @@ async def sync_source(
     try:
         source = await sources_service.get_source_for_actor(db, source_id, current_user)
         result = await sources_service.sync_source(db, source, actor=current_user)
+    except (SeedSourceError, SeedTransportError) as exc:
+        await db.commit()
+        raise _typed_error(exc) from exc
+    await db.commit()
+    return result
+
+
+@router.post("/{source_id}/check-updates")
+async def check_source_updates(
+    source_id: str,
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """List newer ``vYYYY.MM.DD[.N]`` tags + each tag's index digest.
+
+    SYSTEM_ADMIN only (a tenant admin gets the same hidden 404 as any
+    out-of-scope source). URL from the stored source; never a boot fetch.
+    """
+    try:
+        source = await sources_service.get_source_for_actor(db, source_id, current_user)
+        result = await sources_service.check_updates(db, source, actor=current_user)
+    except (SeedSourceError, SeedTransportError) as exc:
+        await db.commit()
+        raise _typed_error(exc) from exc
+    await db.commit()
+    return result
+
+
+@router.post("/{source_id}/pin")
+async def pin_source(
+    source_id: str,
+    payload: PinRequest,
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Pin a discovered release tag and register its digest as pending.
+
+    SYSTEM_ADMIN only; the URL is the stored source's. The digest shown at
+    check time is asserted against the tag's index and the fetched pack.
+    """
+    try:
+        source = await sources_service.get_source_for_actor(db, source_id, current_user)
+        result = await sources_service.pin_source(
+            db,
+            source,
+            ref=payload.ref,
+            digest=payload.digest,
+            pack_id=payload.pack_id,
+            actor=current_user,
+        )
     except (SeedSourceError, SeedTransportError) as exc:
         await db.commit()
         raise _typed_error(exc) from exc

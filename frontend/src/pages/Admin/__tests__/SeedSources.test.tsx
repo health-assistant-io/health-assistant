@@ -42,7 +42,9 @@ import SeedSources from '../SeedSources';
 import {
   approveSeedVersion,
   adoptSeedUpdates,
+  checkSeedSourceUpdates,
   listSeedSources,
+  pinSeedSource,
   planSeedVersion,
   retireSeedSource,
   revokeSeedVersion,
@@ -50,6 +52,7 @@ import {
   type SeedPlanDoc,
   type SeedSource,
   type SeedSourceVersion,
+  type SeedUpdateCheck,
 } from '../../../services/seedSourcesService';
 
 vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
@@ -58,6 +61,8 @@ vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
     ...actual,
     listSeedSources: vi.fn(),
     syncSeedSource: vi.fn(),
+    checkSeedSourceUpdates: vi.fn(),
+    pinSeedSource: vi.fn(),
     retireSeedSource: vi.fn(),
     revokeSeedVersion: vi.fn(),
     approveSeedVersion: vi.fn(),
@@ -69,6 +74,8 @@ vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
 const mocked = {
   listSeedSources: vi.mocked(listSeedSources),
   syncSeedSource: vi.mocked(syncSeedSource),
+  checkSeedSourceUpdates: vi.mocked(checkSeedSourceUpdates),
+  pinSeedSource: vi.mocked(pinSeedSource),
   retireSeedSource: vi.mocked(retireSeedSource),
   revokeSeedVersion: vi.mocked(revokeSeedVersion),
   approveSeedVersion: vi.mocked(approveSeedVersion),
@@ -264,6 +271,62 @@ describe('SeedSources', () => {
     await waitFor(() => expect(mocked.syncSeedSource).toHaveBeenCalledWith('src-1'));
     await waitFor(() => expect(mocked.listSeedSources).toHaveBeenCalledTimes(2));
   });
+
+  it('checks discovery and pins a newer tag/digest from the Sources page', async () => {
+    const user = userEvent.setup();
+    const check: SeedUpdateCheck = {
+      source_id: 'src-1',
+      uri: 'https://github.com/org/catalog-packs.git',
+      current_ref: 'v2026.11.01',
+      current_version: '2026.11.01',
+      current_digest: 'a'.repeat(64),
+      baseline: null,
+      behind_baseline: true,
+      behind_baseline_reason: 'newer_version',
+      digest_drift: false,
+      candidates: [
+        {
+          tag: 'v2026.12.03',
+          commit: 'c'.repeat(40),
+          version: '2026.12.03',
+          pack_id: 'acme-catalog',
+          pack_path: 'packs/org/catalog',
+          digest: 'd'.repeat(64),
+          published_digest: `sha256:${'d'.repeat(64)}`,
+          role: 'catalog',
+          same_version: false,
+          digest_changed: true,
+        },
+      ],
+      errors: [],
+      truncated: false,
+    };
+    mocked.checkSeedSourceUpdates.mockResolvedValue(check);
+    mocked.pinSeedSource.mockResolvedValue({
+      source: sourceRow(),
+      sync: { status: 'registered' },
+      version: versionRow('ver-new'),
+      digest: 'd'.repeat(64),
+      commit: 'c'.repeat(40),
+    });
+
+    render(<SeedSources scope="system" />);
+    await user.click(await screen.findByRole('button', { name: 'Check for updates' }));
+
+    expect(await screen.findByText('v2026.12.03')).toBeInTheDocument();
+    expect(screen.getByText('acme-catalog v2026.12.03')).toBeInTheDocument();
+    expect(screen.getByText('dddddddddd…')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pin' }));
+
+    await waitFor(() =>
+      expect(mocked.pinSeedSource).toHaveBeenCalledWith('src-1', {
+        ref: 'v2026.12.03',
+        digest: 'd'.repeat(64),
+        pack_id: 'acme-catalog',
+      }),
+    );
+  });
+
 
   it('opens the plan preview for a pending version and approves it', async () => {
     const user = userEvent.setup();

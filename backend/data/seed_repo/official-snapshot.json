@@ -1,0 +1,33 @@
+{
+  "contract": "seed-official-snapshot",
+  "schema": 1,
+  "provisional": true,
+  "repository": "https://github.com/neuronection/health-assistant-seeds",
+  "tag": "v2026.12.03",
+  "commit": "b86766197c1ff84e3d07ff445066b5536d2930b4",
+  "packs": [
+    {
+      "id": "health-default-catalog",
+      "path": "packs/neuronection/health-default-catalog",
+      "manifest": "packs/neuronection/health-default-catalog/manifest.json",
+      "itemTypes": [
+        "allergies",
+        "anatomy_structures",
+        "biomarker_panels",
+        "biomarker_states",
+        "clinical_event_types",
+        "concepts",
+        "concept_edges",
+        "default_catalog",
+        "diseases",
+        "medications",
+        "omb_picklist",
+        "vaccines"
+      ],
+      "license": "CC-BY-SA-4.0",
+      "role": "catalog",
+      "version": "1.0.0",
+      "digest": "sha256:2d0cfebb2c09f07a697036e60b4378c22e7e405c5d9be3db9c0321913d442bd5"
+    }
+  ]
+}

@@ -80,6 +80,58 @@ export interface SeedSource {
     to: string | null;
     digest: string;
   } | null;
+  /** True when this source's applied version trails the shipped baseline. */
+  behind_baseline?: boolean;
+  /** Why it trails: a newer version, or the same version with a new digest. */
+  behind_baseline_reason?: 'newer_version' | 'same_version_digest_change' | null;
+}
+
+/** One pack as published in a repository index (the snapshot/discovery shape). */
+export interface SeedUpdatePack {
+  id: string;
+  path: string;
+  manifest: string;
+  itemTypes: string[];
+  license: string;
+  role?: SeedPackRole;
+  version: string;
+  digest: string;
+}
+
+/** One discovered release tag (index read at that tag). */
+export interface SeedUpdateCandidate {
+  tag: string;
+  commit: string;
+  version: string | null;
+  pack_id: string | null;
+  pack_path: string | null;
+  digest: string;
+  published_digest: string;
+  role: SeedPackRole;
+  same_version: boolean;
+  digest_changed: boolean;
+}
+
+export interface SeedUpdateCheck {
+  source_id: string;
+  uri: string;
+  current_ref: string | null;
+  current_version: string | null;
+  current_digest: string | null;
+  baseline: {
+    id?: string | null;
+    version?: string | null;
+    digest?: string | null;
+    tag?: string | null;
+    commit?: string | null;
+    provisional?: boolean;
+  } | null;
+  behind_baseline: boolean;
+  behind_baseline_reason: 'newer_version' | 'same_version_digest_change' | null;
+  digest_drift: boolean;
+  candidates: SeedUpdateCandidate[];
+  errors: Array<{ tag: string; code: string; message: string }>;
+  truncated: boolean;
 }
 
 export interface CatalogStatus {
@@ -214,6 +266,30 @@ export async function installDefaultCatalog(): Promise<{
 
 export async function syncSeedSource(sourceId: string): Promise<Record<string, unknown>> {
   const { data } = await api.post(`/admin/seed-sources/${sourceId}/sync`);
+  return data;
+}
+
+/**
+ * Discover newer official tags for a git source (SYSTEM_ADMIN only).
+ * Fetches each candidate tag's index — never a pack, never at boot.
+ */
+export async function checkSeedSourceUpdates(sourceId: string): Promise<SeedUpdateCheck> {
+  const { data } = await api.post<SeedUpdateCheck>(`/admin/seed-sources/${sourceId}/check-updates`);
+  return data;
+}
+
+/** Pin a discovered tag/digest; the normal sync registers a pending version. */
+export async function pinSeedSource(
+  sourceId: string,
+  payload: { ref: string; digest?: string | null; pack_id?: string | null },
+): Promise<{
+  source: SeedSource;
+  sync: Record<string, unknown>;
+  version: SeedSourceVersion | null;
+  digest: string;
+  commit: string;
+}> {
+  const { data } = await api.post(`/admin/seed-sources/${sourceId}/pin`, payload);
   return data;
 }
 

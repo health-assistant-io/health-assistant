@@ -11,8 +11,9 @@ import {
   Plus,
   RefreshCw,
   Ban,
+  Search,
 } from 'lucide-react';
-import { Badge, Button, EmptyState } from '@neuronection/assistant-ui';
+import { Badge, Button, EmptyState, PanelModal } from '@neuronection/assistant-ui';
 import { ErrorBanner } from '@neuronection/assistant-ui';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
@@ -23,8 +24,10 @@ import { useAccessStore } from '../../store/slices/accessSlice';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { downloadSeedsZip } from '../../services/seedService';
 import {
+  checkSeedSourceUpdates,
   installDefaultCatalog,
   listSeedSources,
+  pinSeedSource,
   retireSeedSource,
   revokeSeedVersion,
   seedApiError,
@@ -32,6 +35,7 @@ import {
   syncSeedSource,
   type SeedSource,
   type SeedSourceVersion,
+  type SeedUpdateCheck,
 } from '../../services/seedSourcesService';
 
 import { formatTimestamp } from '../../lib/dateFormats';
@@ -80,6 +84,10 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
   const [planSourceId, setPlanSourceId] = useState<string | null>(null);
   const [runsSourceId, setRunsSourceId] = useState<string | null>(null);
   const [runsOpen, setRunsOpen] = useState(false);
+  const [updateCheck, setUpdateCheck] = useState<SeedUpdateCheck | null>(null);
+  const [updateSource, setUpdateSource] = useState<SeedSource | null>(null);
+  const [updateLoading, setUpdateLoading] = useState(false);
+  const [pinBusy, setPinBusy] = useState<string | null>(null);
 
   const canManage = can('seed_source:manage');
   const canApprove = can('seed_source:approve');
@@ -151,6 +159,57 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
       () => syncSeedSource(source.id),
       t('seed_sources.synced', 'Sync finished — a new digest lands as a pending version.'),
     );
+
+  /** Fetch-free discovery: read the stored repo's tags + each candidate index. */
+  const handleCheckUpdates = async (source: SeedSource) => {
+    setUpdateSource(source);
+    setUpdateCheck(null);
+    setUpdateLoading(true);
+    setError(null);
+    try {
+      setUpdateCheck(await checkSeedSourceUpdates(source.id));
+    } catch (err) {
+      console.error('Failed to check for seed updates', err);
+      setError(
+        seedApiError(err) ?? {
+          code: 'CHECK_FAILED',
+          message: t('seed_sources.check_failed', 'Failed to check for updates.'),
+        },
+      );
+      setUpdateSource(null);
+    } finally {
+      setUpdateLoading(false);
+    }
+  };
+
+  const handlePin = async (candidate: SeedUpdateCheck['candidates'][number]) => {
+    if (!updateSource) return;
+    setPinBusy(candidate.tag);
+    setError(null);
+    try {
+      await pinSeedSource(updateSource.id, {
+        ref: candidate.tag,
+        digest: candidate.digest,
+        pack_id: candidate.pack_id,
+      });
+      toast.success(
+        t('seed_sources.pinned', 'Tag pinned — the new digest lands as a pending version.'),
+      );
+      setUpdateSource(null);
+      setUpdateCheck(null);
+      await load();
+    } catch (err) {
+      console.error('Failed to pin seed source', err);
+      setError(
+        seedApiError(err) ?? {
+          code: 'PIN_FAILED',
+          message: t('seed_sources.pin_failed', 'The pin was refused.'),
+        },
+      );
+    } finally {
+      setPinBusy(null);
+    }
+  };
 
   const handleToggle = (source: SeedSource) =>
     runAction(
@@ -457,6 +516,16 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                               ? t('seed_sources.enabled', 'Enabled')
                               : t('seed_sources.disabled', 'Disabled')}
                           </Badge>
+                          {source.behind_baseline && (
+                            <Badge variant="warning">
+                              {source.behind_baseline_reason === 'same_version_digest_change'
+                                ? t(
+                                    'seed_sources.same_version_digest',
+                                    'Same version, new digest',
+                                  )
+                                : t('seed_sources.behind_baseline', 'Behind baseline')}
+                            </Badge>
+                          )}
                           {source.last_check_at && (
                             <span className="mt-1 block text-xs text-gray-400">
                               {t('seed_sources.last_check', 'checked')}{' '}
@@ -484,6 +553,18 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                           <>
                             {!isBundled && canManage && (
                               <>
+                                {source.kind === 'git' && isSystemAdmin && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    loading={updateLoading && updateSource?.id === source.id}
+                                    disabled={busy !== null || updateLoading}
+                                    onClick={() => void handleCheckUpdates(source)}
+                                  >
+                                    <Search className="mr-1.5 h-4 w-4" aria-hidden />
+                                    {t('seed_sources.check_updates', 'Check for updates')}
+                                  </Button>
+                                )}
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -600,6 +681,127 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           if (source && version) openPlan(source, version);
         }}
       />
+      <PanelModal
+        open={Boolean(updateSource)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setUpdateSource(null);
+            setUpdateCheck(null);
+          }
+        }}
+        title={t('seed_sources.check_updates_title', 'Check for updates')}
+        headerIcon={<Search className="h-5 w-5 text-blue-500" />}
+        bodyClassName="max-h-[65vh] overflow-y-auto"
+      >
+        <div className="space-y-4">
+          <div className="text-xs text-gray-600 dark:text-dark-muted">
+            <code className="font-mono break-all">{updateSource?.uri ?? '—'}</code>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span>
+                {t('seed_sources.current_pin', 'Current pin')}:{' '}
+                {updateCheck?.current_ref ?? updateSource?.ref_spec ?? '—'} ·{' '}
+                {updateCheck?.current_version ?? '—'} ·{' '}
+                {shortDigest(updateCheck?.current_digest)}
+              </span>
+              {updateCheck?.behind_baseline && (
+                <Badge variant="warning">
+                  {updateCheck.behind_baseline_reason === 'same_version_digest_change'
+                    ? t('seed_sources.same_version_digest', 'Same version, new digest')
+                    : t('seed_sources.behind_baseline', 'Behind baseline')}
+                </Badge>
+              )}
+              {updateCheck?.digest_drift && (
+                <Badge variant="danger">{t('seed_sources.digest_drift', 'Digest drift')}</Badge>
+              )}
+            </div>
+          </div>
+
+          {updateLoading ? (
+            <LoadingState variant="section" />
+          ) : updateCheck && updateCheck.candidates.length > 0 ? (
+            <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-dark-border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+                    <th className="px-3 py-2">{t('seed_sources.col_version', 'Version')}</th>
+                    <th className="px-3 py-2">{t('seed_sources.col_digest', 'Digest')}</th>
+                    <th className="px-3 py-2">{t('seed_sources.col_status', 'Status')}</th>
+                    <th className="px-3 py-2 text-right">
+                      {t('seed_sources.col_actions', 'Actions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {updateCheck.candidates.map((candidate) => (
+                    <tr
+                      key={candidate.tag}
+                      className="border-t border-gray-100 dark:border-dark-border align-top"
+                    >
+                      <td className="px-3 py-2">
+                        <span className="block font-medium">{candidate.tag}</span>
+                        <span className="text-xs text-gray-500 dark:text-dark-muted">
+                          {candidate.pack_id ?? '—'} v{candidate.version ?? '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <code className="font-mono text-xs">{shortDigest(candidate.digest)}</code>
+                      </td>
+                      <td className="px-3 py-2">
+                        {candidate.same_version && candidate.digest_changed ? (
+                          <Badge variant="warning">
+                            {t('seed_sources.same_version_digest', 'Same version, new digest')}
+                          </Badge>
+                        ) : (
+                          <Badge variant="success">
+                            {t('seed_sources.newer_tag', 'Newer tag')}
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <Button
+                          type="button"
+                          loading={pinBusy === candidate.tag}
+                          disabled={pinBusy !== null}
+                          onClick={() => void handlePin(candidate)}
+                        >
+                          {t('seed_sources.pin', 'Pin')}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState
+              icon={Search}
+              title={t('seed_sources.no_updates', 'No newer release tags found.')}
+              description={t(
+                'seed_sources.no_updates_hint',
+                'The source is at or ahead of every published vYYYY.MM.DD[.N] tag.',
+              )}
+            />
+          )}
+
+          {updateCheck && updateCheck.errors.length > 0 && (
+            <ul className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-300">
+              {updateCheck.errors.map((error) => (
+                <li key={error.tag}>
+                  {error.tag}: {error.code} — {error.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          {updateCheck?.truncated && (
+            <p className="text-xs text-gray-500 dark:text-dark-muted">
+              {t(
+                'seed_sources.truncated',
+                'Only the newest candidates are shown; re-check after pinning.',
+              )}
+            </p>
+          )}
+        </div>
+      </PanelModal>
     </div>
   );
 }

@@ -174,7 +174,13 @@ async def require_catalog(request: Request) -> None:
 
 
 def _default_tile() -> dict[str, Any] | None:
-    """The synthetic *available* tile from the baked bundle, or ``None``."""
+    """The synthetic *available* tile from the baked bundle or shipped snapshot.
+
+    The baked bundle is authoritative when present; without one (the P1.8
+    publication is not built into this image) the shipped official snapshot
+    still offers the fetch-free discovery tile (plan 80 P2.4). Neither path
+    creates a DB row or writes anything.
+    """
     from app.services.seed.default_source import (
         DEFAULT_SOURCE_URI,
         load_baked_pack,
@@ -184,7 +190,9 @@ def _default_tile() -> dict[str, Any] | None:
         pack = load_baked_pack()
     except Exception as exc:
         logger.info("default catalog tile unavailable (no baked bundle): %s", exc)
-        return None
+        from app.services.seed import official_index
+
+        return official_index.snapshot_tile()
     manifest = pack.manifest
     return {
         "id": None,
@@ -204,6 +212,7 @@ def _default_tile() -> dict[str, Any] | None:
         "updated_at": None,
         "synthetic": True,
         "available": True,
+        "snapshot": False,
         "install_endpoint": "/api/v1/admin/seed-sources/install-default",
         "pack_id": manifest.get("id"),
         "pack_version": manifest.get("version"),

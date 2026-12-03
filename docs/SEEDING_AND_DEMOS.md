@@ -318,6 +318,23 @@ fetch keeps every pin** and lands in `seed_sources.last_error`/
 (`sync-seed-sources`) plus the admin "sync now" door; **startup never
 fetches** — the `default` source syncs the image-baked bundle locally.
 
+**Update discovery without an app release.** The repository index carries no
+tags (they are git refs). A SYSTEM_ADMIN *Check for updates*
+(`POST /admin/seed-sources/{id}/check-updates`) runs a guarded
+`git ls-remote --tags` against the **stored** source URL, keeps the newest
+`vYYYY.MM.DD[.N]` tags at or above the pin (bounded to five candidates), and
+fetches each candidate tag's `seed-repo.json` — never a pack, never at boot.
+The result lists `tag · version · digest`, the shipped baseline comparison
+(`behind_baseline`: a newer version, or the same version with a different
+digest), and a `digest_drift` flag when the current pinned tag's index no longer
+matches the applied digest. The follow-up
+`POST /admin/seed-sources/{id}/pin` (`{ref, digest, pack_id?}`) reads that tag's
+index, asserts the digest shown at check time, moves `ref_spec`/`subpath`, runs
+the normal sync, and asserts the registered pending digest again after
+normalization — any drift is a typed `DIGEST_DRIFT` and rolls the pin and the
+version back together. Both actions are `SYSTEM_ADMIN`-only (a tenant admin gets
+the hidden `404`) and audited (`seed.source.check` / `seed.source.pin`).
+
 **Uploads** (file sources) accept a full pack zip (`manifest.json` +
 `items/*.json`, the `unpack_seeds_zip` entry rules: traversal, backslash,
 absolute and non-pack entries are typed refusals, expansion capped) or a
@@ -377,9 +394,13 @@ conflict/retire badges, warnings, `update available` rows and item errors),
 approve / reject (with reason) / revoke, sync now, disable / retire, and the
 per-source run history (status, stats, the recorded plan and per-item
 outcomes). A pending digest always surfaces for review — even when an
-approved version is currently applied. The canonical seed-pack export
-(`Download seed pack`) is offered to `SYSTEM_ADMIN` only (the export route
-requires `SEED_SOURCE_READ@SYSTEM`). "Update available" (a pack update
+approved version is currently applied. A git source row also carries
+**Check for updates** (`SYSTEM_ADMIN`): it lists the newer release tags and
+their index digests, highlights a source that is behind the shipped baseline
+(or whose current tag has a same-version/different-digest move), and pins a
+chosen tag through the normal sync → pending lane. The canonical seed-pack
+export (`Download seed pack`) is offered to `SYSTEM_ADMIN` only (the export
+route requires `SEED_SOURCE_READ@SYSTEM`). "Update available" (a pack update
 blocked by a user edit) is
 surfaced per row in the plan preview with an explicit **Adopt updates**
 action; a PARTIAL apply carries the **Re-apply** door (retrying exactly the
@@ -394,8 +415,11 @@ mismatch). That pack is **available, not applied**:
 
 - `GET /api/v1/admin/seed-sources` merges a synthetic **available** tile
   (kind `default`, version, digest, notices) built from the baked bundle, with
-  no DB row. An absent baked bundle (the lock is not published in this build)
-  yields no tile.
+  no DB row. Without a baked bundle the same tile is synthesised from the
+  app-shipped official snapshot (`backend/data/seed_repo/official-snapshot.json`
+  — repository, tag, commit and the published digest per pack, written by
+  `backend/scripts/sync_official_index.py`); a missing snapshot yields no tile.
+  Neither path creates a row or fetches anything.
 - `POST /api/v1/admin/seed-sources/install-default` (SYSTEM_ADMIN) creates the
   `default` source and runs the normal lane: sync registers the baked derived
   digest as `pending` (no network), the admin's action approves it, and apply
