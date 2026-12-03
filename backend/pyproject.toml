@@ -188,4 +188,7 @@ markers = [
     # identity-auth §18 contract cases — the drift gate against the family
     # test kit (CI runs `pytest -m contract` as an explicit step).
     "contract: implements an identity-auth §18 contract case (family drift gate)",
+    # seed-repo ring-3 lane cases — the shared planner/applier scenario table
+    # (plan 80 P2.5; CI runs `pytest -m seed_contract` as an explicit step).
+    "seed_contract: implements a seed-repo ring-3 lane contract case",
 ]
