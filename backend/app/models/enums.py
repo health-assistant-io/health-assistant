@@ -1,5 +1,7 @@
 import enum
 
+from app.models.coding_system import uri_for
+
 
 class QuantityType(enum.StrEnum):
     MASS_CONCENTRATION = "MASS_CONCENTRATION"
@@ -507,12 +509,11 @@ class CodingSystem(enum.StrEnum):
 
     @property
     def fhir_system(self) -> str:
-        """The canonical FHIR ``system`` URL for this coding system."""
-        if self == CodingSystem.LOINC:
-            return "http://loinc.org"
-        elif self == CodingSystem.SNOMED:
-            return "http://snomed.info/sct"
-        return "urn:uuid:health-assistant:custom-biomarker"
+        """The canonical FHIR ``system`` URL, resolved from the registry."""
+        uri = uri_for(self.value)
+        if uri is None:  # pragma: no cover - the three built-ins are registered
+            raise LookupError(f"coding system {self.value!r} is not registered")
+        return uri
 
 
 class BiomarkerValueType(enum.StrEnum):

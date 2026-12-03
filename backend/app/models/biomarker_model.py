@@ -23,6 +23,7 @@ from app.models.base import (
     UUIDMixin,
     VersionedMixin,
 )
+from app.models.coding_system import CodingSystemType
 from app.models.enums import (
     BiomarkerValueType,
     CatalogScope,
@@ -59,7 +60,7 @@ class BiomarkerDefinition(Base, UUIDMixin, AuditMixin, TimestampMixin, Versioned
 
     slug = Column(String(255), nullable=False, index=True)
     seed_key = Column(String(120), nullable=True)
-    coding_system = Column(Enum(CodingSystem), nullable=False, default=CodingSystem.LOINC)
+    coding_system = Column(CodingSystemType, nullable=False, default=CodingSystem.LOINC)
     code = Column(String(100), nullable=True)
     name = Column(String(255), nullable=False)
     class_concept_id = Column(

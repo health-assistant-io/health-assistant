@@ -21,7 +21,8 @@ from app.models.base import (
     TimestampMixin,
     UUIDMixin,
 )
-from app.models.enums import CatalogScope, CodingSystem
+from app.models.coding_system import CodingSystemType
+from app.models.enums import CatalogScope
 
 
 class AnatomyStructure(Base, UUIDMixin, SystemScopeTenantMixin, AuditMixin, TimestampMixin):
@@ -43,7 +44,7 @@ class AnatomyStructure(Base, UUIDMixin, SystemScopeTenantMixin, AuditMixin, Time
     )
 
     # Optional standard identifiers
-    standard_system = Column(SQLEnum(CodingSystem), nullable=True)  # FMA/SNOMED/CUSTOM
+    standard_system = Column(CodingSystemType, nullable=True)  # FMA/SNOMED/CUSTOM
     standard_code = Column(String(50), nullable=True)  # The actual ID, e.g., FMA_7088
 
     description = Column(Text, nullable=True)

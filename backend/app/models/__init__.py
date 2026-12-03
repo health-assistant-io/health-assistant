@@ -32,6 +32,12 @@ from .clinical_event import (
     EventExaminationLink,
     EventObservationLink,
 )
+from .coding_system import (
+    CODING_SYSTEMS,
+    CodingSystemDef,
+    CodingSystemType,
+    CodingSystemValue,
+)
 from .concept_model import Concept, ConceptEdge, ConceptKindTag
 from .data_lifecycle_model import ErasureRequest, RetentionPolicy
 from .doctor_model import DoctorModel
@@ -123,6 +129,7 @@ from .user_model import Role, UserModel
 from .webauthn_credential import WebAuthnCredential
 
 __all__ = [
+    "CODING_SYSTEMS",
     "AICallLog",
     "AIModel",
     "AIPriceOverride",
@@ -155,6 +162,9 @@ __all__ = [
     "ClinicalEventOccurrence",
     "ClinicalEventStatus",
     "ClinicalEventType",
+    "CodingSystemDef",
+    "CodingSystemType",
+    "CodingSystemValue",
     "CommunicationModel",
     "ComparisonOperator",
     "Concept",

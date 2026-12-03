@@ -111,6 +111,7 @@ ERROR_CODES = frozenset(
         "ITEM_JSON_TOO_DEEP",
         "ITEM_JSON_TOO_WIDE",
         "ITEM_FIELD_INVALID",
+        "CODING_SYSTEM_UNKNOWN",
         "DUPLICATE_SEED_KEY",
         "ROLE_INVALID",
         "NOTICES_INVALID",
@@ -347,9 +348,7 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
     role = manifest.get("role")
     if role is not None:
         if role not in PACK_ROLES:
-            errors.append(
-                PackError("ROLE_INVALID", "role", f"{role!r} is not one of {PACK_ROLES}")
-            )
+            errors.append(PackError("ROLE_INVALID", "role", f"{role!r} is not one of {PACK_ROLES}"))
         elif role == "catalog":
             if scope != "system":
                 errors.append(PackError("SCOPE_INVALID", "role", "a catalog pack is system-scope"))
@@ -674,6 +673,32 @@ def _check_item_fields(path: str, items: Iterable[Mapping[str, object]]) -> Iter
                 )
 
 
+def _check_coding_systems(
+    path: str, collections: Mapping[str, Iterable[Mapping[str, object]]]
+) -> Iterable[PackError]:
+    """Every item's coding-system reference must resolve in the registry.
+
+    ``coding_system`` / ``standard_system`` are registry ids; ``system`` is a
+    registry id or the FHIR ``system`` URI.  A pack may reference only a
+    registered system — an unknown id is a typed refusal, never a silent
+    string that reaches a seeder.
+    """
+    from app.models.coding_system import is_registered
+
+    for rows in collections.values():
+        for item in rows:
+            for field in ("coding_system", "standard_system", "system"):
+                value = item.get(field)
+                if value is None:
+                    continue
+                if not isinstance(value, str) or not is_registered(value):
+                    yield PackError(
+                        "CODING_SYSTEM_UNKNOWN",
+                        path,
+                        f"{field} {value!r} is not a registered coding system",
+                    )
+
+
 def _check_seed_key_duplicates(
     seen: dict[str, dict[str, str]], path: str, key_space: str, seed_keys: Iterable[str]
 ) -> Iterable[PackError]:
@@ -775,6 +800,7 @@ def validate_pack(
             errors.extend(_check_item_fields(path, parsed.get(key) or []))
         if item_type is not None:
             collections_map = {key: parsed[key] for key in collections}
+            errors.extend(_check_coding_systems(path, collections_map))
             keys = [seed_key for _, seed_key in iter_seed_keys(collections_map)]
             errors.extend(_check_seed_key_duplicates(seen_keys, path, item_type.key_space, keys))
 

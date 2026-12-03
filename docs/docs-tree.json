@@ -70,6 +70,12 @@
     "description": "The unified medical taxonomy and knowledge graph in Health Assistant, a self-hosted health records platform. Multi-kind concepts, polymorphic edges, and cross-domain graph traversal."
    },
    {
+    "id": "coding-systems",
+    "file": "CODING_SYSTEMS.md",
+    "title": "Coding Systems",
+    "description": "The app-owned coding-system registry in Health Assistant, a self-hosted health records platform. Registry fields, FHIR system URIs, seed-pack validation, and how to add a system with one row and its licence notice."
+   },
+   {
     "id": "clinical-events",
     "file": "CLINICAL_EVENTS.md",
     "title": "Clinical Events & Journeys",
