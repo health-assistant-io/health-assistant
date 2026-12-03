@@ -158,8 +158,25 @@ async def test_install_default_then_export_equals_the_fixture_catalog(tmp_path, 
         async with AsyncSessionLocal() as session:
             payloads = await SeedExportService(session).export_all()
     exported = payloads.get("medications.json") or {}
-    meds = {item["seed_key"]: item for item in exported.get("items", []) if item.get("seed_key")}
-    assert meds["medication:fixture-cli-med"]["name"] == "Fixture CLI Med"
+    items = [item for item in exported.get("items", []) if item.get("seed_key")]
+    assert exported["metadata"]["count"] == len(items) == 1
+    from app.models.fhir.medication import MedicationCatalog
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(MedicationCatalog).where(
+                    MedicationCatalog.seed_key == "medication:fixture-cli-med"
+                )
+            )
+        ).scalar_one()
+    assert items == [
+        {
+            "id": str(row.id),
+            "seed_key": "medication:fixture-cli-med",
+            "name": "Fixture CLI Med",
+        }
+    ], "the export must equal the installed pack item, not just its name"
 
     await _cleanup_defaults()
 

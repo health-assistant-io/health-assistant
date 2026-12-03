@@ -39,6 +39,7 @@ def _write_baked_bundle(
     *,
     medications: list[dict] | None = None,
     pack_id: str = "fixture-default-catalog",
+    pack_version: str = "1.0.0",
     scope: str = "system",
     priority: int = 0,
     role: str | None = "catalog",
@@ -56,7 +57,7 @@ def _write_baked_bundle(
     manifest = {
         "id": pack_id,
         "schema_version": "1.0",
-        "version": "1.0.0",
+        "version": pack_version,
         "license": "CC0-1.0",
         "scope": scope,
         "priority": priority,
@@ -261,6 +262,92 @@ async def test_install_default_without_a_baked_bundle_is_typed(
     assert response.json()["detail"]["code"] == "PACK_NOT_FOUND"
 
 
+@pytest.mark.asyncio
+async def test_default_update_available_offers_the_newer_baked_pack(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    """A newer baked bundle is an *offer*, never an auto-apply (plan 80 §5.10)."""
+    await _delete_default_source_rows()
+    bundle = tmp_path / "bundle"
+    first_manifest = _write_baked_bundle(bundle, pack_version="1.0.0")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(bundle))
+
+    installed = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert installed.status_code == 200, installed.text
+    first = installed.json()
+
+    second_manifest = _write_baked_bundle(
+        bundle,
+        pack_version="1.1.0",
+        medications=[
+            {"seed_key": "medication:fixture-default-med", "name": "Fixture Default Med"},
+            {"seed_key": "medication:fixture-update-med", "name": "Fixture Update Med"},
+        ],
+    )
+    from app.services.seed.default_source import load_baked_pack
+
+    second_digest = load_baked_pack(bundle).digest
+    assert second_digest != first["digest"]
+
+    listing = await async_client.get("/api/v1/admin/seed-sources", headers=system_admin_headers)
+    assert listing.status_code == 200, listing.text
+    defaults = [s for s in listing.json() if s.get("kind") == "default"]
+    assert len(defaults) == 1
+    default = defaults[0]
+    assert default.get("synthetic") is not True
+    assert default["update_available"] == {
+        "from": first_manifest["version"],
+        "to": second_manifest["version"],
+        "digest": second_digest,
+    }
+
+    # No auto-apply: the pointer and the catalog digest are still the old ones.
+    assert default["current_version_id"] == first["version_id"]
+    status = await async_client.get("/api/v1/admin/catalogs/status", headers=system_admin_headers)
+    assert status.json()["empty"] is False
+    assert status.json()["catalogs"][0]["digest"] == first["digest"]
+
+    updated = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["digest"] == second_digest
+    after = await async_client.get("/api/v1/admin/seed-sources", headers=system_admin_headers)
+    default_after = next(s for s in after.json() if s.get("kind") == "default")
+    assert default_after["update_available"] is None
+
+    await _cleanup_medication("medication:fixture-default-med")
+    await _cleanup_medication("medication:fixture-update-med")
+    await _cleanup_source(first["source"]["id"])
+
+
+@pytest.mark.asyncio
+async def test_catalog_is_empty_is_a_real_database_fact(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    """Fresh → empty; after a real install → not empty (no stub)."""
+    from app.services.seed.catalog_admin_service import catalog_is_empty
+
+    await _delete_default_source_rows()
+    async with AsyncSessionLocal() as db:
+        assert await catalog_is_empty(db) is True
+
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    installed = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert installed.status_code == 200, installed.text
+    body = installed.json()
+    async with AsyncSessionLocal() as db:
+        assert await catalog_is_empty(db) is False
+
+    await _cleanup_medication("medication:fixture-default-med")
+    await _cleanup_source(body["source"]["id"])
+
+
 def _request(method: str, path: str) -> SimpleNamespace:
     return SimpleNamespace(method=method, url=SimpleNamespace(path=path))
 
@@ -386,6 +473,10 @@ async def test_composition_conflict_refuses_a_second_catalog_in_production(
     )
     assert refused.status_code == 409, refused.text
     assert refused.json()["detail"]["code"] == "COMPOSITION_CONFLICT"
+    async with AsyncSessionLocal() as db:
+        second_row = await db.get(SeedSourceVersion, uuid.UUID(second_version["id"]))
+        assert second_row is not None
+        assert second_row.status.value == "pending", "the refusal must not flip the status"
 
     _env(monkeypatch, "test")
     await _cleanup_medication("medication:comp-first")
@@ -398,6 +489,21 @@ def test_typed_error_vocabulary_is_pinned():
         "CATALOG_REQUIRED",
         "COMPOSITION_CONFLICT",
     } <= catalog_admin_service.APP_TYPED_ERROR_CODES
+
+
+@pytest.mark.asyncio
+async def test_anonymous_clinical_write_gets_auth_status_not_catalog(
+    async_client: AsyncClient, monkeypatch
+):
+    monkeypatch.setattr(catalog_admin_service, "catalog_is_empty", AsyncMock(return_value=True))
+    _env(monkeypatch, "production")
+    from app.core import instance_state
+
+    monkeypatch.setattr(instance_state, "demo_mode_enabled", AsyncMock(return_value=False))
+
+    response = await async_client.post("/api/v1/patients", json={})
+    assert response.status_code in {401, 403}, response.text
+    assert response.json().get("detail") != "CATALOG_REQUIRED"
 
 
 def test_catalog_dependent_write_matcher():

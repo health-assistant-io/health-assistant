@@ -1303,18 +1303,65 @@ async def list_sources_for_actor(session: AsyncSession, actor) -> list[dict]:
         )
     sources = (await session.execute(stmt)).scalars().all()
     views = [await source_view(session, source) for source in sources]
-    if _is_system_admin(actor) and not any(
-        view.get("kind") == SeedSourceKind.DEFAULT.value for view in views
-    ):
-        # The image default is *available* before any DB row exists: the tile
-        # is synthesised from the baked bundle (no boot write, never
-        # auto-approved). Absent bundle → no tile (plan 80 §5.10/P2.4/P2.9).
+    if _is_system_admin(actor):
         from app.services.seed import catalog_admin_service
 
-        tile = catalog_admin_service.available_default_tile()
-        if tile is not None:
-            views.insert(0, tile)
+        has_default = any(view.get("kind") == SeedSourceKind.DEFAULT.value for view in views)
+        if has_default:
+            baked = await _baked_default_fact()
+            for view in views:
+                if view.get("kind") == SeedSourceKind.DEFAULT.value:
+                    view["update_available"] = _default_update_available(view, baked)
+        else:
+            # The image default is *available* before any DB row exists: the
+            # tile is synthesised from the baked bundle (no boot write, never
+            # auto-approved). Absent bundle → no tile (plan 80 §5.10/P2.4/P2.9).
+            tile = catalog_admin_service.available_default_tile()
+            if tile is not None:
+                views.insert(0, tile)
     return views
+
+
+async def _baked_default_fact() -> dict[str, Any] | None:
+    """The image-baked default pack's id/version/digest, or ``None`` when absent.
+
+    Read off the event loop: the bundle reader re-validates every item file.
+    """
+    from app.services.seed.default_source import load_baked_pack
+
+    try:
+        pack = await anyio.to_thread.run_sync(load_baked_pack)
+    except Exception:
+        return None
+    manifest = pack.manifest
+    return {
+        "id": manifest.get("id"),
+        "version": manifest.get("version"),
+        "digest": pack.digest,
+    }
+
+
+def _default_update_available(view: dict, baked: dict[str, Any] | None) -> dict[str, Any] | None:
+    """``{from,to,digest}`` when the baked pack differs from the installed one.
+
+    The admin decides: this is a read-only fact, never an auto-apply
+    (plan 80 §5.10/§5.12).
+    """
+    if baked is None:
+        return None
+    current_id = view.get("current_version_id")
+    current = next(
+        (v for v in view.get("versions", []) if str(v.get("id")) == str(current_id)),
+        None,
+    )
+    from_digest = current.get("digest") if current else None
+    if from_digest == baked.get("digest"):
+        return None
+    return {
+        "from": current.get("pack_version") if current else None,
+        "to": baked.get("version"),
+        "digest": baked.get("digest"),
+    }
 
 
 async def source_view(session: AsyncSession, source: SeedSource) -> dict:

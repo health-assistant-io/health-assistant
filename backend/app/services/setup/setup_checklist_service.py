@@ -24,7 +24,8 @@ Role steps:
   ``AITaskAssignment`` is active for the 'ocr' or any task in this tenant.
 - ``tenant.member_invited``      (ADMIN/MANAGER) — ≥2 users in tenant.
 - ``system.first_tenant``        (SYSTEM_ADMIN) — ≥1 tenant.
-- ``system.catalog_seeded``      (SYSTEM_ADMIN) — ≥1 biomarker definition.
+- ``system.catalog_seeded``      (SYSTEM_ADMIN) — an active ``catalog`` pack
+  is installed (the same fact as the empty-catalog gate).
 - ``system.ai_config``           (SYSTEM_ADMIN) — a SYSTEM-scoped active
   ``AITaskAssignment`` exists (any task_type).
 - ``system.first_user``          (SYSTEM_ADMIN) — ≥2 users total.
@@ -51,7 +52,6 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.core.converters import to_uuid
 from app.core.errors import ValidationError
 from app.models.ai_provider_model import AIModel, AIProviderModel, AITaskAssignment
-from app.models.biomarker_model import BiomarkerDefinition
 from app.models.clinical_event import ClinicalEvent
 from app.models.doctor_model import DoctorModel
 from app.models.enums import AIScope, Role
@@ -349,12 +349,20 @@ async def _system_first_tenant(db, user, scope) -> StepResult:
 
 
 async def _system_catalog_seeded(db, user, scope) -> StepResult:
-    count = await db.scalar(select(func.count(BiomarkerDefinition.id)))
+    """The catalog step tracks the *active* catalog, not any definition row.
+
+    An empty catalog is not seeded even when a stray ``biomarker_definitions``
+    row exists (a tenant overlay item, an import that was rolled back): the
+    fact is the same one the catalog gate uses (plan 80 §5.10/§5.12).
+    """
+    from app.services.seed.catalog_admin_service import catalog_is_empty
+
+    empty = await catalog_is_empty(db)
     return _step(
         "system.catalog_seeded",
         "setup.steps.system.catalog_seeded",
         "derived",
-        completed=(count or 0) > 0,
+        completed=not empty,
     )
 
 
@@ -655,7 +663,7 @@ ENTITY_CHECKLISTS: dict[str, tuple[StepEvaluator, ...]] = {
 _OMB_SEED_CACHE: dict[str, Any] | None = None
 
 
-def _load_omb_seed() -> dict[str, Any]:
+async def _load_omb_seed() -> dict[str, Any]:
     """Load + cache the OMB race/ethnicity/language picklist via the pack path.
 
     The picklist is read from the **baked bundle** (the image default) through
@@ -669,7 +677,7 @@ def _load_omb_seed() -> dict[str, Any]:
     try:
         from app.services.seed.catalog_admin_service import catalog_picker_data
 
-        _OMB_SEED_CACHE = dict(catalog_picker_data().get("omb") or {})
+        _OMB_SEED_CACHE = dict((await catalog_picker_data()).get("omb") or {})
     except Exception as exc:
         logger.warning("could not load the OMB picklist from the baked bundle: %s", exc)
         _OMB_SEED_CACHE = {}
@@ -687,8 +695,8 @@ _EXTENSION_VALUE_TYPE: dict[str, str] = {
 }
 
 
-def _extension_options(key: str) -> list[ExtensionOption] | None:
-    seed = _load_omb_seed()
+async def _extension_options(key: str) -> list[ExtensionOption] | None:
+    seed = await _load_omb_seed()
     if key in ("race", "ethnicity"):
         seed_field = "ethnicities" if key == "ethnicity" else "races"
         raw = seed.get(seed_field, [])
@@ -892,7 +900,7 @@ class SetupChecklistService:
                     title_i18n_key=ext.title_i18n_key,
                     value_type=_EXTENSION_VALUE_TYPE.get(ext.key, "string"),
                     cardinality=ext.cardinality,
-                    options=_extension_options(ext.key),
+                    options=await _extension_options(ext.key),
                 )
             )
         return ExtensionCatalogResponse(entity="patient", extensions=items)

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "health",
-  "updated": "2026-11-11",
+  "updated": "2026-12-03",
   "capabilities": [
     {
       "id": "own-your-records",
@@ -172,6 +172,54 @@
         "web"
       ],
       "order": 37
+    },
+    {
+      "id": "install-default-catalog",
+      "verb": "Install the shipped clinical catalog with one admin action",
+      "summary": "The image ships a pinned default catalog but never applies it: the admin reviews its version, digest and notices, installs it through the normal approve/apply lane, and updates it when a newer image ships a newer pack.",
+      "category": "integrate",
+      "status": "shipped",
+      "proofs": [
+        "A fresh instance boots with zero catalog rows — nothing is seeded or applied without an admin action",
+        "Admin → Seed sources and the setup wizard show the available pack's version, digest and notices with an Install button",
+        "An update is offered as an explicit banner (vX → vY) and applied only when the admin clicks Update",
+        "The same lane runs from the CLI: seed-admin status, apply --default, apply --pack, --dry-run and --json",
+        "Until a catalog is active, clinical writes answer 409 CATALOG_REQUIRED (development warns, demo mode is exempt)"
+      ],
+      "links": [
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/install"
+        }
+      ],
+      "platforms": [
+        "selfhosted",
+        "web"
+      ],
+      "order": 38
+    },
+    {
+      "id": "coding-system-registry",
+      "verb": "Extend the coding systems your catalog speaks",
+      "summary": "One app-owned registry row per coding system drives the FHIR facade, code badges and seed-pack validation, so adding a system (for example MONDO or RXNORM) is one row and its notice rather than an enum migration.",
+      "category": "developer",
+      "status": "shipped",
+      "proofs": [
+        "Anatomy, biomarker and clinical-event records store and return any registered system id",
+        "A pack or API payload naming an unregistered system is refused with CODING_SYSTEM_UNKNOWN",
+        "Each row carries its FHIR system URI, label, colour, lookup URL, kind, licence and notice reference"
+      ],
+      "links": [
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/ontology-catalog"
+        }
+      ],
+      "platforms": [
+        "selfhosted",
+        "web"
+      ],
+      "order": 39
     },
     {
       "id": "document-extraction",

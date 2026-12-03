@@ -74,6 +74,12 @@ export interface SeedSource {
   digest?: string | null;
   notices?: Array<Record<string, unknown>>;
   third_party?: Array<Record<string, unknown>>;
+  /** Present on the installed `default` source when the baked pack moved. */
+  update_available?: {
+    from: string | null;
+    to: string | null;
+    digest: string;
+  } | null;
 }
 
 export interface CatalogStatus {
