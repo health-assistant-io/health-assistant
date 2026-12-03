@@ -29,13 +29,14 @@ from scripts import seed_admin
 
 BACKEND = Path(__file__).resolve().parents[1]
 REPO = BACKEND.parent
+FIXTURE_SEED_KEY = "medication:fixture-cli-med"
 
 
 def _write_baked_bundle(base: Path, *, pack_id: str = "fixture-cli-catalog") -> dict:
     base.mkdir(parents=True, exist_ok=True)
     payload = {
         "metadata": {"version": "1.0.0"},
-        "items": [{"seed_key": "medication:fixture-cli-med", "name": "Fixture CLI Med"}],
+        "items": [{"seed_key": FIXTURE_SEED_KEY, "name": "Fixture CLI Med"}],
     }
     data = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
     items_dir = base / "items"
@@ -65,34 +66,38 @@ class _Actor:
 
 
 async def _cleanup_defaults() -> None:
+    """Clear the ``default`` sources and the fixture's *own* catalog rows.
+
+    Only the medication rows this module installs (``FIXTURE_SEED_KEY``) and
+    their provenance are removed; the global catalog other modules may have
+    populated is left intact (the export test filters to this fixture's
+    ``seed_key`` rather than owning the whole table).
+    """
     from sqlalchemy import delete
 
     from app.models.fhir.medication import MedicationCatalog
     from app.models.seed_source_model import SeedItemProvenance
 
     async with AsyncSessionLocal() as db:
-        # The export reads the whole global medication catalog, so this module
-        # owns that table: the shared test DB may still hold shipped rows or
-        # rows another module created. Clear them (and their provenance) so the
-        # export reflects only the pack this test installs.
-        global_ids = (
+        fixture_ids = (
             (
                 await db.execute(
-                    select(MedicationCatalog.id).where(MedicationCatalog.tenant_id.is_(None))
+                    select(MedicationCatalog.id).where(
+                        MedicationCatalog.seed_key == FIXTURE_SEED_KEY
+                    )
                 )
             )
             .scalars()
             .all()
         )
-        if global_ids:
+        if fixture_ids:
             await db.execute(
                 delete(SeedItemProvenance).where(
                     SeedItemProvenance.entity_type == "medication",
-                    SeedItemProvenance.entity_id.in_(global_ids),
+                    SeedItemProvenance.entity_id.in_(fixture_ids),
                 )
             )
-            await db.execute(delete(MedicationCatalog).where(MedicationCatalog.id.in_(global_ids)))
-            await db.commit()
+            await db.execute(delete(MedicationCatalog).where(MedicationCatalog.id.in_(fixture_ids)))
         sources = (
             (await db.execute(select(SeedSource).where(SeedSource.kind == "default")))
             .scalars()
@@ -162,22 +167,22 @@ async def test_install_default_then_export_equals_the_fixture_catalog(tmp_path, 
         async with AsyncSessionLocal() as session:
             payloads = await SeedExportService(session).export_all()
     exported = payloads.get("medications.json") or {}
-    items = [item for item in exported.get("items", []) if item.get("seed_key")]
-    assert exported["metadata"]["count"] == len(items) == 1
+    all_items = exported.get("items", [])
+    assert exported["metadata"]["count"] == len(all_items)
+    items = [item for item in all_items if item.get("seed_key") == FIXTURE_SEED_KEY]
+    assert len(items) == 1, "the fixture item must be exported exactly once"
     from app.models.fhir.medication import MedicationCatalog
 
     async with AsyncSessionLocal() as db:
         row = (
             await db.execute(
-                select(MedicationCatalog).where(
-                    MedicationCatalog.seed_key == "medication:fixture-cli-med"
-                )
+                select(MedicationCatalog).where(MedicationCatalog.seed_key == FIXTURE_SEED_KEY)
             )
         ).scalar_one()
     assert items == [
         {
             "id": str(row.id),
-            "seed_key": "medication:fixture-cli-med",
+            "seed_key": FIXTURE_SEED_KEY,
             "name": "Fixture CLI Med",
         }
     ], "the export must equal the installed pack item, not just its name"

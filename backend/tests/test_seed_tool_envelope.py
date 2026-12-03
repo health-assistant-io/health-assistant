@@ -59,6 +59,37 @@ RING3_SCENARIOS: dict[str, tuple[str, ...]] = {
     "test_seed_transaction": ("test_import_catalog_rerun_is_a_true_noop",),
 }
 
+
+@pytest.fixture(autouse=True)
+async def _reset_recollected_seed_lane(request):
+    """Start each re-collected ring-3 scenario from a clean seed-lane claim set.
+
+    The canonical scenario modules also run in this session. Their per-test
+    cleanup removes the entity rows, but leaves the seed-lane bookkeeping that
+    made the previous execution authoritative: ``seed_import_run_items`` /
+    ``seed_import_runs`` (how the planner knows a key is ``still_provided`` by
+    an active source), ``seed_item_provenance`` (the active-claim table) and
+    ``seed_deferred_refs``. A second execution then plans ``noop`` instead of
+    the create / retire / restore the scenario asserts.
+
+    This module is the deliberate second run, so it clears that bookkeeping
+    before each collected scenario. The source rows and the entity rows the
+    scenarios create are left alone — each scenario owns and cleans those.
+    """
+    if request.node.get_closest_marker("seed_contract") is None:
+        yield
+        return
+    from sqlalchemy import text
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("DELETE FROM seed_import_run_items"))
+        await session.execute(text("DELETE FROM seed_import_runs"))
+        await session.execute(text("DELETE FROM seed_item_provenance"))
+        await session.execute(text("DELETE FROM seed_deferred_refs"))
+        await session.commit()
+    yield
+
+
 for _module_name, _scenario_names in RING3_SCENARIOS.items():
     _module = importlib.import_module(f"tests.{_module_name}")
     for _scenario_name in _scenario_names:
