@@ -12,7 +12,6 @@ figure WebPs stay bundled-only side inputs (documented; never pack items
 in v1).
 """
 
-import contextlib
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -23,9 +22,10 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.coding_systems import get_coding_system
 from app.core.seed_pack.bundled import bundled_stage_items
 from app.models.anatomy_model import AnatomyFigure, AnatomyStructure
-from app.models.enums import CodingSystem, ConceptKind
+from app.models.enums import ConceptKind
 from app.services.catalog.concept_service import resolve_concept_by_slug
 from app.services.seed.identity import (
     apply_values,
@@ -116,10 +116,17 @@ class AnatomySeedMixin:
                         session, explicit_slug, ConceptKind.ANATOMY_CLASS
                     )
 
+                # Store the registry id (lowercase), never an enum member and
+                # never a silent NULL: any registered system is storable.
                 standard_sys = None
-                if item.get("standard_system"):
-                    with contextlib.suppress(ValueError):
-                        standard_sys = CodingSystem(item["standard_system"])
+                raw_system = item.get("standard_system")
+                if raw_system:
+                    system = get_coding_system(raw_system)
+                    if system is None:
+                        raise ValueError(
+                            f"standard_system {raw_system!r} is not a registered coding system"
+                        )
+                    standard_sys = system.id
 
                 db_part = await find_identity_row(
                     session, AnatomyStructure, qualified, explicit_id=item.get("id")
@@ -231,9 +238,7 @@ class AnatomySeedMixin:
                 )
                 existing = existing_res.scalar_one_or_none()
                 if existing:
-                    object_present = await anyio.to_thread.run_sync(
-                        figure_object_exists, slug, ext
-                    )
+                    object_present = await anyio.to_thread.run_sync(figure_object_exists, slug, ext)
                     if (
                         existing.image_path == key
                         and existing.width == w
@@ -245,9 +250,7 @@ class AnatomySeedMixin:
                 # Store the seed figure as an object (system/tenant prefix);
                 # the DB row keeps the key, never a path. Unchanged objects
                 # are skipped, not re-uploaded on every boot.
-                rel_path, w, h = await anyio.to_thread.run_sync(
-                    save_figure_image, slug, data, ext
-                )
+                rel_path, w, h = await anyio.to_thread.run_sync(save_figure_image, slug, data, ext)
                 if existing:
                     existing.image_path = rel_path
                     existing.width, existing.height = w, h

@@ -11,8 +11,9 @@ A new system needs a row and its licence notice, not an enum migration.
 
 ## The registry
 
-The rows live in `backend/app/models/coding_system.py` and are read through
-`backend/app/services/coding_systems.py`. Each row has:
+The rows live in `backend/app/core/coding_systems.py` — a **stdlib-only**
+module (no ORM) so the pack-contract validator can import it under a plain
+interpreter. Each row has:
 
 | Field | Meaning |
 |---|---|
@@ -31,17 +32,26 @@ FHIR `system`; the same row resolves both directions.
 
 The three formerly-enumerated columns — `anatomy_structures.standard_system`,
 `biomarker_definitions.coding_system` and `clinical_events.coding_system` —
-are `String(50)` columns. The Python `CodingSystem` enum remains as a legacy
-alias for the three built-ins (`loinc`, `snomed`, `custom`) and resolves its
-`fhir_system` through the registry. Stored values did not change in the
-widening migration.
+are `String(50)` columns in the database, bound through `CodingSystemType`
+(`backend/app/models/coding_system.py`). The Python `CodingSystem` enum
+remains as a legacy alias for the three built-ins (`loinc`, `snomed`,
+`custom`) and resolves its `fhir_system` through the registry. Stored values
+did not change in the widening migration.
+
+**Uppercase storage boundary:** `CodingSystemType` writes the uppercase names
+the Postgres enum held (`LOINC`, `MONDO`, …) so the widening migration is
+value-preserving, and returns the lowercase registry id (`loinc`, `mondo`) on
+read. Seeders, importers, exports and the API all see the lowercase id;
+only the raw column bytes are uppercase. Add a system as a lowercase id and
+the column type handles the storage form.
 
 ## Adding a system
 
-1. Add one `CodingSystemDef` row in `backend/app/models/coding_system.py`.
+1. Add one `CodingSystemDef` row in `backend/app/core/coding_systems.py`.
 2. Add its licence notice to the relevant `NOTICE` and point `notice_ref` at it.
 3. Mirror the display fields in `frontend/src/lib/codingSystems.ts` if the UI
-   should label or link it.
+   should label or link it — `frontend/src/config/codingSystems.ts` derives the
+   form list from that single display registry, so there is no second map.
 4. Add the system to a pack's rule table if the pack may carry its codes.
 
 No Alembic revision, parser change or enum edit is required. A pack may only

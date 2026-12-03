@@ -3,7 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from app.models.enums import BiomarkerValueType, CodingSystem, Gender
+from app.core.coding_systems import get_coding_system
+from app.models.enums import BiomarkerValueType, Gender
 
 # Safe identifier for biomarker slugs. The slug is interpolated into raw SQL
 # in the telemetry analytics path (see app/services/analytics/trends.py), so
@@ -32,6 +33,20 @@ def sanitize_slug(value: str) -> str:
     return cleaned or "biomarker"
 
 
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``).
+
+    The column is an open registry id now; an unregistered value is refused
+    instead of reaching the database as an unreadable string.
+    """
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
+
+
 class UnitResponse(BaseModel):
     id: UUID
     symbol: str
@@ -50,7 +65,7 @@ class UnitCreate(BaseModel):
 
 class BiomarkerBase(BaseModel):
     slug: str
-    coding_system: CodingSystem | None = CodingSystem.LOINC
+    coding_system: str | None = "loinc"
     code: str | None = None
     name: str
     description: str | None = None
@@ -75,6 +90,11 @@ class BiomarkerBase(BaseModel):
     supports_multi_state: bool | None = False
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
     @model_validator(mode="after")
     def _validate_value_type_invariants(self):
@@ -199,7 +219,7 @@ class BiomarkerUpdate(BaseModel):
     bare slug re-resolves tenant-explicitly (unknown → 400).
     """
 
-    coding_system: CodingSystem | None = None
+    coding_system: str | None = None
     code: str | None = None
     name: str | None = None
     description: str | None = None
@@ -217,6 +237,11 @@ class BiomarkerUpdate(BaseModel):
     allowed_states: list[AllowedStateSpec] | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
     @model_validator(mode="after")
     def _validate_value_type_update_invariants(self):

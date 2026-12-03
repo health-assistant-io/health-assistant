@@ -12,6 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
 from app.facade import terminology
 from app.models.biomarker_model import BiomarkerDefinition
 from app.models.coding_system import (
@@ -114,7 +117,8 @@ def test_the_pure_registry_imports_without_the_orm():
         "import sys\n"
         "sys.modules['sqlalchemy'] = None\n"
         "from app.core.coding_systems import CODING_SYSTEMS, is_registered\n"
-        "assert len(CODING_SYSTEMS) == 15\n"
+        "ids = {entry.id for entry in CODING_SYSTEMS}\n"
+        "assert {'loinc', 'snomed', 'custom', 'mondo'} <= ids\n"
         "assert is_registered('loinc')\n"
         "assert 'app.models' not in sys.modules\n"
     )
@@ -135,3 +139,28 @@ def test_the_orm_layer_reexports_the_pure_registry():
     assert BY_ID is pure.BY_ID and BY_URI is pure.BY_URI
     assert get_coding_system is pure.get_coding_system
     assert is_registered is pure.is_registered and uri_for is pure.uri_for
+
+
+def test_domain_schemas_accept_any_registered_system():
+    """The three formerly-enumerated write/response schemas take registry ids."""
+    from app.schemas.anatomy import AnatomyStructureUpdate
+    from app.schemas.biomarker import BiomarkerCreate
+    from app.schemas.clinical_event import ClinicalEventUpdate
+
+    assert AnatomyStructureUpdate(standard_system="mondo").standard_system == "mondo"
+    assert BiomarkerCreate(name="Rx probe", coding_system="rxnorm").coding_system == "rxnorm"
+    assert ClinicalEventUpdate(coding_system="mondo").coding_system == "mondo"
+
+
+def test_domain_schemas_refuse_an_unknown_coding_system():
+    """A value that names no registered system is refused, not stored blind."""
+    from app.schemas.anatomy import AnatomyStructureUpdate
+    from app.schemas.biomarker import BiomarkerCreate
+    from app.schemas.clinical_event import ClinicalEventUpdate
+
+    with pytest.raises(ValidationError):
+        AnatomyStructureUpdate(standard_system="not-a-system")
+    with pytest.raises(ValidationError):
+        BiomarkerCreate(name="Bad", coding_system="not-a-system")
+    with pytest.raises(ValidationError):
+        ClinicalEventUpdate(coding_system="not-a-system")
