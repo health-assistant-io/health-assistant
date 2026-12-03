@@ -271,7 +271,7 @@ def test_parse_pack_dispatches_stages_and_collections():
     assert parsed.stage_items("medications")[0]["seed_key"] == "medication:aspirin"
     assert parsed.stage_items("default_catalog") == []
     assert set(parsed.stage_data("default_catalog")) == {"units", "biomarkers"}
-    assert parsed.digest == pack_digest(manifest)
+    assert parsed.digest == pack_digest(manifest, files)
     assert parsed.files["items/medications.json"].stage == "medications"
 
 
@@ -302,7 +302,7 @@ def test_bundled_build_is_deterministic_and_digest_stable():
     second_manifest, second_files = build_bundled_pack(SEEDS_DIR)
     assert json.dumps(first_manifest, sort_keys=True) == json.dumps(second_manifest, sort_keys=True)
     assert first_files == second_files
-    assert pack_digest(first_manifest) == pack_digest(second_manifest)
+    assert pack_digest(first_manifest, first_files) == pack_digest(second_manifest, second_files)
 
 
 def test_bundled_load_parses_every_stage():
@@ -312,7 +312,8 @@ def test_bundled_load_parses_every_stage():
     assert parsed.stage_items("medications")
     assert all("seed_key" in item for item in parsed.stage_items("medications"))
     assert set(omb_picklist(SEEDS_DIR)) == {"races", "ethnicities", "languages"}
-    assert parsed.digest == pack_digest(parsed.manifest)
+    manifest, files = build_bundled_pack(SEEDS_DIR)
+    assert parsed.digest == pack_digest(manifest, files)
 
 
 def test_bundled_build_refuses_unregistered_and_missing_files(tmp_path):

@@ -99,8 +99,11 @@ LOCK_STALENESS = timedelta(hours=6)
 APPLY_ACTIONS = frozenset({SeedItemAction.CREATE, SeedItemAction.UPDATE, SeedItemAction.OVERRIDE})
 """Actions that (may) write the row and move provenance."""
 
-SIDE_STAGES = frozenset({"retention_policies", "proposal_kinds", "ai_task_defs", "anatomy_figures"})
-"""Stages the bundled pack seeds from side inputs (never pack items)."""
+SIDE_STAGES = frozenset({"retention_policies", "proposal_kinds", "ai_task_defs"})
+"""Stages seeded from app-owned registries, not pack items."""
+
+STATIC_STAGES = frozenset({"anatomy_figures"})
+"""Stages seeded from static app assets (never pack items)."""
 
 
 class SeedApplyError(RuntimeError):
@@ -172,7 +175,7 @@ async def _stage_runner(service: SeedService, session: AsyncSession, stage: str,
     """Dispatch one stage to its seeder (the ``seed_all`` dispatch, staged)."""
     if stage == "default_catalog":
         return await service.seed_default_catalog(session, pack.stage_data(stage))
-    if stage in SIDE_STAGES:
+    if stage in SIDE_STAGES or stage in STATIC_STAGES:
         return await getattr(service, f"seed_{stage}")(session)
     return await getattr(service, f"seed_{stage}")(session, pack.stage_items(stage))
 

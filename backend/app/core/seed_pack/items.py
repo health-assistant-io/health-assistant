@@ -28,7 +28,6 @@ through packs); the coverage matrix documents this.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -191,36 +190,6 @@ def parse_item_file(
         path=path, stage=item_type.stage, digest=digest, collections=collections
     )
     return parsed, []
-
-
-def pack_digest(manifest: Mapping[str, object]) -> str:
-    """The whole-pack content digest: sha256 over the canonical manifest pin.
-
-    Digests the content-addressed part of the manifest — the declared
-    ``schema_version`` and the sorted ``(path, sha256)`` item pins — through
-    canonical JSON (sorted keys, no whitespace). Human-facing manifest fields
-    (description, license, priority) do not move the digest, and there are no
-    timestamps anywhere: the same content always digests the same.
-    """
-    item_files = manifest.get("item_files")
-    pins = (
-        sorted(
-            [entry["path"], entry["sha256"]]
-            for entry in item_files
-            if isinstance(entry, Mapping)
-            and isinstance(entry.get("path"), str)
-            and isinstance(entry.get("sha256"), str)
-        )
-        if isinstance(item_files, list)
-        else []
-    )
-    canonical = json.dumps(
-        {"schema_version": manifest.get("schema_version"), "item_files": pins},
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-    )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def iter_seed_keys(collections: Mapping[str, Iterable[dict]]) -> Iterable[tuple[str, str]]:

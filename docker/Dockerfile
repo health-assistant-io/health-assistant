@@ -27,6 +27,30 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev \
       --extra object-storage-s3 --extra object-storage-azure
 
+FROM base AS seedbundle
+# The image bakes the pinned, lock-verified default pack. The pack itself is
+# never in git: the lock is, the build fetches the tag and verifies both
+# digests + every per-file sha. Boot never fetches and never applies it.
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY backend/seed_bundle.lock.json /build/backend/seed_bundle.lock.json
+COPY backend/scripts/vendor_seed_bundle.py /build/backend/scripts/vendor_seed_bundle.py
+COPY backend/app/core/seed_pack /build/backend/app/core/seed_pack
+ARG SEED_PACK_TARBALL=""
+RUN --mount=type=bind,source=.,target=/build-context,ro \
+    --mount=type=cache,target=/root/.cache/seed-bundle \
+    if [ -n "$SEED_PACK_TARBALL" ]; then \
+      python /build/backend/scripts/vendor_seed_bundle.py --fetch \
+        --lock /build/backend/seed_bundle.lock.json --dest /seed_bundle \
+        --pack-tarball "/build-context/$SEED_PACK_TARBALL" \
+        --cache-dir /root/.cache/seed-bundle; \
+    else \
+      python /build/backend/scripts/vendor_seed_bundle.py --fetch \
+        --lock /build/backend/seed_bundle.lock.json --dest /seed_bundle \
+        --cache-dir /root/.cache/seed-bundle; \
+    fi
+
 FROM base AS runtime
 # Copy only the uv environment from the deps stage.
 ENV PATH="/app/.venv/bin:$PATH"
@@ -49,6 +73,9 @@ COPY backend/data /app/backend/data
 # this made production fail closed at startup while tests passed from a
 # checkout.
 COPY contracts /app/contracts
+COPY backend/seed_bundle.lock.json /app/backend/seed_bundle.lock.json
+COPY --from=seedbundle /seed_bundle /app/seed_bundle
+ENV HA_SEED_BUNDLE_DIR=/app/seed_bundle
 
 # Non-root runtime user (audit 2026-08 CFG-M5).
 RUN useradd --create-home --uid 10001 ha \

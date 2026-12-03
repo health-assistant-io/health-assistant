@@ -136,7 +136,7 @@ def test_0015_creates_lane_with_constraints_and_downgrade_removes_it(scratch_db,
     try:
         cur = conn.cursor()
         cur.execute("SELECT version_num FROM alembic_version")
-        assert cur.fetchone()[0] == "0025_document_object_key"
+        assert cur.fetchone()[0] == "0026_default_seed_source_kind"
         for table in TABLES:
             cur.execute("SELECT to_regclass(%s) IS NOT NULL", (f"public.{table}",))
             assert cur.fetchone()[0], f"{table} missing after 0015"

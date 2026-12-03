@@ -944,12 +944,15 @@ class SeedSourceKind(enum.StrEnum):
     """Where a seed pack comes from (``seed_sources.kind``).
 
     Closed behavioral vocabulary (constitution rule 7a): varchar + mirrored
-    CHECK. ``bundled`` is the trusted pack shipped with the app (auto-approved
-    by definition, ADR 0056); ``file`` an admin upload, ``git`` a pinned repo
-    ref, ``integration`` a host-discovered pack inside an installed
-    extension's content root, ``registry`` a future index entry.
+    CHECK. ``default`` is the image-baked catalog pack (system-only,
+    installed by an admin through the normal approve/apply lane); ``bundled``
+    is the retired trusted boot lane (kept for existing rows); ``file`` an
+    admin upload, ``git`` a pinned repo ref, ``integration`` a host-discovered
+    pack inside an installed extension's content root, ``registry`` a future
+    index entry.
     """
 
+    DEFAULT = "default"
     BUNDLED = "bundled"
     FILE = "file"
     GIT = "git"

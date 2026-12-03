@@ -169,11 +169,12 @@ class AnatomySeedMixin:
     async def seed_anatomy_figures(self, session: AsyncSession) -> dict[str, int]:
         """Seed the four default body figures (man/woman x front/back).
 
-        The WebP files are bundled-only side inputs under
-        ``data/seeds/anatomy_figures/`` (binary — never pack items in v1);
-        each file is stored as an object (``tenants/system/anatomy/``) and
-        the DB row records its key + pixel dimensions. Wikimedia surface
-        diagrams, CC BY-SA 3.0 (see NOTICE).
+        The WebP files are static app assets under
+        ``backend/data/anatomy_figures/`` (binary — never pack items); each
+        file is stored as an object (``tenants/system/anatomy/``) and the DB
+        row records its key + pixel dimensions. Wikimedia surface diagrams,
+        CC BY-SA 3.0 (see NOTICE). A pre-migration ``seeds/anatomy_figures``
+        directory is still honoured when the static one is absent.
 
         Idempotent: inserts missing rows and refreshes the image file when
         the seed changes. Markers are normalized 0-1 against pixel
@@ -193,7 +194,9 @@ class AnatomySeedMixin:
             ),
             ("woman-back", "woman-back.webp", "Female \u2014 Back", "woman", "back", 3),
         ]
-        seeds_dir = Path(self.seeds_dir) / "anatomy_figures"
+        figures_dir = Path(self.seeds_dir).parent / "anatomy_figures"
+        if not figures_dir.is_dir():
+            figures_dir = Path(self.seeds_dir) / "anatomy_figures"
         from app.services.anatomy.anatomy_service import (
             figure_key_for,
             figure_object_exists,
@@ -209,7 +212,7 @@ class AnatomySeedMixin:
 
         for slug, fname, label, fkey, vkey, order in spec:
             try:
-                src = seeds_dir / fname
+                src = figures_dir / fname
                 if not src.exists():
                     logger.warning(f"Figure seed not found: {src}")
                     local["errors"] += 1

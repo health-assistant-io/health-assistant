@@ -824,7 +824,8 @@ def parse_pack(
     parsed pack (per-stage item files with normalized collections) and an
     empty error list — the apply engine's input shape (program Phase 9B).
     """
-    from app.core.seed_pack.items import ParsedPack, pack_digest, parse_item_file
+    from app.core.seed_pack.canonical import pack_digest
+    from app.core.seed_pack.items import ParsedPack, parse_item_file
 
     errors = validate_pack(manifest, files, app_version=app_version)
     if errors:
@@ -851,7 +852,7 @@ def parse_pack(
     return (
         ParsedPack(
             manifest=dict(manifest),
-            digest=pack_digest(manifest),
+            digest=pack_digest(manifest, files),
             files=parsed_files,
         ),
         [],

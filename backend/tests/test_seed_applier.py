@@ -28,8 +28,6 @@ Pinned behaviors:
 from __future__ import annotations
 
 import asyncio
-import logging
-import shutil
 import uuid
 from datetime import UTC, datetime
 
@@ -38,7 +36,7 @@ from sqlalchemy import select, text
 
 from app.core.catalog_identity import seed_key_uuid
 from app.core.database import AsyncSessionLocal
-from app.core.seed_pack.bundled import bundled_seeds_dir
+from app.core.seed_pack.bundled import write_bundled_pack
 from app.models.concept_model import Concept, ConceptEdge
 from app.models.enums import (
     ConceptStatus,
@@ -59,11 +57,6 @@ from app.models.seed_source_model import (
     SeedVersionStatus,
 )
 from app.services.seed.applier import PackApplication, SeedApplyError, SeedPackApplier
-from app.services.seed.bundled_source import (
-    apply_bundled_on_boot,
-    ensure_approved_version,
-    ensure_bundled_source,
-)
 from app.services.seed.concepts import _seed_edge_identity
 from app.services.seed.planner import SeedPackPlanner
 from app.services.seed.service import SeedService
@@ -722,93 +715,81 @@ async def test_side_stages_run_bundled_only(db, monkeypatch, tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_bundled_boot_partial_keeps_pointer_and_logs_loudly(
-    db, monkeypatch, tmp_path, caplog
-):
-    """A PARTIAL apply keeps the pointer: the boot does not re-apply (a
-    permanent item error must not become a restart loop) — it logs the
-    item-error count loudly instead (the Phase 10 re-apply door retries)."""
-    upload_dir = tmp_path / "uploads"
-    monkeypatch.setattr("app.core.config.settings.HA_UPLOAD_DIR", str(upload_dir))
-    seeds = tmp_path / "seeds"
-    shutil.copytree(bundled_seeds_dir(), seeds)
+async def test_default_source_sync_registers_pending_then_up_to_date(db, monkeypatch, tmp_path):
+    """The image-baked ``default`` source registers its derived digest with no
+    network: first sync is ``registered`` (pending), the second is
+    ``up_to_date``; the normal approve lane then materializes the baked pack.
+    Upload is refused (image-backed), and disable/enable stay allowed."""
+    bundle = tmp_path / "seed_bundle"
+    write_bundled_pack(bundle)
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(bundle))
 
-    import json
+    from app.services.seed.default_source import ensure_default_source, load_baked_pack
+    from app.services.seed.sources_service import (
+        SeedSourceError,
+        approve_version,
+        pack_for_version,
+        register_upload,
+        set_enabled,
+        sync_source,
+    )
 
-    med_path = seeds / "medications.json"
-    data = json.loads(med_path.read_text())
-    data["items"][0]["name"] = f"Partial Probe {uuid.uuid4().hex[:8]}"
-    med_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-
-    from app.core.seed_pack.bundled import _CACHE, load_bundled_pack
-
-    _CACHE.clear()
-    pack = load_bundled_pack(seeds)
+    baked = load_baked_pack(bundle)
     async with AsyncSessionLocal() as session:
-        source = await ensure_bundled_source(session)
-        version, _created = await ensure_approved_version(
-            session, source, pack.digest, pack.manifest
-        )
-        source.current_version_id = version.id
-        session.add(
-            SeedImportRun(
-                source_version_id=version.id,
-                mode=SeedRunMode.APPLY,
-                status=SeedRunStatus.PARTIAL,
-                stats={"errors": 2},
-                finished_at=datetime.now(UTC),
+        source = await ensure_default_source(session)
+        first = await sync_source(session, source, actor=None)
+        assert first["status"] == "registered", first
+        version = await session.get(SeedSourceVersion, uuid.UUID(first["versions"][0]["id"]))
+        assert version is not None
+        assert version.status is SeedVersionStatus.PENDING
+        assert version.digest == baked.digest
+        assert len(version.digest) == 64
+
+        second = await sync_source(session, source, actor=None)
+        assert second["status"] == "up_to_date", second
+
+        class _Actor:
+            user_id = None
+
+        approved = await approve_version(session, version, actor=_Actor())
+        assert approved.status is SeedVersionStatus.APPROVED
+        applied_pack = await pack_for_version(session, source, version)
+        assert applied_pack.digest == baked.digest
+
+        try:
+            await register_upload(
+                session, source, content=b"{}", filename="not-allowed.json", actor=None
             )
-        )
-        await session.commit()
-        version_id = version.id
+        except SeedSourceError as exc:
+            assert exc.code == "INVALID_KIND"
+        else:  # pragma: no cover - the refusal is the assertion
+            raise AssertionError("the default source must refuse uploads")
 
-    with caplog.at_level(logging.WARNING, logger="app.services.seed.bundled_source"):
-        outcome = await apply_bundled_on_boot(seeds)
-    assert outcome is None, "a pointer-kept PARTIAL version must not re-apply on boot"
-    assert any("PARTIAL" in r.message and "2" in r.message for r in caplog.records), caplog.text
-
-    # cleanup: drop the probe version (cascades its runs; the bundled source
-    # row is shared — it stays), then restore the pristine bundled state.
-    async with AsyncSessionLocal() as session:
-        probe = await session.get(SeedSourceVersion, version_id)
-        await session.delete(probe)
+        assert (await set_enabled(session, source, False, actor=_Actor())).enabled is False
+        assert (await set_enabled(session, source, True, actor=_Actor())).enabled is True
+        await session.delete(source)
         await session.commit()
-    _CACHE.clear()
-    assert await apply_bundled_on_boot(bundled_seeds_dir()) is not None
 
 
 @pytest.mark.asyncio
-async def test_bundled_boot_applies_on_digest_change_then_skips(monkeypatch, tmp_path):
-    """The trusted bundled lane: a fresh digest applies (audited), an
-    unchanged digest skips, a re-edited seed applies again."""
-    upload_dir = tmp_path / "uploads"
-    monkeypatch.setattr("app.core.config.settings.HA_UPLOAD_DIR", str(upload_dir))
-    seeds = tmp_path / "seeds"
-    shutil.copytree(bundled_seeds_dir(), seeds)
+async def test_default_source_applies_through_the_normal_lane(db):
+    """A ``default`` source applies like any other source: approval is the
+    anchor, the applier writes rows/provenance and advances the pointer."""
+    pack = make_pack(
+        {"medications.json": [med_item("default-lane-med", "Default Lane Med")]},
+        pack_id="default-lane",
+        priority=0,
+    )
+    source, version = await make_source_version(
+        db, pack, kind=SeedSourceKind.DEFAULT, uri="app://default/test-lane"
+    )
+    outcome = await SeedPackApplier().apply(
+        [PackApplication(source=source, version=version, pack=pack)]
+    )
+    assert outcome.ok, outcome.plan_docs
+    assert outcome.statuses[version.id] is SeedRunStatus.OK
 
-    # make the digest unique per test run (the test DB persists across runs)
-    import json
-
-    med_path = seeds / "medications.json"
-    data = json.loads(med_path.read_text())
-    data["items"][0]["name"] = f"Boot Probe {uuid.uuid4().hex[:8]}"
-    med_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-
-    from app.core.seed_pack.bundled import _CACHE
-
-    _CACHE.clear()  # boot reads the seeds dir fresh; the loader caches per dir
-    first = await apply_bundled_on_boot(seeds)
-    assert first, "a changed bundled digest must apply"
-    second = await apply_bundled_on_boot(seeds)
-    assert second is None, "an unchanged digest must skip the boot apply"
-
-    data["items"][0]["name"] = f"Boot Probe {uuid.uuid4().hex[:8]}"
-    med_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    _CACHE.clear()
-    third = await apply_bundled_on_boot(seeds)
-    assert third, "re-editing a seed applies again on the next boot"
-
-    # restore the pristine bundled content for the rest of the suite (the
-    # probe digest changed item[0]'s name in the shared test DB)
-    _CACHE.clear()
-    assert await apply_bundled_on_boot(bundled_seeds_dir()) is not None
+    await cleanup_med(db, "medication:default-lane-med")
+    await db.delete(version)
+    await db.delete(source)
+    await db.commit()

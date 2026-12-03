@@ -111,14 +111,14 @@ async def lifespan(app: FastAPI):
             _abort_or_warn(e, "Instance settings initialization")
 
         try:
-            logger.info("Running bundled seed pack apply (digest-gated, ADR 0056)...")
-            boot_stats = await boot.apply_bundled_seed_pack()
-            if boot_stats is None:
-                logger.info("Bundled seed pack digest unchanged — no boot apply needed.")
-            else:
-                logger.info("Bundled seed pack applied: %s", boot_stats)
+            logger.info("Seeding app-required system vocabularies (plan 80 §5.10)...")
+            system_stats = await boot.seed_system_vocabularies()
+            logger.info(
+                "System vocabularies seeded: %s",
+                {name: stats.get("errors", 0) for name, stats in system_stats.items()},
+            )
         except Exception as e:
-            _abort_or_warn(e, "Catalog seeding")
+            _abort_or_warn(e, "System vocabulary seeding")
 
         try:
             await boot.initialize_integration_registry()

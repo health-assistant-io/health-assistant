@@ -71,7 +71,7 @@ Source view (`GET /admin/seed-sources` entries):
 
 ```json
 {
-  "id": "…", "tenant_id": null, "kind": "file|git|registry|bundled",
+  "id": "…", "tenant_id": null, "kind": "default|file|git|registry|bundled",
   "uri": "…", "ref_spec": "v1.2.3", "subpath": "packs/core",
   "priority": 100, "scope": "system|tenant", "enabled": true,
   "auth_secret_ref": "github-read",
@@ -147,10 +147,14 @@ map to 409 except `PACK_INVALID` (422), grammar/`INVALID_*` (400) and
 - **Adopt commits before re-applying:** the applier plans on its own
   lock-holding connection, so the `user_modified` clears must be committed
   first (the lane already commits per stage).
-- **Bundled guards:** the bundled lane cannot be created, synced,
-  disabled, retired, approved or revoked (`BUNDLED_IMMUTABLE`) — its
-  rollback is the previous bundled digest at boot; its PARTIAL re-apply
-  door is the same apply endpoint.
+- **Default lane:** `default` is the image-baked catalog (system-only,
+  priority 0, canonical `app://default/seed-bundle` URI). Sync reads the
+  baked bundle (no network) and registers its derived digest as `pending`;
+  approve/reject/revoke/disable/retire use the normal lane; upload is
+  refused (`INVALID_KIND`). Boot never creates or applies it.
+- **Bundled guards (retired):** the legacy `bundled` kind cannot be created,
+  synced, disabled, retired, approved or revoked (`BUNDLED_IMMUTABLE`); no
+  boot path uses it.
 - **Git auth:** the slot's token rides `GIT_CONFIG_*` environment
   (`http.extraHeader`), never argv/URL; git redirects are disabled
   (`http.followRedirects=false`) so the checked host is the connected
