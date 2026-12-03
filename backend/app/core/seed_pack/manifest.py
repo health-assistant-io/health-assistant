@@ -46,6 +46,8 @@ MANIFEST_NAME = "manifest.json"
 MAX_ITEM_FILES = 200
 MAX_DESCRIPTION_CHARS = 500
 MAX_REPLACES_KEYS = 500
+MAX_NOTICES = 20
+MAX_THIRD_PARTY = 20
 
 MAX_ITEM_FILE_BYTES = 5 * 1024 * 1024
 """Per-item-file byte cap (the shipped seeds total ~150 KB; untrusted packs
@@ -59,6 +61,8 @@ MAX_JSON_DEPTH = 16
 
 MAX_JSON_NODES = 100_000
 """Maximum total node count (objects, arrays, scalars) per parsed item file."""
+
+PACK_ROLES = ("catalog", "supplement", "overlay")
 
 MANIFEST_REQUIRED = (
     "id",
@@ -108,6 +112,10 @@ ERROR_CODES = frozenset(
         "ITEM_JSON_TOO_WIDE",
         "ITEM_FIELD_INVALID",
         "DUPLICATE_SEED_KEY",
+        "ROLE_INVALID",
+        "NOTICES_INVALID",
+        "NOTICE_PATH_INVALID",
+        "THIRD_PARTY_INVALID",
     }
 )
 """The closed typed-error vocabulary of the validator (test-pinned).
@@ -238,9 +246,15 @@ MANIFEST_KNOWN_FIELDS = frozenset(
         "description",
         "replaces",
         "item_files",
+        "notices",
+        "third_party",
+        "role",
     }
 )
 """Every manifest field the contract defines (schema ``properties`` parity)."""
+
+NOTICE_KNOWN_FIELDS = frozenset({"path", "sha256"})
+THIRD_PARTY_KNOWN_FIELDS = frozenset({"system", "license", "notice"})
 
 ITEM_FILE_KNOWN_FIELDS = frozenset({"path", "sha256"})
 """Every ``item_files[]`` entry field the contract defines.
@@ -330,6 +344,44 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
             )
         )
 
+    role = manifest.get("role")
+    if role is not None:
+        if role not in PACK_ROLES:
+            errors.append(
+                PackError("ROLE_INVALID", "role", f"{role!r} is not one of {PACK_ROLES}")
+            )
+        elif role == "catalog":
+            if scope != "system":
+                errors.append(PackError("SCOPE_INVALID", "role", "a catalog pack is system-scope"))
+            elif isinstance(priority, int) and priority != 0:
+                errors.append(
+                    PackError("PRIORITY_SCOPE_MISMATCH", "priority", "catalog packs use priority 0")
+                )
+        elif role == "supplement":
+            if scope != "system":
+                errors.append(
+                    PackError("SCOPE_INVALID", "role", "a supplement pack is system-scope")
+                )
+            elif isinstance(priority, int) and not 100 <= priority <= 199:
+                errors.append(
+                    PackError(
+                        "PRIORITY_SCOPE_MISMATCH",
+                        "priority",
+                        "supplement packs use priority 100-199",
+                    )
+                )
+        elif role == "overlay":
+            if scope != "tenant":
+                errors.append(PackError("SCOPE_INVALID", "role", "an overlay pack is tenant-scope"))
+            elif isinstance(priority, int) and not 200 <= priority <= 999:
+                errors.append(
+                    PackError(
+                        "PRIORITY_SCOPE_MISMATCH",
+                        "priority",
+                        "overlay packs use priority 200-999",
+                    )
+                )
+
     min_app = manifest.get("min_app_version")
     if min_app is not None and not (isinstance(min_app, str) and _SEMVER_RE.match(min_app)):
         errors.append(PackError("VERSION_INVALID", "min_app_version", f"{min_app!r} is not semver"))
@@ -347,6 +399,8 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
         )
 
     errors.extend(_validate_replaces(manifest.get("replaces")))
+    errors.extend(_validate_notices(manifest.get("notices")))
+    errors.extend(_validate_third_party(manifest.get("third_party")))
     errors.extend(_validate_item_file_entries(manifest.get("item_files")))
 
     # The item-type coverage matrix (ADR 0056): unknown and app-only item
@@ -372,6 +426,92 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
                     )
                 )
     return errors
+
+
+def _notice_path_error(path: object) -> str | None:
+    """The typed path-safety code for a notice/licence path.
+
+    Notices live at the pack root or under ``notices/`` and are not JSON, so
+    ``item_path_error`` (which requires ``items/**.json``) cannot be reused.
+    Hostile forms are refused with ``NOTICE_PATH_INVALID``.
+    """
+    if not isinstance(path, str) or not path or len(path) > 512:
+        return "NOTICE_PATH_INVALID"
+    if "\\" in path or path.startswith("/") or PureWindowsPath(path).drive:
+        return "NOTICE_PATH_INVALID"
+    if any(part in ("", ".", "..") for part in path.split("/")):
+        return "NOTICE_PATH_INVALID"
+    if path.startswith("items/"):
+        return "NOTICE_PATH_INVALID"
+    return None
+
+
+def _validate_notices(notices: object) -> Iterable[PackError]:
+    if notices is None:
+        return
+    if not isinstance(notices, list) or not notices:
+        yield PackError("NOTICES_INVALID", "notices", "must be a non-empty list")
+        return
+    if len(notices) > MAX_NOTICES:
+        yield PackError("NOTICES_INVALID", "notices", f"more than {MAX_NOTICES} notices")
+    seen: set[str] = set()
+    for entry in notices:
+        if not isinstance(entry, Mapping):
+            yield PackError("NOTICES_INVALID", "notices", "entries must be objects")
+            continue
+        for key in entry:
+            if key not in NOTICE_KNOWN_FIELDS:
+                yield PackError("NOTICES_INVALID", "notices", f"{key!r} is not a notice field")
+        path = entry.get("path")
+        digest = entry.get("sha256")
+        code = _notice_path_error(path)
+        if code is not None:
+            yield PackError(code, "notices", f"{path!r} is not a safe notice path")
+        elif isinstance(path, str):
+            if path in seen:
+                yield PackError("NOTICES_INVALID", "notices", f"duplicate notice path {path!r}")
+            seen.add(path)
+        if not isinstance(digest, str) or not _SHA256_RE.match(digest):
+            yield PackError(
+                "NOTICES_INVALID", "notices", f"sha256 for {path!r} must be 64 lowercase hex"
+            )
+
+
+def _validate_third_party(entries: object) -> Iterable[PackError]:
+    if entries is None:
+        return
+    if not isinstance(entries, list) or not entries:
+        yield PackError("THIRD_PARTY_INVALID", "third_party", "must be a non-empty list")
+        return
+    if len(entries) > MAX_THIRD_PARTY:
+        yield PackError(
+            "THIRD_PARTY_INVALID", "third_party", f"more than {MAX_THIRD_PARTY} entries"
+        )
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            yield PackError("THIRD_PARTY_INVALID", "third_party", "entries must be objects")
+            continue
+        for key in entry:
+            if key not in THIRD_PARTY_KNOWN_FIELDS:
+                yield PackError(
+                    "THIRD_PARTY_INVALID", "third_party", f"{key!r} is not a third-party field"
+                )
+        system = entry.get("system")
+        license_id = entry.get("license")
+        notice = entry.get("notice")
+        if not isinstance(system, str) or not re.match(r"^[a-z][a-z0-9-]{1,63}$", system):
+            yield PackError(
+                "THIRD_PARTY_INVALID", "third_party", f"{system!r} is not a kebab-case system"
+            )
+        if license_id not in LICENSE_ALLOWLIST:
+            yield PackError(
+                "LICENSE_NOT_ALLOWED",
+                "third_party",
+                f"{license_id!r} not in {sorted(LICENSE_ALLOWLIST)}",
+            )
+        code = _notice_path_error(notice)
+        if code is not None:
+            yield PackError(code, "third_party", f"{notice!r} is not a safe notice path")
 
 
 def _validate_replaces(replaces: object) -> Iterable[PackError]:

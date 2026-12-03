@@ -60,6 +60,7 @@ inject an ``httpx.AsyncClient``-shaped transport and a resolver.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import json
 import logging
@@ -580,11 +581,22 @@ def pack_files_from_zip(
         raise SeedTransportError("ARCHIVE_INVALID", "content is not a valid zip archive") from exc
 
 
+def _is_notice_entry(name: str) -> bool:
+    """A notice/licence entry inside a pack archive (never an item file)."""
+    if name.startswith("notices/"):
+        return True
+    return "/" not in name and (name.startswith("NOTICE") or name.startswith("LICENSE"))
+
+
 def split_archive(
     data: bytes, *, max_entry_bytes: int | None = None, max_total_bytes: int | None = None
 ) -> tuple[dict, dict[str, bytes]]:
     """Extract + split an archive into ``(manifest, item_files)`` — the
-    ``parse_pack`` input shape (the manifest decoded, item files only)."""
+    ``parse_pack`` input shape (the manifest decoded, item files only).
+
+    Notice/licence entries are pinned by the manifest but are not item files:
+    they are verified against ``notices[]`` and kept out of the parse input.
+    """
     from app.core.seed_pack.manifest import MAX_ITEM_FILE_BYTES, MAX_PACK_TOTAL_BYTES
 
     files = pack_files_from_zip(
@@ -599,6 +611,18 @@ def split_archive(
         raise SeedTransportError("ARCHIVE_INVALID", "manifest.json is not valid JSON") from exc
     if not isinstance(manifest, dict) or not manifest:
         raise SeedTransportError("ARCHIVE_INVALID", "manifest.json must be a JSON object")
+
+    notices = {path: files.pop(path) for path in list(files) if _is_notice_entry(path)}
+    for entry in manifest.get("notices", []) or []:
+        if not isinstance(entry, dict):
+            continue
+        path = entry.get("path")
+        digest = entry.get("sha256")
+        content = notices.get(path)
+        if content is None or hashlib.sha256(content).hexdigest() != digest:
+            raise SeedTransportError(
+                "ARCHIVE_INVALID", f"pinned notice {path!r} is missing or changed"
+            )
     return manifest, files
 
 

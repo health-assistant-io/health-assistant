@@ -277,6 +277,32 @@ def test_pack_zip_round_trips_through_the_guard():
     assert set(item_files) == {"items/medications.json"}
 
 
+def test_pack_zip_carries_pinned_notices_without_treating_them_as_items():
+    notice = b"LOINC notice\n"
+    digest = hashlib.sha256(notice).hexdigest()
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "notices/loinc.txt", "sha256": digest}]},
+        extra_entries={"notices/loinc.txt": notice, "NOTICE": b"pack notice\n"},
+    )
+    files = pack_files_from_zip(
+        data, max_entry_bytes=5 * 1024 * 1024, max_total_bytes=64 * 1024 * 1024
+    )
+    assert "notices/loinc.txt" in files and "NOTICE" in files
+    manifest, item_files = split_archive(data)
+    assert manifest["notices"][0]["path"] == "notices/loinc.txt"
+    assert set(item_files) == {"items/medications.json"}
+
+
+def test_pack_zip_rejects_a_changed_pinned_notice():
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "NOTICE", "sha256": "0" * 64}]},
+        extra_entries={"NOTICE": b"changed\n"},
+    )
+    with pytest.raises(SeedTransportError) as excinfo:
+        split_archive(data)
+    assert excinfo.value.code == "ARCHIVE_INVALID"
+
+
 def test_archive_refuses_unknown_entries():
     data = _pack_zip(extra_entries={"run.sh": b"#!/bin/sh\n"})
     with pytest.raises(SeedTransportError) as excinfo:

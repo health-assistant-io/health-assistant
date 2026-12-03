@@ -18,8 +18,13 @@ from app.core.seed_pack import (
     MANIFEST_REQUIRED,
     MAX_DESCRIPTION_CHARS,
     MAX_ITEM_FILES,
+    MAX_NOTICES,
     MAX_REPLACES_KEYS,
+    MAX_THIRD_PARTY,
+    NOTICE_KNOWN_FIELDS,
+    PACK_ROLES,
     PACK_SCHEMA_VERSION,
+    THIRD_PARTY_KNOWN_FIELDS,
     PRIORITY_MAX,
     PRIORITY_MIN,
     PackError,
@@ -191,6 +196,10 @@ def test_error_vocabulary_is_closed():
         "ITEM_JSON_TOO_WIDE",
         "ITEM_FIELD_INVALID",
         "DUPLICATE_SEED_KEY",
+        "ROLE_INVALID",
+        "NOTICES_INVALID",
+        "NOTICE_PATH_INVALID",
+        "THIRD_PARTY_INVALID",
     } == ERROR_CODES
     fixtures = json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))
     fixture_codes = {case["error"] for case in fixtures["cases"] if case["expect"] == "invalid"}
@@ -246,6 +255,11 @@ def test_schema_and_validator_stay_in_parity():
     assert properties["replaces"]["items"]["pattern"] == _SEED_KEY_RE.pattern
     assert properties["replaces"]["maxItems"] == MAX_REPLACES_KEYS
     assert properties["replaces"]["uniqueItems"] is True
+    assert properties["role"]["enum"] == list(PACK_ROLES)
+    assert set(properties["notices"]["items"]["required"]) == set(NOTICE_KNOWN_FIELDS)
+    assert properties["notices"]["maxItems"] == MAX_NOTICES
+    assert set(properties["third_party"]["items"]["required"]) == set(THIRD_PARTY_KNOWN_FIELDS)
+    assert properties["third_party"]["maxItems"] == MAX_THIRD_PARTY
     item_files = properties["item_files"]
     assert item_files["minItems"] == 1
     assert item_files["maxItems"] == MAX_ITEM_FILES
@@ -357,3 +371,40 @@ def test_cli_validate_reports_escape_as_failure(tmp_path, capsys):
 
     assert exit_code == 1
     assert "ITEM_PATH_ESCAPE" in out
+
+
+def _role_manifest(**overrides):
+    manifest = {
+        "id": "health-core-catalog",
+        "schema_version": "1.0",
+        "version": "2026.12.0",
+        "license": "CC-BY-4.0",
+        "scope": "system",
+        "priority": 0,
+        "item_files": [{"path": "items/concepts.json", "sha256": "0" * 64}],
+    }
+    manifest.update(overrides)
+    return manifest
+
+
+def test_notices_and_third_party_are_accepted():
+    manifest = _role_manifest(
+        role="catalog",
+        notices=[{"path": "NOTICE", "sha256": "1" * 64}, {"path": "notices/loinc.txt", "sha256": "2" * 64}],
+        third_party=[{"system": "loinc", "license": "CC-BY-4.0", "notice": "notices/loinc.txt"}],
+    )
+    assert validate_manifest(manifest) == []
+
+
+def test_notice_paths_cannot_escape_or_enter_items():
+    manifest = _role_manifest(notices=[{"path": "../NOTICE", "sha256": "1" * 64}])
+    assert {error.code for error in validate_manifest(manifest)} == {"NOTICE_PATH_INVALID"}
+    manifest = _role_manifest(notices=[{"path": "items/concepts.json", "sha256": "1" * 64}])
+    assert {error.code for error in validate_manifest(manifest)} == {"NOTICE_PATH_INVALID"}
+
+
+def test_third_party_license_must_be_allowed():
+    manifest = _role_manifest(
+        third_party=[{"system": "who", "license": "Proprietary", "notice": "NOTICE"}]
+    )
+    assert {error.code for error in validate_manifest(manifest)} == {"LICENSE_NOT_ALLOWED"}
