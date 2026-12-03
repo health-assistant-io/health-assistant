@@ -136,9 +136,18 @@ async def seed_demo_data(database_url: str | None = None) -> None:
     on every boot is cheap.
     """
     from app.core import tenant_context
+    from app.core.config import settings
     from app.core.database import AsyncSessionLocal
     from app.services.seed.service import SeedService
+    from scripts.seed_demo import ensure_demo_target
     from scripts.seed_demo import seed as _seed_demo
+
+    url = database_url or settings.HA_DATABASE_URL
+    # §13 target guard before any write: a ``demo_mode=true`` instance pointed
+    # at a non-``*_demo`` database must not receive a single catalog row. The
+    # demo seeder re-checks both guards, but that is too late for a catalog it
+    # would have committed first.
+    ensure_demo_target(url)
 
     with tenant_context.system_scope("boot:demo-catalog"):
         async with AsyncSessionLocal() as db:
@@ -146,7 +155,7 @@ async def seed_demo_data(database_url: str | None = None) -> None:
             await db.commit()
 
     with tenant_context.system_scope("boot:demo-seed"):
-        await _seed_demo(database_url=database_url)
+        await _seed_demo(database_url=url)
 
 
 async def prepare_first_run_setup_token() -> None:

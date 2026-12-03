@@ -70,8 +70,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its SNOMED-compatible content to the openly licensed IPS Terminology (CC BY
   4.0).
 
-### Added
-
 - **Six interface languages.** The UI now ships English, Greek, Spanish,
   German, French and Simplified Chinese (`zh-Hans`). One locale registry
   (`frontend/src/lib/locales.ts`) drives the i18n resources, the language menus,

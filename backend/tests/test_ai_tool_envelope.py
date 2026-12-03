@@ -104,6 +104,10 @@ def _referenced_names(node: ast.AST) -> set[str]:
         elif isinstance(child, (ast.Import, ast.ImportFrom)):
             if isinstance(child, ast.ImportFrom) and child.module:
                 names.add(child.module)
+                # ``catalog_search_service.search_catalogs``-style imports
+                # record the full dotted module; the marker set names the
+                # basename, so add it too or the scanner misses the tool.
+                names.add(child.module.rsplit(".", 1)[-1])
             for alias in child.names:
                 names.add(alias.name)
     return names
@@ -138,18 +142,85 @@ def _write_calls(function: ast.AST) -> list[str]:
     return offenders
 
 
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _module_file(module: str) -> Path | None:
+    """Resolve an ``app.*`` module to its source file without importing it."""
+    base = BACKEND_ROOT
+    for part in module.split("."):
+        base = base / part
+    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _definitions(tree: ast.AST, name: str):
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name == name
+        ):
+            yield node
+
+
+def _imported_service_writes(module: str, symbol: str, called_attrs: set[str]) -> list[str]:
+    """Writes performed by an imported service callable (function or method).
+
+    A class is checked only through the methods this module actually calls
+    (``called_attrs``), so a mixed service such as ``ConceptService`` is not
+    flagged when a tool only uses its read methods.
+    """
+    path = _module_file(module)
+    if path is None:
+        return []
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    offenders: list[str] = []
+    for definition in _definitions(tree, symbol):
+        if isinstance(definition, ast.ClassDef):
+            for method in definition.body:
+                if (
+                    isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and method.name in called_attrs
+                    and _write_calls(method)
+                ):
+                    offenders.append(f"{module}.{symbol}.{method.name}")
+        elif _write_calls(definition):
+            offenders.append(f"{module}.{symbol}")
+    return offenders
+
+
 def test_plan_named_tools_are_declared():
     assert PLAN_REQUIRED_TOOLS <= PACK_TEXT_TOOL_NAMES
 
 
 def test_inventory_covers_every_catalog_bound_tool():
-    """A new catalog-reading tool must be added to the envelope inventory."""
+    """A new catalog-reading tool must be declared, and every declared tool
+    must still be detected.
+
+    Both directions matter: the scanner once missed the flagship
+    ``search_catalogs`` (dotted-module import) while the one-directional
+    assertion stayed green, so the declared set is now proven against the
+    detected set too.
+    """
     detected = _catalog_bound_tools()
-    missing = detected - PACK_TEXT_TOOL_NAMES
-    assert not missing, (
+    undeclared = detected - PACK_TEXT_TOOL_NAMES
+    assert not undeclared, (
         "catalog-bound tools missing from PACK_TEXT_TOOL_NAMES (wrap them at the "
-        f"registry boundary): {sorted(missing)}"
+        f"registry boundary): {sorted(undeclared)}"
     )
+    undetected = PACK_TEXT_TOOL_NAMES - detected
+    assert not undetected, (
+        "declared catalog-text tools not detected by the scanner (extend "
+        f"CATALOG_MARKERS): {sorted(undetected)}"
+    )
+
+
+def test_inventory_detects_every_plan_named_tool():
+    """The plan's named catalog surfaces must be among the detected tools."""
+    missing = PLAN_REQUIRED_TOOLS - _catalog_bound_tools()
+    assert not missing, f"the scanner missed the plan's named catalog tools: {sorted(missing)}"
 
 
 def test_entry_module_wraps_every_declared_tool():
@@ -229,6 +300,53 @@ def test_no_non_hitl_tool_performs_a_domain_write():
     assert not offenders, (
         "a non-HITL chat tool performs a domain write; route it through a "
         "propose_* HITL card: " + ", ".join(sorted(offenders))
+    )
+
+
+def test_write_service_scan_detects_a_known_writer():
+    """Non-vacuity guard: the import scan must flag a real write service."""
+    offenders = _imported_service_writes(
+        "app.services.catalog.catalog_write_service", "create_medication", set()
+    )
+    assert offenders, "the imported-write scan found no write in a known write service"
+
+
+def test_no_non_hitl_tool_module_imports_a_write_service():
+    """A read-only chat tool may not import a service callable that writes.
+
+    ``test_no_non_hitl_tool_performs_a_domain_write`` only sees a tool's own
+    ``db.add/delete/...`` calls. This scan follows the imports instead: a tool
+    that reached a domain write through an imported catalog/seed service would
+    otherwise pass. The check is static and reads the service source, so it
+    needs no database.
+    """
+    offenders: list[str] = []
+    for path in sorted(TOOLS_DIR.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        has_non_hitl_tool = any(
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and any(_decorator_name(dec) == "tool" for dec in node.decorator_list)
+            and not _is_hitl(node.name)
+            for node in ast.walk(tree)
+        )
+        if not has_non_hitl_tool:
+            continue
+        called_attrs = {
+            call.func.attr
+            for call in ast.walk(tree)
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ImportFrom) or not node.module:
+                continue
+            if not node.module.startswith("app.services"):
+                continue
+            for alias in node.names:
+                offenders.extend(_imported_service_writes(node.module, alias.name, called_attrs))
+    assert not offenders, (
+        "a non-HITL chat tool imports a write-capable service; catalog text "
+        "stays read-only and writes go through a propose_* HITL card: "
+        + ", ".join(sorted(set(offenders)))
     )
 
 

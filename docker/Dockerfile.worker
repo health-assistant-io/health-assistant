@@ -59,8 +59,10 @@ COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
 COPY backend/scripts /app/backend/scripts
-# Seed JSONs + catalogs read at runtime (startup seed_all, demo mode's
-# sample PDF) — omitting this dir shipped images whose seed stages ran empty.
+# Authoring seed JSONs + catalogs read at runtime (the demo/CLI authoring
+# path, demo mode's sample PDF) — boot no longer applies the catalog; the baked
+# pack lives under /app/seed_bundle. Omitting this dir shipped images whose
+# authoring seed stages ran empty.
 COPY backend/data /app/backend/data
 # Family contracts read at runtime (the extension registry resolves
 # /app/contracts; the worker shares the app modules).

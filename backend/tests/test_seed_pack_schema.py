@@ -24,9 +24,9 @@ from app.core.seed_pack import (
     NOTICE_KNOWN_FIELDS,
     PACK_ROLES,
     PACK_SCHEMA_VERSION,
-    THIRD_PARTY_KNOWN_FIELDS,
     PRIORITY_MAX,
     PRIORITY_MIN,
+    THIRD_PARTY_KNOWN_FIELDS,
     PackError,
     content_digest,
     item_path_error,
@@ -390,7 +390,10 @@ def _role_manifest(**overrides):
 def test_notices_and_third_party_are_accepted():
     manifest = _role_manifest(
         role="catalog",
-        notices=[{"path": "NOTICE", "sha256": "1" * 64}, {"path": "notices/loinc.txt", "sha256": "2" * 64}],
+        notices=[
+            {"path": "NOTICE", "sha256": "1" * 64},
+            {"path": "notices/loinc.txt", "sha256": "2" * 64},
+        ],
         third_party=[{"system": "loinc", "license": "CC-BY-4.0", "notice": "notices/loinc.txt"}],
     )
     assert validate_manifest(manifest) == []

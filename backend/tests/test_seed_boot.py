@@ -8,6 +8,7 @@ head) so a reintroduced boot apply fails here.
 
 from __future__ import annotations
 
+import ast
 import os
 import subprocess
 import sys
@@ -25,6 +26,11 @@ from app.core import boot
 from app.core.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
+MAIN_PY = BACKEND / "app" / "main.py"
+#: Catalog appliers the lifespan must never call (boot writes no catalog).
+LIFESPAN_CATALOG_CALLS = frozenset(
+    {"apply_bundled_seed_pack", "seed_all", "seed_catalog", "seed_bundled"}
+)
 CATALOG_TABLES = (
     "concepts",
     "concept_edges",
@@ -132,6 +138,64 @@ async def test_fresh_boot_writes_no_catalog_rows(boot_db):
     assert await _count(boot_db, "seed_sources") == 0, "boot registered a seed source"
     assert await _count(boot_db, "seed_source_versions") == 0
     assert await _count(boot_db, "seed_import_runs") == 0
+
+
+def _callee_name(call: ast.Call) -> str:
+    if isinstance(call.func, ast.Attribute):
+        return call.func.attr
+    if isinstance(call.func, ast.Name):
+        return call.func.id
+    return ""
+
+
+def test_main_lifespan_applies_no_catalog():
+    """The lifespan must not call a catalog applier.
+
+    The runtime test above proves the boot functions write no catalog rows; this
+    source-level pin proves ``main.py`` itself never re-adds a catalog seed, so a
+    reintroduced ``seed_all``/``seed_catalog`` in the lifespan fails here even
+    when the database steps cannot be observed.
+    """
+    tree = ast.parse(MAIN_PY.read_text(encoding="utf-8"))
+    lifespan = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "lifespan"
+    )
+    offenders = sorted(
+        _callee_name(call)
+        for call in ast.walk(lifespan)
+        if isinstance(call, ast.Call) and _callee_name(call) in LIFESPAN_CATALOG_CALLS
+    )
+    assert not offenders, f"main.lifespan applies catalog content: {offenders}"
+
+
+@pytest.mark.asyncio
+async def test_demo_data_refuses_before_catalog_seeding(monkeypatch):
+    """The §13 target guard runs before the demo catalog is committed.
+
+    A ``demo_mode=true`` instance pointed at a non-``*_demo`` database used to
+    receive catalog rows before ``seed_demo`` refused. The guard must fire first,
+    so this pins the ordering without touching the database.
+    """
+    from scripts import seed_demo
+
+    called: list[str] = []
+
+    def _refuse(url: str) -> str:
+        raise seed_demo.Refusal(f"{url} is not a demo database")
+
+    class _RecordingSeedService:
+        async def seed_catalog(self, *args, **kwargs):
+            called.append("catalog")
+
+    monkeypatch.setattr(seed_demo, "ensure_demo_target", _refuse)
+    monkeypatch.setattr("app.services.seed.service.SeedService", _RecordingSeedService)
+
+    with pytest.raises(seed_demo.Refusal):
+        await boot.seed_demo_data(database_url="postgresql+asyncpg://u:p@db/not_demo")
+
+    assert called == [], "the catalog was seeded before the §13 target guard"
 
 
 @pytest.mark.asyncio
