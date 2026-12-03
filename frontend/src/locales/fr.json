@@ -3352,7 +3352,6 @@
   },
   "seed_sources": {
     "catalog": {
-      "title": "Installer un catalogue",
       "subtitle": "L’image contient un catalogue par défaut épinglé. Installez-le, importez un autre pack ou continuez sans catalogue (avancé ; les écritures cliniques sont bloquées).",
       "available": "Catalogue par défaut disponible",
       "version": "Version {{version}}",
@@ -3388,6 +3387,7 @@
     "disabled": "Désactivée",
     "last_check": "vérifiée",
     "available": "Disponible",
+    "provisional": "Provisoire — pas encore publié",
     "update_banner_title": "Mise à jour du catalogue par défaut disponible",
     "update_banner_body": "Version {{from}} → {{to}}. Le catalogue installé reste actif jusqu’à la mise à jour.",
     "update": "Mettre à jour",

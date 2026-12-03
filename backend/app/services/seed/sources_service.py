@@ -463,24 +463,48 @@ async def sync_source(session: AsyncSession, source: SeedSource, *, actor=None) 
     return {"status": "registered", "versions": [version.to_dict()]}
 
 
+def _baked_bundle_present() -> bool:
+    """Whether the image baked a bundle manifest (not whether it is valid)."""
+    from app.core.seed_pack.manifest import MANIFEST_NAME
+    from app.services.seed.default_source import bundle_dir
+
+    return (bundle_dir() / MANIFEST_NAME).is_file()
+
+
+async def _load_baked_pack_typed():
+    """Read the baked pack off the event loop; corruption is a typed refusal.
+
+    Absence is checked with :func:`_baked_bundle_present` by the caller so an
+    absent bundle keeps its ``PACK_NOT_FOUND`` meaning; a present-but-corrupt
+    bundle raises ``PACK_INVALID`` instead of being mistaken for absent.
+    """
+    from app.core.seed_pack.bundled import SeedPackInvalid
+    from app.services.seed.default_source import load_baked_pack
+
+    try:
+        return await anyio.to_thread.run_sync(load_baked_pack)
+    except (SeedPackInvalid, OSError, ValueError) as exc:
+        raise SeedSourceError("PACK_INVALID", f"the baked bundle is invalid: {exc}"[:400]) from exc
+
+
 async def _sync_default_source(session: AsyncSession, source: SeedSource, *, actor=None) -> dict:
     """Register the image-baked pack's derived digest as ``pending`` (no network).
 
     The bundle was lock-verified at image build; sync only re-validates it
     through the pack contract. A digest already registered is ``up_to_date``.
     """
-    from app.services.seed.default_source import load_baked_pack
-
     await session.execute(
         text("SELECT pg_advisory_xact_lock(:k)"), {"k": _sync_lock_key(source.id)}
     )
     source.last_check_at = datetime.now(UTC)
-    try:
-        parsed = await anyio.to_thread.run_sync(load_baked_pack)
-    except Exception as exc:
-        message = f"PACK_NOT_FOUND: baked bundle unreadable ({exc})"[:500]
+    if not _baked_bundle_present():
+        message = (
+            "PACK_NOT_FOUND: the image-baked default catalog is not available "
+            "(the P1.8 baseline lock is not published yet)"
+        )
         source.last_error = message
-        raise SeedSourceError("PACK_NOT_FOUND", message) from exc
+        raise SeedSourceError("PACK_NOT_FOUND", message)
+    parsed = await _load_baked_pack_typed()
     _check_manifest_coherence(source, parsed.manifest)
     existing = (
         await session.execute(
@@ -971,14 +995,13 @@ async def pack_for_version(
             )
         return pack
     if source.kind is SeedSourceKind.DEFAULT:
-        from app.services.seed.default_source import load_baked_pack
-
-        try:
-            pack = await anyio.to_thread.run_sync(load_baked_pack)
-        except Exception as exc:
+        if not _baked_bundle_present():
             raise SeedSourceError(
-                "PACK_NOT_FOUND", f"the baked bundle is unreadable: {exc}"[:400]
-            ) from exc
+                "PACK_NOT_FOUND",
+                "the image-baked default catalog is not available "
+                "(the P1.8 baseline lock is not published yet)",
+            )
+        pack = await _load_baked_pack_typed()
         if pack.digest != version.digest:
             raise SeedSourceError(
                 "DIGEST_DRIFT",
@@ -1247,16 +1270,15 @@ async def install_default(session: AsyncSession, *, actor) -> dict:
             "FORBIDDEN_SCOPE", "installing the default catalog is SYSTEM_ADMIN-only"
         )
 
-    from app.services.seed.default_source import ensure_default_source, load_baked_pack
+    from app.services.seed.default_source import ensure_default_source
 
-    try:
-        await anyio.to_thread.run_sync(load_baked_pack)
-    except Exception as exc:
+    if not _baked_bundle_present():
         raise SeedSourceError(
             "PACK_NOT_FOUND",
             "the image-baked default catalog is not available "
-            f"(the baseline lock is not published yet): {exc}"[:400],
-        ) from exc
+            "(the P1.8 baseline lock is not published yet)",
+        )
+    await _load_baked_pack_typed()
 
     source = await ensure_default_source(session)
     await session.flush()
@@ -1591,8 +1613,9 @@ async def list_sources_for_actor(session: AsyncSession, actor) -> list[dict]:
             # The image default is *available* before any DB row exists: the
             # tile is synthesised from the baked bundle or shipped snapshot
             # (no boot write, never auto-approved). Absent both → no tile
-            # (plan 80 §5.10/P2.4/P2.9).
-            tile = catalog_admin_service.available_default_tile()
+            # (plan 80 §5.10/P2.4/P2.9). The baseline read above is reused so
+            # the Sources GET reads the baked bundle once, not twice.
+            tile = catalog_admin_service.available_default_tile(baseline)
             if tile is not None:
                 views.insert(0, tile)
         for view in views:
@@ -1607,8 +1630,13 @@ async def list_sources_for_actor(session: AsyncSession, actor) -> list[dict]:
 def _behind_baseline_fact(
     view: dict[str, Any], baseline: dict[str, Any] | None
 ) -> tuple[bool, str | None]:
-    """Whether an installed source's current version is behind the baseline."""
-    if baseline is None:
+    """Whether an installed source's current version is behind the baseline.
+
+    A *provisional* baseline is the authoring snapshot, not a published tag
+    (P1.8): comparing against it would flag every source as behind an
+    unpublished placeholder, so the signal is skipped until the tag exists.
+    """
+    if baseline is None or baseline.get("provisional"):
         return False, None
     current_id = view.get("current_version_id")
     current = next(
@@ -1634,14 +1662,14 @@ async def _baked_default_fact() -> dict[str, Any] | None:
 
     Prefers the image-baked bundle; the shipped official snapshot is the
     fetch-free fallback when the image has no bundle (plan 80 P2.4/P2.6).
-    Read off the event loop: the bundle reader re-validates every item file.
+    A present-but-corrupt bundle is a typed ``PACK_INVALID`` — it must not be
+    mistaken for "no bundle" and silently replaced by the provisional
+    snapshot. Read off the event loop: the bundle reader re-validates every
+    item file.
     """
     from app.services.seed import official_index
-    from app.services.seed.default_source import load_baked_pack
 
-    try:
-        pack = await anyio.to_thread.run_sync(load_baked_pack)
-    except Exception:
+    if not _baked_bundle_present():
         try:
             snapshot = official_index.load_official_snapshot()
         except official_index.SeedIndexError:
@@ -1658,7 +1686,12 @@ async def _baked_default_fact() -> dict[str, Any] | None:
             "tag": snapshot.get("tag"),
             "commit": snapshot.get("commit"),
             "provisional": bool(snapshot.get("provisional")),
+            "baked": False,
+            "role": selected.get("role", "catalog"),
+            "notices": [],
+            "third_party": [],
         }
+    pack = await _load_baked_pack_typed()
     manifest = pack.manifest
     return {
         "id": manifest.get("id"),
@@ -1667,6 +1700,10 @@ async def _baked_default_fact() -> dict[str, Any] | None:
         "tag": None,
         "commit": None,
         "provisional": False,
+        "baked": True,
+        "role": manifest.get("role", "catalog"),
+        "notices": list(manifest.get("notices") or []),
+        "third_party": list(manifest.get("third_party") or []),
     }
 
 

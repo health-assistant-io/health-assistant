@@ -199,6 +199,31 @@
       "order": 38
     },
     {
+      "id": "discover-official-updates",
+      "verb": "Discover and pin newer official catalog releases",
+      "summary": "The app ships a snapshot of the official catalog repository; a system admin can check newer release tags, read each tag's index digest, and pin one through the normal sync to pending lane.",
+      "category": "integrate",
+      "status": "shipped",
+      "proofs": [
+        "The Sources page shows the official catalog snapshot before any DB row exists, without a boot fetch",
+        "Check for updates reads the stored repository's release tags and each candidate tag's index digest",
+        "Pinning a tag registers its digest as a pending version and refuses drift before apply",
+        "A provisional snapshot is labelled, and a snapshot tile never offers Install",
+        "Tenant admins never see the official tile or the check/pin actions"
+      ],
+      "links": [
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/seeding-and-demos"
+        }
+      ],
+      "platforms": [
+        "selfhosted",
+        "web"
+      ],
+      "order": 41
+    },
+    {
       "id": "coding-system-registry",
       "verb": "Extend the coding systems your catalog speaks",
       "summary": "One app-owned registry row per coding system drives the FHIR facade, code badges and seed-pack validation, so adding a system (for example MONDO or RXNORM) is one row and its notice rather than an enum migration.",

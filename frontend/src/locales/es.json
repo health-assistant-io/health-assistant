@@ -3326,7 +3326,6 @@
   },
   "seed_sources": {
     "catalog": {
-      "title": "Instalar un catálogo",
       "subtitle": "La imagen incluye un catálogo predeterminado fijado. Instálelo, importe otro paquete o continúe sin catálogo (avanzado; las escrituras clínicas quedan bloqueadas).",
       "available": "Catálogo predeterminado disponible",
       "version": "Versión {{version}}",
@@ -3351,6 +3350,7 @@
     "disabled": "Desactivada",
     "last_check": "comprobada",
     "available": "Disponible",
+    "provisional": "Provisional — aún no publicado",
     "update_banner_title": "Actualización del catálogo predeterminado disponible",
     "update_banner_body": "Versión {{from}} → {{to}}. El catálogo instalado sigue activo hasta que actualices.",
     "update": "Actualizar",

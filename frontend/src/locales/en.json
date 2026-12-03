@@ -3192,7 +3192,6 @@
   },
   "seed_sources": {
     "catalog": {
-      "title": "Install a catalog",
       "subtitle": "The image ships a pinned default catalog. Install it, import another pack, or continue without one (advanced — clinical writes are gated).",
       "available": "Default catalog available",
       "version": "Version {{version}}",
@@ -3228,6 +3227,7 @@
     "disabled": "Disabled",
     "last_check": "checked",
     "available": "Available",
+    "provisional": "Provisional — not yet published",
     "update_banner_title": "Default catalog update available",
     "update_banner_body": "Version {{from}} → {{to}}. The installed catalog stays active until you update.",
     "update": "Update",

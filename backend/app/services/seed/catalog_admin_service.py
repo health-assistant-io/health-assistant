@@ -173,26 +173,34 @@ async def require_catalog(request: Request) -> None:
     )
 
 
-def _default_tile() -> dict[str, Any] | None:
-    """The synthetic *available* tile from the baked bundle or shipped snapshot.
+def _baked_bundle_present() -> bool:
+    """Whether the image baked a bundle manifest (not whether it is valid)."""
+    from app.core.seed_pack.manifest import MANIFEST_NAME
+    from app.services.seed.default_source import bundle_dir
 
-    The baked bundle is authoritative when present; without one (the P1.8
-    publication is not built into this image) the shipped official snapshot
-    still offers the fetch-free discovery tile (plan 80 P2.4). Neither path
-    creates a DB row or writes anything.
+    return (bundle_dir() / MANIFEST_NAME).is_file()
+
+
+def _baked_pack():
+    """Load the baked pack, turning corruption into a typed refusal.
+
+    Absence is checked by :func:`_baked_bundle_present` before this is called;
+    a present-but-corrupt bundle must never masquerade as "no bundle" and fall
+    back to the snapshot (plan 80 P2.4 review).
     """
-    from app.services.seed.default_source import (
-        DEFAULT_SOURCE_URI,
-        load_baked_pack,
-    )
+    from app.core.seed_pack.bundled import SeedPackInvalid
+    from app.services.seed.default_source import load_baked_pack
+    from app.services.seed.sources_service import SeedSourceError
 
     try:
-        pack = load_baked_pack()
-    except Exception as exc:
-        logger.info("default catalog tile unavailable (no baked bundle): %s", exc)
-        from app.services.seed import official_index
+        return load_baked_pack()
+    except (SeedPackInvalid, OSError, ValueError) as exc:
+        raise SeedSourceError("PACK_INVALID", str(exc)[:400]) from exc
 
-        return official_index.snapshot_tile()
+
+def _tile_from_baked_pack(pack) -> dict[str, Any]:
+    from app.services.seed.default_source import DEFAULT_SOURCE_URI
+
     manifest = pack.manifest
     return {
         "id": None,
@@ -213,6 +221,7 @@ def _default_tile() -> dict[str, Any] | None:
         "synthetic": True,
         "available": True,
         "snapshot": False,
+        "installable": True,
         "install_endpoint": "/api/v1/admin/seed-sources/install-default",
         "pack_id": manifest.get("id"),
         "pack_version": manifest.get("version"),
@@ -224,9 +233,70 @@ def _default_tile() -> dict[str, Any] | None:
     }
 
 
-def available_default_tile() -> dict[str, Any] | None:
+def _tile_from_baseline(baseline: dict[str, Any]) -> dict[str, Any]:
+    """Build the baked tile from the already-read baseline fact (no second read)."""
+    from app.services.seed.default_source import DEFAULT_SOURCE_URI
+
+    return {
+        "id": None,
+        "tenant_id": None,
+        "kind": "default",
+        "uri": DEFAULT_SOURCE_URI,
+        "ref_spec": None,
+        "subpath": None,
+        "priority": 0,
+        "scope": "system",
+        "enabled": False,
+        "auth_secret_ref": None,
+        "current_version_id": None,
+        "last_check_at": None,
+        "last_error": None,
+        "created_at": None,
+        "updated_at": None,
+        "synthetic": True,
+        "available": True,
+        "snapshot": False,
+        "installable": True,
+        "install_endpoint": "/api/v1/admin/seed-sources/install-default",
+        "pack_id": baseline.get("id"),
+        "pack_version": baseline.get("version"),
+        "digest": baseline.get("digest"),
+        "pack_role": baseline.get("role", "catalog"),
+        "notices": list(baseline.get("notices") or []),
+        "third_party": list(baseline.get("third_party") or []),
+        "versions": [],
+    }
+
+
+def _default_tile(baseline: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """The synthetic *available* tile from the baked bundle or shipped snapshot.
+
+    The baked bundle is authoritative when present; without one (the P1.8
+    publication is not built into this image) the shipped official snapshot
+    still offers the fetch-free discovery tile (plan 80 P2.4). Neither path
+    creates a DB row or writes anything.
+
+    ``baseline`` (from ``sources_service._baked_default_fact``) lets the Sources
+    GET reuse the single baked-read it already performed instead of reading the
+    bundle a second time synchronously.
+    """
+    from app.services.seed import official_index
+
+    if baseline is not None:
+        if baseline.get("baked"):
+            return _tile_from_baseline(baseline)
+        # A snapshot baseline (provisional or published) still yields the
+        # discovery tile; only the baked bundle can be installed.
+        return official_index.snapshot_tile()
+    if not _baked_bundle_present():
+        logger.info("default catalog tile unavailable (no baked bundle)")
+        return official_index.snapshot_tile()
+    return _tile_from_baked_pack(_baked_pack())
+
+
+def available_default_tile(baseline: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Public alias for the synthetic tile (used by the Sources view + CLI)."""
-    return _default_tile()
+    return _default_tile(baseline)
 
 
 async def catalog_picker_data() -> dict[str, Any]:
@@ -238,18 +308,16 @@ async def catalog_picker_data() -> dict[str, Any]:
     """
     pack = None
     source = None
-    try:
-        from app.services.seed.default_source import load_baked_pack
-
-        pack = load_baked_pack()
+    if _baked_bundle_present():
+        pack = _baked_pack()
         source = "baked"
-    except Exception:
-        try:
-            from app.core.seed_pack.bundled import load_bundled_pack
+    else:
+        from app.core.seed_pack.bundled import SeedPackInvalid, load_bundled_pack
 
+        try:
             pack = load_bundled_pack()
             source = "authoring"
-        except Exception as exc:
+        except SeedPackInvalid as exc:
             logger.warning("no catalog picker pack available: %s", exc)
             return {"source": None, "omb": {}, "specialties": []}
     omb = pack.stage_data("omb_picklist") if pack is not None else {}

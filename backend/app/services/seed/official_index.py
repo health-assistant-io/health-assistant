@@ -11,6 +11,10 @@ snapshot adds the resolved ``repository``, release ``tag`` and ``commit`` to
 the index packs; the digest stays in wire form on disk and is normalized to the
 bare storage form when it is mapped onto a source/version row.
 
+While the snapshot is ``provisional`` (P1.8 has not published the first
+immutable tag yet) its digest is the **authoring bundle**, not a release-index
+digest — the tile says so and is not installable.
+
 This module is deliberately network-free: it validates the JSON shapes and
 writes/reads the snapshot. Discovery (``ls-remote`` + per-tag index fetch) lives
 in :mod:`app.services.seed.discovery`; the release/CI writer is
@@ -363,6 +367,7 @@ def snapshot_tile() -> dict[str, Any] | None:
     pack = select_pack(snapshot["packs"])
     if pack is None:
         return None
+    provisional = bool(snapshot.get("provisional"))
     return {
         "id": None,
         "tenant_id": None,
@@ -382,8 +387,13 @@ def snapshot_tile() -> dict[str, Any] | None:
         "synthetic": True,
         "available": True,
         "snapshot": True,
-        "provisional": bool(snapshot.get("provisional")),
-        "install_endpoint": "/api/v1/admin/seed-sources/install-default",
+        "provisional": provisional,
+        # The snapshot is discovery-only: install-default reads the image's
+        # baked bundle, never the snapshot, so this tile must not offer Install
+        # (a provisional snapshot additionally points at the authoring bundle,
+        # not a published tag, until P1.8).
+        "installable": False,
+        "install_endpoint": None,
         "pack_id": pack.get("id"),
         "pack_version": pack.get("version"),
         "digest": normalize_digest(pack.get("digest")),

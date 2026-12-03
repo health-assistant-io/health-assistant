@@ -3328,7 +3328,6 @@
   },
   "seed_sources": {
     "catalog": {
-      "title": "安装目录",
       "subtitle": "镜像包含固定的默认目录。您可以安装它、导入其他资源包，或不使用目录继续（高级；临床写入将被阻止）。",
       "available": "默认目录可用",
       "version": "版本 {{version}}",
@@ -3364,6 +3363,7 @@
     "disabled": "已停用",
     "last_check": "已检查",
     "available": "可用",
+    "provisional": "临时快照 — 尚未发布",
     "update_banner_title": "默认目录有可用更新",
     "update_banner_body": "版本 {{from}} → {{to}}。在您更新之前，已安装的目录保持启用。",
     "update": "更新",

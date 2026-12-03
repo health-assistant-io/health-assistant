@@ -128,6 +128,16 @@ jobs:
           else
             echo "seed_bundle.lock.json is not committed yet — P1 publication pending"
           fi
+      - name: Official seed snapshot drift gate (plan 80 P2.4)
+        # Until P1.8 publishes the first immutable tag, the committed snapshot
+        # is provisional and its digest is the authoring bundle's. This test
+        # runs `scripts/sync_official_index.py --check` against that index so a
+        # seed change without a snapshot regeneration fails here; the tripwire
+        # in the same suite forces a regeneration when P1.8 lands.
+        run: |
+          cd backend
+          export PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          uv run pytest tests/test_seed_official_snapshot.py -q
       - name: Contract drift gate (identity-auth §18)
         env:
           POSTGRES_USER: neuronection_health_owner

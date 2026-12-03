@@ -13,6 +13,7 @@ import ast
 import json
 import subprocess
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,7 @@ from app.models.audit_model import AuditEvent
 from app.models.enums import SeedVersionStatus
 from app.models.seed_source_model import SeedSource, SeedSourceVersion
 from app.models.user_model import Role
-from app.services.seed import discovery, transport
+from app.services.seed import discovery, sources_service, transport
 from tests._auth_helpers import auth_headers, create_tenant, create_user
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -375,6 +376,104 @@ async def test_check_signals_a_same_version_different_digest(
     assert moved["digest"] == replacement
 
     await _cleanup_source(source["id"])
+
+
+@pytest.mark.asyncio
+async def test_check_reports_a_source_behind_a_published_baseline(
+    async_client: AsyncClient, system_admin_headers, tmp_path, local_git, monkeypatch
+):
+    repo, first, _second = _two_tag_repo(tmp_path)
+    source = await _create_source(async_client, system_admin_headers, uri=str(repo))
+    synced = await async_client.post(
+        f"/api/v1/admin/seed-sources/{source['id']}/sync", headers=system_admin_headers
+    )
+    assert synced.status_code == 200, synced.text
+    version = synced.json()["versions"][0]
+    async with AsyncSessionLocal() as db:
+        row = await db.get(SeedSource, uuid.UUID(source["id"]))
+        current = await db.get(SeedSourceVersion, uuid.UUID(version["id"]))
+        assert row is not None and current is not None
+        current.status = SeedVersionStatus.APPROVED
+        row.current_version_id = current.id
+        await db.commit()
+        assert current.digest == first
+
+    async def published_baseline():
+        return {
+            "id": "health-default-catalog",
+            "version": "2026.12.03",
+            "digest": "f" * 64,
+            "tag": "v2026.12.03",
+            "commit": "e" * 40,
+            "provisional": False,
+            "baked": True,
+            "role": "catalog",
+            "notices": [],
+            "third_party": [],
+        }
+
+    monkeypatch.setattr(sources_service, "_baked_default_fact", published_baseline)
+    response = await async_client.post(
+        f"/api/v1/admin/seed-sources/{source['id']}/check-updates",
+        headers=system_admin_headers,
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["baseline"]["provisional"] is False
+    assert body["behind_baseline"] is True
+    assert body["behind_baseline_reason"] == "newer_version"
+
+    await _cleanup_source(source["id"])
+
+
+def test_provisional_baseline_is_skipped_by_the_behind_fact():
+    """An unpublished placeholder must not flag an installed source as behind."""
+    view = {
+        "current_version_id": "v1",
+        "versions": [
+            {"id": "v1", "pack_version": "2026.12.01", "digest": "a" * 64},
+        ],
+    }
+    assert sources_service._behind_baseline_fact(
+        view,
+        {
+            "version": "2026.12.03",
+            "digest": "b" * 64,
+            "tag": "v2026.12.03",
+            "provisional": True,
+        },
+    ) == (False, None)
+
+
+def test_comparator_newer_version_and_approved_at_fallback():
+    behind, reason = discovery.is_behind(
+        baseline_version="2026.12.03",
+        current_version="2026.12.01",
+        baseline_digest="a" * 64,
+        current_digest="b" * 64,
+    )
+    assert (behind, reason) == (True, "newer_version")
+
+    # Non-numeric versions fall back to the approved timestamp vs the tag date.
+    behind, reason = discovery.is_behind(
+        baseline_version="baseline-next",
+        current_version="source-custom",
+        baseline_digest="a" * 64,
+        current_digest="b" * 64,
+        baseline_tag="v2026.12.03",
+        current_approved_at="2026-12-01T00:00:00Z",
+    )
+    assert (behind, reason) == (True, "newer_version")
+
+    behind, reason = discovery.is_behind(
+        baseline_version="baseline-next",
+        current_version="source-custom",
+        baseline_digest="a" * 64,
+        current_digest="b" * 64,
+        baseline_tag="v2026.12.01",
+        current_approved_at=datetime(2026, 12, 3, tzinfo=UTC),
+    )
+    assert (behind, reason) == (False, None)
 
 
 def test_select_candidates_orders_release_tags_and_caps(monkeypatch):

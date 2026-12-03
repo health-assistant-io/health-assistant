@@ -2,10 +2,13 @@
 
 Pinned behaviours:
 
-* the committed snapshot validates and carries a published digest per pack;
-* the Sources page synthesises the *available* default tile from the snapshot
-  when no baked bundle exists, creates **no DB row** and never fetches;
-* an absent snapshot yields no tile (nothing is fabricated);
+* the committed snapshot validates and carries the authoring-bundle digest per
+  pack (provisional until P1.8 publishes the first immutable tag);
+* the Sources page synthesises a discovery-only tile from the provisional
+  snapshot when no baked bundle exists, creates **no DB row**, never fetches
+  and is **not installable** (the baked-bundle tile stays installable);
+* an absent snapshot yields no tile; a corrupt baked bundle is a typed refusal,
+  never silently replaced by the snapshot;
 * ``scripts/sync_official_index.py`` writes a deterministic snapshot from a
   validated index and its ``--check`` mode refuses drift/provisional snapshots.
 """
@@ -19,9 +22,12 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 
 from app.core.database import AsyncSessionLocal
+from app.core.seed_pack.bundled import build_bundled_pack, write_bundled_pack
+from app.core.seed_pack.canonical import pack_digest
 from app.models.seed_source_model import SeedSource
 from app.models.user_model import Role
-from app.services.seed import official_index
+from app.services.seed import catalog_admin_service, official_index
+from app.services.seed.sources_service import SeedSourceError
 from scripts import sync_official_index
 from tests._auth_helpers import auth_headers, create_tenant, create_user
 
@@ -90,7 +96,11 @@ def test_committed_snapshot_is_valid_and_publishes_a_digest():
     snapshot = official_index.load_official_snapshot()
     assert snapshot is not None
     assert snapshot["repository"] == "https://github.com/health-assistant-io/health-assistant-seeds"
-    assert snapshot["provisional"] is True
+    assert snapshot["provisional"] is True, (
+        "The official snapshot is no longer provisional: P1.8 published the first tag. "
+        "Regenerate the snapshot from the published seeds repository and update this "
+        "tripwire (and the overview test) instead of flipping it blindly."
+    )
     assert official_index.is_release_tag(snapshot["tag"])
     assert len(snapshot["commit"]) == 40
     assert snapshot["packs"]
@@ -117,7 +127,11 @@ async def test_available_tile_is_synthesised_from_the_snapshot_without_a_row(
     assert tile["kind"] == "default"
     assert tile["snapshot"] is True
     assert tile["available"] is True
-    assert tile["install_endpoint"].endswith("/install-default")
+    assert tile["provisional"] is True
+    assert tile["installable"] is False
+    assert tile["install_endpoint"] is None
+    assert tile["ref_spec"] == "v2026.12.03"
+    assert tile["subpath"] == "packs/neuronection/health-default-catalog"
     assert tile["pack_id"]
     assert len(tile["digest"]) == 64
     assert tile["published_digest"].startswith("sha256:")
@@ -135,6 +149,83 @@ async def test_absent_snapshot_yields_no_tile(
     response = await async_client.get("/api/v1/admin/seed-sources", headers=system_admin_headers)
     assert response.status_code == 200
     assert not any(source.get("synthetic") for source in response.json())
+
+
+def test_baked_bundle_tile_stays_installable(tmp_path, monkeypatch):
+    """A real baked bundle is the published lane: its tile keeps Install."""
+    write_bundled_pack(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+
+    tile = catalog_admin_service.available_default_tile()
+
+    assert tile is not None
+    assert tile["snapshot"] is False
+    assert tile["installable"] is True
+    assert tile["install_endpoint"].endswith("/install-default")
+    assert tile["pack_version"] == "1.0.0"
+
+
+def test_corrupt_baked_bundle_is_not_masked_as_the_snapshot(tmp_path, monkeypatch):
+    """A present-but-broken bundle is a typed refusal, not "no bundle"."""
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    (bundle / "manifest.json").write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(bundle))
+
+    with pytest.raises(SeedSourceError) as excinfo:
+        catalog_admin_service.available_default_tile()
+
+    assert excinfo.value.code == "PACK_INVALID"
+
+
+def test_committed_provisional_snapshot_matches_the_authoring_bundle(tmp_path):
+    """Snapshot drift fails the test/release path via ``--check``.
+
+    While the snapshot is provisional its digest is the authoring bundle's.
+    P1.8 replaces it with the published tag's digest, at which point this test
+    skips and the tripwire in ``test_committed_snapshot...`` forces the update.
+    """
+    snapshot = official_index.load_official_snapshot()
+    assert snapshot is not None
+    if not snapshot.get("provisional"):
+        pytest.skip("published snapshot (P1.8): verify against the seeds repo index instead")
+
+    manifest, files = build_bundled_pack()
+    committed = snapshot["packs"][0]
+    index = _index(pack_id=committed["id"])
+    pack = index["packs"][0]
+    pack.update(
+        {
+            "path": committed["path"],
+            "manifest": committed["manifest"],
+            "itemTypes": committed["itemTypes"],
+            "license": manifest["license"],
+            "role": manifest.get("role", "catalog"),
+            "version": manifest["version"],
+            "digest": f"sha256:{pack_digest(manifest, files)}",
+        }
+    )
+    index_path = tmp_path / "seed-repo.json"
+    index_path.write_text(json.dumps(index), encoding="utf-8")
+
+    args = [
+        "--index",
+        str(index_path),
+        "--repository",
+        snapshot["repository"],
+        "--tag",
+        snapshot["tag"],
+        "--commit",
+        snapshot["commit"],
+        "--out",
+        str(official_index.snapshot_path()),
+        "--check",
+        "--allow-provisional",
+    ]
+    assert sync_official_index.main(args) == 0, (
+        "the committed provisional snapshot drifted from the authoring bundle — "
+        "regenerate it with sync_official_index.py"
+    )
 
 
 @pytest.mark.asyncio

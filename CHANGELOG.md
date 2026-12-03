@@ -97,14 +97,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   baked bundle file, not the catalog tables.
 - **Official snapshot + update discovery/pin.** The app now ships
   `backend/data/seed_repo/official-snapshot.json` (repository, tag, commit and
-  the published digest per pack), written/checked by
-  `backend/scripts/sync_official_index.py`; the Sources page synthesises the
-  *available* default tile from it when no image bundle exists, with no DB row
-  and no boot fetch. A SYSTEM_ADMIN can **Check for updates** on a git source —
+  the **provisional snapshot (not a published tag yet)** carrying the
+  authoring-bundle digest per pack), written/checked by
+  `backend/scripts/sync_official_index.py`; the Sources page synthesises a
+  discovery-only *available* tile from it when no image bundle exists, with no
+  DB row and no boot fetch. A snapshot tile never offers Install (install
+  reads the image's baked bundle); while provisional it also shows
+  **Provisional — not yet published** until P1.8 publishes the tag. A
+  SYSTEM_ADMIN can **Check for updates** on a git source —
   guarded `git ls-remote --tags` plus each candidate tag's `seed-repo.json`
   (`POST /admin/seed-sources/{id}/check-updates`) — see the newer tags and their
   digests, a same-version/different-digest signal, and whether the source is
-  behind the shipped baseline, then **pin** one tag
+  behind the shipped **published** baseline (skipped while the snapshot is
+  provisional), then **pin** one tag
   (`POST /admin/seed-sources/{id}/pin`). The pin asserts the shown digest again
   after the normal sync and refuses drift (`DIGEST_DRIFT`), rolling the ref and
   version back together. Tenant admins get the hidden 404; both actions are

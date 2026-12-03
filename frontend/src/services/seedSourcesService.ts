@@ -67,6 +67,12 @@ export interface SeedSource {
   /** The image-baked default is *available* before any DB row exists. */
   synthetic?: boolean;
   available?: boolean;
+  /** True for a tile synthesised from the app-shipped official snapshot. */
+  snapshot?: boolean;
+  /** The snapshot is provisional until P1.8 publishes the first tag. */
+  provisional?: boolean;
+  /** False for a snapshot tile — it is discovery-only, install reads the bundle. */
+  installable?: boolean;
   install_endpoint?: string | null;
   pack_id?: string | null;
   pack_version?: string | null;

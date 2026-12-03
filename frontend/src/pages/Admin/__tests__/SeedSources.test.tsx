@@ -463,6 +463,9 @@ describe('SeedSources', () => {
       versions: [],
       synthetic: true,
       available: true,
+      snapshot: false,
+      installable: true,
+      install_endpoint: '/api/v1/admin/seed-sources/install-default',
       pack_id: 'default-catalog',
       pack_version: '1.0.0',
       digest: 'd'.repeat(64),
@@ -488,6 +491,46 @@ describe('SeedSources', () => {
     for (const call of vi.mocked(api.post).mock.calls) {
       expect(String(call[0])).not.toContain('/null/');
     }
+  });
+
+  it('marks a provisional snapshot tile and hides Install', async () => {
+    const tile = {
+      ...sourceRow(),
+      id: null as unknown as string,
+      kind: 'default' as const,
+      uri: 'https://github.com/health-assistant-io/health-assistant-seeds',
+      ref_spec: 'v2026.12.03',
+      subpath: 'packs/neuronection/health-default-catalog',
+      priority: 0,
+      enabled: false,
+      current_version_id: null,
+      versions: [],
+      synthetic: true,
+      available: true,
+      snapshot: true,
+      provisional: true,
+      installable: false,
+      install_endpoint: null,
+      pack_id: 'health-default-catalog',
+      pack_version: '1.0.0',
+      digest: 'd'.repeat(64),
+      notices: [],
+      update_available: null,
+    };
+    mocked.listSeedSources.mockResolvedValue([tile]);
+
+    render(<SeedSources scope="system" />);
+
+    expect((await screen.findAllByText('Provisional — not yet published')).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText('https://github.com/health-assistant-io/health-assistant-seeds'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('v2026.12.03 · packs/neuronection/health-default-catalog'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Install default catalog' }),
+    ).not.toBeInTheDocument();
   });
 
   it('offers the default catalog update and only applies it on click', async () => {

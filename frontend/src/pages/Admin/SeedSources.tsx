@@ -413,6 +413,11 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
             <tbody>
               {sources.map((source) => {
                 const synthetic = Boolean(source.synthetic) || !source.id;
+                const provisional = synthetic && Boolean(source.provisional);
+                const installable =
+                  synthetic &&
+                  source.installable !== false &&
+                  Boolean(source.install_endpoint);
                 const Icon = KIND_ICON[source.kind] ?? Package;
                 const version = synthetic ? undefined : currentVersionOf(source);
                 const applied = synthetic ? undefined : appliedVersionOf(source);
@@ -457,8 +462,13 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                               {packId} v{packVersion ?? '—'}
                             </span>
                           )}
-                          <Badge variant="success">
-                            {t('seed_sources.available', 'Available')}
+                          <Badge variant={provisional ? 'warning' : 'success'}>
+                            {provisional
+                              ? t(
+                                  'seed_sources.provisional',
+                                  'Provisional — not yet published',
+                                )
+                              : t('seed_sources.available', 'Available')}
                           </Badge>
                           {notices.length > 0 && (
                             <ul className="list-disc pl-4 text-xs text-gray-500 dark:text-dark-muted">
@@ -506,8 +516,13 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                     </td>
                     <td className="px-4 py-3">
                       {synthetic ? (
-                        <Badge variant="success">
-                          {t('seed_sources.available', 'Available')}
+                        <Badge variant={provisional ? 'warning' : 'success'}>
+                          {provisional
+                            ? t(
+                                'seed_sources.provisional',
+                                'Provisional — not yet published',
+                              )
+                            : t('seed_sources.available', 'Available')}
                         </Badge>
                       ) : (
                         <>
@@ -538,7 +553,8 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {synthetic ? (
-                          canManage && (
+                          canManage &&
+                          installable && (
                             <Button
                               type="button"
                               loading={busy === 'install-default'}

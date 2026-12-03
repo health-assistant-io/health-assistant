@@ -3340,7 +3340,6 @@
   },
   "seed_sources": {
     "catalog": {
-      "title": "Katalog installieren",
       "subtitle": "Das Image enthält einen festgeschriebenen Standardkatalog. Installieren Sie ihn, importieren Sie ein anderes Paket oder fahren Sie ohne Katalog fort (fortgeschritten; klinische Schreibvorgänge sind gesperrt).",
       "available": "Standardkatalog verfügbar",
       "version": "Version {{version}}",
@@ -3439,6 +3438,7 @@
     "disabled": "Deaktiviert",
     "last_check": "geprüft",
     "available": "Verfügbar",
+    "provisional": "Vorläufig — noch nicht veröffentlicht",
     "update_banner_title": "Update für den Standardkatalog verfügbar",
     "update_banner_body": "Version {{from}} → {{to}}. Der installierte Katalog bleibt aktiv, bis Sie aktualisieren.",
     "update": "Aktualisieren",
