@@ -164,3 +164,25 @@ def test_domain_schemas_refuse_an_unknown_coding_system():
         BiomarkerCreate(name="Bad", coding_system="not-a-system")
     with pytest.raises(ValidationError):
         ClinicalEventUpdate(coding_system="not-a-system")
+
+
+def test_assistance_schema_accepts_any_registered_system():
+    """The AI anatomy-graph output schema takes registry ids too."""
+    from app.ai.schemas.assistance import AnatomyImportNode as AssistanceNode
+
+    node = AssistanceNode(
+        slug="heart", name="Heart", class_concept_slug="organ", standard_system="mondo"
+    )
+    assert node.standard_system == "mondo"
+
+
+def test_assistance_schema_refuses_an_unknown_coding_system():
+    from app.ai.schemas.assistance import AnatomyImportNode as AssistanceNode
+
+    with pytest.raises(ValidationError):
+        AssistanceNode(
+            slug="heart",
+            name="Heart",
+            class_concept_slug="organ",
+            standard_system="not-a-system",
+        )
