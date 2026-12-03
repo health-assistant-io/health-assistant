@@ -87,6 +87,18 @@ jobs:
           # top-level `integrations` package is importable during tests.
           export PYTHONPATH="$(cd .. && pwd):$(pwd)"
           uv run pytest
+      - name: Seed contract marker wall (plan 80 P2.5)
+        env:
+          POSTGRES_USER: neuronection_health_owner
+          POSTGRES_PASSWORD: password
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_DB: neuronection_health_test
+          REDIS_URL: redis://localhost:6379
+        run: |
+          cd backend
+          export PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          uv run pytest -m seed_contract -q
       - name: Bridge SDK schema drift gate (plan 32 D11)
         # career's openapi --check precedent: the committed schema + the
         # generated python/ts model layers must regenerate byte-identically
@@ -105,6 +117,17 @@ jobs:
         # round-trip through the canonical pack zip (unpack sha256-verified).
         # DB-free: runs before/without the pytest step's services.
         run: bash scripts/check-seed-pack.sh
+      - name: Seed bundle lock gate (ADR-0078)
+        # The committed lock is the image pin and the review artifact. It is
+        # presence-gated until P1 publishes the repository tag (P3 makes it
+        # strict); a present lock must verify offline.
+        run: |
+          cd backend
+          if [ -f seed_bundle.lock.json ]; then
+            uv run python scripts/vendor_seed_bundle.py --verify-lock
+          else
+            echo "seed_bundle.lock.json is not committed yet — P1 publication pending"
+          fi
       - name: Contract drift gate (identity-auth §18)
         env:
           POSTGRES_USER: neuronection_health_owner

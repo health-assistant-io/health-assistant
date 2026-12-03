@@ -7,6 +7,62 @@ from tests.seed_utils import seed_with_commit
 
 
 @pytest.mark.asyncio
+async def test_seed_system_runs_only_the_three_vocabulary_stages(monkeypatch):
+    """``seed_system`` is the boot contract: retention policies, proposal
+    kinds and AI task defs — never a catalog stage (plan 80 §5.10)."""
+    svc = SeedService()
+    calls: list[str] = []
+
+    for name in ("retention_policies", "proposal_kinds", "ai_task_defs"):
+
+        async def _stub(_session, _name=name):
+            calls.append(_name)
+            return {"added": 0, "updated": 0, "skipped": 0, "errors": 0}
+
+        monkeypatch.setattr(svc, f"seed_{name}", _stub)
+
+    class _Session:
+        pass
+
+    result = await svc.seed_system(_Session())
+
+    assert calls == ["retention_policies", "proposal_kinds", "ai_task_defs"]
+    assert set(result) == {"retention_policies", "proposal_kinds", "ai_task_defs"}
+
+
+@pytest.mark.asyncio
+async def test_seed_catalog_skips_system_stages_and_optional_figures(monkeypatch):
+    """The demo boot needs catalog content without the app-only vocabularies
+    or the static figure assets it cannot write."""
+    svc = SeedService()
+    calls: list[str] = []
+
+    for name in svc._SEED_STAGE_NAMES:
+
+        async def _stub(*_args, _name=name, **_kwargs):
+            calls.append(_name)
+            return {"added": 0, "updated": 0, "skipped": 0, "errors": 0}
+
+        monkeypatch.setattr(svc, f"seed_{name}", _stub)
+
+    class _Pack:
+        def stage_items(self, _stage):
+            return []
+
+        def stage_data(self, _stage):
+            return {}
+
+    result = await svc.seed_catalog(_Pack(), _Pack(), include_figures=False)
+
+    assert "retention_policies" not in calls
+    assert "proposal_kinds" not in calls
+    assert "ai_task_defs" not in calls
+    assert "anatomy_figures" not in calls
+    assert "concepts" in calls and "biomarker_panels" in calls
+    assert "anatomy_figures" not in result
+
+
+@pytest.mark.asyncio
 async def test_seed_all_stage_names_match_public_methods(monkeypatch):
     """Every name in _SEED_STAGE_NAMES resolves to a real seed_<name> method
     on SeedService — guards against a typo silently skipping a stage."""

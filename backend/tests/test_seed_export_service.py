@@ -916,7 +916,7 @@ async def test_build_pack_is_contract_valid_and_deterministic(seeded_db):
     svc = SeedExportService(seeded_db)
     manifest, files = await svc.build_pack()
     assert not validate_pack(manifest, files)
-    assert pack_digest(manifest)
+    assert pack_digest(manifest, files)
 
     manifest_b, files_b = await svc.build_pack()
     assert manifest == manifest_b

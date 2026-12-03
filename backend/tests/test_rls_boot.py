@@ -10,9 +10,8 @@ runs against it **as ``neuronection_health_app``** — the least-privilege
 runtime role the production containers use, with no owner bypass:
 
 1. **fresh install** — instance facts initialize (consume the env once);
-2. **bundled apply** — the digest-gated seed pack applies (its NULL-tenant
-   system rows are writable only under the system scope, and the applier's
-   locked apply must plant the context through its own session class);
+2. **system vocabularies** — the three app-only stages run and boot writes
+   no catalog rows and no seed source (plan 80 §5.10);
 3. **demo seed** — the demo tenant + user + clinical data seed (§13-guarded;
    the guards themselves run under RLS);
 4. **setup-token count** — the zero-user check sees the seeded user (the
@@ -144,7 +143,6 @@ def app_role_boot(app_boot_factory, monkeypatch):
     monkeypatch.setattr("app.core.database.AsyncSessionLocal", factory)
     monkeypatch.setattr("app.core.instance_state.AsyncSessionLocal", factory)
     monkeypatch.setattr("scripts.seed_demo.AsyncSessionLocal", factory)
-    monkeypatch.setattr("app.services.seed.bundled_source.AsyncSessionLocal", factory)
     monkeypatch.setattr("app.services.seed.applier.engine", engine)
     return factory
 
@@ -179,11 +177,19 @@ async def test_boot_operations_work_as_the_app_role(scratch_demo_db, app_role_bo
         await _scalar(app_role_boot, "SELECT value FROM instance_settings WHERE key = 'demo_mode'")
     ) == "true"
 
-    # 2. Bundled apply: the digest-gated pack applies under the system
-    #    scope (its NULL-tenant source rows are hidden-flavor — a plain
-    #    tenant context can neither read nor write them).
-    stats = await boot.apply_bundled_seed_pack()
-    assert stats is not None, "a fresh database must apply the bundled pack"
+    # 2. System vocabularies: the three app-only stages run; boot writes
+    #    **no** catalog content and registers no seed source (plan 80
+    #    §5.10 — the default catalog is an admin-installed source).
+    system_stats = await boot.seed_system_vocabularies()
+    assert set(system_stats) == {"retention_policies", "proposal_kinds", "ai_task_defs"}
+    with tenant_context.system_scope("boot:test-verify"):
+        async with app_role_boot() as session:
+            concepts = (await session.execute(text("SELECT count(*) FROM concepts"))).scalar_one()
+            sources = (
+                await session.execute(text("SELECT count(*) FROM seed_sources"))
+            ).scalar_one()
+    assert int(concepts) == 0, "boot must not write catalog rows"
+    assert int(sources) == 0, "boot must not register a catalog source"
 
     # 3. Integration registry init.
     await boot.initialize_integration_registry()
@@ -204,15 +210,8 @@ async def test_boot_operations_work_as_the_app_role(scratch_demo_db, app_role_bo
             user_count = (await session.execute(text("SELECT count(*) FROM users"))).scalar_one()
     assert int(user_count) == 1, "the demo instance should carry exactly the demo user"
 
-    # The seed lane wrote its NULL-tenant (system) source row.
-    with tenant_context.system_scope("boot:test-verify"):
-        async with app_role_boot() as session:
-            bundled = (
-                await session.execute(
-                    text("SELECT count(*) FROM seed_sources WHERE kind = 'bundled'")
-                )
-            ).scalar_one()
-    assert int(bundled) >= 1
+    # The demo seeder may write demo rows; the boot system stage itself
+    # wrote no catalog content and no seed source (asserted above).
 
 
 @pytest.mark.asyncio

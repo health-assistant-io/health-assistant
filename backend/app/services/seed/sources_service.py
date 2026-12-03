@@ -4,7 +4,8 @@ and the apply/adopt/retire doors (ADR 0056 Phases 3-4, program Phase 10A).
 The API layer projects rows; everything stateful lives here:
 
 * **Registration** — a source is one origin: ``kind``
-  (``file|git|registry``; ``bundled`` is boot-only and cannot be created),
+  (``default|file|git|registry``; ``default`` is image-backed, system-only,
+  priority 0; the retired ``bundled`` kind cannot be created),
   an https ``uri`` (git/registry), a pinned ``ref_spec``/``subpath`` (git),
   the precedence ``priority`` inside the scope's band (system 0-199,
   tenant 200-999) and the scope-tenant coherence the table's CHECK
@@ -16,7 +17,8 @@ The API layer projects rows; everything stateful lives here:
   ``scope``/``priority`` disagree with the source row is a typed refusal
   (``SCOPE_MISMATCH``/``PRIORITY_MISMATCH``) recorded in ``last_error`` —
   the planner/applier later trust the source row's values alone (program
-  Phase 10 item 5). A digest already registered (``UNIQUE(source_id,
+  Phase 10 item 5). A ``default`` source reads the image-baked bundle
+  instead (no network). A digest already registered (``UNIQUE(source_id,
   digest)``) is "nothing new"; a new digest lands as a **pending** version
   with the fetch's pins (commit sha / etag). Failures keep every pin and
   land in ``last_check_at``/``last_error``.
@@ -30,12 +32,12 @@ The API layer projects rows; everything stateful lives here:
   successful apply — a failed apply never moves it). Revocation re-applies
   the previous approved version (the applier's retirement-restore flips
   what the revoked version had retired back to ``active``) or leaves the
-  source pointer-less. The bundled lane refuses approve/revoke (trusted,
-  auto-approved — D9).
+  source pointer-less. The retired ``bundled`` lane refuses
+  approve/revoke; a ``default`` version uses the normal lane.
 * **Apply** — approval-checked (``VERSION_NOT_APPROVED`` otherwise), under
   the applier's advisory locks; ``plan`` is the read-only
   :meth:`SeedPackApplier.plan_only` run. The explicit re-apply door for a
-  PARTIAL bundled apply is the same apply endpoint.
+  PARTIAL apply is the same apply endpoint.
 * **Adopt** — "update available" made explicit: clearing ``user_modified``
   on the current version's provenance rows and re-applying lets the pack
   content finally win (ADR 0056 assumption 5). Optionally scoped to one
@@ -98,6 +100,7 @@ from app.models.user_model import Role
 from app.services.audit.audit_service import log_audit_action
 from app.services.seed import transport
 from app.services.seed.applier import PackApplication, SeedPackApplier
+from app.services.seed.default_source import DEFAULT_SOURCE_URI
 from app.services.seed.secrets import resolve_secret_slot
 from app.services.seed.transport import SeedTransportError
 
@@ -259,10 +262,10 @@ async def create_source(
     except ValueError as exc:
         raise SeedSourceError(
             "INVALID_KIND",
-            f"kind {kind!r} is not one of file|git|registry (bundled is boot-only)",
+            f"kind {kind!r} is not one of file|git|registry|default (bundled is retired)",
         ) from exc
     if source_kind is SeedSourceKind.BUNDLED:
-        raise SeedSourceError("INVALID_KIND", "the bundled lane is boot-only and cannot be created")
+        raise SeedSourceError("INVALID_KIND", "the bundled lane is retired and cannot be created")
     try:
         source_scope = SeedSourceScope(scope)
     except ValueError as exc:
@@ -298,7 +301,13 @@ async def create_source(
             f"tenant overlays use {TENANT_PRIORITY_MIN}-999; got {priority}",
         )
 
-    if source_kind is SeedSourceKind.GIT or source_kind is SeedSourceKind.REGISTRY:
+    if source_kind is SeedSourceKind.DEFAULT:
+        if source_scope is not SeedSourceScope.SYSTEM:
+            raise SeedSourceError("INVALID_SCOPE", "the default source is system-only")
+        if priority != 0:
+            raise SeedSourceError("INVALID_PRIORITY", "the default source pins priority 0")
+        uri = DEFAULT_SOURCE_URI
+    elif source_kind is SeedSourceKind.GIT or source_kind is SeedSourceKind.REGISTRY:
         uri = transport.validate_https_url(uri, purpose="uri")
     else:
         uri = (uri or "").strip() or f"upload://{source_scope.value}/{uuid.uuid4().hex[:12]}"
@@ -350,8 +359,10 @@ async def sync_source(session: AsyncSession, source: SeedSource, *, actor=None) 
     """
     if source.kind is SeedSourceKind.BUNDLED:
         raise SeedSourceError(
-            "BUNDLED_IMMUTABLE", "the bundled lane syncs at boot, never over the wire"
+            "BUNDLED_IMMUTABLE", "the bundled lane is retired; use the default source"
         )
+    if source.kind is SeedSourceKind.DEFAULT:
+        return await _sync_default_source(session, source, actor=actor)
     if source.kind is SeedSourceKind.FILE:
         source.last_check_at = datetime.now(UTC)
         source.last_error = None
@@ -451,6 +462,71 @@ async def sync_source(session: AsyncSession, source: SeedSource, *, actor=None) 
     return {"status": "registered", "versions": [version.to_dict()]}
 
 
+async def _sync_default_source(session: AsyncSession, source: SeedSource, *, actor=None) -> dict:
+    """Register the image-baked pack's derived digest as ``pending`` (no network).
+
+    The bundle was lock-verified at image build; sync only re-validates it
+    through the pack contract. A digest already registered is ``up_to_date``.
+    """
+    from app.services.seed.default_source import load_baked_pack
+
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(:k)"), {"k": _sync_lock_key(source.id)}
+    )
+    source.last_check_at = datetime.now(UTC)
+    try:
+        parsed = await anyio.to_thread.run_sync(load_baked_pack)
+    except Exception as exc:
+        message = f"PACK_NOT_FOUND: baked bundle unreadable ({exc})"[:500]
+        source.last_error = message
+        raise SeedSourceError("PACK_NOT_FOUND", message) from exc
+    _check_manifest_coherence(source, parsed.manifest)
+    existing = (
+        await session.execute(
+            select(SeedSourceVersion).where(
+                SeedSourceVersion.source_id == source.id,
+                SeedSourceVersion.digest == parsed.digest,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        source.last_error = None
+        return {
+            "status": "up_to_date",
+            "note": "baked bundle digest already registered",
+            "versions": [existing.to_dict()],
+        }
+    version = SeedSourceVersion(
+        source_id=source.id,
+        digest=parsed.digest,
+        manifest=parsed.manifest,
+        contract_version=str(parsed.manifest.get("schema_version", "1.0")),
+        status=SeedVersionStatus.PENDING,
+        reason="registered by sync (default image bundle)",
+    )
+    session.add(version)
+    await session.flush()
+    source.last_error = None
+    await log_audit_action(
+        tenant_id=source.tenant_id,
+        user_id=getattr(actor, "user_id", None) if actor else None,
+        action="seed.source.sync",
+        resource_type="seed_source",
+        resource_id=source.id,
+        outcome="ok",
+        new_value={
+            "version_id": str(version.id),
+            "digest": parsed.digest[:12],
+            "commit_sha": None,
+            "pack_id": parsed.manifest.get("id"),
+            "pack_version": parsed.manifest.get("version"),
+        },
+        required=True,
+        session=session,
+    )
+    return {"status": "registered", "versions": [version.to_dict()]}
+
+
 def _check_manifest_coherence(source: SeedSource, manifest: dict) -> None:
     """The manifest is pinned to the source row at registration (item 5).
 
@@ -515,7 +591,9 @@ async def register_upload(
 
     if source.kind is not SeedSourceKind.FILE:
         raise SeedSourceError(
-            "INVALID_KIND", "only file sources accept uploads (git/registry sources sync)"
+            "INVALID_KIND",
+            "only file sources accept uploads (git/registry sources sync, "
+            "the default source is image-backed)",
         )
     if zipfile.is_zipfile(io.BytesIO(content)):
         manifest, files, parsed, errors = build_pack_from_zip(content)
@@ -615,6 +693,22 @@ async def pack_for_version(
                 "DIGEST_DRIFT",
                 "the bundled pack no longer hashes to this version's digest — "
                 "sync at boot registers the new digest",
+            )
+        return pack
+    if source.kind is SeedSourceKind.DEFAULT:
+        from app.services.seed.default_source import load_baked_pack
+
+        try:
+            pack = await anyio.to_thread.run_sync(load_baked_pack)
+        except Exception as exc:
+            raise SeedSourceError(
+                "PACK_NOT_FOUND", f"the baked bundle is unreadable: {exc}"[:400]
+            ) from exc
+        if pack.digest != version.digest:
+            raise SeedSourceError(
+                "DIGEST_DRIFT",
+                f"the baked bundle now hashes to {pack.digest[:12]}…, not the pinned "
+                f"{version.digest[:12]}… — sync to register the new image bundle",
             )
         return pack
     cached = await anyio.to_thread.run_sync(

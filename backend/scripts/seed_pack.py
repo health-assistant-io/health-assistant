@@ -82,7 +82,7 @@ def cmd_pack(
                 print(f"  - {finding}")
             print(f"seed pack: DRIFT — {len(findings)} difference(s) in {target}", file=sys.stderr)
             return 1
-        digest = pack_digest(manifest)
+        digest = pack_digest(manifest, files)
         print(digest)
         print(f"seed pack: OK — {target} is current (digest {digest[:16]}…)", file=sys.stderr)
         return 0
@@ -117,10 +117,8 @@ def _check_drift(target: Path, manifest: dict, files: dict[str, bytes]) -> list[
         findings.append(f"{MANIFEST_NAME} unreadable: {exc}")
         return findings
     if current != manifest:
-        current_digest = pack_digest(current) if isinstance(current, dict) else "?"
         findings.append(
-            f"{MANIFEST_NAME} differs (built digest {pack_digest(manifest)[:16]}…, "
-            f"checked-in {str(current_digest)[:16]}…)"
+            f"{MANIFEST_NAME} differs (built digest {pack_digest(manifest, files)[:16]}…)"
         )
     for path, content in sorted(files.items()):
         disk = target / path
@@ -157,7 +155,7 @@ def cmd_digest(path: Path) -> int:
                 print(f"  - {error}", file=sys.stderr)
             print(f"seed pack: FAIL — {len(errors)} error(s) in {path}", file=sys.stderr)
             return 1
-        print(pack_digest(manifest))
+        print(pack_digest(manifest, files))
         return 0
     print(content_digest(path.read_bytes()))
     return 0

@@ -4,7 +4,7 @@ Creating demo data is critical for E2E tests, documentation screenshots, and loc
 
 ## 0. The Seed Pipeline (`SeedService.seed_all`)
 
-Every application startup runs a single ordered, idempotent seed pipeline against the dev/prod DB (`backend/app/services/seed/` — the entity-family modules behind `SeedService`). Content flows through the **bundled seed pack** (`backend/data/seeds` wrapped as a pack — manifest + per-file sha256 pins): `seed_all` parses the pack once and dispatches each stage's parsed items to its seeder. The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first:
+Every application startup runs a small, ordered, idempotent **system** seed pipeline against the dev/prod DB (`SeedService.seed_system`): the three app-only vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`). Catalog content is **not** a boot write: the default catalog is the image-baked `default` source an admin installs and applies through the normal approval lane (§0b, §4), and `seed_all` remains the developer/CLI path that parses a pack and dispatches each stage's parsed items to its seeder. Content flows through a **seed pack** (`backend/data/seeds` wrapped as a pack — manifest + per-file sha256 pins) for authoring, and through the published repository pack for installs. The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first:
 
 | # | Stage | Pack file | Depends on |
 |---|---|---|---|
@@ -18,7 +18,7 @@ Every application startup runs a single ordered, idempotent seed pipeline agains
 | 8 | `clinical_event_types` | `clinical_event_types.json` | — (standalone) |
 | 9 | `allergies` | `allergies.json` | — (standalone) |
 | 10 | `body_parts` (anatomy structures) | `anatomy_structures.json` | concepts (resolves `anatomy_class`) |
-| 11 | `anatomy_figures` | — (binary side inputs, `anatomy_figures/*.webp` — bundled-only, never pack items in v1) | body_parts |
+| 11 | `anatomy_figures` | — (static app assets, `backend/data/anatomy_figures/*.webp` — never pack items) | body_parts |
 | 12 | `biomarker_states` (STATE biomarker picklists) | `biomarker_states.json` | — (standalone, universal; no deps) |
 | 13 | `default_catalog` (units + biomarker definitions) | `default_catalog.json` | concepts (biomarker_class) |
 | 14 | `concept_edges` (incl. concept→anatomy, anatomy→anatomy, biomarker endpoints) | `concept_edges.json` | concepts + diseases + body_parts + vaccines + `default_catalog` (the file's `biomarker:` endpoints resolve against biomarker definitions) |
@@ -35,16 +35,16 @@ The OMB race/ethnicity/language picklist (`omb_race_ethnicity.json`) is a pack i
 - **Stats contract** — every `seed_*` returns `{added, updated, unchanged, skipped, errors}`. `unchanged` counts rows whose values already matched the JSON (a second run reports all-`unchanged`, zero writes); `seed_default_catalog` additionally carries a `details: {units_added, units_updated, units_unchanged, biomarkers_added, biomarkers_updated, biomarkers_unchanged}` sub-dict, and `seed_vaccines` a `details: {edges: {added, unchanged, skipped}}` breakdown (rows and edges are counted together in the top-level buckets).
 
 - **Idempotency + reconciliation** — re-runs upsert by identity and reconcile existing rows to the JSON: only fields that really differ are written. Editing a concept's `kinds` array and restarting will diff its kind tags into place; nothing is ever deleted by a seed (only `reset-curated` deletes, see below).
-- **Boot = the bundled pack apply (digest-gated)** — `main.py` no longer re-seeds blindly on every start: the bundled pack is a **trusted, auto-approved source** (`seed_sources` kind `bundled`, priority 0), its digest is re-checked on boot, and the apply runs **only when the digest changed** (or nothing applied it yet) through the applier below — audited, with per-stage transactions. A fresh DB works before any admin exists (no approval, no user needed). The failure policy is unchanged `_abort_or_warn`: fail-soft in dev, abort boot in prod.
+- **Boot writes no catalog content** — `main.py` runs `SeedService.seed_system` (retention policies, proposal kinds, AI task definitions) only. The default catalog is a **`default` source** (system-only, image-backed): the image bakes a lock-verified derived pack at `/app/seed_bundle`, a SYSTEM_ADMIN installs it, syncs (registering the baked digest as `pending`, no network), approves and applies through the same lane as any other source. The retired bundled auto-approve/auto-apply boot path is gone; roles are migration/config (no role seeder). **Demo mode is exempt** (only against a `*_demo` database with `demo_mode=true`): it seeds the authoring catalog plus the demo tenant/clinical rows. The failure policy is `_abort_or_warn`: fail-soft in dev, abort boot in prod.
 
 ### 0b. The pack lane: planner, applier, precedence, provenance
 
-Every pack — the bundled one included — flows through the same lane (`app/services/seed/planner.py` + `applier.py`):
+Every pack — the image-backed default included — flows through the same lane (`app/services/seed/planner.py` + `applier.py`):
 
 **Planner** (read-only diff, stored as JSONB in `seed_import_runs.plan`; deterministic, no timestamps):
 
 - **Diff by identity** — items are keyed by the immutable `seed_key`; actions are `create` / `update` / `noop` (content-hash comparison against `seed_item_provenance.content_hash`), `conflict`, `skip`, `override`. The content hash is canonical JSON of the item minus its identity fields (`id`, `seed_key`) — the same function everywhere, so cross-source comparisons are exact.
-- **Precedence** — priority-ascending: bundled (0) < curated remote (100) < tenant overlay (200+; the pack validator pins system packs to 0–199 and tenant packs to 200–999). A **higher** priority takes the key over and the displaced provider is recorded on the winner's entry (`override`); an **equal** priority with *different* content is a typed `conflict` that **blocks the whole apply** (run status `conflicted`, nothing written); equal priority with identical content is a peer `noop`; a **lower** priority plans `skip` and is recorded as the loser.
+- **Precedence** — priority-ascending: default (0) < curated remote (100) < tenant overlay (200+; the pack validator pins system packs to 0–199 and tenant packs to 200–999). A **higher** priority takes the key over and the displaced provider is recorded on the winner's entry (`override`); an **equal** priority with *different* content is a typed `conflict` that **blocks the whole apply** (run status `conflicted`, nothing written); equal priority with identical content is a peer `noop`; a **lower** priority plans `skip` and is recorded as the loser.
 - **User edits win** — every human write path (generic/domain catalog writes, anatomy import, the atlas marker PATCH, HITL proposal creates) flips `seed_item_provenance.user_modified` through one service hook (`app/services/seed/provenance.py::mark_user_modified`). A flagged row is never auto-updated: differing pack content plans `skip` + `update_available` (adopting it is an explicit action — the sources admin phase adds the door). Seed/applier writes never touch the flag.
 - **Warnings** — homoglyph / near-duplicate names (NFKD + casefold equality under different keys, in-pack and against existing rows) and ambiguous `replaces` pairings land in `plan.warnings`.
 - **Retirement** — items the pack drops are retired (provenance `state=retired`; concept rows also `status=retired` — the row itself is **never deleted**) only when no other enabled, approved source still provides the key (provenance + successful run history) and no patient/user data references the row (FK discovery against the database catalog; curated/seed-internal referrers never block).
@@ -60,7 +60,7 @@ Every pack — the bundled one included — flows through the same lane (`app/se
 - **History + provenance + audit** — every plan entry becomes a `seed_import_run_items` row (with the conflict payload of a loser/override), applied items update `seed_item_provenance`, seeder item errors are recorded as run items (per-item attribution, no swallowed failures), and the pointer advance is audited fail-closed (`action=seed.apply`). Search indexes are expression GIN (trigram + FTS) maintained by Postgres on write — there is no separate vector to refresh.
 - **Versions are digest-pinned** — `UNIQUE(source_id, digest)`; approval is the anchor; revocation/rollback re-applies the previous approved version and **restores** what its successor retired (provenance back to `active`, concepts back to `status=active`).
 
-The dev loop is unchanged: edit `backend/data/seeds/*.json` → restart — the digest changes, the next boot applies the new bundled version (audited, visible in `seed_import_runs`). `scripts/seed_pack.py pack|validate|digest` builds and checks packs for export/CI.
+The dev loop edits `backend/data/seeds/*.json` and applies through the dev/CLI path (`scripts/seed_pack.py pack|validate|digest`, or `seed_all`); a boot no longer applies a changed pack. The published baseline is pinned by `backend/seed_bundle.lock.json`: the image runs `backend/scripts/vendor_seed_bundle.py --fetch --lock … --dest /app/seed_bundle`, verifies the tag commit, both whole-pack digests and every per-file sha, and bakes the **derived** manifest (system scope, priority 0). `--verify-lock` is the offline check; a wrong lock fails the image build.
 
 To re-run a single stage against a running DB without restarting, see [DEVELOPMENT.md §Seed System](DEVELOPMENT.md).
 
@@ -237,9 +237,9 @@ the OMB picklist. **App-only stages** (`retention_policies`,
 `proposal_kinds`, `ai_task_defs`) are code/contract vocabularies the app
 seeds from its own registries — a pack declaring them is a typed
 `APP_ONLY_ITEM_TYPE` error; an unrecognized item file is
-`ITEM_TYPE_UNKNOWN`. **Binary anatomy figures are bundled-only in v1** (the
-WebPs ride with the repo and are copied to `HA_UPLOAD_DIR`; the pack path
-grammar admits `.json` only). The validator also enforces per-file and
+`ITEM_TYPE_UNKNOWN`. **Anatomy figures are static app assets** (`backend/data/anatomy_figures/`
+copied by the image and to `HA_UPLOAD_DIR` at startup; the pack path grammar
+admits `.json` only). The validator also enforces per-file and
 whole-pack size caps, JSON depth/node caps, field-level rules (hex `color`,
 trimmed printable `code`/`standard_code`, no control characters), per-key-
 space `seed_key` duplicates (`DUPLICATE_SEED_KEY`), and
@@ -283,8 +283,9 @@ plan/apply runs with per-item outcomes, per-row provenance, deferred refs).
 
 ### The source lane (program Phase 10): transport, approval, apply
 
-**Sources.** `seed_sources` rows are `file | git | registry` origins (the
-`bundled` kind is boot-only and cannot be created) with a scope (system /
+**Sources.** `seed_sources` rows are `default | file | git | registry`
+origins (`default` is the image-baked catalog: system-only, priority 0, no
+upload; the retired `bundled` kind cannot be created) with a scope (system /
 tenant), a precedence `priority` inside the scope's band (system 0–199,
 tenant 200–999) and, for remote kinds, an https-only `uri`, a pinned
 `ref_spec` (branch/tag name or 40/64-hex commit) + `subpath` (git) and a
@@ -313,7 +314,7 @@ credentials never follow a cross-host redirect hop. **A failed
 fetch keeps every pin** and lands in `seed_sources.last_error`/
 `last_check_at`. Remote sources sync on a 6-hour worker beat
 (`sync-seed-sources`) plus the admin "sync now" door; **startup never
-fetches** — the bundled pack applies from local content at boot.
+fetches** — the `default` source syncs the image-baked bundle locally.
 
 **Uploads** (file sources) accept a full pack zip (`manifest.json` +
 `items/*.json`, the `unpack_seeds_zip` entry rules: traversal, backslash,

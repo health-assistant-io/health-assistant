@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Catalog and seed-pack text is treated as data, never instructions.** Every
+  chat tool that returns catalog or pack text (`search_catalogs`,
+  `search_medications`, `search_allergens`, clinical events, taxonomy, biomarker
+  search, `explore_catalog_relations`, `discover_missing_related`) now wraps its
+  result in a delimited non-instructional data envelope at the tool-registry /
+  integration-aggregator boundary. Instruction-shaped pack content is carried
+  verbatim as data; the HITL proposal flow remains the only write path, proven
+  by the tool-layer inventory and no-write tests. Ring-3 seed scenarios now run
+  under the `seed_contract` pytest marker.
+
 ### Removed
 
 - **All ATC content.** The 10 `concept:atc-*` group titles, the 6 `PART_OF` edges
@@ -22,6 +34,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Boot no longer writes catalog content.** A fresh (non-demo) instance boots
+  with zero catalog rows: the app-required vocabularies (retention policies,
+  proposal kinds, AI task definitions) are seeded by `SeedService.seed_system`,
+  while the default catalog is an image-backed **`default` source** an admin
+  installs, approves and applies through the normal lane. The retired bundled
+  auto-approve/auto-apply boot path is removed; roles remain migration/config.
+  Demo mode stays exempt: the demo database seeds the authoring catalog plus
+  its demo tenant/clinical rows, guarded by `*_demo` + `demo_mode=true`.
+- **One whole-pack digest law.** `pack_digest(manifest, files)` now digests the
+  canonical full manifest followed by each item file's `\0path\0bytes`
+  (ADR-0078 §2), with `derive_manifest` changing exactly `scope=system` and
+  `priority=0`. Storage stays bare 64-hex; the `sha256:` wire form appears only
+  in the repository index, the baseline lock and the admin view. JS↔Python
+  vectors are pinned in `contracts/seed-repo.vectors.json`.
+- **Anatomy figures are static app assets.** The four CC BY-SA 3.0 WebPs move
+  to `backend/data/anatomy_figures/` (copied by the image) and are no longer a
+  pack/boot side stage; a pre-migration `data/seeds/anatomy_figures/` directory
+  is still honoured.
+
+### Added
+
+- **Image-baked default catalog bundle (available, not applied).** The image
+  build is wired to run `backend/scripts/vendor_seed_bundle.py --fetch --lock
+  backend/seed_bundle.lock.json --dest /app/seed_bundle`, verify the pinned
+  commit, both pack digests and every per-file sha (re-verifying the cache on a
+  hit), and bake the **derived** manifest. `--verify-lock` is the offline
+  check; `--pack-tarball`/`SEED_PACK_TARBALL` keeps hermetic builds possible.
+  Boot never fetches and never applies the bundle.
 - **Third-party terminology notice corrected.** `NOTICE` now states the SNOMED CT
   Affiliate License (use vs redistribution), the ICD-10 vs ICD-10-CM distinction
   with the CDC conditions and the CM FHIR system, the ATC prohibition on
