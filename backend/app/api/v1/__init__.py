@@ -74,10 +74,7 @@ from app.api.v1.endpoints.vaccines import router as vaccines_router
 from app.api.v1.endpoints.websockets import router as websockets_router
 from app.core.security import require_session_token
 
-# plan 80 P2.9: the empty-catalog gate rides every versioned route and only
-# acts on catalog-dependent writes (paths matched in the service). The gate
-# is a no-op for reads, admin/setup and dev/test (production blocks).
-api_router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_catalog)])
+api_router = APIRouter(prefix="/api/v1")
 
 # --- External surface: accepts OAuth2 api tokens (NOT session-gated) -------
 # The FHIR R4 facade is the public interop surface; OAuth endpoints mint the
@@ -93,7 +90,15 @@ api_router.include_router(scim_router)
 # session JWTs pass through; each endpoint's own ``get_current_user`` still
 # enforces authentication where required. WebSocket auth is separate
 # (Sec-WebSocket-Protocol), so the WS router sits outside the guard.
-session_gated_router = APIRouter(dependencies=[Depends(require_session_token)])
+#
+# plan 80 P2.9: the empty-catalog gate rides this internal surface *after* the
+# session guard and only acts on catalog-dependent writes (paths matched in the
+# service). The gate is a no-op for reads, admin/setup and dev/test (production
+# blocks); auth answers first, so an anonymous write is never pre-empted by a
+# catalog 409.
+session_gated_router = APIRouter(
+    dependencies=[Depends(require_session_token), Depends(require_catalog)]
+)
 
 session_gated_router.include_router(auth_router)
 session_gated_router.include_router(auth_passkeys_router)

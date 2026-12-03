@@ -47,6 +47,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   auto-approve/auto-apply boot path is removed; roles remain migration/config.
   Demo mode stays exempt: the demo database seeds the authoring catalog plus
   its demo tenant/clinical rows, guarded by `*_demo` + `demo_mode=true`.
+- **The default catalog is an admin install, with an explicit update offer.**
+  Admin → Seed sources and the setup wizard's Catalog step render the
+  image-baked default as an *Available* tile with its version, digest and
+  notices and install it through the normal approve/apply lane; when a newer
+  image ships a newer baked pack the Sources page shows a *default catalog
+  update available* banner (vX → vY) and updates only on the admin's click —
+  never automatically. The setup checklist's `system.catalog_seeded` step now
+  follows the active-catalog fact (an empty catalog is not "seeded"), and the
+  empty-catalog gate runs after the session guard so an anonymous clinical
+  write is answered by auth (401), not a catalog 409.
 - **One whole-pack digest law.** `pack_digest(manifest, files)` now digests the
   canonical full manifest followed by each item file's `\0path\0bytes`, with
   `derive_manifest` changing exactly `scope=system` and `priority=0`. Storage
@@ -180,6 +190,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Registered coding systems store and read end-to-end.** A pack may reference any registry system (e.g. `standard_system: "mondo"` on an anatomy item, `coding_system: "rxnorm"` on a biomarker): the seed applier and the backup restore store the lowercase registry id instead of silently writing `NULL`, and the anatomy/biomarker/clinical-event schemas accept any registered id on write and on response. The pack → apply → export → REST path is covered by a real-database test. The frontend now has one display registry (`config/codingSystems.ts` derives from `lib/codingSystems.ts`), and a pack or API payload naming an unknown system is refused instead of stored blind.
 - **The notification centre and the integration detail page are translated.**
   Both carried inline English (filter menus, trigger cards, push state,
   permission prompts, sync history, push statistics, notification-type

@@ -73,6 +73,47 @@ async def _cleanup(*ids):
         await session.commit()
 
 
+async def _install_active_catalog_fixture() -> tuple[uuid.UUID, uuid.UUID]:
+    """Insert one active system catalog source/version (the gate's fact)."""
+    source_id = uuid.uuid4()
+    version_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO seed_sources (id, kind, uri, priority, scope, enabled) "
+                "VALUES (:id, 'default', 'app://default/seed-bundle', 0, 'system', true)"
+            ),
+            {"id": source_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO seed_source_versions "
+                "(id, source_id, digest, status, contract_version, manifest) "
+                "VALUES (:id, :sid, :digest, 'approved', '1.0', '{\"role\":\"catalog\"}'::jsonb)"
+            ),
+            {"id": version_id, "sid": source_id, "digest": "f" * 64},
+        )
+        await session.execute(
+            text("UPDATE seed_sources SET current_version_id = :vid WHERE id = :id"),
+            {"vid": version_id, "id": source_id},
+        )
+        await session.commit()
+    return source_id, version_id
+
+
+async def _cleanup_active_catalog(source_id, version_id) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text("UPDATE seed_sources SET current_version_id = NULL WHERE id = :id"),
+            {"id": source_id},
+        )
+        await session.execute(
+            text("DELETE FROM seed_source_versions WHERE id = :id"), {"id": version_id}
+        )
+        await session.execute(text("DELETE FROM seed_sources WHERE id = :id"), {"id": source_id})
+        await session.commit()
+
+
 # ---------- Role checklists: shape ----------
 
 
@@ -131,7 +172,37 @@ async def test_system_admin_role_has_system_steps():
     await _cleanup(("users", user_id), ("tenants", tenant_id))
 
 
-# ---------- Role steps: completion flips ----------
+@pytest.mark.asyncio
+async def test_system_catalog_seeded_tracks_the_active_catalog():
+    """A definition row is not a catalog: the step follows the gate's fact."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.SYSTEM_ADMIN)
+    token = _make_token(Role.SYSTEM_ADMIN, user_id, tenant_id)
+    marker_id = uuid.uuid4()
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO biomarker_definitions "
+                "(id, slug, name, coding_system, aliases, is_telemetry, scope) "
+                "VALUES (:id, :slug, 'Orphan definition', 'CUSTOM', '[]'::jsonb, false, 'system')"
+            ),
+            {"id": marker_id, "slug": f"orphan-{marker_id.hex[:8]}"},
+        )
+        await session.commit()
+        steps = await SetupChecklistService(session).get_role_checklist(token)
+    by_id = {s.id: s.completed for s in steps}
+    assert by_id["system.catalog_seeded"] is False, "an orphan definition is not a catalog"
+
+    source_id, version_id = await _install_active_catalog_fixture()
+    try:
+        async with AsyncSessionLocal() as session:
+            steps = await SetupChecklistService(session).get_role_checklist(token)
+        by_id = {s.id: s.completed for s in steps}
+        assert by_id["system.catalog_seeded"] is True
+    finally:
+        await _cleanup_active_catalog(source_id, version_id)
+        await _cleanup(("biomarker_definitions", marker_id), ("users", user_id))
+        await _cleanup(("tenants", tenant_id))
 
 
 @pytest.mark.asyncio

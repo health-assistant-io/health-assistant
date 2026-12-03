@@ -8,14 +8,14 @@ Clinical events are FHIR `Condition` resources under the hood (exposed via the `
 
 | Layer | Table | What it holds | Examples |
 |---|---|---|---|
-| **Type blueprint** | `clinical_event_types` | The *kind* of journey — name, rendering hint, dynamic field schema, journey template. Tenant-agnostic; seeded at startup. | "Pregnancy", "Pain Episode", "Surgical Recovery" |
+| **Type blueprint** | `clinical_event_types` | The *kind* of journey — name, rendering hint, dynamic field schema, journey template. Tenant-agnostic; part of the admin-installed default catalog. | "Pregnancy", "Pain Episode", "Surgical Recovery" |
 | **Instance** | `clinical_events` | One patient's specific journey — title, onset/resolved dates, status, the populated dynamic fields, related exam/observation links. Tenant- + patient-scoped. | "Third Pregnancy (2026)", "Chronic Lower Back Pain" |
 
 A type declares the contract; an instance fills it in. The type's `metadata_schema` drives the form fields the user fills out when creating an instance of that type.
 
 ## 2. Seed JSON — envelope and example
 
-Each type is a row in `backend/data/seeds/clinical_event_types.json`. The file uses the standard `{metadata, items}` envelope consumed by `SeedService.seed_clinical_event_types` (stage 5 of the boot-time pipeline — see [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md)).
+Each type is a row in `backend/data/seeds/clinical_event_types.json`. The file uses the standard `{metadata, items}` envelope consumed by `SeedService.seed_clinical_event_types` when the default catalog is installed (or an imported pack is applied) — the boot pipeline never applies it (see [INSTALL.md § First-run seeding & catalogs](INSTALL.md#first-run-seeding--catalogs) and [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md)).
 
 ```json
 {
