@@ -3199,7 +3199,7 @@
       },
       "system": {
         "first_tenant": "创建租户",
-        "catalog_seeded": "初始化目录",
+        "catalog_seeded": "安装目录",
         "ai_config": "配置系统 AI",
         "first_user": "添加用户",
         "integrations_review": "检查集成"
@@ -3327,6 +3327,26 @@
     "toggleAria": "全局可用性"
   },
   "seed_sources": {
+    "catalog": {
+      "title": "安装目录",
+      "subtitle": "镜像包含固定的默认目录。您可以安装它、导入其他资源包，或不使用目录继续（高级；临床写入将被阻止）。",
+      "available": "默认目录可用",
+      "version": "版本 {{version}}",
+      "digest": "摘要 {{digest}}",
+      "notices": "声明",
+      "install": "安装默认目录",
+      "installed": "默认目录已安装并应用。",
+      "install_failed": "无法安装默认目录。",
+      "import": "导入目录",
+      "continue_without": "不使用目录继续",
+      "continue_warning": "在安装目录之前，临床写入（患者、检查、药物、过敏、疫苗、事件和提案）将被拒绝。",
+      "installed_badge": "已安装",
+      "role_catalog": "目录",
+      "role_supplement": "补充",
+      "role_overlay": "覆盖",
+      "banner_empty": "尚未安装目录——临床写入已阻止。请安装默认目录或导入一个目录。",
+      "not_available": "此构建中不包含镜像内置的默认目录。"
+    },
     "nav": "种子源",
     "title": "种子源",
     "subtitle": "软件包源均已固定摘要并经管理员批准，应用时会保留完整的来源信息。",

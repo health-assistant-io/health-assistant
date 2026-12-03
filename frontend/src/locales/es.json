@@ -3223,7 +3223,7 @@
       },
       "system": {
         "first_tenant": "Cree un tenant",
-        "catalog_seeded": "Cargue el catálogo inicial",
+        "catalog_seeded": "Instalar el catálogo",
         "ai_config": "Configure la IA del sistema",
         "first_user": "Añada un usuario",
         "integrations_review": "Revise las integraciones"
@@ -3325,6 +3325,26 @@
     "extension_optional_text": "Texto descriptivo opcional"
   },
   "seed_sources": {
+    "catalog": {
+      "title": "Instalar un catálogo",
+      "subtitle": "La imagen incluye un catálogo predeterminado fijado. Instálelo, importe otro paquete o continúe sin catálogo (avanzado; las escrituras clínicas quedan bloqueadas).",
+      "available": "Catálogo predeterminado disponible",
+      "version": "Versión {{version}}",
+      "digest": "Resumen {{digest}}",
+      "notices": "Avisos",
+      "install": "Instalar catálogo predeterminado",
+      "installed": "Catálogo predeterminado instalado y aplicado.",
+      "install_failed": "No se pudo instalar el catálogo predeterminado.",
+      "import": "Importar un catálogo",
+      "continue_without": "Continuar sin catálogo",
+      "continue_warning": "Las escrituras clínicas (pacientes, exploraciones, medicamentos, alergias, vacunas, eventos y propuestas) se rechazarán hasta que se instale un catálogo.",
+      "installed_badge": "Instalado",
+      "role_catalog": "Catálogo",
+      "role_supplement": "Suplemento",
+      "role_overlay": "Superposición",
+      "banner_empty": "No hay ningún catálogo instalado: las escrituras clínicas están bloqueadas. Instale el catálogo predeterminado o importe uno.",
+      "not_available": "El catálogo predeterminado incluido en la imagen no está disponible en esta compilación."
+    },
     "retired_toast": "Fuente retirada: sus elementos también se retiran si ninguna otra fuente los proporciona.",
     "revoked_toast": "Versión revocada: se ha vuelto a aplicar la versión aprobada anterior.",
     "enabled": "Activada",

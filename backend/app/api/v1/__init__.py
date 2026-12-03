@@ -1,6 +1,12 @@
 from fastapi import APIRouter, Depends
 
 from app.api.v1.endpoints.admin import router as admin_router
+from app.api.v1.endpoints.admin_catalog import (
+    require_catalog,
+)
+from app.api.v1.endpoints.admin_catalog import (
+    router as admin_catalog_router,
+)
 from app.api.v1.endpoints.admin_elevations import router as admin_elevations_router
 from app.api.v1.endpoints.admin_integrations import router as admin_integrations_router
 from app.api.v1.endpoints.admin_seed_sources import router as admin_seed_sources_router
@@ -68,7 +74,10 @@ from app.api.v1.endpoints.vaccines import router as vaccines_router
 from app.api.v1.endpoints.websockets import router as websockets_router
 from app.core.security import require_session_token
 
-api_router = APIRouter(prefix="/api/v1")
+# plan 80 P2.9: the empty-catalog gate rides every versioned route and only
+# acts on catalog-dependent writes (paths matched in the service). The gate
+# is a no-op for reads, admin/setup and dev/test (production blocks).
+api_router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_catalog)])
 
 # --- External surface: accepts OAuth2 api tokens (NOT session-gated) -------
 # The FHIR R4 facade is the public interop surface; OAuth endpoints mint the
@@ -123,6 +132,9 @@ session_gated_router.include_router(ai_assistance_router)
 session_gated_router.include_router(clinical_events_router)
 session_gated_router.include_router(anatomy_router, prefix="/anatomy", tags=["Anatomy Graph"])
 session_gated_router.include_router(admin_router)
+session_gated_router.include_router(
+    admin_catalog_router, prefix="/admin/catalogs", tags=["Admin Catalogs"]
+)
 session_gated_router.include_router(admin_tenants_router)
 session_gated_router.include_router(admin_elevations_router)
 session_gated_router.include_router(admin_sso_router)

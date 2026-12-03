@@ -3187,7 +3187,7 @@
       },
       "system": {
         "first_tenant": "Mandant erstellen",
-        "catalog_seeded": "Katalog befüllen",
+        "catalog_seeded": "Katalog installieren",
         "ai_config": "System-KI konfigurieren",
         "first_user": "Benutzer hinzufügen",
         "integrations_review": "Integrationen überprüfen"
@@ -3339,6 +3339,26 @@
     "toggleAria": "Globale Verfügbarkeit"
   },
   "seed_sources": {
+    "catalog": {
+      "title": "Katalog installieren",
+      "subtitle": "Das Image enthält einen festgeschriebenen Standardkatalog. Installieren Sie ihn, importieren Sie ein anderes Paket oder fahren Sie ohne Katalog fort (fortgeschritten; klinische Schreibvorgänge sind gesperrt).",
+      "available": "Standardkatalog verfügbar",
+      "version": "Version {{version}}",
+      "digest": "Digest {{digest}}",
+      "notices": "Hinweise",
+      "install": "Standardkatalog installieren",
+      "installed": "Standardkatalog installiert und angewendet.",
+      "install_failed": "Der Standardkatalog konnte nicht installiert werden.",
+      "import": "Katalog importieren",
+      "continue_without": "Ohne Katalog fortfahren",
+      "continue_warning": "Klinische Schreibvorgänge (Patienten, Untersuchungen, Medikamente, Allergien, Impfungen, Ereignisse und Vorschläge) werden abgelehnt, bis ein Katalog installiert ist.",
+      "installed_badge": "Installiert",
+      "role_catalog": "Katalog",
+      "role_supplement": "Ergänzung",
+      "role_overlay": "Overlay",
+      "banner_empty": "Kein Katalog installiert – klinische Schreibvorgänge sind gesperrt. Installieren Sie den Standardkatalog oder importieren Sie einen.",
+      "not_available": "Der im Image enthaltene Standardkatalog ist in diesem Build nicht verfügbar."
+    },
     "nav": "Seed-Quellen",
     "title": "Seed-Quellen",
     "subtitle": "Quellen für Pakete sind mit einem Digest versehen, von Admins freigegeben und werden mit vollständiger Herkunftsdokumentation angewendet.",

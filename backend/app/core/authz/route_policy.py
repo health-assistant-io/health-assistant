@@ -1031,11 +1031,29 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.SEED_SOURCE_MANAGE, AccessScope.TENANT),
     ),
     _rule(
+        "seed-source-install-default",
+        "/admin/seed-sources/install-default",
+        _POST_ONLY,
+        write=_p(Permission.SEED_SOURCE_MANAGE, AccessScope.SYSTEM),
+    ),
+    _rule(
         "seed-source-collection",
         "/admin/seed-sources",
         frozenset({"GET", "POST"}),
         read=_p(Permission.SEED_SOURCE_READ, AccessScope.TENANT),
         write=_p(Permission.SEED_SOURCE_MANAGE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-catalogs-status",
+        "/admin/catalogs/status",
+        _READ_METHODS,
+        read=_p(Permission.SEED_SOURCE_READ, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-catalogs-pickers",
+        "/admin/catalogs/pickers",
+        _READ_METHODS,
+        read=_p(Permission.SEED_SOURCE_READ, AccessScope.SYSTEM),
     ),
     _rule(
         "admin-catalog-import",

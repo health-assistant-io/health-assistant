@@ -248,6 +248,16 @@
       "owner": "admin"
     },
     {
+      "route": "GET /api/v1/admin/catalogs/pickers",
+      "route_class": "session",
+      "owner": "admin_catalog"
+    },
+    {
+      "route": "GET /api/v1/admin/catalogs/status",
+      "route_class": "session",
+      "owner": "admin_catalog"
+    },
+    {
       "route": "GET /api/v1/admin/integrations",
       "route_class": "session",
       "owner": "admin_integrations"
@@ -1309,6 +1319,11 @@
     },
     {
       "route": "POST /api/v1/admin/seed-sources",
+      "route_class": "session",
+      "owner": "admin_seed_sources"
+    },
+    {
+      "route": "POST /api/v1/admin/seed-sources/install-default",
       "route_class": "session",
       "owner": "admin_seed_sources"
     },

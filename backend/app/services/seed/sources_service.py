@@ -711,9 +711,7 @@ async def pack_for_version(
                 f"{version.digest[:12]}… — sync to register the new image bundle",
             )
         return pack
-    cached = await anyio.to_thread.run_sync(
-        partial(read_pack_cache, source.id, version.digest)
-    )
+    cached = await anyio.to_thread.run_sync(partial(read_pack_cache, source.id, version.digest))
     if cached is not None:
         parsed = _parse_cached(source, version, cached)
         if parsed is not None:
@@ -788,6 +786,15 @@ async def approve_version(
             "VERSION_NOT_PENDING",
             f"version is {version.status.value if version.status else '?'}, not pending",
         )
+    if source is not None:
+        # The read-only composition pass before the status flip (plan 80
+        # §5.12 / P2.9): one active catalog per item type per scope. The pack
+        # materialises (cache or baked bundle) without writing catalog rows;
+        # dev warns, production refuses with COMPOSITION_CONFLICT.
+        from app.services.seed import catalog_admin_service
+
+        pack = await pack_for_version(session, source, version)
+        await catalog_admin_service.check_composition(session, source, pack)
     version.status = SeedVersionStatus.APPROVED
     version.approved_by = getattr(actor, "user_id", None)
     version.approved_at = datetime.now(UTC)
@@ -944,6 +951,73 @@ async def apply_version(
     return await SeedPackApplier().apply(
         [PackApplication(source=source, version=version, pack=pack)]
     )
+
+
+async def install_default(session: AsyncSession, *, actor) -> dict:
+    """Install the image-baked default catalog through the normal lane.
+
+    The admin action the wizard and ``seed-admin apply --default`` share:
+    ensure the ``default`` source, sync the baked bundle (registering its
+    derived digest as pending — no network), approve that exact digest and
+    apply it. The baked bundle is *available*, never applied by boot; an
+    absent bundle (P1.8 lock not published) is a typed ``PACK_NOT_FOUND`` and
+    nothing is fabricated (plan 80 §5.10, §5.12).
+
+    Returns the sync result, the source view and the apply outcome. The
+    function commits between the lane steps because the applier plans on its
+    own locked connection and must see the approved version row.
+    """
+    if not _is_system_admin(actor):
+        raise SeedSourceError(
+            "FORBIDDEN_SCOPE", "installing the default catalog is SYSTEM_ADMIN-only"
+        )
+
+    from app.services.seed.default_source import ensure_default_source, load_baked_pack
+
+    try:
+        await anyio.to_thread.run_sync(load_baked_pack)
+    except Exception as exc:
+        raise SeedSourceError(
+            "PACK_NOT_FOUND",
+            "the image-baked default catalog is not available "
+            f"(the baseline lock is not published yet): {exc}"[:400],
+        ) from exc
+
+    source = await ensure_default_source(session)
+    await session.flush()
+    sync = await sync_source(session, source, actor=actor)
+    await session.commit()
+    await session.refresh(source)
+    version = (
+        await session.execute(
+            select(SeedSourceVersion)
+            .where(SeedSourceVersion.source_id == source.id)
+            .order_by(SeedSourceVersion.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if version is None:
+        raise SeedSourceError("PACK_NOT_FOUND", "the baked bundle registered no version")
+    if version.status is SeedVersionStatus.PENDING:
+        await approve_version(session, version, actor=actor)
+        await session.commit()
+    elif version.status is not SeedVersionStatus.APPROVED:
+        raise SeedSourceError(
+            "VERSION_NOT_APPROVED",
+            f"the default version is {version.status.value if version.status else '?'}",
+        )
+    outcome = await apply_version(session, source, version, actor=actor)
+    await session.refresh(source)
+    return {
+        "status": "installed",
+        "sync": sync,
+        "version_id": str(version.id),
+        "digest": version.digest,
+        "runs": {str(k): str(v) for k, v in outcome.runs.items()},
+        "statuses": {str(k): s.value if s else None for k, s in outcome.statuses.items()},
+        "stats": outcome.stats,
+        "source": await source_view(session, source),
+    }
 
 
 # -- adopt / disable / retire --------------------------------------------------
@@ -1228,7 +1302,19 @@ async def list_sources_for_actor(session: AsyncSession, actor) -> list[dict]:
             SeedSource.tenant_id == tenant_id,
         )
     sources = (await session.execute(stmt)).scalars().all()
-    return [await source_view(session, source) for source in sources]
+    views = [await source_view(session, source) for source in sources]
+    if _is_system_admin(actor) and not any(
+        view.get("kind") == SeedSourceKind.DEFAULT.value for view in views
+    ):
+        # The image default is *available* before any DB row exists: the tile
+        # is synthesised from the baked bundle (no boot write, never
+        # auto-approved). Absent bundle → no tile (plan 80 §5.10/P2.4/P2.9).
+        from app.services.seed import catalog_admin_service
+
+        tile = catalog_admin_service.available_default_tile()
+        if tile is not None:
+            views.insert(0, tile)
+    return views
 
 
 async def source_view(session: AsyncSession, source: SeedSource) -> dict:
@@ -1277,7 +1363,9 @@ def _pack_summary(manifest: dict | None) -> dict:
         "pack_version": manifest.get("version"),
         "pack_scope": manifest.get("scope"),
         "pack_priority": manifest.get("priority"),
+        "pack_role": manifest.get("role", "catalog"),
         "pack_files": files,
+        "pack_notices": list(manifest.get("notices") or []),
     }
 
 

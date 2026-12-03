@@ -62,6 +62,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hit), and bake the **derived** manifest. `--verify-lock` is the offline
   check; `--pack-tarball`/`SEED_PACK_TARBALL` keeps hermetic builds possible.
   Boot never fetches and never applies the bundle.
+- **Admin-driven catalog install (setup wizard, `install-default`, CLI).**
+  `GET /api/v1/admin/seed-sources` now merges a synthetic **available** tile
+  from the baked bundle (no DB row), and
+  `POST /api/v1/admin/seed-sources/install-default` (SYSTEM_ADMIN) installs the
+  image default through the normal sync → approve → apply lane. The setup
+  wizard's Catalog step groups packs by role (catalog/supplement/overlay),
+  shows the version, digest and notices, and offers *Continue without a
+  catalog*. `backend/scripts/seed_admin.py` exposes `status`, `apply
+  --default`, `apply --pack`, `--dry-run` and `--json` with the same service
+  and audit lane (never auto-run). An absent baked bundle is a typed
+  `PACK_NOT_FOUND` — no pack is fabricated. The OMB/specialty pickers read the
+  baked bundle file, not the catalog tables.
+- **Catalog composition and empty-catalog gates.** Approving a second `catalog`
+  that overlaps another active catalog's item types in the same scope is
+  refused with `COMPOSITION_CONFLICT` before the status flips (dev warns,
+  production blocks). Catalog-dependent clinical writes (patients,
+  examinations, biomarker readings, medications, allergies, vaccines, clinical
+  events and proposal resolution) return `409 CATALOG_REQUIRED` when no catalog
+  is active (dev warns; demo mode exempt), with the wizard banner and Sources
+  call to action.
 - **Third-party terminology notice corrected.** `NOTICE` now states the SNOMED CT
   Affiliate License (use vs redistribution), the ICD-10 vs ICD-10-CM distinction
   with the CDC conditions and the CM FHIR system, the ATC prohibition on

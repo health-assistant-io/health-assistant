@@ -41,7 +41,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -653,26 +652,26 @@ ENTITY_CHECKLISTS: dict[str, tuple[StepEvaluator, ...]] = {
 # Extension catalog (drives the wizard's extension-section inputs)
 # ---------------------------------------------------------------------------
 
-_SEEDS_DIR = Path(__file__).resolve().parent.parent.parent.parent / "data" / "seeds"
 _OMB_SEED_CACHE: dict[str, Any] | None = None
 
 
 def _load_omb_seed() -> dict[str, Any]:
     """Load + cache the OMB race/ethnicity/language picklist via the pack path.
 
-    The picklist is a bundled-pack item (ADR 0056): it is read through the
-    pack parser (validated with everything else, digest-pinned), never as a
-    raw file at request time.
+    The picklist is read from the **baked bundle** (the image default) through
+    the pack parser, not from the catalog tables — setup works before any
+    catalog apply (plan 80 P2.9). The authoring bundle is a development
+    fallback only (``catalog_picker_data`` owns the choice).
     """
     global _OMB_SEED_CACHE
     if _OMB_SEED_CACHE is not None:
         return _OMB_SEED_CACHE
     try:
-        from app.core.seed_pack.bundled import omb_picklist
+        from app.services.seed.catalog_admin_service import catalog_picker_data
 
-        _OMB_SEED_CACHE = dict(omb_picklist(_SEEDS_DIR))
+        _OMB_SEED_CACHE = dict(catalog_picker_data().get("omb") or {})
     except Exception as exc:
-        logger.warning("could not load the OMB picklist from the bundled pack: %s", exc)
+        logger.warning("could not load the OMB picklist from the baked bundle: %s", exc)
         _OMB_SEED_CACHE = {}
     return _OMB_SEED_CACHE
 

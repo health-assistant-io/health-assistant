@@ -265,9 +265,11 @@ uv run python scripts/seed_pack.py digest /tmp/bundled-pack       # whole-pack d
 uv run python scripts/seed_pack.py digest data/seeds/medications.json  # a file pin
 ```
 
-The bundled build is deterministic — raw byte copies, canonical manifest,
+The authoring build is deterministic — raw byte copies, canonical manifest,
 **no timestamps** — so the same seeds always produce the same manifest and
-the same whole-pack digest (the digest the boot apply (Phase 9B) re-checks).
+the same whole-pack digest. The image ships the **derived** pack, pinned by
+`backend/seed_bundle.lock.json` and baked at build time (P1.8/P2.1) — boot
+does **not** apply it; an admin installs it (see §4.1).
 
 Remote packs (git / file / registry / integration sources) are
 **digest-pinned and approved before apply**: a fetched version is stored by
@@ -383,6 +385,41 @@ surfaced per row in the plan preview with an explicit **Adopt updates**
 action; a PARTIAL apply carries the **Re-apply** door (retrying exactly the
 failed items — this is also the bundled lane's partial door).
 
+### 4.1 Installing the catalog (wizard, install-default, CLI)
+
+Boot writes **no catalog rows**. The image builds the pinned, lock-verified
+derived pack at `/app/seed_bundle` (`HA_SEED_BUNDLE_DIR` overrides it;
+`backend/seed_bundle.lock.json` is the P1.8 pin and the image build refuses a
+mismatch). That pack is **available, not applied**:
+
+- `GET /api/v1/admin/seed-sources` merges a synthetic **available** tile
+  (kind `default`, version, digest, notices) built from the baked bundle, with
+  no DB row. An absent baked bundle (the lock is not published in this build)
+  yields no tile.
+- `POST /api/v1/admin/seed-sources/install-default` (SYSTEM_ADMIN) creates the
+  `default` source and runs the normal lane: sync registers the baked derived
+  digest as `pending` (no network), the admin's action approves it, and apply
+  runs. An absent baked bundle is a typed `PACK_NOT_FOUND`; nothing is
+  fabricated.
+- The setup wizard's **Catalog** step (`system.catalog_seeded`) renders the
+  picker grouped by pack role (`catalog` / `supplement` / `overlay`): install
+  the default, import another pack, or *Continue without a catalog* (advanced).
+  It shows the pack version, digest and notices before install.
+- The same lane is exposed to operators as `backend/scripts/seed_admin.py`:
+  `status`, `apply --default`, `apply --pack <dir-or-zip>`, `--dry-run`,
+  `--json`. It is **never** run by the installer or the entrypoint.
+- **One active catalog per item type per scope**: approving a second `catalog`
+  that overlaps another active catalog's item files is refused with
+  `COMPOSITION_CONFLICT` (before the status flips; dev warns, production
+  blocks). Supplements are additive; tenant overlays live in the tenant scope.
+- **Empty catalog**: catalog-dependent clinical writes (patients,
+  examinations, biomarker readings, medications, allergies, vaccines, clinical
+  events, proposal resolution) answer `409 CATALOG_REQUIRED` when no catalog is
+  active (dev warns, production blocks; demo mode is exempt). The wizard shows
+  the banner and links to the Sources page.
+- The OMB and specialty pickers read the **baked bundle file**, not the
+  catalog tables, so setup works before any apply.
+
 ## 5. UI Patient Selection
 
 By design, Admin users in Health Assistant have access to all patients in a tenant and do **not** have a default patient context automatically selected on login.
@@ -399,20 +436,31 @@ The anatomy graph is a modular, directed-graph ontology of the human body. It re
 
 Each node carries a `class_concept_slug` referencing an `anatomy_class` concept (e.g. `organ`, `system`, `region`, `organ-part`, `tissue`, `joint`) and optional standard identifiers (`standard_system` + `standard_code` for SNOMED CT, LOINC, or CUSTOM coding). The legacy `category` enum (`SYSTEM`, `REGION`, `ORGAN`, …) was replaced by the unified taxonomy — the import service maps a `class_concept_slug` to a `class_concept_id` FK.
 
-### 6.1 Automatic Seeding on Startup
+### 6.1 The anatomy catalog is admin-installed, not boot-seeded
 
-The base anatomy catalog is seeded automatically on application startup by `SeedService.seed_all()` (stage `body_parts`). It reads one standard-envelope seed file for nodes:
+Startup **writes no catalog content** (plan 80 §5.10). The anatomy graph is
+part of the image-baked default catalog: the admin installs it from the setup
+wizard or the CLI, and the normal sync → approve → apply lane seeds the same
+`body_parts` stage through the pack path. Boot only refreshes the three
+app-only vocabularies (retention policies, proposal kinds, AI task
+definitions).
 
-```
-backend/data/seeds/anatomy_structures.json   (nodes — AnatomyStructure rows)
-```
+Anatomy hierarchy **edges** are not a separate file — `anatomy_relations.json`
+is **deleted**; the edges live in `concept_edges.json` (the `concept_edges`
+stage) with `src_type=anatomy, dst_type=anatomy`. The default pack contains
+**54 nodes** (major body systems, organs, regions, and joints with SNOMED
+codes), each carrying an `anatomy:<slug>` `seed_key`. Seeding is idempotent —
+nodes are upserted by their deterministic identity id (`uuid5` of the seed
+key), never by slug, and duplicate edges are skipped. A second install is a
+zero-write plan.
 
-Anatomy hierarchy **edges** are no longer a separate file — `anatomy_relations.json` is **deleted**; the edges now live in `concept_edges.json` (seeded at the `concept_edges` stage) with `src_type=anatomy, dst_type=anatomy`. The structures file contains **54 nodes** (major body systems, organs, regions, and joints with SNOMED codes), each carrying an `anatomy:<slug>` `seed_key`. The seeding is idempotent — nodes are upserted by their deterministic identity id (`uuid5` of the seed key), never by slug, and duplicate edges are skipped.
+To install the default from the CLI:
 
-The startup log (emitted by `seed_all`) shows:
-```
-Seeding body_parts...
-Seeded body_parts: {'added': 54, 'updated': 0, 'skipped': 0, 'errors': 0}
+```bash
+cd backend
+uv run python scripts/seed_admin.py status --json
+uv run python scripts/seed_admin.py apply --default --dry-run   # manifest summary only
+uv run python scripts/seed_admin.py apply --default             # sync → approve → apply
 ```
 
 ### 6.2 Manual Re-seed

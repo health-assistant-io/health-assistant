@@ -2932,7 +2932,7 @@
       },
       "system": {
         "first_tenant": "Create a tenant",
-        "catalog_seeded": "Seed the catalog",
+        "catalog_seeded": "Install the catalog",
         "ai_config": "Configure system AI",
         "first_user": "Add a user",
         "integrations_review": "Review integrations"
@@ -3191,6 +3191,26 @@
     "toggleAria": "Global availability"
   },
   "seed_sources": {
+    "catalog": {
+      "title": "Install a catalog",
+      "subtitle": "The image ships a pinned default catalog. Install it, import another pack, or continue without one (advanced — clinical writes are gated).",
+      "available": "Default catalog available",
+      "version": "Version {{version}}",
+      "digest": "Digest {{digest}}",
+      "notices": "Notices",
+      "install": "Install default catalog",
+      "installed": "Default catalog installed and applied.",
+      "install_failed": "Could not install the default catalog.",
+      "import": "Import a catalog",
+      "continue_without": "Continue without a catalog",
+      "continue_warning": "Clinical writes (patients, examinations, medications, allergies, vaccines, events and proposals) will be refused until a catalog is installed.",
+      "installed_badge": "Installed",
+      "role_catalog": "Catalog",
+      "role_supplement": "Supplement",
+      "role_overlay": "Overlay",
+      "banner_empty": "No catalog is installed — clinical writes are gated. Install the default catalog or import one.",
+      "not_available": "The image-baked default catalog is not available in this build."
+    },
     "nav": "Seed sources",
     "title": "Seed sources",
     "subtitle": "Pack sources are digest-pinned, admin-approved and applied with full provenance.",

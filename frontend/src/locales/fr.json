@@ -3199,7 +3199,7 @@
       },
       "system": {
         "first_tenant": "Créer un tenant",
-        "catalog_seeded": "Initialiser le catalogue",
+        "catalog_seeded": "Installer le catalogue",
         "ai_config": "Configurer l’IA du système",
         "first_user": "Ajouter un utilisateur",
         "integrations_review": "Vérifier les intégrations"
@@ -3351,6 +3351,26 @@
     "toggleAria": "Disponibilité globale"
   },
   "seed_sources": {
+    "catalog": {
+      "title": "Installer un catalogue",
+      "subtitle": "L’image contient un catalogue par défaut épinglé. Installez-le, importez un autre pack ou continuez sans catalogue (avancé ; les écritures cliniques sont bloquées).",
+      "available": "Catalogue par défaut disponible",
+      "version": "Version {{version}}",
+      "digest": "Empreinte {{digest}}",
+      "notices": "Mentions",
+      "install": "Installer le catalogue par défaut",
+      "installed": "Catalogue par défaut installé et appliqué.",
+      "install_failed": "Impossible d’installer le catalogue par défaut.",
+      "import": "Importer un catalogue",
+      "continue_without": "Continuer sans catalogue",
+      "continue_warning": "Les écritures cliniques (patients, examens, médicaments, allergies, vaccins, événements et propositions) seront refusées tant qu’aucun catalogue n’est installé.",
+      "installed_badge": "Installé",
+      "role_catalog": "Catalogue",
+      "role_supplement": "Supplément",
+      "role_overlay": "Superposition",
+      "banner_empty": "Aucun catalogue installé — les écritures cliniques sont bloquées. Installez le catalogue par défaut ou importez-en un.",
+      "not_available": "Le catalogue par défaut intégré à l’image n’est pas disponible dans cette version."
+    },
     "nav": "Sources d’initialisation",
     "title": "Sources d’initialisation",
     "subtitle": "Les sources des packs sont associées à une empreinte numérique, approuvées par un administrateur et appliquées avec une traçabilité complète.",

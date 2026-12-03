@@ -51,6 +51,8 @@ _STATUS_FOR_CODE = {
     "SCOPE_MISMATCH": 409,
     "PRIORITY_MISMATCH": 409,
     "DIGEST_DRIFT": 409,
+    "CATALOG_REQUIRED": 409,
+    "COMPOSITION_CONFLICT": 409,
     "SECRET_MISSING": 409,
     "ADOPT_APPLY_FAILED": 409,
     "UPLOAD_TOO_LARGE": 413,
@@ -177,6 +179,28 @@ async def create_source(
         raise _typed_error(exc) from exc
     await db.commit()
     return view
+
+
+@router.post("/install-default")
+async def install_default_catalog(
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Install the image-baked default catalog (SYSTEM_ADMIN).
+
+    One admin action over the normal lane: ensure the ``default`` source,
+    sync the baked bundle (a pending derived digest, no network), approve it
+    and apply it. The Sources view already shows the synthesised *available*
+    tile before this runs; an absent baked bundle is a typed
+    ``PACK_NOT_FOUND`` (nothing is fabricated).
+    """
+    try:
+        result = await sources_service.install_default(db, actor=current_user)
+    except (SeedSourceError, SeedTransportError) as exc:
+        await db.commit()
+        raise _typed_error(exc) from exc
+    await db.commit()
+    return result
 
 
 @router.post("/{source_id}/sync")

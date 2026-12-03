@@ -9,7 +9,8 @@ import api from '../api/axios';
  * shapes payloads and reads views.
  */
 
-export type SeedSourceKind = 'bundled' | 'file' | 'git' | 'registry';
+export type SeedSourceKind = 'default' | 'bundled' | 'file' | 'git' | 'registry';
+export type SeedPackRole = 'catalog' | 'supplement' | 'overlay';
 export type SeedSourceScope = 'system' | 'tenant';
 export type SeedVersionStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
 export type SeedRunStatus = 'ok' | 'partial' | 'failed' | 'conflicted' | 'running';
@@ -39,7 +40,9 @@ export interface SeedSourceVersion {
   pack_version: string | null;
   pack_scope: string | null;
   pack_priority: number | null;
+  pack_role?: SeedPackRole | null;
   pack_files: number | null;
+  pack_notices?: Array<Record<string, unknown>>;
   is_current: boolean;
   latest_run: SeedRunSummary | null;
 }
@@ -58,9 +61,30 @@ export interface SeedSource {
   current_version_id: string | null;
   last_check_at: string | null;
   last_error: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
   versions: SeedSourceVersion[];
+  /** The image-baked default is *available* before any DB row exists. */
+  synthetic?: boolean;
+  available?: boolean;
+  install_endpoint?: string | null;
+  pack_id?: string | null;
+  pack_version?: string | null;
+  pack_role?: SeedPackRole | null;
+  digest?: string | null;
+  notices?: Array<Record<string, unknown>>;
+  third_party?: Array<Record<string, unknown>>;
+}
+
+export interface CatalogStatus {
+  empty: boolean;
+  catalogs: Array<{
+    source_id: string;
+    pack_id: string | null;
+    pack_version: string | null;
+    role: SeedPackRole;
+    digest: string;
+  }>;
 }
 
 export interface SeedPlanEntry {
@@ -158,6 +182,27 @@ export async function listSeedSources(): Promise<SeedSource[]> {
 
 export async function createSeedSource(payload: CreateSourcePayload): Promise<SeedSource> {
   const { data } = await api.post<SeedSource>('/admin/seed-sources', payload);
+  return data;
+}
+
+/** The synthesised available default catalog + catalog-empty banner data. */
+export async function getCatalogStatus(): Promise<CatalogStatus> {
+  const { data } = await api.get<CatalogStatus>('/admin/catalogs/status');
+  return data;
+}
+
+/**
+ * Install the image-baked default catalog through the normal lane
+ * (sync → approve → apply). SYSTEM_ADMIN only; an absent baked bundle is a
+ * typed `PACK_NOT_FOUND` (handled via `seedApiError`).
+ */
+export async function installDefaultCatalog(): Promise<{
+  status: string;
+  version_id: string;
+  digest: string;
+  source: SeedSource;
+}> {
+  const { data } = await api.post('/admin/seed-sources/install-default');
   return data;
 }
 
