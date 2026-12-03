@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate a seed-repository index and write/check the app-shipped snapshot.
 
-The data repository (``neuronection/health-assistant-seeds``) publishes a root
+The data repository (``health-assistant-io/health-assistant-seeds``) publishes a root
 ``seed-repo.json``; the app ships a small snapshot under
 ``backend/data/seed_repo/official-snapshot.json`` so the Sources page can offer
 the official pack with **no boot fetch**. This writer is the only tool that
@@ -11,7 +11,7 @@ Usage (from ``backend/``)::
 
     python scripts/sync_official_index.py \
         --index ../health-assistant-seeds \
-        --repository https://github.com/neuronection/health-assistant-seeds \
+        --repository https://github.com/health-assistant-io/health-assistant-seeds \
         --tag v2026.12.03 \
         --commit <40-hex sha>
 

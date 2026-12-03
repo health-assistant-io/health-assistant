@@ -89,7 +89,8 @@ async def _default_source_count() -> int:
 def test_committed_snapshot_is_valid_and_publishes_a_digest():
     snapshot = official_index.load_official_snapshot()
     assert snapshot is not None
-    assert snapshot["repository"].startswith("https://")
+    assert snapshot["repository"] == "https://github.com/health-assistant-io/health-assistant-seeds"
+    assert snapshot["provisional"] is True
     assert official_index.is_release_tag(snapshot["tag"])
     assert len(snapshot["commit"]) == 40
     assert snapshot["packs"]
@@ -160,7 +161,7 @@ def test_sync_official_index_writes_and_checks(tmp_path):
         "--index",
         str(index_path),
         "--repository",
-        "https://github.com/neuronection/health-assistant-seeds",
+        "https://github.com/health-assistant-io/health-assistant-seeds",
         "--tag",
         "v2026.12.03",
         "--commit",
@@ -189,7 +190,7 @@ def test_sync_official_index_refuses_a_provisional_snapshot_in_check_mode(tmp_pa
         "--index",
         str(index_path),
         "--repository",
-        "https://github.com/neuronection/health-assistant-seeds",
+        "https://github.com/health-assistant-io/health-assistant-seeds",
         "--tag",
         "v2026.12.03",
         "--commit",

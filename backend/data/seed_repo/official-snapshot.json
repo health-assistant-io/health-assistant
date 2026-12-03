@@ -2,7 +2,7 @@
   "contract": "seed-official-snapshot",
   "schema": 1,
   "provisional": true,
-  "repository": "https://github.com/neuronection/health-assistant-seeds",
+  "repository": "https://github.com/health-assistant-io/health-assistant-seeds",
   "tag": "v2026.12.03",
   "commit": "b86766197c1ff84e3d07ff445066b5536d2930b4",
   "packs": [

@@ -48,7 +48,7 @@ from app.core.seed_pack.manifest import (  # noqa: E402
 
 LOCK_CONTRACT = "seed-bundle-lock"
 LOCK_SCHEMA = 1
-DEFAULT_REPOSITORY = "https://github.com/neuronection/health-assistant-seeds.git"
+DEFAULT_REPOSITORY = "https://github.com/health-assistant-io/health-assistant-seeds.git"
 DEFAULT_PACK_ID = "neuronection-health-core-catalog"
 TAG_RE = re.compile(r"^v\d{4}\.\d{2}\.\d{2}(\.\d+)?$")
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
