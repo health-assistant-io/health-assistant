@@ -1,0 +1,105 @@
+"""Coding-system registry (plan 80 §5.15 / P2.7).
+
+The registry is app-owned data: one row per system, one lookup module, no
+second enum.  These tests pin the row shape, the id↔URI round-trip, the
+legacy enum alias, the FHIR facade resolution and the widened column type.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.facade import terminology
+from app.models.biomarker_model import BiomarkerDefinition
+from app.models.coding_system import (
+    BY_ID,
+    BY_URI,
+    CODING_SYSTEMS,
+    KINDS,
+    CodingSystemType,
+    CodingSystemValue,
+    get_coding_system,
+    is_registered,
+    uri_for,
+)
+from app.models.enums import CodingSystem
+from app.services.coding_systems import published_coding_systems
+
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def test_registry_ids_are_unique_lowercase_and_uri_unique():
+    ids = [entry.id for entry in CODING_SYSTEMS]
+    uris = [entry.uri for entry in CODING_SYSTEMS]
+    assert len(ids) == len(set(ids))
+    assert len(uris) == len(set(uris))
+    assert all(entry.id == entry.id.lower() for entry in CODING_SYSTEMS)
+    assert all(re.match(r"^[a-z][a-z0-9-]*$", entry.id) for entry in CODING_SYSTEMS)
+
+
+def test_registry_rows_carry_the_full_shape():
+    for entry in CODING_SYSTEMS:
+        assert entry.label
+        assert entry.uri
+        assert entry.kind in KINDS
+        assert entry.licence
+        assert _HEX.match(entry.colour), entry
+        assert entry.lookup_url is None or "{code}" in entry.lookup_url, entry
+        assert isinstance(entry.fhir_published, bool)
+        assert entry.notice_ref is None or entry.notice_ref.startswith("NOTICE")
+
+
+def test_id_and_uri_round_trip():
+    for entry in CODING_SYSTEMS:
+        assert get_coding_system(entry.id) is entry
+        assert get_coding_system(entry.uri) is entry
+        assert uri_for(entry.id) == entry.uri
+        assert is_registered(entry.id)
+        assert is_registered(entry.uri)
+
+
+def test_unknown_values_are_not_registered():
+    assert get_coding_system("not-a-system") is None
+    assert get_coding_system("http://example.org/not-registered") is None
+    assert uri_for("not-a-system") is None
+    assert not is_registered("not-a-system")
+
+
+def test_legacy_enum_resolves_through_the_registry():
+    for member in (CodingSystem.LOINC, CodingSystem.SNOMED, CodingSystem.CUSTOM):
+        assert member.fhir_system == BY_ID[member.value].uri
+
+
+def test_mondo_is_the_new_system_fixture():
+    """MONDO needs one registry row, no enum member, no migration."""
+    mondo = get_coding_system("mondo")
+    assert mondo is not None
+    assert mondo.uri == "http://purl.obolibrary.org/obo/mondo"
+    assert mondo.fhir_published is False
+    assert CodingSystemValue("mondo").fhir_system == mondo.uri
+    assert "mondo" not in CodingSystem.__members__
+
+
+def test_published_vocabularies_come_from_the_registry():
+    published = {entry.id for entry in published_coding_systems()}
+    assert {"loinc", "snomed", "icd10", "icd10cm", "cvx", "hl7-v3"} <= published
+    assert "custom" not in published
+
+
+def test_fhir_facade_uses_the_registry_uri():
+    icd10 = BY_ID["icd10"]
+    codesystem = terminology._build_codesystem([])
+    valueset = terminology._build_valueset([])
+    assert codesystem["identifier"][0]["value"] == icd10.uri
+    assert valueset["compose"]["include"][0]["system"] == icd10.uri
+
+
+def test_widened_column_accepts_any_registered_id():
+    column_type = BiomarkerDefinition.__table__.c.coding_system.type
+    assert isinstance(column_type, CodingSystemType)
+    assert column_type.impl.length == 50
+    assert column_type.process_bind_param("mondo", None) == "MONDO"
+    value = column_type.process_result_value("MONDO", None)
+    assert isinstance(value, CodingSystemValue)
+    assert value == "mondo"
+    assert value.fhir_system == BY_URI["http://purl.obolibrary.org/obo/mondo"].uri

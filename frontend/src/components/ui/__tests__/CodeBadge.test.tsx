@@ -53,6 +53,14 @@ describe('CodeBadge', () => {
     }
   });
 
+  it('renders a newly registered system (MONDO) from the registry', () => {
+    render(<CodeBadge code="0001" system="mondo" copyable={false} />);
+    expect(screen.getByText('MONDO')).toBeInTheDocument();
+    expect(screen.getByRole('link').getAttribute('href')).toBe(
+      'https://www.ebi.ac.uk/ols4/ontologies/mondo/classes?obo_id=MONDO:0001',
+    );
+  });
+
   it('renders no external link for custom/unknown system without lookupHref', () => {
     render(<CodeBadge code="X1" system="custom" copyable={false} />);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();

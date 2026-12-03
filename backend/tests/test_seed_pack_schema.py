@@ -195,6 +195,7 @@ def test_error_vocabulary_is_closed():
         "ITEM_JSON_TOO_DEEP",
         "ITEM_JSON_TOO_WIDE",
         "ITEM_FIELD_INVALID",
+        "CODING_SYSTEM_UNKNOWN",
         "DUPLICATE_SEED_KEY",
         "ROLE_INVALID",
         "NOTICES_INVALID",
@@ -411,3 +412,44 @@ def test_third_party_license_must_be_allowed():
         third_party=[{"system": "who", "license": "Proprietary", "notice": "NOTICE"}]
     )
     assert {error.code for error in validate_manifest(manifest)} == {"LICENSE_NOT_ALLOWED"}
+
+
+def _concept_pack(item: dict) -> tuple[dict, dict[str, str]]:
+    content = json.dumps({"metadata": {"version": "1.0.0", "source": "test"}, "items": [item]})
+    manifest = _role_manifest(
+        item_files=[{"path": "items/concepts.json", "sha256": content_digest(content)}]
+    )
+    return manifest, {"items/concepts.json": content}
+
+
+def test_seed_gate_accepts_a_new_registered_system():
+    """MONDO is a registry row, not an enum member: a pack may use it."""
+    manifest, files = _concept_pack(
+        {
+            "seed_key": "concept:mondo-probe",
+            "name": "Probe disease",
+            "coding_system": "mondo",
+            "standard_system": "mondo",
+            "system": "http://purl.obolibrary.org/obo/mondo",
+        }
+    )
+    assert validate_pack(manifest, files) == []
+
+
+def test_seed_gate_refuses_an_unknown_coding_system_id():
+    manifest, files = _concept_pack(
+        {"seed_key": "concept:unknown-probe", "coding_system": "not-a-system"}
+    )
+    codes = [error.code for error in validate_pack(manifest, files)]
+    assert "CODING_SYSTEM_UNKNOWN" in codes
+
+
+def test_seed_gate_refuses_an_unknown_system_uri():
+    manifest, files = _concept_pack(
+        {
+            "seed_key": "concept:unknown-uri-probe",
+            "system": "http://example.org/terminology/not-registered",
+        }
+    )
+    codes = [error.code for error in validate_pack(manifest, files)]
+    assert "CODING_SYSTEM_UNKNOWN" in codes
