@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Coding-system columns widened.** `anatomy_structures.standard_system`,
+  `biomarker_definitions.coding_system` and `clinical_events.coding_system` are
+  `String(50)` (migration `0027_coding_system`); existing values are unchanged
+  and the `CodingSystem` enum remains a compatibility alias for the three
+  built-ins.
 - **Boot no longer writes catalog content.** A fresh (non-demo) instance boots
   with zero catalog rows: the app-required vocabularies (retention policies,
   proposal kinds, AI task definitions) are seeded by `SeedService.seed_system`,
@@ -55,6 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Coding-system registry.** One app-owned row per system (id, FHIR `system`
+  URI, label, colour, lookup URL, kind, licence, notice reference) now drives
+  the FHIR facade, `CodeBadge` and seed-pack validation. Adding a system needs
+  one row and its notice, not an enum migration; an unregistered
+  `coding_system` / `standard_system` / `system` is a typed
+  `CODING_SYSTEM_UNKNOWN`.
 - **Image-baked default catalog bundle (available, not applied).** The image
   build is wired to run `backend/scripts/vendor_seed_bundle.py --fetch --lock
   backend/seed_bundle.lock.json --dest /app/seed_bundle`, verify the pinned
