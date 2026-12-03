@@ -23,6 +23,7 @@ from pathlib import Path
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.seed_pack.bundled import SeedPackInvalid
 from app.core.seed_pack.manifest import (
     MANIFEST_NAME,
@@ -44,8 +45,16 @@ DEFAULT_BUNDLE_DIR = "/app/seed_bundle"
 
 
 def bundle_dir() -> Path:
-    """The baked bundle directory (``HA_SEED_BUNDLE_DIR`` or the image path)."""
-    return Path(os.environ.get("HA_SEED_BUNDLE_DIR", DEFAULT_BUNDLE_DIR))
+    """The baked bundle directory (``HA_SEED_BUNDLE_DIR`` or the image path).
+
+    The live environment value wins so a per-invocation CLI override (a test
+    fixture bundle) applies even though ``Settings`` is constructed once at
+    import; the declared Settings field carries the same name for the config
+    contract and the ``.env`` path.
+    """
+    return Path(
+        os.environ.get("HA_SEED_BUNDLE_DIR") or settings.HA_SEED_BUNDLE_DIR or DEFAULT_BUNDLE_DIR
+    )
 
 
 def load_baked_pack(directory: Path | None = None):

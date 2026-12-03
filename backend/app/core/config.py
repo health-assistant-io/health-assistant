@@ -870,6 +870,10 @@ class Settings(BaseSettings):
     HA_SEED_SOURCE_ALLOW_PRIVATE: bool = False
     HA_SEED_FETCH_TIMEOUT_SECONDS: int = 300
     HA_SEED_FETCH_MAX_BYTES: int = 64 * 1024 * 1024
+    # Where the image bakes the verified default catalog pack. The loader
+    # also honours a live environment value so a CLI invocation can point at
+    # a fixture bundle after Settings was constructed.
+    HA_SEED_BUNDLE_DIR: str = ""
     MCP_CONNECTION_IDLE_TIMEOUT: int = 900
     MCP_PER_INSTANCE_CONCURRENCY: int = 4
     MCP_ALLOW_INSECURE_HTTP: bool = False

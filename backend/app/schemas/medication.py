@@ -4,7 +4,19 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.coding_systems import get_coding_system
 from app.models.enums import MedicationIntent, MedicationStatus
+
+
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``)."""
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
+
 
 # --- Medication Catalog ---
 # Write contract (plan A Phase 2 / ADR 0055 D5): extra="forbid" — unknown or
@@ -45,7 +57,10 @@ class MedicationCatalogBase(BaseModel):
 
 
 class MedicationCatalogCreate(MedicationCatalogBase):
-    pass
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class MedicationCatalogUpdate(BaseModel):
@@ -69,6 +84,11 @@ class MedicationCatalogUpdate(BaseModel):
     dosage_info: str | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class MedicationCatalogResponse(MedicationCatalogBase):

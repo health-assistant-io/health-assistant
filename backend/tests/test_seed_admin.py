@@ -65,29 +65,33 @@ class _Actor:
 
 
 async def _cleanup_defaults() -> None:
+    from sqlalchemy import delete
+
     from app.models.fhir.medication import MedicationCatalog
     from app.models.seed_source_model import SeedItemProvenance
 
     async with AsyncSessionLocal() as db:
-        med = (
-            await db.execute(
-                select(MedicationCatalog).where(
-                    MedicationCatalog.seed_key == "medication:fixture-cli-med"
+        # The export reads the whole global medication catalog, so this module
+        # owns that table: the shared test DB may still hold shipped rows or
+        # rows another module created. Clear them (and their provenance) so the
+        # export reflects only the pack this test installs.
+        global_ids = (
+            (
+                await db.execute(
+                    select(MedicationCatalog.id).where(MedicationCatalog.tenant_id.is_(None))
                 )
             )
-        ).scalar_one_or_none()
-        if med is not None:
-            prov = (
-                await db.execute(
-                    select(SeedItemProvenance).where(
-                        SeedItemProvenance.entity_type == "medication",
-                        SeedItemProvenance.entity_id == med.id,
-                    )
+            .scalars()
+            .all()
+        )
+        if global_ids:
+            await db.execute(
+                delete(SeedItemProvenance).where(
+                    SeedItemProvenance.entity_type == "medication",
+                    SeedItemProvenance.entity_id.in_(global_ids),
                 )
-            ).scalar_one_or_none()
-            if prov is not None:
-                await db.delete(prov)
-            await db.delete(med)
+            )
+            await db.execute(delete(MedicationCatalog).where(MedicationCatalog.id.in_(global_ids)))
             await db.commit()
         sources = (
             (await db.execute(select(SeedSource).where(SeedSource.kind == "default")))

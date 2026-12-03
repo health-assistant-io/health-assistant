@@ -588,7 +588,7 @@ async def _seed_global_concept() -> uuid.UUID:
                 code=f"RLS-{concept_id}",
                 name="probe",
                 primary_kind="body_system",
-                coding_system="http://probe",
+                coding_system="snomed",
                 scope="system",
                 tenant_id=None,
             )
@@ -627,7 +627,7 @@ async def test_tenant_cannot_mint_or_delete_system_rows(app_session):
                         code=f"RLS-MINT-{uuid.uuid4()}",
                         name="mint",
                         primary_kind="body_system",
-                        coding_system="http://probe",
+                        coding_system="snomed",
                         scope="system",
                         tenant_id=None,
                     )

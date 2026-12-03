@@ -114,6 +114,18 @@ async def _cleanup_active_catalog(source_id, version_id) -> None:
         await session.commit()
 
 
+async def _purge_seed_sources() -> None:
+    """Isolate the gate fact: an earlier module may leave a catalog installed.
+
+    The system-catalog step reads the *active* source, so this test owns that
+    fact and clears any source another module committed into the shared DB.
+    ``seed_source_versions``/items cascade from ``seed_sources``.
+    """
+    async with AsyncSessionLocal() as session:
+        await session.execute(text("DELETE FROM seed_sources"))
+        await session.commit()
+
+
 # ---------- Role checklists: shape ----------
 
 
@@ -175,6 +187,7 @@ async def test_system_admin_role_has_system_steps():
 @pytest.mark.asyncio
 async def test_system_catalog_seeded_tracks_the_active_catalog():
     """A definition row is not a catalog: the step follows the gate's fact."""
+    await _purge_seed_sources()
     tenant_id, user_id = await _make_tenant_and_user(Role.SYSTEM_ADMIN)
     token = _make_token(Role.SYSTEM_ADMIN, user_id, tenant_id)
     marker_id = uuid.uuid4()

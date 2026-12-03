@@ -438,7 +438,7 @@ Each node carries a `class_concept_slug` referencing an `anatomy_class` concept 
 
 ### 6.1 The anatomy catalog is admin-installed, not boot-seeded
 
-Startup **writes no catalog content** (plan 80 §5.10). The anatomy graph is
+Startup **writes no catalog content**. The anatomy graph is
 part of the image-baked default catalog: the admin installs it from the setup
 wizard or the CLI, and the normal sync → approve → apply lane seeds the same
 `body_parts` stage through the pack path. Boot only refreshes the three

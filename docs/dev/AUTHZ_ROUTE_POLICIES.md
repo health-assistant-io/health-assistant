@@ -28,6 +28,13 @@ public docs tree.
 | `POST /api/v1/admin/catalogs/import/url` | `session` | `catalog:create` | `system` | `admin-catalog-import` |
 | `POST /api/v1/admin/notifications/broadcast` | `session` | `tenant:manage` | `tenant` | `admin-broadcast` |
 
+### `admin_catalog`
+
+| Route | Class | Permission | Required scope | Rule |
+|---|---|---|---|---|
+| `GET /api/v1/admin/catalogs/pickers` | `session` | `seed_source:read` | `system` | `admin-catalogs-pickers` |
+| `GET /api/v1/admin/catalogs/status` | `session` | `seed_source:read` | `system` | `admin-catalogs-status` |
+
 ### `admin_elevations`
 
 | Route | Class | Permission | Required scope | Rule |
@@ -57,6 +64,7 @@ public docs tree.
 | `GET /api/v1/admin/seed-sources/{source_id}/runs/{run_id}` | `session` | `seed_source:read` | `tenant` | `seed-source-item` |
 | `GET /api/v1/admin/seed-sources/{source_id}/versions` | `session` | `seed_source:read` | `tenant` | `seed-source-item` |
 | `POST /api/v1/admin/seed-sources` | `session` | `seed_source:manage` | `tenant` | `seed-source-collection` |
+| `POST /api/v1/admin/seed-sources/install-default` | `session` | `seed_source:manage` | `system` | `seed-source-install-default` |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/apply` | `session` | `seed_source:manage` | `tenant` | `seed-source-version-apply` |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/approve` | `session` | `seed_source:approve` | `tenant` | `seed-source-version-approve` |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/reject` | `session` | `seed_source:approve` | `tenant` | `seed-source-version-reject` |
@@ -792,6 +800,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 470 routes resolve under the central resolver; 357 session routes enforce a permission + scope at the gate.
+- 473 routes resolve under the central resolver; 360 session routes enforce a permission + scope at the gate.
 - 113 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.
