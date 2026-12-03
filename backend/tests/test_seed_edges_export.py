@@ -437,7 +437,7 @@ async def test_export_curated_rows_carry_identity(seeded_db):
     # slug/name fallback for rows outside the curated identity)
     assert curated == sorted(curated), "items must sort by seed_key"
     metformin = next(it for it in meds["items"] if it.get("seed_key") == "medication:metformin")
-    assert metformin["coding_system"] == "atc" and metformin["code"] == "A10BA02"
+    assert "coding_system" not in metformin and "code" not in metformin
     assert uuid.UUID(metformin["id"]) == seed_key_uuid("medication", "metformin")
     # the mixed contract: a non-curated row is still exported, with its id
     # but without a seed_key (the curated identity is optional per row)

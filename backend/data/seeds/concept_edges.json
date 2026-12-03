@@ -66,36 +66,6 @@
       "relation": "ORDERS"
     },
     {
-      "src_slug": "atc-c10",
-      "dst_slug": "atc-c10aa",
-      "relation": "PART_OF"
-    },
-    {
-      "src_slug": "atc-c",
-      "dst_slug": "atc-c10",
-      "relation": "PART_OF"
-    },
-    {
-      "src_slug": "atc-a10",
-      "dst_slug": "atc-a10ba",
-      "relation": "PART_OF"
-    },
-    {
-      "src_slug": "atc-a",
-      "dst_slug": "atc-a10",
-      "relation": "PART_OF"
-    },
-    {
-      "src_slug": "atc-n",
-      "dst_slug": "atc-n02",
-      "relation": "PART_OF"
-    },
-    {
-      "src_slug": "atc-j",
-      "dst_slug": "atc-j01",
-      "relation": "PART_OF"
-    },
-    {
       "src_slug": "cardiology",
       "dst_slug": "heart",
       "dst_type": "anatomy",

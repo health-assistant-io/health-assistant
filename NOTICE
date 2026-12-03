@@ -34,49 +34,70 @@ terminology databases. Each set carries its own terms — summarized below.
 LOINC (Logical Observation Identifiers Names and Codes)
   - Used by: biomarker definitions (default_catalog.json, concepts.json).
   - FHIR system: http://loinc.org
-  - Maintainer: Regenstrief Institute, Inc.
-  - License: free for commercial and non-commercial use with attribution.
-             https://loinc.org/license/
-  - Note: "LOINC" is a registered trademark of Regenstrief Institute, Inc.
+  - Notice: "This material contains content from LOINC (http://loinc.org).
+    LOINC is copyright (c) 1995-2026, Regenstrief Institute, Inc. and the LOINC
+    Committee, and available at no cost under the license at
+    http://loinc.org/terms-of-use."
+  - LOINC part (LP) codes are not used as concept identifiers; an extracted code
+    carries its LOINC display name (license section 10.3).
+  - "LOINC" is a registered trademark of Regenstrief Institute, Inc.
 
 SNOMED CT (Systematized Nomenclature of Medicine — Clinical Terms)
-  - Used by: anatomy structures + concepts (anatomy_structures.json,
-    concepts.json).
+  - Used by: anatomy structures, clinical concepts and biomarker states
+    (anatomy_structures.json, concepts.json, biomarker_states.json).
   - FHIR system: http://snomed.info/sct
-  - Maintainer: SNOMED International.
-  - License: SNOMED CT license. Use is free of charge inside SNOMED
-             International member countries (including the UK, US, Canada,
-             Australia, and most of the EU). Use or redistribution in
-             non-member countries requires an appropriate license.
-             https://www.snomed.org/get-snomed
-  - Note: deployers in non-member countries must secure their own SNOMED CT
-          license; the bundled anatomy SNOMED codes may be removed by editing
-          backend/data/seeds/anatomy_structures.json before import.
+  - SNOMED CT is (c) SNOMED International. It is licensed under the SNOMED CT
+    Affiliate License: use is free of charge in member countries; use in
+    non-member territories and any redistribution are subject to that licence
+    (sub-licences and reporting). Deployers are responsible for holding an
+    appropriate licence for their territory.
+    https://www.snomed.org/licensing · https://www.snomed.org/get-snomed
+  - The project is migrating its SNOMED-compatible content to the openly
+    licensed SNOMED IPS Terminology (CC BY 4.0). Until that lands, the SNOMED
+    codes above are used for interoperability under the terms described.
 
-ICD-10 (International Statistical Classification of Diseases, 10th Revision)
+ICD-10 and ICD-10-CM
   - Used by: disease concepts (diseases.json).
-  - FHIR system: http://hl7.org/fhir/sid/icd-10
-  - Maintainer: World Health Organization (WHO). The US clinical modification
-             (ICD-10-CM) is maintained by CMS/NCHS and is a US-government work
-             in the public domain.
-  - License: WHO copyright; use and reproduction permitted with attribution.
-             https://www.who.int/standards/classifications/classification-of-diseases
+  - WHO ICD-10: CC BY-ND 3.0 IGO; citation required, no adaptation of the codes.
+    https://www.who.int/about/policies/publishing/copyright
+  - ICD-10-CM (US): public domain; CDC conditions apply — attribution, a
+    no-endorsement disclaimer, no substantive change, and a statement that the
+    material is available free from the agency.
+    https://www.cdc.gov/other/agencymaterials.html
+    FHIR system: http://hl7.org/fhir/sid/icd-10-cm
+  - WHO four-character and CM five-character codes are labelled per item; the
+    FHIR system follows the item's coding system.
 
 ATC (Anatomical Therapeutic Chemical classification)
-  - Used by: medication class concepts (concepts.json).
-  - FHIR system: http://www.whocc.no/atc
+  - Never shipped in the public catalog: no ATC group titles, hierarchy or
+drug-level codes are included. Operators may import ATC as their own
+supplement under their own permission.
   - Maintainer: WHO Collaborating Centre for Drug Statistics Methodology, Oslo.
-  - License: free to use; attribution requested.
-             https://www.whocc.no/atc_ddd_index_and_methodology/
+  - WHOCC terms: "Use of all or parts of the material requires reference to the
+    WHO Collaborating Centre for Drug Statistics Methodology. Copying and
+    distribution for commercial purposes is not allowed. Changing or
+    manipulating the material is not allowed."
+    https://atcddd.fhi.no/copyright_disclaimer/
+  - The public pack contains no ATC content at all; ATC is an operator-supplied
+supplement only.
 
-CVX (Vaccine Administered — HL7 code set)
+CVX (Vaccine Administered)
   - Used by: vaccine catalog (vaccines.json).
-  - FHIR system: http://hl7.org/fhir/sid/cvx
-  - Maintainer: US Centers for Disease Control and Prevention (CDC) and HL7
-             International.
-  - License: public domain (CDC portion, US-government work); HL7 IP policy
-             applies to the HL7-maintained artefacts.
-             https://www2.cdc.gov/vaccines/iis/iisstandards/vaccines.asp
+  - CDC public domain; the four CDC conditions apply (attribution,
+    no-endorsement, no substantive change, available free).
+    https://www.cdc.gov/other/agencymaterials.html
+    FHIR system: http://hl7.org/fhir/sid/cvx
+
+HL7 v3 (ObservationInterpretation, DataAbsentReason)
+  - CC0: made widely and freely available for unrestricted use, at no cost;
+    courtesy attribution only. https://terminology.hl7.org/en/license.html
+
+CDC race/ethnicity (OMB standards)
+  - Public domain; the four CDC conditions apply.
+
+UMLS
+  - No UMLS-licensed content is included. US SNOMED CT, RxNorm and UMLS maps are
+    not distributed with this product.
 
 CUSTOM
   - Used by: Health-Assistant-defined codes with no external terminology.

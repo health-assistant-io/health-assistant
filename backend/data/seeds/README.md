@@ -224,7 +224,7 @@ edges now live in `concept_edges.json` with `src_type=anatomy`,
 
 ### `medications.json` — medication reference catalog
 - `seed_key` **(req)** — `medication:<kebab-name>`
-- `coding_system`?/`code`? — real ATC codes (e.g. Metformin `atc`/`A10BA02`) or both omitted — never invented
+- `coding_system`?/`code`? — both omitted in the public catalog: ATC is operator-supplied (WHOCC terms prohibit redistribution), never invented
 - `name` **(req)**, `description`?, `indications`?, `side_effects`? (list),
   `contraindications`?, `dosage_info`?
 

@@ -619,119 +619,13 @@
       ]
     },
     {
-      "seed_key": "concept:atc-c",
-      "slug": "atc-c",
-      "name": "Cardiovascular System",
-      "coding_system": "atc",
-      "code": "C",
-      "description": "ATC level 1: Cardiovascular system drugs",
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-c10",
-      "slug": "atc-c10",
-      "name": "Lipid Modifying Agents",
-      "coding_system": "atc",
-      "code": "C10",
-      "parent_slug": "atc-c",
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-c10aa",
-      "slug": "atc-c10aa",
-      "name": "HMG CoA Reductase Inhibitors (Statins)",
-      "coding_system": "atc",
-      "code": "C10AA",
-      "parent_slug": "atc-c10",
+      "seed_key": "concept:statins",
+      "slug": "statins",
+      "name": "Statins",
+      "description": "A class of lipid-lowering medicines (HMG-CoA reductase inhibitors).",
       "aliases": [
-        "statins"
-      ],
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-a",
-      "slug": "atc-a",
-      "name": "Alimentary Tract & Metabolism",
-      "coding_system": "atc",
-      "code": "A",
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-a10",
-      "slug": "atc-a10",
-      "name": "Drugs Used in Diabetes",
-      "coding_system": "atc",
-      "code": "A10",
-      "parent_slug": "atc-a",
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-a10ba",
-      "slug": "atc-a10ba",
-      "name": "Biguanides",
-      "coding_system": "atc",
-      "code": "A10BA",
-      "parent_slug": "atc-a10",
-      "aliases": [
-        "metformin class"
-      ],
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-n",
-      "slug": "atc-n",
-      "name": "Nervous System",
-      "coding_system": "atc",
-      "code": "N",
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-n02",
-      "slug": "atc-n02",
-      "name": "Analgesics",
-      "coding_system": "atc",
-      "code": "N02",
-      "parent_slug": "atc-n",
-      "aliases": [
-        "painkillers"
-      ],
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-j",
-      "slug": "atc-j",
-      "name": "Antiinfectives for Systemic Use",
-      "coding_system": "atc",
-      "code": "J",
-      "kinds": [
-        "medication_class"
-      ]
-    },
-    {
-      "seed_key": "concept:atc-j01",
-      "slug": "atc-j01",
-      "name": "Antibacterials for Systemic Use",
-      "coding_system": "atc",
-      "code": "J01",
-      "parent_slug": "atc-j",
-      "aliases": [
-        "antibiotics"
+        "statins",
+        "HMG-CoA reductase inhibitors"
       ],
       "kinds": [
         "medication_class"

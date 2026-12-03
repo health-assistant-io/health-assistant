@@ -11,6 +11,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **All ATC content.** The 10 `concept:atc-*` group titles, the 6 `PART_OF` edges
+  that reproduced the ATC hierarchy, and the 7 drug-level ATC codes on medication
+  entries are removed: WHOCC's terms prohibit copying and distribution, so ATC is
+  an operator-supplied supplement only. A single own-authored `statins` class
+  concept (no ATC title or hierarchy) keeps the drug-class kind and the statins
+  alias; the taxonomy search test now asserts it.
+
+### Changed
+
+- **Third-party terminology notice corrected.** `NOTICE` now states the SNOMED CT
+  Affiliate License (use vs redistribution), the ICD-10 vs ICD-10-CM distinction
+  with the CDC conditions and the CM FHIR system, the ATC prohibition on
+  commercial copying/modification, the CVX/CDC conditions, HL7 v3 as CC0, CDC
+  race/ethnicity, and that no UMLS content is included. The project is migrating
+  its SNOMED-compatible content to the openly licensed IPS Terminology (CC BY
+  4.0).
+
 ### Added
 
 - **Six interface languages.** The UI now ships English, Greek, Spanish,
