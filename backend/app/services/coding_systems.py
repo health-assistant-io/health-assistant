@@ -1,14 +1,15 @@
 """Lookup helpers over the app-owned coding-system registry (plan 80 §5.15).
 
-The registry data lives in :mod:`app.models.coding_system` so schema code and
-the seed validator can import it without pulling in a service layer.  This
-module is the one place consumers should import from when they need to resolve
-an id to a URI, a label, a lookup URL or the published-vocabulary list.
+The registry data belongs to :mod:`app.core.coding_systems` — a stdlib-only
+module, so schema code and the seed validator can import it without pulling in
+the ORM.  This module is the consumer-facing service import point: resolving
+an id to a URI, a label, a lookup URL or the published-vocabulary list.  It is
+itself stdlib-only and re-exports the pure registry names.
 """
 
 from __future__ import annotations
 
-from app.models.coding_system import (
+from app.core.coding_systems import (
     BY_ID,
     BY_URI,
     CODING_SYSTEMS,

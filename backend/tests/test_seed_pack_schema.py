@@ -1,6 +1,8 @@
 """Seed pack contract — fixtures validate against the app-owned schema (ADR 0056)."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -453,3 +455,29 @@ def test_seed_gate_refuses_an_unknown_system_uri():
     )
     codes = [error.code for error in validate_pack(manifest, files)]
     assert "CODING_SYSTEM_UNKNOWN" in codes
+
+
+def test_validator_imports_and_runs_without_the_orm():
+    """The gate runs the validator under a plain interpreter (no SQLAlchemy)."""
+    script = (
+        "import sys\n"
+        "sys.modules['sqlalchemy'] = None\n"
+        "import json\n"
+        "from app.core.seed_pack import content_digest, validate_pack\n"
+        "content = json.dumps({'metadata': {'version': '1.0.0'},"
+        " 'items': [{'seed_key': 'concept:probe', 'coding_system': 'loinc'}]})\n"
+        "manifest = {'id': 'health-core-catalog', 'schema_version': '1.0',"
+        " 'version': '2026.12.0', 'license': 'CC-BY-4.0', 'scope': 'system',"
+        " 'priority': 0, 'item_files': [{'path': 'items/concepts.json',"
+        " 'sha256': content_digest(content)}]}\n"
+        "errors = validate_pack(manifest, {'items/concepts.json': content})\n"
+        "assert errors == [], errors\n"
+        "assert 'app.models' not in sys.modules\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr

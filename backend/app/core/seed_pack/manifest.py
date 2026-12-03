@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING
 
+from app.core.coding_systems import is_registered
+
 # items.py imports PackError from this module at runtime, so the objects
 # parse_pack dispatches into can only be imported for type checking here.
 if TYPE_CHECKING:
@@ -683,8 +685,6 @@ def _check_coding_systems(
     registered system — an unknown id is a typed refusal, never a silent
     string that reaches a seeder.
     """
-    from app.models.coding_system import is_registered
-
     for rows in collections.values():
         for item in rows:
             for field in ("coding_system", "standard_system", "system"):

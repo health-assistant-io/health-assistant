@@ -8,6 +8,9 @@ legacy enum alias, the FHIR facade resolution and the widened column type.
 from __future__ import annotations
 
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 from app.facade import terminology
 from app.models.biomarker_model import BiomarkerDefinition
@@ -103,3 +106,32 @@ def test_widened_column_accepts_any_registered_id():
     assert isinstance(value, CodingSystemValue)
     assert value == "mondo"
     assert value.fhir_system == BY_URI["http://purl.obolibrary.org/obo/mondo"].uri
+
+
+def test_the_pure_registry_imports_without_the_orm():
+    """The pack gate imports the registry under an interpreter with no ORM."""
+    script = (
+        "import sys\n"
+        "sys.modules['sqlalchemy'] = None\n"
+        "from app.core.coding_systems import CODING_SYSTEMS, is_registered\n"
+        "assert len(CODING_SYSTEMS) == 15\n"
+        "assert is_registered('loinc')\n"
+        "assert 'app.models' not in sys.modules\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_the_orm_layer_reexports_the_pure_registry():
+    """One data set: the model module only adds the column type."""
+    from app.core import coding_systems as pure
+
+    assert CODING_SYSTEMS is pure.CODING_SYSTEMS
+    assert BY_ID is pure.BY_ID and BY_URI is pure.BY_URI
+    assert get_coding_system is pure.get_coding_system
+    assert is_registered is pure.is_registered and uri_for is pure.uri_for
