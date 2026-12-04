@@ -159,7 +159,7 @@
         "Revoking a version re-applies the previous one and restores what it retired — rows are retired, never deleted",
         "Remote fetches run through the SSRF-guarded transport with pinned refs and size/time caps; credentials live only in a secret slot",
         "A user-edited row always wins; adopting an available pack update is an explicit, audited action",
-        "The Sources surface reviews the per-stage plan and keeps audited run history; the export emits the canonical pack, re-ingested zero-write"
+        "The Sources surface reviews the per-stage plan and keeps audited run history; the export emits the canonical pack, and re-ingesting it is idempotent — no duplicate rows, and units survive the round trip"
       ],
       "links": [
         {

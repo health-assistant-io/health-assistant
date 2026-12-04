@@ -3368,7 +3368,8 @@
       "role_supplement": "Supplément",
       "role_overlay": "Superposition",
       "banner_empty": "Aucun catalogue installé — les écritures cliniques sont bloquées. Installez le catalogue par défaut ou importez-en un.",
-      "not_available": "Le catalogue par défaut intégré à l’image n’est pas disponible dans cette version."
+      "not_available": "Le catalogue par défaut intégré à l’image n’est pas disponible dans cette version.",
+      "snapshot_only": "Découverte uniquement — cette version n’a pas de catalogue intégré à l’image à installer. L’instantané publié est affiché à titre de référence."
     },
     "nav": "Sources d’initialisation",
     "title": "Sources d’initialisation",

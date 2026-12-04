@@ -12,6 +12,9 @@ COPY frontend/ .
 # contract; the Docker build stage only copies frontend/, so provide it at the
 # path the test file resolves (../../../contracts from src/tests).
 COPY contracts/settings-map.json /contracts/settings-map.json
+# `src/lib/codingSystems.ts` imports the committed coding-system contract from
+# the repo root (../../../contracts from src/lib); same build-context rule.
+COPY contracts/coding-systems.json /contracts/coding-systems.json
 RUN pnpm run build
 
 FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime

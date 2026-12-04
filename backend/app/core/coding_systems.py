@@ -15,7 +15,9 @@ str-subclass returned by a loaded column live in
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+import sys
+from dataclasses import asdict, dataclass
 
 KINDS = ("identity", "classification", "mapping")
 
@@ -44,7 +46,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#2563eb",
         kind="classification",
         licence="LOINC-license",
-        notice_ref="NOTICE.md#loinc",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -57,8 +59,8 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         ),
         colour="#7c3aed",
         kind="identity",
-        licence="SNOMED-Affiliate",
-        notice_ref="NOTICE.md#snomed-ips",
+        licence="CC-BY-4.0",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -69,7 +71,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#dc2626",
         kind="classification",
         licence="WHO-ICD-10",
-        notice_ref="NOTICE.md#icd-10",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -80,7 +82,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#b91c1c",
         kind="classification",
         licence="Public-domain",
-        notice_ref="NOTICE.md#icd-10-cm",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -91,7 +93,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#059669",
         kind="classification",
         licence="CC0-1.0",
-        notice_ref="NOTICE.md#cvx",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -102,7 +104,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#d97706",
         kind="classification",
         licence="WHO-ATC",
-        notice_ref="NOTICE.md#atc",
+        notice_ref="NOTICE",
         fhir_published=False,
     ),
     CodingSystemDef(
@@ -113,7 +115,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#0891b2",
         kind="identity",
         licence="Public-domain",
-        notice_ref="NOTICE.md#rxnorm",
+        notice_ref="NOTICE",
         fhir_published=False,
     ),
     CodingSystemDef(
@@ -124,7 +126,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#65a30d",
         kind="classification",
         licence="Public-domain",
-        notice_ref="NOTICE.md#mesh",
+        notice_ref="NOTICE",
         fhir_published=False,
     ),
     CodingSystemDef(
@@ -135,7 +137,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#9333ea",
         kind="identity",
         licence="CC-BY-3.0",
-        notice_ref="NOTICE.md#fma",
+        notice_ref="NOTICE",
         fhir_published=False,
     ),
     CodingSystemDef(
@@ -146,7 +148,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#475569",
         kind="classification",
         licence="CC0-1.0",
-        notice_ref="NOTICE.md#hl7-v3",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -157,7 +159,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#64748b",
         kind="classification",
         licence="CC0-1.0",
-        notice_ref="NOTICE.md#hl7-v3",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -168,7 +170,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#0d9488",
         kind="classification",
         licence="Public-domain",
-        notice_ref="NOTICE.md#cdc-race-ethnicity",
+        notice_ref="NOTICE",
         fhir_published=True,
     ),
     CodingSystemDef(
@@ -179,7 +181,7 @@ CODING_SYSTEMS: tuple[CodingSystemDef, ...] = (
         colour="#e11d48",
         kind="identity",
         licence="CC-BY-4.0",
-        notice_ref="NOTICE.md#mondo",
+        notice_ref="NOTICE",
         fhir_published=False,
     ),
     CodingSystemDef(
@@ -210,6 +212,22 @@ BY_ID: dict[str, CodingSystemDef] = {entry.id: entry for entry in CODING_SYSTEMS
 BY_URI: dict[str, CodingSystemDef] = {entry.uri: entry for entry in CODING_SYSTEMS}
 
 
+def export_payload() -> list[dict[str, object]]:
+    """The registry as plain JSON-ready rows (the committed contract shape)."""
+    return [asdict(entry) for entry in CODING_SYSTEMS]
+
+
+def export_json() -> str:
+    """The canonical serialization of :func:`export_payload`.
+
+    ``contracts/coding-systems.json`` is this output verbatim; the web client
+    imports it and ``test_coding_system_registry.py`` fails when it drifts.
+    Regenerate from ``backend/`` with
+    ``python -m app.core.coding_systems > ../contracts/coding-systems.json``.
+    """
+    return json.dumps(export_payload(), indent=2, ensure_ascii=False) + "\n"
+
+
 def get_coding_system(value: str | None) -> CodingSystemDef | None:
     """Resolve a registry id or a FHIR ``system`` URI to its row."""
     if not value:
@@ -234,7 +252,13 @@ __all__ = [
     "CODING_SYSTEMS",
     "KINDS",
     "CodingSystemDef",
+    "export_json",
+    "export_payload",
     "get_coding_system",
     "is_registered",
     "uri_for",
 ]
+
+
+if __name__ == "__main__":
+    sys.stdout.write(export_json())

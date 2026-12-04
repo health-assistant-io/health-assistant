@@ -98,6 +98,13 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
   }, [sources]);
 
   const notices = available?.notices ?? [];
+  // A synthetic tile can be the app-shipped discovery snapshot rather than the
+  // image-baked bundle: `official_index` marks that one `installable: false`
+  // with no `install_endpoint` because install-default reads the image bundle,
+  // never the snapshot. Offering Install there would only yield PACK_NOT_FOUND.
+  const installable = Boolean(
+    available && available.installable !== false && available.install_endpoint,
+  );
 
   const onInstall = async () => {
     setInstalling(true);
@@ -177,12 +184,23 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
                 …
               </div>
             </div>
-            <Button onClick={onInstall} disabled={installing}>
-              <Download className="w-4 h-4 mr-2" />
-              {installing
-                ? t('common.loading', 'Loading…')
-                : t('seed_sources.catalog.install', 'Install default catalog')}
-            </Button>
+            {installable ? (
+              <Button onClick={onInstall} disabled={installing}>
+                <Download className="w-4 h-4 mr-2" />
+                {installing
+                  ? t('common.loading', 'Loading…')
+                  : t('seed_sources.catalog.install', 'Install default catalog')}
+              </Button>
+            ) : (
+              <p className="text-xs text-gray-600 dark:text-dark-muted max-w-56">
+                {available.provisional
+                  ? t('seed_sources.provisional', 'Provisional — not yet published')
+                  : t(
+                      'seed_sources.catalog.snapshot_only',
+                      'Discovery only — this build has no image-baked catalog to install. The published snapshot is shown for reference.',
+                    )}
+              </p>
+            )}
           </div>
           {notices.length > 0 && (
             <div className="text-xs text-gray-600 dark:text-dark-muted">
