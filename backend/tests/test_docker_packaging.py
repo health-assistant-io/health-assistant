@@ -160,6 +160,13 @@ def test_runtime_images_bake_the_seed_bundle_without_a_boot_fetch():
         assert "vendor_seed_bundle.py --fetch" in build_stage
         assert "SEED_PACK_TARBALL" in build_stage
         assert "seed_bundle.lock.json" in build_stage
+        # ``seed_pack.manifest`` imports the coding-system registry (P2.7
+        # moved the data to the sibling module); the vendor script imports it
+        # while fetching, so the build fails without this COPY.
+        assert (
+            "COPY backend/app/core/coding_systems.py "
+            "/build/backend/app/core/coding_systems.py" in build_stage
+        )
 
 
 def _git(repo: Path, *args: str) -> str:

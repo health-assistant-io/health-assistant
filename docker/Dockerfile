@@ -37,6 +37,7 @@ WORKDIR /build
 COPY backend/seed_bundle.lock.json /build/backend/seed_bundle.lock.json
 COPY backend/scripts/vendor_seed_bundle.py /build/backend/scripts/vendor_seed_bundle.py
 COPY backend/app/core/seed_pack /build/backend/app/core/seed_pack
+COPY backend/app/core/coding_systems.py /build/backend/app/core/coding_systems.py
 ARG SEED_PACK_TARBALL=""
 RUN --mount=type=bind,source=.,target=/build-context,ro \
     --mount=type=cache,target=/root/.cache/seed-bundle \
