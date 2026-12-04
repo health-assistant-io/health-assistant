@@ -70,8 +70,10 @@ public docs tree.
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/reject` | `session` | `seed_source:approve` | `tenant` | `seed-source-version-reject` |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/revoke` | `session` | `seed_source:approve` | `tenant` | `seed-source-version-revoke` |
 | `POST /api/v1/admin/seed-sources/{source_id}/adopt` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
+| `POST /api/v1/admin/seed-sources/{source_id}/check-updates` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
 | `POST /api/v1/admin/seed-sources/{source_id}/disable` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
 | `POST /api/v1/admin/seed-sources/{source_id}/enable` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
+| `POST /api/v1/admin/seed-sources/{source_id}/pin` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
 | `POST /api/v1/admin/seed-sources/{source_id}/retire` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
 | `POST /api/v1/admin/seed-sources/{source_id}/sync` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
 | `POST /api/v1/admin/seed-sources/{source_id}/upload` | `session` | `seed_source:manage` | `tenant` | `seed-source-item` |
@@ -800,6 +802,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 473 routes resolve under the central resolver; 360 session routes enforce a permission + scope at the gate.
+- 475 routes resolve under the central resolver; 362 session routes enforce a permission + scope at the gate.
 - 113 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.
