@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import i18n from '../i18n';
 import { SHIPPED_LOCALES, SOURCE_LOCALE } from '../lib/locales';
-import { UI_LANGUAGES } from '../lib/uiLanguages';
+import { uiLocaleOptions } from '../lib/uiLanguages';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const TOML = join(ROOT, 'scripts', 'translations', 'translations.toml');
@@ -46,7 +46,7 @@ afterEach(async () => {
 describe('i18n — one locale registry', () => {
   it('registers the same languages in i18n, the menus, the gate config and the backend', () => {
     expect([...SHIPPED_LOCALES]).toEqual(['en', 'el', 'es', 'de', 'fr', 'zh-Hans']);
-    expect(UI_LANGUAGES.map((language) => language.code)).toEqual([...SHIPPED_LOCALES]);
+    expect(uiLocaleOptions.map((option) => option.value)).toEqual([...SHIPPED_LOCALES]);
 
     const { source, targets } = tomlLocales();
     expect([source, ...targets].sort()).toEqual([...SHIPPED_LOCALES].sort());
@@ -84,5 +84,10 @@ describe('i18n — one locale registry', () => {
     // Simplified one, so a region-only tag lands there rather than on English.
     await i18n.changeLanguage('zh-TW');
     expect(i18n.resolvedLanguage).toBe('zh-Hans');
+  });
+
+  it('detects on first visit and lets an explicit choice win (UX-3)', () => {
+    expect(i18n.options.detection?.order).toEqual(['localStorage', 'navigator']);
+    expect(i18n.options.detection?.caches).toEqual(['localStorage']);
   });
 });

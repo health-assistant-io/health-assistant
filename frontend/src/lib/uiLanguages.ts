@@ -1,16 +1,20 @@
-import { findLanguage } from '@neuronection/assistant-ui/languages';
+import {
+  findLocaleOption,
+  localeLabel,
+  localeOptions,
+} from '@neuronection/assistant-ui/languages';
 
 import { SHIPPED_LOCALES } from './locales';
 
 /**
- * The language menus, one entry per shipped locale.
+ * UI locale registry (plan 78).
  *
- * The shared reference catalogue keys languages by their base subtag, so
- * `findLanguage('zh-Hans')` returns the `zh` entry. The menu id must stay the
- * full shipped tag — `zh` has no bundle — so the shipped code wins over the
- * catalogue's.
+ * The shipped list stays in `lib/locales.ts`; display labels come from the
+ * shared `@neuronection/assistant-ui` catalogue. `findLocaleOption` resolves
+ * an exact variant first (`zh-Hans`), and `localeLabel` returns the family
+ * label contract (`🇨🇳 简体中文`, `Chinese (Simplified)`).
  */
-export const UI_LANGUAGES = SHIPPED_LOCALES.flatMap((code) => {
-  const language = findLanguage(code);
-  return language ? [{ ...language, code }] : [];
-});
+export { findLocaleOption, localeLabel };
+
+/** `ComboboxOption`-shaped rows for the shipped UI locales. */
+export const uiLocaleOptions = localeOptions([...SHIPPED_LOCALES]);

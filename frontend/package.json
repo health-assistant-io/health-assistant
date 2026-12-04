@@ -1,6 +1,6 @@
 {
   "name": "health-assistant",
-  "version": "0.12.2",
+  "version": "0.13.1",
   "description": "Universal Health Data Platform",
   "scripts": {
     "dev": "vite",
@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "lint": "eslint src --ext ts,tsx",
     "test": "vitest",
-    "i18n": "python3 ../scripts/translations/check_translations.py",
+    "readme:check": "node ../scripts/generate-readme-languages.mjs --check --config ../scripts/readme-languages.json",
+    "i18n": "npm run readme:check && python3 ../scripts/translations/check_translations.py",
     "i18n:review": "python3 ../scripts/translations/check_translations.py --review",
     "i18n:fix": "python3 ../scripts/translations/check_translations.py --fix --apply",
     "capture:ui": "node ../scripts/ui-capture/capture.mjs",
@@ -19,7 +20,7 @@
     "node": ">=26"
   },
   "dependencies": {
-    "@neuronection/assistant-ui": "^0.91.1",
+    "@neuronection/assistant-ui": "^0.94.1",
     "@simplewebauthn/browser": "^14.0.0",
     "@tailwindcss/typography": "^0.5.20",
     "@tiptap/react": "^3.35.0",

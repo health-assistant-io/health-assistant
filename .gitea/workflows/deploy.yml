@@ -101,7 +101,7 @@ jobs:
             -e POSTGRES_DB=neuronection_health_test \
             -e POSTGRES_USER=neuronection_health_owner \
             -e POSTGRES_PASSWORD=password \
-            timescale/timescaledb:latest-pg16
+            timescale/timescaledb:2.32.0-pg16@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7
 
           docker run -d --rm \
             --name ha-test-redis \
@@ -492,7 +492,7 @@ jobs:
                     if ! docker run --rm --entrypoint sh \
                             -v "${LEGACY_PROJECT}_${VOL}":/from:ro \
                             -v "${NEW_PROJECT}_${VOL}":/to \
-                            timescale/timescaledb:latest-pg16 -c 'cp -a /from/. /to/' >/dev/null 2>&1; then
+                            timescale/timescaledb:2.32.0-pg16@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7 -c 'cp -a /from/. /to/' >/dev/null 2>&1; then
                         docker volume rm "${NEW_PROJECT}_${VOL}" >/dev/null 2>&1 || true
                         echo "Failed to copy ${LEGACY_PROJECT}_${VOL} — aborting (legacy data untouched)."
                         exit 1

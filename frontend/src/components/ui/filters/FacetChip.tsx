@@ -59,12 +59,12 @@ export const FacetChip = <T,>({
       showActivePills={showActivePills}
       formatCount={formatNumber}
       labels={filterLabels(t)}
-      onToggleOption={(optionValue, nextPressed) => {
+      onToggleOption={(optionValue, action) => {
         if (facet.kind === 'toggle') {
-          onValueChange({ kind: 'toggle', on: nextPressed });
+          onValueChange({ kind: 'toggle', on: action === 'include' });
           return;
         }
-        onToggleOption(optionValue);
+        if (optionValue !== null) onToggleOption(optionValue);
       }}
     />
   );

@@ -5,7 +5,7 @@
 # Health Assistant
 ### Self-hosted, privacy-first health records
 
-[![Version](https://img.shields.io/badge/version-v0.12.2-blue.svg)](https://github.com/health-assistant-io/health-assistant/releases)
+[![Version](https://img.shields.io/badge/version-v0.13.1-blue.svg)](https://github.com/health-assistant-io/health-assistant/releases)
 [![Status](https://img.shields.io/badge/status-beta-orange.svg)](#scope--limitations)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Docker%20%7C%20Self--Hosted-lightgrey.svg)](#quick-start)
@@ -32,6 +32,7 @@
 - [What is Health Assistant?](#what-is-health-assistant)
 - [What's different](#whats-different)
 - [Features](#features)
+- [Languages](#languages)
 - [Clinic-compatible by design](#clinic-compatible-by-design)
 - [Visual tour](#visual-tour)
 - [Quick start](#quick-start)
@@ -113,7 +114,6 @@ It is **Beta** software, built for self-hosters and technical users first.
 - **Installable PWA** — add it to your phone or desktop, works offline, supports push notifications.
 - **Draggable dashboard** — arrange the cards (trend charts, imaging previews, reminders) per person and save the layout.
 - **Secure full-screen viewers** for images, PDFs, and Markdown documents.
-- **Languages** — English, Greek, Spanish, German, French and Simplified Chinese.
 
 ### Connect your tools
 
@@ -122,6 +122,21 @@ It is **Beta** software, built for self-hosters and technical users first.
 - **FHIR Server sync** — pull records from a hospital or personal-health-record that supports SMART-on-FHIR.
 - **MCP client** — expose external Model Context Protocol tool servers to the AI assistant.
 - **Build your own** with the Integrations SDK (`BaseHealthProvider`, `BaseConfigFlow`, `ObservationBuilder`) — connection pooling, rate-limit handling, cursor-based delta sync, and OAuth2+PKCE included.
+
+<!-- NEURONECTION:LANGUAGES:START -->
+## Languages
+
+The interface ships in 6 languages; choose one in Settings → Language.
+
+| Language | Native name | Locale |
+| --- | --- | --- |
+| English | English | `en` |
+| Greek | Ελληνικά | `el` |
+| Spanish | español | `es` |
+| German | Deutsch | `de` |
+| French | français | `fr` |
+| Chinese (Simplified) | 简体中文 | `zh-Hans` |
+<!-- NEURONECTION:LANGUAGES:END -->
 
 ## Clinic-compatible by design
 
@@ -230,7 +245,7 @@ Interactive API docs are also available at `/docs` on a running backend.
 | AI / NLP | LangChain unified factory, OpenAI-compatible (`langchain_openai.ChatOpenAI`), spaCy fallback |
 | Container | Docker + Docker Compose |
 | PWA | vite-plugin-pwa (injectManifest), Web Push (VAPID), Dexie offline cache |
-| Charts / UI | recharts, react-grid-layout, lucide-react, react-markdown, i18next (en/el/es/de/fr/zh-Hans) |
+| Charts / UI | recharts, react-grid-layout, lucide-react, react-markdown, i18next |
 
 ## Scope & limitations
 

@@ -89,7 +89,7 @@ describe('SettingsPanel — language row reflects the running UI language', () =
 
     const select = await screen.findByRole('combobox');
     expect((select as HTMLSelectElement).value).toBe('zh-Hans');
-    expect(within(select).getByRole('option', { name: '中文' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: '简体中文' })).toBeInTheDocument();
   });
 
   it('shows an explicit saved English preference', async () => {
