@@ -40,8 +40,8 @@ Threat model (``guidelines/security.md`` — the seed-pack lane):
 * **Limits** — per-fetch wall clock (``HA_SEED_FETCH_TIMEOUT_SECONDS``),
   download/stream byte caps (``HA_SEED_FETCH_MAX_BYTES``), archive
   expansion caps and an entry allowlist (``manifest.json`` + ``items/**.json``
-  only — path traversal, backslash and absolute forms are typed refusals,
-  the ``unpack_seeds_zip`` rules).
+  plus the notice paths the manifest pins — path traversal, backslash and
+  absolute forms are typed refusals, the ``unpack_seeds_zip`` rules).
 * **Secrets** — ``auth_secret_ref`` resolves via the OS keyring/env slot
   (:mod:`app.services.seed.secrets`); the value is injected per-request and
   redacted from every rendered failure.
@@ -68,7 +68,7 @@ import os
 import tempfile
 import zipfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from urllib.parse import urljoin, urlparse
 
 import httpx
@@ -719,6 +719,46 @@ async def _run_git(args: list[str], *, env: dict, timeout: int) -> bytes:
     return stdout
 
 
+def _safe_notice_path(path: object) -> bool:
+    """The archive-side re-check for a manifest-pinned notice path.
+
+    The manifest validator classifies the same hostile shapes as
+    ``NOTICE_PATH_INVALID``; this repeats the textual checks here so a
+    pinned path can never widen the entry allowlist (no absolute/Windows
+    drive, backslash, ``.``/``..``/empty segment, or ``items/`` path).
+    """
+    if not isinstance(path, str) or not path or len(path) > 512:
+        return False
+    if "\\" in path or path.startswith("/") or PureWindowsPath(path).drive:
+        return False
+    if any(part in ("", ".", "..") for part in path.split("/")):
+        return False
+    return not path.startswith("items/")
+
+
+def _pinned_notice_paths(manifest: object) -> set[str]:
+    """The safe notice paths a manifest pins (``notices[].path`` and
+    ``third_party[].notice``).
+
+    An unparseable or hostile manifest pins nothing, so the caller keeps the
+    legacy allowlist and the real parse raises its typed error later.
+    """
+    if not isinstance(manifest, dict):
+        return set()
+    paths: set[str] = set()
+    notices = manifest.get("notices")
+    if isinstance(notices, list):
+        for entry in notices:
+            if isinstance(entry, dict) and _safe_notice_path(entry.get("path")):
+                paths.add(entry["path"])
+    third_party = manifest.get("third_party")
+    if isinstance(third_party, list):
+        for entry in third_party:
+            if isinstance(entry, dict) and _safe_notice_path(entry.get("notice")):
+                paths.add(entry["notice"])
+    return paths
+
+
 def pack_files_from_zip(
     data: bytes,
     *,
@@ -727,13 +767,15 @@ def pack_files_from_zip(
 ) -> dict[str, bytes]:
     """Extract a pack archive's files (the upload/registry zip shape).
 
-    The entry allowlist is ``manifest.json`` + ``items/**.json``; traversal
-    (``..`` segments), absolute paths and backslashes are typed refusals
-    before anything is read, and the expansion guard bounds both a single
-    entry and the whole archive (the ``unpack_seeds_zip`` rules — a curdled
-    or hostile archive never writes past the pack namespace). The returned
-    map includes ``manifest.json``; use :func:`split_archive` (or
-    :func:`build_pack_from_zip`) to separate it for ``parse_pack``.
+    The entry allowlist is ``manifest.json`` + ``items/**.json`` plus the
+    notice paths the manifest pins (``notices[].path`` and
+    ``third_party[].notice``); traversal (``..`` segments), absolute paths and
+    backslashes are typed refusals before anything is read, and the expansion
+    guard bounds both a single entry and the whole archive (the
+    ``unpack_seeds_zip`` rules — a curdled or hostile archive never writes
+    past the pack namespace). The returned map includes ``manifest.json``;
+    use :func:`split_archive` (or :func:`build_pack_from_zip`) to separate it
+    for ``parse_pack``.
     """
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
@@ -750,6 +792,17 @@ def pack_files_from_zip(
                         "ARCHIVE_TOO_LARGE",
                         f"archive expands beyond the {max_total_bytes}-byte cap",
                     )
+            manifest_info = None
+            for info in zf.infolist():
+                if info.filename == "manifest.json":
+                    manifest_info = info
+            if manifest_info is None:
+                raise SeedTransportError("PACK_NOT_FOUND", "archive has no manifest.json")
+            try:
+                manifest = json.loads(zf.read(manifest_info).decode("utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+                manifest = None
+            pinned_notices = _pinned_notice_paths(manifest)
             files: dict[str, bytes] = {}
             for info in zf.infolist():
                 name = info.filename
@@ -758,9 +811,13 @@ def pack_files_from_zip(
                 except extension_sources.SourceRefError as exc:
                     if exc.code == "ARCHIVE_PATH_TRAVERSAL":
                         raise SeedTransportError(exc.code, name) from exc
-                    raise SeedTransportError(
-                        exc.code, f"{name!r} is not manifest.json or items/*.json"
-                    ) from exc
+                    if name not in pinned_notices:
+                        raise SeedTransportError(
+                            exc.code,
+                            f"{name!r} is not manifest.json, items/*.json "
+                            "or a manifest-pinned notice",
+                        ) from exc
+                    entry = name
                 if entry.endswith("/"):
                     continue
                 if len(files) >= extension_sources.MAX_ARCHIVE_ENTRIES:
@@ -820,7 +877,12 @@ def split_archive_with_notices(
     if not isinstance(manifest, dict) or not manifest:
         raise SeedTransportError("ARCHIVE_INVALID", "manifest.json must be a JSON object")
 
-    notices = {path: files.pop(path) for path in list(files) if _is_notice_entry(path)}
+    pinned_notices = _pinned_notice_paths(manifest)
+    notices = {
+        path: files.pop(path)
+        for path in list(files)
+        if _is_notice_entry(path) or path in pinned_notices
+    }
     for entry in manifest.get("notices", []) or []:
         if not isinstance(entry, dict):
             continue
