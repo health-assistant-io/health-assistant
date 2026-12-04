@@ -14,9 +14,11 @@ concurrency and history laws:
   the lock) and is superseded: marked ``failed`` with the reason. Without
   the lock a fresh ``running`` run refuses with ``ALREADY_RUNNING``; a
   stale one (older than the staleness window) is still superseded.
-* **One transaction per pack stage** — a failed stage rolls back completely
-  and marks its run ``failed``; the source's ``current_version_id`` is not
-  advanced. Other packs in the same apply still run.
+* **One transaction per pack stage** — a failed stage (a raised error or a
+  stage-level refusal recorded via ``note_stage_error`` — e.g. a catalog
+  payload the typed import schema refuses) rolls back completely and marks
+  its run ``failed``; the source's ``current_version_id`` is not advanced.
+  Other packs in the same apply still run.
 * **Priority-ascending, items before refs** — applications are ordered by
   source priority ascending; every pack's item/side stages run first (in
   declared stage order), then every pack's ref/edge stages (assumption 8).
@@ -24,11 +26,13 @@ concurrency and history laws:
   reference becomes a ``seed_deferred_refs`` row (deduplicated per version)
   and every pending row is retried on every apply; a ref that resolves flips
   to ``landed`` — never silently skipped (D5/D10).
-* **History + provenance + audit** — every plan entry becomes a
-  ``seed_import_run_items`` row (with the conflict payload of a loser or an
-  override); applied items update ``seed_item_provenance`` (``user_modified``
-  is never written here — the planner refuses frozen rows); the successful
-  pointer advance is audited (fail-closed).
+* **History + provenance + audit** — every plan entry whose row exists after
+  its stage becomes a ``seed_import_run_items`` row (with the conflict payload
+  of a loser or an override); a planned create the stage did not write is
+  skipped, never left as orphan provenance. Applied items update
+  ``seed_item_provenance`` (``user_modified`` is never written here — the
+  planner refuses frozen rows); the successful pointer advance is audited
+  (fail-closed).
 * **Retire / replaces** — retirement flips provenance to ``retired`` (and
   concept rows to ``status=retired``; the row is never deleted); a
   ``replaces`` decision repoints curated edges **in the pack's own lane**
@@ -99,8 +103,22 @@ LOCK_STALENESS = timedelta(hours=6)
 APPLY_ACTIONS = frozenset({SeedItemAction.CREATE, SeedItemAction.UPDATE, SeedItemAction.OVERRIDE})
 """Actions that (may) write the row and move provenance."""
 
-SIDE_STAGES = frozenset({"retention_policies", "proposal_kinds", "ai_task_defs", "anatomy_figures"})
-"""Stages the bundled pack seeds from side inputs (never pack items)."""
+SIDE_STAGES = frozenset({"retention_policies", "proposal_kinds", "ai_task_defs"})
+"""Stages seeded from app-owned registries, not pack items."""
+
+STATIC_STAGES = frozenset({"anatomy_figures"})
+"""Stages seeded from static app assets (never pack items)."""
+
+APP_INPUT_SOURCE_KINDS = frozenset({"bundled", "default"})
+"""Source kinds whose apply also seeds the app-owned side/static inputs.
+
+``bundled`` is the retired trusted dev/demo lane (kept for existing rows) and
+``default`` is the image-baked catalog an admin installs on a fresh production
+instance. Both are trusted app lanes: their side stages (retention policies,
+proposal kinds, AI task defs) and static stages (the anatomy figure WebPs under
+``backend/data/anatomy_figures``) are app-owned inputs, not pack data. A generic
+admin/tenant pack must never get them implicitly.
+"""
 
 
 class SeedApplyError(RuntimeError):
@@ -154,38 +172,41 @@ def _lock_keys(applications: Sequence[PackApplication]) -> list[int]:
     return sorted(keys)
 
 
-def stage_order(pack: ParsedPack, *, bundled: bool) -> list[str]:
-    """The apply's stage list for one pack: the declared SeedService order.
+def stage_order() -> list[str]:
+    """The apply's stage list: the declared ``SeedService`` order.
 
-    The bundled pack runs every stage (the app-only vocabularies and the
-    binary figures are side inputs only it carries); a non-bundled pack runs
-    the stages its files declare, in the same declared order.
+    ``_stage_runs`` filters it per application: a trusted app lane (the
+    retired ``bundled`` pack and the image-baked ``default`` catalog) runs every
+    stage (the app-only vocabularies and the binary figures are side inputs, not
+    pack data); a generic pack runs the stages its files declare.
     """
-    declared = SeedService._SEED_STAGE_NAMES
-    if bundled:
-        return list(declared)
-    present = {parsed.stage for parsed in pack.files.values()}
-    return [stage for stage in declared if stage in present]
+    return list(SeedService._SEED_STAGE_NAMES)
 
 
 async def _stage_runner(service: SeedService, session: AsyncSession, stage: str, pack: ParsedPack):
     """Dispatch one stage to its seeder (the ``seed_all`` dispatch, staged)."""
     if stage == "default_catalog":
         return await service.seed_default_catalog(session, pack.stage_data(stage))
-    if stage in SIDE_STAGES:
+    if stage in SIDE_STAGES or stage in STATIC_STAGES:
         return await getattr(service, f"seed_{stage}")(session)
     return await getattr(service, f"seed_{stage}")(session, pack.stage_items(stage))
 
 
 def _stage_item_key(stage: str, item: dict) -> str:
     """The plan-entry key of a stage item (mirrors the planner's derivation)."""
+    from app.services.seed.identity import unit_seed_key
     from app.services.seed.planner import edge_seed_key, panel_seed_key
 
     if stage == "concept_edges":
         return edge_seed_key(item)
     if stage == "biomarker_panels":
         return panel_seed_key(item)
-    return str(item.get("seed_key") or item.get("symbol") or item.get("slug") or "")
+    key = item.get("seed_key")
+    if key:
+        return str(key)
+    if stage == "default_catalog" and item.get("symbol"):
+        return unit_seed_key(str(item["symbol"]))
+    return str(item.get("symbol") or item.get("slug") or "")
 
 
 async def _run_planned_stage(service: SeedService, session: AsyncSession, ar, stage: str):
@@ -348,6 +369,11 @@ class SeedPackApplier:
                 await self._finalize(session, ar)
         for ar in runs:
             outcome.statuses[ar.version_id] = ar.run.status
+            outcome.stats[str(ar.version_id)] = {
+                **(ar.run.stats or {}),
+                "status": ar.run.status.value if ar.run.status else None,
+                "error": ar.run.error,
+            }
 
     async def _enforce_run_guard(
         self, session: AsyncSession, ordered: list[PackApplication], *, locked: bool = True
@@ -425,17 +451,22 @@ class SeedPackApplier:
     async def _apply_items(self, session: AsyncSession, ar: _AppRun) -> None:
         """Every item/side stage of one pack, one transaction per stage."""
         service = SeedService(tenant_id=ar.app.source.tenant_id)
-        stages = [s for s in stage_order(ar.app.pack, bundled=True) if s not in REF_STAGES]
+        stages = [s for s in stage_order() if s not in REF_STAGES]
         stage_stats: dict[str, dict] = {}
+        run_stats = dict(ar.run.stats or {})
         stage: str | None = None
         try:
             for stage in stages:
                 if not self._stage_runs(stage, ar):
                     continue
-                service.item_errors.clear()
-                service.unresolved_refs.clear()
+                self._reset_stage(service)
                 stats = await _run_planned_stage(service, session, ar, stage)
                 stage_stats[stage] = stats
+                if service.stage_errors:
+                    await self._fail_stage(
+                        session, ar, "item", stage, service, run_stats, stage_stats
+                    )
+                    return
                 await self._record_stage(session, ar, stage, service, stats)
                 await session.commit()
         except Exception as exc:
@@ -444,20 +475,27 @@ class SeedPackApplier:
             await session.commit()
             logger.error("seed apply stage failed (version %s): %s", ar.version_id, exc)
             return
-        ar.run.stats = {**ar.run.stats, "stage_stats": stage_stats}
+        ar.run.stats = {**run_stats, "stage_stats": stage_stats}
 
     async def _apply_refs(self, session: AsyncSession, ar: _AppRun) -> None:
         """The ref/edge stages — after EVERY pack's items (assumption 8)."""
         service = SeedService(tenant_id=ar.app.source.tenant_id)
-        stages = [s for s in stage_order(ar.app.pack, bundled=True) if s in REF_STAGES]
+        stages = [s for s in stage_order() if s in REF_STAGES]
+        run_stats = dict(ar.run.stats or {})
+        stage_stats: dict[str, dict] = dict(run_stats.get("stage_stats") or {})
         stage: str | None = None
         try:
             for stage in stages:
                 if not self._stage_runs(stage, ar):
                     continue
-                service.item_errors.clear()
-                service.unresolved_refs.clear()
+                self._reset_stage(service)
                 stats = await _run_planned_stage(service, session, ar, stage)
+                stage_stats[stage] = stats
+                if service.stage_errors:
+                    await self._fail_stage(
+                        session, ar, "refs", stage, service, run_stats, stage_stats
+                    )
+                    return
                 await self._record_stage(session, ar, stage, service, stats)
                 await session.commit()
         except Exception as exc:
@@ -465,16 +503,58 @@ class SeedPackApplier:
             ar.fail(f"refs:{stage}: {exc}")
             await session.commit()
             logger.error("seed apply ref stage failed (version %s): %s", ar.version_id, exc)
+        else:
+            ar.run.stats = {**run_stats, "stage_stats": stage_stats}
+
+    @staticmethod
+    def _reset_stage(service: SeedService) -> None:
+        service.item_errors.clear()
+        service.stage_errors.clear()
+        service.unresolved_refs.clear()
+
+    async def _fail_stage(
+        self,
+        session: AsyncSession,
+        ar: _AppRun,
+        phase: str,
+        stage: str,
+        service: SeedService,
+        run_stats: dict,
+        stage_stats: dict,
+    ) -> None:
+        """Roll the failed stage back and close the run ``failed``.
+
+        A stage-level error means the stage wrote nothing usable: the
+        transaction is rolled back, no run items/provenance/deferred refs are
+        recorded for it, and the pointer never advances.
+        """
+        detail = "; ".join(str(e.get("error") or "") for e in service.stage_errors)
+        await session.rollback()
+        ar.fail(f"{phase}:{stage}: {detail}")
+        ar.run.stats = {**run_stats, "stage_stats": stage_stats}
+        await session.commit()
+        logger.error(
+            "seed apply stage failed (version %s, stage %s): %s",
+            ar.version_id,
+            stage,
+            detail,
+        )
 
     @staticmethod
     def _stage_runs(stage: str, ar: _AppRun) -> bool:
-        """Whether one stage runs for this application: the bundled pack runs
-        every stage (its side stages seed app-only inputs); a non-bundled
-        pack runs only the stages its files declare — side stages are never
-        implicitly included (the side inputs are app-owned, not pack data)."""
-        bundled = ar.app.source.kind is not None and ar.app.source.kind.value == "bundled"
+        """Whether one stage runs for this application.
+
+        The trusted app lanes (``bundled`` and the image-backed ``default``)
+        run every stage: their side stages seed app-only inputs and their
+        static stage copies the anatomy figure WebPs, which are app-owned
+        assets rather than pack items. A generic pack runs only the stages its
+        files declare — the side/static inputs are never implicitly included
+        for an imported pack.
+        """
+        kind = ar.app.source.kind
+        app_lane = kind is not None and kind.value in APP_INPUT_SOURCE_KINDS
         present = {p.stage for p in ar.app.pack.files.values()}
-        return bundled or stage in present
+        return app_lane or stage in present
 
     async def _record_stage(
         self,
@@ -484,10 +564,29 @@ class SeedPackApplier:
         service: SeedService,
         stats: dict,
     ) -> None:
-        """Run items + provenance + deferred refs for one finished stage."""
+        """Run items + provenance + deferred refs for one finished stage.
+
+        Only entries whose entity row actually exists after the stage are
+        recorded: a planned create that the seeder skipped (an unresolved
+        endpoint, a stage that wrote nothing) must never leave an orphan
+        provenance or a run item for a row that was not created.
+        """
         entries = ar.plan.stages.get(stage, [])
         by_key = {e.seed_key: e for e in entries}
+        created_ids = await self._existing_entity_ids(session, entries)
         for entry in entries:
+            if (
+                entry.entity_id is not None
+                and entry.action in APPLY_ACTIONS
+                and entry.entity_id not in created_ids
+            ):
+                logger.warning(
+                    "planned %s %s was not created by stage %s — provenance/run item skipped",
+                    entry.entity_type,
+                    entry.seed_key,
+                    stage,
+                )
+                continue
             session.add(
                 SeedImportRunItem(
                     run_id=ar.run.id,
@@ -517,6 +616,28 @@ class SeedPackApplier:
         for note in service.unresolved_refs:
             await self._defer_ref(session, ar.app, note)
         await session.flush()
+
+    @staticmethod
+    async def _existing_entity_ids(session: AsyncSession, entries: Sequence[ItemPlan]) -> set:
+        """The ids of the planned rows that exist after the stage ran.
+
+        One ``SELECT id`` per entity type (never one per entry): the applier
+        must not write provenance/run items for rows a stage did not create.
+        An unknown entity type is trusted (the planner/pre-existing behavior).
+        """
+        by_type: dict[str, set] = {}
+        for entry in entries:
+            if entry.entity_id is not None and entry.action in APPLY_ACTIONS:
+                by_type.setdefault(entry.entity_type, set()).add(entry.entity_id)
+        existing: set = set()
+        for entity_type, ids in by_type.items():
+            model = ENTITY_TYPE_MODELS.get(entity_type)
+            if model is None:
+                existing.update(ids)
+                continue
+            rows = await session.execute(select(model.id).where(model.id.in_(ids)))
+            existing.update(rows.scalars().all())
+        return existing
 
     async def _apply_entry_provenance(
         self, session: AsyncSession, app: PackApplication, entry: ItemPlan
@@ -610,8 +731,13 @@ class SeedPackApplier:
                 continue
             service.unresolved_refs.clear()
             service.item_errors.clear()
+            service.stage_errors.clear()
             try:
                 await _retry_runner(service, session, stage, item)
+                if service.stage_errors:
+                    raise RuntimeError(
+                        "; ".join(str(e.get("error") or "") for e in service.stage_errors)
+                    )
                 still_unresolved = [
                     n
                     for n in service.unresolved_refs
@@ -635,16 +761,22 @@ class SeedPackApplier:
         ar.run.stats = {
             **ar.run.stats,
             "deferred_landed": ar.deferred_landed,
-            "deferred_pending_left": await self._pending_count(session),
+            "deferred_pending_left": await self._pending_count(session, tenant),
         }
 
     @staticmethod
-    async def _pending_count(session: AsyncSession) -> int:
+    async def _pending_count(session: AsyncSession, tenant: UUID | None) -> int:
+        """Pending deferred refs **of one lane** (the apply's own scope)."""
+        tenant_filter = (
+            SeedSource.tenant_id.is_(None) if tenant is None else SeedSource.tenant_id == tenant
+        )
         return (
             await session.execute(
                 select(func.count())
                 .select_from(SeedDeferredRef)
-                .where(SeedDeferredRef.status == SeedDeferredStatus.PENDING)
+                .join(SeedSourceVersion, SeedSourceVersion.id == SeedDeferredRef.source_version_id)
+                .join(SeedSource, SeedSource.id == SeedSourceVersion.source_id)
+                .where(SeedDeferredRef.status == SeedDeferredStatus.PENDING, tenant_filter)
             )
         ).scalar_one()
 

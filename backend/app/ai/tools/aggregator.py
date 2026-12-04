@@ -19,6 +19,9 @@ Design goals:
   built-ins.
 - **Caps**: ``INTEGRATION_MAX_TOOLS_PER_SESSION`` bounds the total number of
   integration tools exposed in one chat turn.
+- **Injection control**: every catalog/pack-text result is wrapped in the
+  non-instructional data envelope at this boundary
+  (:mod:`app.ai.tools.envelope`), so extension tools follow the built-in rule.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.tools.envelope import apply_data_envelopes
 from app.core.config import settings
 from app.extensions.registry import integration_registry
 from app.models.enums import IntegrationStatus
@@ -113,4 +117,4 @@ async def aggregate(
             f"Integration tool aggregator: {len(all_tools)} tool(s) exposed "
             f"for user={user_id} patient={patient_id}"
         )
-    return all_tools
+    return apply_data_envelopes(all_tools)

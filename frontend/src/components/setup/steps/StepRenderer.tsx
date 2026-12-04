@@ -3,6 +3,7 @@ import type { SetupStep } from '../../../types/setup';
 import { RedirectStep } from './RedirectStep';
 import { DerivedStep } from './DerivedStep';
 import { GuidedExternalStep } from './GuidedExternalStep';
+import { CatalogPickerStep } from './CatalogPickerStep';
 
 export interface StepRendererProps {
   step: SetupStep;
@@ -40,6 +41,18 @@ export const StepRenderer: React.FC<StepRendererProps> = ({
   onNavigate,
   renderInlineForm,
 }) => {
+  // The catalog step is a rich picker (plan 80 P2.9), not a read-only status
+  // line: install the baked default / import / continue without one.
+  if (step.id === 'system.catalog_seeded') {
+    return (
+      <CatalogPickerStep
+        step={step}
+        title={title}
+        description={description}
+        onNavigate={onNavigate}
+      />
+    );
+  }
   switch (step.kind) {
     case 'redirect':
     case 'external_config':

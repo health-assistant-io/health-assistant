@@ -916,7 +916,7 @@ async def test_build_pack_is_contract_valid_and_deterministic(seeded_db):
     svc = SeedExportService(seeded_db)
     manifest, files = await svc.build_pack()
     assert not validate_pack(manifest, files)
-    assert pack_digest(manifest)
+    assert pack_digest(manifest, files)
 
     manifest_b, files_b = await svc.build_pack()
     assert manifest == manifest_b
@@ -1040,3 +1040,132 @@ def test_unpack_seeds_zip_still_accepts_a_flat_archive(tmp_path, monkeypatch):
     unpack.main()
     assert (out / "biomarker_states.json").exists()
     assert (out / "omb_race_ethnicity.json").exists()
+
+
+@pytest.mark.asyncio
+async def test_pack_lane_default_catalog_round_trip_keeps_units(db):
+    """seed → export → validate → plan → apply → re-export: units survive the
+    pack lane with a stable seed key and the biomarker ``preferred_unit`` edge
+    is restored. The old export dropped unit identity, so the planner keyed a
+    unit by its raw symbol and planned a ``plan_error`` skip — this pins the
+    whole pack lane, not just the direct seeder path."""
+    from sqlalchemy import delete
+
+    from app.core.database import AsyncSessionLocal
+    from app.core.seed_pack.manifest import PACK_SCHEMA_VERSION, content_digest, parse_pack
+    from app.models.biomarker_model import BiomarkerDefinition, Unit
+    from app.models.seed_source_model import SeedSource, SeedSourceVersion
+    from app.services.seed.applier import PackApplication, SeedPackApplier
+    from app.services.seed.planner import SeedPackPlanner
+    from app.services.seed.seed_export_service import SeedExportService
+    from app.services.seed.service import SeedService
+    from tests.seed_lane import make_source_version, provenance_for
+
+    symbol = f"RT-{_uslug('unit')}/dL"  # not a valid raw seed-key body
+    bio_slug = _uslug("rt-biomarker")
+    bio_key = f"biomarker:{bio_slug}"
+
+    await seed_with_commit(
+        SeedService().seed_default_catalog,
+        {
+            "units": [
+                {
+                    "seed_key": f"unit:{_uslug('rt-unit')}",
+                    "symbol": symbol,
+                    "name": "Round-trip Unit",
+                    "quantity_type": "MASS_CONCENTRATION",
+                }
+            ],
+            "biomarkers": [
+                {
+                    "seed_key": bio_key,
+                    "slug": bio_slug,
+                    "name": "Round-trip Biomarker",
+                    "coding_system": "loinc",
+                    "preferred_unit_symbol": symbol,
+                }
+            ],
+        },
+    )
+
+    async with AsyncSessionLocal() as session:
+        exported = await SeedExportService(session).export_default_catalog()
+        unit_row = (await session.execute(select(Unit).where(Unit.symbol == symbol))).scalar_one()
+        bio_row = (
+            await session.execute(
+                select(BiomarkerDefinition).where(BiomarkerDefinition.slug == bio_slug)
+            )
+        ).scalar_one()
+        unit_id, bio_id = unit_row.id, bio_row.id
+        my_units = [u for u in exported["units"] if u["id"] == str(unit_id)]
+        my_bios = [b for b in exported["biomarkers"] if b["id"] == str(bio_id)]
+        assert len(my_units) == 1 and my_units[0]["seed_key"].startswith("unit:")
+        assert my_bios[0]["preferred_unit_symbol"] == symbol
+
+    # fresh-install simulation: drop the rows the pack must recreate
+    async with AsyncSessionLocal() as session:
+        await session.execute(delete(BiomarkerDefinition).where(BiomarkerDefinition.id == bio_id))
+        await session.execute(delete(Unit).where(Unit.id == unit_id))
+        await session.commit()
+
+    data = SeedExportService._serialize(
+        {"metadata": exported["metadata"], "units": my_units, "biomarkers": my_bios}
+    )
+    manifest = {
+        "id": "rt-default-catalog",
+        "schema_version": PACK_SCHEMA_VERSION,
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "item_files": [{"path": "items/default_catalog.json", "sha256": content_digest(data)}],
+    }
+    parsed, errors = parse_pack(manifest, {"items/default_catalog.json": data})
+    assert parsed is not None, errors
+
+    async with AsyncSessionLocal() as session:
+        source, version = await make_source_version(
+            session, parsed, uri="test://rt-default-catalog"
+        )
+        version_id, source_id = version.id, source.id
+        plan = await SeedPackPlanner(session, source, version, parsed).plan()
+        unit_entries = [e for e in plan.entries if e.entity_type == "unit"]
+        assert unit_entries and all(e.entity_id is not None for e in unit_entries), plan.errors
+        assert not any((e.conflict or {}).get("reason") == "plan_error" for e in plan.entries), (
+            plan.errors
+        )
+        outcome = await SeedPackApplier().apply(
+            [PackApplication(source=source, version=version, pack=parsed)]
+        )
+        assert outcome.ok, outcome.plan_docs
+
+    async with AsyncSessionLocal() as session:
+        recreated_unit = await session.get(Unit, unit_id)
+        recreated_bio = await session.get(BiomarkerDefinition, bio_id)
+        assert recreated_unit is not None and recreated_unit.symbol == symbol
+        assert recreated_bio is not None and recreated_bio.preferred_unit_id == unit_id, (
+            "the biomarker preferred_unit edge must survive the pack lane"
+        )
+        reexport = await SeedExportService(session).export_default_catalog()
+        assert [u for u in reexport["units"] if u["id"] == str(unit_id)] == my_units
+        assert [b for b in reexport["biomarkers"] if b["id"] == str(bio_id)] == my_bios
+
+    # cleanup (shared test DB): provenance, rows, version, source
+    async with AsyncSessionLocal() as session:
+        for entity_type, entity_id in (("unit", unit_id), ("biomarker", bio_id)):
+            prov = await provenance_for(session, entity_type, entity_id)
+            if prov is not None:
+                await session.delete(prov)
+        bio_row = await session.get(BiomarkerDefinition, bio_id)
+        unit_row = await session.get(Unit, unit_id)
+        if bio_row is not None:
+            await session.delete(bio_row)
+        if unit_row is not None:
+            await session.delete(unit_row)
+        version = await session.get(SeedSourceVersion, version_id)
+        source = await session.get(SeedSource, source_id)
+        if version is not None:
+            await session.delete(version)
+        if source is not None:
+            await session.delete(source)
+        await session.commit()

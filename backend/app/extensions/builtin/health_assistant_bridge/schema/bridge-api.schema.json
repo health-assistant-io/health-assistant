@@ -4773,13 +4773,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -5309,13 +5310,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -6387,13 +6389,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -6654,13 +6657,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -8187,14 +8191,6 @@
         "RESOLVED",
         "ON_HOLD",
         "UNKNOWN"
-      ],
-      "type": "string"
-    },
-    "CodingSystem": {
-      "enum": [
-        "loinc",
-        "snomed",
-        "custom"
       ],
       "type": "string"
     },

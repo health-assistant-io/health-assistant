@@ -106,6 +106,10 @@ class SeedService(
         stay ``None``)."""
         self.item_errors: list[dict[str, str | None]] = []
         """Per-item failures of the last stage run (run-item attribution)."""
+        self.stage_errors: list[dict[str, str | None]] = []
+        """Stage-level failures of the last stage run — the stage wrote
+        nothing and the applier must fail the run instead of recording plan
+        entries (and their provenance) for rows that were never created."""
         self.unresolved_refs: list[dict[str, Any]] = []
         """Per-item unresolved references of the last stage run (the
         applier persists them as ``seed_deferred_refs`` rows)."""
@@ -120,6 +124,15 @@ class SeedService(
                 "error": str(exc),
             }
         )
+
+    def note_stage_error(self, stage: str, exc: BaseException) -> None:
+        """Record one stage-level failure (the stage aborted before writing).
+
+        Unlike :meth:`note_item_error` this is not attributable to a single
+        plan entry — the applier rolls the stage back, fails the run and
+        writes no run items/provenance/deferred refs for it.
+        """
+        self.stage_errors.append({"stage": stage, "error": str(exc)})
 
     def note_unresolved_ref(
         self, stage: str, item: Any, ref: str, *, key: str | None = None
@@ -165,32 +178,27 @@ class SeedService(
 
         return await session.run_sync(check)
 
-    async def seed_all(
+    async def seed_catalog(
         self,
         session: AsyncSession,
         pack: Any | None = None,
+        *,
+        include_figures: bool = True,
     ) -> dict[str, dict[str, int]]:
-        """Run every seed stage in declared dependency order.
+        """Run the catalog stages (never the app-only system vocabularies).
 
-        Parses the bundled pack once (validated manifest + hashed item files)
-        and dispatches each stage's parsed items to its seeder; app-only
-        stages (retention policies, proposal kinds, AI task defs) seed from
-        their registries, and the binary figure stage reads its side inputs
-        from the seeds directory. ``pack`` accepts a pre-parsed
-        :class:`~app.core.seed_pack.ParsedPack` (the Phase-9B applier's
-        non-bundled packs); the caller owns the session and the transaction —
-        nothing here commits.
-
-        Returns ``{stage_name: stats}``. Order is explicit in
-        :attr:`_SEED_STAGE_NAMES` so dependencies (e.g. ``biomarker_class``
-        concepts must exist before the default catalog; ``body_parts`` before
-        ``concept_edges`` that resolve anatomy slugs) are reviewable in one
-        place rather than scattered across call sites.
+        ``include_figures=False`` skips the static-asset figure stage for a
+        caller that cannot write objects (the demo boot seeds content without
+        the figure images). The caller owns the session and the transaction.
         """
         if pack is None:
             pack = load_bundled_pack(self.seeds_dir)
         out: dict[str, dict[str, int]] = {}
         for name in self._SEED_STAGE_NAMES:
+            if name in self._SYSTEM_STAGE_NAMES:
+                continue
+            if name == "anatomy_figures" and not include_figures:
+                continue
             logger.info("Seeding %s...", name)
             fn = getattr(self, f"seed_{name}")
             if name in self._ITEM_STAGES:
@@ -200,4 +208,29 @@ class SeedService(
             else:
                 out[name] = await fn(session)
             logger.info("Seeded %s: %s", name, out[name])
+        return out
+
+    async def seed_all(
+        self,
+        session: AsyncSession,
+        pack: Any | None = None,
+    ) -> dict[str, dict[str, int]]:
+        """Run every seed stage in declared dependency order.
+
+        The three app-only vocabularies run first, then the catalog stages.
+        Parses the authoring pack once (validated manifest + hashed item
+        files) and dispatches each stage's parsed items to its seeder; the
+        binary figure stage reads its static app assets. ``pack`` accepts a
+        pre-parsed :class:`~app.core.seed_pack.ParsedPack` (the applier's
+        non-bundled packs); the caller owns the session and the transaction —
+        nothing here commits.
+
+        Returns ``{stage_name: stats}``. Order is explicit in
+        :attr:`_SEED_STAGE_NAMES` so dependencies (e.g. ``biomarker_class``
+        concepts must exist before the default catalog; ``body_parts`` before
+        ``concept_edges`` that resolve anatomy slugs) are reviewable in one
+        place rather than scattered across call sites.
+        """
+        out = await self.seed_system(session)
+        out.update(await self.seed_catalog(session, pack, include_figures=True))
         return out

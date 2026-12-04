@@ -1,5 +1,7 @@
 import enum
 
+from app.models.coding_system import uri_for
+
 
 class QuantityType(enum.StrEnum):
     MASS_CONCENTRATION = "MASS_CONCENTRATION"
@@ -507,12 +509,11 @@ class CodingSystem(enum.StrEnum):
 
     @property
     def fhir_system(self) -> str:
-        """The canonical FHIR ``system`` URL for this coding system."""
-        if self == CodingSystem.LOINC:
-            return "http://loinc.org"
-        elif self == CodingSystem.SNOMED:
-            return "http://snomed.info/sct"
-        return "urn:uuid:health-assistant:custom-biomarker"
+        """The canonical FHIR ``system`` URL, resolved from the registry."""
+        uri = uri_for(self.value)
+        if uri is None:  # pragma: no cover - the three built-ins are registered
+            raise LookupError(f"coding system {self.value!r} is not registered")
+        return uri
 
 
 class BiomarkerValueType(enum.StrEnum):
@@ -944,12 +945,15 @@ class SeedSourceKind(enum.StrEnum):
     """Where a seed pack comes from (``seed_sources.kind``).
 
     Closed behavioral vocabulary (constitution rule 7a): varchar + mirrored
-    CHECK. ``bundled`` is the trusted pack shipped with the app (auto-approved
-    by definition, ADR 0056); ``file`` an admin upload, ``git`` a pinned repo
-    ref, ``integration`` a host-discovered pack inside an installed
-    extension's content root, ``registry`` a future index entry.
+    CHECK. ``default`` is the image-baked catalog pack (system-only,
+    installed by an admin through the normal approve/apply lane); ``bundled``
+    is the retired trusted boot lane (kept for existing rows); ``file`` an
+    admin upload, ``git`` a pinned repo ref, ``integration`` a host-discovered
+    pack inside an installed extension's content root, ``registry`` a future
+    index entry.
     """
 
+    DEFAULT = "default"
     BUNDLED = "bundled"
     FILE = "file"
     GIT = "git"

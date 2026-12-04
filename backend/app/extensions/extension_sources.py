@@ -114,6 +114,7 @@ _SUBPATH_RE = re.compile(_SUBPATH_PATTERN)
 _ARCHIVE_MANIFEST = "manifest.json"
 _ARCHIVE_ITEMS_PREFIX = "items/"
 _ARCHIVE_ITEM_SUFFIX = ".json"
+_ARCHIVE_NOTICES_PREFIX = "notices/"
 
 
 class SourceRefError(ValueError):
@@ -335,7 +336,8 @@ def validate_archive_entry(name: str) -> str | None:
     then allowed and returned as-is — the host skips them while
     materializing files (the zip writer records directories, and refusing
     them would break ordinary archives). Everything else must be exactly
-    ``manifest.json`` or an ``items/**.json`` item file, else
+    ``manifest.json``, an ``items/**.json`` item file, a root ``NOTICE*``/
+    ``LICENSE*`` file, or a file under ``notices/``; anything else is
     ``ARCHIVE_ENTRY_FORBIDDEN``.
 
     Reading the entry, bounding its size and writing it into a quarantine
@@ -358,7 +360,11 @@ def validate_archive_entry(name: str) -> str | None:
         return name
     if name.startswith(_ARCHIVE_ITEMS_PREFIX) and name.endswith(_ARCHIVE_ITEM_SUFFIX):
         return name
+    if name.startswith(_ARCHIVE_NOTICES_PREFIX):
+        return name
+    if "/" not in name and (name.startswith("NOTICE") or name.startswith("LICENSE")):
+        return name
     raise SourceRefError(
         "ARCHIVE_ENTRY_FORBIDDEN",
-        "an archive entry must be manifest.json or items/**.json",
+        "an archive entry must be manifest.json, items/**.json, NOTICE*/LICENSE* or notices/**",
     )

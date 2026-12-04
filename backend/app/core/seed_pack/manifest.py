@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 from typing import TYPE_CHECKING
 
+from app.core.coding_systems import is_registered
+
 # items.py imports PackError from this module at runtime, so the objects
 # parse_pack dispatches into can only be imported for type checking here.
 if TYPE_CHECKING:
@@ -46,6 +48,9 @@ MANIFEST_NAME = "manifest.json"
 MAX_ITEM_FILES = 200
 MAX_DESCRIPTION_CHARS = 500
 MAX_REPLACES_KEYS = 500
+MAX_NOTICES = 20
+MAX_THIRD_PARTY = 20
+MAX_THIRD_PARTY_LICENSE_CHARS = 120
 
 MAX_ITEM_FILE_BYTES = 5 * 1024 * 1024
 """Per-item-file byte cap (the shipped seeds total ~150 KB; untrusted packs
@@ -59,6 +64,8 @@ MAX_JSON_DEPTH = 16
 
 MAX_JSON_NODES = 100_000
 """Maximum total node count (objects, arrays, scalars) per parsed item file."""
+
+PACK_ROLES = ("catalog", "supplement", "overlay")
 
 MANIFEST_REQUIRED = (
     "id",
@@ -107,7 +114,13 @@ ERROR_CODES = frozenset(
         "ITEM_JSON_TOO_DEEP",
         "ITEM_JSON_TOO_WIDE",
         "ITEM_FIELD_INVALID",
+        "CODING_SYSTEM_UNKNOWN",
         "DUPLICATE_SEED_KEY",
+        "ROLE_INVALID",
+        "NOTICES_INVALID",
+        "NOTICE_PATH_INVALID",
+        "THIRD_PARTY_INVALID",
+        "THIRD_PARTY_LICENSE_INVALID",
     }
 )
 """The closed typed-error vocabulary of the validator (test-pinned).
@@ -125,6 +138,7 @@ _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _CODE_RE = re.compile(r"^\S.{0,62}\S$|^\S$")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_ANY_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def semver_tuple(version: str) -> tuple[int, int, int] | None:
@@ -187,17 +201,73 @@ def item_path_error(path: object) -> str | None:
     return None
 
 
+def load_notice_files(
+    pack_dir: Path, manifest: Mapping[str, object]
+) -> tuple[dict[str, bytes], list[PackError]]:
+    """Read and verify every notice/licence file a manifest pins.
+
+    Each ``notices[]`` entry is path-safe (``NOTICE_PATH_INVALID``) and must
+    resolve inside ``pack_dir`` (a symlink escape is refused before any read)
+    with bytes hashing to its pinned ``sha256``. A missing or changed notice
+    is a typed ``NOTICES_INVALID`` error: attribution is part of the pack,
+    so a bundle that lost its notices fails closed rather than shipping the
+    content unattributed.
+
+    Notices are deliberately **not** part of :func:`~app.core.seed_pack.
+    canonical.pack_digest` (the digest law covers the manifest plus item
+    files); the manifest pins each notice's bytes by sha instead.
+    """
+    notices: dict[str, bytes] = {}
+    errors: list[PackError] = []
+    entries = manifest.get("notices")
+    if not isinstance(entries, list):
+        return notices, errors
+    root = pack_dir.resolve()
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            errors.append(PackError("NOTICES_INVALID", "notices", "entries must be objects"))
+            continue
+        path = entry.get("path")
+        digest = entry.get("sha256")
+        if not isinstance(path, str):
+            errors.append(PackError("NOTICE_PATH_INVALID", "notices", "notice path is required"))
+            continue
+        code = _notice_path_error(path)
+        if code is not None:
+            errors.append(PackError(code, path, "is not a safe notice path"))
+            continue
+        file_path = pack_dir / path
+        resolved = file_path.resolve()
+        if root != resolved and root not in resolved.parents:
+            errors.append(
+                PackError("NOTICE_PATH_INVALID", path, "resolves outside the pack directory")
+            )
+            continue
+        if not file_path.is_file():
+            errors.append(PackError("NOTICES_INVALID", path, "pinned notice is missing"))
+            continue
+        raw = file_path.read_bytes()
+        if not isinstance(digest, str) or content_digest(raw) != digest:
+            errors.append(PackError("NOTICES_INVALID", path, "pinned notice sha256 mismatch"))
+            continue
+        notices[path] = raw
+    return notices, errors
+
+
 def load_pack_dir(pack_dir: Path) -> tuple[dict, dict[str, bytes], list[PackError]]:
-    """Load an on-disk pack: the manifest plus its declared item files.
+    """Load an on-disk pack: the manifest, its item files and notice checks.
 
     Path safety runs **before** any file is read: hostile manifest paths
     are never opened (their typed error surfaces from
     :func:`validate_manifest`), and a declared path that resolves outside
     ``pack_dir`` — a symlink escape — is refused with ``ITEM_PATH_ESCAPE``
-    instead of being read. Missing files are simply absent from the result
-    and surface as ``ITEM_FILE_MISSING`` during validation. Raises
-    ``FileNotFoundError`` when there is no manifest and propagates JSON
-    decode errors to the caller.
+    instead of being read. Missing item files are simply absent from the
+    result and surface as ``ITEM_FILE_MISSING`` during validation. Pinned
+    ``notices[]`` are verified through :func:`load_notice_files`; its typed
+    errors join the returned list so every caller that checks ``errors``
+    (the vendor lock check, the baked-bundle reader, the CLI) fails closed
+    on a missing or amended notice. Raises ``FileNotFoundError`` when there
+    is no manifest and propagates JSON decode errors to the caller.
     """
     manifest_path = pack_dir / MANIFEST_NAME
     if not manifest_path.is_file():
@@ -205,6 +275,8 @@ def load_pack_dir(pack_dir: Path) -> tuple[dict, dict[str, bytes], list[PackErro
             f"{manifest_path} not found — a pack is a directory with {MANIFEST_NAME}"
         )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{manifest_path} must be a JSON object")
     files: dict[str, bytes] = {}
     errors: list[PackError] = []
     root = pack_dir.resolve()
@@ -223,6 +295,8 @@ def load_pack_dir(pack_dir: Path) -> tuple[dict, dict[str, bytes], list[PackErro
             continue
         if file_path.is_file():
             files[path] = file_path.read_bytes()
+    _notices, notice_errors = load_notice_files(pack_dir, manifest)
+    errors.extend(notice_errors)
     return manifest, files, errors
 
 
@@ -238,9 +312,15 @@ MANIFEST_KNOWN_FIELDS = frozenset(
         "description",
         "replaces",
         "item_files",
+        "notices",
+        "third_party",
+        "role",
     }
 )
 """Every manifest field the contract defines (schema ``properties`` parity)."""
+
+NOTICE_KNOWN_FIELDS = frozenset({"path", "sha256"})
+THIRD_PARTY_KNOWN_FIELDS = frozenset({"system", "license", "notice"})
 
 ITEM_FILE_KNOWN_FIELDS = frozenset({"path", "sha256"})
 """Every ``item_files[]`` entry field the contract defines.
@@ -330,6 +410,42 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
             )
         )
 
+    role = manifest.get("role")
+    if role is not None:
+        if role not in PACK_ROLES:
+            errors.append(PackError("ROLE_INVALID", "role", f"{role!r} is not one of {PACK_ROLES}"))
+        elif role == "catalog":
+            if scope != "system":
+                errors.append(PackError("SCOPE_INVALID", "role", "a catalog pack is system-scope"))
+            elif isinstance(priority, int) and priority != 0:
+                errors.append(
+                    PackError("PRIORITY_SCOPE_MISMATCH", "priority", "catalog packs use priority 0")
+                )
+        elif role == "supplement":
+            if scope != "system":
+                errors.append(
+                    PackError("SCOPE_INVALID", "role", "a supplement pack is system-scope")
+                )
+            elif isinstance(priority, int) and not 100 <= priority <= 199:
+                errors.append(
+                    PackError(
+                        "PRIORITY_SCOPE_MISMATCH",
+                        "priority",
+                        "supplement packs use priority 100-199",
+                    )
+                )
+        elif role == "overlay":
+            if scope != "tenant":
+                errors.append(PackError("SCOPE_INVALID", "role", "an overlay pack is tenant-scope"))
+            elif isinstance(priority, int) and not 200 <= priority <= 999:
+                errors.append(
+                    PackError(
+                        "PRIORITY_SCOPE_MISMATCH",
+                        "priority",
+                        "overlay packs use priority 200-999",
+                    )
+                )
+
     min_app = manifest.get("min_app_version")
     if min_app is not None and not (isinstance(min_app, str) and _SEMVER_RE.match(min_app)):
         errors.append(PackError("VERSION_INVALID", "min_app_version", f"{min_app!r} is not semver"))
@@ -347,6 +463,8 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
         )
 
     errors.extend(_validate_replaces(manifest.get("replaces")))
+    errors.extend(_validate_notices(manifest.get("notices")))
+    errors.extend(_validate_third_party(manifest.get("third_party")))
     errors.extend(_validate_item_file_entries(manifest.get("item_files")))
 
     # The item-type coverage matrix (ADR 0056): unknown and app-only item
@@ -372,6 +490,99 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
                     )
                 )
     return errors
+
+
+def _notice_path_error(path: object) -> str | None:
+    """The typed path-safety code for a notice/licence path.
+
+    Notices live at the pack root or under ``notices/`` and are not JSON, so
+    ``item_path_error`` (which requires ``items/**.json``) cannot be reused.
+    Hostile forms are refused with ``NOTICE_PATH_INVALID``.
+    """
+    if not isinstance(path, str) or not path or len(path) > 512:
+        return "NOTICE_PATH_INVALID"
+    if "\\" in path or path.startswith("/") or PureWindowsPath(path).drive:
+        return "NOTICE_PATH_INVALID"
+    if any(part in ("", ".", "..") for part in path.split("/")):
+        return "NOTICE_PATH_INVALID"
+    if path.startswith("items/"):
+        return "NOTICE_PATH_INVALID"
+    return None
+
+
+def _validate_notices(notices: object) -> Iterable[PackError]:
+    if notices is None:
+        return
+    if not isinstance(notices, list) or not notices:
+        yield PackError("NOTICES_INVALID", "notices", "must be a non-empty list")
+        return
+    if len(notices) > MAX_NOTICES:
+        yield PackError("NOTICES_INVALID", "notices", f"more than {MAX_NOTICES} notices")
+    seen: set[str] = set()
+    for entry in notices:
+        if not isinstance(entry, Mapping):
+            yield PackError("NOTICES_INVALID", "notices", "entries must be objects")
+            continue
+        for key in entry:
+            if key not in NOTICE_KNOWN_FIELDS:
+                yield PackError("NOTICES_INVALID", "notices", f"{key!r} is not a notice field")
+        path = entry.get("path")
+        digest = entry.get("sha256")
+        code = _notice_path_error(path)
+        if code is not None:
+            yield PackError(code, "notices", f"{path!r} is not a safe notice path")
+        elif isinstance(path, str):
+            if path in seen:
+                yield PackError("NOTICES_INVALID", "notices", f"duplicate notice path {path!r}")
+            seen.add(path)
+        if not isinstance(digest, str) or not _SHA256_RE.match(digest):
+            yield PackError(
+                "NOTICES_INVALID", "notices", f"sha256 for {path!r} must be 64 lowercase hex"
+            )
+
+
+def _validate_third_party(entries: object) -> Iterable[PackError]:
+    if entries is None:
+        return
+    if not isinstance(entries, list) or not entries:
+        yield PackError("THIRD_PARTY_INVALID", "third_party", "must be a non-empty list")
+        return
+    if len(entries) > MAX_THIRD_PARTY:
+        yield PackError(
+            "THIRD_PARTY_INVALID", "third_party", f"more than {MAX_THIRD_PARTY} entries"
+        )
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            yield PackError("THIRD_PARTY_INVALID", "third_party", "entries must be objects")
+            continue
+        for key in entry:
+            if key not in THIRD_PARTY_KNOWN_FIELDS:
+                yield PackError(
+                    "THIRD_PARTY_INVALID", "third_party", f"{key!r} is not a third-party field"
+                )
+        system = entry.get("system")
+        license_id = entry.get("license")
+        notice = entry.get("notice")
+        if not isinstance(system, str) or not re.match(r"^[a-z][a-z0-9-]{1,63}$", system):
+            yield PackError(
+                "THIRD_PARTY_INVALID", "third_party", f"{system!r} is not a kebab-case system"
+            )
+        stripped_license = license_id.strip() if isinstance(license_id, str) else ""
+        if (
+            not isinstance(license_id, str)
+            or not stripped_license
+            or len(stripped_license) > MAX_THIRD_PARTY_LICENSE_CHARS
+            or _ANY_CONTROL_RE.search(license_id)
+        ):
+            yield PackError(
+                "THIRD_PARTY_LICENSE_INVALID",
+                "third_party",
+                f"{license_id!r} must be 1-{MAX_THIRD_PARTY_LICENSE_CHARS} "
+                "printable characters (the upstream licence text, not a pack licence id)",
+            )
+        code = _notice_path_error(notice)
+        if code is not None:
+            yield PackError(code, "third_party", f"{notice!r} is not a safe notice path")
 
 
 def _validate_replaces(replaces: object) -> Iterable[PackError]:
@@ -444,6 +655,14 @@ def validate_item_file(path: str, content: str | bytes) -> list[PackError]:
     """
     try:
         parsed = json.loads(content if isinstance(content, str) else content.decode("utf-8"))
+    except RecursionError:
+        return [
+            PackError(
+                "ITEM_JSON_TOO_DEEP",
+                path,
+                f"JSON nests beyond the parser limit (cap {MAX_JSON_DEPTH})",
+            )
+        ]
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         return [PackError("ITEM_FILE_UNPARSEABLE", path, str(exc))]
     if not isinstance(parsed, dict):
@@ -532,6 +751,30 @@ def _check_item_fields(path: str, items: Iterable[Mapping[str, object]]) -> Iter
                     path,
                     f"{field_name} {value!r} must be a trimmed, printable string of 1-64 chars",
                 )
+
+
+def _check_coding_systems(
+    path: str, collections: Mapping[str, Iterable[Mapping[str, object]]]
+) -> Iterable[PackError]:
+    """Every item's coding-system reference must resolve in the registry.
+
+    ``coding_system`` / ``standard_system`` are registry ids; ``system`` is a
+    registry id or the FHIR ``system`` URI.  A pack may reference only a
+    registered system — an unknown id is a typed refusal, never a silent
+    string that reaches a seeder.
+    """
+    for rows in collections.values():
+        for item in rows:
+            for field in ("coding_system", "standard_system", "system"):
+                value = item.get(field)
+                if value is None:
+                    continue
+                if not isinstance(value, str) or not is_registered(value):
+                    yield PackError(
+                        "CODING_SYSTEM_UNKNOWN",
+                        path,
+                        f"{field} {value!r} is not a registered coding system",
+                    )
 
 
 def _check_seed_key_duplicates(
@@ -635,6 +878,7 @@ def validate_pack(
             errors.extend(_check_item_fields(path, parsed.get(key) or []))
         if item_type is not None:
             collections_map = {key: parsed[key] for key in collections}
+            errors.extend(_check_coding_systems(path, collections_map))
             keys = [seed_key for _, seed_key in iter_seed_keys(collections_map)]
             errors.extend(_check_seed_key_duplicates(seen_keys, path, item_type.key_space, keys))
 
@@ -684,7 +928,8 @@ def parse_pack(
     parsed pack (per-stage item files with normalized collections) and an
     empty error list — the apply engine's input shape (program Phase 9B).
     """
-    from app.core.seed_pack.items import ParsedPack, pack_digest, parse_item_file
+    from app.core.seed_pack.canonical import pack_digest
+    from app.core.seed_pack.items import ParsedPack, parse_item_file
 
     errors = validate_pack(manifest, files, app_version=app_version)
     if errors:
@@ -711,7 +956,7 @@ def parse_pack(
     return (
         ParsedPack(
             manifest=dict(manifest),
-            digest=pack_digest(manifest),
+            digest=pack_digest(manifest, files),
             files=parsed_files,
         ),
         [],

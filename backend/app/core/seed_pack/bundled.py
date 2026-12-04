@@ -1,19 +1,20 @@
-"""The bundled pack — ``backend/data/seeds`` wrapped as a seed pack (ADR 0056).
+"""The bundled/authoring pack — ``backend/data/seeds`` wrapped as a pack.
 
 The dev loop stays "edit ``data/seeds/*.json`` → ``seed_pack.py pack`` →
-restart": this module builds the bundled pack (manifest + per-file hashes)
-from the seeds directory, validates it through the same contract as every
-other pack, and hands the parsed stages to ``SeedService.seed_all``.
+apply through the CLI": this module builds the authoring pack (manifest +
+per-file hashes) from the seeds directory, validates it through the same
+contract as every other pack, and hands the parsed stages to
+``SeedService.seed_all``.
 
 Determinism rules: the manifest carries no timestamps and the builder emits
 byte-identical item files (raw copies — the digests pin exact bytes), so the
 same seeds always produce the same manifest and the same whole-pack digest.
 
-The bundled pack is **trusted** (auto-approved by definition, ADR 0056 D9):
-the boot apply path (program Phase 9B) re-checks its digest and applies it
-when it changes on a deploy. Binary anatomy figures stay bundled-only in v1 —
-they ride with the repo and are copied to ``HA_UPLOAD_DIR`` by the figure
-seeder, not through packs.
+The image-baked **default** catalog is a different reader
+(``app.services.seed.default_source``): it consumes the lock-verified derived
+pack under ``HA_SEED_BUNDLE_DIR`` and is never applied at boot. Binary
+anatomy figures are static app assets (``backend/data/anatomy_figures``),
+not pack items.
 """
 
 from __future__ import annotations
@@ -120,9 +121,9 @@ def write_bundled_pack(out_dir: Path, seeds_dir: Path | None = None) -> str:
     )
     for path, content in files.items():
         (out_dir / path).write_bytes(content)
-    from app.core.seed_pack.items import pack_digest
+    from app.core.seed_pack.canonical import pack_digest
 
-    return pack_digest(manifest)
+    return pack_digest(manifest, files)
 
 
 def load_bundled_pack(seeds_dir: Path | None = None) -> ParsedPack:

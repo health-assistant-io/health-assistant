@@ -248,6 +248,16 @@
       "owner": "admin"
     },
     {
+      "route": "GET /api/v1/admin/catalogs/pickers",
+      "route_class": "session",
+      "owner": "admin_catalog"
+    },
+    {
+      "route": "GET /api/v1/admin/catalogs/status",
+      "route_class": "session",
+      "owner": "admin_catalog"
+    },
+    {
       "route": "GET /api/v1/admin/integrations",
       "route_class": "session",
       "owner": "admin_integrations"
@@ -1313,6 +1323,11 @@
       "owner": "admin_seed_sources"
     },
     {
+      "route": "POST /api/v1/admin/seed-sources/install-default",
+      "route_class": "session",
+      "owner": "admin_seed_sources"
+    },
+    {
       "route": "POST /api/v1/admin/seed-sources/versions/{version_id}/apply",
       "route_class": "session",
       "owner": "admin_seed_sources"
@@ -1338,12 +1353,22 @@
       "owner": "admin_seed_sources"
     },
     {
+      "route": "POST /api/v1/admin/seed-sources/{source_id}/check-updates",
+      "route_class": "session",
+      "owner": "admin_seed_sources"
+    },
+    {
       "route": "POST /api/v1/admin/seed-sources/{source_id}/disable",
       "route_class": "session",
       "owner": "admin_seed_sources"
     },
     {
       "route": "POST /api/v1/admin/seed-sources/{source_id}/enable",
+      "route_class": "session",
+      "owner": "admin_seed_sources"
+    },
+    {
+      "route": "POST /api/v1/admin/seed-sources/{source_id}/pin",
       "route_class": "session",
       "owner": "admin_seed_sources"
     },

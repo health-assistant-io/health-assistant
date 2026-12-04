@@ -25,7 +25,7 @@ concept via a direct FK (single-valued classification) or via a
 | `name` | Display name |
 | `primary_kind` | Denormalized mirror of one kind tag — for cheap single-badge rendering / coloring |
 | `parent_id` | Self-FK for hierarchical concepts (e.g. an ATC class under its parent class) |
-| `coding_system` / `code` | External terminology binding (`loinc`, `snomed`, `atc`, `icd10`, …) — `coding_system` is a free string, not an enum |
+| `coding_system` / `code` | External terminology binding (`loinc`, `snomed`, `atc`, `icd10`, …) — `coding_system` is a free string whose ids are defined by the [coding-system registry](CODING_SYSTEMS.md), not an enum |
 | `aliases` | JSONB array of synonyms (drives AI/OCR matching + search) |
 | `icon` / `color` | UI rendering hints (Lucide icon config + hex color) |
 | `status` | `draft` / `active` / `retired` (mirrors FHIR CodeSystem concept status) |

@@ -21,14 +21,13 @@ One table maps every pack item file to its seed stage and capabilities:
 Not pack items (the app-only stages): ``retention_policies``,
 ``proposal_kinds`` and ``ai_task_defs`` are code/contract vocabularies the
 app seeds from its own registries — a pack declaring them is refused with
-``APP_ONLY_ITEM_TYPE``. The binary anatomy figures stay bundled-only in v1
-(they are copied to ``HA_UPLOAD_DIR`` by the figure seeder, not shipped
-through packs); the coverage matrix documents this.
+``APP_ONLY_ITEM_TYPE``. The binary anatomy figures stay app-owned in v1
+(they are copied to ``HA_UPLOAD_DIR`` by the figure seeder for the trusted app
+lanes, never shipped through packs); the coverage matrix documents this.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -53,7 +52,11 @@ REGISTRY: tuple[ItemType, ...] = (
     ItemType("medications.json", "medications", ("items",), True, "medication"),
     ItemType("vaccines.json", "vaccines", ("items",), True, "vaccine"),
     ItemType(
-        "clinical_event_types.json", "clinical_event_types", ("items",), True, "clinical-event-type"
+        "clinical_event_types.json",
+        "clinical_event_types",
+        ("items",),
+        False,
+        "clinical-event-type",
     ),
     ItemType("allergies.json", "allergies", ("items",), True, "allergy"),
     ItemType("anatomy_structures.json", "body_parts", ("items",), False, "anatomy"),
@@ -84,8 +87,8 @@ GLOBAL_ONLY_STAGES: frozenset[str] = frozenset(
 """Stages a tenant pack may not target (the capability matrix's reject set)."""
 
 BUNDLED_ONLY_BINARY = "anatomy_figures/"
-"""Binary anatomy figures are bundled-only in v1 (documented; never a pack
-item path — the path grammar only admits ``.json`` anyway)."""
+"""Binary anatomy figures are app-owned in v1 (documented; never a pack item
+path — the path grammar only admits ``.json`` anyway)."""
 
 
 def classify(path: str) -> ItemType | None:
@@ -191,36 +194,6 @@ def parse_item_file(
         path=path, stage=item_type.stage, digest=digest, collections=collections
     )
     return parsed, []
-
-
-def pack_digest(manifest: Mapping[str, object]) -> str:
-    """The whole-pack content digest: sha256 over the canonical manifest pin.
-
-    Digests the content-addressed part of the manifest — the declared
-    ``schema_version`` and the sorted ``(path, sha256)`` item pins — through
-    canonical JSON (sorted keys, no whitespace). Human-facing manifest fields
-    (description, license, priority) do not move the digest, and there are no
-    timestamps anywhere: the same content always digests the same.
-    """
-    item_files = manifest.get("item_files")
-    pins = (
-        sorted(
-            [entry["path"], entry["sha256"]]
-            for entry in item_files
-            if isinstance(entry, Mapping)
-            and isinstance(entry.get("path"), str)
-            and isinstance(entry.get("sha256"), str)
-        )
-        if isinstance(item_files, list)
-        else []
-    )
-    canonical = json.dumps(
-        {"schema_version": manifest.get("schema_version"), "item_files": pins},
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-    )
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def iter_seed_keys(collections: Mapping[str, Iterable[dict]]) -> Iterable[tuple[str, str]]:

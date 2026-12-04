@@ -11,8 +11,9 @@ import {
   Plus,
   RefreshCw,
   Ban,
+  Search,
 } from 'lucide-react';
-import { Badge, Button, EmptyState } from '@neuronection/assistant-ui';
+import { Badge, Button, EmptyState, PanelModal } from '@neuronection/assistant-ui';
 import { ErrorBanner } from '@neuronection/assistant-ui';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
@@ -23,7 +24,10 @@ import { useAccessStore } from '../../store/slices/accessSlice';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { downloadSeedsZip } from '../../services/seedService';
 import {
+  checkSeedSourceUpdates,
+  installDefaultCatalog,
   listSeedSources,
+  pinSeedSource,
   retireSeedSource,
   revokeSeedVersion,
   seedApiError,
@@ -31,6 +35,7 @@ import {
   syncSeedSource,
   type SeedSource,
   type SeedSourceVersion,
+  type SeedUpdateCheck,
 } from '../../services/seedSourcesService';
 
 import { formatTimestamp } from '../../lib/dateFormats';
@@ -79,6 +84,10 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
   const [planSourceId, setPlanSourceId] = useState<string | null>(null);
   const [runsSourceId, setRunsSourceId] = useState<string | null>(null);
   const [runsOpen, setRunsOpen] = useState(false);
+  const [updateCheck, setUpdateCheck] = useState<SeedUpdateCheck | null>(null);
+  const [updateSource, setUpdateSource] = useState<SeedSource | null>(null);
+  const [updateLoading, setUpdateLoading] = useState(false);
+  const [pinBusy, setPinBusy] = useState<string | null>(null);
 
   const canManage = can('seed_source:manage');
   const canApprove = can('seed_source:approve');
@@ -151,6 +160,57 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
       t('seed_sources.synced', 'Sync finished — a new digest lands as a pending version.'),
     );
 
+  /** Fetch-free discovery: read the stored repo's tags + each candidate index. */
+  const handleCheckUpdates = async (source: SeedSource) => {
+    setUpdateSource(source);
+    setUpdateCheck(null);
+    setUpdateLoading(true);
+    setError(null);
+    try {
+      setUpdateCheck(await checkSeedSourceUpdates(source.id));
+    } catch (err) {
+      console.error('Failed to check for seed updates', err);
+      setError(
+        seedApiError(err) ?? {
+          code: 'CHECK_FAILED',
+          message: t('seed_sources.check_failed', 'Failed to check for updates.'),
+        },
+      );
+      setUpdateSource(null);
+    } finally {
+      setUpdateLoading(false);
+    }
+  };
+
+  const handlePin = async (candidate: SeedUpdateCheck['candidates'][number]) => {
+    if (!updateSource) return;
+    setPinBusy(candidate.tag);
+    setError(null);
+    try {
+      await pinSeedSource(updateSource.id, {
+        ref: candidate.tag,
+        digest: candidate.digest,
+        pack_id: candidate.pack_id,
+      });
+      toast.success(
+        t('seed_sources.pinned', 'Tag pinned — the new digest lands as a pending version.'),
+      );
+      setUpdateSource(null);
+      setUpdateCheck(null);
+      await load();
+    } catch (err) {
+      console.error('Failed to pin seed source', err);
+      setError(
+        seedApiError(err) ?? {
+          code: 'PIN_FAILED',
+          message: t('seed_sources.pin_failed', 'The pin was refused.'),
+        },
+      );
+    } finally {
+      setPinBusy(null);
+    }
+  };
+
   const handleToggle = (source: SeedSource) =>
     runAction(
       `toggle:${source.id}`,
@@ -199,6 +259,14 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
       t('seed_sources.export_started', 'Seed pack download started.'),
     );
 
+  /** Install or update the image-baked default through the normal lane. */
+  const handleInstallDefault = () =>
+    void runAction(
+      'install-default',
+      () => installDefaultCatalog(),
+      t('seed_sources.catalog.installed', 'Default catalog installed and applied.'),
+    );
+
   const openPlan = (source: SeedSource, version: SeedSourceVersion) => {
     setPlanSourceId(source.id);
     setPlanVersion(version);
@@ -222,6 +290,15 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
    * act on it even while a newer pending digest waits for review. */
   const appliedVersionOf = (source: SeedSource): SeedSourceVersion | undefined =>
     source.versions.find((v) => v.id === source.current_version_id);
+
+  const defaultUpdate = sources.find(
+    (source) => source.kind === 'default' && source.update_available,
+  )?.update_available;
+
+  /** Notices render as their notice path, else the JSON (catalog packs carry
+   * `{path, ...}` entries; a fixture may carry a bare object). */
+  const noticeLabel = (notice: Record<string, unknown>): string =>
+    String((notice as { path?: unknown }).path ?? JSON.stringify(notice));
 
   return (
     <div className="space-y-6">
@@ -267,6 +344,33 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
 
       <ErrorBanner message={error ? `${error.code}: ${error.message}` : null} />
 
+      {defaultUpdate && canManage && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4">
+          <div>
+            <div className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              {t('seed_sources.update_banner_title', 'Default catalog update available')}
+            </div>
+            <div className="text-xs text-amber-800 dark:text-amber-300 mt-1">
+              {t('seed_sources.update_banner_body', {
+                from: defaultUpdate.from ?? '—',
+                to: defaultUpdate.to ?? '—',
+                defaultValue:
+                  'Version {{from}} → {{to}}. The installed catalog stays active until you update.',
+              })}
+            </div>
+          </div>
+          <Button
+            type="button"
+            loading={busy === 'install-default'}
+            disabled={busy !== null}
+            onClick={handleInstallDefault}
+          >
+            <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden />
+            {t('seed_sources.update', 'Update')}
+          </Button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingState variant="section" />
       ) : sources.length === 0 ? (
@@ -308,14 +412,26 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
             </thead>
             <tbody>
               {sources.map((source) => {
+                const synthetic = Boolean(source.synthetic) || !source.id;
+                const provisional = synthetic && Boolean(source.provisional);
+                const installable =
+                  synthetic &&
+                  source.installable !== false &&
+                  Boolean(source.install_endpoint);
                 const Icon = KIND_ICON[source.kind] ?? Package;
-                const version = currentVersionOf(source);
-                const applied = appliedVersionOf(source);
+                const version = synthetic ? undefined : currentVersionOf(source);
+                const applied = synthetic ? undefined : appliedVersionOf(source);
                 const latest = version?.latest_run ?? null;
                 const isBundled = source.kind === 'bundled';
+                const packId = synthetic ? source.pack_id ?? null : version?.pack_id ?? null;
+                const packVersion = synthetic
+                  ? source.pack_version ?? null
+                  : version?.pack_version ?? null;
+                const digest = synthetic ? source.digest ?? null : version?.digest ?? null;
+                const notices = synthetic ? source.notices ?? [] : [];
                 return (
                   <tr
-                    key={source.id}
+                    key={source.id ?? `synthetic-${source.kind}`}
                     className="border-t border-gray-100 dark:border-dark-border align-top"
                   >
                     <td className="px-4 py-3">
@@ -339,7 +455,30 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {version ? (
+                      {synthetic ? (
+                        <div className="space-y-1">
+                          {packId && (
+                            <span className="block text-xs font-medium text-gray-800 dark:text-dark-text">
+                              {packId} v{packVersion ?? '—'}
+                            </span>
+                          )}
+                          <Badge variant={provisional ? 'warning' : 'success'}>
+                            {provisional
+                              ? t(
+                                  'seed_sources.provisional',
+                                  'Provisional — not yet published',
+                                )
+                              : t('seed_sources.available', 'Available')}
+                          </Badge>
+                          {notices.length > 0 && (
+                            <ul className="list-disc pl-4 text-xs text-gray-500 dark:text-dark-muted">
+                              {notices.slice(0, 5).map((notice, index) => (
+                                <li key={index}>{noticeLabel(notice)}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ) : version ? (
                         <div className="space-y-1">
                           {version.pack_id && (
                             <span className="block text-xs font-medium text-gray-800 dark:text-dark-text">
@@ -361,11 +500,11 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                     </td>
                     <td className="px-4 py-3">
                       <code className="font-mono text-xs text-gray-500 dark:text-dark-muted">
-                        {shortDigest(version?.digest)}
+                        {shortDigest(digest)}
                       </code>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs">{version?.pack_files ?? '—'}</span>
+                      <span className="text-xs">{synthetic ? '—' : version?.pack_files ?? '—'}</span>
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-xs">{source.priority}</span>
@@ -376,89 +515,149 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
-                      <Badge variant={source.enabled ? 'success' : 'secondary'}>
-                        {source.enabled
-                          ? t('seed_sources.enabled', 'Enabled')
-                          : t('seed_sources.disabled', 'Disabled')}
-                      </Badge>
-                      {source.last_check_at && (
-                        <span className="mt-1 block text-xs text-gray-400">
-                          {t('seed_sources.last_check', 'checked')}{' '}
-                          {formatTimestamp(new Date(source.last_check_at))}
-                        </span>
+                      {synthetic ? (
+                        <Badge variant={provisional ? 'warning' : 'success'}>
+                          {provisional
+                            ? t(
+                                'seed_sources.provisional',
+                                'Provisional — not yet published',
+                              )
+                            : t('seed_sources.available', 'Available')}
+                        </Badge>
+                      ) : (
+                        <>
+                          <Badge variant={source.enabled ? 'success' : 'secondary'}>
+                            {source.enabled
+                              ? t('seed_sources.enabled', 'Enabled')
+                              : t('seed_sources.disabled', 'Disabled')}
+                          </Badge>
+                          {source.behind_baseline && (
+                            <Badge variant="warning">
+                              {source.behind_baseline_reason === 'same_version_digest_change'
+                                ? t(
+                                    'seed_sources.same_version_digest',
+                                    'Same version, new digest',
+                                  )
+                                : t('seed_sources.behind_baseline', 'Behind baseline')}
+                            </Badge>
+                          )}
+                          {source.last_check_at && (
+                            <span className="mt-1 block text-xs text-gray-400">
+                              {t('seed_sources.last_check', 'checked')}{' '}
+                              {formatTimestamp(new Date(source.last_check_at))}
+                            </span>
+                          )}
+                        </>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        {!isBundled && canManage && (
+                        {synthetic ? (
+                          canManage &&
+                          installable && (
+                            <Button
+                              type="button"
+                              loading={busy === 'install-default'}
+                              disabled={busy !== null}
+                              onClick={handleInstallDefault}
+                            >
+                              <Download className="mr-1.5 h-4 w-4" aria-hidden />
+                              {t('seed_sources.catalog.install', 'Install default catalog')}
+                            </Button>
+                          )
+                        ) : (
                           <>
+                            {!isBundled && canManage && (
+                              <>
+                                {source.kind === 'git' && isSystemAdmin && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    loading={updateLoading && updateSource?.id === source.id}
+                                    disabled={busy !== null || updateLoading}
+                                    onClick={() => void handleCheckUpdates(source)}
+                                  >
+                                    <Search className="mr-1.5 h-4 w-4" aria-hidden />
+                                    {t('seed_sources.check_updates', 'Check for updates')}
+                                  </Button>
+                                )}
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  loading={busy === `sync:${source.id}`}
+                                  disabled={busy !== null || !source.enabled}
+                                  onClick={() => handleSync(source)}
+                                >
+                                  {t('seed_sources.sync_now', 'Sync now')}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  loading={busy === `toggle:${source.id}`}
+                                  disabled={busy !== null}
+                                  onClick={() => handleToggle(source)}
+                                >
+                                  {source.enabled
+                                    ? t('seed_sources.disable', 'Disable')
+                                    : t('seed_sources.enable', 'Enable')}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  loading={busy === `retire:${source.id}`}
+                                  onClick={() => handleRetire(source)}
+                                  disabled={busy !== null}
+                                >
+                                  {t('seed_sources.retire', 'Retire')}
+                                </Button>
+                              </>
+                            )}
+                            {version && !isBundled && canApprove && version.status === 'pending' && (
+                              <Button type="button" onClick={() => openPlan(source, version)}>
+                                {t('seed_sources.review', 'Review')}
+                              </Button>
+                            )}
+                            {applied && !isBundled && canManage && applied.status === 'approved' && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => openPlan(source, applied)}
+                              >
+                                {t('seed_sources.plan_apply', 'Plan / apply')}
+                              </Button>
+                            )}
+                            {version && isBundled && canManage && latest?.status === 'partial' && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => openPlan(source, version)}
+                              >
+                                {t('seed_sources.reapply_partial', 'Re-apply')}
+                              </Button>
+                            )}
                             <Button
                               type="button"
                               variant="outline"
-                              loading={busy === `sync:${source.id}`}
-                              disabled={busy !== null || !source.enabled}
-                              onClick={() => handleSync(source)}
+                              onClick={() => openRuns(source)}
                             >
-                              {t('seed_sources.sync_now', 'Sync now')}
+                              <History className="mr-1 h-4 w-4" aria-hidden />
+                              {t('seed_sources.history', 'History')}
                             </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              loading={busy === `toggle:${source.id}`}
-                              disabled={busy !== null}
-                              onClick={() => handleToggle(source)}
-                            >
-                              {source.enabled
-                                ? t('seed_sources.disable', 'Disable')
-                                : t('seed_sources.enable', 'Enable')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              loading={busy === `retire:${source.id}`}
-                              onClick={() => handleRetire(source)}
-                              disabled={busy !== null}
-                            >
-                              {t('seed_sources.retire', 'Retire')}
-                            </Button>
+                            {applied &&
+                              applied.is_current &&
+                              applied.status === 'approved' &&
+                              !isBundled &&
+                              canApprove && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => handleRevoke(applied)}
+                                  disabled={busy !== null}
+                                >
+                                  {t('seed_sources.revoke', 'Revoke')}
+                                </Button>
+                              )}
                           </>
-                        )}
-                        {version && !isBundled && canApprove && version.status === 'pending' && (
-                          <Button type="button" onClick={() => openPlan(source, version)}>
-                            {t('seed_sources.review', 'Review')}
-                          </Button>
-                        )}
-                        {applied && !isBundled && canManage && applied.status === 'approved' && (
-                          <Button type="button" variant="outline" onClick={() => openPlan(source, applied)}>
-                            {t('seed_sources.plan_apply', 'Plan / apply')}
-                          </Button>
-                        )}
-                        {version && isBundled && canManage && latest?.status === 'partial' && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => openPlan(source, version)}
-                          >
-                            {t('seed_sources.reapply_partial', 'Re-apply')}
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => openRuns(source)}
-                        >
-                          <History className="mr-1 h-4 w-4" aria-hidden />
-                          {t('seed_sources.history', 'History')}
-                        </Button>
-                        {applied && applied.is_current && applied.status === 'approved' && !isBundled && canApprove && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => handleRevoke(applied)}
-                            disabled={busy !== null}
-                          >
-                            {t('seed_sources.revoke', 'Revoke')}
-                          </Button>
                         )}
                       </div>
                     </td>
@@ -498,6 +697,127 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           if (source && version) openPlan(source, version);
         }}
       />
+      <PanelModal
+        open={Boolean(updateSource)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setUpdateSource(null);
+            setUpdateCheck(null);
+          }
+        }}
+        title={t('seed_sources.check_updates_title', 'Check for updates')}
+        headerIcon={<Search className="h-5 w-5 text-blue-500" />}
+        bodyClassName="max-h-[65vh] overflow-y-auto"
+      >
+        <div className="space-y-4">
+          <div className="text-xs text-gray-600 dark:text-dark-muted">
+            <code className="font-mono break-all">{updateSource?.uri ?? '—'}</code>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span>
+                {t('seed_sources.current_pin', 'Current pin')}:{' '}
+                {updateCheck?.current_ref ?? updateSource?.ref_spec ?? '—'} ·{' '}
+                {updateCheck?.current_version ?? '—'} ·{' '}
+                {shortDigest(updateCheck?.current_digest)}
+              </span>
+              {updateCheck?.behind_baseline && (
+                <Badge variant="warning">
+                  {updateCheck.behind_baseline_reason === 'same_version_digest_change'
+                    ? t('seed_sources.same_version_digest', 'Same version, new digest')
+                    : t('seed_sources.behind_baseline', 'Behind baseline')}
+                </Badge>
+              )}
+              {updateCheck?.digest_drift && (
+                <Badge variant="danger">{t('seed_sources.digest_drift', 'Digest drift')}</Badge>
+              )}
+            </div>
+          </div>
+
+          {updateLoading ? (
+            <LoadingState variant="section" />
+          ) : updateCheck && updateCheck.candidates.length > 0 ? (
+            <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-dark-border">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+                    <th className="px-3 py-2">{t('seed_sources.col_version', 'Version')}</th>
+                    <th className="px-3 py-2">{t('seed_sources.col_digest', 'Digest')}</th>
+                    <th className="px-3 py-2">{t('seed_sources.col_status', 'Status')}</th>
+                    <th className="px-3 py-2 text-right">
+                      {t('seed_sources.col_actions', 'Actions')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {updateCheck.candidates.map((candidate) => (
+                    <tr
+                      key={candidate.tag}
+                      className="border-t border-gray-100 dark:border-dark-border align-top"
+                    >
+                      <td className="px-3 py-2">
+                        <span className="block font-medium">{candidate.tag}</span>
+                        <span className="text-xs text-gray-500 dark:text-dark-muted">
+                          {candidate.pack_id ?? '—'} v{candidate.version ?? '—'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <code className="font-mono text-xs">{shortDigest(candidate.digest)}</code>
+                      </td>
+                      <td className="px-3 py-2">
+                        {candidate.same_version && candidate.digest_changed ? (
+                          <Badge variant="warning">
+                            {t('seed_sources.same_version_digest', 'Same version, new digest')}
+                          </Badge>
+                        ) : (
+                          <Badge variant="success">
+                            {t('seed_sources.newer_tag', 'Newer tag')}
+                          </Badge>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <Button
+                          type="button"
+                          loading={pinBusy === candidate.tag}
+                          disabled={pinBusy !== null}
+                          onClick={() => void handlePin(candidate)}
+                        >
+                          {t('seed_sources.pin', 'Pin')}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <EmptyState
+              icon={Search}
+              title={t('seed_sources.no_updates', 'No newer release tags found.')}
+              description={t(
+                'seed_sources.no_updates_hint',
+                'The source is at or ahead of every published vYYYY.MM.DD[.N] tag.',
+              )}
+            />
+          )}
+
+          {updateCheck && updateCheck.errors.length > 0 && (
+            <ul className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-300">
+              {updateCheck.errors.map((error) => (
+                <li key={error.tag}>
+                  {error.tag}: {error.code} — {error.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          {updateCheck?.truncated && (
+            <p className="text-xs text-gray-500 dark:text-dark-muted">
+              {t(
+                'seed_sources.truncated',
+                'Only the newest candidates are shown; re-check after pinning.',
+              )}
+            </p>
+          )}
+        </div>
+      </PanelModal>
     </div>
   );
 }

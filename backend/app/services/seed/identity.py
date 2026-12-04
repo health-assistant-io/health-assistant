@@ -35,7 +35,9 @@ key raises :class:`SeedIdentityConflict`.
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -47,6 +49,13 @@ from sqlalchemy.orm.attributes import flag_modified
 from app.core.catalog_identity import SEED_KEY_NAMESPACE, seed_key_uuid, validate_seed_key
 
 logger = logging.getLogger(__name__)
+
+_UNIT_KEY_SAFE_RE = re.compile(r"[a-z0-9._/-]")
+_UNIT_KEY_DIGEST_LEN = 8
+"""A unit symbol is its immutable natural key (the table carries no
+``seed_key`` column). The derived qualified key keeps the symbol readable
+when it is already a valid seed-key body; a symbol outside that grammar gets
+a short stable digest so the key stays valid, unique and deterministic."""
 
 
 class SeedIdentityConflict(ValueError):
@@ -117,6 +126,54 @@ def scoped_seed_uuid(entity: str, body: str, *, tenant_id: uuid.UUID | None = No
     if tenant_id is None:
         return seed_key_uuid(entity, body)
     return uuid.uuid5(SEED_KEY_NAMESPACE, f"{tenant_id}/{entity}:{body}")
+
+
+def unit_seed_key(symbol: str) -> str:
+    """The stable qualified key of a unit item, derived from its symbol.
+
+    Units are the shared global vocabulary and carry no ``seed_key`` column:
+    their ``symbol`` is the immutable natural key. The derived key is
+    deterministic and a valid ``<type>:<key>`` form — a symbol already in the
+    safe grammar is used verbatim (lowercased), otherwise a short digest of
+    the exact symbol keeps the key valid and collision-free.
+    """
+    raw = str(symbol)
+    body = "".join(ch if _UNIT_KEY_SAFE_RE.fullmatch(ch) else "-" for ch in raw.lower())
+    body = re.sub(r"-{2,}", "-", body).strip("-._/")
+    if body and body[0].isalnum() and body == raw:
+        return f"unit:{body}"
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()[:_UNIT_KEY_DIGEST_LEN]
+    return f"unit:{body or 'u'}-{digest}"
+
+
+async def find_unit_row(session: AsyncSession, item: dict[str, Any]):
+    """Find the global unit row of a seed item — by explicit id, then symbol.
+
+    Units have no ``seed_key`` column and a unique ``symbol``; an export
+    carries both, a hand-authored item may carry either. This is the
+    identity lookup the planner and importer share instead of deriving a
+    UUID from a raw symbol (which is not a valid seed key).
+    """
+    from app.models.biomarker_model import Unit
+
+    explicit = item.get("id")
+    if explicit is not None:
+        try:
+            row_id = uuid.UUID(str(explicit))
+        except (ValueError, TypeError):
+            row_id = None
+        if row_id is not None:
+            row = (
+                await session.execute(select(Unit).where(Unit.id == row_id))
+            ).scalar_one_or_none()
+            if row is not None:
+                return row
+    symbol = item.get("symbol")
+    if symbol:
+        return (
+            await session.execute(select(Unit).where(Unit.symbol == symbol))
+        ).scalar_one_or_none()
+    return None
 
 
 def has_seed_key_column(model) -> bool:

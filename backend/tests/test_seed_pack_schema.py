@@ -1,6 +1,8 @@
 """Seed pack contract — fixtures validate against the app-owned schema (ADR 0056)."""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -18,13 +20,19 @@ from app.core.seed_pack import (
     MANIFEST_REQUIRED,
     MAX_DESCRIPTION_CHARS,
     MAX_ITEM_FILES,
+    MAX_NOTICES,
     MAX_REPLACES_KEYS,
+    MAX_THIRD_PARTY,
+    NOTICE_KNOWN_FIELDS,
+    PACK_ROLES,
     PACK_SCHEMA_VERSION,
     PRIORITY_MAX,
     PRIORITY_MIN,
+    THIRD_PARTY_KNOWN_FIELDS,
     PackError,
     content_digest,
     item_path_error,
+    load_notice_files,
     load_pack_dir,
     validate_item_file,
     validate_manifest,
@@ -190,7 +198,13 @@ def test_error_vocabulary_is_closed():
         "ITEM_JSON_TOO_DEEP",
         "ITEM_JSON_TOO_WIDE",
         "ITEM_FIELD_INVALID",
+        "CODING_SYSTEM_UNKNOWN",
         "DUPLICATE_SEED_KEY",
+        "ROLE_INVALID",
+        "NOTICES_INVALID",
+        "NOTICE_PATH_INVALID",
+        "THIRD_PARTY_INVALID",
+        "THIRD_PARTY_LICENSE_INVALID",
     } == ERROR_CODES
     fixtures = json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))
     fixture_codes = {case["error"] for case in fixtures["cases"] if case["expect"] == "invalid"}
@@ -246,6 +260,11 @@ def test_schema_and_validator_stay_in_parity():
     assert properties["replaces"]["items"]["pattern"] == _SEED_KEY_RE.pattern
     assert properties["replaces"]["maxItems"] == MAX_REPLACES_KEYS
     assert properties["replaces"]["uniqueItems"] is True
+    assert properties["role"]["enum"] == list(PACK_ROLES)
+    assert set(properties["notices"]["items"]["required"]) == set(NOTICE_KNOWN_FIELDS)
+    assert properties["notices"]["maxItems"] == MAX_NOTICES
+    assert set(properties["third_party"]["items"]["required"]) == set(THIRD_PARTY_KNOWN_FIELDS)
+    assert properties["third_party"]["maxItems"] == MAX_THIRD_PARTY
     item_files = properties["item_files"]
     assert item_files["minItems"] == 1
     assert item_files["maxItems"] == MAX_ITEM_FILES
@@ -330,6 +349,71 @@ def test_load_pack_dir_never_reads_hostile_manifest_paths(tmp_path):
     assert "ITEM_PATH_TRAVERSAL" in codes
 
 
+def _notice_manifest(notice_path: str, notice_bytes: bytes) -> dict:
+    return {
+        "id": "notice-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC-BY-4.0",
+        "scope": "system",
+        "priority": 0,
+        "item_files": [{"path": "items/medications.json", "sha256": content_digest(b"{}")}],
+        "notices": [{"path": notice_path, "sha256": content_digest(notice_bytes)}],
+    }
+
+
+def test_load_notice_files_reads_pinned_bytes(tmp_path):
+    notice = b"CC BY 4.0 attribution\n"
+    pack_dir = tmp_path / "pack"
+    (pack_dir / "items").mkdir(parents=True)
+    (pack_dir / "NOTICE").write_bytes(notice)
+    manifest = _notice_manifest("NOTICE", notice)
+
+    notices, errors = load_notice_files(pack_dir, manifest)
+
+    assert errors == []
+    assert notices == {"NOTICE": notice}
+
+
+def test_load_notice_files_fails_closed_on_missing_and_changed_notices(tmp_path):
+    notice = b"attribution\n"
+    pack_dir = tmp_path / "pack"
+    pack_dir.mkdir()
+    manifest = _notice_manifest("NOTICE", notice)
+
+    notices, errors = load_notice_files(pack_dir, manifest)
+    assert notices == {}
+    assert [error.code for error in errors] == ["NOTICES_INVALID"]
+
+    (pack_dir / "NOTICE").write_bytes(b"tampered\n")
+    notices, errors = load_notice_files(pack_dir, manifest)
+    assert notices == {}
+    assert [error.code for error in errors] == ["NOTICES_INVALID"]
+
+
+def test_load_pack_dir_surfaces_notice_errors(tmp_path):
+    """Every loader caller (vendor lock, baked bundle, CLI) sees a missing
+    notice in the same error list as an item-file problem."""
+    pack_dir = tmp_path / "pack"
+    (pack_dir / "items").mkdir(parents=True)
+    (pack_dir / "items" / "medications.json").write_text("{}", encoding="utf-8")
+    manifest = _notice_manifest("NOTICE", b"attribution\n")
+    (pack_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    _manifest, _files, errors = load_pack_dir(pack_dir)
+
+    assert "NOTICES_INVALID" in [error.code for error in errors]
+
+
+def test_validate_item_file_reports_deep_json_as_a_typed_depth_error():
+    """A deeply nested item file must not escape as a RecursionError (500)."""
+    deep = '{"metadata": {}, "items": [' + "[" * 20000 + "]" * 20000 + "]}"
+
+    errors = validate_item_file("items/medications.json", deep)
+
+    assert [error.code for error in errors] == ["ITEM_JSON_TOO_DEEP"]
+
+
 def test_cli_validate_reports_escape_as_failure(tmp_path, capsys):
     """End to end through the CLI: a symlink-escaping pack fails with exit 1
     and the typed code on stdout."""
@@ -357,3 +441,153 @@ def test_cli_validate_reports_escape_as_failure(tmp_path, capsys):
 
     assert exit_code == 1
     assert "ITEM_PATH_ESCAPE" in out
+
+
+def _role_manifest(**overrides):
+    manifest = {
+        "id": "health-core-catalog",
+        "schema_version": "1.0",
+        "version": "2026.12.0",
+        "license": "CC-BY-4.0",
+        "scope": "system",
+        "priority": 0,
+        "item_files": [{"path": "items/concepts.json", "sha256": "0" * 64}],
+    }
+    manifest.update(overrides)
+    return manifest
+
+
+def test_notices_and_third_party_are_accepted():
+    manifest = _role_manifest(
+        role="catalog",
+        notices=[
+            {"path": "NOTICE", "sha256": "1" * 64},
+            {"path": "notices/loinc.txt", "sha256": "2" * 64},
+        ],
+        third_party=[{"system": "loinc", "license": "CC-BY-4.0", "notice": "notices/loinc.txt"}],
+    )
+    assert validate_manifest(manifest) == []
+
+
+def test_notice_paths_cannot_escape_or_enter_items():
+    manifest = _role_manifest(notices=[{"path": "../NOTICE", "sha256": "1" * 64}])
+    assert {error.code for error in validate_manifest(manifest)} == {"NOTICE_PATH_INVALID"}
+    manifest = _role_manifest(notices=[{"path": "items/concepts.json", "sha256": "1" * 64}])
+    assert {error.code for error in validate_manifest(manifest)} == {"NOTICE_PATH_INVALID"}
+
+
+def test_third_party_licences_are_upstream_strings_not_pack_licence_ids():
+    """The allowlist governs the pack's own ``license``; a third-party licence
+    is whatever the upstream data carries (published 1.0.2 declares these)."""
+    manifest = _role_manifest(
+        third_party=[
+            {
+                "system": "loinc",
+                "license": "LOINC License (Regenstrief Institute)",
+                "notice": "NOTICE",
+            },
+            {
+                "system": "cdc-conditions",
+                "license": "CMS/NCHS public domain (CDC conditions)",
+                "notice": "NOTICE",
+            },
+            {
+                "system": "cdc-race",
+                "license": "CDC public domain (CDC conditions)",
+                "notice": "NOTICE",
+            },
+        ]
+    )
+    assert validate_manifest(manifest) == []
+
+
+@pytest.mark.parametrize(
+    "license_id",
+    [
+        None,
+        "",
+        "   ",
+        123,
+        "x" * 121,
+        "two\nlines",
+        "tab\there",
+        "nul\x00byte",
+    ],
+)
+def test_third_party_licence_must_be_a_printable_string(license_id):
+    manifest = _role_manifest(
+        third_party=[{"system": "loinc", "license": license_id, "notice": "NOTICE"}]
+    )
+    assert {error.code for error in validate_manifest(manifest)} == {"THIRD_PARTY_LICENSE_INVALID"}
+
+
+def test_third_party_missing_licence_is_the_typed_refusal():
+    manifest = _role_manifest(third_party=[{"system": "loinc", "notice": "NOTICE"}])
+    assert {error.code for error in validate_manifest(manifest)} == {"THIRD_PARTY_LICENSE_INVALID"}
+
+
+def _concept_pack(item: dict) -> tuple[dict, dict[str, str]]:
+    content = json.dumps({"metadata": {"version": "1.0.0", "source": "test"}, "items": [item]})
+    manifest = _role_manifest(
+        item_files=[{"path": "items/concepts.json", "sha256": content_digest(content)}]
+    )
+    return manifest, {"items/concepts.json": content}
+
+
+def test_seed_gate_accepts_a_new_registered_system():
+    """MONDO is a registry row, not an enum member: a pack may use it."""
+    manifest, files = _concept_pack(
+        {
+            "seed_key": "concept:mondo-probe",
+            "name": "Probe disease",
+            "coding_system": "mondo",
+            "standard_system": "mondo",
+            "system": "http://purl.obolibrary.org/obo/mondo",
+        }
+    )
+    assert validate_pack(manifest, files) == []
+
+
+def test_seed_gate_refuses_an_unknown_coding_system_id():
+    manifest, files = _concept_pack(
+        {"seed_key": "concept:unknown-probe", "coding_system": "not-a-system"}
+    )
+    codes = [error.code for error in validate_pack(manifest, files)]
+    assert "CODING_SYSTEM_UNKNOWN" in codes
+
+
+def test_seed_gate_refuses_an_unknown_system_uri():
+    manifest, files = _concept_pack(
+        {
+            "seed_key": "concept:unknown-uri-probe",
+            "system": "http://example.org/terminology/not-registered",
+        }
+    )
+    codes = [error.code for error in validate_pack(manifest, files)]
+    assert "CODING_SYSTEM_UNKNOWN" in codes
+
+
+def test_validator_imports_and_runs_without_the_orm():
+    """The gate runs the validator under a plain interpreter (no SQLAlchemy)."""
+    script = (
+        "import sys\n"
+        "sys.modules['sqlalchemy'] = None\n"
+        "import json\n"
+        "from app.core.seed_pack import content_digest, validate_pack\n"
+        "content = json.dumps({'metadata': {'version': '1.0.0'},"
+        " 'items': [{'seed_key': 'concept:probe', 'coding_system': 'loinc'}]})\n"
+        "manifest = {'id': 'health-core-catalog', 'schema_version': '1.0',"
+        " 'version': '2026.12.0', 'license': 'CC-BY-4.0', 'scope': 'system',"
+        " 'priority': 0, 'item_files': [{'path': 'items/concepts.json',"
+        " 'sha256': content_digest(content)}]}\n"
+        "errors = validate_pack(manifest, {'items/concepts.json': content})\n"
+        "assert errors == [], errors\n"
+        "assert 'app.models' not in sys.modules\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=Path(__file__).resolve().parent.parent,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr

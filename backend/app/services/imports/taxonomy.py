@@ -2,6 +2,7 @@
 
 import logging
 
+from app.core.coding_systems import get_coding_system
 from app.models.enums import CatalogScope
 from app.services.imports.types import (
     UUID,
@@ -9,7 +10,6 @@ from app.services.imports.types import (
     AllergyCategory,
     AnatomyStructure,
     Any,
-    CodingSystem,
     Concept,
     ConceptEdge,
     ConceptKind,
@@ -261,10 +261,12 @@ class TaxonomyAnatomyMixin:
                 std_system = None
                 ss = s.get("standard_system")
                 if ss:
-                    try:
-                        std_system = CodingSystem(ss)
-                    except ValueError:
-                        std_system = None
+                    system = get_coding_system(ss)
+                    if system is None:
+                        raise ValueError(
+                            f"standard_system {ss!r} is not a registered coding system"
+                        )
+                    std_system = system.id
                 if existing and existing.tenant_id == tenant_id:
                     existing.name = s.get("name") or existing.name
                     existing.description = s.get("description", existing.description)

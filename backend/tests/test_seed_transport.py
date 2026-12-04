@@ -277,6 +277,93 @@ def test_pack_zip_round_trips_through_the_guard():
     assert set(item_files) == {"items/medications.json"}
 
 
+def test_pack_zip_carries_pinned_notices_without_treating_them_as_items():
+    notice = b"LOINC notice\n"
+    digest = hashlib.sha256(notice).hexdigest()
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "notices/loinc.txt", "sha256": digest}]},
+        extra_entries={"notices/loinc.txt": notice, "NOTICE": b"pack notice\n"},
+    )
+    files = pack_files_from_zip(
+        data, max_entry_bytes=5 * 1024 * 1024, max_total_bytes=64 * 1024 * 1024
+    )
+    assert "notices/loinc.txt" in files and "NOTICE" in files
+    manifest, item_files = split_archive(data)
+    assert manifest["notices"][0]["path"] == "notices/loinc.txt"
+    assert set(item_files) == {"items/medications.json"}
+
+
+def test_pack_zip_rejects_a_changed_pinned_notice():
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "NOTICE", "sha256": "0" * 64}]},
+        extra_entries={"NOTICE": b"changed\n"},
+    )
+    with pytest.raises(SeedTransportError) as excinfo:
+        split_archive(data)
+    assert excinfo.value.code == "ARCHIVE_INVALID"
+
+
+def test_archive_accepts_manifest_pinned_root_notices():
+    notice = b"pack notice\n"
+    third_party = b"third party notices\n"
+    data = _pack_zip(
+        manifest_extra={
+            "notices": [{"path": "NOTICE", "sha256": hashlib.sha256(notice).hexdigest()}],
+            "third_party": [
+                {"system": "loinc", "license": "LOINC", "notice": "THIRD-PARTY-NOTICES"}
+            ],
+        },
+        extra_entries={"NOTICE": notice, "THIRD-PARTY-NOTICES": third_party},
+    )
+    manifest, files, notices = transport.split_archive_with_notices(data)
+    assert manifest["id"] == "transport-test-pack"
+    assert set(files) == {"items/medications.json"}, "notices never enter the digest file set"
+    assert notices["NOTICE"] == notice
+    assert notices["THIRD-PARTY-NOTICES"] == third_party
+
+
+def test_archive_refuses_an_unpinned_root_file():
+    """Only a manifest-pinned notice widens the allowlist; an arbitrary root
+    file is still ``ARCHIVE_ENTRY_FORBIDDEN``."""
+    data = _pack_zip(extra_entries={"EVIL.txt": b"nope\n"})
+    with pytest.raises(SeedTransportError) as excinfo:
+        transport.split_archive_with_notices(data)
+    assert excinfo.value.code == "ARCHIVE_ENTRY_FORBIDDEN"
+
+
+def test_archive_fails_closed_when_a_pinned_notice_is_absent():
+    data = _pack_zip(
+        manifest_extra={
+            "notices": [{"path": "THIRD-PARTY-NOTICES", "sha256": hashlib.sha256(b"x").hexdigest()}]
+        }
+    )
+    with pytest.raises(SeedTransportError) as excinfo:
+        transport.split_archive_with_notices(data)
+    assert excinfo.value.code == "ARCHIVE_INVALID"
+    assert "pinned notice" in str(excinfo.value)
+
+
+def test_archive_pinned_notice_path_must_be_safe():
+    """A hostile pinned path never widens the allowlist."""
+    for path in ("../EVIL.txt", "items/EVIL.txt", "/etc/passwd", "a\\b"):
+        data = _pack_zip(
+            manifest_extra={"notices": [{"path": path, "sha256": "0" * 64}]},
+            extra_entries={path: b"nope\n"},
+        )
+        with pytest.raises(SeedTransportError) as excinfo:
+            transport.split_archive_with_notices(data)
+        assert excinfo.value.code in {"ARCHIVE_ENTRY_FORBIDDEN", "ARCHIVE_PATH_TRAVERSAL"}
+
+
+def test_archive_legacy_notice_allowlist_without_a_manifest_pin():
+    """No ``notices[]``/``third_party[]``: the legacy root NOTICE*/LICENSE*
+    allowlist still applies."""
+    data = _pack_zip(extra_entries={"NOTICE": b"legacy notice\n", "LICENSE": b"MIT\n"})
+    _manifest, files, notices = transport.split_archive_with_notices(data)
+    assert set(files) == {"items/medications.json"}
+    assert notices == {"NOTICE": b"legacy notice\n", "LICENSE": b"MIT\n"}
+
+
 def test_archive_refuses_unknown_entries():
     data = _pack_zip(extra_entries={"run.sh": b"#!/bin/sh\n"})
     with pytest.raises(SeedTransportError) as excinfo:
@@ -843,6 +930,208 @@ async def test_git_failure_redacts_the_token(monkeypatch):
     with pytest.raises(SeedTransportError) as excinfo:
         await transport._run_git(["clone", "x"], env=env, timeout=30)
     assert "sekrit-tok" not in str(excinfo.value)
+
+
+# -- transport hardening: notices, git env, depth ---------------------------------
+
+
+def test_split_archive_with_notices_returns_the_verified_bytes():
+    notice = b"LOINC notice\n"
+    digest = hashlib.sha256(notice).hexdigest()
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "notices/loinc.txt", "sha256": digest}]},
+        extra_entries={"notices/loinc.txt": notice},
+    )
+
+    manifest, files, notices = transport.split_archive_with_notices(data)
+
+    assert manifest["notices"][0]["path"] == "notices/loinc.txt"
+    assert notices["notices/loinc.txt"] == notice
+    assert set(files) == {"items/medications.json"}, "notices never enter the digest file set"
+
+
+def test_split_archive_with_notices_can_tolerate_a_legacy_cache():
+    """A cache written before notices were persisted still parses; present
+    notice bytes are always checked."""
+    notice = b"notice\n"
+    digest = hashlib.sha256(notice).hexdigest()
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "NOTICE", "sha256": digest}]},
+    )
+
+    _manifest, files, notices = transport.split_archive_with_notices(data, require_notices=False)
+
+    assert notices == {}
+    assert set(files) == {"items/medications.json"}
+    with pytest.raises(SeedTransportError):
+        transport.split_archive_with_notices(data)
+
+
+async def test_registry_fetch_carries_notice_bytes():
+    notice = b"NOTICE\n"
+    digest = hashlib.sha256(notice).hexdigest()
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "NOTICE", "sha256": digest}]},
+        extra_entries={"NOTICE": notice},
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=data)
+
+    client = _client(handler)
+    fetched = await transport.fetch_pack(
+        _FakeSource("https://registry.example.com/pack.zip"), client=client, resolver=_RESOLVED
+    )
+    await client.aclose()
+    assert fetched.notices == {"NOTICE": notice}
+
+
+def test_split_archive_reports_deep_manifest_as_a_typed_depth_error():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        zf.writestr("manifest.json", '{"id": ' + "[" * 20000 + "]" * 20000 + "}")
+        zf.writestr("items/medications.json", b"{}")
+    with pytest.raises(SeedTransportError) as excinfo:
+        split_archive(buffer.getvalue())
+    assert excinfo.value.code == "ITEM_JSON_TOO_DEEP"
+
+
+def test_git_env_isolates_the_transport(monkeypatch, tmp_path):
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "7")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "url.file:///.insteadOf")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "https://example.com/")
+    monkeypatch.setenv("GIT_ASKPASS", "/tmp/evil-askpass")
+    home = tmp_path / "home"
+
+    env = transport._git_env("tok-123", home=home)
+
+    assert env["HOME"] == str(home) and home.is_dir()
+    assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert env["GIT_CONFIG_GLOBAL"] == str(home / ".gitconfig")
+    assert env["GIT_ALLOW_PROTOCOL"] == "https"
+    assert "GIT_ASKPASS" not in env
+    assert env["GIT_CONFIG_COUNT"] == "1", "inherited config entries are dropped"
+    assert env["GIT_CONFIG_KEY_0"] == "http.extraHeader"
+    assert env["GIT_CONFIG_VALUE_0"] == "Authorization: Bearer tok-123"
+
+
+def test_git_allowed_protocols_only_opens_file_for_a_local_remote():
+    assert transport._git_allowed_protocols("https://git.example.com/s.git") == "https"
+    assert transport._git_allowed_protocols("file:///tmp/seeds") == "file"
+    assert transport._git_allowed_protocols("/tmp/fixture/seeds") == "file"
+
+
+def test_git_env_drops_ambient_config_without_a_token(monkeypatch, tmp_path):
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "url.file:///.insteadOf")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "https://example.com/")
+
+    env = transport._git_env(None, home=tmp_path / "home")
+
+    assert "GIT_CONFIG_COUNT" not in env
+    assert "GIT_CONFIG_KEY_0" not in env
+    assert "GIT_CONFIG_VALUE_0" not in env
+
+
+async def test_tenant_git_host_must_be_allowlisted(monkeypatch):
+    async def fail(*args, **kwargs):
+        raise AssertionError("no subprocess may run for a refused host")
+
+    monkeypatch.setattr(transport, "_run_git", fail)
+    with pytest.raises(SeedTransportError) as excinfo:
+        await transport.fetch_git(
+            "https://git.example.com/seeds.git",
+            "main",
+            None,
+            resolver=_RESOLVED,
+            require_allowed_host=True,
+        )
+    assert excinfo.value.code == "NET_DENIED"
+
+
+async def test_fetch_pack_requires_the_allowlist_for_a_tenant_git_source(monkeypatch):
+    from types import SimpleNamespace
+
+    captured: dict = {}
+
+    async def fake_fetch_git(uri, ref_spec, subpath, **kwargs):
+        captured.update(kwargs)
+        return transport.FetchedPack(manifest={}, files={})
+
+    monkeypatch.setattr(transport, "fetch_git", fake_fetch_git)
+    source = SimpleNamespace(
+        kind=SimpleNamespace(value="git"),
+        uri="https://git.example.com/seeds.git",
+        ref_spec="main",
+        subpath=None,
+        scope=SimpleNamespace(value="tenant"),
+    )
+
+    await transport.fetch_pack(source)
+
+    assert captured["require_allowed_host"] is True
+
+
+# -- the content cache: notices survive, corruption is logged ----------------------
+
+
+def _cached_notice_pack() -> tuple[bytes, dict, dict[str, bytes], dict[str, bytes], str]:
+    from app.core.seed_pack.canonical import pack_digest
+
+    notice = b"NOTICE\n"
+    digest = hashlib.sha256(notice).hexdigest()
+    data = _pack_zip(
+        manifest_extra={"notices": [{"path": "NOTICE", "sha256": digest}]},
+        extra_entries={"NOTICE": notice},
+    )
+    manifest, files, notices = transport.split_archive_with_notices(data)
+    return data, manifest, files, notices, pack_digest(manifest, files)
+
+
+def test_store_pack_cache_writes_notice_bytes(monkeypatch):
+    import uuid
+
+    from app.services.seed import sources_service
+
+    stored: dict = {}
+
+    class _Storage:
+        def put_bytes(self, key, data, content_type=None):
+            stored["key"] = key
+            stored["data"] = data
+
+    monkeypatch.setattr("app.storage.artifacts.ArtifactStorage", _Storage)
+    _data, manifest, files, notices, digest = _cached_notice_pack()
+
+    sources_service.store_pack_cache(uuid.uuid4(), digest, manifest, files, notices)
+
+    with zipfile.ZipFile(io.BytesIO(stored["data"])) as zf:
+        names = set(zf.namelist())
+    assert "NOTICE" in names
+    assert names == {"manifest.json", "items/medications.json", "NOTICE"}
+
+
+async def test_a_cached_pack_with_notices_applies_without_network(monkeypatch):
+    import uuid
+    from types import SimpleNamespace
+
+    from app.models.enums import SeedSourceKind
+    from app.services.seed import sources_service
+
+    data, _manifest, _files, _notices, digest = _cached_notice_pack()
+    source = SimpleNamespace(id=uuid.uuid4(), kind=SeedSourceKind.GIT, auth_secret_ref=None)
+    version = SimpleNamespace(digest=digest)
+    monkeypatch.setattr(sources_service, "read_pack_cache", lambda *args: data)
+
+    async def fail_fetch(*args, **kwargs):
+        raise AssertionError("apply must not need the network when the cache has the pack")
+
+    monkeypatch.setattr(transport, "fetch_pack", fail_fetch)
+
+    parsed = await sources_service.pack_for_version(None, source, version)
+
+    assert parsed.digest == digest
+    assert "items/medications.json" in parsed.files
 
 
 # -- secret slots ----------------------------------------------------------------

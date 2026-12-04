@@ -11,6 +11,193 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Catalog and seed-pack text is treated as data, never instructions.** Every
+  chat tool that returns catalog or pack text (`search_catalogs`,
+  `search_medications`, `search_allergens`, clinical events, taxonomy, biomarker
+  search, `explore_catalog_relations`, `discover_missing_related`) now wraps its
+  result in a delimited non-instructional data envelope at the tool-registry /
+  integration-aggregator boundary. Instruction-shaped pack content is carried
+  verbatim as data; the HITL proposal flow remains the only write path, proven
+  by the tool-layer inventory and no-write tests. Ring-3 seed scenarios now run
+  under the `seed_contract` pytest marker.
+- **A tenant ADMIN cannot bind a deployment secret slot.** A tenant-scope seed
+  source may not name an `auth_secret_ref`: the slot namespace is global, so a
+  tenant could otherwise have sent the operator's token to a host it chose.
+  Creating one is refused with `FORBIDDEN_SECRET_SLOT`, and sync refuses a
+  legacy tenant-held slot before resolving it.
+- **Seed sources are capped and throttled per tenant**
+  (`HA_SEED_TENANT_SOURCE_LIMIT`, `HA_SEED_SYNC_MIN_INTERVAL_SECONDS`) with
+  typed `TENANT_SOURCE_LIMIT` / `THROTTLED` refusals, so one tenant cannot drive
+  unbounded outbound fetch work.
+- **The git transport runs isolated.** A git fetch uses `GIT_CONFIG_NOSYSTEM`,
+  a private `HOME`, an https-only protocol allowlist and no inherited
+  `GIT_CONFIG_*`, and a tenant git source must use a host from
+  `HA_SEED_SOURCE_ALLOWED_HOSTS`.
+
+### Fixed
+
+- **The image ships and verifies every pack notice.** The image-baked default
+  catalog now writes each manifest-pinned `NOTICE` and `THIRD-PARTY-NOTICES`
+  into the bundle and fails closed when one is missing or amended, so CC BY 4.0
+  attribution travels with the image. A pack with notices now also applies from
+  the content cache without the network, and an unreadable cache is logged
+  instead of silently re-fetched.
+- **`install-default` reports a failed apply.** A failed stage now raises
+  `APPLY_FAILED` with the run ids and per-stage statuses instead of returning
+  `installed`; a revoked sole default version that matches the baked digest is
+  re-approved through the audited path.
+- **Revoking a seed version materialises the predecessor first.** A failed
+  restore leaves the version approved and the source unchanged
+  (`REVOKE_APPLY_FAILED`), and the revoked status now actually persists.
+- **Retiring a seed source applies the patient-reference guard.** Patient- or
+  user-referenced rows are kept and reported as a `skip` run item, as
+  `docs/API.md` already promised.
+- **A tenant overlay can no longer suppress the system lane.** Provider claims
+  are matched on the entity id in every lane, so a high-priority tenant claim
+  on a system seed key no longer makes the system apply skip its own item.
+- **Seed export keeps unit identity.** Exported `default_catalog.json` units
+  carry a stable `unit:<key>` seed key, so a pack round-trip plans and applies
+  units instead of skipping them and biomarker `preferred_unit` links survive.
+- **Large seed packs plan in linear time.** The planner builds one
+  `seed_key → item` index per stage instead of rescanning every item per entry.
+- **`deferred_pending_left` is scope-correct.** An apply reports only its own
+  lane's pending deferred references.
+- **`clinical_event_types.json` is global-only.** A tenant-scope pack declaring
+  it is refused with `GLOBAL_ONLY_ITEM_TYPE` before apply, because the table has
+  no tenant column.
+- **Deeply nested item JSON returns `ITEM_JSON_TOO_DEEP`** instead of a 500, and
+  `third_party[].license` accepts the upstream licence text (1-120 printable
+  characters) rather than the pack licence allowlist, so published packs can
+  carry LOINC and CDC attribution.
+- **One coding-system registry.** The web client imports
+  `contracts/coding-systems.json`, generated from
+  `backend/app/core/coding_systems.py`; a drift test fails when it is stale.
+  SNOMED is attributed as the IPS 2024-12 extract under CC BY 4.0, and every
+  notice reference points at the shipped `NOTICE` file.
+- **Snapshot-only catalog tiles no longer offer Install.** The setup wizard
+  hides Install for a discovery-only tile and explains that the build has no
+  image-baked bundle, instead of failing with `PACK_NOT_FOUND`.
+- **The offline lock gate verifies a real pack.** CI runs
+  `--verify-lock --pack-dir` against a committed fixture pack and fails on a
+  tampered file, digest or notice.
+- **The anatomy atlas is populated on a fresh default install.** The
+  image-baked default source now runs the app-owned static stages, so the four
+  figure rows from `backend/data/anatomy_figures` are seeded alongside the
+  pack's body parts; a generic imported pack still gets neither.
+- **`apply --pack` accepts the bundle's pinned notices.** The archive lane now
+  permits exactly the notice paths the manifest pins (`notices[].path` and
+  `third_party[].notice`) in addition to `manifest.json` and `items/*.json`;
+  an unpinned root entry is still `ARCHIVE_ENTRY_FORBIDDEN`, and a missing
+  pinned notice still fails closed.
+
+### Removed
+
+- **All ATC content.** The 10 `concept:atc-*` group titles, the 6 `PART_OF` edges
+  that reproduced the ATC hierarchy, and the 7 drug-level ATC codes on medication
+  entries are removed: WHOCC's terms prohibit copying and distribution, so ATC is
+  an operator-supplied supplement only. A single own-authored `statins` class
+  concept (no ATC title or hierarchy) keeps the drug-class kind and the statins
+  alias; the taxonomy search test now asserts it.
+
+### Changed
+
+- **Coding-system columns widened.** `anatomy_structures.standard_system`,
+  `biomarker_definitions.coding_system` and `clinical_events.coding_system` are
+  `String(50)` (migration `0027_coding_system`); existing values are unchanged
+  and the `CodingSystem` enum remains a compatibility alias for the three
+  built-ins.
+- **Boot no longer writes catalog content.** A fresh (non-demo) instance boots
+  with zero catalog rows: the app-required vocabularies (retention policies,
+  proposal kinds, AI task definitions) are seeded by `SeedService.seed_system`,
+  while the default catalog is an image-backed **`default` source** an admin
+  installs, approves and applies through the normal lane. The retired bundled
+  auto-approve/auto-apply boot path is removed; roles remain migration/config.
+  Demo mode stays exempt: the demo database seeds the authoring catalog plus
+  its demo tenant/clinical rows, guarded by `*_demo` + `demo_mode=true`.
+- **The default catalog is an admin install, with an explicit update offer.**
+  Admin → Seed sources and the setup wizard's Catalog step render the
+  image-baked default as an *Available* tile with its version, digest and
+  notices and install it through the normal approve/apply lane; when a newer
+  image ships a newer baked pack the Sources page shows a *default catalog
+  update available* banner (vX → vY) and updates only on the admin's click —
+  never automatically. The setup checklist's `system.catalog_seeded` step now
+  follows the active-catalog fact (an empty catalog is not "seeded"), and the
+  empty-catalog gate runs after the session guard so an anonymous clinical
+  write is answered by auth (401), not a catalog 409.
+- **One whole-pack digest law.** `pack_digest(manifest, files)` now digests the
+  canonical full manifest followed by each item file's `\0path\0bytes`, with
+  `derive_manifest` changing exactly `scope=system` and `priority=0`. Storage
+  stays bare 64-hex; the `sha256:` wire form appears only in the repository
+  index, the baseline lock and the admin view. JS↔Python parity is pinned in
+  `contracts/seed-repo.vectors.json` by a synthetic, product-neutral vector.
+- **Anatomy figures are static app assets.** The four CC BY-SA 3.0 WebPs move
+  to `backend/data/anatomy_figures/` (copied by the image) and are no longer a
+  pack/boot side stage; a pre-migration `data/seeds/anatomy_figures/` directory
+  is still honoured.
+
+### Added
+
+- **Coding-system registry.** One app-owned row per system (id, FHIR `system`
+  URI, label, colour, lookup URL, kind, licence, notice reference) now drives
+  the FHIR facade, `CodeBadge` and seed-pack validation. Adding a system needs
+  one row and its notice, not an enum migration; an unregistered
+  `coding_system` / `standard_system` / `system` is a typed
+  `CODING_SYSTEM_UNKNOWN`. The bridge sub-API schema accepts any registered
+  coding system id for clinical events (a string, not a closed enum).
+- **Image-baked default catalog bundle (available, not applied).** The image
+  build is wired to run `backend/scripts/vendor_seed_bundle.py --fetch --lock
+  backend/seed_bundle.lock.json --dest /app/seed_bundle`, verify the pinned
+  commit, both pack digests and every per-file sha (re-verifying the cache on a
+  hit), and bake the **derived** manifest. `--verify-lock` is the offline
+  check; `--pack-tarball`/`SEED_PACK_TARBALL` keeps hermetic builds possible.
+  Boot never fetches and never applies the bundle.
+- **Admin-driven catalog install (setup wizard, `install-default`, CLI).**
+  `GET /api/v1/admin/seed-sources` now merges a synthetic **available** tile
+  from the baked bundle (no DB row), and
+  `POST /api/v1/admin/seed-sources/install-default` (SYSTEM_ADMIN) installs the
+  image default through the normal sync → approve → apply lane. The setup
+  wizard's Catalog step groups packs by role (catalog/supplement/overlay),
+  shows the version, digest and notices, and offers *Continue without a
+  catalog*. `backend/scripts/seed_admin.py` exposes `status`, `apply
+  --default`, `apply --pack`, `--dry-run` and `--json` with the same service
+  and audit lane (never auto-run). An absent baked bundle is a typed
+  `PACK_NOT_FOUND` — no pack is fabricated. The OMB/specialty pickers read the
+  baked bundle file, not the catalog tables.
+- **Published official snapshot + update discovery/pin.** The app ships
+  `backend/data/seed_repo/official-snapshot.json` pinned to the published
+  `v2026.12.04.2` tag (commit `a5367ebe…`, pack `health-core-catalog` 1.0.1,
+  `CC-BY-4.0`, digest `424cc6a1…`), written/checked by
+  `backend/scripts/sync_official_index.py`; the Sources page synthesises a
+  discovery-only *available* tile from it when no image bundle exists, with no
+  DB row and no boot fetch. A snapshot tile never offers Install (install
+  reads the image's baked bundle). A
+  SYSTEM_ADMIN can **Check for updates** on a git source —
+  guarded `git ls-remote --tags` plus each candidate tag's `seed-repo.json`
+  (`POST /admin/seed-sources/{id}/check-updates`) — see the newer tags and their
+  digests, a same-version/different-digest signal, and whether the source is
+  behind the shipped **published** baseline, then **pin** one tag
+  (`POST /admin/seed-sources/{id}/pin`). The pin asserts the shown digest again
+  after the normal sync and refuses drift (`DIGEST_DRIFT`), rolling the ref and
+  version back together. Tenant admins get the hidden 404; both actions are
+  audited (`seed.source.check` / `seed.source.pin`).
+- **Catalog composition and empty-catalog gates.** Approving a second `catalog`
+  that overlaps another active catalog's item types in the same scope is
+  refused with `COMPOSITION_CONFLICT` before the status flips (dev warns,
+  production blocks). Catalog-dependent clinical writes (patients,
+  examinations, biomarker readings, medications, allergies, vaccines, clinical
+  events and proposal resolution) return `409 CATALOG_REQUIRED` when no catalog
+  is active (dev warns; demo mode exempt), with the wizard banner and Sources
+  call to action.
+- **Third-party terminology notice corrected.** `NOTICE` now states the SNOMED CT
+  Affiliate License (use vs redistribution), the ICD-10 vs ICD-10-CM distinction
+  with the CDC conditions and the CM FHIR system, the ATC prohibition on
+  commercial copying/modification, the CVX/CDC conditions, HL7 v3 as CC0, CDC
+  race/ethnicity, and that no UMLS content is included. The project is migrating
+  its SNOMED-compatible content to the openly licensed IPS Terminology (CC BY
+  4.0).
+
 ## [v0.13.1] - 2026-12-03
 
 ### Fixed
@@ -146,6 +333,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Registered coding systems store and read end-to-end.** A pack may reference any registry system (e.g. `standard_system: "mondo"` on an anatomy item, `coding_system: "rxnorm"` on a biomarker): the seed applier and the backup restore store the lowercase registry id instead of silently writing `NULL`, and the anatomy/biomarker/clinical-event schemas accept any registered id on write and on response. The pack → apply → export → REST path is covered by a real-database test. The frontend now has one display registry (`config/codingSystems.ts` derives from `lib/codingSystems.ts`), and a pack or API payload naming an unknown system is refused instead of stored blind.
 - **The notification centre and the integration detail page are translated.**
   Both carried inline English (filter menus, trigger cards, push state,
   permission prompts, sync history, push statistics, notification-type

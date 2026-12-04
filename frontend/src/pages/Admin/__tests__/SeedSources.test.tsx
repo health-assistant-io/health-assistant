@@ -26,11 +26,25 @@ vi.mock('../../../services/seedService', () => ({
   downloadSeedsZip: vi.fn(async () => undefined),
 }));
 
+vi.mock('../../../api/axios', () => ({
+  default: {
+    get: vi.fn(),
+    post: vi.fn(),
+    put: vi.fn(),
+    patch: vi.fn(),
+    delete: vi.fn(),
+  },
+}));
+
+import api from '../../../api/axios';
+
 import SeedSources from '../SeedSources';
 import {
   approveSeedVersion,
   adoptSeedUpdates,
+  checkSeedSourceUpdates,
   listSeedSources,
+  pinSeedSource,
   planSeedVersion,
   retireSeedSource,
   revokeSeedVersion,
@@ -38,6 +52,7 @@ import {
   type SeedPlanDoc,
   type SeedSource,
   type SeedSourceVersion,
+  type SeedUpdateCheck,
 } from '../../../services/seedSourcesService';
 
 vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
@@ -46,6 +61,8 @@ vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
     ...actual,
     listSeedSources: vi.fn(),
     syncSeedSource: vi.fn(),
+    checkSeedSourceUpdates: vi.fn(),
+    pinSeedSource: vi.fn(),
     retireSeedSource: vi.fn(),
     revokeSeedVersion: vi.fn(),
     approveSeedVersion: vi.fn(),
@@ -57,6 +74,8 @@ vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
 const mocked = {
   listSeedSources: vi.mocked(listSeedSources),
   syncSeedSource: vi.mocked(syncSeedSource),
+  checkSeedSourceUpdates: vi.mocked(checkSeedSourceUpdates),
+  pinSeedSource: vi.mocked(pinSeedSource),
   retireSeedSource: vi.mocked(retireSeedSource),
   revokeSeedVersion: vi.mocked(revokeSeedVersion),
   approveSeedVersion: vi.mocked(approveSeedVersion),
@@ -181,6 +200,7 @@ async function confirmPendingDialog(): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(api.post).mockResolvedValue({ data: {} } as never);
   useUIStore.setState({ confirmationModal: null });
   useAccessStore.setState({
     permissions: new Set(['seed_source:read', 'seed_source:manage', 'seed_source:approve']),
@@ -251,6 +271,62 @@ describe('SeedSources', () => {
     await waitFor(() => expect(mocked.syncSeedSource).toHaveBeenCalledWith('src-1'));
     await waitFor(() => expect(mocked.listSeedSources).toHaveBeenCalledTimes(2));
   });
+
+  it('checks discovery and pins a newer tag/digest from the Sources page', async () => {
+    const user = userEvent.setup();
+    const check: SeedUpdateCheck = {
+      source_id: 'src-1',
+      uri: 'https://github.com/org/catalog-packs.git',
+      current_ref: 'v2026.11.01',
+      current_version: '2026.11.01',
+      current_digest: 'a'.repeat(64),
+      baseline: null,
+      behind_baseline: true,
+      behind_baseline_reason: 'newer_version',
+      digest_drift: false,
+      candidates: [
+        {
+          tag: 'v2026.12.03',
+          commit: 'c'.repeat(40),
+          version: '2026.12.03',
+          pack_id: 'acme-catalog',
+          pack_path: 'packs/org/catalog',
+          digest: 'd'.repeat(64),
+          published_digest: `sha256:${'d'.repeat(64)}`,
+          role: 'catalog',
+          same_version: false,
+          digest_changed: true,
+        },
+      ],
+      errors: [],
+      truncated: false,
+    };
+    mocked.checkSeedSourceUpdates.mockResolvedValue(check);
+    mocked.pinSeedSource.mockResolvedValue({
+      source: sourceRow(),
+      sync: { status: 'registered' },
+      version: versionRow('ver-new'),
+      digest: 'd'.repeat(64),
+      commit: 'c'.repeat(40),
+    });
+
+    render(<SeedSources scope="system" />);
+    await user.click(await screen.findByRole('button', { name: 'Check for updates' }));
+
+    expect(await screen.findByText('v2026.12.03')).toBeInTheDocument();
+    expect(screen.getByText('acme-catalog v2026.12.03')).toBeInTheDocument();
+    expect(screen.getByText('dddddddddd…')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pin' }));
+
+    await waitFor(() =>
+      expect(mocked.pinSeedSource).toHaveBeenCalledWith('src-1', {
+        ref: 'v2026.12.03',
+        digest: 'd'.repeat(64),
+        pack_id: 'acme-catalog',
+      }),
+    );
+  });
+
 
   it('opens the plan preview for a pending version and approves it', async () => {
     const user = userEvent.setup();
@@ -370,6 +446,126 @@ describe('SeedSources', () => {
     await user.click(await screen.findByRole('button', { name: 'Retire' }));
     await confirmPendingDialog();
     await waitFor(() => expect(mocked.retireSeedSource).toHaveBeenCalledWith('src-1'));
+  });
+
+  it('renders the synthetic default tile with Available, notices and Install — no null-id actions', async () => {
+    const user = userEvent.setup();
+    const tile = {
+      ...sourceRow(),
+      id: null as unknown as string,
+      kind: 'default' as const,
+      uri: 'app://default/seed-bundle',
+      ref_spec: null,
+      subpath: null,
+      priority: 0,
+      enabled: false,
+      current_version_id: null,
+      versions: [],
+      synthetic: true,
+      available: true,
+      snapshot: false,
+      installable: true,
+      install_endpoint: '/api/v1/admin/seed-sources/install-default',
+      pack_id: 'default-catalog',
+      pack_version: '1.0.0',
+      digest: 'd'.repeat(64),
+      notices: [{ path: 'NOTICE.md' }],
+      update_available: null,
+    };
+    mocked.listSeedSources.mockResolvedValue([tile]);
+
+    render(<SeedSources scope="system" />);
+
+    expect(await screen.findByText('default-catalog v1.0.0')).toBeInTheDocument();
+    expect(screen.getAllByText('Available').length).toBeGreaterThan(0);
+    expect(screen.getByText('NOTICE.md')).toBeInTheDocument();
+    expect(screen.getByText('dddddddddd…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Install default catalog' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/admin/seed-sources/install-default'),
+    );
+    for (const call of vi.mocked(api.post).mock.calls) {
+      expect(String(call[0])).not.toContain('/null/');
+    }
+  });
+
+  it('renders a published snapshot tile as Available and hides Install', async () => {
+    const tile = {
+      ...sourceRow(),
+      id: null as unknown as string,
+      kind: 'default' as const,
+      uri: 'https://github.com/health-assistant-io/health-assistant-seeds',
+      ref_spec: 'v2026.12.04.3',
+      subpath: 'packs/neuronection/health-core-catalog',
+      priority: 0,
+      enabled: false,
+      current_version_id: null,
+      versions: [],
+      synthetic: true,
+      available: true,
+      snapshot: true,
+      provisional: false,
+      installable: false,
+      install_endpoint: null,
+      pack_id: 'health-core-catalog',
+      pack_version: '1.0.2',
+      digest: 'd'.repeat(64),
+      notices: [],
+      update_available: null,
+    };
+    mocked.listSeedSources.mockResolvedValue([tile]);
+
+    render(<SeedSources scope="system" />);
+
+    expect((await screen.findAllByText('Available')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Provisional — not yet published')).not.toBeInTheDocument();
+    expect(screen.getByText('health-core-catalog v1.0.2')).toBeInTheDocument();
+    expect(
+      screen.getByText('https://github.com/health-assistant-io/health-assistant-seeds'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('v2026.12.04.3 · packs/neuronection/health-core-catalog'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Install default catalog' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers the default catalog update and only applies it on click', async () => {
+    const user = userEvent.setup();
+    const installed = sourceRow({
+      id: 'src-default',
+      kind: 'default',
+      uri: 'app://default/seed-bundle',
+      enabled: true,
+      current_version_id: 'ver-installed',
+      versions: [
+        versionRow('ver-installed', {
+          source_id: 'src-default',
+          status: 'approved',
+          is_current: true,
+          pack_version: '1.0.0',
+          digest: 'a'.repeat(64),
+        }),
+      ],
+      update_available: { from: '1.0.0', to: '1.1.0', digest: 'e'.repeat(64) },
+    });
+    mocked.listSeedSources.mockResolvedValue([installed]);
+
+    render(<SeedSources scope="system" />);
+
+    expect(await screen.findByText('Default catalog update available')).toBeInTheDocument();
+    expect(screen.getByText(/Version 1\.0\.0 → 1\.1\.0/)).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalledWith('/admin/seed-sources/install-default');
+
+    await user.click(screen.getByRole('button', { name: 'Update' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/admin/seed-sources/install-default'),
+    );
   });
 
   it('hides management actions without seed_source:manage', async () => {

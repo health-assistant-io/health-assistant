@@ -9,7 +9,8 @@ import api from '../api/axios';
  * shapes payloads and reads views.
  */
 
-export type SeedSourceKind = 'bundled' | 'file' | 'git' | 'registry';
+export type SeedSourceKind = 'default' | 'bundled' | 'file' | 'git' | 'registry';
+export type SeedPackRole = 'catalog' | 'supplement' | 'overlay';
 export type SeedSourceScope = 'system' | 'tenant';
 export type SeedVersionStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
 export type SeedRunStatus = 'ok' | 'partial' | 'failed' | 'conflicted' | 'running';
@@ -39,7 +40,9 @@ export interface SeedSourceVersion {
   pack_version: string | null;
   pack_scope: string | null;
   pack_priority: number | null;
+  pack_role?: SeedPackRole | null;
   pack_files: number | null;
+  pack_notices?: Array<Record<string, unknown>>;
   is_current: boolean;
   latest_run: SeedRunSummary | null;
 }
@@ -58,9 +61,94 @@ export interface SeedSource {
   current_version_id: string | null;
   last_check_at: string | null;
   last_error: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
   versions: SeedSourceVersion[];
+  /** The image-baked default is *available* before any DB row exists. */
+  synthetic?: boolean;
+  available?: boolean;
+  /** True for a tile synthesised from the app-shipped official snapshot. */
+  snapshot?: boolean;
+  /** True when the snapshot predates the first published tag (kept optional). */
+  provisional?: boolean;
+  /** False for a snapshot tile — it is discovery-only, install reads the bundle. */
+  installable?: boolean;
+  install_endpoint?: string | null;
+  pack_id?: string | null;
+  pack_version?: string | null;
+  pack_role?: SeedPackRole | null;
+  digest?: string | null;
+  notices?: Array<Record<string, unknown>>;
+  third_party?: Array<Record<string, unknown>>;
+  /** Present on the installed `default` source when the baked pack moved. */
+  update_available?: {
+    from: string | null;
+    to: string | null;
+    digest: string;
+  } | null;
+  /** True when this source's applied version trails the shipped baseline. */
+  behind_baseline?: boolean;
+  /** Why it trails: a newer version, or the same version with a new digest. */
+  behind_baseline_reason?: 'newer_version' | 'same_version_digest_change' | null;
+}
+
+/** One pack as published in a repository index (the snapshot/discovery shape). */
+export interface SeedUpdatePack {
+  id: string;
+  path: string;
+  manifest: string;
+  itemTypes: string[];
+  license: string;
+  role?: SeedPackRole;
+  version: string;
+  digest: string;
+}
+
+/** One discovered release tag (index read at that tag). */
+export interface SeedUpdateCandidate {
+  tag: string;
+  commit: string;
+  version: string | null;
+  pack_id: string | null;
+  pack_path: string | null;
+  digest: string;
+  published_digest: string;
+  role: SeedPackRole;
+  same_version: boolean;
+  digest_changed: boolean;
+}
+
+export interface SeedUpdateCheck {
+  source_id: string;
+  uri: string;
+  current_ref: string | null;
+  current_version: string | null;
+  current_digest: string | null;
+  baseline: {
+    id?: string | null;
+    version?: string | null;
+    digest?: string | null;
+    tag?: string | null;
+    commit?: string | null;
+    provisional?: boolean;
+  } | null;
+  behind_baseline: boolean;
+  behind_baseline_reason: 'newer_version' | 'same_version_digest_change' | null;
+  digest_drift: boolean;
+  candidates: SeedUpdateCandidate[];
+  errors: Array<{ tag: string; code: string; message: string }>;
+  truncated: boolean;
+}
+
+export interface CatalogStatus {
+  empty: boolean;
+  catalogs: Array<{
+    source_id: string;
+    pack_id: string | null;
+    pack_version: string | null;
+    role: SeedPackRole;
+    digest: string;
+  }>;
 }
 
 export interface SeedPlanEntry {
@@ -161,8 +249,53 @@ export async function createSeedSource(payload: CreateSourcePayload): Promise<Se
   return data;
 }
 
+/** The synthesised available default catalog + catalog-empty banner data. */
+export async function getCatalogStatus(): Promise<CatalogStatus> {
+  const { data } = await api.get<CatalogStatus>('/admin/catalogs/status');
+  return data;
+}
+
+/**
+ * Install the image-baked default catalog through the normal lane
+ * (sync → approve → apply). SYSTEM_ADMIN only; an absent baked bundle is a
+ * typed `PACK_NOT_FOUND` (handled via `seedApiError`).
+ */
+export async function installDefaultCatalog(): Promise<{
+  status: string;
+  version_id: string;
+  digest: string;
+  source: SeedSource;
+}> {
+  const { data } = await api.post('/admin/seed-sources/install-default');
+  return data;
+}
+
 export async function syncSeedSource(sourceId: string): Promise<Record<string, unknown>> {
   const { data } = await api.post(`/admin/seed-sources/${sourceId}/sync`);
+  return data;
+}
+
+/**
+ * Discover newer official tags for a git source (SYSTEM_ADMIN only).
+ * Fetches each candidate tag's index — never a pack, never at boot.
+ */
+export async function checkSeedSourceUpdates(sourceId: string): Promise<SeedUpdateCheck> {
+  const { data } = await api.post<SeedUpdateCheck>(`/admin/seed-sources/${sourceId}/check-updates`);
+  return data;
+}
+
+/** Pin a discovered tag/digest; the normal sync registers a pending version. */
+export async function pinSeedSource(
+  sourceId: string,
+  payload: { ref: string; digest?: string | null; pack_id?: string | null },
+): Promise<{
+  source: SeedSource;
+  sync: Record<string, unknown>;
+  version: SeedSourceVersion | null;
+  digest: string;
+  commit: string;
+}> {
+  const { data } = await api.post(`/admin/seed-sources/${sourceId}/pin`, payload);
   return data;
 }
 

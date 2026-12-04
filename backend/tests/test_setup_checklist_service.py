@@ -73,6 +73,94 @@ async def _cleanup(*ids):
         await session.commit()
 
 
+async def _install_active_catalog_fixture() -> tuple[uuid.UUID, uuid.UUID]:
+    """Insert one active system catalog source/version (the gate's fact)."""
+    source_id = uuid.uuid4()
+    version_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO seed_sources (id, kind, uri, priority, scope, enabled) "
+                "VALUES (:id, 'default', 'app://default/seed-bundle', 0, 'system', true)"
+            ),
+            {"id": source_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO seed_source_versions "
+                "(id, source_id, digest, status, contract_version, manifest) "
+                "VALUES (:id, :sid, :digest, 'approved', '1.0', '{\"role\":\"catalog\"}'::jsonb)"
+            ),
+            {"id": version_id, "sid": source_id, "digest": "f" * 64},
+        )
+        await session.execute(
+            text("UPDATE seed_sources SET current_version_id = :vid WHERE id = :id"),
+            {"vid": version_id, "id": source_id},
+        )
+        await session.commit()
+    return source_id, version_id
+
+
+async def _cleanup_active_catalog(source_id, version_id) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text("UPDATE seed_sources SET current_version_id = NULL WHERE id = :id"),
+            {"id": source_id},
+        )
+        await session.execute(
+            text("DELETE FROM seed_source_versions WHERE id = :id"), {"id": version_id}
+        )
+        await session.execute(text("DELETE FROM seed_sources WHERE id = :id"), {"id": source_id})
+        await session.commit()
+
+
+async def _disable_active_catalogs() -> list[uuid.UUID]:
+    """Disable the system sources that currently satisfy the catalog gate.
+
+    The system-catalog step reads the *active* source, so this test owns that
+    fact. Rather than deleting every ``seed_sources`` row another module
+    committed, it disables exactly the rows the gate counts (the same predicate
+    ``catalog_is_empty`` uses) and returns their ids so the caller can restore
+    them — the shared DB is left as it was found.
+    """
+    async with AsyncSessionLocal() as session:
+        ids = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT s.id FROM seed_sources s "
+                        "JOIN seed_source_versions v ON v.id = s.current_version_id "
+                        "WHERE s.enabled IS TRUE AND s.scope = 'system' "
+                        "AND v.status = 'approved' "
+                        "AND (v.manifest->>'role' IS NULL OR v.manifest->>'role' = 'catalog')"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for source_id in ids:
+            await session.execute(
+                text("UPDATE seed_sources SET enabled = FALSE WHERE id = :id"),
+                {"id": source_id},
+            )
+        if ids:
+            await session.commit()
+    return list(ids)
+
+
+async def _restore_enabled_catalogs(source_ids: list[uuid.UUID]) -> None:
+    if not source_ids:
+        return
+    async with AsyncSessionLocal() as session:
+        for source_id in source_ids:
+            await session.execute(
+                text("UPDATE seed_sources SET enabled = TRUE WHERE id = :id"),
+                {"id": source_id},
+            )
+        await session.commit()
+
+
 # ---------- Role checklists: shape ----------
 
 
@@ -131,7 +219,50 @@ async def test_system_admin_role_has_system_steps():
     await _cleanup(("users", user_id), ("tenants", tenant_id))
 
 
-# ---------- Role steps: completion flips ----------
+@pytest.mark.asyncio
+async def test_system_catalog_seeded_tracks_the_active_catalog():
+    """A definition row is not a catalog: the step follows the gate's fact."""
+    disabled_source_ids = await _disable_active_catalogs()
+    tenant_id = user_id = marker_id = None
+    try:
+        tenant_id, user_id = await _make_tenant_and_user(Role.SYSTEM_ADMIN)
+        token = _make_token(Role.SYSTEM_ADMIN, user_id, tenant_id)
+        marker_id = uuid.uuid4()
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                text(
+                    "INSERT INTO biomarker_definitions "
+                    "(id, slug, name, coding_system, aliases, is_telemetry, scope) "
+                    "VALUES (:id, :slug, 'Orphan definition', 'CUSTOM', '[]'::jsonb, "
+                    "false, 'system')"
+                ),
+                {"id": marker_id, "slug": f"orphan-{marker_id.hex[:8]}"},
+            )
+            await session.commit()
+            steps = await SetupChecklistService(session).get_role_checklist(token)
+        by_id = {s.id: s.completed for s in steps}
+        assert by_id["system.catalog_seeded"] is False, "an orphan definition is not a catalog"
+
+        source_id, version_id = await _install_active_catalog_fixture()
+        try:
+            async with AsyncSessionLocal() as session:
+                steps = await SetupChecklistService(session).get_role_checklist(token)
+            by_id = {s.id: s.completed for s in steps}
+            assert by_id["system.catalog_seeded"] is True
+        finally:
+            await _cleanup_active_catalog(source_id, version_id)
+    finally:
+        cleanup: list[tuple[str, object]] = []
+        if marker_id is not None:
+            cleanup.append(("biomarker_definitions", marker_id))
+        if user_id is not None:
+            cleanup.append(("users", user_id))
+        if tenant_id is not None:
+            cleanup.append(("tenants", tenant_id))
+        if cleanup:
+            await _cleanup(*cleanup)
+        await _restore_enabled_catalogs(disabled_source_ids)
 
 
 @pytest.mark.asyncio

@@ -4,12 +4,24 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.coding_systems import get_coding_system
 from app.models.enums import (
     AllergyCategory,
     AllergyClinicalStatus,
     AllergyCriticality,
     ReactionSeverity,
 )
+
+
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``)."""
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
+
 
 # --- Allergy Catalog ---
 # Write contract (plan A Phase 2 / ADR 0055 D5): extra="forbid" — unknown or
@@ -46,7 +58,10 @@ class AllergyCatalogBase(BaseModel):
 
 
 class AllergyCatalogCreate(AllergyCatalogBase):
-    pass
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class AllergyCatalogUpdate(BaseModel):
@@ -67,6 +82,11 @@ class AllergyCatalogUpdate(BaseModel):
     typical_reactions: list[str] | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class AllergyCatalogResponse(AllergyCatalogBase):
