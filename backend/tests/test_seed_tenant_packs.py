@@ -392,6 +392,125 @@ async def test_seed_apply_audit_carries_the_source_tenant(db):
     await db.commit()
 
 
+async def test_tenant_pack_cannot_carry_clinical_event_types(db):
+    """``clinical_event_types`` is global-only in the pack matrix: a tenant
+    pack declaring it is refused with the typed ``GLOBAL_ONLY_ITEM_TYPE``
+    before any apply (never an apply-time ``TypeError``)."""
+    import hashlib
+    import json
+
+    manifest = {
+        "id": "tenant-clinical-event-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "tenant",
+        "priority": 250,
+        "item_files": [],
+    }
+    content = json.dumps(
+        {
+            "metadata": {"version": "1.0.0"},
+            "items": [
+                {
+                    "seed_key": "clinical-event-type:tenant-only",
+                    "slug": "tenant-only",
+                    "name": "Tenant Only",
+                }
+            ],
+        }
+    ).encode("utf-8")
+    manifest["item_files"] = [
+        {
+            "path": "items/clinical_event_types.json",
+            "sha256": hashlib.sha256(content).hexdigest(),
+        }
+    ]
+    parsed, errors = parse_pack(manifest, {"items/clinical_event_types.json": content})
+    assert parsed is None
+    assert any(
+        error.code == "GLOBAL_ONLY_ITEM_TYPE" and error.path == "items/clinical_event_types.json"
+        for error in errors
+    ), errors
+    await db.commit()
+
+
+async def test_deferred_pending_left_counts_only_the_apply_scope(db):
+    """``deferred_pending_left`` reports the apply's own lane: a tenant apply
+    never counts the system lane's pending refs (and vice versa)."""
+    tenant_id = await create_tenant()
+
+    system_pack = make_pack({"medications.json": [med_item("pending-sys-med", "Pending Sys")]})
+    system_source, system_version = await make_source_version(
+        db, system_pack, uri="test://pending-sys"
+    )
+    missing_ref = {
+        "seed_key": "vaccine:sys-pending",
+        "slug": "sys-pending",
+        "name": "Sys Pending",
+        "coding_system": "cvx",
+        "target_diseases": ["missing-disease-xyz"],
+    }
+    system_ref = SeedDeferredRef(
+        source_version_id=system_version.id,
+        payload={
+            "stage": "vaccines",
+            "seed_key": "vaccine:sys-pending",
+            "item": missing_ref,
+            "ref": "target_diseases=missing-disease-xyz",
+        },
+    )
+    db.add(system_ref)
+    await db.commit()
+
+    tenant_pack = make_pack(
+        {
+            "vaccines.json": [
+                vac_item("pending-tenant-vax", "Pending Tenant Vax", ["missing-disease-xyz"])
+            ]
+        },
+        pack_id="pending-tenant",
+        scope="tenant",
+        priority=250,
+    )
+    source, version = await make_source_version(
+        db, tenant_pack, scope=SeedSourceScope.TENANT, tenant_id=tenant_id
+    )
+    outcome = await SeedPackApplier().apply(
+        [PackApplication(source=source, version=version, pack=tenant_pack)]
+    )
+    assert outcome.statuses[version.id] is SeedRunStatus.OK, outcome.plan_docs
+    assert outcome.stats[str(version.id)]["deferred_pending_left"] == 1, (
+        "the tenant apply must not count the system lane's pending ref"
+    )
+    await db.refresh(system_ref)
+    assert system_ref.attempts == 0, "the system-scope ref stays untouched"
+
+    # cleanup: the tenant deferred ref, the overlay vaccine + provenance
+    from sqlalchemy import delete
+
+    await db.execute(delete(SeedDeferredRef).where(SeedDeferredRef.source_version_id == version.id))
+    vax = await _row(db, VaccineCatalog, "vaccine:pending-tenant-vax", tenant_id)
+    if vax is not None:
+        prov = (
+            await db.execute(
+                select(SeedItemProvenance).where(
+                    SeedItemProvenance.entity_type == "vaccine",
+                    SeedItemProvenance.entity_id == vax.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if prov is not None:
+            await db.delete(prov)
+        await db.delete(vax)
+    await db.delete(system_ref)
+    await db.delete(version)
+    await db.delete(source)
+    await db.delete(system_version)
+    await db.delete(system_source)
+    await db.commit()
+
+
 async def test_tenant_replaces_repoints_tenant_edges(db):
     """A tenant overlay's ``replaces`` retires the old overlay row and
     repoints the TENANT edges to the replacement row (found in the pack's

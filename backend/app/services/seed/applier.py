@@ -161,18 +161,14 @@ def _lock_keys(applications: Sequence[PackApplication]) -> list[int]:
     return sorted(keys)
 
 
-def stage_order(pack: ParsedPack, *, bundled: bool) -> list[str]:
-    """The apply's stage list for one pack: the declared SeedService order.
+def stage_order() -> list[str]:
+    """The apply's stage list: the declared ``SeedService`` order.
 
-    The bundled pack runs every stage (the app-only vocabularies and the
-    binary figures are side inputs only it carries); a non-bundled pack runs
-    the stages its files declare, in the same declared order.
+    ``_stage_runs`` filters it per application: the bundled pack runs every
+    stage (the app-only vocabularies and the binary figures are side inputs
+    only it carries); a non-bundled pack runs the stages its files declare.
     """
-    declared = SeedService._SEED_STAGE_NAMES
-    if bundled:
-        return list(declared)
-    present = {parsed.stage for parsed in pack.files.values()}
-    return [stage for stage in declared if stage in present]
+    return list(SeedService._SEED_STAGE_NAMES)
 
 
 async def _stage_runner(service: SeedService, session: AsyncSession, stage: str, pack: ParsedPack):
@@ -186,13 +182,19 @@ async def _stage_runner(service: SeedService, session: AsyncSession, stage: str,
 
 def _stage_item_key(stage: str, item: dict) -> str:
     """The plan-entry key of a stage item (mirrors the planner's derivation)."""
+    from app.services.seed.identity import unit_seed_key
     from app.services.seed.planner import edge_seed_key, panel_seed_key
 
     if stage == "concept_edges":
         return edge_seed_key(item)
     if stage == "biomarker_panels":
         return panel_seed_key(item)
-    return str(item.get("seed_key") or item.get("symbol") or item.get("slug") or "")
+    key = item.get("seed_key")
+    if key:
+        return str(key)
+    if stage == "default_catalog" and item.get("symbol"):
+        return unit_seed_key(str(item["symbol"]))
+    return str(item.get("symbol") or item.get("slug") or "")
 
 
 async def _run_planned_stage(service: SeedService, session: AsyncSession, ar, stage: str):
@@ -437,7 +439,7 @@ class SeedPackApplier:
     async def _apply_items(self, session: AsyncSession, ar: _AppRun) -> None:
         """Every item/side stage of one pack, one transaction per stage."""
         service = SeedService(tenant_id=ar.app.source.tenant_id)
-        stages = [s for s in stage_order(ar.app.pack, bundled=True) if s not in REF_STAGES]
+        stages = [s for s in stage_order() if s not in REF_STAGES]
         stage_stats: dict[str, dict] = {}
         run_stats = dict(ar.run.stats or {})
         stage: str | None = None
@@ -466,7 +468,7 @@ class SeedPackApplier:
     async def _apply_refs(self, session: AsyncSession, ar: _AppRun) -> None:
         """The ref/edge stages — after EVERY pack's items (assumption 8)."""
         service = SeedService(tenant_id=ar.app.source.tenant_id)
-        stages = [s for s in stage_order(ar.app.pack, bundled=True) if s in REF_STAGES]
+        stages = [s for s in stage_order() if s in REF_STAGES]
         run_stats = dict(ar.run.stats or {})
         stage_stats: dict[str, dict] = dict(run_stats.get("stage_stats") or {})
         stage: str | None = None
@@ -741,16 +743,22 @@ class SeedPackApplier:
         ar.run.stats = {
             **ar.run.stats,
             "deferred_landed": ar.deferred_landed,
-            "deferred_pending_left": await self._pending_count(session),
+            "deferred_pending_left": await self._pending_count(session, tenant),
         }
 
     @staticmethod
-    async def _pending_count(session: AsyncSession) -> int:
+    async def _pending_count(session: AsyncSession, tenant: UUID | None) -> int:
+        """Pending deferred refs **of one lane** (the apply's own scope)."""
+        tenant_filter = (
+            SeedSource.tenant_id.is_(None) if tenant is None else SeedSource.tenant_id == tenant
+        )
         return (
             await session.execute(
                 select(func.count())
                 .select_from(SeedDeferredRef)
-                .where(SeedDeferredRef.status == SeedDeferredStatus.PENDING)
+                .join(SeedSourceVersion, SeedSourceVersion.id == SeedDeferredRef.source_version_id)
+                .join(SeedSource, SeedSource.id == SeedSourceVersion.source_id)
+                .where(SeedDeferredRef.status == SeedDeferredStatus.PENDING, tenant_filter)
             )
         ).scalar_one()
 
