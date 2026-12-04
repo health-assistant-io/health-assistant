@@ -3,143 +3,128 @@
   "contract": "seed-repo-vectors",
   "digest": [
     {
-      "name": "career-remote-boards",
-      "source": "career-assistant-seeds packs/neuronection/remote-boards@1.0.1",
+      "name": "generic-vector-pack",
+      "source": "synthetic (family algorithm; no product content)",
       "manifest": {
-        "id": "neuronection-remote-boards",
+        "id": "vector-pack",
         "schema_version": "1.0",
-        "version": "1.0.1",
-        "license": "CC-BY-4.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
         "scope": "system",
-        "priority": 100,
-        "min_app_version": "0.21.0",
-        "description": "Worldwide remote job boards: Arbeitnow, Jobicy and Remotive, with public endpoint descriptors.",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/ats_presets/remote-boards.json",
-            "sha256": "1e418d537446f44ece46b12aef73479105939239ee5580bf20f9d6d85faa9289"
-          },
-          {
-            "path": "items/endpoint_descriptors/remote-boards.json",
-            "sha256": "a82c2ac17c2c80248bda50d94a9e7899610b9759abcc5d2aa9d86854b678335c"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       },
       "files": [
         {
-          "path": "items/ats_presets/remote-boards.json",
-          "content": "{\n  \"metadata\": {\n    \"item_type\": \"ats_presets\",\n    \"format\": \"ats_presets\",\n    \"format_version\": 1,\n    \"dataset_vintage\": \"2026-11-24\",\n    \"license\": \"CC-BY-4.0\",\n    \"attribution\": \"Neuronection — public remote job boards\"\n  },\n  \"items\": [\n    {\n      \"seed_key\": \"ats-preset:arbeitnow\",\n      \"slug\": \"arbeitnow\",\n      \"name\": \"Arbeitnow\",\n      \"connector_key\": \"arbeitnow\",\n      \"platform\": \"Remote board\",\n      \"category\": \"remote\",\n      \"worldwide\": true,\n      \"languages\": [\n        \"en\"\n      ],\n      \"work_modes\": [\n        \"remote\"\n      ],\n      \"homepage\": \"https://www.arbeitnow.com\",\n      \"verified_at\": \"2026-11-02\",\n      \"config\": {}\n    },\n    {\n      \"seed_key\": \"ats-preset:jobicy\",\n      \"slug\": \"jobicy\",\n      \"name\": \"Jobicy\",\n      \"connector_key\": \"jobicy\",\n      \"platform\": \"Remote board\",\n      \"category\": \"remote\",\n      \"worldwide\": true,\n      \"languages\": [\n        \"en\"\n      ],\n      \"work_modes\": [\n        \"remote\"\n      ],\n      \"homepage\": \"https://jobicy.com\",\n      \"verified_at\": \"2026-11-02\",\n      \"config\": {}\n    },\n    {\n      \"seed_key\": \"ats-preset:remotive\",\n      \"slug\": \"remotive\",\n      \"name\": \"Remotive\",\n      \"connector_key\": \"remotive\",\n      \"platform\": \"Remote board\",\n      \"category\": \"remote\",\n      \"worldwide\": true,\n      \"languages\": [\n        \"en\"\n      ],\n      \"work_modes\": [\n        \"remote\"\n      ],\n      \"homepage\": \"https://remotive.com\",\n      \"verified_at\": \"2026-11-02\",\n      \"config\": {}\n    }\n  ]\n}\n"
-        },
-        {
-          "path": "items/endpoint_descriptors/remote-boards.json",
-          "content": "{\n  \"metadata\": {\n    \"item_type\": \"endpoint_descriptors\",\n    \"format\": \"endpoint_descriptors\",\n    \"format_version\": 1,\n    \"dataset_vintage\": \"2026-11-24\",\n    \"license\": \"CC-BY-4.0\",\n    \"attribution\": \"Neuronection — public remote board APIs\"\n  },\n  \"items\": [\n    {\n      \"seed_key\": \"endpoint:arbeitnow-job-board\",\n      \"label\": \"Arbeitnow job board API\",\n      \"connector_key\": \"arbeitnow\",\n      \"platform\": \"Remote board\",\n      \"server\": \"https://www.arbeitnow.com\",\n      \"method\": \"GET\",\n      \"path\": \"/api/job-board-api\",\n      \"auth\": \"none\",\n      \"params\": [],\n      \"docs_url\": \"https://www.arbeitnow.com/api/job-board-api\",\n      \"worldwide\": true,\n      \"languages\": [\n        \"en\"\n      ]\n    },\n    {\n      \"seed_key\": \"endpoint:jobicy-remote-jobs\",\n      \"label\": \"Jobicy remote jobs API\",\n      \"connector_key\": \"jobicy\",\n      \"platform\": \"Remote board\",\n      \"server\": \"https://jobicy.com\",\n      \"method\": \"GET\",\n      \"path\": \"/api/v2/remote-jobs\",\n      \"auth\": \"none\",\n      \"params\": [\n        {\n          \"name\": \"count\",\n          \"required\": false,\n          \"type\": \"number\"\n        },\n        {\n          \"name\": \"tag\",\n          \"required\": false,\n          \"type\": \"string\"\n        }\n      ],\n      \"docs_url\": \"https://jobicy.com/api/v2/remote-jobs\",\n      \"worldwide\": true,\n      \"languages\": [\n        \"en\"\n      ]\n    },\n    {\n      \"seed_key\": \"endpoint:remotive-feed\",\n      \"label\": \"Remotive RSS feed\",\n      \"connector_key\": \"remotive\",\n      \"platform\": \"Remote board\",\n      \"server\": \"https://remotive.com\",\n      \"method\": \"GET\",\n      \"path\": \"/remote-jobs/feed\",\n      \"auth\": \"none\",\n      \"params\": [],\n      \"docs_url\": \"https://remotive.com/remote-jobs/feed\",\n      \"worldwide\": true,\n      \"languages\": [\n        \"en\"\n      ]\n    }\n  ]\n}\n"
+          "path": "items/concepts/concepts.json",
+          "content": "{\n  \"metadata\": {\n    \"format\": \"concepts\",\n    \"format_version\": 1\n  },\n  \"items\": [\n    {\n      \"seed_key\": \"concept:vector\",\n      \"name\": \"Vector concept\"\n    }\n  ]\n}\n"
         }
       ],
-      "sha256": "aba6d74e59b6b4f74cc1a3aad2fe446fcb9c04bc35837d52ea7b66e58430ed8e"
+      "sha256": "0cd52eaf2d883c56c4fa309b77910a6a20f2c36ad0ce1e01663f942478cd4deb"
     }
   ],
   "derive": [
     {
       "name": "derive-tenant-overlay-to-system",
       "manifest": {
-        "id": "neuronection-reference-banks",
+        "id": "vector-tenant",
         "schema_version": "1.0",
         "version": "1.0.0",
-        "license": "CC-BY-4.0",
+        "license": "CC0-1.0",
         "scope": "tenant",
         "priority": 500,
-        "min_app_version": "0.21.0",
-        "description": "Derivation vector.",
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/skills/skills.json",
-            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       },
       "expected": {
-        "id": "neuronection-reference-banks",
+        "id": "vector-tenant",
         "schema_version": "1.0",
         "version": "1.0.0",
-        "license": "CC-BY-4.0",
+        "license": "CC0-1.0",
         "scope": "system",
         "priority": 0,
-        "min_app_version": "0.21.0",
-        "description": "Derivation vector.",
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/skills/skills.json",
-            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       }
     },
     {
-      "name": "derive-system-priority-normalised",
+      "name": "derive-system-priority-to-zero",
       "manifest": {
-        "id": "neuronection-reference-banks",
+        "id": "vector-remote",
         "schema_version": "1.0",
         "version": "1.0.0",
-        "license": "CC-BY-4.0",
+        "license": "CC0-1.0",
         "scope": "system",
         "priority": 100,
-        "min_app_version": "0.21.0",
-        "description": "Derivation vector.",
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/skills/skills.json",
-            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       },
       "expected": {
-        "id": "neuronection-reference-banks",
+        "id": "vector-remote",
         "schema_version": "1.0",
         "version": "1.0.0",
-        "license": "CC-BY-4.0",
+        "license": "CC0-1.0",
         "scope": "system",
         "priority": 0,
-        "min_app_version": "0.21.0",
-        "description": "Derivation vector.",
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/skills/skills.json",
-            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       }
     },
     {
-      "name": "derive-tenant-floor",
+      "name": "derive-already-system-zero",
       "manifest": {
-        "id": "neuronection-reference-banks",
+        "id": "vector-pack",
         "schema_version": "1.0",
         "version": "1.0.0",
-        "license": "CC-BY-4.0",
-        "scope": "tenant",
-        "priority": 200,
-        "min_app_version": "0.0.0",
-        "description": "Tenant floor.",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/skills/skills.json",
-            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       },
       "expected": {
-        "id": "neuronection-reference-banks",
+        "id": "vector-pack",
         "schema_version": "1.0",
         "version": "1.0.0",
-        "license": "CC-BY-4.0",
+        "license": "CC0-1.0",
         "scope": "system",
         "priority": 0,
-        "min_app_version": "0.0.0",
-        "description": "Tenant floor.",
+        "description": "Synthetic digest vector (no product content)",
         "item_files": [
           {
-            "path": "items/skills/skills.json",
-            "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
           }
         ]
       }

@@ -1,10 +1,13 @@
 """JS↔Python digest/derivation vectors (ADR-0078 §2; plan 80 P2.0).
 
-The canonical vector table lives in the family core
-(``dev/contracts/seed-repo/fixtures/vectors.json``) and is vendored
-byte-identically as ``contracts/seed-repo.vectors.json``. These tests are the
-port's pin: the Python implementation must produce the same whole-pack digest
-and the same derivation the family core (``lib/manifest.mjs``) produces.
+``contracts/seed-repo.vectors.json`` is a synthetic vector — a CC0 manifest
+and one item file, no product content — whose digest and derivations were
+computed by the family core algorithm (``dev/contracts/seed-repo/lib``). The
+cross-product vector table stays in the family dev repo
+(``dev/contracts/seed-repo/fixtures/vectors.json``) and is not vendored here:
+the app pins the port, not another product's pack. These tests are that pin:
+the Python implementation must reproduce the same whole-pack digest and the
+same derivation the family core (``lib/manifest.mjs``) produces.
 """
 
 import json

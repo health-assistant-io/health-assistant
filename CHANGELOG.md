@@ -61,8 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canonical full manifest followed by each item file's `\0path\0bytes`, with
   `derive_manifest` changing exactly `scope=system` and `priority=0`. Storage
   stays bare 64-hex; the `sha256:` wire form appears only in the repository
-  index, the baseline lock and the admin view. JS↔Python vectors are pinned in
-  `contracts/seed-repo.vectors.json`.
+  index, the baseline lock and the admin view. JS↔Python parity is pinned in
+  `contracts/seed-repo.vectors.json` by a synthetic, product-neutral vector.
 - **Anatomy figures are static app assets.** The four CC BY-SA 3.0 WebPs move
   to `backend/data/anatomy_figures/` (copied by the image) and are no longer a
   pack/boot side stage; a pre-migration `data/seeds/anatomy_figures/` directory
