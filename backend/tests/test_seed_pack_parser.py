@@ -94,6 +94,7 @@ def test_coverage_matrix_tenant_capability_split():
         "diseases",
         "body_parts",
         "biomarker_states",
+        "clinical_event_types",
         "default_catalog",
         "concept_edges",
         "biomarker_panels",
@@ -101,7 +102,7 @@ def test_coverage_matrix_tenant_capability_split():
     } == GLOBAL_ONLY_STAGES
     for item in REGISTRY:
         if item.tenant_ok:
-            assert item.stage in {"medications", "vaccines", "allergies", "clinical_event_types"}
+            assert item.stage in {"medications", "vaccines", "allergies"}
 
 
 def test_app_only_stages_are_never_pack_items():

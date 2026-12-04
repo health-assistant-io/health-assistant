@@ -22,6 +22,66 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   verbatim as data; the HITL proposal flow remains the only write path, proven
   by the tool-layer inventory and no-write tests. Ring-3 seed scenarios now run
   under the `seed_contract` pytest marker.
+- **A tenant ADMIN cannot bind a deployment secret slot.** A tenant-scope seed
+  source may not name an `auth_secret_ref`: the slot namespace is global, so a
+  tenant could otherwise have sent the operator's token to a host it chose.
+  Creating one is refused with `FORBIDDEN_SECRET_SLOT`, and sync refuses a
+  legacy tenant-held slot before resolving it.
+- **Seed sources are capped and throttled per tenant**
+  (`HA_SEED_TENANT_SOURCE_LIMIT`, `HA_SEED_SYNC_MIN_INTERVAL_SECONDS`) with
+  typed `TENANT_SOURCE_LIMIT` / `THROTTLED` refusals, so one tenant cannot drive
+  unbounded outbound fetch work.
+- **The git transport runs isolated.** A git fetch uses `GIT_CONFIG_NOSYSTEM`,
+  a private `HOME`, an https-only protocol allowlist and no inherited
+  `GIT_CONFIG_*`, and a tenant git source must use a host from
+  `HA_SEED_SOURCE_ALLOWED_HOSTS`.
+
+### Fixed
+
+- **The image ships and verifies every pack notice.** The image-baked default
+  catalog now writes each manifest-pinned `NOTICE` and `THIRD-PARTY-NOTICES`
+  into the bundle and fails closed when one is missing or amended, so CC BY 4.0
+  attribution travels with the image. A pack with notices now also applies from
+  the content cache without the network, and an unreadable cache is logged
+  instead of silently re-fetched.
+- **`install-default` reports a failed apply.** A failed stage now raises
+  `APPLY_FAILED` with the run ids and per-stage statuses instead of returning
+  `installed`; a revoked sole default version that matches the baked digest is
+  re-approved through the audited path.
+- **Revoking a seed version materialises the predecessor first.** A failed
+  restore leaves the version approved and the source unchanged
+  (`REVOKE_APPLY_FAILED`), and the revoked status now actually persists.
+- **Retiring a seed source applies the patient-reference guard.** Patient- or
+  user-referenced rows are kept and reported as a `skip` run item, as
+  `docs/API.md` already promised.
+- **A tenant overlay can no longer suppress the system lane.** Provider claims
+  are matched on the entity id in every lane, so a high-priority tenant claim
+  on a system seed key no longer makes the system apply skip its own item.
+- **Seed export keeps unit identity.** Exported `default_catalog.json` units
+  carry a stable `unit:<key>` seed key, so a pack round-trip plans and applies
+  units instead of skipping them and biomarker `preferred_unit` links survive.
+- **Large seed packs plan in linear time.** The planner builds one
+  `seed_key → item` index per stage instead of rescanning every item per entry.
+- **`deferred_pending_left` is scope-correct.** An apply reports only its own
+  lane's pending deferred references.
+- **`clinical_event_types.json` is global-only.** A tenant-scope pack declaring
+  it is refused with `GLOBAL_ONLY_ITEM_TYPE` before apply, because the table has
+  no tenant column.
+- **Deeply nested item JSON returns `ITEM_JSON_TOO_DEEP`** instead of a 500, and
+  `third_party[].license` accepts the upstream licence text (1-120 printable
+  characters) rather than the pack licence allowlist, so published packs can
+  carry LOINC and CDC attribution.
+- **One coding-system registry.** The web client imports
+  `contracts/coding-systems.json`, generated from
+  `backend/app/core/coding_systems.py`; a drift test fails when it is stale.
+  SNOMED is attributed as the IPS 2024-12 extract under CC BY 4.0, and every
+  notice reference points at the shipped `NOTICE` file.
+- **Snapshot-only catalog tiles no longer offer Install.** The setup wizard
+  hides Install for a discovery-only tile and explains that the build has no
+  image-baked bundle, instead of failing with `PACK_NOT_FOUND`.
+- **The offline lock gate verifies a real pack.** CI runs
+  `--verify-lock --pack-dir` against a committed fixture pack and fails on a
+  tampered file, digest or notice.
 
 ### Removed
 
