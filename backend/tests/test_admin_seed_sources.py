@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -28,9 +29,13 @@ from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
 from app.core.seed_pack.manifest import content_digest
+from app.models.audit_model import AuditEvent
+from app.models.enums import SeedSourceKind, SeedSourceScope, SeedVersionStatus
 from app.models.seed_source_model import SeedSource, SeedSourceVersion
 from app.models.user_model import Role
 from app.services.seed import catalog_admin_service
+from app.services.seed.applier import SeedApplyError
+from app.services.seed.default_source import DEFAULT_SOURCE_URI, load_baked_pack
 from tests._auth_helpers import auth_headers, create_tenant, create_user
 
 
@@ -521,3 +526,352 @@ def test_catalog_dependent_write_matcher():
     assert not check("POST", "/api/v1/patients/abc/layouts")
     assert not check("POST", "/api/v1/admin/seed-sources/install-default")
     assert not check("POST", "/api/v1/auth/login")
+
+
+# -- tenant secret-slot gate (P0) --------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_tenant_admin_cannot_bind_a_deployment_secret_slot(
+    async_client: AsyncClient,
+):
+    tenant_id = await create_tenant()
+    admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    headers = await auth_headers(admin)
+    slot = f"l2-tenant-slot-{uuid.uuid4().hex[:8]}"
+    payload = {
+        "kind": "registry",
+        "priority": 200,
+        "uri": "https://reg.example.com/l2-secret.zip",
+        "auth_secret_ref": slot,
+    }
+
+    refused = await async_client.post("/api/v1/admin/seed-sources", headers=headers, json=payload)
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"]["code"] == "FORBIDDEN_SECRET_SLOT"
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(SeedSource).where(SeedSource.auth_secret_ref == slot)))
+            .scalars()
+            .all()
+        )
+        assert rows == [], "the refused registration wrote no row"
+
+
+@pytest.mark.asyncio
+async def test_system_admin_may_bind_a_deployment_secret_slot(
+    async_client: AsyncClient, system_admin_headers
+):
+    tenant_id = await create_tenant()
+    slot = f"l2-system-slot-{uuid.uuid4().hex[:8]}"
+    payload = {
+        "kind": "registry",
+        "priority": 200,
+        "uri": "https://reg.example.com/l2-system-secret.zip",
+        "auth_secret_ref": slot,
+        "scope": "tenant",
+        "tenant_id": str(tenant_id),
+    }
+    created = await async_client.post(
+        "/api/v1/admin/seed-sources", headers=system_admin_headers, json=payload
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["auth_secret_ref"] == slot
+    await _cleanup_source(body["id"])
+
+
+@pytest.mark.asyncio
+async def test_sync_refuses_a_tenant_source_with_a_secret_slot_before_resolving(
+    async_client: AsyncClient, monkeypatch
+):
+    from app.services.seed import sources_service
+
+    tenant_id = await create_tenant()
+    admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    headers = await auth_headers(admin)
+    slot = f"l2-legacy-slot-{uuid.uuid4().hex[:8]}"
+    async with AsyncSessionLocal() as db:
+        source = SeedSource(
+            kind=SeedSourceKind.REGISTRY,
+            uri="https://reg.example.com/l2-legacy.zip",
+            priority=250,
+            scope=SeedSourceScope.TENANT,
+            tenant_id=tenant_id,
+            enabled=True,
+            auth_secret_ref=slot,
+        )
+        db.add(source)
+        await db.commit()
+        source_id = source.id
+
+    resolved: list[str] = []
+    monkeypatch.setattr(sources_service, "resolve_secret_slot", lambda name: resolved.append(name))
+    try:
+        refused = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source_id}/sync", headers=headers
+        )
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["detail"]["code"] == "FORBIDDEN_SECRET_SLOT"
+        assert resolved == [], "the resolver must never run for a tenant-held slot"
+    finally:
+        await _cleanup_source(str(source_id))
+
+
+# -- source cap + sync throttle (P2) -----------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_tenant_source_cap_refuses_an_extra_overlay(async_client: AsyncClient, monkeypatch):
+    from app.services.seed import sources_service
+
+    monkeypatch.setattr(
+        sources_service,
+        "get_settings",
+        lambda: SimpleNamespace(HA_SEED_TENANT_SOURCE_LIMIT=1),
+    )
+    tenant_id = await create_tenant()
+    admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    headers = await auth_headers(admin)
+
+    first = await _create_file_source(async_client, headers, priority=200)
+    assert first.status_code == 201, first.text
+    second = await _create_file_source(async_client, headers, priority=200)
+    assert second.status_code == 409, second.text
+    assert second.json()["detail"]["code"] == "TENANT_SOURCE_LIMIT"
+    await _cleanup_source(first.json()["id"])
+
+
+@pytest.mark.asyncio
+async def test_tenant_sync_is_throttled_until_the_interval_passes(
+    async_client: AsyncClient, monkeypatch
+):
+    from app.services.seed import sources_service
+    from app.services.seed.transport import SeedTransportError
+
+    monkeypatch.setattr(
+        sources_service,
+        "get_settings",
+        lambda: SimpleNamespace(HA_SEED_SYNC_MIN_INTERVAL_SECONDS=60),
+    )
+
+    async def failing_fetch(source, **kwargs):
+        raise SeedTransportError("NET_DENIED", "injected fetch failure")
+
+    monkeypatch.setattr("app.services.seed.transport.fetch_pack", failing_fetch)
+    tenant_id = await create_tenant()
+    admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    headers = await auth_headers(admin)
+    created = await async_client.post(
+        "/api/v1/admin/seed-sources",
+        headers=headers,
+        json={
+            "kind": "registry",
+            "priority": 200,
+            "uri": "https://reg.example.com/l2-throttle.zip",
+        },
+    )
+    assert created.status_code == 201, created.text
+    source_id = created.json()["id"]
+    try:
+        first = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source_id}/sync", headers=headers
+        )
+        assert first.status_code == 409, first.text
+        assert first.json()["detail"]["code"] == "NET_DENIED"
+
+        throttled = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source_id}/sync", headers=headers
+        )
+        assert throttled.status_code == 429, throttled.text
+        assert throttled.json()["detail"]["code"] == "THROTTLED"
+        assert "second(s)" in throttled.json()["detail"]["message"]
+
+        async with AsyncSessionLocal() as db:
+            row = await db.get(SeedSource, uuid.UUID(source_id))
+            assert row is not None
+            row.last_check_at = datetime.now(UTC) - timedelta(seconds=120)
+            await db.commit()
+
+        after = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source_id}/sync", headers=headers
+        )
+        assert after.json()["detail"]["code"] == "NET_DENIED", after.text
+    finally:
+        await _cleanup_source(source_id)
+
+
+# -- revoke ordering (P2) ----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_revoke_failure_leaves_the_version_approved(
+    async_client: AsyncClient, system_admin_headers, monkeypatch
+):
+    from app.services.seed import sources_service
+
+    headers = system_admin_headers
+    add = await _create_file_source(async_client, headers)
+    source = add.json()
+
+    async def _upload_and_apply(key: str, name: str) -> dict:
+        upload = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source['id']}/upload",
+            headers=headers,
+            files={"file": ("medications.json", _json_item(key, name), "application/json")},
+        )
+        assert upload.status_code == 200, upload.text
+        version = upload.json()
+        approve = await async_client.post(
+            f"/api/v1/admin/seed-sources/versions/{version['id']}/approve", headers=headers
+        )
+        assert approve.status_code == 200, approve.text
+        applied = await async_client.post(
+            f"/api/v1/admin/seed-sources/versions/{version['id']}/apply",
+            headers=headers,
+            json={"apply": True},
+        )
+        assert applied.status_code == 200, applied.text
+        return version
+
+    try:
+        await _upload_and_apply("revoke-first", "Revoke First")
+        second = await _upload_and_apply("revoke-second", "Revoke Second")
+
+        monkeypatch.setattr(
+            sources_service.SeedPackApplier,
+            "apply",
+            AsyncMock(side_effect=SeedApplyError("INJECTED", "injected apply failure")),
+        )
+        refused = await async_client.post(
+            f"/api/v1/admin/seed-sources/versions/{second['id']}/revoke", headers=headers
+        )
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["detail"]["code"] == "REVOKE_APPLY_FAILED"
+
+        async with AsyncSessionLocal() as db:
+            version_row = await db.get(SeedSourceVersion, uuid.UUID(second["id"]))
+            source_row = await db.get(SeedSource, uuid.UUID(source["id"]))
+            assert version_row is not None and source_row is not None
+            assert version_row.status is SeedVersionStatus.APPROVED
+            assert source_row.current_version_id == uuid.UUID(second["id"])
+    finally:
+        await _cleanup_medication("medication:revoke-first")
+        await _cleanup_medication("medication:revoke-second")
+        await _cleanup_source(source["id"])
+
+
+# -- reinstalling the revoked sole default version (P2) ----------------------
+
+
+@pytest.mark.asyncio
+async def test_install_default_reactivates_the_revoked_matching_digest(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    await _delete_default_source_rows()
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+
+    installed = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert installed.status_code == 200, installed.text
+    body = installed.json()
+    version_id = body["version_id"]
+    source_id = body["source"]["id"]
+
+    revoked = await async_client.post(
+        f"/api/v1/admin/seed-sources/versions/{version_id}/revoke",
+        headers=system_admin_headers,
+    )
+    assert revoked.status_code == 200, revoked.text
+    async with AsyncSessionLocal() as db:
+        revoked_row = await db.get(SeedSourceVersion, uuid.UUID(version_id))
+        assert revoked_row is not None
+        assert revoked_row.status is SeedVersionStatus.REVOKED
+
+    again = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert again.status_code == 200, again.text
+    reinstalled = again.json()
+    assert reinstalled["status"] == "installed"
+    assert reinstalled["version_id"] == version_id
+    assert reinstalled["source"]["current_version_id"] == version_id
+
+    async with AsyncSessionLocal() as db:
+        version_row = await db.get(SeedSourceVersion, uuid.UUID(version_id))
+        assert version_row is not None
+        assert version_row.status is SeedVersionStatus.APPROVED
+        approvals = (
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "seed.version.approve",
+                        AuditEvent.resource_id == uuid.UUID(version_id),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert any((event.old_value or {}).get("status") == "revoked" for event in approvals), [
+            (event.old_value, event.new_value) for event in approvals
+        ]
+
+    await _cleanup_medication("medication:fixture-default-med")
+    await _cleanup_source(source_id)
+
+
+@pytest.mark.asyncio
+async def test_install_default_refuses_a_revoked_non_matching_digest(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    await _delete_default_source_rows()
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    baked = load_baked_pack(tmp_path / "bundle")
+
+    async with AsyncSessionLocal() as db:
+        source = SeedSource(
+            kind=SeedSourceKind.DEFAULT,
+            uri=DEFAULT_SOURCE_URI,
+            priority=0,
+            scope=SeedSourceScope.SYSTEM,
+            enabled=True,
+        )
+        db.add(source)
+        await db.flush()
+        baked_version = SeedSourceVersion(
+            source_id=source.id,
+            digest=baked.digest,
+            manifest=baked.manifest,
+            contract_version="1.0",
+            status=SeedVersionStatus.PENDING,
+            created_at=datetime.now(UTC) - timedelta(minutes=5),
+        )
+        revoked_version = SeedSourceVersion(
+            source_id=source.id,
+            digest="b" * 64,
+            manifest={},
+            contract_version="1.0",
+            status=SeedVersionStatus.REVOKED,
+            created_at=datetime.now(UTC),
+        )
+        db.add_all([baked_version, revoked_version])
+        await db.commit()
+
+    refused = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["detail"]["code"] == "VERSION_NOT_APPROVED"
+
+    async with AsyncSessionLocal() as db:
+        baked_row = await db.get(SeedSourceVersion, baked_version.id)
+        revoked_row = await db.get(SeedSourceVersion, revoked_version.id)
+        assert baked_row is not None and revoked_row is not None
+        assert baked_row.status is SeedVersionStatus.PENDING
+        assert revoked_row.status is SeedVersionStatus.REVOKED
+
+    await _delete_default_source_rows()

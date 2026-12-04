@@ -69,7 +69,7 @@ from typing import Any
 
 import anyio
 from nx_auth.secrets import redact_secret
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -100,7 +100,7 @@ from app.models.seed_source_model import (
 from app.models.user_model import Role
 from app.services.audit.audit_service import log_audit_action
 from app.services.seed import transport
-from app.services.seed.applier import PackApplication, SeedPackApplier
+from app.services.seed.applier import PackApplication, SeedApplyError, SeedPackApplier
 from app.services.seed.default_source import DEFAULT_SOURCE_URI
 from app.services.seed.secrets import resolve_secret_slot
 from app.services.seed.transport import SeedTransportError
@@ -209,6 +209,57 @@ def _is_system_admin(actor) -> bool:
     return actor is not None and getattr(actor, "role", None) == Role.SYSTEM_ADMIN
 
 
+DEFAULT_TENANT_SOURCE_LIMIT = 20
+"""Overlay sources one tenant may register (``HA_SEED_TENANT_SOURCE_LIMIT``)."""
+
+DEFAULT_SYNC_MIN_INTERVAL_SECONDS = 60
+"""Seconds between tenant syncs (``HA_SEED_SYNC_MIN_INTERVAL_SECONDS``)."""
+
+
+def _setting_int(name: str, default: int) -> int:
+    """A positive integer setting, falling back to the coded default."""
+    value = getattr(get_settings(), name, None)
+    try:
+        parsed = int(value) if value is not None else default
+    except (TypeError, ValueError):
+        return default
+    return parsed
+
+
+async def _tenant_source_limit_reached(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    """Whether the tenant already owns the configured number of enabled overlays."""
+    limit = _setting_int("HA_SEED_TENANT_SOURCE_LIMIT", DEFAULT_TENANT_SOURCE_LIMIT)
+    if limit <= 0:
+        return False
+    try:
+        tenant_uuid = tenant_id if isinstance(tenant_id, uuid.UUID) else uuid.UUID(str(tenant_id))
+    except (TypeError, ValueError):
+        return False
+    count = (
+        await session.execute(
+            select(func.count())
+            .select_from(SeedSource)
+            .where(
+                SeedSource.scope == SeedSourceScope.TENANT,
+                SeedSource.tenant_id == tenant_uuid,
+                SeedSource.enabled.is_(True),
+            )
+        )
+    ).scalar_one()
+    return int(count) >= limit
+
+
+def _sync_throttle_remaining(source: SeedSource) -> int:
+    """Seconds until another tenant sync is allowed (0 = allowed now)."""
+    if source.last_check_at is None:
+        return 0
+    interval = _setting_int("HA_SEED_SYNC_MIN_INTERVAL_SECONDS", DEFAULT_SYNC_MIN_INTERVAL_SECONDS)
+    if interval <= 0:
+        return 0
+    elapsed = (datetime.now(UTC) - source.last_check_at).total_seconds()
+    return max(0, int(interval - elapsed))
+
+
 async def get_source_for_actor(session: AsyncSession, source_id: str, actor) -> SeedSource:
     """The source row, or ``SOURCE_NOT_FOUND`` — a cross-tenant id is a 404,
     never a 403 (the row's existence is not disclosed)."""
@@ -280,6 +331,12 @@ async def create_source(
         tenant_id = getattr(actor, "tenant_id", None)
         if tenant_id is None:
             raise SeedSourceError("FORBIDDEN_SCOPE", "the caller has no tenant to scope into")
+        if (auth_secret_ref or "").strip():
+            raise SeedSourceError(
+                "FORBIDDEN_SECRET_SLOT",
+                "tenant overlays must fetch public packs; auth_secret_ref names a "
+                "deployment secret slot a tenant ADMIN may not bind",
+            )
     elif source_scope is SeedSourceScope.TENANT:
         if tenant_id is None:
             raise SeedSourceError(
@@ -300,6 +357,16 @@ async def create_source(
         raise SeedSourceError(
             "INVALID_PRIORITY",
             f"tenant overlays use {TENANT_PRIORITY_MIN}-999; got {priority}",
+        )
+
+    if source_scope is SeedSourceScope.TENANT and await _tenant_source_limit_reached(
+        session, tenant_id
+    ):
+        limit = _setting_int("HA_SEED_TENANT_SOURCE_LIMIT", DEFAULT_TENANT_SOURCE_LIMIT)
+        raise SeedSourceError(
+            "TENANT_SOURCE_LIMIT",
+            f"tenant overlays are capped at {limit} sources "
+            "(HA_SEED_TENANT_SOURCE_LIMIT); disable or retire one first",
         )
 
     if source_kind is SeedSourceKind.DEFAULT:
@@ -350,13 +417,19 @@ async def create_source(
 # -- sync (the fetch + register door; startup never calls this) --------------
 
 
-async def sync_source(session: AsyncSession, source: SeedSource, *, actor=None) -> dict:
+async def sync_source(
+    session: AsyncSession, source: SeedSource, *, actor=None, force: bool = False
+) -> dict:
     """Fetch the source's current pack and register a new digest as pending.
 
     Returns a summary dict (``status`` in ``registered|up_to_date``, the
     version views, a ``note`` for upload-driven file sources). Transport or
     validation failures record ``last_error`` (redacted, capped) and
     re-raise — every pin stays, nothing is written.
+
+    A tenant-scope source carries the fetch throttle: a sync inside
+    ``HA_SEED_SYNC_MIN_INTERVAL_SECONDS`` of its ``last_check_at`` is a typed
+    ``THROTTLED`` (the seconds to wait in the message) unless ``force``.
     """
     if source.kind is SeedSourceKind.BUNDLED:
         raise SeedSourceError(
@@ -372,6 +445,25 @@ async def sync_source(session: AsyncSession, source: SeedSource, *, actor=None) 
             "note": "file sources receive packs through upload",
             "versions": [],
         }
+    if (
+        source.scope is SeedSourceScope.TENANT
+        and source.auth_secret_ref
+        and not _is_system_admin(actor)
+    ):
+        message = (
+            f"secret slot {source.auth_secret_ref!r} is bound to a tenant overlay; "
+            "tenant overlays must fetch public packs — fetch refused"
+        )
+        source.last_check_at = datetime.now(UTC)
+        source.last_error = message
+        raise SeedSourceError("FORBIDDEN_SECRET_SLOT", message)
+    if source.scope is SeedSourceScope.TENANT and not force:
+        remaining = _sync_throttle_remaining(source)
+        if remaining > 0:
+            raise SeedSourceError(
+                "THROTTLED",
+                f"this source was synced too recently; try again in {remaining} second(s)",
+            )
 
     await session.execute(
         text("SELECT pg_advisory_xact_lock(:k)"), {"k": _sync_lock_key(source.id)}
@@ -1067,23 +1159,33 @@ def _parse_cached(
 
 
 async def approve_version(
-    session: AsyncSession, version: SeedSourceVersion, *, actor
+    session: AsyncSession,
+    version: SeedSourceVersion,
+    *,
+    actor,
+    allow_revoked: bool = False,
 ) -> SeedSourceVersion:
     """``pending → approved`` — the explicit act on the exact digest.
 
     The pointer moves only on a successful apply; approving never writes
     catalog rows. The bundled lane refuses (auto-approved by definition).
+    ``allow_revoked`` re-approves a digest that was revoked (the default
+    catalog's reinstall path); the normal callers still refuse it.
     """
     source = await session.get(SeedSource, version.source_id)
     if source is not None and source.kind is SeedSourceKind.BUNDLED:
         raise SeedSourceError(
             "BUNDLED_IMMUTABLE", "bundled versions are auto-approved (trusted lane)"
         )
-    if version.status is not SeedVersionStatus.PENDING:
+    allowed = {SeedVersionStatus.PENDING}
+    if allow_revoked:
+        allowed.add(SeedVersionStatus.REVOKED)
+    if version.status not in allowed:
         raise SeedSourceError(
             "VERSION_NOT_PENDING",
             f"version is {version.status.value if version.status else '?'}, not pending",
         )
+    previous_status = version.status.value if version.status else None
     if source is not None:
         # The read-only composition pass before the status flip (plan 80
         # §5.12 / P2.9): one active catalog per item type per scope. The pack
@@ -1104,6 +1206,7 @@ async def approve_version(
         resource_type="seed_source_version",
         resource_id=version.id,
         outcome="ok",
+        old_value={"status": previous_status},  # gate-allow: *, audit diff
         new_value={"digest": version.digest[:12], "status": "approved"},
         required=True,
         session=session,
@@ -1143,10 +1246,12 @@ async def revoke_version(session: AsyncSession, version: SeedSourceVersion, *, a
     """``approved → revoked`` — and the rollback: the previous approved
     version re-applies (restoring the items this version retired).
 
-    With no previous approved version the source is left pointer-less
-    (``current_version_id`` NULL — the FK's ``SET NULL`` shape). The
-    bundled lane refuses (its rollback is the previous bundled digest at
-    boot).
+    The predecessor is materialised and re-applied **before** the status
+    flip: a failed restore leaves the version approved and the pointer put,
+    surfaced as a typed ``REVOKE_APPLY_FAILED``. With no previous approved
+    version the source is left pointer-less (``current_version_id`` NULL —
+    the FK's ``SET NULL`` shape). The bundled lane refuses (its rollback is
+    the previous bundled digest at boot).
     """
     source = await session.get(SeedSource, version.source_id)
     if source is not None and source.kind is SeedSourceKind.BUNDLED:
@@ -1158,7 +1263,6 @@ async def revoke_version(session: AsyncSession, version: SeedSourceVersion, *, a
             "VERSION_NOT_APPROVED",
             f"version is {version.status.value if version.status else '?'}, not approved",
         )
-    version.status = SeedVersionStatus.REVOKED
     await session.refresh(source)
     was_current = source is not None and source.current_version_id == version.id
     restored: str | None = None
@@ -1166,12 +1270,21 @@ async def revoke_version(session: AsyncSession, version: SeedSourceVersion, *, a
         previous = await _previous_approved_version(session, source, exclude=version.id)
         if previous is not None:
             pack = await pack_for_version(session, source, previous)
-            await SeedPackApplier().apply(
-                [PackApplication(source=source, version=previous, pack=pack)]
-            )
+            try:
+                await SeedPackApplier().apply(
+                    [PackApplication(source=source, version=previous, pack=pack)]
+                )
+            except SeedApplyError as exc:
+                raise SeedSourceError(
+                    "REVOKE_APPLY_FAILED",
+                    "the previous version could not be re-applied; the version stays "
+                    f"approved and the source is unchanged. Cause: {exc}",
+                ) from exc
             restored = str(previous.id)
         else:
             source.current_version_id = None
+    version.status = SeedVersionStatus.REVOKED
+    await session.flush()
     await session.refresh(version)
     await log_audit_action(
         tenant_id=source.tenant_id if source else None,
@@ -1263,7 +1376,11 @@ async def install_default(session: AsyncSession, *, actor) -> dict:
 
     Returns the sync result, the source view and the apply outcome. The
     function commits between the lane steps because the applier plans on its
-    own locked connection and must see the approved version row.
+    own locked connection and must see the approved version row. A pack whose
+    apply did not complete is a typed ``APPLY_FAILED`` (never ``installed``);
+    a revoked version whose digest still equals the baked pack is re-approved
+    through the normal audited approval path so the sole version can be
+    reinstalled.
     """
     if not _is_system_admin(actor):
         raise SeedSourceError(
@@ -1278,7 +1395,7 @@ async def install_default(session: AsyncSession, *, actor) -> dict:
             "the image-baked default catalog is not available "
             "(the P1.8 baseline lock is not published yet)",
         )
-    await _load_baked_pack_typed()
+    baked = await _load_baked_pack_typed()
 
     source = await ensure_default_source(session)
     await session.flush()
@@ -1295,7 +1412,16 @@ async def install_default(session: AsyncSession, *, actor) -> dict:
     ).scalar_one_or_none()
     if version is None:
         raise SeedSourceError("PACK_NOT_FOUND", "the baked bundle registered no version")
-    if version.status is SeedVersionStatus.PENDING:
+    if version.status is SeedVersionStatus.REVOKED:
+        if version.digest != baked.digest:
+            raise SeedSourceError(
+                "VERSION_NOT_APPROVED",
+                "the default source's newest version is revoked and does not match the "
+                "baked pack — refusing to re-approve a different digest",
+            )
+        await approve_version(session, version, actor=actor, allow_revoked=True)
+        await session.commit()
+    elif version.status is SeedVersionStatus.PENDING:
         await approve_version(session, version, actor=actor)
         await session.commit()
     elif version.status is not SeedVersionStatus.APPROVED:
@@ -1305,13 +1431,27 @@ async def install_default(session: AsyncSession, *, actor) -> dict:
         )
     outcome = await apply_version(session, source, version, actor=actor)
     await session.refresh(source)
+    runs = {str(k): str(v) for k, v in outcome.runs.items()}
+    statuses = {str(k): s.value if s else None for k, s in outcome.statuses.items()}
+    if any(
+        status not in (SeedRunStatus.OK, SeedRunStatus.PARTIAL)
+        for status in outcome.statuses.values()
+    ):
+        stage_stats = {
+            str(k): v.get("stage_stats") for k, v in outcome.stats.items() if isinstance(v, dict)
+        }
+        raise SeedSourceError(
+            "APPLY_FAILED",
+            "the default catalog apply did not complete "
+            f"(runs={runs}, statuses={statuses}, stage_stats={stage_stats})",
+        )
     return {
         "status": "installed",
         "sync": sync,
         "version_id": str(version.id),
         "digest": version.digest,
-        "runs": {str(k): str(v) for k, v in outcome.runs.items()},
-        "statuses": {str(k): s.value if s else None for k, s in outcome.statuses.items()},
+        "runs": runs,
+        "statuses": statuses,
         "stats": outcome.stats,
         "source": await source_view(session, source),
     }
@@ -1421,7 +1561,8 @@ async def set_enabled(
 
 async def retire_source(session: AsyncSession, source: SeedSource, *, actor) -> dict:
     """Retire a source: its items are retired (only where nothing else
-    provides them), the source is disabled — rows are never deleted.
+    provides them and no patient/user data references the row), the source is
+    disabled — rows are never deleted.
 
     The item set comes from the source's **run history** (the durable claim
     record): provenance alone undercounts once a higher-priority source has
@@ -1480,7 +1621,11 @@ async def retire_source(session: AsyncSession, source: SeedSource, *, actor) -> 
         session.add(run)
         await session.flush()
         from app.services.seed.applier import _retire_entity
+        from app.services.seed.planner import SeedPackPlanner
 
+        patient_guard = SeedPackPlanner(
+            session, source, None, ParsedPack(manifest={}, digest="", files={})
+        )
         for entity_type, entity_id, seed_key in sorted(claims, key=lambda c: (c[0], str(c[1]))):
             still_provided = await _other_source_provides(
                 session,
@@ -1499,6 +1644,21 @@ async def retire_source(session: AsyncSession, source: SeedSource, *, actor) -> 
                         seed_key=seed_key,
                         action=SeedItemAction.NOOP,
                         conflict={"reason": "still_provided_by_active_source"},
+                    )
+                )
+                continue
+            if entity_id is not None and await patient_guard._patient_referenced(
+                entity_type, entity_id
+            ):
+                kept += 1
+                session.add(
+                    SeedImportRunItem(
+                        run_id=run.id,
+                        entity_type=entity_type,
+                        entity_id=entity_id,
+                        seed_key=seed_key,
+                        action=SeedItemAction.SKIP,
+                        conflict={"reason": "patient_referenced"},
                     )
                 )
                 continue
