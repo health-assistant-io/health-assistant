@@ -21,9 +21,9 @@ One table maps every pack item file to its seed stage and capabilities:
 Not pack items (the app-only stages): ``retention_policies``,
 ``proposal_kinds`` and ``ai_task_defs`` are code/contract vocabularies the
 app seeds from its own registries — a pack declaring them is refused with
-``APP_ONLY_ITEM_TYPE``. The binary anatomy figures stay bundled-only in v1
-(they are copied to ``HA_UPLOAD_DIR`` by the figure seeder, not shipped
-through packs); the coverage matrix documents this.
+``APP_ONLY_ITEM_TYPE``. The binary anatomy figures stay app-owned in v1
+(they are copied to ``HA_UPLOAD_DIR`` by the figure seeder for the trusted app
+lanes, never shipped through packs); the coverage matrix documents this.
 """
 
 from __future__ import annotations
@@ -87,8 +87,8 @@ GLOBAL_ONLY_STAGES: frozenset[str] = frozenset(
 """Stages a tenant pack may not target (the capability matrix's reject set)."""
 
 BUNDLED_ONLY_BINARY = "anatomy_figures/"
-"""Binary anatomy figures are bundled-only in v1 (documented; never a pack
-item path — the path grammar only admits ``.json`` anyway)."""
+"""Binary anatomy figures are app-owned in v1 (documented; never a pack item
+path — the path grammar only admits ``.json`` anyway)."""
 
 
 def classify(path: str) -> ItemType | None:

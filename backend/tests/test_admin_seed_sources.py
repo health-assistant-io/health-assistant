@@ -28,7 +28,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.core.database import AsyncSessionLocal
 from app.core.seed_pack.manifest import content_digest
@@ -46,13 +46,14 @@ def _write_baked_bundle(
     base: Path,
     *,
     medications: list[dict] | None = None,
+    body_parts: list[dict] | None = None,
     pack_id: str = "fixture-default-catalog",
     pack_version: str = "1.0.0",
     scope: str = "system",
     priority: int = 0,
     role: str | None = "catalog",
 ) -> dict:
-    """Write a minimal, valid baked bundle (one medications item file)."""
+    """Write a minimal, valid baked bundle (medications, optional body parts)."""
     base.mkdir(parents=True, exist_ok=True)
     rows = medications or [
         {"seed_key": "medication:fixture-default-med", "name": "Fixture Default Med"}
@@ -62,6 +63,14 @@ def _write_baked_bundle(
     items_dir = base / "items"
     items_dir.mkdir(exist_ok=True)
     (items_dir / "medications.json").write_bytes(data)
+    item_files = [{"path": "items/medications.json", "sha256": content_digest(data)}]
+    if body_parts is not None:
+        body = {"metadata": {"version": "1.0.0"}, "items": body_parts}
+        body_data = json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        (items_dir / "anatomy_structures.json").write_bytes(body_data)
+        item_files.append(
+            {"path": "items/anatomy_structures.json", "sha256": content_digest(body_data)}
+        )
     manifest = {
         "id": pack_id,
         "schema_version": "1.0",
@@ -70,7 +79,7 @@ def _write_baked_bundle(
         "scope": scope,
         "priority": priority,
         "description": "Test fixture catalog",
-        "item_files": [{"path": "items/medications.json", "sha256": content_digest(data)}],
+        "item_files": item_files,
     }
     if role is not None:
         manifest["role"] = role
@@ -276,6 +285,78 @@ async def test_install_default_creates_source_and_runs_the_lane(
 
     await _cleanup_medication("medication:fixture-default-med")
     await _cleanup_source(source["id"])
+
+
+@pytest.mark.asyncio
+async def test_install_default_seeds_the_anatomy_atlas(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    """A fresh default install populates the atlas, not just the catalog.
+
+    The pack carries the body parts; the four figure WebPs are app-owned static
+    assets under ``backend/data/anatomy_figures`` (never pack items), so the
+    default apply must seed them too. The body-part markers reference the
+    figure slugs the atlas renders.
+    """
+    from app.core.config import settings
+    from app.models.anatomy_model import AnatomyFigure, AnatomyStructure
+
+    await _delete_default_source_rows()
+    monkeypatch.setattr(settings, "HA_UPLOAD_DIR", str(tmp_path / "uploads"))
+    body_parts = [
+        {
+            "seed_key": "anatomy:atlas-test-organ",
+            "slug": "atlas-test-organ",
+            "name": "Atlas Test Organ",
+            "display": {"map": {"markers": {"man-front": {"nx": 0.5, "ny": 0.4, "nr": 0.05}}}},
+        }
+    ]
+    _write_baked_bundle(tmp_path / "bundle", body_parts=body_parts)
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+
+    response = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "installed"
+    assert next(iter(body["statuses"].values())) == "ok"
+    source_id = body["source"]["id"]
+
+    figure_slugs = {"man-front", "man-back", "woman-front", "woman-back"}
+    try:
+        async with AsyncSessionLocal() as db:
+            figures = (
+                (
+                    await db.execute(
+                        select(AnatomyFigure).where(AnatomyFigure.slug.in_(figure_slugs))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert {f.slug for f in figures} == figure_slugs, (
+                "the default install must seed all four app-owned figure assets"
+            )
+            assert all(f.image_path and f.width and f.height for f in figures)
+
+            part = (
+                await db.execute(
+                    select(AnatomyStructure).where(AnatomyStructure.slug == "atlas-test-organ")
+                )
+            ).scalar_one()
+            assert part.tenant_id is None
+            assert set(part.display["map"]["markers"]) <= figure_slugs, (
+                "the seeded body part's atlas markers must reference seeded figures"
+            )
+    finally:
+        await _cleanup_medication("medication:fixture-default-med")
+        async with AsyncSessionLocal() as db:
+            await db.execute(
+                delete(AnatomyStructure).where(AnatomyStructure.slug == "atlas-test-organ")
+            )
+            await db.commit()
+        await _cleanup_source(source_id)
 
 
 @pytest.mark.asyncio

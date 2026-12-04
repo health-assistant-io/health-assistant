@@ -109,6 +109,17 @@ SIDE_STAGES = frozenset({"retention_policies", "proposal_kinds", "ai_task_defs"}
 STATIC_STAGES = frozenset({"anatomy_figures"})
 """Stages seeded from static app assets (never pack items)."""
 
+APP_INPUT_SOURCE_KINDS = frozenset({"bundled", "default"})
+"""Source kinds whose apply also seeds the app-owned side/static inputs.
+
+``bundled`` is the retired trusted dev/demo lane (kept for existing rows) and
+``default`` is the image-baked catalog an admin installs on a fresh production
+instance. Both are trusted app lanes: their side stages (retention policies,
+proposal kinds, AI task defs) and static stages (the anatomy figure WebPs under
+``backend/data/anatomy_figures``) are app-owned inputs, not pack data. A generic
+admin/tenant pack must never get them implicitly.
+"""
+
 
 class SeedApplyError(RuntimeError):
     """A typed apply refusal (nothing was written; the caller surfaces it)."""
@@ -164,9 +175,10 @@ def _lock_keys(applications: Sequence[PackApplication]) -> list[int]:
 def stage_order() -> list[str]:
     """The apply's stage list: the declared ``SeedService`` order.
 
-    ``_stage_runs`` filters it per application: the bundled pack runs every
-    stage (the app-only vocabularies and the binary figures are side inputs
-    only it carries); a non-bundled pack runs the stages its files declare.
+    ``_stage_runs`` filters it per application: a trusted app lane (the
+    retired ``bundled`` pack and the image-baked ``default`` catalog) runs every
+    stage (the app-only vocabularies and the binary figures are side inputs, not
+    pack data); a generic pack runs the stages its files declare.
     """
     return list(SeedService._SEED_STAGE_NAMES)
 
@@ -530,13 +542,19 @@ class SeedPackApplier:
 
     @staticmethod
     def _stage_runs(stage: str, ar: _AppRun) -> bool:
-        """Whether one stage runs for this application: the bundled pack runs
-        every stage (its side stages seed app-only inputs); a non-bundled
-        pack runs only the stages its files declare — side stages are never
-        implicitly included (the side inputs are app-owned, not pack data)."""
-        bundled = ar.app.source.kind is not None and ar.app.source.kind.value == "bundled"
+        """Whether one stage runs for this application.
+
+        The trusted app lanes (``bundled`` and the image-backed ``default``)
+        run every stage: their side stages seed app-only inputs and their
+        static stage copies the anatomy figure WebPs, which are app-owned
+        assets rather than pack items. A generic pack runs only the stages its
+        files declare — the side/static inputs are never implicitly included
+        for an imported pack.
+        """
+        kind = ar.app.source.kind
+        app_lane = kind is not None and kind.value in APP_INPUT_SOURCE_KINDS
         present = {p.stage for p in ar.app.pack.files.values()}
-        return bundled or stage in present
+        return app_lane or stage in present
 
     async def _record_stage(
         self,
