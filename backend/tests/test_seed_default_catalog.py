@@ -19,24 +19,37 @@ import hashlib
 import json
 import uuid
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import func, select
 
 from app.core.catalog_identity import seed_key_uuid
 from app.core.database import AsyncSessionLocal
 from app.core.seed_pack.manifest import PACK_SCHEMA_VERSION, parse_pack
 from app.models.biomarker_model import BiomarkerDefinition, Unit
-from app.models.enums import SeedRunStatus
+from app.models.enums import (
+    SeedItemAction,
+    SeedItemState,
+    SeedRunStatus,
+)
+from app.models.fhir.medication import Medication, MedicationCatalog
+from app.models.fhir.patient import Gender, Patient
 from app.models.seed_source_model import (
     SeedDeferredRef,
     SeedImportRun,
     SeedImportRunItem,
     SeedItemProvenance,
+    SeedSource,
+    SeedSourceVersion,
 )
+from app.models.user_model import Role
+from app.services.seed import sources_service
 from app.services.seed.applier import PackApplication, SeedPackApplier
 from app.services.seed.concepts import _seed_edge_identity
-from tests.seed_lane import make_source_version, provenance_for
+from tests._auth_helpers import create_tenant
+from tests.seed_lane import make_pack, make_source_version, provenance_for
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -474,3 +487,140 @@ def test_cli_apply_pack_good_default_catalog_exits_zero(tmp_path):
     assert code == 0, payload
     assert payload["status"] == "applied"
     assert next(iter(payload["statuses"].values())) == "ok"
+
+
+# -- install-default reports a failed apply (P1) -----------------------------
+
+
+async def _delete_default_source_rows() -> None:
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(SeedSource).where(SeedSource.kind == "default")))
+            .scalars()
+            .all()
+        )
+        for row in rows:
+            await db.delete(row)
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_install_default_failed_apply_is_a_typed_failure(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    """A baked pack the default_catalog stage refuses must not report installed."""
+    await _delete_default_source_rows()
+    _write_cli_pack(tmp_path / "bundle", pack_id="p2-bad-install", bad=True)
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+
+    response = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+    )
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == "APPLY_FAILED"
+    assert "failed" in detail["message"]
+    assert "statuses" in detail["message"]
+
+    async with AsyncSessionLocal() as db:
+        source = (
+            await db.execute(select(SeedSource).where(SeedSource.kind == "default"))
+        ).scalar_one()
+        version = (
+            await db.execute(
+                select(SeedSourceVersion)
+                .where(SeedSourceVersion.source_id == source.id)
+                .order_by(SeedSourceVersion.created_at.desc())
+                .limit(1)
+            )
+        ).scalar_one()
+        run = (
+            await db.execute(
+                select(SeedImportRun)
+                .where(
+                    SeedImportRun.source_version_id == version.id,
+                    SeedImportRun.mode == "apply",
+                )
+                .order_by(SeedImportRun.started_at.desc())
+                .limit(1)
+            )
+        ).scalar_one()
+        assert run.status is SeedRunStatus.FAILED
+
+    await _delete_default_source_rows()
+
+
+# -- retire keeps a patient-referenced row (P2) ------------------------------
+
+
+@pytest.mark.asyncio
+async def test_retire_source_keeps_a_patient_referenced_row(db):
+    """The service's retire door applies the applier's patient-reference guard."""
+    tenant_id = await create_tenant()
+    patient = Patient(tenant_id=tenant_id, name=[{"text": "Retire Guard"}], gender=Gender.FEMALE)
+    db.add(patient)
+    await db.flush()
+
+    key = f"retire-guard-med-{uuid.uuid4().hex[:8]}"
+    pack = make_pack(
+        {"medications.json": [{"seed_key": f"medication:{key}", "name": "Retire Guard Med"}]},
+        pack_id=f"retire-guard-{key}",
+        version="1.0.0",
+    )
+    source, version = await make_source_version(db, pack, uri=f"test://retire-guard-{key}")
+    outcome = await SeedPackApplier().apply(
+        [PackApplication(source=source, version=version, pack=pack)]
+    )
+    assert outcome.statuses[version.id] is SeedRunStatus.OK
+
+    med = (
+        await db.execute(
+            select(MedicationCatalog).where(MedicationCatalog.seed_key == f"medication:{key}")
+        )
+    ).scalar_one()
+    statement = Medication(
+        tenant_id=tenant_id,
+        patient_id=patient.id,
+        code={"text": "Retire Guard Med"},
+        medication_catalog_id=med.id,
+    )
+    db.add(statement)
+    await db.commit()
+
+    admin = SimpleNamespace(role=Role.SYSTEM_ADMIN, user_id=uuid.uuid4(), tenant_id=None)
+    try:
+        result = await sources_service.retire_source(db, source, actor=admin)
+        assert result == {"retired": 0, "kept": 1}
+
+        prov = await provenance_for(db, "medication", med.id)
+        assert prov is not None and prov.state is SeedItemState.ACTIVE
+        skip_items = (
+            (
+                await db.execute(
+                    select(SeedImportRunItem).where(
+                        SeedImportRunItem.entity_id == med.id,
+                        SeedImportRunItem.action == SeedItemAction.SKIP,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert len(skip_items) == 1
+        assert skip_items[0].conflict == {"reason": "patient_referenced"}
+    finally:
+        await db.delete(statement)
+        await db.flush()
+        await db.execute(
+            SeedImportRunItem.__table__.delete().where(SeedImportRunItem.entity_id == med.id)
+        )
+        await db.execute(
+            SeedItemProvenance.__table__.delete().where(
+                SeedItemProvenance.entity_type == "medication",
+                SeedItemProvenance.entity_id == med.id,
+            )
+        )
+        await db.delete(med)
+        await db.delete(patient)
+        await db.commit()
+        await _cleanup(db, version=version, source=source)
