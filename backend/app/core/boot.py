@@ -143,6 +143,8 @@ async def seed_demo_data(database_url: str | None = None) -> None:
     from scripts.seed_demo import seed as _seed_demo
 
     url = database_url or settings.HA_DATABASE_URL
+    if url is None:
+        raise RuntimeError("demo mode requires HA_DATABASE_URL")
     # §13 target guard before any write: a ``demo_mode=true`` instance pointed
     # at a non-``*_demo`` database must not receive a single catalog row. The
     # demo seeder re-checks both guards, but that is too late for a catalog it
