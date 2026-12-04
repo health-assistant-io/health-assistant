@@ -3,7 +3,7 @@
 Pinned behaviours:
 
 * the committed snapshot validates and carries the published tag's pack
-  id/version/licence/digest (``v2026.12.04.2``, non-provisional);
+  id/version/licence/digest (``v2026.12.04.3``, non-provisional);
 * the Sources page synthesises a discovery-only tile from the snapshot when no
   baked bundle exists, creates **no DB row**, never fetches and is **not
   installable** (the baked-bundle tile stays installable);
@@ -95,8 +95,8 @@ def test_committed_snapshot_is_valid_and_publishes_the_tag():
     snapshot = official_index.load_official_snapshot()
     assert snapshot is not None
     assert snapshot["repository"] == "https://github.com/health-assistant-io/health-assistant-seeds"
-    assert snapshot["tag"] == "v2026.12.04.2"
-    assert snapshot["commit"] == "a5367ebe5e56fdd5024f4ba4ac8b116cefd8240b"
+    assert snapshot["tag"] == "v2026.12.04.3"
+    assert snapshot["commit"] == "2048af273ee286480afddaed755c7c6403a53181"
     assert not snapshot.get("provisional"), (
         "The official snapshot must carry the published tag, not a provisional marker. "
         "Regenerate it with sync_official_index.py against the tagged seeds checkout."
@@ -107,9 +107,9 @@ def test_committed_snapshot_is_valid_and_publishes_the_tag():
     catalog = official_index.select_pack(snapshot["packs"])
     assert catalog is not None
     assert catalog["id"] == "health-core-catalog"
-    assert catalog["version"] == "1.0.1"
+    assert catalog["version"] == "1.0.2"
     assert catalog["license"] == "CC-BY-4.0"
-    expected_digest = "sha256:424cc6a1a4cacf558058fa38fd1f3db9851416a9d8ed01dc4bd34f0a82cfccbc"
+    expected_digest = "sha256:1b2f48d51ad7d6245e43914029f0da77e480afdb9534975da659a1fae8d60109"
     assert catalog["digest"] == expected_digest
     for pack in snapshot["packs"]:
         assert pack["digest"].startswith("sha256:")
@@ -137,10 +137,10 @@ async def test_available_tile_is_synthesised_from_the_snapshot_without_a_row(
     assert tile["provisional"] is False
     assert tile["installable"] is False
     assert tile["install_endpoint"] is None
-    assert tile["ref_spec"] == "v2026.12.04.2"
+    assert tile["ref_spec"] == "v2026.12.04.3"
     assert tile["subpath"] == "packs/neuronection/health-core-catalog"
     assert tile["pack_id"] == "health-core-catalog"
-    assert tile["pack_version"] == "1.0.1"
+    assert tile["pack_version"] == "1.0.2"
     assert len(tile["digest"]) == 64
     assert tile["published_digest"].startswith("sha256:")
     assert await _default_source_count() == 0, "the tile must not create a DB row"

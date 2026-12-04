@@ -1,14 +1,14 @@
 {
   "contract": "seed-bundle-lock",
   "schema": 1,
-  "repository": "https://github.com/health-assistant-io/health-assistant-seeds",
-  "ref": "v2026.12.04.2",
-  "commit": "a5367ebe5e56fdd5024f4ba4ac8b116cefd8240b",
+  "repository": "https://github.com/health-assistant-io/health-assistant-seeds.git",
+  "ref": "v2026.12.04.3",
+  "commit": "2048af273ee286480afddaed755c7c6403a53181",
   "pack": {
     "id": "health-core-catalog",
-    "version": "1.0.1",
-    "published_digest": "sha256:424cc6a1a4cacf558058fa38fd1f3db9851416a9d8ed01dc4bd34f0a82cfccbc",
-    "derived_digest": "sha256:424cc6a1a4cacf558058fa38fd1f3db9851416a9d8ed01dc4bd34f0a82cfccbc"
+    "version": "1.0.2",
+    "published_digest": "sha256:1b2f48d51ad7d6245e43914029f0da77e480afdb9534975da659a1fae8d60109",
+    "derived_digest": "sha256:1b2f48d51ad7d6245e43914029f0da77e480afdb9534975da659a1fae8d60109"
   },
   "files": [
     {

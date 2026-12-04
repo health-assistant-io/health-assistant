@@ -60,7 +60,7 @@ function syntheticTile(overrides: Partial<SeedSource> = {}): SeedSource {
     tenant_id: null,
     kind: 'default',
     uri: 'https://github.com/health-assistant-io/health-assistant-seeds',
-    ref_spec: 'v2026.12.04.2',
+    ref_spec: 'v2026.12.04.3',
     subpath: 'packs/neuronection/health-core-catalog',
     priority: 0,
     scope: 'system',

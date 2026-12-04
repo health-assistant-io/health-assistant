@@ -499,7 +499,7 @@ describe('SeedSources', () => {
       id: null as unknown as string,
       kind: 'default' as const,
       uri: 'https://github.com/health-assistant-io/health-assistant-seeds',
-      ref_spec: 'v2026.12.04.2',
+      ref_spec: 'v2026.12.04.3',
       subpath: 'packs/neuronection/health-core-catalog',
       priority: 0,
       enabled: false,
@@ -512,7 +512,7 @@ describe('SeedSources', () => {
       installable: false,
       install_endpoint: null,
       pack_id: 'health-core-catalog',
-      pack_version: '1.0.1',
+      pack_version: '1.0.2',
       digest: 'd'.repeat(64),
       notices: [],
       update_available: null,
@@ -523,12 +523,12 @@ describe('SeedSources', () => {
 
     expect((await screen.findAllByText('Available')).length).toBeGreaterThan(0);
     expect(screen.queryByText('Provisional — not yet published')).not.toBeInTheDocument();
-    expect(screen.getByText('health-core-catalog v1.0.1')).toBeInTheDocument();
+    expect(screen.getByText('health-core-catalog v1.0.2')).toBeInTheDocument();
     expect(
       screen.getByText('https://github.com/health-assistant-io/health-assistant-seeds'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('v2026.12.04.2 · packs/neuronection/health-core-catalog'),
+      screen.getByText('v2026.12.04.3 · packs/neuronection/health-core-catalog'),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Install default catalog' }),
