@@ -123,6 +123,7 @@ class CatalogSeedMixin:
             payload, identities = _catalog_payload(data)
         except Exception as e:
             logger.error(f"Failed to load default catalog seed: {e}")
+            self.note_stage_error("default_catalog", e)
             return _wrap(
                 {
                     "units_added": 0,

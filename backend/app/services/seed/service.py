@@ -106,6 +106,10 @@ class SeedService(
         stay ``None``)."""
         self.item_errors: list[dict[str, str | None]] = []
         """Per-item failures of the last stage run (run-item attribution)."""
+        self.stage_errors: list[dict[str, str | None]] = []
+        """Stage-level failures of the last stage run — the stage wrote
+        nothing and the applier must fail the run instead of recording plan
+        entries (and their provenance) for rows that were never created."""
         self.unresolved_refs: list[dict[str, Any]] = []
         """Per-item unresolved references of the last stage run (the
         applier persists them as ``seed_deferred_refs`` rows)."""
@@ -120,6 +124,15 @@ class SeedService(
                 "error": str(exc),
             }
         )
+
+    def note_stage_error(self, stage: str, exc: BaseException) -> None:
+        """Record one stage-level failure (the stage aborted before writing).
+
+        Unlike :meth:`note_item_error` this is not attributable to a single
+        plan entry — the applier rolls the stage back, fails the run and
+        writes no run items/provenance/deferred refs for it.
+        """
+        self.stage_errors.append({"stage": stage, "error": str(exc)})
 
     def note_unresolved_ref(
         self, stage: str, item: Any, ref: str, *, key: str | None = None

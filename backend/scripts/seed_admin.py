@@ -69,6 +69,37 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _mark_apply_failures(payload: dict) -> dict:
+    """Surface a failed apply as a non-``ok`` CLI result.
+
+    A stage error closes the run ``failed`` and carries its reason in the
+    run stats; the command must not report ``installed``/``applied`` and exit
+    zero on it. ``partial`` stays a success-with-warnings (the pointer
+    advances and the explicit re-apply door retries the failed items).
+    """
+    stats = payload.get("stats") or {}
+    failed = {
+        str(version_id): entry
+        for version_id, entry in stats.items()
+        if isinstance(entry, dict) and entry.get("status") not in ("ok", "partial")
+    }
+    if failed:
+        payload["status"] = "failed"
+        payload["failed"] = True
+        payload["stage_errors"] = {
+            version_id: {
+                "error": entry.get("error"),
+                "stages": {
+                    stage: detail
+                    for stage, detail in (entry.get("stage_stats") or {}).items()
+                    if isinstance(detail, dict) and detail.get("errors")
+                },
+            }
+            for version_id, entry in failed.items()
+        }
+    return payload
+
+
 def _print(payload: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(payload, indent=2, default=str, sort_keys=True))
@@ -145,7 +176,7 @@ async def _apply_default(dry_run: bool) -> dict:
         async with AsyncSessionLocal() as session:
             result = await sources_service.install_default(session, actor=_CliActor())
             await session.commit()
-            return result
+            return _mark_apply_failures(result)
 
 
 async def _apply_pack(path: Path, dry_run: bool) -> dict:
@@ -215,16 +246,20 @@ async def _apply_pack(path: Path, dry_run: bool) -> dict:
                 await session.commit()
             outcome = await sources_service.apply_version(session, source, version, actor=actor)
             await session.refresh(source)
-            return {
-                "status": "applied",
-                "source_id": str(source.id),
-                "version_id": str(version.id),
-                "digest": version.digest,
-                "runs": {str(k): str(v) for k, v in outcome.runs.items()},
-                "statuses": {str(k): s.value if s else None for k, s in outcome.statuses.items()},
-                "stats": outcome.stats,
-                "source": await sources_service.source_view(session, source),
-            }
+            return _mark_apply_failures(
+                {
+                    "status": "applied",
+                    "source_id": str(source.id),
+                    "version_id": str(version.id),
+                    "digest": version.digest,
+                    "runs": {str(k): str(v) for k, v in outcome.runs.items()},
+                    "statuses": {
+                        str(k): s.value if s else None for k, s in outcome.statuses.items()
+                    },
+                    "stats": outcome.stats,
+                    "source": await sources_service.source_view(session, source),
+                }
+            )
 
 
 async def _main_async(args: argparse.Namespace) -> dict:
@@ -256,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"error": code, "message": message}, sort_keys=True))
         return 1
     _print(payload, bool(getattr(args, "json", False)))
-    return 0
+    return 1 if payload.get("failed") else 0
 
 
 if __name__ == "__main__":
