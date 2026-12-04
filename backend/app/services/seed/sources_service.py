@@ -159,7 +159,11 @@ def _digest_is_safe(digest: str) -> bool:
 
 
 def store_pack_cache(
-    source_id: uuid.UUID, digest: str, manifest: dict, files: dict[str, bytes]
+    source_id: uuid.UUID,
+    digest: str,
+    manifest: dict,
+    files: dict[str, bytes],
+    notices: dict[str, bytes] | None = None,
 ) -> None:
     """Persist a version's pack content (one stored object, content-addressed).
 
@@ -168,16 +172,48 @@ def store_pack_cache(
     digest) instead of making apply impossible after a cache wipe. The key is
     ``tenants/system/seed-packs/<source>/<digest>.zip``; the digest check at
     read time is unchanged.
+
+    Manifest-pinned ``notices[]`` (``NOTICE``, ``THIRD-PARTY-NOTICES``, …)
+    are written alongside the item files so an approved pack with attribution
+    can be applied offline. Callers that already carry the notice bytes pass
+    them in ``notices``; bytes that arrive in ``files`` are accepted too.
+    Every notice is digest-checked before it is cached — a mismatched notice
+    is a typed refusal, never stored.
     """
     if not _digest_is_safe(digest):
         raise SeedSourceError("INVALID_DIGEST", "version digest is not a sha256 hex string")
+    from app.core.seed_pack.manifest import content_digest
     from app.storage.artifacts import ArtifactStorage, seed_pack_key
+
+    pinned_notices = {
+        entry["path"]: entry["sha256"]
+        for entry in manifest.get("notices", []) or []
+        if isinstance(entry, dict)
+        and isinstance(entry.get("path"), str)
+        and isinstance(entry.get("sha256"), str)
+    }
+    resolved_notices: dict[str, bytes] = {}
+    for path, raw in (notices or {}).items():
+        if path in pinned_notices:
+            resolved_notices[path] = raw
+    for path in pinned_notices:
+        if path not in resolved_notices and path in files:
+            resolved_notices[path] = files[path]
+    for path, raw in resolved_notices.items():
+        if content_digest(raw) != pinned_notices[path]:
+            raise SeedSourceError(
+                "NOTICE_INVALID", f"notice {path!r} does not match the manifest sha256"
+            )
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as zf:
         zf.writestr("manifest.json", _canonical_json(manifest))
         for name in sorted(files):
+            if name in pinned_notices:
+                continue
             zf.writestr(name, files[name])
+        for name in sorted(resolved_notices):
+            zf.writestr(name, resolved_notices[name])
     ArtifactStorage().put_bytes(
         seed_pack_key(source_id, digest),
         buffer.getvalue(),
@@ -1143,16 +1179,51 @@ def _bundled_pack() -> ParsedPack | None:
 def _parse_cached(
     source: SeedSource, version: SeedSourceVersion, cached: bytes
 ) -> ParsedPack | None:
-    """Parse the cached zip; ``None`` when the cache is unreadable (the
-    caller re-fetches instead of failing the apply)."""
+    """Parse the cached zip; ``None`` when the cache is unusable.
+
+    The cache may predate notice persistence, so missing notice bytes are
+    tolerated (``require_notices=False``); any notice that *is* present is
+    still digest-checked. A cache that cannot be unpacked, fails the pack
+    contract, or does not hash to the approved digest is logged at warning
+    and returns ``None`` — the caller's typed re-fetch fallback, never a
+    silent swallow.
+    """
     try:
-        manifest, files = transport.split_archive(cached)
+        manifest, files = transport.split_archive(cached, require_notices=False)
         parsed, errors = parse_pack(manifest, files)
-        if errors or parsed is None or parsed.digest != version.digest:
-            return None
-        return parsed
-    except Exception:
+    except transport.SeedTransportError as exc:
+        logger.warning(
+            "seed pack cache unreadable for source %s digest %s: %s",
+            getattr(source, "id", "?"),
+            str(version.digest)[:12],
+            exc,
+        )
         return None
+    except Exception:
+        logger.warning(
+            "seed pack cache raised while parsing source %s digest %s",
+            getattr(source, "id", "?"),
+            str(version.digest)[:12],
+            exc_info=True,
+        )
+        return None
+    if errors or parsed is None:
+        logger.warning(
+            "seed pack cache invalid for source %s digest %s: %s",
+            getattr(source, "id", "?"),
+            str(version.digest)[:12],
+            "; ".join(str(error) for error in errors[:5]) or "no parsed pack",
+        )
+        return None
+    if parsed.digest != version.digest:
+        logger.warning(
+            "seed pack cache digest mismatch for source %s: cached %s, approved %s",
+            getattr(source, "id", "?"),
+            parsed.digest[:12],
+            str(version.digest)[:12],
+        )
+        return None
+    return parsed
 
 
 # -- version lifecycle --------------------------------------------------------
