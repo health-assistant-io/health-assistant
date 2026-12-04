@@ -70,7 +70,9 @@ from app.models.enums import (
 from app.models.fhir.allergy import AllergyCatalog
 from app.models.fhir.medication import MedicationCatalog
 from app.models.fhir.vaccine import VaccineCatalog
+from app.models.seed_source_model import SeedItemProvenance
 from app.services.catalog.concept_service import concepts_with_kind
+from app.services.seed.identity import unit_seed_key
 
 logger = logging.getLogger(__name__)
 
@@ -544,9 +546,11 @@ class SeedExportService:
             )
             unit_symbol = {u.id: u.symbol for u in urows}
 
+        unit_seed_keys = await self._unit_seed_keys(units)
         units_out = [
             {
                 "id": str(u.id),
+                "seed_key": unit_seed_keys.get(u.id) or unit_seed_key(u.symbol),
                 "symbol": u.symbol,
                 "name": u.name,
                 "quantity_type": u.quantity_type.value if u.quantity_type else "OTHER",
@@ -606,6 +610,28 @@ class SeedExportService:
             "units": units_out,
             "biomarkers": biomarkers_out,
         }
+
+    async def _unit_seed_keys(self, units: list[Unit]) -> dict[UUID, str]:
+        """The curated ``unit:<key>`` provenance keys of the exported units.
+
+        The ``units`` table has no ``seed_key`` column, so an export can only
+        recover the key the last apply recorded in provenance. A unit with no
+        provenance (an admin-created row) falls back to
+        :func:`~app.services.seed.identity.unit_seed_key`, which is stable
+        and a valid seed key.
+        """
+        if not units:
+            return {}
+        rows = (
+            await self.db.execute(
+                select(SeedItemProvenance.entity_id, SeedItemProvenance.seed_key).where(
+                    SeedItemProvenance.entity_type == "unit",
+                    SeedItemProvenance.entity_id.in_([u.id for u in units]),
+                    SeedItemProvenance.seed_key.is_not(None),
+                )
+            )
+        ).all()
+        return {entity_id: seed_key for entity_id, seed_key in rows if seed_key}
 
     # ------------------------------------------------------------------
     # biomarker panels (MEMBER_OF edges)

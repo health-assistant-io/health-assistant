@@ -52,7 +52,11 @@ REGISTRY: tuple[ItemType, ...] = (
     ItemType("medications.json", "medications", ("items",), True, "medication"),
     ItemType("vaccines.json", "vaccines", ("items",), True, "vaccine"),
     ItemType(
-        "clinical_event_types.json", "clinical_event_types", ("items",), True, "clinical-event-type"
+        "clinical_event_types.json",
+        "clinical_event_types",
+        ("items",),
+        False,
+        "clinical-event-type",
     ),
     ItemType("allergies.json", "allergies", ("items",), True, "allergy"),
     ItemType("anatomy_structures.json", "body_parts", ("items",), False, "anatomy"),

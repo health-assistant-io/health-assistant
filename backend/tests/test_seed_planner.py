@@ -393,3 +393,145 @@ async def test_tenant_scope_plan_diffs_tenant_rows(db):
     await db.delete(version)
     await db.delete(source)
     await db.commit()
+
+
+async def _delete_med(db, seed_key: str, tenant_id=None) -> None:
+    from app.services.seed.identity import identity_id
+
+    row = (
+        await db.execute(
+            select(MedicationCatalog).where(
+                MedicationCatalog.id == identity_id(seed_key, tenant_id=tenant_id)
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return
+    prov = await provenance_for(db, "medication", row.id)
+    if prov is not None:
+        await db.delete(prov)
+    await db.delete(row)
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_tenant_claim_never_suppresses_the_system_lane(db):
+    """A high-priority tenant claim on a system seed key is a different row:
+    the system apply still updates its own item (never a
+    ``higher_priority_provider`` skip). Regression for the system-lane filter
+    that only ran for tenant packs."""
+    tenant_id = await create_tenant()
+    key = "cross-lane-med"
+
+    system_v1 = make_pack(
+        {"medications.json": [med_item(key, "System Med")]},
+        pack_id="cross-lane-system",
+        priority=100,
+    )
+    source_sys, version_sys1 = await make_source_version(
+        db, system_v1, uri="test://cross-lane-system"
+    )
+    assert (
+        await SeedPackApplier().apply(
+            [PackApplication(source=source_sys, version=version_sys1, pack=system_v1)]
+        )
+    ).ok
+
+    tenant_pack = make_pack(
+        {"medications.json": [med_item(key, "Tenant Med")]},
+        pack_id="cross-lane-tenant",
+        priority=900,
+        scope="tenant",
+    )
+    source_tenant, version_tenant = await make_source_version(
+        db,
+        tenant_pack,
+        scope=SeedSourceScope.TENANT,
+        tenant_id=tenant_id,
+        uri="test://cross-lane-tenant",
+    )
+    assert (
+        await SeedPackApplier().apply(
+            [PackApplication(source=source_tenant, version=version_tenant, pack=tenant_pack)]
+        )
+    ).ok
+    tenant_row = (
+        await db.execute(
+            select(MedicationCatalog).where(
+                MedicationCatalog.seed_key == f"medication:{key}",
+                MedicationCatalog.tenant_id == tenant_id,
+            )
+        )
+    ).scalar_one()
+    assert tenant_row.name == "Tenant Med"
+
+    system_v2 = make_pack(
+        {"medications.json": [med_item(key, "System Med v2", description="v2")]},
+        pack_id="cross-lane-system",
+        version="2.0.0",
+        priority=100,
+    )
+    version_sys2 = SeedSourceVersion(
+        source_id=source_sys.id,
+        digest=system_v2.digest,
+        manifest=system_v2.manifest,
+        contract_version="1.0",
+        status=SeedVersionStatus.APPROVED,
+        reason="cross-lane test",
+    )
+    db.add(version_sys2)
+    await db.commit()
+    await db.refresh(version_sys2)
+
+    plan = await SeedPackPlanner(db, source_sys, version_sys2, system_v2).plan()
+    system_entry = entry(plan, "medications", f"medication:{key}")
+    assert system_entry.action is SeedItemAction.UPDATE, system_entry.conflict
+    assert (system_entry.conflict or {}).get("reason") != "higher_priority_provider"
+
+    outcome = await SeedPackApplier().apply(
+        [PackApplication(source=source_sys, version=version_sys2, pack=system_v2)]
+    )
+    assert outcome.ok, outcome.plan_docs
+    system_row = (
+        await db.execute(
+            select(MedicationCatalog).where(
+                MedicationCatalog.seed_key == f"medication:{key}",
+                MedicationCatalog.tenant_id.is_(None),
+            )
+        )
+    ).scalar_one()
+    assert system_row.name == "System Med v2"
+
+    await _delete_med(db, f"medication:{key}")
+    await _delete_med(db, f"medication:{key}", tenant_id)
+    for version, source in (
+        (version_sys1, source_sys),
+        (version_sys2, source_sys),
+        (version_tenant, source_tenant),
+    ):
+        await db.delete(version)
+        await db.delete(source)
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_large_pack_plans_with_near_duplicate_warnings(db):
+    """A 2000-item pack plans to completion and the in-pack near-duplicate
+    warnings still fire (the per-stage item index keeps the warnings pass
+    linear instead of rescanning every stage item per entry)."""
+    items = [med_item(f"bulk-{i}", f"Bulk Med {i}") for i in range(1998)]
+    items.append(med_item("bulk-dup-cafe", "Café Bulk Med"))
+    items.append(med_item("bulk-dup-cafe-plain", "Cafe Bulk Med"))
+    pack = make_pack({"medications.json": items}, pack_id="bulk-pack")
+    source, version = await make_source_version(db, pack, uri="test://bulk-pack")
+
+    plan = await SeedPackPlanner(db, source, version, pack).plan()
+
+    assert len(plan.stages["medications"]) == 2000
+    assert any(w["code"] == WARN_NEAR_DUPLICATE for w in plan.warnings)
+    flagged = entry(plan, "medications", "medication:bulk-dup-cafe")
+    assert WARN_NEAR_DUPLICATE in flagged.warnings
+
+    await db.delete(version)
+    await db.delete(source)
+    await db.commit()
