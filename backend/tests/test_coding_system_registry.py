@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from app.core.coding_systems import export_json
 from app.facade import terminology
 from app.models.biomarker_model import BiomarkerDefinition
 from app.models.coding_system import (
@@ -31,6 +32,8 @@ from app.models.coding_system import (
 from app.models.enums import CodingSystem
 from app.services.coding_systems import published_coding_systems
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_CONTRACT = _REPO_ROOT / "contracts" / "coding-systems.json"
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -53,6 +56,38 @@ def test_registry_rows_carry_the_full_shape():
         assert entry.lookup_url is None or "{code}" in entry.lookup_url, entry
         assert isinstance(entry.fhir_published, bool)
         assert entry.notice_ref is None or entry.notice_ref.startswith("NOTICE")
+
+
+def test_committed_contract_matches_the_python_registry(tmp_path):
+    """The web client imports `contracts/coding-systems.json`; it cannot drift.
+
+    The contract is the Python registry serialized by `export_json()`.  A new
+    registry row (or a licence/notice edit) without regenerating the file turns
+    this red, so a backend-only system can no longer render as unknown in the UI.
+    """
+    generated = tmp_path / "coding-systems.json"
+    generated.write_text(export_json(), encoding="utf-8")
+    assert _CONTRACT.is_file(), f"missing committed contract: {_CONTRACT}"
+    assert _CONTRACT.read_bytes() == generated.read_bytes(), (
+        "contracts/coding-systems.json is stale — regenerate with "
+        "`cd backend && python -m app.core.coding_systems > ../contracts/coding-systems.json`"
+    )
+
+
+def test_every_notice_ref_names_the_shipped_notice_file():
+    """A display reference must resolve; `NOTICE.md` does not exist."""
+    for entry in CODING_SYSTEMS:
+        if entry.notice_ref is None:
+            continue
+        target = entry.notice_ref.split("#", 1)[0]
+        assert (_REPO_ROOT / target).is_file(), entry.notice_ref
+
+
+def test_snomed_is_licensed_as_the_ips_terminology():
+    """The pack ships SNOMED IPS 2024-12 under CC BY 4.0 (decision 0078 §8)."""
+    snomed = BY_ID["snomed"]
+    assert snomed.licence == "CC-BY-4.0"
+    assert snomed.notice_ref == "NOTICE"
 
 
 def test_id_and_uri_round_trip():

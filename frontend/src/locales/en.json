@@ -3208,7 +3208,8 @@
       "role_supplement": "Supplement",
       "role_overlay": "Overlay",
       "banner_empty": "No catalog is installed — clinical writes are gated. Install the default catalog or import one.",
-      "not_available": "The image-baked default catalog is not available in this build."
+      "not_available": "The image-baked default catalog is not available in this build.",
+      "snapshot_only": "Discovery only — this build has no image-baked catalog to install. The published snapshot is shown for reference."
     },
     "nav": "Seed sources",
     "title": "Seed sources",

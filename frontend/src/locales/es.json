@@ -3342,7 +3342,8 @@
       "role_supplement": "Suplemento",
       "role_overlay": "Superposición",
       "banner_empty": "No hay ningún catálogo instalado: las escrituras clínicas están bloqueadas. Instale el catálogo predeterminado o importe uno.",
-      "not_available": "El catálogo predeterminado incluido en la imagen no está disponible en esta compilación."
+      "not_available": "El catálogo predeterminado incluido en la imagen no está disponible en esta compilación.",
+      "snapshot_only": "Solo descubrimiento: esta compilación no tiene un catálogo integrado en la imagen para instalar. La instantánea publicada se muestra como referencia."
     },
     "retired_toast": "Fuente retirada: sus elementos también se retiran si ninguna otra fuente los proporciona.",
     "revoked_toast": "Versión revocada: se ha vuelto a aplicar la versión aprobada anterior.",

@@ -13,7 +13,7 @@ Third-party assets
 
 This product includes the following third-party assets:
 
-Anatomy body surface diagrams (backend/data/seeds/anatomy_figures/*.webp):
+Anatomy body surface diagrams (backend/data/anatomy_figures/*.webp):
   - "Man surface diagram ahead-behind.svg" / "Woman surface diagram ahead-behind.svg"
     by Jmarchn, licensed under CC BY-SA 3.0
   - Source: https://commons.wikimedia.org/wiki/File:Man_surface_diagram_ahead-behind.svg
@@ -31,6 +31,10 @@ sets maintained by third parties. The codes themselves are used for
 interoperability; Health Assistant does not redistribute the underlying
 terminology databases. Each set carries its own terms — summarized below.
 
+The baked default catalog ships its own `NOTICE` and `THIRD-PARTY-NOTICES`
+files at the pack root. They are baked into the image with the pack and take
+precedence for the pack's content.
+
 LOINC (Logical Observation Identifiers Names and Codes)
   - Used by: biomarker definitions (default_catalog.json, concepts.json).
   - FHIR system: http://loinc.org
@@ -46,15 +50,17 @@ SNOMED CT (Systematized Nomenclature of Medicine — Clinical Terms)
   - Used by: anatomy structures, clinical concepts and biomarker states
     (anatomy_structures.json, concepts.json, biomarker_states.json).
   - FHIR system: http://snomed.info/sct
-  - SNOMED CT is (c) SNOMED International. It is licensed under the SNOMED CT
-    Affiliate License: use is free of charge in member countries; use in
-    non-member territories and any redistribution are subject to that licence
-    (sub-licences and reporting). Deployers are responsible for holding an
-    appropriate licence for their territory.
+  - The shipped catalog carries the openly licensed SNOMED IPS Terminology,
+    release 2024-12 (December 2024 package, effective 2024-07-01), under
+    CC BY 4.0. The International Edition and the GPS release are not shipped;
+    operators may import either as their own supplement under their own
+    licence.
+  - SNOMED CT is (c) SNOMED International. SNOMED and SNOMED CT are registered
+    trademarks of SNOMED International. The IPS extract is reproduced
+    unmodified with attribution; our names, descriptions and the surrounding
+    catalog are our own content. No SNOMED/GPS mark or implied endorsement is
+    used.
     https://www.snomed.org/licensing · https://www.snomed.org/get-snomed
-  - The project is migrating its SNOMED-compatible content to the openly
-    licensed SNOMED IPS Terminology (CC BY 4.0). Until that lands, the SNOMED
-    codes above are used for interoperability under the terms described.
 
 ICD-10 and ICD-10-CM
   - Used by: disease concepts (diseases.json).

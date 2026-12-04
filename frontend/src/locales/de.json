@@ -3356,7 +3356,8 @@
       "role_supplement": "Ergänzung",
       "role_overlay": "Overlay",
       "banner_empty": "Kein Katalog installiert – klinische Schreibvorgänge sind gesperrt. Installieren Sie den Standardkatalog oder importieren Sie einen.",
-      "not_available": "Der im Image enthaltene Standardkatalog ist in diesem Build nicht verfügbar."
+      "not_available": "Der im Image enthaltene Standardkatalog ist in diesem Build nicht verfügbar.",
+      "snapshot_only": "Nur zur Information — dieser Build enthält keinen im Image eingebetteten Katalog zur Installation. Der veröffentlichte Snapshot wird als Referenz angezeigt."
     },
     "nav": "Seed-Quellen",
     "title": "Seed-Quellen",

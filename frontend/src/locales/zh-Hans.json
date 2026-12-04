@@ -3344,7 +3344,8 @@
       "role_supplement": "补充",
       "role_overlay": "覆盖",
       "banner_empty": "尚未安装目录——临床写入已阻止。请安装默认目录或导入一个目录。",
-      "not_available": "此构建中不包含镜像内置的默认目录。"
+      "not_available": "此构建中不包含镜像内置的默认目录。",
+      "snapshot_only": "仅供查看 — 此构建没有可安装的镜像内置目录。已发布的快照仅供参考。"
     },
     "nav": "种子源",
     "title": "种子源",
