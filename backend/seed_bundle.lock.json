@@ -1,0 +1,63 @@
+{
+  "contract": "seed-bundle-lock",
+  "schema": 1,
+  "repository": "https://github.com/health-assistant-io/health-assistant-seeds",
+  "ref": "v2026.12.04.1",
+  "commit": "365bfe7e84e50fe810d90c6f92be6e1981e1a607",
+  "pack": {
+    "id": "health-core-catalog",
+    "version": "1.0.1",
+    "published_digest": "sha256:993e6411ac5e47cfc71af53531b771c8fe909abca277533a6304110d50c986c5",
+    "derived_digest": "sha256:993e6411ac5e47cfc71af53531b771c8fe909abca277533a6304110d50c986c5"
+  },
+  "files": [
+    {
+      "path": "items/concepts/concepts.json",
+      "sha256": "cf9a8e436488fe9751ac9016355c851282190efb63463b6ecc77c86b6911d6e0"
+    },
+    {
+      "path": "items/diseases/diseases.json",
+      "sha256": "d7621b9a6c3f190c7eabe284336e7a9ef4b4c78ba1ebb442704bb3caee2c54d0"
+    },
+    {
+      "path": "items/medications/medications.json",
+      "sha256": "06dece39e8b17c60190119fbe384f323f10023b632a36f7b21b1150c7d15eccf"
+    },
+    {
+      "path": "items/vaccines/vaccines.json",
+      "sha256": "d43dd5898b3492c4ed81ddd5ca747e8fe64abb19b34c98e808776de0954836b9"
+    },
+    {
+      "path": "items/clinical_event_types/clinical_event_types.json",
+      "sha256": "5ca2929f2b2ad22092860b2615b42a7d5ed7d91fd72204a8c6d89290a6dc11ec"
+    },
+    {
+      "path": "items/allergies/allergies.json",
+      "sha256": "d4b4c0772958e2eb7787fc338bafe39249d675d1c56202ac968b8315e7c5561a"
+    },
+    {
+      "path": "items/anatomy_structures/anatomy_structures.json",
+      "sha256": "38331d2d0e11a768eb0cd8395125a96f16b94723bbab2509850b00b3efc7b7ae"
+    },
+    {
+      "path": "items/biomarker_states/biomarker_states.json",
+      "sha256": "ed636c770519961144bb52b2cc485b3fa50f4ac4481b9f11e3dbcb15456c6257"
+    },
+    {
+      "path": "items/default_catalog/default_catalog.json",
+      "sha256": "ea520e19a5ff37173496f73c8dd29d2971985f790a3c7f3f1c6fb00df6d61ff2"
+    },
+    {
+      "path": "items/concept_edges/concept_edges.json",
+      "sha256": "761ab7ffc3ef1e6e7f153858632a8360a82c08ec0b15ace6b41416eaa5a6b69f"
+    },
+    {
+      "path": "items/biomarker_panels/biomarker_panels.json",
+      "sha256": "004ebec0719ff4f4480226728dc28ee85d2384b9d296772e3d56748e1c2ce4c2"
+    },
+    {
+      "path": "items/omb_race_ethnicity/omb_race_ethnicity.json",
+      "sha256": "972a67ad037343253c21e3962b8c56f0b17eff1ca81b4c8ad0bd9cef8db71f21"
+    }
+  ]
+}
