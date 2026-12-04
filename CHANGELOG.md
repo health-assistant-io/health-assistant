@@ -75,7 +75,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the FHIR facade, `CodeBadge` and seed-pack validation. Adding a system needs
   one row and its notice, not an enum migration; an unregistered
   `coding_system` / `standard_system` / `system` is a typed
-  `CODING_SYSTEM_UNKNOWN`.
+  `CODING_SYSTEM_UNKNOWN`. The bridge sub-API schema accepts any registered
+  coding system id for clinical events (a string, not a closed enum).
 - **Image-baked default catalog bundle (available, not applied).** The image
   build is wired to run `backend/scripts/vendor_seed_bundle.py --fetch --lock
   backend/seed_bundle.lock.json --dest /app/seed_bundle`, verify the pinned
