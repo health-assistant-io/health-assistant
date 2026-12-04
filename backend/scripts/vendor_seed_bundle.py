@@ -42,6 +42,7 @@ from app.core.seed_pack.canonical import derive_manifest, pack_digest  # noqa: E
 from app.core.seed_pack.manifest import (  # noqa: E402
     MANIFEST_NAME,
     content_digest,
+    load_notice_files,
     load_pack_dir,
     parse_pack,
 )
@@ -210,10 +211,19 @@ def validate_previous(previous: dict) -> None:
 
 
 def verify_pack_against_lock(pack_dir: Path, lock: dict) -> dict:
-    """Recompute both digests + every per-file sha against the lock."""
+    """Recompute both digests + every per-file sha against the lock.
+
+    Manifest-pinned notices are verified too: a missing or amended licence
+    file fails the fetch/bake path instead of shipping the pack unattributed.
+    Notice bytes stay out of ``files``/``pack_digest`` (the digest law covers
+    the manifest plus item files only) and ride in the returned ``notices``.
+    """
     manifest, files, load_errors = load_pack_dir(pack_dir)
     if load_errors:
         raise VendorError("PACK_INVALID", "; ".join(str(e) for e in load_errors[:5]))
+    notices, notice_errors = load_notice_files(pack_dir, manifest)
+    if notice_errors:
+        raise VendorError("NOTICE_INVALID", "; ".join(str(error) for error in notice_errors[:5]))
     pinned = {entry["path"]: entry["sha256"] for entry in lock["files"]}
     if set(pinned) != set(files):
         raise VendorError("FILE_MISMATCH", "the pack file set differs from the lock")
@@ -242,6 +252,7 @@ def verify_pack_against_lock(pack_dir: Path, lock: dict) -> dict:
         "manifest": manifest,
         "derived_manifest": derived_manifest,
         "files": files,
+        "notices": notices,
         "published": published,
         "derived": derived,
     }
@@ -330,13 +341,22 @@ def _cache_key(lock_path: Path) -> str:
 
 
 def _write_baked_bundle(dest: Path, verified: dict) -> None:
-    """Write the **derived** manifest + raw item bytes (the baked bundle)."""
+    """Write the **derived** manifest, raw item bytes and pinned notices.
+
+    The image redistributes the pack's content, so every manifest-pinned
+    notice (``NOTICE``, ``THIRD-PARTY-NOTICES``, …) is written verbatim next
+    to the items. They are not item files and do not affect either digest.
+    """
     dest.mkdir(parents=True, exist_ok=True)
     (dest / MANIFEST_NAME).write_text(
         json.dumps(verified["derived_manifest"], indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     for path, raw in verified["files"].items():
+        target = dest / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(raw)
+    for path, raw in (verified.get("notices") or {}).items():
         target = dest / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)

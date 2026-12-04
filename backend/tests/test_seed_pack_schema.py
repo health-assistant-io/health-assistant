@@ -32,6 +32,7 @@ from app.core.seed_pack import (
     PackError,
     content_digest,
     item_path_error,
+    load_notice_files,
     load_pack_dir,
     validate_item_file,
     validate_manifest,
@@ -203,6 +204,7 @@ def test_error_vocabulary_is_closed():
         "NOTICES_INVALID",
         "NOTICE_PATH_INVALID",
         "THIRD_PARTY_INVALID",
+        "THIRD_PARTY_LICENSE_INVALID",
     } == ERROR_CODES
     fixtures = json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))
     fixture_codes = {case["error"] for case in fixtures["cases"] if case["expect"] == "invalid"}
@@ -347,6 +349,71 @@ def test_load_pack_dir_never_reads_hostile_manifest_paths(tmp_path):
     assert "ITEM_PATH_TRAVERSAL" in codes
 
 
+def _notice_manifest(notice_path: str, notice_bytes: bytes) -> dict:
+    return {
+        "id": "notice-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC-BY-4.0",
+        "scope": "system",
+        "priority": 0,
+        "item_files": [{"path": "items/medications.json", "sha256": content_digest(b"{}")}],
+        "notices": [{"path": notice_path, "sha256": content_digest(notice_bytes)}],
+    }
+
+
+def test_load_notice_files_reads_pinned_bytes(tmp_path):
+    notice = b"CC BY 4.0 attribution\n"
+    pack_dir = tmp_path / "pack"
+    (pack_dir / "items").mkdir(parents=True)
+    (pack_dir / "NOTICE").write_bytes(notice)
+    manifest = _notice_manifest("NOTICE", notice)
+
+    notices, errors = load_notice_files(pack_dir, manifest)
+
+    assert errors == []
+    assert notices == {"NOTICE": notice}
+
+
+def test_load_notice_files_fails_closed_on_missing_and_changed_notices(tmp_path):
+    notice = b"attribution\n"
+    pack_dir = tmp_path / "pack"
+    pack_dir.mkdir()
+    manifest = _notice_manifest("NOTICE", notice)
+
+    notices, errors = load_notice_files(pack_dir, manifest)
+    assert notices == {}
+    assert [error.code for error in errors] == ["NOTICES_INVALID"]
+
+    (pack_dir / "NOTICE").write_bytes(b"tampered\n")
+    notices, errors = load_notice_files(pack_dir, manifest)
+    assert notices == {}
+    assert [error.code for error in errors] == ["NOTICES_INVALID"]
+
+
+def test_load_pack_dir_surfaces_notice_errors(tmp_path):
+    """Every loader caller (vendor lock, baked bundle, CLI) sees a missing
+    notice in the same error list as an item-file problem."""
+    pack_dir = tmp_path / "pack"
+    (pack_dir / "items").mkdir(parents=True)
+    (pack_dir / "items" / "medications.json").write_text("{}", encoding="utf-8")
+    manifest = _notice_manifest("NOTICE", b"attribution\n")
+    (pack_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    _manifest, _files, errors = load_pack_dir(pack_dir)
+
+    assert "NOTICES_INVALID" in [error.code for error in errors]
+
+
+def test_validate_item_file_reports_deep_json_as_a_typed_depth_error():
+    """A deeply nested item file must not escape as a RecursionError (500)."""
+    deep = '{"metadata": {}, "items": [' + "[" * 20000 + "]" * 20000 + "]}"
+
+    errors = validate_item_file("items/medications.json", deep)
+
+    assert [error.code for error in errors] == ["ITEM_JSON_TOO_DEEP"]
+
+
 def test_cli_validate_reports_escape_as_failure(tmp_path, capsys):
     """End to end through the CLI: a symlink-escaping pack fails with exit 1
     and the typed code on stdout."""
@@ -409,11 +476,54 @@ def test_notice_paths_cannot_escape_or_enter_items():
     assert {error.code for error in validate_manifest(manifest)} == {"NOTICE_PATH_INVALID"}
 
 
-def test_third_party_license_must_be_allowed():
+def test_third_party_licences_are_upstream_strings_not_pack_licence_ids():
+    """The allowlist governs the pack's own ``license``; a third-party licence
+    is whatever the upstream data carries (published 1.0.2 declares these)."""
     manifest = _role_manifest(
-        third_party=[{"system": "who", "license": "Proprietary", "notice": "NOTICE"}]
+        third_party=[
+            {
+                "system": "loinc",
+                "license": "LOINC License (Regenstrief Institute)",
+                "notice": "NOTICE",
+            },
+            {
+                "system": "cdc-conditions",
+                "license": "CMS/NCHS public domain (CDC conditions)",
+                "notice": "NOTICE",
+            },
+            {
+                "system": "cdc-race",
+                "license": "CDC public domain (CDC conditions)",
+                "notice": "NOTICE",
+            },
+        ]
     )
-    assert {error.code for error in validate_manifest(manifest)} == {"LICENSE_NOT_ALLOWED"}
+    assert validate_manifest(manifest) == []
+
+
+@pytest.mark.parametrize(
+    "license_id",
+    [
+        None,
+        "",
+        "   ",
+        123,
+        "x" * 121,
+        "two\nlines",
+        "tab\there",
+        "nul\x00byte",
+    ],
+)
+def test_third_party_licence_must_be_a_printable_string(license_id):
+    manifest = _role_manifest(
+        third_party=[{"system": "loinc", "license": license_id, "notice": "NOTICE"}]
+    )
+    assert {error.code for error in validate_manifest(manifest)} == {"THIRD_PARTY_LICENSE_INVALID"}
+
+
+def test_third_party_missing_licence_is_the_typed_refusal():
+    manifest = _role_manifest(third_party=[{"system": "loinc", "notice": "NOTICE"}])
+    assert {error.code for error in validate_manifest(manifest)} == {"THIRD_PARTY_LICENSE_INVALID"}
 
 
 def _concept_pack(item: dict) -> tuple[dict, dict[str, str]]:

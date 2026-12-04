@@ -50,6 +50,7 @@ MAX_DESCRIPTION_CHARS = 500
 MAX_REPLACES_KEYS = 500
 MAX_NOTICES = 20
 MAX_THIRD_PARTY = 20
+MAX_THIRD_PARTY_LICENSE_CHARS = 120
 
 MAX_ITEM_FILE_BYTES = 5 * 1024 * 1024
 """Per-item-file byte cap (the shipped seeds total ~150 KB; untrusted packs
@@ -119,6 +120,7 @@ ERROR_CODES = frozenset(
         "NOTICES_INVALID",
         "NOTICE_PATH_INVALID",
         "THIRD_PARTY_INVALID",
+        "THIRD_PARTY_LICENSE_INVALID",
     }
 )
 """The closed typed-error vocabulary of the validator (test-pinned).
@@ -136,6 +138,7 @@ _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _CODE_RE = re.compile(r"^\S.{0,62}\S$|^\S$")
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_ANY_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def semver_tuple(version: str) -> tuple[int, int, int] | None:
@@ -198,17 +201,73 @@ def item_path_error(path: object) -> str | None:
     return None
 
 
+def load_notice_files(
+    pack_dir: Path, manifest: Mapping[str, object]
+) -> tuple[dict[str, bytes], list[PackError]]:
+    """Read and verify every notice/licence file a manifest pins.
+
+    Each ``notices[]`` entry is path-safe (``NOTICE_PATH_INVALID``) and must
+    resolve inside ``pack_dir`` (a symlink escape is refused before any read)
+    with bytes hashing to its pinned ``sha256``. A missing or changed notice
+    is a typed ``NOTICES_INVALID`` error: attribution is part of the pack,
+    so a bundle that lost its notices fails closed rather than shipping the
+    content unattributed.
+
+    Notices are deliberately **not** part of :func:`~app.core.seed_pack.
+    canonical.pack_digest` (the digest law covers the manifest plus item
+    files); the manifest pins each notice's bytes by sha instead.
+    """
+    notices: dict[str, bytes] = {}
+    errors: list[PackError] = []
+    entries = manifest.get("notices")
+    if not isinstance(entries, list):
+        return notices, errors
+    root = pack_dir.resolve()
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            errors.append(PackError("NOTICES_INVALID", "notices", "entries must be objects"))
+            continue
+        path = entry.get("path")
+        digest = entry.get("sha256")
+        if not isinstance(path, str):
+            errors.append(PackError("NOTICE_PATH_INVALID", "notices", "notice path is required"))
+            continue
+        code = _notice_path_error(path)
+        if code is not None:
+            errors.append(PackError(code, path, "is not a safe notice path"))
+            continue
+        file_path = pack_dir / path
+        resolved = file_path.resolve()
+        if root != resolved and root not in resolved.parents:
+            errors.append(
+                PackError("NOTICE_PATH_INVALID", path, "resolves outside the pack directory")
+            )
+            continue
+        if not file_path.is_file():
+            errors.append(PackError("NOTICES_INVALID", path, "pinned notice is missing"))
+            continue
+        raw = file_path.read_bytes()
+        if not isinstance(digest, str) or content_digest(raw) != digest:
+            errors.append(PackError("NOTICES_INVALID", path, "pinned notice sha256 mismatch"))
+            continue
+        notices[path] = raw
+    return notices, errors
+
+
 def load_pack_dir(pack_dir: Path) -> tuple[dict, dict[str, bytes], list[PackError]]:
-    """Load an on-disk pack: the manifest plus its declared item files.
+    """Load an on-disk pack: the manifest, its item files and notice checks.
 
     Path safety runs **before** any file is read: hostile manifest paths
     are never opened (their typed error surfaces from
     :func:`validate_manifest`), and a declared path that resolves outside
     ``pack_dir`` — a symlink escape — is refused with ``ITEM_PATH_ESCAPE``
-    instead of being read. Missing files are simply absent from the result
-    and surface as ``ITEM_FILE_MISSING`` during validation. Raises
-    ``FileNotFoundError`` when there is no manifest and propagates JSON
-    decode errors to the caller.
+    instead of being read. Missing item files are simply absent from the
+    result and surface as ``ITEM_FILE_MISSING`` during validation. Pinned
+    ``notices[]`` are verified through :func:`load_notice_files`; its typed
+    errors join the returned list so every caller that checks ``errors``
+    (the vendor lock check, the baked-bundle reader, the CLI) fails closed
+    on a missing or amended notice. Raises ``FileNotFoundError`` when there
+    is no manifest and propagates JSON decode errors to the caller.
     """
     manifest_path = pack_dir / MANIFEST_NAME
     if not manifest_path.is_file():
@@ -216,6 +275,8 @@ def load_pack_dir(pack_dir: Path) -> tuple[dict, dict[str, bytes], list[PackErro
             f"{manifest_path} not found — a pack is a directory with {MANIFEST_NAME}"
         )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError(f"{manifest_path} must be a JSON object")
     files: dict[str, bytes] = {}
     errors: list[PackError] = []
     root = pack_dir.resolve()
@@ -234,6 +295,8 @@ def load_pack_dir(pack_dir: Path) -> tuple[dict, dict[str, bytes], list[PackErro
             continue
         if file_path.is_file():
             files[path] = file_path.read_bytes()
+    _notices, notice_errors = load_notice_files(pack_dir, manifest)
+    errors.extend(notice_errors)
     return manifest, files, errors
 
 
@@ -504,11 +567,18 @@ def _validate_third_party(entries: object) -> Iterable[PackError]:
             yield PackError(
                 "THIRD_PARTY_INVALID", "third_party", f"{system!r} is not a kebab-case system"
             )
-        if license_id not in LICENSE_ALLOWLIST:
+        stripped_license = license_id.strip() if isinstance(license_id, str) else ""
+        if (
+            not isinstance(license_id, str)
+            or not stripped_license
+            or len(stripped_license) > MAX_THIRD_PARTY_LICENSE_CHARS
+            or _ANY_CONTROL_RE.search(license_id)
+        ):
             yield PackError(
-                "LICENSE_NOT_ALLOWED",
+                "THIRD_PARTY_LICENSE_INVALID",
                 "third_party",
-                f"{license_id!r} not in {sorted(LICENSE_ALLOWLIST)}",
+                f"{license_id!r} must be 1-{MAX_THIRD_PARTY_LICENSE_CHARS} "
+                "printable characters (the upstream licence text, not a pack licence id)",
             )
         code = _notice_path_error(notice)
         if code is not None:
@@ -585,6 +655,14 @@ def validate_item_file(path: str, content: str | bytes) -> list[PackError]:
     """
     try:
         parsed = json.loads(content if isinstance(content, str) else content.decode("utf-8"))
+    except RecursionError:
+        return [
+            PackError(
+                "ITEM_JSON_TOO_DEEP",
+                path,
+                f"JSON nests beyond the parser limit (cap {MAX_JSON_DEPTH})",
+            )
+        ]
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         return [PackError("ITEM_FILE_UNPARSEABLE", path, str(exc))]
     if not isinstance(parsed, dict):

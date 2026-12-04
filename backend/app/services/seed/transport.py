@@ -117,6 +117,7 @@ class FetchedPack:
 
     manifest: dict
     files: dict[str, bytes]
+    notices: dict[str, bytes] | None = None
     commit_sha: str | None = None
     etag: str | None = None
     final_url: str | None = None
@@ -263,12 +264,15 @@ async def fetch_pack(
 
     kind = source.kind.value if source.kind is not None else ""
     if kind == SeedSourceKind.GIT.value:
+        scope = getattr(source, "scope", None)
+        tenant_scope = getattr(scope, "value", scope) == "tenant"
         return await fetch_git(
             source.uri,
             source.ref_spec,
             source.subpath,
             token=token,
             resolver=resolver,
+            require_allowed_host=tenant_scope,
         )
     if kind == SeedSourceKind.REGISTRY.value:
         owns_client = client is None
@@ -299,8 +303,14 @@ async def fetch_pack(
             raise SeedTransportError(
                 "PACK_NOT_FOUND", "the registry returned an empty body (no pack)"
             )
-        manifest, files = split_archive(body.body)
-        return FetchedPack(manifest=manifest, files=files, etag=body.etag, final_url=body.final_url)
+        manifest, files, notices = split_archive_with_notices(body.body)
+        return FetchedPack(
+            manifest=manifest,
+            files=files,
+            notices=notices,
+            etag=body.etag,
+            final_url=body.final_url,
+        )
     raise SeedTransportError(
         "UNSUPPORTED_KIND",
         f"kind {kind!r} does not fetch (bundled boots locally; file sources "
@@ -409,17 +419,23 @@ async def fetch_git(
     *,
     token: str | None = None,
     resolver: polite_http.Resolver | None = None,
+    require_allowed_host: bool = False,
 ) -> FetchedPack:
     """Fetch a pack from a git repository at a pinned ref (shallow, https).
 
     The ``git`` CLI runs from an argv list (no shell), auth rides the
     environment (``GIT_CONFIG_*``), redirects are disabled, the wall clock
-    and the checkout size are capped. The pack is read from ``subpath`` (or
-    the repo root) through the pack loader's path-safety rules; the temp
-    checkout is removed afterwards.
+    and the checkout size are capped. The environment is isolated
+    (``GIT_CONFIG_NOSYSTEM``, a private ``HOME``, ``GIT_ALLOW_PROTOCOL=https``)
+    so an ambient config cannot rewrite the transport to ``file://``.
+    ``require_allowed_host`` (a tenant-scope source) refuses a host absent
+    from ``HA_SEED_SOURCE_ALLOWED_HOSTS``. The pack is read from ``subpath``
+    (or the repo root) through the pack loader's path-safety rules; pinned
+    notices are verified and returned; the temp checkout is removed
+    afterwards.
     """
     from app.core.config import get_settings
-    from app.core.seed_pack.manifest import load_pack_dir
+    from app.core.seed_pack.manifest import load_notice_files, load_pack_dir
 
     settings = get_settings()
     timeout = settings.HA_SEED_FETCH_TIMEOUT_SECONDS
@@ -430,20 +446,17 @@ async def fetch_git(
     clean_subpath = validate_subpath(subpath)
     guard = seed_net_guard()
     await _check_and_resolve(url, guard=guard, resolver=resolver)
+    if require_allowed_host:
+        host = (urlparse(url).hostname or "").lower()
+        if host not in guard.allowed_hosts:
+            raise SeedTransportError(
+                "NET_DENIED",
+                f"tenant git host {host!r} is not in HA_SEED_SOURCE_ALLOWED_HOSTS",
+            )
 
     with tempfile.TemporaryDirectory(prefix="seed-source-") as tmp:
         work = Path(tmp) / "repo"
-        env = {**os.environ}
-        if token:
-            env.update(
-                {
-                    "GIT_CONFIG_COUNT": "1",
-                    "GIT_CONFIG_KEY_0": "http.extraHeader",
-                    "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {token}",
-                }
-            )
-        env.pop("GIT_ASKPASS", None)
-        env["GIT_TERMINAL_PROMPT"] = "0"
+        env = _git_env(token, home=Path(tmp) / "home", protocols=_git_allowed_protocols(url))
         if ref is not None and parsed_ref.is_commit_pin:
             await _run_git(["init", "--quiet", str(work)], env=env, timeout=timeout)
             await _run_git(
@@ -494,22 +507,71 @@ async def fetch_git(
                     )
         pack_dir = work / clean_subpath if clean_subpath else work
         try:
-            manifest, files, _errors = load_pack_dir(pack_dir)
+            manifest, files, load_errors = load_pack_dir(pack_dir)
         except FileNotFoundError as exc:
             raise SeedTransportError(
                 "PACK_NOT_FOUND",
                 f"no manifest.json at {clean_subpath or 'the repository root'}",
             ) from exc
+        except RecursionError as exc:
+            raise SeedTransportError(
+                "ITEM_JSON_TOO_DEEP", "manifest.json nests beyond the parser limit"
+            ) from exc
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise SeedTransportError("ARCHIVE_INVALID", "manifest.json is not valid JSON") from exc
         if not manifest:
             raise SeedTransportError("PACK_NOT_FOUND", "manifest.json is empty")
-        return FetchedPack(manifest=manifest, files=files, commit_sha=sha or None, final_url=url)
+        if load_errors:
+            raise SeedTransportError(
+                "PACK_INVALID", "; ".join(str(error) for error in load_errors[:5])
+            )
+        notices, notice_errors = load_notice_files(pack_dir, manifest)
+        if notice_errors:
+            raise SeedTransportError(
+                "PACK_INVALID", "; ".join(str(error) for error in notice_errors[:5])
+            )
+        return FetchedPack(
+            manifest=manifest,
+            files=files,
+            notices=notices,
+            commit_sha=sha or None,
+            final_url=url,
+        )
 
 
-def _git_env(token: str | None) -> dict:
-    """The git subprocess environment (credentials ride ``GIT_CONFIG_*``)."""
-    env = {**os.environ}
+def _git_allowed_protocols(url: str) -> str:
+    """The ``GIT_ALLOW_PROTOCOL`` value for an already-validated remote URL.
+
+    A production remote is https (the grammar refuses everything else), so
+    only ``https`` is allowed — an ambient ``insteadOf`` rewrite cannot switch
+    the clone to ``file://``. A non-https URL can only reach here when the
+    grammar was bypassed (the local-repository test fixtures), where ``file``
+    is the protocol in use.
+    """
+    return "file" if urlparse(url).scheme in ("", "file") else "https"
+
+
+def _git_env(token: str | None, *, home: str | Path, protocols: str = "https") -> dict[str, str]:
+    """The hardened git subprocess environment.
+
+    Nothing ambient may steer the transport: system config is disabled
+    (``GIT_CONFIG_NOSYSTEM=1``), the global config is a private, normally
+    empty path under ``home``, and every inherited ``GIT_CONFIG_*`` entry is
+    dropped before the credential rides ``GIT_CONFIG_COUNT``. ``GIT_ALLOW_PROTOCOL``
+    is pinned to the remote's scheme (``https`` for every production remote)
+    so an ``insteadOf`` rewrite can never switch the clone to ``file://``.
+    Credentials ride only the ``GIT_CONFIG_*`` environment, never argv.
+    """
+    home_path = Path(home)
+    home_path.mkdir(parents=True, exist_ok=True)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_CONFIG_")}
+    env["HOME"] = str(home_path)
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = str(home_path / ".gitconfig")
+    env["GIT_ALLOW_PROTOCOL"] = protocols
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    for key in ("GIT_ASKPASS", "SSH_ASKPASS", "GIT_SSH", "GIT_SSH_COMMAND"):
+        env.pop(key, None)
     if token:
         env.update(
             {
@@ -518,8 +580,6 @@ def _git_env(token: str | None) -> dict:
                 "GIT_CONFIG_VALUE_0": f"Authorization: Bearer {token}",
             }
         )
-    env.pop("GIT_ASKPASS", None)
-    env["GIT_TERMINAL_PROMPT"] = "0"
     return env
 
 
@@ -545,11 +605,12 @@ async def ls_remote_tags(
     url = validate_https_url(uri, purpose="git uri")
     guard = seed_net_guard()
     await _check_and_resolve(url, guard=guard, resolver=resolver)
-    output = await _run_git(
-        ["ls-remote", "--tags", "--refs", url],
-        env=_git_env(token),
-        timeout=settings.HA_SEED_FETCH_TIMEOUT_SECONDS,
-    )
+    with tempfile.TemporaryDirectory(prefix="seed-tags-") as home:
+        output = await _run_git(
+            ["ls-remote", "--tags", "--refs", url],
+            env=_git_env(token, home=home, protocols=_git_allowed_protocols(url)),
+            timeout=settings.HA_SEED_FETCH_TIMEOUT_SECONDS,
+        )
     if len(output) > _MAX_TAG_LIST_BYTES:
         raise SeedTransportError(
             "FETCH_TOO_LARGE", f"tag listing exceeds the {_MAX_TAG_LIST_BYTES}-byte cap"
@@ -588,8 +649,8 @@ async def fetch_repo_index(
         raise SeedTransportError("REF_INVALID", "an index fetch needs a pinned tag")
     guard = seed_net_guard()
     await _check_and_resolve(url, guard=guard, resolver=resolver)
-    env = _git_env(token)
     with tempfile.TemporaryDirectory(prefix="seed-index-") as tmp:
+        env = _git_env(token, home=Path(tmp) / "home", protocols=_git_allowed_protocols(url))
         work = Path(tmp) / "repo"
         await _run_git(
             [
@@ -722,14 +783,23 @@ def _is_notice_entry(name: str) -> bool:
     return "/" not in name and (name.startswith("NOTICE") or name.startswith("LICENSE"))
 
 
-def split_archive(
-    data: bytes, *, max_entry_bytes: int | None = None, max_total_bytes: int | None = None
-) -> tuple[dict, dict[str, bytes]]:
-    """Extract + split an archive into ``(manifest, item_files)`` — the
-    ``parse_pack`` input shape (the manifest decoded, item files only).
+def split_archive_with_notices(
+    data: bytes,
+    *,
+    max_entry_bytes: int | None = None,
+    max_total_bytes: int | None = None,
+    require_notices: bool = True,
+) -> tuple[dict, dict[str, bytes], dict[str, bytes]]:
+    """Extract + split an archive into ``(manifest, item_files, notices)``.
 
-    Notice/licence entries are pinned by the manifest but are not item files:
-    they are verified against ``notices[]`` and kept out of the parse input.
+    The manifest and item files are the ``parse_pack`` input shape (and the
+    whole digest law); notice/licence entries are pinned by the manifest but
+    are not item files, so they are verified against ``notices[]`` and
+    returned separately. A pinned notice that is absent is refused when
+    ``require_notices`` is true (every fetch/upload door); the cached-pack
+    reader passes ``False`` so a cache written before notices were persisted
+    still parses, while any notice bytes that *are* present are always
+    digest-checked.
     """
     from app.core.seed_pack.manifest import MAX_ITEM_FILE_BYTES, MAX_PACK_TOTAL_BYTES
 
@@ -741,6 +811,10 @@ def split_archive(
     manifest_bytes = files.pop("manifest.json")
     try:
         manifest = json.loads(manifest_bytes.decode("utf-8"))
+    except RecursionError as exc:
+        raise SeedTransportError(
+            "ITEM_JSON_TOO_DEEP", "manifest.json nests beyond the parser limit"
+        ) from exc
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise SeedTransportError("ARCHIVE_INVALID", "manifest.json is not valid JSON") from exc
     if not isinstance(manifest, dict) or not manifest:
@@ -753,10 +827,36 @@ def split_archive(
         path = entry.get("path")
         digest = entry.get("sha256")
         content = notices.get(path)
-        if content is None or hashlib.sha256(content).hexdigest() != digest:
-            raise SeedTransportError(
-                "ARCHIVE_INVALID", f"pinned notice {path!r} is missing or changed"
-            )
+        if content is None:
+            if require_notices:
+                raise SeedTransportError("ARCHIVE_INVALID", f"pinned notice {path!r} is missing")
+            continue
+        if hashlib.sha256(content).hexdigest() != digest:
+            raise SeedTransportError("ARCHIVE_INVALID", f"pinned notice {path!r} has changed")
+    return manifest, files, notices
+
+
+def split_archive(
+    data: bytes,
+    *,
+    max_entry_bytes: int | None = None,
+    max_total_bytes: int | None = None,
+    require_notices: bool = True,
+) -> tuple[dict, dict[str, bytes]]:
+    """Extract + split an archive into ``(manifest, item_files)`` — the
+    ``parse_pack`` input shape (the manifest decoded, item files only).
+
+    Notice/licence entries are pinned by the manifest but are not item files:
+    they are verified against ``notices[]`` and kept out of the parse input
+    (see :func:`split_archive_with_notices` to keep the bytes). The cached
+    reader passes ``require_notices=False`` for a legacy cache.
+    """
+    manifest, files, _notices = split_archive_with_notices(
+        data,
+        max_entry_bytes=max_entry_bytes,
+        max_total_bytes=max_total_bytes,
+        require_notices=require_notices,
+    )
     return manifest, files
 
 
