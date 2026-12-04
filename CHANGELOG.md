@@ -86,6 +86,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   image-baked default source now runs the app-owned static stages, so the four
   figure rows from `backend/data/anatomy_figures` are seeded alongside the
   pack's body parts; a generic imported pack still gets neither.
+- **`apply --pack` accepts the bundle's pinned notices.** The archive lane now
+  permits exactly the notice paths the manifest pins (`notices[].path` and
+  `third_party[].notice`) in addition to `manifest.json` and `items/*.json`;
+  an unpinned root entry is still `ARCHIVE_ENTRY_FORBIDDEN`, and a missing
+  pinned notice still fails closed.
 
 ### Removed
 
