@@ -870,6 +870,11 @@ class Settings(BaseSettings):
     HA_SEED_SOURCE_ALLOW_PRIVATE: bool = False
     HA_SEED_FETCH_TIMEOUT_SECONDS: int = 300
     HA_SEED_FETCH_MAX_BYTES: int = 64 * 1024 * 1024
+    # Overlay-lane guardrails: the most enabled tenant-scope sources one tenant
+    # may register, and the minimum seconds between two syncs of the same
+    # tenant-scope source (0 disables either bound).
+    HA_SEED_TENANT_SOURCE_LIMIT: int = 20
+    HA_SEED_SYNC_MIN_INTERVAL_SECONDS: int = 60
     # Where the image bakes the verified default catalog pack. The loader
     # also honours a live environment value so a CLI invocation can point at
     # a fixture bundle after Settings was constructed.

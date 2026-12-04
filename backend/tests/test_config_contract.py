@@ -58,6 +58,10 @@ READ_ELSEWHERE = {
     "INTEGRATION_ALLOWED_HOSTS": ("app/ai/providers/service.py",),
     "INTEGRATION_BLOCK_PRIVATE_RANGES": ("app/ai/providers/service.py",),
     "HA_SEED_OFFICIAL_SNAPSHOT": ("app/services/seed/official_index.py",),
+    "GIT_ASKPASS": ("app/services/seed/transport.py",),
+    "GIT_CONFIG_COUNT": ("app/services/seed/transport.py",),
+    "GIT_CONFIG_KEY_0": ("app/services/seed/transport.py",),
+    "GIT_CONFIG_VALUE_0": ("app/services/seed/transport.py",),
 }
 
 # (b) env names set by tests specifically to prove they are IGNORED (the

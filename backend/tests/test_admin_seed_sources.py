@@ -16,8 +16,11 @@ Pinned behaviours:
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import uuid
+import zipfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -147,6 +150,27 @@ def _json_item(key: str, name: str) -> bytes:
         },
         sort_keys=True,
     ).encode("utf-8")
+
+
+def _zip_pack_with_notice(key: str, notice: bytes) -> bytes:
+    """A valid pack zip carrying one manifest-pinned ``NOTICE`` entry."""
+    items = _json_item(key, "Notice Med")
+    manifest = {
+        "id": f"notice-pack-{uuid.uuid4().hex[:8]}",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 100,
+        "item_files": [{"path": "items/medications.json", "sha256": content_digest(items)}],
+        "notices": [{"path": "NOTICE", "sha256": hashlib.sha256(notice).hexdigest()}],
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_STORED) as archive:
+        archive.writestr("manifest.json", json.dumps(manifest, sort_keys=True))
+        archive.writestr("items/medications.json", items)
+        archive.writestr("NOTICE", notice)
+    return buffer.getvalue()
 
 
 async def _create_file_source(client, headers, **payload):
@@ -875,3 +899,42 @@ async def test_install_default_refuses_a_revoked_non_matching_digest(
         assert revoked_row.status is SeedVersionStatus.REVOKED
 
     await _delete_default_source_rows()
+
+
+# -- persisted notices in the pack cache (lane 3 handoff) --------------------
+
+
+@pytest.mark.asyncio
+async def test_uploaded_notice_is_stored_and_re_read_from_the_cache(
+    async_client: AsyncClient, system_admin_headers
+):
+    from app.services.seed import sources_service, transport
+
+    add = await _create_file_source(async_client, system_admin_headers)
+    source = add.json()
+    notice = b"Third-party notices for the fixture pack.\n"
+    try:
+        upload = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source['id']}/upload",
+            headers=system_admin_headers,
+            files={
+                "file": (
+                    "pack.zip",
+                    _zip_pack_with_notice("notice-med", notice),
+                    "application/zip",
+                )
+            },
+        )
+        assert upload.status_code == 200, upload.text
+        version = upload.json()
+
+        cached = sources_service.read_pack_cache(uuid.UUID(source["id"]), version["digest"])
+        assert cached is not None, "the upload must persist the pack cache"
+        manifest, files, notices = transport.split_archive_with_notices(cached)
+        assert manifest["notices"] == [
+            {"path": "NOTICE", "sha256": hashlib.sha256(notice).hexdigest()}
+        ]
+        assert notices["NOTICE"] == notice
+        assert "NOTICE" not in files
+    finally:
+        await _cleanup_source(source["id"])

@@ -568,7 +568,14 @@ async def sync_source(
     session.add(version)
     await session.flush()
     await anyio.to_thread.run_sync(
-        partial(store_pack_cache, source.id, parsed.digest, parsed.manifest, fetched.files)
+        partial(
+            store_pack_cache,
+            source.id,
+            parsed.digest,
+            parsed.manifest,
+            fetched.files,
+            getattr(fetched, "notices", None),
+        )
     )
     source.last_error = None
     await log_audit_action(
@@ -1014,7 +1021,7 @@ async def register_upload(
     parsed digest pins the pending version (re-uploading the same content
     returns the existing row).
     """
-    from app.services.seed.transport import build_pack_from_single_json, build_pack_from_zip
+    from app.services.seed.transport import build_pack_from_single_json
 
     if source.kind is not SeedSourceKind.FILE:
         raise SeedSourceError(
@@ -1022,8 +1029,10 @@ async def register_upload(
             "only file sources accept uploads (git/registry sources sync, "
             "the default source is image-backed)",
         )
+    notices: dict[str, bytes] = {}
     if zipfile.is_zipfile(io.BytesIO(content)):
-        manifest, files, parsed, errors = build_pack_from_zip(content)
+        manifest, files, notices = transport.split_archive_with_notices(content)
+        parsed, errors = parse_pack(manifest, files)
         if errors or parsed is None:
             raise SeedSourceError("PACK_INVALID", "; ".join(str(error) for error in errors[:5]))
         _check_manifest_coherence(source, manifest)
@@ -1064,7 +1073,7 @@ async def register_upload(
     session.add(version)
     await session.flush()
     await anyio.to_thread.run_sync(
-        partial(store_pack_cache, source.id, digest, parsed.manifest, files)
+        partial(store_pack_cache, source.id, digest, parsed.manifest, files, notices)
     )
     await log_audit_action(
         tenant_id=source.tenant_id,
@@ -1162,7 +1171,14 @@ async def pack_for_version(
             f"{version.digest[:12]}… — sync to register the new digest",
         )
     await anyio.to_thread.run_sync(
-        partial(store_pack_cache, source.id, version.digest, parsed.manifest, fetched.files)
+        partial(
+            store_pack_cache,
+            source.id,
+            version.digest,
+            parsed.manifest,
+            fetched.files,
+            getattr(fetched, "notices", None),
+        )
     )
     return parsed
 
