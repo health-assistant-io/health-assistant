@@ -18,7 +18,9 @@ Pinned behaviors:
 * a fresh ``running`` run is superseded when the apply holds the advisory
   lock (a live applier would hold it — the crash leftover must not wedge
   the boot apply), and refuses with ``ALREADY_RUNNING`` without the lock;
-* the app-only side stages run for the bundled source only;
+* the app-only side/static stages run for the trusted app lanes only (the
+  retired ``bundled`` pack and the image-backed ``default`` catalog), never
+  for a generic imported pack;
 * a PARTIAL bundled apply keeps the pointer at boot (no restart loop) and
   logs the item-error count loudly;
 * the bundled source applies on digest change and skips when unchanged;
@@ -674,18 +676,29 @@ async def test_run_guard_refuses_fresh_running_without_lock(db):
 
 
 @pytest.mark.asyncio
-async def test_side_stages_run_bundled_only(db, monkeypatch, tmp_path):
-    """The app-only side stages run for the bundled source only — a
-    non-bundled pack runs its declared stages and never the side stages."""
+async def test_side_and_static_stages_run_for_app_lanes_only(db, monkeypatch, tmp_path):
+    """The app-only side and static stages run for the trusted app lanes only.
+
+    ``bundled`` is the retired dev/demo lane; ``default`` is the image-baked
+    catalog a fresh production install applies. Both get the retention
+    vocabulary and the app-owned anatomy figure assets; a generic imported pack
+    runs only its declared stages and must not get either.
+    """
     monkeypatch.setattr("app.core.config.settings.HA_UPLOAD_DIR", str(tmp_path / "uploads"))
     calls: list[str] = []
-    original = SeedService.seed_retention_policies
+    original_retention = SeedService.seed_retention_policies
+    original_figures = SeedService.seed_anatomy_figures
 
-    async def _spy(self, session):
+    async def _spy_retention(self, session):
         calls.append("retention_policies")
-        return await original(self, session)
+        return await original_retention(self, session)
 
-    monkeypatch.setattr(SeedService, "seed_retention_policies", _spy)
+    async def _spy_figures(self, session):
+        calls.append("anatomy_figures")
+        return await original_figures(self, session)
+
+    monkeypatch.setattr(SeedService, "seed_retention_policies", _spy_retention)
+    monkeypatch.setattr(SeedService, "seed_anatomy_figures", _spy_figures)
 
     pack = make_pack(
         {"medications.json": [med_item("side-med-a", "Side Med A")]}, pack_id="side-gate"
@@ -695,8 +708,21 @@ async def test_side_stages_run_bundled_only(db, monkeypatch, tmp_path):
         [PackApplication(source=source, version=version, pack=pack)]
     )
     assert outcome.ok, outcome.plan_docs
-    assert calls == [], "a non-bundled pack must not run the app-only side stages"
+    assert calls == [], "a generic pack must not run the app-owned side/static stages"
 
+    default_source, default_version = await make_source_version(
+        db, pack, kind=SeedSourceKind.DEFAULT, uri="test://side-gate-default"
+    )
+    default_outcome = await SeedPackApplier().apply(
+        [PackApplication(source=default_source, version=default_version, pack=pack)]
+    )
+    assert default_outcome.ok, default_outcome.plan_docs
+    assert calls == [
+        "retention_policies",
+        "anatomy_figures",
+    ], "the image-baked default source runs its side and static stages"
+
+    calls.clear()
     bundled_source, bundled_version = await make_source_version(
         db, pack, kind=SeedSourceKind.BUNDLED, uri="test://side-gate-bundled"
     )
@@ -704,13 +730,16 @@ async def test_side_stages_run_bundled_only(db, monkeypatch, tmp_path):
         [PackApplication(source=bundled_source, version=bundled_version, pack=pack)]
     )
     assert bundled_outcome.ok, bundled_outcome.plan_docs
-    assert calls == ["retention_policies"], "the bundled source runs its side stages"
+    assert calls == [
+        "retention_policies",
+        "anatomy_figures",
+    ], "the retired bundled lane keeps its side and static stages"
 
     await cleanup_med(db, "medication:side-med-a")
-    await db.delete(bundled_version)
-    await db.delete(bundled_source)
-    await db.delete(version)
-    await db.delete(source)
+    for row in (default_version, bundled_version, version):
+        await db.delete(row)
+    for row in (default_source, bundled_source, source):
+        await db.delete(row)
     await db.commit()
 
 
