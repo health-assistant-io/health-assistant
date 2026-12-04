@@ -11,9 +11,10 @@ snapshot adds the resolved ``repository``, release ``tag`` and ``commit`` to
 the index packs; the digest stays in wire form on disk and is normalized to the
 bare storage form when it is mapped onto a source/version row.
 
-While the snapshot is ``provisional`` (P1.8 has not published the first
-immutable tag yet) its digest is the **authoring bundle**, not a release-index
-digest — the tile says so and is not installable.
+While the snapshot is ``provisional`` (before the first immutable tag is
+published) its digest is the **authoring bundle**, not a release-index digest
+— the tile says so and is not installable. The committed snapshot now carries
+the first published tag, so it is no longer provisional.
 
 This module is deliberately network-free: it validates the JSON shapes and
 writes/reads the snapshot. Discovery (``ls-remote`` + per-tag index fetch) lives
@@ -390,8 +391,8 @@ def snapshot_tile() -> dict[str, Any] | None:
         "provisional": provisional,
         # The snapshot is discovery-only: install-default reads the image's
         # baked bundle, never the snapshot, so this tile must not offer Install
-        # (a provisional snapshot additionally points at the authoring bundle,
-        # not a published tag, until P1.8).
+        # (a provisional snapshot would additionally point at the authoring
+        # bundle, not a published tag).
         "installable": False,
         "install_endpoint": None,
         "pack_id": pack.get("id"),

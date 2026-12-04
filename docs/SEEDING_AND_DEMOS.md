@@ -417,13 +417,12 @@ mismatch). That pack is **available, not applied**:
   (kind `default`, version, digest, notices) built from the baked bundle, with
   no DB row. Without a baked bundle the same tile is synthesised from the
   app-shipped official snapshot (`backend/data/seed_repo/official-snapshot.json`
-  — repository, tag, commit and the authoring-bundle digest per pack from the
-  **provisional snapshot (not a published tag yet)**, written by
+  — repository, published tag `v2026.12.04.2`, commit and pack
+  id/version/licence/digest), written by
   `backend/scripts/sync_official_index.py`); a missing snapshot yields no tile.
   A snapshot tile is discovery-only and never offers Install
-  (`installable: false`, `install_endpoint: null`); while it is provisional it
-  also shows **Provisional — not yet published** (P1.8 publishes the tag and
-  regenerates the snapshot). Install always reads the image's baked bundle.
+  (`installable: false`, `install_endpoint: null`). Install always reads the
+  image's baked bundle.
   Neither path creates a row or fetches anything.
 - `POST /api/v1/admin/seed-sources/install-default` (SYSTEM_ADMIN) creates the
   `default` source and runs the normal lane: sync registers the baked derived

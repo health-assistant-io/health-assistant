@@ -69,7 +69,7 @@ export interface SeedSource {
   available?: boolean;
   /** True for a tile synthesised from the app-shipped official snapshot. */
   snapshot?: boolean;
-  /** The snapshot is provisional until P1.8 publishes the first tag. */
+  /** True when the snapshot predates the first published tag (kept optional). */
   provisional?: boolean;
   /** False for a snapshot tile — it is discovery-only, install reads the bundle. */
   installable?: boolean;

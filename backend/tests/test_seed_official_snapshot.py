@@ -2,11 +2,11 @@
 
 Pinned behaviours:
 
-* the committed snapshot validates and carries the authoring-bundle digest per
-  pack (provisional until P1.8 publishes the first immutable tag);
-* the Sources page synthesises a discovery-only tile from the provisional
-  snapshot when no baked bundle exists, creates **no DB row**, never fetches
-  and is **not installable** (the baked-bundle tile stays installable);
+* the committed snapshot validates and carries the published tag's pack
+  id/version/licence/digest (``v2026.12.04.2``, non-provisional);
+* the Sources page synthesises a discovery-only tile from the snapshot when no
+  baked bundle exists, creates **no DB row**, never fetches and is **not
+  installable** (the baked-bundle tile stays installable);
 * an absent snapshot yields no tile; a corrupt baked bundle is a typed refusal,
   never silently replaced by the snapshot;
 * ``scripts/sync_official_index.py`` writes a deterministic snapshot from a
@@ -22,8 +22,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 
 from app.core.database import AsyncSessionLocal
-from app.core.seed_pack.bundled import build_bundled_pack, write_bundled_pack
-from app.core.seed_pack.canonical import pack_digest
+from app.core.seed_pack.bundled import write_bundled_pack
 from app.models.seed_source_model import SeedSource
 from app.models.user_model import Role
 from app.services.seed import catalog_admin_service, official_index
@@ -92,18 +91,26 @@ async def _default_source_count() -> int:
         )
 
 
-def test_committed_snapshot_is_valid_and_publishes_a_digest():
+def test_committed_snapshot_is_valid_and_publishes_the_tag():
     snapshot = official_index.load_official_snapshot()
     assert snapshot is not None
     assert snapshot["repository"] == "https://github.com/health-assistant-io/health-assistant-seeds"
-    assert snapshot["provisional"] is True, (
-        "The official snapshot is no longer provisional: P1.8 published the first tag. "
-        "Regenerate the snapshot from the published seeds repository and update this "
-        "tripwire (and the overview test) instead of flipping it blindly."
+    assert snapshot["tag"] == "v2026.12.04.2"
+    assert snapshot["commit"] == "a5367ebe5e56fdd5024f4ba4ac8b116cefd8240b"
+    assert not snapshot.get("provisional"), (
+        "The official snapshot must carry the published tag, not a provisional marker. "
+        "Regenerate it with sync_official_index.py against the tagged seeds checkout."
     )
     assert official_index.is_release_tag(snapshot["tag"])
     assert len(snapshot["commit"]) == 40
     assert snapshot["packs"]
+    catalog = official_index.select_pack(snapshot["packs"])
+    assert catalog is not None
+    assert catalog["id"] == "health-core-catalog"
+    assert catalog["version"] == "1.0.1"
+    assert catalog["license"] == "CC-BY-4.0"
+    expected_digest = "sha256:424cc6a1a4cacf558058fa38fd1f3db9851416a9d8ed01dc4bd34f0a82cfccbc"
+    assert catalog["digest"] == expected_digest
     for pack in snapshot["packs"]:
         assert pack["digest"].startswith("sha256:")
         assert len(pack["digest"]) == len("sha256:") + 64
@@ -127,12 +134,13 @@ async def test_available_tile_is_synthesised_from_the_snapshot_without_a_row(
     assert tile["kind"] == "default"
     assert tile["snapshot"] is True
     assert tile["available"] is True
-    assert tile["provisional"] is True
+    assert tile["provisional"] is False
     assert tile["installable"] is False
     assert tile["install_endpoint"] is None
-    assert tile["ref_spec"] == "v2026.12.03"
-    assert tile["subpath"] == "packs/neuronection/health-default-catalog"
-    assert tile["pack_id"]
+    assert tile["ref_spec"] == "v2026.12.04.2"
+    assert tile["subpath"] == "packs/neuronection/health-core-catalog"
+    assert tile["pack_id"] == "health-core-catalog"
+    assert tile["pack_version"] == "1.0.1"
     assert len(tile["digest"]) == 64
     assert tile["published_digest"].startswith("sha256:")
     assert await _default_source_count() == 0, "the tile must not create a DB row"
@@ -178,33 +186,36 @@ def test_corrupt_baked_bundle_is_not_masked_as_the_snapshot(tmp_path, monkeypatc
     assert excinfo.value.code == "PACK_INVALID"
 
 
-def test_committed_provisional_snapshot_matches_the_authoring_bundle(tmp_path):
-    """Snapshot drift fails the test/release path via ``--check``.
+def test_committed_snapshot_passes_the_check_gate_from_its_published_packs(tmp_path):
+    """The committed snapshot must be exactly what the writer produces.
 
-    While the snapshot is provisional its digest is the authoring bundle's.
-    P1.8 replaces it with the published tag's digest, at which point this test
-    skips and the tripwire in ``test_committed_snapshot...`` forces the update.
+    The release check runs ``--check`` against the tagged seeds checkout; this
+    offline guard catches a hand-edited snapshot by rebuilding the index from
+    the snapshot's own published pack entries and running the same gate.
     """
     snapshot = official_index.load_official_snapshot()
     assert snapshot is not None
-    if not snapshot.get("provisional"):
-        pytest.skip("published snapshot (P1.8): verify against the seeds repo index instead")
-
-    manifest, files = build_bundled_pack()
-    committed = snapshot["packs"][0]
-    index = _index(pack_id=committed["id"])
-    pack = index["packs"][0]
-    pack.update(
-        {
-            "path": committed["path"],
-            "manifest": committed["manifest"],
-            "itemTypes": committed["itemTypes"],
-            "license": manifest["license"],
-            "role": manifest.get("role", "catalog"),
-            "version": manifest["version"],
-            "digest": f"sha256:{pack_digest(manifest, files)}",
-        }
-    )
+    index = {
+        "schemaVersion": 1,
+        "kind": "seed-repo",
+        "publisher": {"id": "neuronection", "name": "Neuronection"},
+        "packs": [
+            {
+                key: pack[key]
+                for key in (
+                    "id",
+                    "path",
+                    "manifest",
+                    "itemTypes",
+                    "license",
+                    "role",
+                    "version",
+                    "digest",
+                )
+            }
+            for pack in snapshot["packs"]
+        ],
+    }
     index_path = tmp_path / "seed-repo.json"
     index_path.write_text(json.dumps(index), encoding="utf-8")
 
@@ -220,11 +231,10 @@ def test_committed_provisional_snapshot_matches_the_authoring_bundle(tmp_path):
         "--out",
         str(official_index.snapshot_path()),
         "--check",
-        "--allow-provisional",
     ]
     assert sync_official_index.main(args) == 0, (
-        "the committed provisional snapshot drifted from the authoring bundle — "
-        "regenerate it with sync_official_index.py"
+        "the committed snapshot drifted from its published pack entries — "
+        "regenerate it with sync_official_index.py against the tagged seeds checkout"
     )
 
 

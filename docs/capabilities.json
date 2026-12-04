@@ -208,7 +208,7 @@
         "The Sources page shows the official catalog snapshot before any DB row exists, without a boot fetch",
         "Check for updates reads the stored repository's release tags and each candidate tag's index digest",
         "Pinning a tag registers its digest as a pending version and refuses drift before apply",
-        "A provisional snapshot is labelled, and a snapshot tile never offers Install",
+        "The official snapshot shows the published tag, version and digest, and a snapshot tile never offers Install",
         "Tenant admins never see the official tile or the check/pin actions"
       ],
       "links": [

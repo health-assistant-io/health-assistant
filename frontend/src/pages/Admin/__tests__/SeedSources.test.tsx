@@ -493,14 +493,14 @@ describe('SeedSources', () => {
     }
   });
 
-  it('marks a provisional snapshot tile and hides Install', async () => {
+  it('renders a published snapshot tile as Available and hides Install', async () => {
     const tile = {
       ...sourceRow(),
       id: null as unknown as string,
       kind: 'default' as const,
       uri: 'https://github.com/health-assistant-io/health-assistant-seeds',
-      ref_spec: 'v2026.12.03',
-      subpath: 'packs/neuronection/health-default-catalog',
+      ref_spec: 'v2026.12.04.2',
+      subpath: 'packs/neuronection/health-core-catalog',
       priority: 0,
       enabled: false,
       current_version_id: null,
@@ -508,11 +508,11 @@ describe('SeedSources', () => {
       synthetic: true,
       available: true,
       snapshot: true,
-      provisional: true,
+      provisional: false,
       installable: false,
       install_endpoint: null,
-      pack_id: 'health-default-catalog',
-      pack_version: '1.0.0',
+      pack_id: 'health-core-catalog',
+      pack_version: '1.0.1',
       digest: 'd'.repeat(64),
       notices: [],
       update_available: null,
@@ -521,12 +521,14 @@ describe('SeedSources', () => {
 
     render(<SeedSources scope="system" />);
 
-    expect((await screen.findAllByText('Provisional — not yet published')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Available')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Provisional — not yet published')).not.toBeInTheDocument();
+    expect(screen.getByText('health-core-catalog v1.0.1')).toBeInTheDocument();
     expect(
       screen.getByText('https://github.com/health-assistant-io/health-assistant-seeds'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('v2026.12.03 · packs/neuronection/health-default-catalog'),
+      screen.getByText('v2026.12.04.2 · packs/neuronection/health-core-catalog'),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Install default catalog' }),
