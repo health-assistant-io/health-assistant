@@ -303,6 +303,67 @@ def test_pack_zip_rejects_a_changed_pinned_notice():
     assert excinfo.value.code == "ARCHIVE_INVALID"
 
 
+def test_archive_accepts_manifest_pinned_root_notices():
+    notice = b"pack notice\n"
+    third_party = b"third party notices\n"
+    data = _pack_zip(
+        manifest_extra={
+            "notices": [{"path": "NOTICE", "sha256": hashlib.sha256(notice).hexdigest()}],
+            "third_party": [
+                {"system": "loinc", "license": "LOINC", "notice": "THIRD-PARTY-NOTICES"}
+            ],
+        },
+        extra_entries={"NOTICE": notice, "THIRD-PARTY-NOTICES": third_party},
+    )
+    manifest, files, notices = transport.split_archive_with_notices(data)
+    assert manifest["id"] == "transport-test-pack"
+    assert set(files) == {"items/medications.json"}, "notices never enter the digest file set"
+    assert notices["NOTICE"] == notice
+    assert notices["THIRD-PARTY-NOTICES"] == third_party
+
+
+def test_archive_refuses_an_unpinned_root_file():
+    """Only a manifest-pinned notice widens the allowlist; an arbitrary root
+    file is still ``ARCHIVE_ENTRY_FORBIDDEN``."""
+    data = _pack_zip(extra_entries={"EVIL.txt": b"nope\n"})
+    with pytest.raises(SeedTransportError) as excinfo:
+        transport.split_archive_with_notices(data)
+    assert excinfo.value.code == "ARCHIVE_ENTRY_FORBIDDEN"
+
+
+def test_archive_fails_closed_when_a_pinned_notice_is_absent():
+    data = _pack_zip(
+        manifest_extra={
+            "notices": [{"path": "THIRD-PARTY-NOTICES", "sha256": hashlib.sha256(b"x").hexdigest()}]
+        }
+    )
+    with pytest.raises(SeedTransportError) as excinfo:
+        transport.split_archive_with_notices(data)
+    assert excinfo.value.code == "ARCHIVE_INVALID"
+    assert "pinned notice" in str(excinfo.value)
+
+
+def test_archive_pinned_notice_path_must_be_safe():
+    """A hostile pinned path never widens the allowlist."""
+    for path in ("../EVIL.txt", "items/EVIL.txt", "/etc/passwd", "a\\b"):
+        data = _pack_zip(
+            manifest_extra={"notices": [{"path": path, "sha256": "0" * 64}]},
+            extra_entries={path: b"nope\n"},
+        )
+        with pytest.raises(SeedTransportError) as excinfo:
+            transport.split_archive_with_notices(data)
+        assert excinfo.value.code in {"ARCHIVE_ENTRY_FORBIDDEN", "ARCHIVE_PATH_TRAVERSAL"}
+
+
+def test_archive_legacy_notice_allowlist_without_a_manifest_pin():
+    """No ``notices[]``/``third_party[]``: the legacy root NOTICE*/LICENSE*
+    allowlist still applies."""
+    data = _pack_zip(extra_entries={"NOTICE": b"legacy notice\n", "LICENSE": b"MIT\n"})
+    _manifest, files, notices = transport.split_archive_with_notices(data)
+    assert set(files) == {"items/medications.json"}
+    assert notices == {"NOTICE": b"legacy notice\n", "LICENSE": b"MIT\n"}
+
+
 def test_archive_refuses_unknown_entries():
     data = _pack_zip(extra_entries={"run.sh": b"#!/bin/sh\n"})
     with pytest.raises(SeedTransportError) as excinfo:
