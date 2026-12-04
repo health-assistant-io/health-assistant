@@ -8,7 +8,7 @@ overrides:
   brace-expansion@1: 1.1.21
   brace-expansion@2: 2.1.7
   brace-expansion@5: 5.0.12
-  dompurify: 3.4.17
+  dompurify: ^3.5.0
   fast-uri: 3.1.9
   follow-redirects: 1.16.2
   katex: 0.19.1
@@ -73,8 +73,8 @@ importers:
         specifier: ^4.4.0
         version: 4.4.0(dexie@4.4.7)(react@18.3.1)
       dompurify:
-        specifier: 3.4.17
-        version: 3.4.17
+        specifier: ^3.5.0
+        version: 3.5.1
       html-to-image:
         specifier: ^1.11.13
         version: 1.11.13
@@ -2756,8 +2756,8 @@ packages:
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.1:
+    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -5778,7 +5778,7 @@ snapshots:
       d3-force: 3.0.1
       dagre: 0.8.5
       date-fns: 4.4.0
-      dompurify: 3.4.17
+      dompurify: 3.5.1
       html-to-image: 1.11.13
       katex: 0.19.1
       lucide-react: 1.77.0(@types/react@18.3.31)(react@18.3.1)
@@ -6892,7 +6892,7 @@ snapshots:
 
   '@types/dompurify@3.2.0':
     dependencies:
-      dompurify: 3.4.17
+      dompurify: 3.5.1
 
   '@types/estree-jsx@1.0.5':
     dependencies:
@@ -7699,7 +7699,7 @@ snapshots:
 
   dom-accessibility-api@0.6.3: {}
 
-  dompurify@3.4.17:
+  dompurify@3.5.1:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -8833,7 +8833,7 @@ snapshots:
       d3-sankey: 0.12.3
       dagre-d3-es: 7.0.14
       dayjs: 1.11.23
-      dompurify: 3.4.17
+      dompurify: 3.5.1
       elkjs: 0.12.1
       es-toolkit: 1.52.0
       katex: 0.19.1
