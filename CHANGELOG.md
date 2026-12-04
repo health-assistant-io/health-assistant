@@ -82,6 +82,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The offline lock gate verifies a real pack.** CI runs
   `--verify-lock --pack-dir` against a committed fixture pack and fails on a
   tampered file, digest or notice.
+- **The anatomy atlas is populated on a fresh default install.** The
+  image-baked default source now runs the app-owned static stages, so the four
+  figure rows from `backend/data/anatomy_figures` are seeded alongside the
+  pack's body parts; a generic imported pack still gets neither.
 
 ### Removed
 
