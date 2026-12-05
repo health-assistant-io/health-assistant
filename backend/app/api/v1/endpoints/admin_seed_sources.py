@@ -48,6 +48,7 @@ _STATUS_FOR_CODE = {
     "BUNDLED_IMMUTABLE": 409,
     "VERSION_NOT_PENDING": 409,
     "VERSION_NOT_APPROVED": 409,
+    "VERSION_MISMATCH": 409,
     "ALREADY_RUNNING": 409,
     "PACK_INVALID": 422,
     "INDEX_INVALID": 422,
@@ -103,6 +104,19 @@ class ApplyRequest(BaseModel):
     """The apply door: the default is the read-only plan preview."""
 
     apply: bool = False
+
+
+class InstallDefaultRequest(BaseModel):
+    """The default-catalog door: preview first, then apply the exact pins.
+
+    ``apply`` defaults to true so a bodyless call keeps the one-shot install
+    (CLI/back-compat); the UI sends ``{"apply": false}`` first and then the
+    preview's ``version_id``/``digest``.
+    """
+
+    apply: bool = True
+    version_id: str | None = None
+    digest: str | None = None
 
 
 class RejectRequest(BaseModel):
@@ -197,19 +211,30 @@ async def create_source(
 
 @router.post("/install-default")
 async def install_default_catalog(
+    payload: InstallDefaultRequest | None = None,
     current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """Install the image-baked default catalog (SYSTEM_ADMIN).
 
-    One admin action over the normal lane: ensure the ``default`` source,
-    sync the baked bundle (a pending derived digest, no network), approve it
-    and apply it. The Sources view already shows the synthesised *available*
-    tile before this runs; an absent baked bundle is a typed
-    ``PACK_NOT_FOUND`` (nothing is fabricated).
+    The UI previews first: ``{"apply": false}`` ensures the ``default``
+    source, syncs the baked bundle (a pending derived digest, no network) and
+    returns the read-only plan plus the target version/source — nothing is
+    approved or applied. The admin then sends ``{"apply": true}`` with the
+    preview's ``version_id``/``digest``; a changed baked pack is a typed
+    ``VERSION_MISMATCH``/``DIGEST_DRIFT`` instead of a silent different
+    install. A bodyless call still runs the whole sync → approve → apply lane
+    (CLI/back-compat). An absent baked bundle is a typed ``PACK_NOT_FOUND``
+    (nothing is fabricated).
     """
     try:
-        result = await sources_service.install_default(db, actor=current_user)
+        result = await sources_service.install_default(
+            db,
+            actor=current_user,
+            apply=payload.apply if payload is not None else True,
+            version_id=payload.version_id if payload is not None else None,
+            digest=payload.digest if payload is not None else None,
+        )
     except (SeedSourceError, SeedTransportError) as exc:
         await db.commit()
         raise _typed_error(exc) from exc

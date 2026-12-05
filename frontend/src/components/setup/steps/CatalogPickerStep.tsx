@@ -10,6 +10,7 @@ import {
   listSeedSources,
   seedApiError,
   type CatalogStatus,
+  type InstallDefaultPreview,
   type SeedPackRole,
   type SeedSource,
 } from '../../../services/seedSourcesService';
@@ -39,10 +40,12 @@ function sourceRole(source: SeedSource): SeedPackRole {
  *
  * Shows the image-baked default catalog as a synthetic "available" tile
  * (the backend merges it from the baked bundle before any DB row exists),
- * grouped by pack role. The admin can install the default through the normal
- * sync → approve → apply lane, import another pack, or continue without a
- * catalog (advanced: the clinical write gate stays on). Pack version, digest
- * and notices are shown before the install.
+ * grouped by pack role. Install is two-step: the first click prepares the
+ * version and shows the read-only plan (stage/item counts), and only the
+ * explicit confirm re-calls with ``apply: true`` and the preview's
+ * version/digest. The admin can also import another pack or continue without
+ * a catalog (advanced: the clinical write gate stays on). Pack version,
+ * digest and notices are shown before the install.
  */
 export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
   step,
@@ -55,6 +58,7 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
   const [status, setStatus] = useState<CatalogStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [installing, setInstalling] = useState(false);
+  const [preview, setPreview] = useState<InstallDefaultPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [continued, setContinued] = useState(false);
 
@@ -106,12 +110,36 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
     available && available.installable !== false && available.install_endpoint,
   );
 
-  const onInstall = async () => {
+  const onPreview = async () => {
     setInstalling(true);
     setError(null);
     try {
-      await installDefaultCatalog();
+      const result = await installDefaultCatalog({ apply: false });
+      if (result.status !== 'preview') return;
+      setPreview(result);
+    } catch (err) {
+      const typed = seedApiError(err);
+      setError(
+        typed?.message ??
+          t('seed_sources.catalog.preview_failed', 'Could not prepare the catalog preview.'),
+      );
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  const onConfirm = async () => {
+    if (!preview) return;
+    setInstalling(true);
+    setError(null);
+    try {
+      await installDefaultCatalog({
+        apply: true,
+        versionId: preview.version.id,
+        digest: preview.version.digest,
+      });
       toast.success(t('seed_sources.catalog.installed', 'Default catalog installed and applied.'));
+      setPreview(null);
       await load();
     } catch (err) {
       const typed = seedApiError(err);
@@ -123,6 +151,12 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
       setInstalling(false);
     }
   };
+
+  const stageRows = preview
+    ? Object.entries(preview.plan.stages).filter(([, entries]) => entries.length > 0)
+    : [];
+  const totalItems = stageRows.reduce((count, [, entries]) => count + entries.length, 0);
+  const planSummary = preview?.plan.summary;
 
   if (loading) {
     return (
@@ -185,12 +219,21 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
               </div>
             </div>
             {installable ? (
-              <Button onClick={onInstall} disabled={installing}>
-                <Download className="w-4 h-4 mr-2" />
-                {installing
-                  ? t('common.loading', 'Loading…')
-                  : t('seed_sources.catalog.install', 'Install default catalog')}
-              </Button>
+              preview ? (
+                <Button onClick={onConfirm} disabled={installing}>
+                  <CheckCircle2 className="w-4 h-4 mr-2" />
+                  {installing
+                    ? t('common.loading', 'Loading…')
+                    : t('seed_sources.catalog.confirm_install', 'Confirm & install')}
+                </Button>
+              ) : (
+                <Button onClick={onPreview} disabled={installing}>
+                  <Download className="w-4 h-4 mr-2" />
+                  {installing
+                    ? t('common.loading', 'Loading…')
+                    : t('seed_sources.catalog.install', 'Install default catalog')}
+                </Button>
+              )
             ) : (
               <p className="text-xs text-gray-600 dark:text-dark-muted max-w-56">
                 {available.provisional
@@ -202,6 +245,50 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
               </p>
             )}
           </div>
+
+          {preview && (
+            <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-white/70 dark:bg-dark-surface/60 p-3 text-xs space-y-2">
+              <div className="font-semibold text-brand-navy dark:text-dark-text">
+                {t('seed_sources.catalog.preview_title', 'Review before installing')}
+              </div>
+              <p className="text-gray-600 dark:text-dark-muted">
+                {t(
+                  'seed_sources.catalog.preview_hint',
+                  'The version is prepared but nothing is installed yet. Confirm to approve and apply this exact version and digest.',
+                )}
+              </p>
+              <p className="text-gray-700 dark:text-dark-text">
+                {t('seed_sources.catalog.preview_summary', {
+                  total: totalItems,
+                  create: planSummary?.create ?? 0,
+                  update: planSummary?.update ?? 0,
+                  skip: planSummary?.skip ?? 0,
+                  conflict: planSummary?.conflict ?? 0,
+                  defaultValue:
+                    '{{total}} planned — {{create}} create · {{update}} update · {{skip}} skip · {{conflict}} conflict',
+                })}
+              </p>
+              {stageRows.length > 0 && (
+                <ul className="list-disc pl-4 space-y-0.5 text-gray-600 dark:text-dark-muted">
+                  {stageRows.map(([stage, entries]) => (
+                    <li key={stage}>
+                      {t('seed_sources.catalog.preview_stage', {
+                        stage,
+                        count: entries.length,
+                        defaultValue: '{{stage}} ({{count}})',
+                      })}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button variant="ghost" onClick={() => setPreview(null)} disabled={installing}>
+                  {t('common.cancel', 'Cancel')}
+                </Button>
+              </div>
+            </div>
+          )}
+
           {notices.length > 0 && (
             <div className="text-xs text-gray-600 dark:text-dark-muted">
               <div className="font-semibold mb-1">{t('seed_sources.catalog.notices', 'Notices')}</div>

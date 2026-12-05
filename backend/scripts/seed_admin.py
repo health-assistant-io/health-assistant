@@ -7,15 +7,17 @@ the container entrypoint: boot keeps writing no catalog rows.
 Commands::
 
     python scripts/seed_admin.py status [--json]
-    python scripts/seed_admin.py apply --default [--dry-run] [--json]
+    python scripts/seed_admin.py apply --default [--plan] [--dry-run] [--json]
     python scripts/seed_admin.py apply --pack <dir-or-zip> [--dry-run] [--json]
 
 ``status`` lists the sources and shows the synthesised *available* default
 tile (and whether the catalog is empty). ``apply --default`` installs the
-image-baked default through the normal sync → approve → apply lane.
-``apply --pack`` registers a local pack as a ``file`` source and follows the
-same lane. ``--dry-run`` prints the manifest/plan summary and writes no
-catalog; an absent baked bundle is a typed error (nothing is fabricated).
+image-baked default through the normal sync → approve → apply lane;
+``apply --default --plan`` instead prints the read-only plan (the pending
+version is registered, nothing is approved or applied). ``apply --pack``
+registers a local pack as a ``file`` source and follows the same lane.
+``--dry-run`` prints the manifest/plan summary and writes no catalog; an
+absent baked bundle is a typed error (nothing is fabricated).
 """
 
 from __future__ import annotations
@@ -64,6 +66,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     apply.add_argument(
         "--dry-run", action="store_true", help="print the manifest/plan summary only"
+    )
+    apply.add_argument(
+        "--plan",
+        action="store_true",
+        help="preview the default catalog plan (registers the pending version, installs nothing)",
     )
     apply.add_argument("--json", action="store_true", help="machine-readable output")
     return parser
@@ -154,7 +161,7 @@ async def _status() -> dict:
             }
 
 
-async def _apply_default(dry_run: bool) -> dict:
+async def _apply_default(dry_run: bool, plan: bool = False) -> dict:
     from app.core import tenant_context
     from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
     from app.services.seed import sources_service
@@ -174,9 +181,13 @@ async def _apply_default(dry_run: bool) -> dict:
         }
     with tenant_context.system_scope("cli:seed-admin:apply-default"):
         async with AsyncSessionLocal() as session:
-            result = await sources_service.install_default(session, actor=_CliActor())
+            # ``--plan`` is the same preview the UI uses: the pending version
+            # is registered and planned, but nothing is approved or applied.
+            result = await sources_service.install_default(
+                session, actor=_CliActor(), apply=not plan
+            )
             await session.commit()
-            return _mark_apply_failures(result)
+            return result if plan else _mark_apply_failures(result)
 
 
 async def _apply_pack(path: Path, dry_run: bool) -> dict:
@@ -269,7 +280,7 @@ async def _main_async(args: argparse.Namespace) -> dict:
         if bool(args.default) == bool(args.pack):
             raise SystemExit("choose exactly one of --default or --pack <path>")
         if args.default:
-            payload = await _apply_default(bool(args.dry_run))
+            payload = await _apply_default(bool(args.dry_run), bool(args.plan))
         else:
             payload = await _apply_pack(Path(args.pack).expanduser(), bool(args.dry_run))
     else:  # pragma: no cover - argparse enforces

@@ -425,17 +425,24 @@ mismatch). That pack is **available, not applied**:
   image's baked bundle.
   Neither path creates a row or fetches anything.
 - `POST /api/v1/admin/seed-sources/install-default` (SYSTEM_ADMIN) creates the
-  `default` source and runs the normal lane: sync registers the baked derived
-  digest as `pending` (no network), the admin's action approves it, and apply
-  runs. An absent baked bundle is a typed `PACK_NOT_FOUND`; nothing is
-  fabricated.
+  `default` source and runs the normal lane. The UI previews first:
+  `{"apply": false}` syncs the baked derived digest as `pending` (no network)
+  and returns the read-only plan plus the target version/source, approving and
+  applying nothing. The admin then confirms with the preview's
+  `version_id`/`digest` (`{"apply": true, …}`); a baked pack that changed in
+  between is a typed `VERSION_MISMATCH`/`DIGEST_DRIFT` instead of a silent
+  different install. A bodyless call keeps the one-shot sync → approve → apply
+  (CLI/back-compat). An absent baked bundle is a typed `PACK_NOT_FOUND`;
+  nothing is fabricated.
 - The setup wizard's **Catalog** step (`system.catalog_seeded`) renders the
   picker grouped by pack role (`catalog` / `supplement` / `overlay`): install
   the default, import another pack, or *Continue without a catalog* (advanced).
-  It shows the pack version, digest and notices before install.
+  It shows the pack version, digest and notices, then previews the plan
+  (stage/item counts) and requires an explicit confirm before applying.
 - The same lane is exposed to operators as `backend/scripts/seed_admin.py`:
-  `status`, `apply --default`, `apply --pack <dir-or-zip>`, `--dry-run`,
-  `--json`. It is **never** run by the installer or the entrypoint.
+  `status`, `apply --default`, `apply --default --plan` (preview only),
+  `apply --pack <dir-or-zip>`, `--dry-run`, `--json`. It is **never** run by
+  the installer or the entrypoint.
 - **One active catalog per item type per scope**: approving a second `catalog`
   that overlaps another active catalog's item files is refused with
   `COMPOSITION_CONFLICT` (before the status flips; dev warns, production
