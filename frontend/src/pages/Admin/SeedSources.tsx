@@ -470,6 +470,17 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                       <span className="text-xs text-gray-500 dark:text-dark-muted">
                         {[source.ref_spec, source.subpath].filter(Boolean).join(' · ') || '—'}
                       </span>
+                      {source.operator_import && (
+                        <span className="mt-1 flex flex-wrap items-center gap-1">
+                          <Badge variant="warning">
+                            {t('seed_sources.operator_import_badge', 'Operator import')}
+                          </Badge>
+                          <span className="text-xs text-gray-500 dark:text-dark-muted">
+                            {t('seed_sources.operator_license', 'Licence')}:{' '}
+                            {version?.pack_license ?? '—'}
+                          </span>
+                        </span>
+                      )}
                       {source.last_error && (
                         <span className="mt-1 flex items-start gap-1 text-xs text-red-600 dark:text-red-400">
                           <Ban className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />

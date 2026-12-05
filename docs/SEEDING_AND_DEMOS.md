@@ -353,6 +353,28 @@ to the source row — a pack that disagrees is refused (`SCOPE_MISMATCH` /
 afterwards trust the **source row's** priority alone, so the precedence
 ladder can never drift from what was approved.
 
+**Operator-imported packs.** The public repository gate enforces
+the pack-licence allowlist (`LICENSE_ALLOWLIST`), but an operator may import
+their own catalogue — an affiliate edition or a proprietary formulary — whose
+licence sits outside it. That waiver is a fact of **one source**, not a global
+mode: only a `SYSTEM_ADMIN` can set `operator_import` on a **system-scope**
+`file` or `git` source. A tenant admin, a `registry` source and the `default`
+lane that set it are refused with `403 FORBIDDEN_OPERATOR_IMPORT`; the fact is
+recorded on the source row and in the `seed.source.create` audit payload.
+
+When the flag is on, `validate_manifest` accepts a licence outside the
+allowlist as a non-empty printable string of at most 120 characters. It does
+**not** waive anything else: `notices[]` and a complete `third_party[]` are
+mandatory whenever the waiver is actually used (an allowlisted licence keeps
+the old rules), path safety, digest pins, size/JSON caps and licensed-term
+attribution all still apply, and a pack that fails the allowlist with the flag
+off still fails. The flag is threaded through **every** revalidation — sync,
+upload, the content-cache read and `pack_for_version` — so a pack accepted at
+sync is still accepted at apply, and flipping the flag off makes the same pack
+fail at apply. The version view exposes the declared `pack_license` and the
+Sources UI shows an **Operator import** badge with that licence. The app is the
+transport, not the distributor: approval remains the operator's licence gate.
+
 **Lifecycle.** `pending → approved / rejected`, `approved → revoked` — every
 transition digest-bound and audited. Approval flips the status only; the
 pointer advances on a successful apply. Revocation **re-applies the previous
@@ -388,7 +410,8 @@ permission-gated by `seed_source:read` / `seed_source:manage` /
 pack id + version, digest, declared file count, priority, scope, enabled
 state, last error / last check), the add-source wizard (file upload or
 git/registry URL + secret slot, plus pinned ref + subpath for git, with the
-scope's priority band defaults), the plan/diff preview (per-stage entries
+scope's priority band defaults and — for a system-scope file/git source — the
+**Operator import** checkbox), the plan/diff preview (per-stage entries
 with create/update/no-op/skip/
 conflict/retire badges, warnings, `update available` rows and item errors),
 approve / reject (with reason) / revoke, sync now, disable / retire, and the

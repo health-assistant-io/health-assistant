@@ -155,7 +155,7 @@
       "category": "integrate",
       "status": "shipped",
       "proofs": [
-        "Every pack version is digest-pinned and applied only after an admin approves that exact digest",
+        "Every pack is digest-pinned and approved before apply; an operator licence needs an audited per-source admin waiver",
         "Revoking a version re-applies the previous one and restores what it retired — rows are retired, never deleted",
         "Remote fetches run through the SSRF-guarded transport with pinned refs and size/time caps; credentials live only in a secret slot",
         "A user-edited row always wins; adopting an available pack update is an explicit, audited action",

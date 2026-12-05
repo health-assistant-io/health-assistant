@@ -148,6 +148,17 @@ export function PlanPreviewModal({
       t('seed_sources.plan.adopted', 'Pack updates adopted — the pack content now wins.'),
     );
 
+  const description = [
+    version.pack_id
+      ? `${version.pack_id} v${version.pack_version ?? '—'} · ${version.digest.slice(0, 12)}…`
+      : `${t('seed_sources.digest', 'Digest')} ${version.digest.slice(0, 12)}…`,
+    version.pack_license
+      ? `${t('seed_sources.plan.license', 'Licence')}: ${version.pack_license}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <>
       <PanelModal
@@ -156,11 +167,7 @@ export function PlanPreviewModal({
           if (!open) onClose();
         }}
         title={t('seed_sources.plan.title', 'Plan preview')}
-        description={
-          version.pack_id
-            ? `${version.pack_id} v${version.pack_version ?? '—'} · ${version.digest.slice(0, 12)}…`
-            : `${t('seed_sources.digest', 'Digest')} ${version.digest.slice(0, 12)}…`
-        }
+        description={description}
         headerIcon={<GitCompareArrows className="h-5 w-5 text-blue-500" />}
         bodyClassName="max-h-[60vh] overflow-y-auto"
         footer={

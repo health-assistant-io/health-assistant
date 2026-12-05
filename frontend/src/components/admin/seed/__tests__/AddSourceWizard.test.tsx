@@ -47,6 +47,44 @@ describe('AddSourceWizard', () => {
     expect(screen.getByLabelText(/Secret slot/)).toBeInTheDocument();
   });
 
+  it('offers operator import only for a system-scope file or git source', async () => {
+    const user = userEvent.setup();
+    render(<AddSourceWizard open onOpenChange={() => {}} canChooseScope onCreated={() => {}} />);
+
+    expect(screen.getByLabelText(/Operator import/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'registry' }));
+    expect(screen.queryByLabelText(/Operator import/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'git' }));
+    expect(screen.getByLabelText(/Operator import/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'tenant' }));
+    expect(screen.queryByLabelText(/Operator import/)).not.toBeInTheDocument();
+  });
+
+  it('never offers operator import to a tenant admin', () => {
+    render(
+      <AddSourceWizard
+        open
+        onOpenChange={() => {}}
+        canChooseScope={false}
+        onCreated={() => {}}
+      />,
+    );
+    expect(screen.queryByLabelText(/Operator import/)).not.toBeInTheDocument();
+  });
+
+  it('sends operator_import for a checked system file source', async () => {
+    const user = userEvent.setup();
+    render(<AddSourceWizard open onOpenChange={() => {}} canChooseScope onCreated={() => {}} />);
+
+    await user.click(screen.getByLabelText(/Operator import/));
+    await user.click(screen.getByRole('button', { name: 'Register source' }));
+    await vi.waitFor(() =>
+      expect(mockedCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'file', operator_import: true }),
+      ),
+    );
+  });
+
   it('sends auth_secret_ref for a registry source', async () => {
     const user = userEvent.setup();
     render(<AddSourceWizard open onOpenChange={() => {}} canChooseScope onCreated={() => {}} />);

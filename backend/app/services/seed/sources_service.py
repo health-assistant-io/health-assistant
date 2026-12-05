@@ -9,8 +9,11 @@ The API layer projects rows; everything stateful lives here:
   an https ``uri`` (git/registry), a pinned ``ref_spec``/``subpath`` (git),
   the precedence ``priority`` inside the scope's band (system 0-199,
   tenant 200-999) and the scope-tenant coherence the table's CHECK
-  enforces. ``auth_secret_ref`` names a secret SLOT; the slot resolves at
-  fetch time and the value never persists.
+  enforces. ``operator_import`` is a SYSTEM_ADMIN-only, system-scope
+  ``file``/``git`` waiver of the public pack-licence allowlist (plan 80
+  §9.1); it is threaded through every revalidation. ``auth_secret_ref``
+  names a secret SLOT; the slot resolves at fetch time and the value never
+  persists.
 * **Sync** — the transport fetches (startup never does), the pack parses
   through the same contract as every other lane, and the **manifest is
   pinned to the source row at registration**: a manifest whose
@@ -122,6 +125,16 @@ class SeedSourceError(RuntimeError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
+
+
+def pack_validation_options(source: SeedSource) -> dict[str, bool]:
+    """The validator keywords a source's own facts imply.
+
+    A pack accepted at sync or upload must still be accepted when the cache
+    and apply lanes revalidate it; routing every call through this helper
+    keeps a new call site from silently dropping ``operator_import``.
+    """
+    return {"operator_import": bool(getattr(source, "operator_import", False))}
 
 
 def _sync_lock_key(source_id: uuid.UUID) -> int:
@@ -343,8 +356,15 @@ async def create_source(
     subpath: str | None = None,
     auth_secret_ref: str | None = None,
     tenant_id: uuid.UUID | None = None,
+    operator_import: bool = False,
 ) -> SeedSource:
-    """Register one source (validated; the row is flushed, not committed)."""
+    """Register one source (validated; the row is flushed, not committed).
+
+    ``operator_import`` waives the public pack-licence allowlist for this
+    source only (plan 80 §9.1). It is a SYSTEM_ADMIN, system-scope fact for a
+    ``file`` or ``git`` source: a tenant admin, the ``default`` lane or any
+    other kind that sets it is refused with ``FORBIDDEN_OPERATOR_IMPORT``.
+    """
     try:
         source_kind = SeedSourceKind(kind)
     except ValueError as exc:
@@ -358,6 +378,21 @@ async def create_source(
         source_scope = SeedSourceScope(scope)
     except ValueError as exc:
         raise SeedSourceError("INVALID_SCOPE", f"scope {scope!r} is not system|tenant") from exc
+
+    if operator_import:
+        if not _is_system_admin(actor):
+            raise SeedSourceError(
+                "FORBIDDEN_OPERATOR_IMPORT", "operator import is SYSTEM_ADMIN-only"
+            )
+        if source_scope is not SeedSourceScope.SYSTEM:
+            raise SeedSourceError(
+                "FORBIDDEN_OPERATOR_IMPORT", "operator import is system-scope only"
+            )
+        if source_kind not in (SeedSourceKind.FILE, SeedSourceKind.GIT):
+            raise SeedSourceError(
+                "FORBIDDEN_OPERATOR_IMPORT",
+                "operator import is only available for file or git sources",
+            )
 
     if not _is_system_admin(actor):
         if source_scope is not SeedSourceScope.TENANT:
@@ -428,6 +463,7 @@ async def create_source(
         tenant_id=tenant_id,
         auth_secret_ref=(auth_secret_ref or "").strip() or None,
         enabled=True,
+        operator_import=bool(operator_import),
     )
     session.add(source)
     await session.flush()
@@ -442,6 +478,7 @@ async def create_source(
             "kind": source.kind.value,
             "scope": source.scope.value,
             "priority": source.priority,
+            "operator_import": bool(source.operator_import),
             "auth_secret_ref": source.auth_secret_ref,
         },
         required=True,
@@ -528,7 +565,7 @@ async def sync_source(
         source.last_error = None
         return {"status": "up_to_date", "note": "registry answered 304", "versions": []}
 
-    parsed, errors = parse_pack(fetched.manifest, fetched.files)
+    parsed, errors = parse_pack(fetched.manifest, fetched.files, **pack_validation_options(source))
     if errors or parsed is None:
         message = "; ".join(str(error) for error in errors[:5])
         source.last_error = message
@@ -1032,7 +1069,7 @@ async def register_upload(
     notices: dict[str, bytes] = {}
     if zipfile.is_zipfile(io.BytesIO(content)):
         manifest, files, notices = transport.split_archive_with_notices(content)
-        parsed, errors = parse_pack(manifest, files)
+        parsed, errors = parse_pack(manifest, files, **pack_validation_options(source))
         if errors or parsed is None:
             raise SeedSourceError("PACK_INVALID", "; ".join(str(error) for error in errors[:5]))
         _check_manifest_coherence(source, manifest)
@@ -1048,6 +1085,7 @@ async def register_upload(
             license_id=license_id,
             scope=source.scope.value if source.scope else "system",
             priority=int(source.priority or 0),
+            operator_import=bool(getattr(source, "operator_import", False)),
         )
         if errors or parsed is None:
             raise SeedSourceError("PACK_INVALID", "; ".join(str(error) for error in errors[:5]))
@@ -1161,7 +1199,7 @@ async def pack_for_version(
     fetched = await transport.fetch_pack(source, token=token)
     if fetched.is_not_modified or not fetched.files:
         raise SeedSourceError("PACK_NOT_FOUND", "the source returned no pack content")
-    parsed, errors = parse_pack(fetched.manifest, fetched.files)
+    parsed, errors = parse_pack(fetched.manifest, fetched.files, **pack_validation_options(source))
     if errors or parsed is None:
         raise SeedSourceError("PACK_INVALID", "; ".join(str(error) for error in errors[:5]))
     if parsed.digest != version.digest:
@@ -1206,7 +1244,7 @@ def _parse_cached(
     """
     try:
         manifest, files = transport.split_archive(cached, require_notices=False)
-        parsed, errors = parse_pack(manifest, files)
+        parsed, errors = parse_pack(manifest, files, **pack_validation_options(source))
     except transport.SeedTransportError as exc:
         logger.warning(
             "seed pack cache unreadable for source %s digest %s: %s",
@@ -1294,7 +1332,11 @@ async def approve_version(
         resource_id=version.id,
         outcome="ok",
         old_value={"status": previous_status},  # gate-allow: *, audit diff
-        new_value={"digest": version.digest[:12], "status": "approved"},
+        new_value={
+            "digest": version.digest[:12],
+            "status": "approved",
+            "pack_license": (version.manifest or {}).get("license"),
+        },
         required=True,
         session=session,
     )
@@ -2071,6 +2113,7 @@ def _pack_summary(manifest: dict | None) -> dict:
         "pack_scope": manifest.get("scope"),
         "pack_priority": manifest.get("priority"),
         "pack_role": manifest.get("role", "catalog"),
+        "pack_license": manifest.get("license"),
         "pack_files": files,
         "pack_notices": list(manifest.get("notices") or []),
     }

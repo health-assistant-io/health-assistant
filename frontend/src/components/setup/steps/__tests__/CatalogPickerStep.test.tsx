@@ -69,6 +69,7 @@ function syntheticTile(overrides: Partial<SeedSource> = {}): SeedSource {
     priority: 0,
     scope: 'system',
     enabled: false,
+    operator_import: false,
     auth_secret_ref: null,
     current_version_id: null,
     last_check_at: null,

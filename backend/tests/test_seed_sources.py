@@ -39,6 +39,7 @@ from sqlalchemy import select, text
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
+from app.models.audit_model import AuditEvent
 from app.models.enums import (
     SeedItemAction,
     SeedItemState,
@@ -106,6 +107,56 @@ def _zip_bytes(items_by_file, *, manifest_extra=None) -> bytes:
         zf.writestr("manifest.json", json.dumps(manifest).encode("utf-8"))
         for name, content in files.items():
             zf.writestr(name, content)
+    return buffer.getvalue()
+
+
+def _waived_parts(
+    key: str = "operator-med", license_id: str = "Proprietary — Acme Health"
+) -> tuple[dict, dict[str, bytes], bytes]:
+    """A valid pack whose licence is outside the public allowlist.
+
+    It carries the mandatory ``notices[]`` and a complete ``third_party[]``,
+    so it is only refusable for the licence allowlist itself.
+    """
+    notice = b"Acme Health proprietary terms\n"
+    content = json.dumps(
+        {
+            "metadata": {"version": "1.0.0"},
+            "items": [{"seed_key": f"medication:{key}", "name": "Operator Med"}],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    manifest = {
+        "id": "operator-import-sources-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": license_id,
+        "scope": "system",
+        "priority": 100,
+        "item_files": [
+            {"path": "items/medications.json", "sha256": hashlib.sha256(content).hexdigest()}
+        ],
+        "notices": [{"path": "NOTICE", "sha256": hashlib.sha256(notice).hexdigest()}],
+        "third_party": [
+            {
+                "system": "icd-10-cm",
+                "license": "ICD-10-CM public domain (CDC/NCHS conditions)",
+                "notice": "NOTICE",
+            }
+        ],
+    }
+    return manifest, {"items/medications.json": content}, notice
+
+
+def _waived_zip(key: str = "operator-med", license_id: str = "Proprietary — Acme Health") -> bytes:
+    manifest, files, notice = _waived_parts(key, license_id)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as zf:
+        zf.writestr("manifest.json", json.dumps(manifest).encode("utf-8"))
+        for name, content in files.items():
+            zf.writestr(name, content)
+        zf.writestr("NOTICE", notice)
     return buffer.getvalue()
 
 
@@ -204,6 +255,140 @@ async def test_create_source_git_uri_is_validated(db):
             db, kind="git", priority=100, scope="system", actor=_admin(), uri="file:///tmp/repo"
         )
     assert excinfo.value.code in ("URI_INVALID", "NET_DENIED")
+
+
+async def test_create_source_operator_import_is_system_admin_file_git_only(db):
+    tenant = await _real_tenant()
+    with pytest.raises(SeedSourceError) as tenant_refused:
+        await sources_service.create_source(
+            db,
+            kind="file",
+            priority=250,
+            scope="tenant",
+            actor=_tenant_admin(tenant),
+            tenant_id=tenant,
+            operator_import=True,
+        )
+    assert tenant_refused.value.code == "FORBIDDEN_OPERATOR_IMPORT"
+
+    with pytest.raises(SeedSourceError) as default_refused:
+        await sources_service.create_source(
+            db, kind="default", priority=0, scope="system", actor=_admin(), operator_import=True
+        )
+    assert default_refused.value.code == "FORBIDDEN_OPERATOR_IMPORT"
+
+    with pytest.raises(SeedSourceError) as registry_refused:
+        await sources_service.create_source(
+            db,
+            kind="registry",
+            priority=100,
+            scope="system",
+            actor=_admin(),
+            uri="https://registry.example.com/acme.zip",
+            operator_import=True,
+        )
+    assert registry_refused.value.code == "FORBIDDEN_OPERATOR_IMPORT"
+
+    allowed = await sources_service.create_source(
+        db,
+        kind="git",
+        priority=100,
+        scope="system",
+        actor=_admin(),
+        uri="https://github.com/acme/acme-catalog.git",
+        ref_spec="v1.0.0",
+        operator_import=True,
+    )
+    assert allowed.operator_import is True
+    await db.delete(allowed)
+    await db.commit()
+    await db.execute(text("DELETE FROM tenants WHERE id = :t"), {"t": tenant})
+    await db.commit()
+
+
+async def test_upload_refuses_a_waived_licence_when_the_source_flag_is_off(db, cache_env):
+    source = await sources_service.create_source(
+        db, kind="file", priority=100, scope="system", actor=_admin()
+    )
+    try:
+        with pytest.raises(SeedSourceError) as refused:
+            await _upload(db, source, _waived_zip(), filename="waived.zip")
+        assert refused.value.code == "PACK_INVALID"
+        assert "LICENSE_NOT_ALLOWED" in str(refused.value)
+    finally:
+        await _cleanup(db, sources=[source])
+
+
+async def test_sync_and_apply_revalidate_with_the_operator_import_flag(db, cache_env, monkeypatch):
+    key = f"operator-sync-{uuid.uuid4().hex[:8]}"
+    manifest, files, notice = _waived_parts(key)
+    fetched = SimpleNamespace(
+        manifest=manifest,
+        files=files,
+        notices={"NOTICE": notice},
+        commit_sha="a" * 40,
+        etag=None,
+        is_not_modified=False,
+    )
+
+    async def fake_fetch(source, **kwargs):
+        return fetched
+
+    monkeypatch.setattr(seed_transport, "fetch_pack", fake_fetch)
+
+    flag_off = await sources_service.create_source(
+        db,
+        kind="git",
+        priority=100,
+        scope="system",
+        actor=_admin(),
+        uri="https://github.com/acme/flag-off.git",
+        ref_spec="v1.0.0",
+    )
+    try:
+        with pytest.raises(SeedSourceError) as sync_refused:
+            await sources_service.sync_source(db, flag_off, actor=_admin())
+        assert sync_refused.value.code == "PACK_INVALID"
+        assert "LICENSE_NOT_ALLOWED" in str(sync_refused.value)
+    finally:
+        await _cleanup(db, sources=[flag_off])
+
+    source = await sources_service.create_source(
+        db,
+        kind="git",
+        priority=100,
+        scope="system",
+        actor=_admin(),
+        uri="https://github.com/acme/flag-on.git",
+        ref_spec="v1.0.0",
+        operator_import=True,
+    )
+    try:
+        result = await sources_service.sync_source(db, source, actor=_admin())
+        version = await db.get(SeedSourceVersion, uuid.UUID(str(result["versions"][0]["id"])))
+        await sources_service.approve_version(db, version, actor=_admin())
+        await db.commit()
+        audit = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.resource_id == version.id,
+                    AuditEvent.action == "seed.version.approve",
+                )
+            )
+        ).scalar_one()
+        assert audit.new_value["pack_license"] == "Proprietary — Acme Health"
+        outcome = await sources_service.apply_version(db, source, version, actor=_admin())
+        assert all(status is SeedRunStatus.OK for status in outcome.statuses.values())
+
+        source.operator_import = False
+        await db.commit()
+        with pytest.raises(SeedSourceError) as apply_refused:
+            await sources_service.apply_version(db, source, version, actor=_admin())
+        assert apply_refused.value.code == "PACK_INVALID"
+        assert "LICENSE_NOT_ALLOWED" in str(apply_refused.value)
+    finally:
+        await db.rollback()
+        await _cleanup(db, seed_keys=[f"medication:{key}"], sources=[source])
 
 
 async def test_hidden_404_cross_tenant(db):

@@ -99,6 +99,7 @@ function sourceRow(overrides: Partial<SeedSource> = {}): SeedSource {
     priority: 100,
     scope: 'system',
     enabled: true,
+    operator_import: false,
     auth_secret_ref: 'github-read',
     current_version_id: 'ver-1',
     last_check_at: '2026-11-09T10:00:00Z',
@@ -252,6 +253,23 @@ describe('SeedSources', () => {
     expect(
       screen.getByRole('button', { name: 'Download seed pack' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the operator-import badge with the declared licence', async () => {
+    mocked.listSeedSources.mockResolvedValue([
+      sourceRow({
+        operator_import: true,
+        versions: [
+          versionRow('ver-op', {
+            pack_license: 'Proprietary — Acme Health',
+          }),
+        ],
+      }),
+    ]);
+    render(<SeedSources scope="system" />);
+
+    expect(await screen.findByText('Operator import')).toBeInTheDocument();
+    expect(screen.getByText(/Proprietary — Acme Health/)).toBeInTheDocument();
   });
 
   it('gates the seed pack download to system admins (the export route is SYSTEM-scoped)', async () => {

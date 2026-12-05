@@ -742,20 +742,24 @@ The data-only pack lane's admin surface. `SYSTEM_ADMIN` manages the system lane
 (system-scope sources, priorities 0–199); a tenant `ADMIN` manages their own
 tenant overlays (priorities 200–999). Cross-tenant ids answer a hidden `404` —
 never a `403`. Every mutation is audited (`seed.source.*`, `seed.version.*`);
-the apply itself is audited by the applier (`seed.apply`). Errors are typed
+the apply itself is audited by the applier (`seed.apply`). An
+`operator_import` source waives the public pack-licence allowlist consistently
+across sync, upload and apply; the licence a version declares is surfaced as
+`pack_license`. Errors are typed
 detail objects: `{"code": "<TYPED_CODE>", "message": "…"}` — codes include
-`INVALID_KIND`, `INVALID_PRIORITY`, `FORBIDDEN_SCOPE`, `URI_INVALID`,
-`REF_INVALID`, `SUBPATH_INVALID`, `PACK_INVALID`, `PACK_NOT_FOUND`,
-`SCOPE_MISMATCH`, `PRIORITY_MISMATCH`, `DIGEST_DRIFT`, `SECRET_MISSING`,
-`VERSION_NOT_PENDING`, `VERSION_NOT_APPROVED`, `BUNDLED_IMMUTABLE`,
+`INVALID_KIND`, `INVALID_PRIORITY`, `FORBIDDEN_SCOPE`,
+`FORBIDDEN_OPERATOR_IMPORT`, `URI_INVALID`, `REF_INVALID`, `SUBPATH_INVALID`,
+`PACK_INVALID`, `PACK_NOT_FOUND`, `SCOPE_MISMATCH`, `PRIORITY_MISMATCH`,
+`DIGEST_DRIFT`, `SECRET_MISSING`, `VERSION_NOT_PENDING`,
+`VERSION_NOT_APPROVED`, `BUNDLED_IMMUTABLE`,
 `ARCHIVE_INVALID`, `ARCHIVE_PATH_TRAVERSAL`, `ARCHIVE_ENTRY_FORBIDDEN`,
 `ARCHIVE_TOO_LARGE`, `FETCH_TOO_LARGE`, `FETCH_TIMEOUT`, `NET_DENIED`,
 `UNREACHABLE`, `AUTH`, `PROVIDER`.
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
-| `GET` | `/admin/seed-sources` | `ADMIN` (own tenant overlays) / `SYSTEM_ADMIN` (all) | — | `[{…source, versions[…]}]` | The actor's sources with version summaries (each version carries `is_current`, `pack_id`/`pack_version`/`pack_scope`/`pack_priority`/`pack_files` and `latest_run {run_id, mode, status, started_at, stats}` — the PARTIAL probe). |
-| `POST` | `/admin/seed-sources` | `ADMIN` / `SYSTEM_ADMIN` | `{kind: "file"\|"git"\|"registry", priority, scope?: "system"\|"tenant", uri?, ref_spec?, subpath?, auth_secret_ref?, tenant_id? (SYSTEM_ADMIN, tenant scope)}` | source view (`201`) | Registers a `file`, `git` or `registry` source. The image-backed `default` source is **not** creatable here — `POST /admin/seed-sources/install-default` creates it. The retired `bundled` kind cannot be created. git/registry URIs are https-only; priorities must sit in the scope's band (system 0–199, tenant 200–999). `auth_secret_ref` names a secret **slot** (keyring / `HA_SEED_SOURCE_SECRET_<SLOT>`), never a token. |
+| `GET` | `/admin/seed-sources` | `ADMIN` (own tenant overlays) / `SYSTEM_ADMIN` (all) | — | `[{…source, versions[…]}]` | The actor's sources with version summaries. Each source carries `operator_import`; each version carries `is_current`, `pack_id`/`pack_version`/`pack_scope`/`pack_priority`/`pack_license`/`pack_files` and `latest_run {run_id, mode, status, started_at, stats}` — the PARTIAL probe. |
+| `POST` | `/admin/seed-sources` | `ADMIN` / `SYSTEM_ADMIN` | `{kind: "file"\|"git"\|"registry", priority, scope?: "system"\|"tenant", uri?, ref_spec?, subpath?, auth_secret_ref?, tenant_id? (SYSTEM_ADMIN, tenant scope), operator_import?: bool (default false)}` | source view (`201`) | Registers a `file`, `git` or `registry` source. The image-backed `default` source is **not** creatable here — `POST /admin/seed-sources/install-default` creates it. The retired `bundled` kind cannot be created. git/registry URIs are https-only; priorities must sit in the scope's band (system 0–199, tenant 200–999). `auth_secret_ref` names a secret **slot** (keyring / `HA_SEED_SOURCE_SECRET_<SLOT>`), never a token. `operator_import: true` is a SYSTEM_ADMIN-only, system-scope waiver of the public pack-licence allowlist for a `file`/`git` source (a tenant admin, `registry`, or the `default` lane is refused with `403 FORBIDDEN_OPERATOR_IMPORT`); it is recorded in the `seed.source.create` audit payload. |
 | `POST` | `/admin/seed-sources/install-default` | `SYSTEM_ADMIN` (`seed_source:manage`) | `{"apply": false}` (preview) or `{"apply": true, "version_id"?, "digest"?}` (install); omit the body for the one-shot install | `{status: "preview", sync, version, source, plan}` or `{status: "installed", …}` | The image-baked `default` source. `apply: false` registers the baked digest as a **pending** version (no network) and returns the read-only plan plus the target version/source — nothing is approved or applied. The confirm re-calls with the preview's `version_id`/`digest`; a baked pack that changed in between is a typed `VERSION_MISMATCH`/`DIGEST_DRIFT`. A bodyless call runs sync → approve → apply (CLI/back-compat). An absent baked bundle is `PACK_NOT_FOUND`. |
 | `POST` | `/admin/seed-sources/{source_id}/sync` | `ADMIN` / `SYSTEM_ADMIN` | — | `{status: "registered"\|"up_to_date", versions[…], note?}` | Fetch now (per-source advisory lock; startup never fetches). A `default` source registers the image-baked bundle's derived digest without network. A new digest lands as a **pending** version with its pins (git commit sha / registry etag); the manifest's scope/priority are pinned to the source row at registration (`SCOPE_MISMATCH`/`PRIORITY_MISMATCH` otherwise). Failures record `last_error` and keep every pin. |
 | `POST` | `/admin/seed-sources/{source_id}/check-updates` | `SYSTEM_ADMIN` | — | `{source_id, uri, current_ref, current_version, current_digest, baseline, behind_baseline, behind_baseline_reason, digest_drift, candidates[], errors[], truncated}` | **Update discovery without an app release.** Runs a guarded `git ls-remote --tags` against the stored source URL (never a request-body URL), keeps the newest `vYYYY.MM.DD[.N]` tags at/above the pin (capped), fetches each candidate tag's `seed-repo.json`, and lists `tag · version · digest`. A tenant admin gets the hidden `SOURCE_NOT_FOUND` 404. Never runs at boot; never fetches a pack. Audited `seed.source.check`. |
