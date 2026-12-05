@@ -8,7 +8,7 @@ One whole-pack digest over the canonical **full manifest** followed by
 
 ``canonical_json`` sorts keys recursively, uses compact separators and
 emits UTF-8 without ASCII escaping — the same bytes the family core
-(``dev/contracts/seed-repo/lib/canonical.mjs``) produces. ``pack_digest``
+(the family canonical ``lib/canonical.mjs``) produces. ``pack_digest``
 and ``derive_manifest`` return the **storage** form: bare 64-hex. The
 ``sha256:`` wire form belongs to the repository index, the baseline lock
 and the admin view, never to the column or ``ParsedPack.digest``.

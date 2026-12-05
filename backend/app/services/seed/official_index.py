@@ -1,7 +1,7 @@
 """The official seed-repository index and the app-shipped snapshot (plan 80 P2.4).
 
 The public data repository publishes one root ``seed-repo.json`` (the family
-contract at ``dev/contracts/seed-repo/schema/seed-repo.schema.json``): the
+contract at the family canonical ``seed-repo.schema.json``): the
 publisher, the pack list and each pack's **published** digest in wire form
 (``sha256:<64 hex>``). Tags are git refs, not index fields.
 
