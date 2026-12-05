@@ -37,6 +37,17 @@ from app.services.seed.identity import (
 
 logger = logging.getLogger(__name__)
 
+
+def anatomy_figures_dir() -> Path:
+    """The static app-asset directory holding the four body WebP figures.
+
+    These are ``backend/data/anatomy_figures`` (CC BY-SA 3.0, see NOTICE) —
+    binary app assets, never pack items and never a function of the catalog
+    authoring home.
+    """
+    return Path(__file__).resolve().parents[3] / "data" / "anatomy_figures"
+
+
 _JSON_FIELDS = ("display",)
 _OPTIONAL_FIELDS = ("standard_code", "description", "display")
 
@@ -180,8 +191,9 @@ class AnatomySeedMixin:
         ``backend/data/anatomy_figures/`` (binary — never pack items); each
         file is stored as an object (``tenants/system/anatomy/``) and the DB
         row records its key + pixel dimensions. Wikimedia surface diagrams,
-        CC BY-SA 3.0 (see NOTICE). A pre-migration ``seeds/anatomy_figures``
-        directory is still honoured when the static one is absent.
+        CC BY-SA 3.0 (see NOTICE). The figures are resolved from the app data
+        directory, never from the catalog home (the retired in-repo seeds
+        copy is gone).
 
         Idempotent: inserts missing rows and refreshes the image file when
         the seed changes. Markers are normalized 0-1 against pixel
@@ -201,9 +213,7 @@ class AnatomySeedMixin:
             ),
             ("woman-back", "woman-back.webp", "Female \u2014 Back", "woman", "back", 3),
         ]
-        figures_dir = Path(self.seeds_dir).parent / "anatomy_figures"
-        if not figures_dir.is_dir():
-            figures_dir = Path(self.seeds_dir) / "anatomy_figures"
+        figures_dir = anatomy_figures_dir()
         from app.services.anatomy.anatomy_service import (
             figure_key_for,
             figure_object_exists,

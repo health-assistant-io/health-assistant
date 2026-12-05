@@ -1,6 +1,7 @@
 import os
 import re
 import tempfile
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -11,6 +12,15 @@ from httpx import ASGITransport, AsyncClient
 # Pin a fresh writable root before Settings is constructed unless the caller
 # explicitly configured one.
 os.environ.setdefault("HA_UPLOAD_DIR", tempfile.mkdtemp(prefix="ha-test-uploads-"))
+
+# The catalog authoring home is the seeds repository; the suite runs offline
+# against a committed frozen snapshot (never the real published catalog and
+# never a sibling checkout). Set before Settings/app imports so every reader
+# resolves through ``seed_content_home``. Tests that exercise the resolver or
+# the baked bundle override/clear this explicitly.
+os.environ.setdefault(
+    "HA_SEEDS_DIR", str(Path(__file__).resolve().parent / "fixtures" / "seed_catalog")
+)
 
 from app.core.authz.enforce import get_optional_session_user
 from app.core.security import get_current_user

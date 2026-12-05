@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ROOT / "frontend" / "src" / "locales"
 BACKEND = Path(__file__).resolve().parents[1]
 SETUP_SERVICE = BACKEND / "app" / "services" / "setup" / "setup_checklist_service.py"
-SEEDS = BACKEND / "data" / "seeds"
+SEEDS = BACKEND / "tests" / "fixtures" / "seed_catalog"
 
 SHIPPED = sorted(p.stem for p in LOCALES.glob("*.json"))
 

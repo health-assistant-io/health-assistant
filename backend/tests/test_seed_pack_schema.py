@@ -43,7 +43,7 @@ from app.core.seed_pack import (
 CONTRACTS_DIR = Path(__file__).resolve().parent.parent.parent / "contracts"
 FIXTURES_PATH = CONTRACTS_DIR / "seed-pack.fixtures.json"
 SCHEMA_PATH = CONTRACTS_DIR / "seed-pack.schema.json"
-SEEDS_DIR = Path(__file__).resolve().parent.parent / "data" / "seeds"
+SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 @pytest.fixture(scope="module")
@@ -119,9 +119,9 @@ def test_invalid_cases_fail_with_the_typed_code(fixtures):
 
 
 def test_real_seed_files_satisfy_the_envelope_rule():
-    """The contract tracks backend/data/seeds/*.json — every shipped seed file
-    must parse as a valid item envelope (default_catalog's units/biomarkers
-    envelope included)."""
+    """The contract tracks every published seed file — the frozen fixture
+    snapshot must parse as a valid item envelope (default_catalog's
+    units/biomarkers envelope included)."""
     failures = []
     for seed_file in sorted(SEEDS_DIR.glob("*.json")):
         errors = validate_item_file(seed_file.name, seed_file.read_bytes())

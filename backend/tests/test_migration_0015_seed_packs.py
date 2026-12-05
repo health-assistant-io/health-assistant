@@ -144,7 +144,7 @@ def test_0015_creates_lane_with_constraints_and_downgrade_removes_it(scratch_db,
         source_id = str(uuid.uuid4())
         cur.execute(
             "INSERT INTO seed_sources (id, kind, uri, priority, scope) "
-            "VALUES (%s, 'bundled', 'builtin://data/seeds', 0, 'system')",
+            "VALUES (%s, 'bundled', 'builtin://legacy-bundled', 0, 'system')",
             (source_id,),
         )
         version_id = str(uuid.uuid4())

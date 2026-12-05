@@ -4,8 +4,9 @@
 caps, the item-type coverage matrix checks and :func:`parse_pack`);
 ``items`` holds the coverage-matrix registry and the parsed-pack dispatch;
 ``canonical`` holds the family digest law (``pack_digest`` /
-``derive_manifest``); ``bundled`` wraps ``backend/data/seeds`` as the
-authoring pack (the image-baked default is read by
+``derive_manifest``); ``bundled`` resolves the one authoring home
+(``seed_content_home`` — the seeds repository pack, the dev checkout or the
+image-baked bundle; the image-baked default is read by
 ``app.services.seed.default_source``). The contract files live at
 ``contracts/seed-pack.schema.json`` + ``contracts/seed-pack.fixtures.json``;
 ``backend/scripts/seed_pack.py`` is the CLI (``validate`` / ``digest`` /
@@ -18,6 +19,8 @@ from app.core.seed_pack.bundled import (
     BUNDLED_LICENSE,
     BUNDLED_PACK_ID,
     BUNDLED_PACK_VERSION,
+    SeedContentHome,
+    SeedContentHomeError,
     SeedPackInvalid,
     build_bundled_pack,
     bundled_seeds_dir,
@@ -25,6 +28,8 @@ from app.core.seed_pack.bundled import (
     bundled_stage_items,
     load_bundled_pack,
     omb_picklist,
+    seed_content_home,
+    seed_item_bytes,
     write_bundled_pack,
 )
 from app.core.seed_pack.canonical import canonical_json, derive_manifest, pack_digest
@@ -128,6 +133,8 @@ __all__ = [
     "PackError",
     "ParsedItemFile",
     "ParsedPack",
+    "SeedContentHome",
+    "SeedContentHomeError",
     "SeedPackInvalid",
     "build_bundled_pack",
     "bundled_seeds_dir",
@@ -148,6 +155,8 @@ __all__ = [
     "pack_digest",
     "parse_item_file",
     "parse_pack",
+    "seed_content_home",
+    "seed_item_bytes",
     "semver_tuple",
     "validate_item_file",
     "validate_manifest",

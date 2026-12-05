@@ -64,11 +64,11 @@ COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
 COPY backend/scripts /app/backend/scripts
-# Authoring seed JSONs + catalogs read at runtime (the demo/CLI authoring
-# path, the OMB picklist behind GET /setup/extension-catalog, demo mode's
-# sample PDF) — boot no longer applies the catalog; the baked pack lives under
-# /app/seed_bundle. Omitting this dir shipped images whose wizard dropdowns and
-# authoring seed stages ran empty.
+# Static app data read at runtime (anatomy figures, the language catalog, the
+# official seed snapshot, demo mode's sample PDF). The catalog itself is the
+# image-baked pack under /app/seed_bundle — the app carries no second catalog
+# copy. Omitting this dir shipped images with empty wizard dropdowns and no
+# figures.
 COPY backend/data /app/backend/data
 # Family contracts read at runtime by the extension registry (manifest +
 # docs-tree schemas, the charter) and the data-lifecycle inventory. The

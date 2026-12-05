@@ -11,7 +11,9 @@ import json
 from pathlib import Path
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
-_SEED_PATH = _BACKEND_DIR / "data" / "seeds" / "omb_race_ethnicity.json"
+_SEED_PATH = (
+    Path(__file__).resolve().parent / "fixtures" / "seed_catalog" / "omb_race_ethnicity.json"
+)
 _CATALOG_PATH = _BACKEND_DIR / "data" / "catalogs" / "languages.json"
 
 

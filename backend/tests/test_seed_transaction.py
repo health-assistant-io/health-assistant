@@ -192,8 +192,8 @@ async def test_bundled_pack_loads_and_matches_the_seeds_dir():
     seeds and its parsed medication items equal the raw file's items."""
     import json
 
-    from app.core.seed_pack.bundled import bundled_seeds_dir
+    from app.core.seed_pack.bundled import seed_item_bytes
 
     pack = load_bundled_pack()
-    raw = json.loads((bundled_seeds_dir() / "medications.json").read_bytes())
+    raw = json.loads(seed_item_bytes("medications.json") or b"{}")
     assert pack.stage_items("medications") == raw["items"]

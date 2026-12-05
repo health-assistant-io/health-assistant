@@ -31,9 +31,11 @@ sets maintained by third parties. The codes themselves are used for
 interoperability; Health Assistant does not redistribute the underlying
 terminology databases. Each set carries its own terms — summarized below.
 
-The baked default catalog ships its own `NOTICE` and `THIRD-PARTY-NOTICES`
-files at the pack root. They are baked into the image with the pack and take
-precedence for the pack's content.
+The catalog's authoring home is the published seeds repository
+(`health-assistant-seeds`); the app carries no second catalog copy. The baked
+default catalog ships its own `NOTICE` and `THIRD-PARTY-NOTICES` files at the
+pack root. They are baked into the image with the pack and take precedence for
+the pack's content.
 
 LOINC (Logical Observation Identifiers Names and Codes)
   - Used by: biomarker definitions (default_catalog.json, concepts.json).

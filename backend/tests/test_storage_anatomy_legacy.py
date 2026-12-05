@@ -91,12 +91,13 @@ async def test_seed_anatomy_skips_unchanged_objects(tmp_path, monkeypatch) -> No
     from app.core.database import AsyncSessionLocal
     from app.services.seed.anatomy import AnatomySeedMixin
 
-    seeds = tmp_path / "seeds" / "anatomy_figures"
+    seeds = tmp_path / "anatomy_figures"
     seeds.mkdir(parents=True)
     buf = BytesIO()
     Image.new("RGB", (2, 2), (1, 2, 3)).save(buf, format="WEBP")
     for name in ("man-front.webp", "man-back.webp", "woman-front.webp", "woman-back.webp"):
         (seeds / name).write_bytes(buf.getvalue())
+    monkeypatch.setattr("app.services.seed.anatomy.anatomy_figures_dir", lambda: seeds)
 
     puts: list[str] = []
 

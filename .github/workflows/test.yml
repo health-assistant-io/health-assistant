@@ -111,11 +111,13 @@ jobs:
           cd ../integrations/health-assistant-bridge
           python3 scripts/generate_python_models.py --check
           node scripts/generate_ts_models.mjs --check
-      - name: Seed pack drift gate (ADR 0056 Phase 6)
-        # The bundled seeds must build a contract-valid pack, deterministically
-        # (two builds byte-identical, `seed_pack.py pack --check` green) and
-        # round-trip through the canonical pack zip (unpack sha256-verified).
-        # DB-free: runs before/without the pytest step's services.
+      - name: Seed pack format gate (ADR 0056 Phase 6)
+        # The committed fixture pack must build a contract-valid pack,
+        # deterministically (two builds byte-identical, `seed_pack.py pack
+        # --check` green) and round-trip through the canonical pack zip
+        # (unpack sha256-verified). The real published catalog is covered by
+        # the lock gate and the official snapshot gate below. DB-free: runs
+        # before/without the pytest step's services.
         run: bash scripts/check-seed-pack.sh
       - name: Seed bundle lock gate (ADR-0078)
         # The committed lock is the image pin and the review artifact. It is

@@ -31,7 +31,10 @@ from app.core.seed_pack import (
 from scripts.seed_pack import cmd_digest, cmd_pack, cmd_validate
 
 BACKEND = Path(__file__).resolve().parents[1]
-SEEDS_DIR = BACKEND / "data" / "seeds"
+# The catalog now lives in the seeds repository; the suite pins a committed
+# frozen snapshot so these parser/build properties stay offline and independent
+# of the published catalog's item counts.
+SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _manifest(**overrides) -> dict:
@@ -78,9 +81,11 @@ def _pack(manifest: dict, files: dict[str, object]):
 # --- coverage matrix -------------------------------------------------------
 
 
-def test_coverage_matrix_covers_every_shipped_seed_file():
-    """Every ``data/seeds/*.json`` is a registered pack item — the matrix is
-    the whole truth; the bundled build refuses unregistered files."""
+def test_coverage_matrix_covers_every_fixture_seed_file():
+    """Every fixture ``*.json`` is a registered pack item — the matrix is the
+    whole truth; the bundled build refuses unregistered files. (The published
+    repository pack is covered by the lock gate; the fixture is the offline
+    stand-in for this property.)"""
     shipped = {path.name for path in SEEDS_DIR.glob("*.json")}
     assert shipped == {item.filename for item in REGISTRY}
 
@@ -333,7 +338,7 @@ def test_bundled_build_refuses_unregistered_and_missing_files(tmp_path):
     assert stray.value.errors[0].code == "ITEM_TYPE_UNKNOWN"
 
 
-def test_bundled_default_seeds_dir_is_the_repo_copy():
+def test_bundled_default_seeds_dir_is_the_resolved_home():
     assert bundled_seeds_dir() == SEEDS_DIR
 
 

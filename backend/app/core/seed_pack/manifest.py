@@ -1,7 +1,7 @@
 """Seed pack validation — the app-owned implementation of the pack contract.
 
 Contract: ``contracts/seed-pack.schema.json`` (manifest) + the item-file
-envelopes from ``backend/data/seeds/*.json``. The validator is hand-rolled on
+envelopes the seeds repository publishes. The validator is hand-rolled on
 purpose: no JSON-Schema dependency ships in the backend, the manifest subset
 is small, and the fixtures at ``contracts/seed-pack.fixtures.json`` are the
 executable pin that keeps the two honest.
@@ -714,7 +714,7 @@ def _validate_item_file_entries(item_files: object) -> Iterable[PackError]:
 def validate_item_file(path: str, content: str | bytes) -> list[PackError]:
     """Envelope validation of one item file (JSON parse + shape).
 
-    Envelopes follow ``backend/data/seeds/*.json``: a metadata object plus
+    Envelopes follow the published seed-file format: a metadata object plus
     list-valued collections whose elements are objects — ``items[]`` for the
     entity files, ``units[]``/``biomarkers[]`` for the default catalog,
     ``races[]``/``ethnicities[]``/``languages[]`` for the OMB picklist (the

@@ -1,4 +1,4 @@
-"""Unpack a downloaded seed-pack ZIP into backend/data/seeds/ (with backup).
+"""Unpack a downloaded seed-pack ZIP into a loose seed tree (with backup).
 
 The companion to ``scripts/export_seeds.py`` / ``scripts/seed_pack.py pack``
 and the UI's "Download seeds" button. A maintainer downloads the canonical
@@ -7,16 +7,17 @@ instance, transfers it to their dev machine, and runs:
 
     python scripts/unpack_seeds_zip.py path/to/health-assistant-seed-pack.zip
 
+The default target is the resolved authoring home when it is a loose seed
+tree; a pack home needs ``--dir``/``--out`` (the ``items/`` prefix is stripped
+— the target is the flat loose tree).
+
 Safety pipeline (mirrors SeedExportService.write_all):
-- copies each existing data/seeds/*.json to .backup-<timestamp>/
+- copies each existing target ``*.json`` to .backup-<timestamp>/
 - a **pack ZIP** is verified first: every ``items/*`` entry must match the
   sha256 pin in ``manifest.json`` (a tampered/truncated archive never lands)
 - a flat ZIP of seed files is also accepted (a hand-rolled archive), with
   the same registered-filenames whitelist
-- extracts the item files into data/seeds/ (the ``items/`` prefix is
-  stripped — data/seeds is the flat seeds tree) and reports what changed
-
-Then review with `git diff data/seeds/` before committing.
+- extracts the item files into the target and reports what changed
 """
 
 import argparse
@@ -29,9 +30,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.core.seed_pack import BUNDLED_ITEM_FILES, MANIFEST_NAME
+from app.core.seed_pack import (
+    BUNDLED_ITEM_FILES,
+    MANIFEST_NAME,
+    SeedContentHomeError,
+    seed_content_home,
+)
 
-DATA_SEEDS = Path(__file__).parent.parent / "data" / "seeds"
 MANIFEST_ENTRY = MANIFEST_NAME
 
 
@@ -107,14 +112,16 @@ def _read_archive(zip_path: Path) -> dict[str, bytes]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Unpack a seed-pack ZIP into backend/data/seeds/ (with backup)."
+        description="Unpack a seed-pack ZIP into a loose seed tree (with backup)."
     )
     parser.add_argument("zip", type=Path, help="Path to the downloaded seed-pack ZIP.")
     parser.add_argument(
         "--out",
+        "--dir",
+        dest="out",
         type=Path,
-        default=DATA_SEEDS,
-        help=f"Target directory (default: {DATA_SEEDS}).",
+        default=None,
+        help="Target loose directory (default: the resolved loose authoring home).",
     )
     parser.add_argument(
         "--no-backup",
@@ -126,6 +133,18 @@ def main() -> None:
     if not args.zip.exists():
         print(f"ZIP not found: {args.zip}", file=sys.stderr)
         sys.exit(1)
+
+    if args.out is None:
+        try:
+            home = seed_content_home()
+        except SeedContentHomeError as exc:
+            parser.error(str(exc))
+        if home.kind != "loose":
+            parser.error(
+                "the resolved catalog home is a pack; pass --dir/--out to name a "
+                "loose target directory (the unpack strips the items/ prefix)"
+            )
+        args.out = home.path
 
     files = _read_archive(args.zip)
     args.out.mkdir(parents=True, exist_ok=True)
@@ -145,7 +164,7 @@ def main() -> None:
     print(f"Unpacked {len(files)} seed files into {args.out}")
     if backup_dir:
         print(f"Backup of previous files: {backup_dir}")
-    print("Review with: git diff data/seeds/")
+    print(f"Review the changes under: {args.out}")
 
 
 if __name__ == "__main__":

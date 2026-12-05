@@ -196,11 +196,12 @@ async def test_concept_edge_seed_resolves_biomarker_endpoint(db):
 # ===========================================================================
 
 
-# The shipped seeds live in backend/data/seeds/. Used for the round-trip test.
+# The published catalog is the seeds repository; the suite pins a committed
+# frozen snapshot for the offline round-trip test.
 def _shipped_seeds_dir() -> Path:
     from pathlib import Path
 
-    return Path(__file__).resolve().parent.parent / "data" / "seeds"
+    return Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _load_shipped(filename: str) -> dict[str, Any]:
@@ -989,7 +990,7 @@ def test_unpack_seeds_zip_accepts_canonical_pack_and_verifies_pins(tmp_path, mon
     monkeypatch.setattr(sys, "argv", ["unpack_seeds_zip.py", str(zip_path), "--out", str(out)])
     unpack.main()
     assert (out / "concepts.json").read_bytes() == files["concepts.json"]
-    assert not (out / "manifest.json").exists(), "the manifest never lands in data/seeds"
+    assert not (out / "manifest.json").exists(), "the manifest never lands in the loose seed tree"
 
     # Tampered content does not match its pin.
     tampered = tmp_path / "tampered.zip"

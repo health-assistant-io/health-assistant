@@ -40,7 +40,7 @@ from app.services.seed.identity import (
 from app.services.seed.service import SeedService
 from tests.seed_utils import seed_with_commit
 
-_SEEDS_DIR = Path(__file__).resolve().parent.parent / "data" / "seeds"
+_SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _usuffix(base: str) -> str:

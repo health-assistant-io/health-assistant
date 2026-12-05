@@ -167,7 +167,10 @@ unified **Catalogs workspace** (`CatalogWorkspace`) at `/catalogs?type=concept`:
 - The legacy routes `/admin/system/taxonomy` and `/examinations/categories`
   **redirect** to `/catalogs?type=concept`.
 
-## Seeds & import (`backend/data/seeds/`)
+## Seeds & import (published seeds repository pack)
+
+The catalog's authoring home is the `health-assistant-seeds` pack; the app
+resolves it through `seed_content_home` (no in-repo copy).
 
 - `concepts.json` — the curated canonical vocabulary (~54 concepts). Each
   item carries a `kinds` array (the loader accepts legacy single-`kind` items
