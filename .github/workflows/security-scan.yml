@@ -92,9 +92,31 @@ jobs:
       - name: Run gitleaks (working tree + full history)
         run: |
           set -euo pipefail
-          eval "$(python3 - <<'PY'
-          import json, shlex
-          p = json.load(open(".github/gitleaks-pin.json"))
+          # A pull request must not be able to edit the pin, config or baseline
+          # to allowlist its own finding or swap the binary: read them from the
+          # base branch. A missing base file fails the job (set -e), never a
+          # silent fallback to the PR copy.
+          event="${GITHUB_EVENT_NAME:-}"
+          pin=.github/gitleaks-pin.json
+          config=.gitleaks.toml
+          baseline=.gitleaks-baseline.json
+          if [ "$event" = "pull_request" ]; then
+            pin=/tmp/gitleaks-pin.json
+            config=/tmp/gitleaks.toml
+            baseline=/tmp/gitleaks-baseline.json
+            git show origin/main:.github/gitleaks-pin.json > "$pin"
+            git show origin/main:.gitleaks.toml > "$config"
+            test -s "$pin"
+            test -s "$config"
+            if git cat-file -e origin/main:.gitleaks-baseline.json 2>/dev/null; then
+              git show origin/main:.gitleaks-baseline.json > "$baseline"
+            else
+              baseline=
+            fi
+          fi
+          eval "$(python3 - "$pin" <<'PY'
+          import json, shlex, sys
+          p = json.load(open(sys.argv[1]))
           for key in ("version", "url", "sha256"):
               print(f"GITLEAKS_{key.upper()}={shlex.quote(p[key])}")
           PY
@@ -107,8 +129,8 @@ jobs:
           # The baseline records reviewed historical test/doc findings only. It
           # matches by fingerprint, so any new secret (a new commit or line)
           # is not in it and still fails the scan.
-          args=(detect --source . --redact -v --config .gitleaks.toml)
-          if [ -f .gitleaks-baseline.json ]; then
-            args+=(--baseline-path .gitleaks-baseline.json)
+          args=(detect --source . --redact -v --config "$config")
+          if [ -n "$baseline" ] && [ -f "$baseline" ]; then
+            args+=(--baseline-path "$baseline")
           fi
           ./gitleaks "${args[@]}"
