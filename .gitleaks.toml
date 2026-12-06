@@ -28,3 +28,9 @@ description = "the documented quickstart example secret pair"
 paths = ['''docs/dev/sdk/quickstart\.md''']
 regexTarget = "line"
 regexes = ['''"(webhook_secret|api_secret)"\s*:\s*"[^"]+"''']
+
+[[allowlists]]
+description = "B13 weak-password test fixture"
+paths = ['''^backend/tests/test_security_hygiene\.py$''']
+regexTarget = "line"
+regexes = ['''POSTGRES_PASSWORD\s*=\s*"''']
