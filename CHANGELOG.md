@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Release tags are created by CI after the release PR merges.** A new
+  `Tag release` workflow tags the squash-merged `main` commit and starts
+  `release.yml`, so a tag can no longer point at a pre-merge branch commit or
+  stay unpushed.
 - **The seed catalog has one authoring home.** `backend/data/seeds` is retired;
   the published `health-assistant-seeds` repository is the copy the authoring
   loop edits. A new `HA_SEEDS_DIR` plus one `seed_content_home()` resolver
