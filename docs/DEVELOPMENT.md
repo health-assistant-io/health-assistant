@@ -254,9 +254,9 @@ Rules that keep the catalogue honest:
 
 ## Seed System
 
-All reference/catalog data (medications, clinical event types, allergies, anatomy, the taxonomy, the default biomarker catalog, biomarker panel memberships) ships as a **seed pack** (`backend/data/seeds/` for authoring; the image bakes the published, lock-verified pack at `/app/seed_bundle`, pinned by `backend/seed_bundle.lock.json` to `v2026.12.04.3`, and the build fails closed on a wrong or absent lock). Boot writes **no** catalog rows — it seeds only the app-required vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`); the SYSTEM_ADMIN install of the image-baked `default` source (`install-default`) applies it through the planner/applier lane (audited, one transaction per stage, provenance, precedence, deferred-reference retries and retirement — see [SEEDING_AND_DEMOS.md §0b](SEEDING_AND_DEMOS.md)). The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first (e.g. `concepts` before `concept_edges`; `body_parts` before `concept_edges` which resolve anatomy slugs).
+All reference/catalog data (medications, clinical event types, allergies, anatomy, the taxonomy, the default biomarker catalog, biomarker panel memberships) ships as a **seed pack**. Its **one authoring home is the published seeds repository** (`health-assistant-seeds`); the app carries no second catalog copy and resolves the home through `seed_content_home` (`HA_SEEDS_DIR`, then the image-baked `HA_SEED_BUNDLE_DIR`, then a sibling checkout). The image bakes the published, lock-verified pack at `/app/seed_bundle`, pinned by `backend/seed_bundle.lock.json` to `v2026.12.04.3`, and the build fails closed on a wrong or absent lock. Boot writes **no** catalog rows — it seeds only the app-required vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`); the SYSTEM_ADMIN install of the image-baked `default` source (`install-default`) applies it through the planner/applier lane (audited, one transaction per stage, provenance, precedence, deferred-reference retries and retirement — see [SEEDING_AND_DEMOS.md §0b](SEEDING_AND_DEMOS.md)). The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first (e.g. `concepts` before `concept_edges`; `body_parts` before `concept_edges` which resolve anatomy slugs).
 
-Each stage returns a standard stats contract `{added, updated, skipped, errors}` and is **idempotent** — re-runs reconcile existing rows to the JSON (including a concept's multi-kind tags), so editing a seed file and restarting is the normal way to evolve catalog data. Seed files live under `backend/data/seeds/` and use a standard `{metadata, items}` envelope.
+Each stage returns a standard stats contract `{added, updated, skipped, errors}` and is **idempotent** — re-runs reconcile existing rows to the JSON (including a concept's multi-kind tags), so editing the pack and re-applying is the normal way to evolve catalog data. Seed files use a standard `{metadata, items}` envelope.
 
 To re-run a single stage against a running DB (without restarting the app):
 ```bash
@@ -281,20 +281,19 @@ transaction.)
 
 **Exporting an instance back to seeds** — the inverse of seeding. Build the
 canonical taxonomy/anatomy/catalog in a running instance (UI + AI), then
-snapshot it into `data/seeds/`. `SeedExportService`
-(`backend/app/services/seed/seed_export_service.py`) emits the slug-keyed format
-for all seed files; output is deterministic so `git diff` is clean.
+snapshot it into the seeds repository pack. `SeedExportService`
+(`backend/app/services/seed/seed_export_service.py`) emits the identity-keyed
+format for all seed files; output is deterministic so the diff is clean.
 ```bash
 python scripts/export_seeds.py --dry-run           # preview counts
-python scripts/export_seeds.py                     # global -> data/seeds (backed up)
+python scripts/export_seeds.py                     # global -> resolved loose home (backed up)
 python scripts/export_seeds.py --source TENANT_ID  # a template tenant as source
-python scripts/unpack_seeds_zip.py seeds.zip       # unpack a downloaded ZIP (backup + extract)
+python scripts/unpack_seeds_zip.py seeds.zip --dir <loose-tree>  # unpack a downloaded ZIP
 ```
 There's also a UI path for instances on another machine: the **Export seeds**
 button in the Catalogs workspace toolbar (`/catalogs`, SYSTEM_ADMIN-gated)
 downloads a ZIP, which you transfer to the dev machine and unpack. See
-[SEEDING_AND_DEMOS.md §7](SEEDING_AND_DEMOS.md#7-exporting-an-instance-back-to-seeds)
-and [`backend/data/seeds/README.md`](../backend/data/seeds/README.md).
+[SEEDING_AND_DEMOS.md §7](SEEDING_AND_DEMOS.md#7-exporting-an-instance-back-to-seeds).
 
 See [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) for the anatomy graph, demo data, and screenshot-friendly frozen-date seeding.
 
@@ -302,7 +301,7 @@ See [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) for the anatomy graph, demo dat
 
 The clinical events system is metadata-driven. To add new clinical event categories or types:
 
-1.  **Edit the Seed File**: Add the new configuration to `backend/data/seeds/clinical_event_types.json`.
+1.  **Edit the Seed File**: Add the new configuration to the seeds repository pack's `items/clinical_event_types/clinical_event_types.json`.
     -   Each item declares a `category_slug` (resolves to an `event_category` concept) and a `metadata_schema`.
     -   The `metadata_schema` is **validated** by the typed Pydantic model (`app/schemas/clinical_event.py:MetadataSchema`) on seed load and on API create — a malformed field raises a precise error instead of silently rendering nothing.
 2.  **Sync with Database**:
@@ -477,7 +476,7 @@ async def my_evaluator(db, user: TokenData, scope: dict) -> StepResult:
 
 Add it to the right registry tuple — `ROLE_CHECKLISTS[Role.ADMIN]` for role steps, `ENTITY_CHECKLISTS["patient"]` for patient-entity steps. The endpoint, schema, and frontend pick it up automatically (the wizard is data-driven). Guided multi-page steps use `"external_config"` with a `payload_hint={"sub_steps": [{"id", "done", "route"}, …]}` — the frontend's `GuidedExternalStep` renders the checklist with no frontend code. Add the step's title/description to `frontend/src/locales/en.json` and every shipped locale file under `setup.steps` / `setup.step_desc` (step description keys use `__` where the step id has a `.`); `inline_form` steps also register a section component in `components/setup/sections/registry.ts`. Finish with `python3 scripts/translations/check_translations.py` — it fails on any locale gap. Patient-entity steps run after `check_patient_access` (`USER` → own patient only).
 
-Key files: `setup_checklist_service.py` (evaluator registries + extension-catalog builder), `schemas/setup_checklist.py`, `api/v1/endpoints/setup_checklist.py`, `services/fhir/fhir_extensions.py`, `data/seeds/omb_race_ethnicity.json`; frontend: `pages/Setup/RoleSetupWizard.tsx`, `pages/Patients/PatientSetupWizard.tsx`, `components/setup/**` (drawer, layout, stepper, step renderers, inline sections + registry), `services/setupService.ts`, `types/setup.ts`.
+Key files: `setup_checklist_service.py` (evaluator registries + extension-catalog builder), `schemas/setup_checklist.py`, `api/v1/endpoints/setup_checklist.py`, `services/fhir/fhir_extensions.py`, the seeds pack's `items/omb_race_ethnicity/omb_race_ethnicity.json`; frontend: `pages/Setup/RoleSetupWizard.tsx`, `pages/Patients/PatientSetupWizard.tsx`, `components/setup/**` (drawer, layout, stepper, step renderers, inline sections + registry), `services/setupService.ts`, `types/setup.ts`.
 
 ### Adding a new notification source
 

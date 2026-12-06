@@ -1,9 +1,9 @@
 """Seed export service — the inverse of :class:`SeedService`.
 
 Serializes the running instance's taxonomy / anatomy / biomarker / catalog data
-back into the identity-keyed ``data/seeds/*.json`` format so a curator can
-build up the canonical set via the UI + AI, then snapshot it into the shipped
-seeds.
+back into the identity-keyed seed-file format so a curator can build up the
+canonical set via the UI + AI, then snapshot it into the catalog authoring
+home (the seeds repository pack; see ``seed_content_home``).
 
 Identity model (ADR 0055): every curated item exports its ``id`` and its
 immutable ``seed_key`` (``<type>:<kebab-key>``); ``coding_system``/``code``
@@ -98,7 +98,7 @@ class SeedExportService:
     ):
         self.db = db
         self.tenant_id = tenant_id  # None = global (tenant_id IS NULL)
-        self.seeds_dir = seeds_dir  # None = the repo's bundled seeds (pack path)
+        self.seeds_dir = seeds_dir  # None = the resolved catalog home (pack path)
 
     # ------------------------------------------------------------------
     # scope + envelope helpers
@@ -780,16 +780,12 @@ class SeedExportService:
         file and re-ingests byte-stably.
         """
         from app.core.seed_pack import omb_picklist as bundled_omb_picklist
-        from app.core.seed_pack.bundled import bundled_seeds_dir as _bundled_seeds_dir
+        from app.core.seed_pack import seed_item_bytes
 
         data = bundled_omb_picklist(self.seeds_dir)
         out: dict[str, Any] = {"metadata": {"version": SEED_VERSION, "source": SEED_SOURCE}}
         try:
-            raw = json.loads(
-                ((self.seeds_dir or _bundled_seeds_dir()) / "omb_race_ethnicity.json").read_text(
-                    encoding="utf-8"
-                )
-            )
+            raw = json.loads(seed_item_bytes("omb_race_ethnicity.json", self.seeds_dir) or b"{}")
             note = (raw.get("metadata") or {}).get("schema_note")
             if note:
                 out["metadata"]["schema_note"] = note
@@ -999,7 +995,7 @@ class SeedExportService:
         """Build the canonical pack ZIP (``manifest.json`` + ``items/*.json``)
         for download — fully deterministic: fixed entry order, fixed archive
         timestamps, stored file order sorted by path. The receiver unpacks it
-        into ``backend/data/seeds/`` via ``scripts/unpack_seeds_zip.py``
+        into a catalog authoring directory via ``scripts/unpack_seeds_zip.py``
         (which verifies every sha256 pin against the manifest). No filesystem
         access here; fully unit-testable."""
         manifest, files = await self.build_pack()

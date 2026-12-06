@@ -879,6 +879,13 @@ class Settings(BaseSettings):
     # also honours a live environment value so a CLI invocation can point at
     # a fixture bundle after Settings was constructed.
     HA_SEED_BUNDLE_DIR: str = ""
+    # The dev-authoring catalog home (ADR-0078): a pack directory
+    # (``manifest.json`` + ``items/``) or a legacy loose directory of
+    # ``*.json`` seed files. Development-only — a production boot refuses it;
+    # the image-baked ``HA_SEED_BUNDLE_DIR`` is the production catalog. The
+    # one resolver (``app.core.seed_pack.bundled.seed_content_home``) reads
+    # this before the baked bundle and the dev sibling checkout.
+    HA_SEEDS_DIR: str = ""
     MCP_CONNECTION_IDLE_TIMEOUT: int = 900
     MCP_PER_INSTANCE_CONCURRENCY: int = 4
     MCP_ALLOW_INSECURE_HTTP: bool = False

@@ -5,12 +5,13 @@ The pack format lives at ``contracts/seed-pack.schema.json`` with fixtures in
 ``contracts/seed-pack.fixtures.json`` (the pytest suite
 ``tests/test_seed_pack_schema.py`` pins both). This CLI:
 
-* ``pack``      — build the bundled pack from ``backend/data/seeds`` into an
-                  output directory (``manifest.json`` + ``items/*.json``, raw
-                  byte copies so the manifest pins exact bytes) and print the
-                  whole-pack digest;
+* ``pack``      — build the catalog pack from the resolved authoring home (or
+                  an explicit ``--dir``) into an output directory
+                  (``manifest.json`` + ``items/*.json``, raw byte copies so
+                  the manifest pins exact bytes) and print the whole-pack
+                  digest;
 * ``pack --check`` — verify a checked-in pack directory is **current**: the
-                  pack is rebuilt in memory from the seeds tree and compared
+                  pack is rebuilt in memory from the source tree and compared
                   byte-for-byte against the target; any drift (missing file,
                   differing bytes, manifest change) prints per-file findings
                   and exits non-zero (the CI drift gate);
@@ -20,12 +21,16 @@ The pack format lives at ``contracts/seed-pack.schema.json`` with fixtures in
                   for a pack directory, the whole-pack digest (the pack must
                   validate first).
 
+The source defaults to ``seed_content_home()``: ``HA_SEEDS_DIR`` (a pack or a
+legacy loose tree), then the image-baked ``HA_SEED_BUNDLE_DIR``, then a dev
+sibling checkout. Pass ``--dir`` to name a source explicitly.
+
 Usage (from ``backend/``):
 
     uv run python scripts/seed_pack.py pack --out /tmp/bundled-pack
     uv run python scripts/seed_pack.py pack --out /tmp/bundled-pack --check
     uv run python scripts/seed_pack.py pack --check --against /path/to/pack
-    uv run python scripts/seed_pack.py validate /path/to/pack
+    uv run python scripts/seed_pack.py validate --dir /path/to/pack
     uv run python scripts/seed_pack.py digest /path/to/pack
     uv run python scripts/seed_pack.py digest /path/to/items/medications.json
 
@@ -46,6 +51,7 @@ from pathlib import Path
 
 from app.core.seed_pack import (
     MANIFEST_NAME,
+    SeedContentHomeError,
     SeedPackInvalid,
     build_bundled_pack,
     content_digest,
@@ -64,9 +70,7 @@ def cmd_pack(
     if errors:
         for error in errors:
             print(f"  - {error}", file=sys.stderr)
-        print(
-            "seed pack: FAIL — the bundled content does not satisfy the contract", file=sys.stderr
-        )
+        print("seed pack: FAIL — the source content does not satisfy the contract", file=sys.stderr)
         return 1
     if check:
         target = against or out_dir
@@ -126,7 +130,7 @@ def _check_drift(target: Path, manifest: dict, files: dict[str, bytes]) -> list[
             findings.append(f"{path} missing from {target}")
             continue
         if content_digest(disk.read_bytes()) != content_digest(content):
-            findings.append(f"{path} differs from the seeds tree")
+            findings.append(f"{path} differs from the source catalog")
     for stray in sorted(target.glob("items/*.json")):
         rel = f"items/{stray.name}"
         if rel not in files:
@@ -164,12 +168,17 @@ def cmd_digest(path: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Seed pack build/validation CLI")
     sub = parser.add_subparsers(dest="command", required=True)
-    pack = sub.add_parser("pack", help="build the bundled pack from backend/data/seeds")
+    pack = sub.add_parser("pack", help="build the catalog pack from the resolved authoring home")
     pack.add_argument(
         "--out", type=Path, default=None, help="output pack directory (required without --check)"
     )
     pack.add_argument(
-        "--seeds", type=Path, default=None, help="seeds dir (default: repo data/seeds)"
+        "--dir",
+        "--seeds",
+        dest="seeds",
+        type=Path,
+        default=None,
+        help="source pack/loose directory (default: seed_content_home())",
     )
     pack.add_argument(
         "--check",
@@ -183,7 +192,10 @@ def main() -> int:
         help="pack directory to verify in --check mode (default: --out)",
     )
     validate = sub.add_parser("validate", help="validate a pack directory")
-    validate.add_argument("pack", type=Path)
+    validate.add_argument("pack", type=Path, nargs="?", default=None)
+    validate.add_argument(
+        "--dir", dest="dir", type=Path, default=None, help="pack directory (or positional)"
+    )
     digest = sub.add_parser("digest", help="sha256 of a file, or whole-pack digest of a directory")
     digest.add_argument("path", type=Path)
     args = parser.parse_args()
@@ -191,9 +203,19 @@ def main() -> int:
         if args.command == "pack":
             return cmd_pack(args.out, args.seeds, args.check, args.against)
         if args.command == "validate":
-            return cmd_validate(args.pack)
+            target = args.dir or args.pack
+            if target is None:
+                print(
+                    "seed pack: error — validate needs --dir DIR (or a positional)",
+                    file=sys.stderr,
+                )
+                return 2
+            return cmd_validate(target)
         return cmd_digest(args.path)
     except (OSError, json.JSONDecodeError) as exc:
+        print(f"seed pack: error — {exc}", file=sys.stderr)
+        return 2
+    except SeedContentHomeError as exc:
         print(f"seed pack: error — {exc}", file=sys.stderr)
         return 2
     except SeedPackInvalid as exc:

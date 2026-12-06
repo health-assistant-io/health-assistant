@@ -40,7 +40,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LOCALES = ROOT / "frontend" / "src" / "locales"
 SRC = ROOT / "frontend" / "src"
 BACKEND = ROOT / "backend" / "app"
-SEEDS = ROOT / "backend" / "data" / "seeds"
+# The catalog's authoring home is the seeds repository; the backend suite and
+# this offline reachability gate read the committed frozen fixture snapshot.
+SEEDS = ROOT / "backend" / "tests" / "fixtures" / "seed_catalog"
 BASELINE = Path(__file__).resolve().with_name("inventory-baseline.json")
 
 SKIP_DIRS = {"node_modules", "dist", "tests", "__tests__"}

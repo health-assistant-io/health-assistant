@@ -4,7 +4,7 @@ Creating demo data is critical for E2E tests, documentation screenshots, and loc
 
 ## 0. The Seed Pipeline (`SeedService.seed_all`)
 
-Every application startup runs a small, ordered, idempotent **system** seed pipeline against the dev/prod DB (`SeedService.seed_system`): the three app-only vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`). Catalog content is **not** a boot write: the default catalog is the image-baked `default` source an admin installs and applies through the normal approval lane (§0b, §4), and `seed_all` remains the developer/CLI path that parses a pack and dispatches each stage's parsed items to its seeder. Content flows through a **seed pack** (`backend/data/seeds` wrapped as a pack — manifest + per-file sha256 pins) for authoring, and through the published repository pack for installs. The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first:
+Every application startup runs a small, ordered, idempotent **system** seed pipeline against the dev/prod DB (`SeedService.seed_system`): the three app-only vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`). Catalog content is **not** a boot write: the default catalog is the image-baked `default` source an admin installs and applies through the normal approval lane (§0b, §4), and `seed_all` remains the developer/CLI path that parses a pack and dispatches each stage's parsed items to its seeder. The catalog's **one authoring home is the published seeds repository** (`health-assistant-seeds`: a digest-pinned pack). The app carries no second catalog copy — every reader resolves the home through `app.core.seed_pack.bundled.seed_content_home`: `HA_SEEDS_DIR` (a dev pack checkout or a legacy loose tree), then the image-baked `HA_SEED_BUNDLE_DIR`, then a sibling `health-assistant-seeds` checkout. The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first:
 
 | # | Stage | Pack file | Depends on |
 |---|---|---|---|
@@ -60,7 +60,18 @@ Every pack — the image-backed default included — flows through the same lane
 - **History + provenance + audit** — every plan entry becomes a `seed_import_run_items` row (with the conflict payload of a loser/override), applied items update `seed_item_provenance`, seeder item errors are recorded as run items (per-item attribution, no swallowed failures), and the pointer advance is audited fail-closed (`action=seed.apply`). Search indexes are expression GIN (trigram + FTS) maintained by Postgres on write — there is no separate vector to refresh.
 - **Versions are digest-pinned** — `UNIQUE(source_id, digest)`; approval is the anchor; revocation/rollback re-applies the previous approved version and **restores** what its successor retired (provenance back to `active`, concepts back to `status=active`).
 
-The dev loop edits `backend/data/seeds/*.json` and applies through the dev/CLI path (`scripts/seed_pack.py pack|validate|digest`, or `seed_all`); a boot no longer applies a changed pack. The published baseline is pinned by `backend/seed_bundle.lock.json` (pinned to `v2026.12.04.3`): the image runs `backend/scripts/vendor_seed_bundle.py --fetch --lock … --dest /app/seed_bundle`, verifies the tag commit, both whole-pack digests and every per-file sha, and bakes the **derived** manifest (system scope, priority 0). `--verify-lock` is the offline check; a wrong or absent lock fails the image build closed.
+The dev loop edits the **seeds repository** pack, not an in-repo copy:
+
+1. clone `health-assistant-seeds` next to this repository (or set
+   `HA_SEEDS_DIR=../../health-assistant-seeds/packs/neuronection/health-core-catalog`);
+2. edit the pack under `packs/neuronection/health-core-catalog/`;
+3. validate it: `uv run python scripts/seed_pack.py validate --dir <pack>`
+   (and `pack --check --against <pack>` for drift);
+4. tag the repository and run
+   `backend/scripts/vendor_seed_bundle.py --pin` to re-pin
+   `backend/seed_bundle.lock.json`.
+
+A boot no longer applies a changed pack. The published baseline is pinned by `backend/seed_bundle.lock.json` (pinned to `v2026.12.04.3`): the image runs `backend/scripts/vendor_seed_bundle.py --fetch --lock … --dest /app/seed_bundle`, verifies the tag commit, both whole-pack digests and every per-file sha, and bakes the **derived** manifest (system scope, priority 0). `--verify-lock` is the offline check; a wrong or absent lock fails the image build closed. The offline test fixture under `backend/tests/fixtures/seed_catalog/` is a frozen snapshot for the suite — never an authoring home.
 
 To re-run a single stage against a running DB without restarting, see [DEVELOPMENT.md §Seed System](DEVELOPMENT.md).
 
@@ -223,8 +234,8 @@ bundled, imported and exported seed data. The manifest carries `id`,
 `schema_version`, `version`, `license`, `scope` (`system`/`tenant`),
 `priority` (bundled 0 < curated remote 100 < tenant overlay 200+), optional
 `replaces` (seed keys retired/repointed by a rename), and `item_files` with
-per-file sha256 pins. Item files keep today's envelopes from
-`backend/data/seeds/*.json`: `{metadata, items[]}` for the entity files,
+per-file sha256 pins. Item files keep the published envelopes
+(`{metadata, items[]}` for the entity files,
 `{metadata, units[], biomarkers[]}` for `default_catalog.json`, and the
 OMB picklist's `races[]/ethnicities[]/languages[]`. Packs are **data only**:
 parsed and validated, never executed.
@@ -259,10 +270,10 @@ validates packs:
 
 ```bash
 cd backend
-uv run python scripts/seed_pack.py pack --out /tmp/bundled-pack   # bundled pack from data/seeds
-uv run python scripts/seed_pack.py validate /tmp/bundled-pack
-uv run python scripts/seed_pack.py digest /tmp/bundled-pack       # whole-pack digest
-uv run python scripts/seed_pack.py digest data/seeds/medications.json  # a file pin
+uv run python scripts/seed_pack.py pack --dir <seeds-pack> --out /tmp/catalog-pack
+uv run python scripts/seed_pack.py validate --dir <seeds-pack>
+uv run python scripts/seed_pack.py digest /tmp/catalog-pack         # whole-pack digest
+uv run python scripts/seed_pack.py digest <seeds-pack>/items/medications/medications.json  # a file pin
 ```
 
 The authoring build is deterministic — raw byte copies, canonical manifest,
@@ -610,7 +621,7 @@ The AI task type `define_anatomy_graph` can also be called directly via `POST /a
 
 To extend the base anatomy catalog that ships with the application:
 
-1. Edit `backend/data/seeds/anatomy_structures.json` (add nodes to `items`) and/or `backend/data/seeds/concept_edges.json` (add anatomy→anatomy edges to `items`, with `src_type=anatomy, dst_type=anatomy`).
+1. Edit the seeds repository pack: `items/anatomy_structures/anatomy_structures.json` (add nodes to `items`) and/or `items/concept_edges/concept_edges.json` (add anatomy→anatomy edges to `items`, with `src_type=anatomy, dst_type=anatomy`).
 2. Ensure node `slug` values are unique, and that edge `source_slug`/`target_slug` reference existing slugs.
 3. Restart the application (or run the manual re-seed command in §6.2). The upsert logic will add new nodes and edges without affecting existing data.
 
@@ -694,13 +705,13 @@ those edges — one owner per dataset.
 (`/catalogs`) has an **Export seeds** button that calls
 `GET /api/v1/admin/seeds/export.zip` and saves the **canonical pack ZIP**
 (`health-assistant-seed-pack.zip`: `manifest.json` + `items/*.json`). The
-download is **read-only** — the server never writes its own `data/seeds/`.
+download is **read-only** — the server never writes its catalog authoring home.
 
 **CLI (curator on the same machine as the DB)**:
 ```bash
 cd backend && # (uv manages the environment) && export PYTHONPATH=.:../
 python scripts/export_seeds.py --dry-run    # preview counts, no writes
-python scripts/export_seeds.py              # global taxonomy -> data/seeds
+python scripts/export_seeds.py              # global taxonomy -> resolved loose home
 python scripts/export_seeds.py --source TENANT_ID   # a template tenant
 python scripts/export_seeds.py --out /tmp/seeds     # custom output dir
 ```
@@ -714,8 +725,9 @@ python scripts/unpack_seeds_zip.py path/to/health-assistant-seed-pack.zip
 ```
 Every `items/*` entry is verified against its manifest sha256 pin **before**
 anything is written (a tampered or truncated archive never lands), existing
-`data/seeds/*.json` back up to `.backup-<timestamp>/`, and the `items/`
-prefix is stripped into the flat seeds tree. A hand-rolled flat ZIP of
+target `*.json` back up to `.backup-<timestamp>/`, and the `items/`
+prefix is stripped into the flat loose tree (the target defaults to the
+resolved loose authoring home; a pack home needs `--dir`/`--out`). A hand-rolled flat ZIP of
 registered seed filenames is also accepted; unknown or path-traversal
 entries are refused in both shapes.
 
@@ -723,8 +735,9 @@ entries are refused in both shapes.
 
 1. On the running instance: Catalogs workspace → **Export seeds** → `health-assistant-seed-pack.zip`.
 2. Transfer the ZIP to your dev machine (download, scp, USB).
-3. `python scripts/unpack_seeds_zip.py health-assistant-seed-pack.zip` (verify pins + backup + extract).
-4. `git diff data/seeds/` → review → commit. The next release ships the new seeds.
+3. `python scripts/unpack_seeds_zip.py health-assistant-seed-pack.zip --dir <loose-tree>` (verify pins + backup + extract).
+4. review the changes in that directory, then move the items into the seeds
+   repository pack, tag, and re-pin `backend/seed_bundle.lock.json`.
 
 The same pack can travel the **source lane** instead of the seeds tree:
 upload it to a `file` source (§4), review the plan, approve the digest and
@@ -733,8 +746,9 @@ apply — full provenance, no git required.
 ### 7.4 Drift gate (CI)
 
 `scripts/check-seed-pack.sh` (wired into CI after the backend suite) proves
-the checked-in tree is publishable:
-- **P1** the bundled pack builds and validates against the pack contract
+the **pack format** properties against a committed fixture pack, because it
+runs offline and cannot fetch the published catalog:
+- **P1** the fixture pack builds and validates against the pack contract
   (an unregistered JSON file or a missing item file fails here);
 - **P2** two builds of the same tree are byte-identical and
   `seed_pack.py pack --check` is green — the digest is stable, no
@@ -746,9 +760,14 @@ the checked-in tree is publishable:
   (differing bytes, missing/stray item files, manifest change) exits
   non-zero.
 
+The **real** published catalog stays covered by the lock gate
+(`vendor_seed_bundle.py --verify-lock --pack-dir`, offline against the
+image-baked pack) and the official snapshot gate
+(`sync_official_index.py --check`).
+
 `seed_pack.py pack --check [--against DIR]` is the same check standalone:
-rebuild the pack from `data/seeds` in memory and compare byte-for-byte with
-an existing pack directory.
+rebuild the pack from the resolved authoring home (or `--dir`) in memory and
+compare byte-for-byte with an existing pack directory.
 
 ### 7.5 Source scope
 
@@ -765,7 +784,8 @@ Positional marker data lives in `AnatomyStructure.display` (JSONB) and is
 carried by the `anatomy_structures.json` export. Binary `anatomy_figures/`
 images are out of scope for the seed ZIP (managed via the Atlas Editor).
 
-See `backend/data/seeds/README.md` for the per-file field-schema cheatsheet.
+See the seeds repository's `README.md` and per-file formats (`docs/formats/`)
+for the field-schema cheatsheet.
 
 ## 8. Demo Mode (`HA_DEMO_MODE`)
 

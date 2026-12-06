@@ -1,6 +1,6 @@
 """Regression tests for stratified reference ranges in the seed/import path.
 
-The default catalog seed (``data/seeds/default_catalog.json``) ships standard
+The default catalog seed (``default_catalog.json``) ships standard
 adult ranges + a few stratified examples. The import pipeline
 (``CatalogImportService``) must (a) accept ``reference_ranges`` on the payload,
 (b) create the rows, (c) be idempotent (re-import updates in place, no dupes),
@@ -25,7 +25,9 @@ from app.schemas.biomarker import (
 )
 from app.services.catalog.catalog_import_service import CatalogImportService
 
-SEED_PATH = Path(__file__).resolve().parents[1] / "data" / "seeds" / "default_catalog.json"
+SEED_PATH = (
+    Path(__file__).resolve().parent / "fixtures" / "seed_catalog" / "default_catalog.json"
+)
 
 
 def _strip_identity(data: dict):

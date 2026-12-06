@@ -726,11 +726,11 @@ async def export_seeds_zip(
     hashed) and contract-valid, so it can be registered back through the seed
     source lane and round-trips with zero writes.
 
-    The download is read-only — it never touches the server's ``data/seeds/``.
-    A maintainer transfers the ZIP to their dev machine and unpacks it into
-    ``backend/data/seeds/`` (via ``scripts/unpack_seeds_zip.py``, which
-    verifies every manifest sha256 pin and backs up existing files first),
-    then reviews with ``git diff data/seeds/``.
+    The download is read-only — it never writes the server's catalog home.
+    A maintainer transfers the ZIP to their dev machine and unpacks it into a
+    loose seed tree (via ``scripts/unpack_seeds_zip.py``, which verifies every
+    manifest sha256 pin and backs up existing files first), then reviews the
+    changes under that directory.
 
     SYSTEM_ADMIN-only: seeds are the global canonical taxonomy, not tenant data.
     """

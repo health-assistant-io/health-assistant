@@ -1,11 +1,11 @@
 """Docker packaging guards — runtime data paths must ship in the images.
 
 2026-10 outage class: the Dockerfile COPY allowlist omitted ``backend/data``,
-so production containers had no seed JSONs — GET /setup/extension-catalog
-returned empty race/ethnicity/language options (the OMB picklist is read from
-disk at request time) and every SeedService stage warned "seed file not
-found" while seeding nothing. These guards pin the allowlist so a path the
-app reads at runtime cannot silently drop out of the image again.
+so production containers had no static app data — GET /setup/extension-catalog
+returned empty race/ethnicity/language options, the anatomy figures were
+absent and demo mode's sample PDF was missing. These guards pin the allowlist
+so a path the app reads at runtime cannot silently drop out of the image
+again. The catalog itself is the image-baked pack below, not a data copy.
 
 The same file pins the image-baked seed bundle: the build fetches the pinned
 tag through ``backend/scripts/vendor_seed_bundle.py``, verifies the baseline
@@ -41,9 +41,10 @@ RUNTIME_COPY_PATHS = (
 )
 
 RUNTIME_DATA_FILES = (
-    "backend/data/seeds/omb_race_ethnicity.json",
-    "backend/data/seeds/default_catalog.json",
-    "backend/data/seeds/sample_blood_panel.pdf",
+    "backend/data/catalogs/languages.json",
+    "backend/data/seed_repo/official-snapshot.json",
+    "backend/data/anatomy_figures/man-front.webp",
+    "backend/data/demo/sample_blood_panel.pdf",
 )
 
 # Files the extension registry / data-lifecycle read from /app/contracts at

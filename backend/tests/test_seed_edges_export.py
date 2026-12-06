@@ -43,7 +43,7 @@ from app.models.enums import (
 from app.services.seed.service import SeedService
 from tests.seed_utils import seed_with_commit
 
-_SEEDS_DIR = Path(__file__).resolve().parent.parent / "data" / "seeds"
+_SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _usuffix(base: str) -> str:
@@ -295,16 +295,17 @@ _STAGES = (
 
 
 def _stage_args(svc: SeedService, stage: str) -> tuple:
-    """The parsed content of one stage's export file in ``svc.seeds_dir``."""
+    """The parsed content of one stage's file in the service's catalog home."""
+    from app.core.seed_pack.bundled import seed_item_bytes
     from app.core.seed_pack.items import REGISTRY
 
     file_for = {item.stage: item.filename for item in REGISTRY}
-    path = svc.seeds_dir / file_for[stage]
-    if not path.exists():
+    raw = seed_item_bytes(file_for[stage], svc.seeds_dir)
+    if raw is None:
         # the exporter does not cover every stage yet (states/OMB) — an
         # absent file is the old skip behavior, not an error
         return ({},) if stage == "default_catalog" else ([],)
-    data = json.loads(path.read_bytes())
+    data = json.loads(raw)
     return (data,) if stage == "default_catalog" else (data.get("items", []),)
 
 

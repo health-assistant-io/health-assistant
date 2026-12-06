@@ -26,7 +26,7 @@ from typing import Any, ClassVar
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.seed_pack.bundled import load_bundled_pack
+from app.core.seed_pack.bundled import load_bundled_pack, seed_item_bytes
 from app.services.seed.allergies import AllergySeedMixin
 from app.services.seed.anatomy import AnatomySeedMixin
 from app.services.seed.catalogs import CatalogSeedMixin
@@ -68,8 +68,8 @@ class SeedService(
         "clinical_event_types",  # standalone
         "allergies",  # standalone
         "body_parts",  # after concepts (resolves anatomy_class)
-        "anatomy_figures",  # after body_parts (binary figures — bundled-only,
-        #   copied from data/seeds/anatomy_figures/, never a pack item in v1)
+        "anatomy_figures",  # after body_parts (binary figures — static app
+        #   assets under backend/data/anatomy_figures/, never a pack item in v1)
         "biomarker_states",  # standalone — universal state catalog (no deps)
         "default_catalog",  # after concepts (biomarker_class)
         "concept_edges",  # after concepts + diseases + body_parts + vaccines
@@ -97,8 +97,12 @@ class SeedService(
     _DATA_STAGES: ClassVar[frozenset[str]] = frozenset({"default_catalog"})
     """Stages whose seeder takes the parsed pack's whole collections mapping."""
 
-    def __init__(self, tenant_id=None):
-        self.seeds_dir = Path(__file__).parent.parent.parent.parent / "data" / "seeds"
+    def __init__(self, tenant_id=None, seeds_dir: Path | None = None):
+        # ``None`` resolves the one catalog home through
+        # ``app.core.seed_pack.bundled.seed_content_home`` (the seeds
+        # repository pack, the dev checkout or the baked bundle). An explicit
+        # directory is for the CLIs/tests, never a second module-owned path.
+        self.seeds_dir = seeds_dir
         self.tenant_id = tenant_id
         """The tenant overlay lane: ``None`` seeds system rows; a tenant id
         seeds that tenant's overlay rows (ADR 0056 tenant packs — set by the
@@ -156,15 +160,14 @@ class SeedService(
         Retained for tooling and non-pack side inputs; the JSON item path
         flows through the bundled pack instead.
         """
-        file_path = self.seeds_dir / filename
-        if not file_path.exists():
-            logger.warning(f"Seed file not found: {file_path}")
+        raw = seed_item_bytes(filename, self.seeds_dir)
+        if raw is None:
+            logger.warning("Seed file not found in the catalog home: %s", filename)
             return None
         try:
-            with open(file_path) as f:
-                return json.load(f)
+            return json.loads(raw)
         except Exception as e:
-            logger.error(f"Failed to load {file_path}: {e}")
+            logger.error(f"Failed to load {filename} from the catalog home: {e}")
             return None
 
     async def _table_exists(self, session: AsyncSession, table_name: str) -> bool:
