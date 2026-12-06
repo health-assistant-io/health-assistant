@@ -12,8 +12,11 @@ the seed-pack lane section is the canonical law).
     (``bundled|file|git|integration|registry``), ``uri``, the pinned
     ``ref_spec``/``subpath``, the precedence ``priority`` (bundled 0 <
     curated remote 100 < tenant overlay 200+) and ``scope``
-    (``system|tenant``). ``auth_secret_ref`` names a secret SLOT (never a
-    value). ``tenant_id`` is nullable ``ON DELETE CASCADE`` — NULL is a
+    (``system|tenant``). ``operator_import`` waives the public pack-licence
+    allowlist for that source only (SYSTEM_ADMIN, system-scope ``file``/
+    ``git``; plan 80 §9.1) — never for the ``default`` lane or a tenant
+    overlay. ``auth_secret_ref`` names a secret SLOT (never a value).
+    ``tenant_id`` is nullable ``ON DELETE CASCADE`` — NULL is a
     system-level source, a tenant overlay source dies with its tenant.
     ``current_version_id`` points at the approved version (``SET NULL``:
     revoking the last approved version leaves the source without a current
@@ -120,6 +123,7 @@ class SeedSource(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
         server_default=text("'system'"),
     )
     enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    operator_import = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     auth_secret_ref = Column(String(256), nullable=True)
     current_version_id = Column(
         UUID(as_uuid=True),
@@ -136,6 +140,10 @@ class SeedSource(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
             "(scope = 'tenant' AND tenant_id IS NOT NULL)",
             name="scope_tenant_match",
         ),
+        CheckConstraint(
+            "NOT operator_import OR (scope = 'system' AND (kind = 'file' OR kind = 'git'))",
+            name="operator_import_scope_kind",
+        ),
     )
 
     def to_dict(self) -> dict:
@@ -149,6 +157,7 @@ class SeedSource(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
             "priority": self.priority,
             "scope": self.scope.value if self.scope else None,
             "enabled": bool(self.enabled),
+            "operator_import": bool(self.operator_import),
             "auth_secret_ref": self.auth_secret_ref,
             "current_version_id": str(self.current_version_id) if self.current_version_id else None,
             "last_check_at": self.last_check_at.isoformat() if self.last_check_at else None,

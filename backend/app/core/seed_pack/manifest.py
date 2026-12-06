@@ -38,6 +38,11 @@ PACK_SCHEMA_VERSION = "1.0"
 
 LICENSE_ALLOWLIST = frozenset({"CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "Apache-2.0", "MIT"})
 
+MAX_OPERATOR_LICENSE_CHARS = 120
+"""Upper bound for a licence accepted under ``operator_import`` (plan 80
+§9.1). The public allowlist stays the rule everywhere else; an operator
+supplies a free-form licence id/text for their own catalogue."""
+
 PRIORITY_MIN = 0
 PRIORITY_MAX = 999
 SYSTEM_PRIORITY_MAX = 199
@@ -85,6 +90,7 @@ ERROR_CODES = frozenset(
         "SCHEMA_VERSION_UNSUPPORTED",
         "VERSION_INVALID",
         "LICENSE_NOT_ALLOWED",
+        "LICENSE_INVALID",
         "SCOPE_INVALID",
         "PRIORITY_INVALID",
         "PRIORITY_SCOPE_MISMATCH",
@@ -331,8 +337,33 @@ unknown key cannot ride through into the apply engine.
 """
 
 
-def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
-    """Structural + policy validation of the manifest object alone."""
+def _operator_license_is_valid(value: object) -> bool:
+    """Whether a licence is acceptable under ``operator_import``.
+
+    The public allowlist is waived (plan 80 §9.1), not the shape of the
+    value: it must be a non-empty printable string within the bounded
+    length. Control characters and unbounded blobs stay typed refusals.
+    """
+    return (
+        isinstance(value, str)
+        and 0 < len(value.strip()) <= MAX_OPERATOR_LICENSE_CHARS
+        and _ANY_CONTROL_RE.search(value) is None
+    )
+
+
+def validate_manifest(
+    manifest: Mapping[str, object], *, operator_import: bool = False
+) -> list[PackError]:
+    """Structural + policy validation of the manifest object alone.
+
+    ``operator_import`` waives the public licence allowlist for a pack an
+    operator imports through their own source (plan 80 §9.1). A licence
+    outside :data:`LICENSE_ALLOWLIST` is then accepted as a non-empty
+    printable string of at most :data:`MAX_OPERATOR_LICENSE_CHARS` — but a
+    pack that uses the waiver must also ship ``notices[]`` and a complete
+    ``third_party[]``. Every other check (path safety, digests, caps,
+    attribution) is never waived.
+    """
     errors: list[PackError] = []
     for field in MANIFEST_REQUIRED:
         if field not in manifest:
@@ -363,14 +394,29 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
         errors.append(PackError("VERSION_INVALID", "version", f"{version!r} is not semver"))
 
     license_id = manifest.get("license")
-    if license_id is not None and license_id not in LICENSE_ALLOWLIST:
-        errors.append(
-            PackError(
-                "LICENSE_NOT_ALLOWED",
-                "license",
-                f"{license_id!r} not in {sorted(LICENSE_ALLOWLIST)}",
-            )
-        )
+    licence_waived = False
+    if license_id is not None:
+        allowlisted = isinstance(license_id, str) and license_id in LICENSE_ALLOWLIST
+        if not allowlisted:
+            if not operator_import:
+                errors.append(
+                    PackError(
+                        "LICENSE_NOT_ALLOWED",
+                        "license",
+                        f"{license_id!r} not in {sorted(LICENSE_ALLOWLIST)}",
+                    )
+                )
+            elif not _operator_license_is_valid(license_id):
+                errors.append(
+                    PackError(
+                        "LICENSE_INVALID",
+                        "license",
+                        "an operator-import licence must be a non-empty printable "
+                        f"string of at most {MAX_OPERATOR_LICENSE_CHARS} characters",
+                    )
+                )
+            else:
+                licence_waived = True
 
     scope = manifest.get("scope")
     priority = manifest.get("priority")
@@ -463,8 +509,30 @@ def validate_manifest(manifest: Mapping[str, object]) -> list[PackError]:
         )
 
     errors.extend(_validate_replaces(manifest.get("replaces")))
-    errors.extend(_validate_notices(manifest.get("notices")))
-    errors.extend(_validate_third_party(manifest.get("third_party")))
+    notices = manifest.get("notices")
+    third_party = manifest.get("third_party")
+    errors.extend(_validate_notices(notices))
+    errors.extend(_validate_third_party(third_party))
+    if licence_waived:
+        # The waiver is the operator's licence gate, never an attribution
+        # waiver: the notices that travel with the content and the per-system
+        # third-party terms are mandatory whenever the allowlist is bypassed.
+        if notices is None:
+            errors.append(
+                PackError(
+                    "NOTICES_INVALID",
+                    "notices",
+                    "an operator-import licence requires notices[]",
+                )
+            )
+        if third_party is None:
+            errors.append(
+                PackError(
+                    "THIRD_PARTY_INVALID",
+                    "third_party",
+                    "an operator-import licence requires third_party[]",
+                )
+            )
     errors.extend(_validate_item_file_entries(manifest.get("item_files")))
 
     # The item-type coverage matrix (ADR 0056): unknown and app-only item
@@ -799,15 +867,19 @@ def validate_pack(
     files: Mapping[str, str | bytes],
     *,
     app_version: str | None = None,
+    operator_import: bool = False,
 ) -> list[PackError]:
     """Validate a whole pack: manifest, cross-refs, item files, matrix, caps.
 
     ``files`` maps pack-relative paths to their content so the same code
     validates in-memory fixtures and on-disk packs. ``app_version`` overrides
     the running app's version for the ``min_app_version`` check (tests pass a
-    pinned value; production uses ``settings.VERSION``).
+    pinned value; production uses ``settings.VERSION``). ``operator_import``
+    is the source's waiver flag (plan 80 §9.1): the licence allowlist is
+    waived and notices/third-party attribution become mandatory, while path
+    safety, digests and caps are unchanged.
     """
-    errors = validate_manifest(manifest)
+    errors = validate_manifest(manifest, operator_import=operator_import)
     item_files = manifest.get("item_files")
     if not isinstance(item_files, list):
         return errors
@@ -921,17 +993,21 @@ def parse_pack(
     files: Mapping[str, str | bytes],
     *,
     app_version: str | None = None,
+    operator_import: bool = False,
 ) -> tuple[ParsedPack | None, list[PackError]]:
     """Validate a pack and dispatch it into a :class:`ParsedPack`.
 
     Returns ``(None, errors)`` when the pack does not validate; otherwise the
     parsed pack (per-stage item files with normalized collections) and an
     empty error list — the apply engine's input shape (program Phase 9B).
+    ``operator_import`` is threaded to :func:`validate_pack` unchanged.
     """
     from app.core.seed_pack.canonical import pack_digest
     from app.core.seed_pack.items import ParsedPack, parse_item_file
 
-    errors = validate_pack(manifest, files, app_version=app_version)
+    errors = validate_pack(
+        manifest, files, app_version=app_version, operator_import=operator_import
+    )
     if errors:
         return None, errors
 

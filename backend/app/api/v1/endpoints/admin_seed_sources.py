@@ -43,6 +43,7 @@ _STATUS_FOR_CODE = {
     "SOURCE_NOT_FOUND": 404,
     "FORBIDDEN_SCOPE": 403,
     "FORBIDDEN_SECRET_SLOT": 403,
+    "FORBIDDEN_OPERATOR_IMPORT": 403,
     "TENANT_SOURCE_LIMIT": 409,
     "THROTTLED": 429,
     "BUNDLED_IMMUTABLE": 409,
@@ -98,6 +99,7 @@ class SeedSourceCreate(BaseModel):
     subpath: str | None = None
     auth_secret_ref: str | None = None
     tenant_id: str | None = None
+    operator_import: bool = False
 
 
 class ApplyRequest(BaseModel):
@@ -155,6 +157,7 @@ async def _version_view(db: AsyncSession, version) -> dict[str, Any]:
     view["pack_version"] = manifest.get("version")
     view["pack_scope"] = manifest.get("scope")
     view["pack_priority"] = manifest.get("priority")
+    view["pack_license"] = manifest.get("license")
     view["latest_run"] = (
         {
             "run_id": str(latest.id),
@@ -200,6 +203,7 @@ async def create_source(
             subpath=payload.subpath,
             auth_secret_ref=payload.auth_secret_ref,
             tenant_id=payload.tenant_id,
+            operator_import=payload.operator_import,
         )
         view = await sources_service.source_view(db, source)
     except (SeedSourceError, SeedTransportError) as exc:

@@ -21,6 +21,7 @@ from app.core.seed_pack import (
     MAX_DESCRIPTION_CHARS,
     MAX_ITEM_FILES,
     MAX_NOTICES,
+    MAX_OPERATOR_LICENSE_CHARS,
     MAX_REPLACES_KEYS,
     MAX_THIRD_PARTY,
     NOTICE_KNOWN_FIELDS,
@@ -169,6 +170,7 @@ def test_error_vocabulary_is_closed():
         "SCHEMA_VERSION_UNSUPPORTED",
         "VERSION_INVALID",
         "LICENSE_NOT_ALLOWED",
+        "LICENSE_INVALID",
         "SCOPE_INVALID",
         "PRIORITY_INVALID",
         "PRIORITY_SCOPE_MISMATCH",
@@ -565,6 +567,100 @@ def test_seed_gate_refuses_an_unknown_system_uri():
     )
     codes = [error.code for error in validate_pack(manifest, files)]
     assert "CODING_SYSTEM_UNKNOWN" in codes
+
+
+_OPERATOR_NOTICE = b"Proprietary Acme Health terms\n"
+"""A pinned notice body for the operator-import fixtures below."""
+
+
+def _operator_pack(
+    license_id: object,
+    *,
+    notices: bool = True,
+    third_party: bool = True,
+) -> tuple[dict, dict[str, str]]:
+    """An otherwise-valid pack carrying an arbitrary licence.
+
+    ``notices``/``third_party`` toggle the two mandatory attribution blocks
+    so a test can prove they stay required when the licence allowlist is
+    waived. Item files are the only entries passed to ``validate_pack``
+    (notices live outside the item-file set, exactly as the loader splits
+    them).
+    """
+    content = json.dumps(
+        {
+            "metadata": {"version": "1.0.0"},
+            "items": [{"seed_key": "medication:operator-med", "name": "Operator Med"}],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    manifest: dict = {
+        "id": "operator-import-pack",
+        "schema_version": PACK_SCHEMA_VERSION,
+        "version": "1.0.0",
+        "license": license_id,
+        "scope": "system",
+        "priority": 100,
+        "item_files": [{"path": "items/medications.json", "sha256": content_digest(content)}],
+    }
+    files = {"items/medications.json": content}
+    if notices:
+        manifest["notices"] = [{"path": "NOTICE", "sha256": content_digest(_OPERATOR_NOTICE)}]
+    if third_party:
+        manifest["third_party"] = [
+            {
+                "system": "icd-10-cm",
+                "license": "ICD-10-CM public domain (CDC/NCHS conditions)",
+                "notice": "NOTICE",
+            }
+        ]
+    return manifest, files
+
+
+@pytest.mark.parametrize("license_id", ["GPL-3.0", "Proprietary — Acme Health"])
+def test_operator_import_waives_only_the_licence_allowlist(license_id):
+    manifest, files = _operator_pack(license_id)
+
+    default_codes = {error.code for error in validate_manifest(manifest)}
+    assert "LICENSE_NOT_ALLOWED" in default_codes
+    assert "LICENSE_NOT_ALLOWED" in {error.code for error in validate_pack(manifest, files)}
+
+    assert validate_manifest(manifest, operator_import=True) == []
+    assert validate_pack(manifest, files, operator_import=True) == []
+
+
+def test_operator_import_still_requires_notices_and_third_party():
+    missing_notices, _ = _operator_pack("GPL-3.0", notices=False)
+    codes = {error.code for error in validate_manifest(missing_notices, operator_import=True)}
+    assert "NOTICES_INVALID" in codes
+
+    missing_third_party, _ = _operator_pack("GPL-3.0", third_party=False)
+    codes = {error.code for error in validate_manifest(missing_third_party, operator_import=True)}
+    assert "THIRD_PARTY_INVALID" in codes
+
+
+def test_operator_import_rejects_an_incomplete_third_party_entry():
+    manifest, _ = _operator_pack("GPL-3.0")
+    manifest["third_party"] = [{"system": "icd-10-cm", "license": "public domain"}]
+    codes = {error.code for error in validate_manifest(manifest, operator_import=True)}
+    assert "NOTICE_PATH_INVALID" in codes
+
+
+def test_operator_import_licence_must_be_a_bounded_printable_string():
+    too_long, _ = _operator_pack("x" * (MAX_OPERATOR_LICENSE_CHARS + 1))
+    codes = {error.code for error in validate_manifest(too_long, operator_import=True)}
+    assert "LICENSE_INVALID" in codes
+
+    empty, _ = _operator_pack("")
+    codes = {error.code for error in validate_manifest(empty, operator_import=True)}
+    assert "LICENSE_INVALID" in codes
+
+
+def test_operator_import_with_an_allowlisted_licence_needs_no_notices():
+    """The waiver (and its mandatory notices) only applies when it is used."""
+    manifest, files = _operator_pack("MIT", notices=False, third_party=False)
+    assert validate_pack(manifest, files, operator_import=True) == []
 
 
 def test_validator_imports_and_runs_without_the_orm():

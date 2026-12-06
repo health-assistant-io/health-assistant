@@ -41,6 +41,8 @@ export interface SeedSourceVersion {
   pack_scope: string | null;
   pack_priority: number | null;
   pack_role?: SeedPackRole | null;
+  /** The licence the pack declares (shown for an operator import). */
+  pack_license?: string | null;
   pack_files: number | null;
   pack_notices?: Array<Record<string, unknown>>;
   is_current: boolean;
@@ -57,6 +59,8 @@ export interface SeedSource {
   priority: number;
   scope: SeedSourceScope;
   enabled: boolean;
+  /** SYSTEM_ADMIN-only waiver of the public pack-licence allowlist. */
+  operator_import: boolean;
   auth_secret_ref: string | null;
   current_version_id: string | null;
   last_check_at: string | null;
@@ -251,6 +255,7 @@ export interface CreateSourcePayload {
   subpath?: string | null;
   auth_secret_ref?: string | null;
   tenant_id?: string | null;
+  operator_import?: boolean;
 }
 
 /** The typed `{code, message}` detail the lane always returns. */

@@ -923,21 +923,26 @@ def split_archive(
 
 
 def build_pack_from_zip(
-    data: bytes, *, max_entry_bytes: int | None = None, max_total_bytes: int | None = None
+    data: bytes,
+    *,
+    max_entry_bytes: int | None = None,
+    max_total_bytes: int | None = None,
+    operator_import: bool = False,
 ) -> tuple:
     """Unpack + validate an archive into ``(manifest, files, ParsedPack|None, errors)``.
 
     The parse runs through the same pack contract as every other lane
     (:func:`app.core.seed_pack.manifest.parse_pack` — digest pins, caps,
     coverage matrix); ``errors`` carries the typed :class:`PackError` list
-    when the pack does not validate.
+    when the pack does not validate. ``operator_import`` is the source's
+    licence waiver (plan 80 §9.1).
     """
     from app.core.seed_pack.manifest import parse_pack
 
     manifest, files = split_archive(
         data, max_entry_bytes=max_entry_bytes, max_total_bytes=max_total_bytes
     )
-    parsed, errors = parse_pack(manifest, files)
+    parsed, errors = parse_pack(manifest, files, operator_import=operator_import)
     return manifest, files, parsed, errors
 
 
@@ -950,6 +955,7 @@ def build_pack_from_single_json(
     license_id: str,
     scope: str,
     priority: int,
+    operator_import: bool = False,
 ) -> tuple:
     """Build a one-item-file pack from a single uploaded JSON envelope.
 
@@ -1008,5 +1014,5 @@ def build_pack_from_single_json(
         "item_files": [{"path": path, "sha256": content_digest(content)}],
     }
     files = {path: content}
-    parsed, errors = parse_pack(manifest, files)
+    parsed, errors = parse_pack(manifest, files, operator_import=operator_import)
     return manifest, files, parsed, errors

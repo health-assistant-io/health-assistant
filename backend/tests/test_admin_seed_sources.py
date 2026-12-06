@@ -855,6 +855,78 @@ async def test_system_admin_may_bind_a_deployment_secret_slot(
 
 
 @pytest.mark.asyncio
+async def test_system_admin_creates_an_operator_import_source_and_audits_it(
+    async_client: AsyncClient, system_admin_headers
+):
+    created = await _create_file_source(async_client, system_admin_headers, operator_import=True)
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["operator_import"] is True
+    try:
+        async with AsyncSessionLocal() as db:
+            audit = (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "seed.source.create",
+                        AuditEvent.resource_id == uuid.UUID(body["id"]),
+                    )
+                )
+            ).scalar_one()
+            assert audit.new_value["operator_import"] is True
+    finally:
+        await _cleanup_source(body["id"])
+
+
+@pytest.mark.asyncio
+async def test_upload_view_exposes_the_declared_pack_license(
+    async_client: AsyncClient, system_admin_headers
+):
+    created = await _create_file_source(async_client, system_admin_headers)
+    assert created.status_code == 201, created.text
+    body = created.json()
+    try:
+        upload = await async_client.post(
+            f"/api/v1/admin/seed-sources/{body['id']}/upload",
+            headers=system_admin_headers,
+            params={"license": "MIT"},
+            files={
+                "file": (
+                    "medications.json",
+                    _json_item("license-view", "License View"),
+                    "application/json",
+                )
+            },
+        )
+        assert upload.status_code == 200, upload.text
+        assert upload.json()["pack_license"] == "MIT"
+    finally:
+        await _cleanup_source(body["id"])
+
+
+@pytest.mark.asyncio
+async def test_operator_import_refusals_are_typed(async_client: AsyncClient, system_admin_headers):
+    registry = await async_client.post(
+        "/api/v1/admin/seed-sources",
+        headers=system_admin_headers,
+        json={
+            "kind": "registry",
+            "priority": 100,
+            "uri": "https://registry.example.com/acme.zip",
+            "operator_import": True,
+        },
+    )
+    assert registry.status_code == 403, registry.text
+    assert registry.json()["detail"]["code"] == "FORBIDDEN_OPERATOR_IMPORT"
+
+    tenant_id = await create_tenant()
+    admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    headers = await auth_headers(admin)
+    tenant_refused = await _create_file_source(async_client, headers, operator_import=True)
+    assert tenant_refused.status_code == 403, tenant_refused.text
+    assert tenant_refused.json()["detail"]["code"] == "FORBIDDEN_OPERATOR_IMPORT"
+
+
+@pytest.mark.asyncio
 async def test_sync_refuses_a_tenant_source_with_a_secret_slot_before_resolving(
     async_client: AsyncClient, monkeypatch
 ):
