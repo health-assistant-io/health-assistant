@@ -2,7 +2,7 @@ name: Security Scan
 
 on:
   push:
-    branches: ["main", "security/*"]
+    branches: ["main"]
   pull_request:
   schedule:
     # Weekly (Monday 06:00 UTC) — catches newly-published advisories in
