@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Operator-imported packs.** A `SYSTEM_ADMIN` can set `operator_import` on a
+  system-scope `file`/`git` seed source to import an operator-owned catalogue
+  whose licence is outside the public allowlist. The waiver is audited and
+  per source; the pack must still ship `notices[]` and a complete
+  `third_party[]`, and path safety, digest pins, caps and attribution are
+  never waived. The source view exposes the flag, the version view the declared
+  `pack_license`, and the Sources UI badges it. Migration
+  `0028_seed_operator_import`.
+
 ## [0.14.0-rc.1] - 2026-12-06
 
 ### Security
