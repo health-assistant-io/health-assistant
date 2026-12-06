@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   scan:
-    name: Secret scan (full history)
+    name: gitleaks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -35,5 +35,11 @@ jobs:
           args=(detect --source . --redact -v)
           if [ -f .gitleaks.toml ]; then
             args+=(--config .gitleaks.toml)
+          fi
+          # The baseline records reviewed historical test/doc findings only. It
+          # matches by fingerprint, so any new secret (a new commit or line)
+          # is not in it and still fails the scan.
+          if [ -f .gitleaks-baseline.json ]; then
+            args+=(--baseline-path .gitleaks-baseline.json)
           fi
           ./gitleaks "${args[@]}"

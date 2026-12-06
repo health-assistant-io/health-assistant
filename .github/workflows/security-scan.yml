@@ -75,7 +75,7 @@ jobs:
         run: pnpm audit --dev --audit-level=moderate
 
   secret-history-scan:
-    name: gitleaks (repo history)
+    name: gitleaks
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -96,4 +96,11 @@ jobs:
           # time) — refuse to extract a tarball that does not match.
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
-          ./gitleaks detect --source . --redact -v --config .gitleaks.toml
+          # The baseline records reviewed historical test/doc findings only. It
+          # matches by fingerprint, so any new secret (a new commit or line)
+          # is not in it and still fails the scan.
+          args=(detect --source . --redact -v --config .gitleaks.toml)
+          if [ -f .gitleaks-baseline.json ]; then
+            args+=(--baseline-path .gitleaks-baseline.json)
+          fi
+          ./gitleaks "${args[@]}"
