@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The seed catalog has one authoring home.** `backend/data/seeds` is retired;
+  the published `health-assistant-seeds` repository is the copy the authoring
+  loop edits. A new `HA_SEEDS_DIR` plus one `seed_content_home()` resolver
+  (`HA_SEEDS_DIR` → baked `HA_SEED_BUNDLE_DIR` → dev sibling → typed error)
+  feeds the seeders, demo mode, the exporter and the pack CLIs. Demo seeding
+  reads the resolved home, the sample blood-panel PDF moved to
+  `backend/data/demo/`, and the pack tools validate a committed fixture pack so
+  the gate stays hermetic offline while the real pack stays covered by the lock
+  and snapshot gates. A wall test fails if `backend/data/seeds` is recreated or
+  referenced.
+
 ## [0.14.0-rc.1] - 2026-12-06
 
 ### Security
