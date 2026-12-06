@@ -91,10 +91,18 @@ jobs:
       # --redact, no license needed.
       - name: Run gitleaks (working tree + full history)
         run: |
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" -o gitleaks.tgz
-          # Upstream-published sha256 (v8.30.1 checksums.txt, verified at pin
-          # time) — refuse to extract a tarball that does not match.
-          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          set -euo pipefail
+          eval "$(python3 - <<'PY'
+          import json, shlex
+          p = json.load(open(".github/gitleaks-pin.json"))
+          for key in ("version", "url", "sha256"):
+              print(f"GITLEAKS_{key.upper()}={shlex.quote(p[key])}")
+          PY
+          )"
+          # The vendored pin is the single source for the version, URL and
+          # SHA-256; refuse to extract a tarball that does not match.
+          curl -fsSL "$GITLEAKS_URL" -o gitleaks.tgz
+          echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
           # The baseline records reviewed historical test/doc findings only. It
           # matches by fingerprint, so any new secret (a new commit or line)
