@@ -247,7 +247,9 @@ async def test_install_default_creates_source_and_runs_the_lane(
     monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
 
     response = await async_client.post(
-        "/api/v1/admin/seed-sources/install-default", headers=system_admin_headers
+        "/api/v1/admin/seed-sources/install-default",
+        headers=system_admin_headers,
+        json={"apply": True},
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -285,6 +287,172 @@ async def test_install_default_creates_source_and_runs_the_lane(
 
     await _cleanup_medication("medication:fixture-default-med")
     await _cleanup_source(source["id"])
+
+
+@pytest.mark.asyncio
+async def test_install_default_preview_registers_pending_without_writing_catalog(
+    tmp_path, monkeypatch
+):
+    """``apply=False`` is the preview: pending version + plan, no catalog row."""
+    from app.core import tenant_context
+    from app.models.fhir.medication import MedicationCatalog
+    from app.services.seed import sources_service
+
+    await _delete_default_source_rows()
+    await _cleanup_medication("medication:fixture-default-med")
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    actor = SimpleNamespace(role=Role.SYSTEM_ADMIN, user_id=None, tenant_id=None)
+
+    with tenant_context.system_scope("test:install-preview"):
+        async with AsyncSessionLocal() as session:
+            result = await sources_service.install_default(session, actor=actor, apply=False)
+            await session.commit()
+
+    assert result["status"] == "preview"
+    assert result["version"]["status"] == "pending"
+    assert result["version"]["digest"]
+    assert result["plan"]["summary"]
+    assert result["plan"]["stages"]
+    async with AsyncSessionLocal() as db:
+        version = await db.get(SeedSourceVersion, uuid.UUID(result["version"]["id"]))
+        assert version is not None
+        assert version.status is SeedVersionStatus.PENDING
+        catalog = (
+            await db.execute(
+                select(MedicationCatalog).where(
+                    MedicationCatalog.seed_key == "medication:fixture-default-med"
+                )
+            )
+        ).scalar_one_or_none()
+        assert catalog is None, "the preview wrote a catalog row"
+
+    await _cleanup_source(result["source"]["id"])
+
+
+@pytest.mark.asyncio
+async def test_install_default_apply_rejects_a_stale_preview(tmp_path, monkeypatch):
+    """A pack that moved between preview and apply is a typed refusal."""
+    from app.core import tenant_context
+    from app.services.seed import sources_service
+    from app.services.seed.sources_service import SeedSourceError
+
+    await _delete_default_source_rows()
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    actor = SimpleNamespace(role=Role.SYSTEM_ADMIN, user_id=None, tenant_id=None)
+
+    with tenant_context.system_scope("test:install-preview"):
+        async with AsyncSessionLocal() as session:
+            preview = await sources_service.install_default(session, actor=actor, apply=False)
+            await session.commit()
+
+    version_id = preview["version"]["id"]
+    digest = preview["version"]["digest"]
+    with tenant_context.system_scope("test:install-mismatch"):
+        async with AsyncSessionLocal() as session:
+            with pytest.raises(SeedSourceError) as wrong_version:
+                await sources_service.install_default(
+                    session,
+                    actor=actor,
+                    apply=True,
+                    version_id=str(uuid.uuid4()),
+                    digest=digest,
+                )
+    assert wrong_version.value.code == "VERSION_MISMATCH"
+
+    with tenant_context.system_scope("test:install-mismatch"):
+        async with AsyncSessionLocal() as session:
+            with pytest.raises(SeedSourceError) as drift:
+                await sources_service.install_default(
+                    session,
+                    actor=actor,
+                    apply=True,
+                    version_id=version_id,
+                    digest="0" * 64,
+                )
+    assert drift.value.code == "DIGEST_DRIFT"
+
+    await _cleanup_source(preview["source"]["id"])
+
+
+@pytest.mark.asyncio
+async def test_install_default_apply_after_preview_installs(tmp_path, monkeypatch):
+    """The preview's exact version/digest is what the apply installs."""
+    from app.core import tenant_context
+    from app.models.fhir.medication import MedicationCatalog
+    from app.services.seed import sources_service
+
+    await _delete_default_source_rows()
+    await _cleanup_medication("medication:fixture-default-med")
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    actor = SimpleNamespace(role=Role.SYSTEM_ADMIN, user_id=None, tenant_id=None)
+
+    with tenant_context.system_scope("test:install-preview"):
+        async with AsyncSessionLocal() as session:
+            preview = await sources_service.install_default(session, actor=actor, apply=False)
+            await session.commit()
+
+    with tenant_context.system_scope("test:install-apply"):
+        async with AsyncSessionLocal() as session:
+            installed = await sources_service.install_default(
+                session,
+                actor=actor,
+                apply=True,
+                version_id=preview["version"]["id"],
+                digest=preview["version"]["digest"],
+            )
+            await session.commit()
+
+    assert installed["status"] == "installed"
+    assert next(iter(installed["statuses"].values())) == "ok"
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(MedicationCatalog).where(
+                    MedicationCatalog.seed_key == "medication:fixture-default-med"
+                )
+            )
+        ).scalar_one()
+        assert row.name == "Fixture Default Med"
+
+    await _cleanup_medication("medication:fixture-default-med")
+    await _cleanup_source(preview["source"]["id"])
+
+
+@pytest.mark.asyncio
+async def test_install_default_apply_false_api_is_a_preview_without_catalog(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    from app.models.fhir.medication import MedicationCatalog
+
+    await _delete_default_source_rows()
+    await _cleanup_medication("medication:fixture-default-med")
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+
+    response = await async_client.post(
+        "/api/v1/admin/seed-sources/install-default",
+        headers=system_admin_headers,
+        json={"apply": False},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "preview"
+    assert body["version"]["status"] == "pending"
+    assert body["plan"]["summary"]
+    async with AsyncSessionLocal() as db:
+        catalog = (
+            await db.execute(
+                select(MedicationCatalog).where(
+                    MedicationCatalog.seed_key == "medication:fixture-default-med"
+                )
+            )
+        ).scalar_one_or_none()
+        assert catalog is None, "the preview endpoint wrote a catalog row"
+
+    await _cleanup_source(body["source"]["id"])
 
 
 @pytest.mark.asyncio

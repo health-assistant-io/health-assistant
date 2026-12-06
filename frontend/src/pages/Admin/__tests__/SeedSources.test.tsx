@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'react-toastify';
 import { useAccessStore } from '../../../store/slices/accessSlice';
 import { useUIStore } from '../../../store/slices/uiSlice';
 
@@ -43,12 +44,14 @@ import {
   approveSeedVersion,
   adoptSeedUpdates,
   checkSeedSourceUpdates,
+  installDefaultCatalog,
   listSeedSources,
   pinSeedSource,
   planSeedVersion,
   retireSeedSource,
   revokeSeedVersion,
   syncSeedSource,
+  type InstallDefaultPreview,
   type SeedPlanDoc,
   type SeedSource,
   type SeedSourceVersion,
@@ -68,6 +71,7 @@ vi.mock('../../../services/seedSourcesService', async (importOriginal) => {
     approveSeedVersion: vi.fn(),
     adoptSeedUpdates: vi.fn(),
     planSeedVersion: vi.fn(),
+    installDefaultCatalog: vi.fn(),
   };
 });
 
@@ -81,6 +85,7 @@ const mocked = {
   approveSeedVersion: vi.mocked(approveSeedVersion),
   adoptSeedUpdates: vi.mocked(adoptSeedUpdates),
   planSeedVersion: vi.mocked(planSeedVersion),
+  installDefaultCatalog: vi.mocked(installDefaultCatalog),
 };
 
 function sourceRow(overrides: Partial<SeedSource> = {}): SeedSource {
@@ -187,6 +192,27 @@ function planDoc(): SeedPlanDoc {
     errors: [],
     summary: { create: 1, update: 0, noop: 0, skip: 1, conflict: 0, retire: 0, warnings: 1, errors: 0 },
   };
+}
+
+function installPreview(): InstallDefaultPreview {
+  const version = versionRow('ver-default', {
+    source_id: 'src-default',
+    status: 'pending',
+    digest: 'd'.repeat(64),
+    pack_id: 'default-catalog',
+    pack_version: '1.0.0',
+  });
+  const source = sourceRow({
+    id: 'src-default',
+    kind: 'default',
+    uri: 'app://default/seed-bundle',
+    ref_spec: null,
+    subpath: null,
+    priority: 0,
+    current_version_id: null,
+    versions: [version],
+  });
+  return { status: 'preview', sync: { status: 'registered' }, version, source, plan: planDoc() };
 }
 
 /** Fire the confirmation the page parked in the ui store (the global
@@ -473,6 +499,8 @@ describe('SeedSources', () => {
       update_available: null,
     };
     mocked.listSeedSources.mockResolvedValue([tile]);
+    mocked.installDefaultCatalog.mockResolvedValue(installPreview());
+    mocked.planSeedVersion.mockResolvedValue(planDoc());
 
     render(<SeedSources scope="system" />);
 
@@ -486,7 +514,11 @@ describe('SeedSources', () => {
 
     await user.click(screen.getByRole('button', { name: 'Install default catalog' }));
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith('/admin/seed-sources/install-default'),
+      expect(mocked.installDefaultCatalog).toHaveBeenCalledWith({ apply: false }),
+    );
+    expect(await screen.findByText('medication:aspirin')).toBeInTheDocument();
+    expect(mocked.installDefaultCatalog).not.toHaveBeenCalledWith(
+      expect.objectContaining({ apply: true }),
     );
     for (const call of vi.mocked(api.post).mock.calls) {
       expect(String(call[0])).not.toContain('/null/');
@@ -555,17 +587,56 @@ describe('SeedSources', () => {
       update_available: { from: '1.0.0', to: '1.1.0', digest: 'e'.repeat(64) },
     });
     mocked.listSeedSources.mockResolvedValue([installed]);
+    mocked.installDefaultCatalog.mockResolvedValue(installPreview());
+    mocked.planSeedVersion.mockResolvedValue(planDoc());
 
     render(<SeedSources scope="system" />);
 
     expect(await screen.findByText('Default catalog update available')).toBeInTheDocument();
     expect(screen.getByText(/Version 1\.0\.0 → 1\.1\.0/)).toBeInTheDocument();
-    expect(api.post).not.toHaveBeenCalledWith('/admin/seed-sources/install-default');
+    expect(mocked.installDefaultCatalog).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Update' }));
     await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith('/admin/seed-sources/install-default'),
+      expect(mocked.installDefaultCatalog).toHaveBeenCalledWith({ apply: false }),
     );
+    expect(await screen.findByText('medication:aspirin')).toBeInTheDocument();
+  });
+
+  it('prepares the default catalog for review instead of claiming an install', async () => {
+    const user = userEvent.setup();
+    const tile = {
+      ...sourceRow(),
+      id: null as unknown as string,
+      kind: 'default' as const,
+      uri: 'app://default/seed-bundle',
+      priority: 0,
+      enabled: false,
+      current_version_id: null,
+      versions: [],
+      synthetic: true,
+      available: true,
+      installable: true,
+      install_endpoint: '/api/v1/admin/seed-sources/install-default',
+      pack_id: 'default-catalog',
+      pack_version: '1.0.0',
+      digest: 'd'.repeat(64),
+      notices: [],
+      update_available: null,
+    };
+    mocked.listSeedSources.mockResolvedValue([tile]);
+    mocked.installDefaultCatalog.mockResolvedValue(installPreview());
+    mocked.planSeedVersion.mockResolvedValue(planDoc());
+
+    render(<SeedSources scope="system" />);
+    await user.click(await screen.findByRole('button', { name: 'Install default catalog' }));
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Default catalog prepared for review — nothing installed yet.',
+      ),
+    );
+    expect(toast.success).not.toHaveBeenCalledWith('Default catalog installed and applied.');
   });
 
   it('hides management actions without seed_source:manage', async () => {

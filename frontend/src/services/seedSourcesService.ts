@@ -214,6 +214,34 @@ export interface ApplyOutcome {
   stats: Record<string, unknown>;
 }
 
+/** The preview half of the default-catalog door: version registered, plan computed,
+ * nothing approved or applied. */
+export interface InstallDefaultPreview {
+  status: 'preview';
+  sync: Record<string, unknown>;
+  version: SeedSourceVersion;
+  source: SeedSource;
+  plan: SeedPlanDoc;
+}
+
+/** The install half: the existing sync → approve → apply result. */
+export interface InstallDefaultInstalled {
+  status: 'installed';
+  sync: Record<string, unknown>;
+  version_id: string;
+  digest: string;
+  runs: Record<string, string>;
+  statuses: Record<string, SeedRunStatus | null>;
+  stats: Record<string, unknown>;
+  source: SeedSource;
+}
+
+export interface InstallDefaultOptions {
+  apply?: boolean;
+  versionId?: string;
+  digest?: string;
+}
+
 export interface CreateSourcePayload {
   kind: Exclude<SeedSourceKind, 'bundled'>;
   priority: number;
@@ -256,17 +284,21 @@ export async function getCatalogStatus(): Promise<CatalogStatus> {
 }
 
 /**
- * Install the image-baked default catalog through the normal lane
- * (sync → approve → apply). SYSTEM_ADMIN only; an absent baked bundle is a
- * typed `PACK_NOT_FOUND` (handled via `seedApiError`).
+ * Prepare or install the image-baked default catalog. With `apply: false`
+ * (what the UI does first) the version is registered and planned but nothing
+ * is approved or applied; the returned `version`/`digest` are then sent back
+ * with `apply: true` to install that exact pack. A bodyless call defaults to
+ * the one-shot install (CLI/back-compat). SYSTEM_ADMIN only; an absent baked
+ * bundle is a typed `PACK_NOT_FOUND` (handled via `seedApiError`).
  */
-export async function installDefaultCatalog(): Promise<{
-  status: string;
-  version_id: string;
-  digest: string;
-  source: SeedSource;
-}> {
-  const { data } = await api.post('/admin/seed-sources/install-default');
+export async function installDefaultCatalog(
+  options?: InstallDefaultOptions,
+): Promise<InstallDefaultPreview | InstallDefaultInstalled> {
+  const { data } = await api.post('/admin/seed-sources/install-default', {
+    apply: options?.apply ?? true,
+    version_id: options?.versionId ?? null,
+    digest: options?.digest ?? null,
+  });
   return data;
 }
 

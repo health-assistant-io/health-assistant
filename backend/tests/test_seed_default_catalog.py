@@ -489,6 +489,50 @@ def test_cli_apply_pack_good_default_catalog_exits_zero(tmp_path):
     assert next(iter(payload["statuses"].values())) == "ok"
 
 
+def test_cli_apply_default_plan_prints_the_plan_and_installs_nothing(
+    tmp_path, monkeypatch
+):
+    """``apply --default --plan`` is the UI preview: no catalog row is written."""
+    import psycopg2
+
+    from app.core.config import settings
+    from app.services.seed.default_source import DEFAULT_SOURCE_URI
+
+    _write_cli_pack(tmp_path / "bundle", pack_id=f"p2-plan-{uuid.uuid4().hex[:8]}", bad=False)
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    _cleanup_cli_source(DEFAULT_SOURCE_URI)
+    try:
+        code, payload = _run_cli(["apply", "--default", "--plan", "--json"])
+        assert code == 0, payload
+        assert payload["status"] == "preview"
+        assert payload["plan"]["summary"]
+        assert payload["version"]["status"] == "pending"
+        assert payload["version"]["digest"]
+
+        conn = psycopg2.connect(
+            host=settings.POSTGRES_HOST,
+            port=settings.POSTGRES_PORT,
+            user=settings.POSTGRES_USER,
+            password=settings.POSTGRES_PASSWORD,
+            dbname=settings.POSTGRES_DB,
+        )
+        try:
+            with conn.cursor() as cur:
+                biomarker_id = str(seed_key_uuid("biomarker", "p2-good-biomarker"))
+                unit_id = str(seed_key_uuid("unit", "p2-good-unit"))
+                cur.execute(
+                    "SELECT count(*) FROM biomarker_definitions WHERE id = %s",
+                    (biomarker_id,),
+                )
+                assert cur.fetchone()[0] == 0, "the plan wrote a biomarker row"
+                cur.execute("SELECT count(*) FROM units WHERE id = %s", (unit_id,))
+                assert cur.fetchone()[0] == 0, "the plan wrote a unit row"
+        finally:
+            conn.close()
+    finally:
+        _cleanup_cli_source(DEFAULT_SOURCE_URI)
+
+
 # -- install-default reports a failed apply (P1) -----------------------------
 
 

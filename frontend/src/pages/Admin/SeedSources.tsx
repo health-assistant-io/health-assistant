@@ -259,13 +259,33 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
       t('seed_sources.export_started', 'Seed pack download started.'),
     );
 
-  /** Install or update the image-baked default through the normal lane. */
-  const handleInstallDefault = () =>
-    void runAction(
-      'install-default',
-      () => installDefaultCatalog(),
-      t('seed_sources.catalog.installed', 'Default catalog installed and applied.'),
-    );
+  /** Preview the image-baked default first; the plan modal owns approve/apply. */
+  const handleInstallDefault = async () => {
+    setBusy('install-default');
+    setError(null);
+    try {
+      const result = await installDefaultCatalog({ apply: false });
+      if (result.status !== 'preview') return;
+      setPlanSourceId(result.source.id);
+      setPlanVersion(result.version);
+      toast.success(
+        t(
+          'seed_sources.catalog.prepared',
+          'Default catalog prepared for review — nothing installed yet.',
+        ),
+      );
+    } catch (err) {
+      console.error('seed action install-default failed', err);
+      setError(
+        seedApiError(err) ?? {
+          code: 'ACTION_FAILED',
+          message: t('seed_sources.action_failed', 'The action failed.'),
+        },
+      );
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const openPlan = (source: SeedSource, version: SeedSourceVersion) => {
     setPlanSourceId(source.id);
@@ -287,9 +307,12 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
     source.versions[0];
 
   /** The applied (approved, `is_current`) version — Plan / apply and Revoke
-   * act on it even while a newer pending digest waits for review. */
+   * act on it even while a newer pending digest waits for review. An approved
+   * version that has not advanced the pointer yet (approve-then-apply) is
+   * the fallback so its Plan / apply door never disappears. */
   const appliedVersionOf = (source: SeedSource): SeedSourceVersion | undefined =>
-    source.versions.find((v) => v.id === source.current_version_id);
+    source.versions.find((v) => v.id === source.current_version_id) ??
+    source.versions.find((v) => v.status === 'approved');
 
   const defaultUpdate = sources.find(
     (source) => source.kind === 'default' && source.update_available,
@@ -363,7 +386,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
             type="button"
             loading={busy === 'install-default'}
             disabled={busy !== null}
-            onClick={handleInstallDefault}
+            onClick={() => void handleInstallDefault()}
           >
             <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden />
             {t('seed_sources.update', 'Update')}
@@ -559,7 +582,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                               type="button"
                               loading={busy === 'install-default'}
                               disabled={busy !== null}
-                              onClick={handleInstallDefault}
+                              onClick={() => void handleInstallDefault()}
                             >
                               <Download className="mr-1.5 h-4 w-4" aria-hidden />
                               {t('seed_sources.catalog.install', 'Install default catalog')}
@@ -682,7 +705,10 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         sourceId={planSourceId}
         canManage={canManage}
         canApprove={canApprove}
-        onClose={() => setPlanVersion(null)}
+        onClose={() => {
+          setPlanVersion(null);
+          void load();
+        }}
         onChanged={load}
       />
       <RunsModal

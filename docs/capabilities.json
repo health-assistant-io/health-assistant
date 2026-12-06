@@ -175,15 +175,15 @@
     },
     {
       "id": "install-default-catalog",
-      "verb": "Install the shipped clinical catalog with one admin action",
-      "summary": "The image ships a pinned default catalog but never applies it: the admin reviews its version, digest and notices, installs it through the normal approve/apply lane, and updates it when a newer image ships a newer pack.",
+      "verb": "Preview and install the shipped clinical catalog",
+      "summary": "The image ships a pinned default catalog but never applies it: the admin reviews its version, digest and notices, previews the plan, confirms the exact version/digest, then installs through the normal approve/apply lane.",
       "category": "integrate",
       "status": "shipped",
       "proofs": [
         "A fresh instance boots with zero catalog rows — nothing is seeded or applied without an admin action",
-        "Admin → Seed sources and the setup wizard show the available pack's version, digest and notices with an Install button",
-        "An update is offered as an explicit banner (vX → vY) and applied only when the admin clicks Update",
-        "The same lane runs from the CLI: seed-admin status, apply --default, apply --pack, --dry-run and --json",
+        "Sources and the setup wizard preview the plan and require an explicit confirm before applying the exact version/digest",
+        "An update is offered as an explicit banner (vX → vY) and previewed before it is applied",
+        "The same lane runs from the CLI: seed-admin status, apply --default, apply --default --plan, apply --pack, --dry-run and --json",
         "Until a catalog is active, clinical writes answer 409 CATALOG_REQUIRED (development warns, demo mode is exempt)"
       ],
       "links": [

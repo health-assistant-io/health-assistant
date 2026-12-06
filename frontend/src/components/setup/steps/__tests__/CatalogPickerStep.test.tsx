@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'react-toastify';
 
 vi.mock('react-i18next', () => {
   const t = (key: string, opts?: unknown) => {
@@ -36,7 +37,10 @@ import {
   getCatalogStatus,
   installDefaultCatalog,
   listSeedSources,
+  type InstallDefaultPreview,
+  type SeedPlanDoc,
   type SeedSource,
+  type SeedSourceVersion,
 } from '../../../../services/seedSourcesService';
 import type { SetupStep } from '../../../../types/setup';
 
@@ -87,10 +91,73 @@ function syntheticTile(overrides: Partial<SeedSource> = {}): SeedSource {
   };
 }
 
+function planDoc(): SeedPlanDoc {
+  const entry = (seed_key: string, action: SeedPlanDoc['stages'][string][number]['action']) => ({
+    stage: 'medications',
+    entity_type: 'medication',
+    seed_key,
+    entity_id: null,
+    action,
+    content_hash: null,
+    update_available: false,
+    conflict: null,
+    warnings: [],
+  });
+  return {
+    pack: {
+      id: 'health-core-catalog',
+      version: '1.0.1',
+      digest: 'd'.repeat(64),
+      scope: 'system',
+      priority: 0,
+    },
+    source: { id: 'src-default', kind: 'default' },
+    stages: {
+      medications: [entry('medication:a', 'create'), entry('medication:b', 'create')],
+      biomarkers: [entry('biomarker:c', 'update')],
+    },
+    retire: [],
+    warnings: [],
+    errors: [],
+    summary: { create: 2, update: 1, noop: 0, skip: 0, conflict: 0, retire: 0, warnings: 0, errors: 0 },
+  };
+}
+
+function installPreview(): InstallDefaultPreview {
+  const version: SeedSourceVersion = {
+    id: 'ver-default',
+    source_id: 'src-default',
+    digest: 'd'.repeat(64),
+    commit_sha: null,
+    etag: null,
+    status: 'pending',
+    reason: null,
+    approved_by: null,
+    approved_at: null,
+    contract_version: '1.0',
+    created_at: '2026-12-01T10:00:00Z',
+    updated_at: '2026-12-01T10:00:00Z',
+    pack_id: 'health-core-catalog',
+    pack_version: '1.0.1',
+    pack_scope: 'system',
+    pack_priority: 0,
+    pack_files: 1,
+    is_current: false,
+    latest_run: null,
+  };
+  return {
+    status: 'preview',
+    sync: { status: 'registered' },
+    version,
+    source: syntheticTile({ id: 'src-default', kind: 'default' }),
+    plan: planDoc(),
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.getCatalogStatus.mockResolvedValue({ empty: false, catalogs: [] });
-  mocked.installDefaultCatalog.mockResolvedValue(undefined as never);
+  mocked.installDefaultCatalog.mockResolvedValue(installPreview());
 });
 
 describe('CatalogPickerStep', () => {
@@ -106,7 +173,7 @@ describe('CatalogPickerStep', () => {
     expect(mocked.installDefaultCatalog).not.toHaveBeenCalled();
   });
 
-  it('offers Install for the image-baked tile and installs it', async () => {
+  it('previews the plan first and requires an explicit confirm to install', async () => {
     const user = userEvent.setup();
     mocked.listSeedSources.mockResolvedValue([
       syntheticTile({
@@ -125,7 +192,26 @@ describe('CatalogPickerStep', () => {
       name: 'Install default catalog',
     });
     await user.click(install);
-    expect(mocked.installDefaultCatalog).toHaveBeenCalledTimes(1);
+
+    await waitFor(() =>
+      expect(mocked.installDefaultCatalog).toHaveBeenCalledWith({ apply: false }),
+    );
+    expect(mocked.installDefaultCatalog).not.toHaveBeenCalledWith(
+      expect.objectContaining({ apply: true }),
+    );
+    expect(await screen.findByText('Review before installing')).toBeInTheDocument();
+    expect(screen.getByText(/3 planned/)).toBeInTheDocument();
+    expect(screen.getByText('medications (2)')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Confirm & install' }));
+    await waitFor(() =>
+      expect(mocked.installDefaultCatalog).toHaveBeenCalledWith({
+        apply: true,
+        versionId: 'ver-default',
+        digest: 'd'.repeat(64),
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith('Default catalog installed and applied.');
   });
 
   it('labels a provisional snapshot and still hides Install', async () => {

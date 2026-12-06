@@ -15,6 +15,7 @@ import {
   seedApiError,
   type SeedPlanDoc,
   type SeedSourceVersion,
+  type SeedVersionStatus,
 } from '../../../services/seedSourcesService';
 
 interface PlanPreviewModalProps {
@@ -42,6 +43,7 @@ export function PlanPreviewModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ code: string; message: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [status, setStatus] = useState<SeedVersionStatus | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -65,11 +67,20 @@ export function PlanPreviewModal({
   }, [version, t]);
 
   useEffect(() => {
-    if (version) void load();
-    else setPlan(null);
+    if (version) {
+      setStatus(version.status);
+      void load();
+    } else {
+      setStatus(null);
+      setPlan(null);
+    }
   }, [version, load]);
 
   if (!version) return null;
+
+  // A version approved from this modal must expose Apply without a close and
+  // reopen (the new default-catalog preview→confirm flow depends on it).
+  const effectiveStatus = status ?? version.status;
 
   const hasUpdateAvailable =
     plan != null &&
@@ -81,14 +92,20 @@ export function PlanPreviewModal({
       ),
     );
 
-  const runAction = async (name: string, action: () => Promise<unknown>, okMessage: string) => {
+  const runAction = async (
+    name: string,
+    action: () => Promise<unknown>,
+    okMessage: string,
+    opts: { close?: boolean; onSuccess?: () => void } = {},
+  ) => {
     setBusy(name);
     setError(null);
     try {
       await action();
       toast.success(okMessage);
       await onChanged();
-      onClose();
+      opts.onSuccess?.();
+      if (opts.close !== false) onClose();
     } catch (err) {
       console.error(`seed action ${name} failed`, err);
       setError(
@@ -114,6 +131,7 @@ export function PlanPreviewModal({
       'approve',
       () => approveSeedVersion(version.id),
       t('seed_sources.plan.approved', 'Version approved on its exact digest.'),
+      { close: false, onSuccess: () => setStatus('approved') },
     );
 
   const handleReject = () =>
@@ -158,7 +176,7 @@ export function PlanPreviewModal({
                 {t('seed_sources.plan.adopt_all', 'Adopt updates')}
               </Button>
             )}
-            {canApprove && version.status === 'pending' && (
+            {canApprove && effectiveStatus === 'pending' && (
               <>
                 <Button
                   type="button"
@@ -179,7 +197,7 @@ export function PlanPreviewModal({
                 </Button>
               </>
             )}
-            {canManage && version.status === 'approved' && (
+            {canManage && effectiveStatus === 'approved' && (
               <Button type="button" loading={busy === 'apply'} disabled={busy !== null} onClick={handleApply}>
                 {t('seed_sources.plan.apply', 'Apply')}
               </Button>

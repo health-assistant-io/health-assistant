@@ -1451,15 +1451,33 @@ async def apply_version(
     )
 
 
-async def install_default(session: AsyncSession, *, actor) -> dict:
+async def install_default(
+    session: AsyncSession,
+    *,
+    actor,
+    apply: bool = True,
+    version_id: str | None = None,
+    digest: str | None = None,
+) -> dict:
     """Install the image-baked default catalog through the normal lane.
 
-    The admin action the wizard and ``seed-admin apply --default`` share:
-    ensure the ``default`` source, sync the baked bundle (registering its
-    derived digest as pending — no network), approve that exact digest and
-    apply it. The baked bundle is *available*, never applied by boot; an
-    absent bundle (P1.8 lock not published) is a typed ``PACK_NOT_FOUND`` and
-    nothing is fabricated (plan 80 §5.10, §5.12).
+    ``apply=False`` is the preview the Sources UI and setup wizard use first:
+    the baked pack's digest is registered as a pending version (no network),
+    the same read-only :func:`plan_version` run the plan endpoint serves is
+    computed, and nothing is approved or applied. The result carries the
+    ``plan`` document plus the target ``version``/``source`` views so the UI
+    can show the stage/item counts and then re-call with the exact pins.
+
+    ``apply=True`` is the install (the CLI and a bodyless API call default to
+    it): ensure the ``default`` source, sync the baked bundle, approve that
+    exact digest and apply it. A supplied ``version_id``/``digest`` that no
+    longer matches the chosen version is a typed
+    ``VERSION_MISMATCH``/``DIGEST_DRIFT`` — the baked pack changed between
+    the preview and the apply, so the admin is asked to preview again rather
+    than silently installing a different pack. The baked bundle is
+    *available*, never applied by boot; an absent bundle (P1.8 lock not
+    published) is a typed ``PACK_NOT_FOUND`` and nothing is fabricated (plan
+    80 §5.10, §5.12).
 
     Returns the sync result, the source view and the apply outcome. The
     function commits between the lane steps because the applier plans on its
@@ -1499,13 +1517,42 @@ async def install_default(session: AsyncSession, *, actor) -> dict:
     ).scalar_one_or_none()
     if version is None:
         raise SeedSourceError("PACK_NOT_FOUND", "the baked bundle registered no version")
+    if version.status is SeedVersionStatus.REVOKED and version.digest != baked.digest:
+        raise SeedSourceError(
+            "VERSION_NOT_APPROVED",
+            "the default source's newest version is revoked and does not match the "
+            "baked pack — refusing to re-approve a different digest",
+        )
+
+    if not apply:
+        plan = await plan_version(session, source, version)
+        view = await source_view(session, source)
+        version_view = next(
+            (item for item in view["versions"] if item["id"] == str(version.id)),
+            version.to_dict(),
+        )
+        return {
+            "status": "preview",
+            "sync": sync,
+            "version": version_view,
+            "source": view,
+            "plan": plan.to_doc(),
+        }
+
+    if version_id is not None and version_id != str(version.id):
+        raise SeedSourceError(
+            "VERSION_MISMATCH",
+            f"the preview pinned version {version_id}, but the source now offers "
+            f"{version.id} — preview the new pack again",
+        )
+    if digest is not None and digest != version.digest:
+        raise SeedSourceError(
+            "DIGEST_DRIFT",
+            f"the preview pinned digest {digest[:12]}…, but the source now offers "
+            f"{version.digest[:12]}… — preview the new pack again",
+        )
+
     if version.status is SeedVersionStatus.REVOKED:
-        if version.digest != baked.digest:
-            raise SeedSourceError(
-                "VERSION_NOT_APPROVED",
-                "the default source's newest version is revoked and does not match the "
-                "baked pack — refusing to re-approve a different digest",
-            )
         await approve_version(session, version, actor=actor, allow_revoked=True)
         await session.commit()
     elif version.status is SeedVersionStatus.PENDING:
