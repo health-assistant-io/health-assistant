@@ -77,6 +77,11 @@ readonly DOCS_URL="https://health-assistant.io/docs"
 readonly MIN_RAM_GB="8"
 readonly IMAGE_KEYS="backend frontend"
 readonly SENSITIVE_BACKUPS="1"
+# Empty in the stable alias; the release staging step writes the tag into the
+# exact-tag asset (<product>-bootstrap-vX.Y.Z.sh). It cannot live in the
+# filename alone: `curl ... | bash` sets $0 to `bash`, so the asset must know
+# its release from its own content.
+readonly REF_DEFAULT=""
 
 if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
   printf 'error: bash >= 4 is required (this is bash %s).\n' "$BASH_VERSION" >&2
@@ -286,6 +291,11 @@ resolve_ref() {
     esac
     REF="$REF_FLAG"
     info "Installing release: $REF (explicit)"
+    return 0
+  fi
+  if [ -n "$REF_DEFAULT" ]; then
+    REF="$REF_DEFAULT"
+    info "Installing release: $REF (pinned by this asset)"
     return 0
   fi
   REF="$(filename_tag)"
@@ -518,6 +528,8 @@ if [ "$VERSION_MODE" -eq 1 ]; then
   printf 'product: %s (%s)\n' "$PRODUCT" "$TITLE"
   if [ -n "$REF_FLAG" ]; then
     printf 'resolved release: %s (explicit)\n' "$REF_FLAG"
+  elif [ -n "$REF_DEFAULT" ]; then
+    printf 'resolved release: %s (pinned by this asset)\n' "$REF_DEFAULT"
   elif [ -n "$OFFLINE_FLAG" ]; then
     printf 'resolved release: offline bundle %s\n' "$(basename "$OFFLINE_FLAG")"
   else
@@ -668,6 +680,8 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
   candidate_version=""
   if [ -n "$REF_FLAG" ]; then
     candidate_version="${REF_FLAG#v}"
+  elif [ -n "$REF_DEFAULT" ]; then
+    candidate_version="${REF_DEFAULT#v}"
   elif [ -z "$OFFLINE_FLAG" ]; then
     candidate_version="$(filename_tag)"
     candidate_version="${candidate_version#v}"
