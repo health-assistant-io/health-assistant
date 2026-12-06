@@ -23,6 +23,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the gate stays hermetic offline while the real pack stays covered by the lock
   and snapshot gates. A wall test fails if `backend/data/seeds` is recreated or
   referenced.
+- **The default catalog is previewed before it is installed.**
+  `install-default` takes `{"apply": false}` first: it registers the baked
+  digest as a pending version and returns the read-only plan plus the target
+  version, approving and applying nothing. The admin confirms with the
+  preview's `version_id`/`digest`; a baked pack that changed in between is a
+  typed `VERSION_MISMATCH`/`DIGEST_DRIFT`. The Sources page, setup wizard and
+  update banner preview first, the wizard shows stage/item counts, and
+  `seed-admin apply --default --plan` prints the same preview without
+  installing.
+
+### Added
+
+- **Operator-imported packs.** A `SYSTEM_ADMIN` can set `operator_import` on a
+  system-scope `file`/`git` seed source to import an operator-owned catalogue
+  whose licence is outside the public allowlist. The waiver is audited and
+  per source; the pack must still ship `notices[]` and a complete
+  `third_party[]`, and path safety, digest pins, caps and attribution are
+  never waived. The source view exposes the flag, the version view the declared
+  `pack_license`, and the Sources UI badges it. Migration
+  `0028_seed_operator_import`.
 
 ## [0.14.0-rc.1] - 2026-12-06
 
