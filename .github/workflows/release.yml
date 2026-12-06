@@ -292,7 +292,13 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f scripts/bootstrap.sh ]; then
-            cp scripts/bootstrap.sh "$RUNNER_TEMP/release/health-bootstrap-${TAG}.sh"
+            # The exact-tag asset carries its tag in its content: a piped run
+            # (`curl ... | bash`) has no filename, so the version cannot come
+            # from the asset name alone.
+            sed "s|^readonly REF_DEFAULT=\"\"\$|readonly REF_DEFAULT=\"${TAG}\"|" \
+              scripts/bootstrap.sh > "$RUNNER_TEMP/release/health-bootstrap-${TAG}.sh"
+            grep -q "^readonly REF_DEFAULT=\"${TAG}\"$" \
+              "$RUNNER_TEMP/release/health-bootstrap-${TAG}.sh"
             cp scripts/bootstrap.sh "$RUNNER_TEMP/release/health-bootstrap.sh"
             (
               cd "$RUNNER_TEMP/release"
