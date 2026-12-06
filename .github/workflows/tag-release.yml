@@ -69,6 +69,11 @@ jobs:
       - name: Create the tag and dispatch the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # `git tag -a` needs a committer identity and the runner has none.
+          # No numeric ID: that form only exists to attribute commits to the
+          # bot, and a tag object's tagger is never rendered.
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
           TAG: ${{ steps.facts.outputs.tag }}
           VERSION: ${{ steps.facts.outputs.version }}
           VERSION_FILE: ${{ steps.facts.outputs.file }}
@@ -101,11 +106,7 @@ jobs:
             exit 0
           fi
 
-          # The runner has no committer identity, and an annotated tag needs
-          # one: `git tag` dies with "empty ident name" without these.
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              tag -a "${TAG}" -m "Release ${VERSION}" "${GITHUB_SHA}"
+          git tag -a "${TAG}" -m "Release ${VERSION}" "${GITHUB_SHA}"
           git push origin "refs/tags/${TAG}"
           gh workflow run release.yml --ref "${TAG}"
           echo "Tagged ${TAG} on ${GITHUB_SHA} and dispatched the release."
