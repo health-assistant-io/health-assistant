@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.0-rc.2] - 2026-12-06
+
 ### Changed
 
 - **Release tags are created by CI after the release PR merges.** A new
@@ -47,6 +49,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   never waived. The source view exposes the flag, the version view the declared
   `pack_license`, and the Sources UI badges it. Migration
   `0028_seed_operator_import`.
+
+### Fixed
+
+- **Exact-tag installs install the tag they name.** The
+  `health-bootstrap-v<tag>.sh` asset now carries its release in the script
+  (`REF_DEFAULT`), so `curl … /install/health/v0.14.0-rc.2.sh | bash` installs
+  v0.14.0-rc.2 instead of falling back to the latest stable — a piped script
+  has no filename for the old heuristic to read. The stable alias still
+  resolves the latest stable release.
 
 ## [0.14.0-rc.1] - 2026-12-06
 
