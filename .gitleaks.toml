@@ -6,6 +6,11 @@
 #    pair, byte-identical to the one in neuronection.com's health quickstart.
 # If either quickstart value was ever used as a live credential, rotate it and
 # replace this entry with the rotation record.
+
+# Extend the built-in ruleset; the allowlists below only narrow those findings.
+[extend]
+useDefault = true
+
 [[allowlists]]
 description = "documented token examples"
 paths = ['''docs/API\.md''']

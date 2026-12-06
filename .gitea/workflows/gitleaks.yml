@@ -28,6 +28,9 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" -o gitleaks.tgz
+          # Upstream-published sha256 (v8.30.1 checksums.txt, verified at pin
+          # time) — refuse to extract a tarball that does not match.
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
           args=(detect --source . --redact -v)
           if [ -f .gitleaks.toml ]; then
