@@ -1,0 +1,107 @@
+name: Tag release
+
+# Family canonical template — vendored BYTE-IDENTICAL into every product repo
+# that runs a tag-driven release.yml; the family wiring check fails on drift.
+# Edit the canonical, then re-copy — never edit a repo copy.
+#
+# Tag-after-merge: the release PR bumps the version on a branch, the branch is
+# squash-merged to main, and this workflow tags the MERGED commit. Tagging on
+# the branch produces a tag that is not on main and a release built from
+# unmerged code.
+#
+# Every per-repo fact comes from version_manager.toml (version file, pattern,
+# tag prefix, release docs), which is why this file is identical everywhere.
+#
+# The tag is pushed with GITHUB_TOKEN, which does NOT trigger `on: push`
+# (GitHub suppresses recursive runs); only workflow_dispatch and
+# repository_dispatch escape that rule. release.yml is dispatched explicitly.
+# Recovery for a lost dispatch:
+#   gh workflow run release.yml --ref vX.Y.Z[-rc.N]
+on:
+  push:
+    branches: [main]
+  # Recovery: tags the checked-out version if it is not tagged yet.
+  workflow_dispatch:
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    name: Tag the merged version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create and push the annotated tag
+      actions: write # dispatch release.yml at that tag
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve the release facts
+        id: facts
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import pathlib, re, sys, tomllib
+
+          cfg = tomllib.loads(pathlib.Path("version_manager.toml").read_text(encoding="utf-8"))
+          version_file = pathlib.Path(cfg["version"]["file"])
+          match = re.search(cfg["version"]["pattern"], version_file.read_text(encoding="utf-8"))
+          if not match:
+              sys.exit(f"error: version pattern not found in {version_file}")
+          version = match.group("version")
+          tag = cfg.get("release", {}).get("tag_prefix", "v") + version
+          docs = [pathlib.Path(p) for p in cfg.get("release", {}).get("docs", [])]
+          heading = f"## [{tag}]"
+          if not any(p.is_file() and heading in p.read_text(encoding="utf-8") for p in docs):
+              listing = ", ".join(str(p) for p in docs) or "the release docs"
+              sys.exit(f"error: no '{heading}' section in {listing} — refusing to tag {tag}")
+          print(f"version={version}")
+          print(f"tag={tag}")
+          print(f"file={version_file}")
+          PY
+
+      - name: Create the tag and dispatch the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.facts.outputs.tag }}
+          VERSION: ${{ steps.facts.outputs.version }}
+          VERSION_FILE: ${{ steps.facts.outputs.file }}
+        run: |
+          set -euo pipefail
+
+          # Only a push that actually moved the version file is a release;
+          # this replaces the per-repo `paths:` filter the canonical cannot
+          # carry. workflow_dispatch (recovery) skips the check.
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            before='${{ github.event.before }}'
+            case "$before" in
+              0000000000000000000000000000000000000000) ;;
+              *)
+                # A missing base must fail loudly, never look like "no bump".
+                if ! git rev-parse --verify --quiet "${before}^{commit}" >/dev/null; then
+                  echo "::error::cannot resolve the previous commit ${before}" >&2
+                  exit 1
+                fi
+                if ! git diff --name-only "$before" "$GITHUB_SHA" -- "$VERSION_FILE" | grep -q .; then
+                  echo "version file unchanged in this push — nothing to tag."
+                  exit 0
+                fi
+                ;;
+            esac
+          fi
+
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "${TAG} already exists — nothing to do."
+            exit 0
+          fi
+
+          git tag -a "${TAG}" -m "Release ${VERSION}" "${GITHUB_SHA}"
+          git push origin "refs/tags/${TAG}"
+          gh workflow run release.yml --ref "${TAG}"
+          echo "Tagged ${TAG} on ${GITHUB_SHA} and dispatched the release."
