@@ -860,24 +860,35 @@ jobs:
             set -euo pipefail
             cd ${{ env.DEPLOY_PATH }}
 
+            KEEP_OK=1
             if [ -f .deploy-previous.env ]; then
                 # shellcheck disable=SC1091
                 . ./.deploy-previous.env
                 if [ -n "${PREV_BACKEND_IMAGE:-}" ] \
                     && docker image inspect "$PREV_BACKEND_IMAGE" >/dev/null 2>&1; then
-                    docker image tag "$PREV_BACKEND_IMAGE" \
-                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-backend:rollback-${{ env.STACK_NAME }}"
-                    echo "kept previous backend as rollback-${{ env.STACK_NAME }}: $PREV_BACKEND_IMAGE"
+                    if docker image tag "$PREV_BACKEND_IMAGE" \
+                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-backend:rollback-${{ env.STACK_NAME }}"; then
+                        echo "kept previous backend as rollback-${{ env.STACK_NAME }}: $PREV_BACKEND_IMAGE"
+                    else
+                        KEEP_OK=0
+                    fi
                 fi
                 if [ -n "${PREV_FRONTEND_IMAGE:-}" ] \
                     && docker image inspect "$PREV_FRONTEND_IMAGE" >/dev/null 2>&1; then
-                    docker image tag "$PREV_FRONTEND_IMAGE" \
-                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:rollback-${{ env.STACK_NAME }}"
-                    echo "kept previous frontend as rollback-${{ env.STACK_NAME }}: $PREV_FRONTEND_IMAGE"
+                    if docker image tag "$PREV_FRONTEND_IMAGE" \
+                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:rollback-${{ env.STACK_NAME }}"; then
+                        echo "kept previous frontend as rollback-${{ env.STACK_NAME }}: $PREV_FRONTEND_IMAGE"
+                    else
+                        KEEP_OK=0
+                    fi
                 fi
             fi
 
-            echo "Pruning dangling images only (tagged rollback images are kept)..."
-            docker image prune -f
+            if [ "$KEEP_OK" = "1" ]; then
+                echo "Pruning dangling images only (tagged rollback images are kept)..."
+                docker image prune -f
+            else
+                echo "::warning::Could not tag a previous image as rollback-${{ env.STACK_NAME }}; skipping prune so no rollback image can be removed."
+            fi
             rm -f .deploy-switched
             echo "Deployment completed successfully! 🎉"
