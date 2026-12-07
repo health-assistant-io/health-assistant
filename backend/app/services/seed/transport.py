@@ -741,7 +741,7 @@ def _pinned_notice_paths(manifest: object) -> set[str]:
     ``third_party[].notice``).
 
     An unparseable or hostile manifest pins nothing, so the caller keeps the
-    legacy allowlist and the real parse raises its typed error later.
+    base allowlist and the real parse raises its typed error later.
     """
     if not isinstance(manifest, dict):
         return set()
@@ -911,7 +911,8 @@ def split_archive(
     Notice/licence entries are pinned by the manifest but are not item files:
     they are verified against ``notices[]`` and kept out of the parse input
     (see :func:`split_archive_with_notices` to keep the bytes). The cached
-    reader passes ``require_notices=False`` for a legacy cache.
+    reader passes ``require_notices=False`` for a cache written before
+    notices were persisted.
     """
     manifest, files, _notices = split_archive_with_notices(
         data,

@@ -7,7 +7,7 @@ catalog. Every reader — the seeder, the exporter, the CLIs and demo mode —
 resolves that home through :func:`seed_content_home`:
 
 1. ``HA_SEEDS_DIR`` — a pack directory (``manifest.json`` + ``items/``) or a
-   legacy loose directory of ``*.json`` files. Development-only: a
+   loose directory of ``*.json`` files. Development-only: a
    production boot refuses it.
 2. ``HA_SEED_BUNDLE_DIR`` — when it holds a manifest (the image-baked,
    lock-verified default catalog).
@@ -16,7 +16,7 @@ resolves that home through :func:`seed_content_home`:
 4. otherwise a typed, actionable error naming both settings.
 
 A home is either a **pack** (validated through the same contract as every
-other pack) or a **loose** tree (wrapped as a pack in memory; the legacy
+other pack) or a **loose** tree (wrapped as a pack in memory; the loose
 authoring shape). Determinism: the synthetic loose manifest carries no
 timestamps and the builder emits byte-identical item files (raw copies — the
 digests pin exact bytes), so the same seeds always produce the same manifest
@@ -202,7 +202,7 @@ def _arg_home(directory: Path | None) -> SeedContentHome:
 
 
 def _build_loose_pack(seeds_dir: Path) -> tuple[dict, dict[str, bytes]]:
-    """Build the legacy loose-tree pack (one file per registered item type)."""
+    """Build the loose-directory pack (one file per registered item type)."""
     item_files: list[dict[str, str]] = []
     files: dict[str, bytes] = {}
     for filename in BUNDLED_ITEM_FILES:
