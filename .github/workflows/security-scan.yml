@@ -74,7 +74,7 @@ jobs:
         continue-on-error: true
         run: pnpm audit --dev --audit-level=moderate
 
-  secret-history-scan:
+  gitleaks:
     name: gitleaks
     runs-on: ubuntu-latest
     permissions:
