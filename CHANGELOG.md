@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The data-model gate is strict.** The seed code no longer uses the word
+  "legacy" in its identifiers, comments or docstrings — the loose-directory
+  authoring shape and the pre-notice cache are named for what they are — so
+  the repo's data-model workflow now runs in strict mode, matching the family
+  `REPOS` table and failing the build on any new occurrence.
+
 ## [v0.14.0-rc.2] - 2026-12-06
 
 ### Changed

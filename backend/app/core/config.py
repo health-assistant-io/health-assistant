@@ -880,7 +880,7 @@ class Settings(BaseSettings):
     # a fixture bundle after Settings was constructed.
     HA_SEED_BUNDLE_DIR: str = ""
     # The dev-authoring catalog home (ADR-0078): a pack directory
-    # (``manifest.json`` + ``items/``) or a legacy loose directory of
+    # (``manifest.json`` + ``items/``) or a loose directory of
     # ``*.json`` seed files. Development-only — a production boot refuses it;
     # the image-baked ``HA_SEED_BUNDLE_DIR`` is the production catalog. The
     # one resolver (``app.core.seed_pack.bundled.seed_content_home``) reads
