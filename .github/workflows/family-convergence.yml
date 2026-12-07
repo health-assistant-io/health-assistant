@@ -4,6 +4,9 @@ name: Family convergence
 # config parity, prefixed-only env, migrations home, no legacy markers,
 # packaging shape, contract gates. Script must stay byte-identical across
 # family repos (sha-checked by the family wiring verifier).
+# The path lists include .github/** and .gitea/** because the script
+# greps both trees for the `-m contract` pytest marker: a CI-config
+# change must re-run the gate that reads it.
 
 on:
   push:
@@ -13,6 +16,8 @@ on:
       - 'frontend/**'
       - 'scripts/**'
       - 'docker/**'
+      - '.github/**'
+      - '.gitea/**'
       - 'docs/**'
       - 'README.md'
       - 'pyproject.toml'
@@ -26,6 +31,8 @@ on:
       - 'frontend/**'
       - 'scripts/**'
       - 'docker/**'
+      - '.github/**'
+      - '.gitea/**'
       - 'docs/**'
       - 'README.md'
       - 'pyproject.toml'
