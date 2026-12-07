@@ -12,12 +12,11 @@ on:
   # Allow manual trigger from the GitHub Actions UI
   workflow_dispatch:
 
-# One publish pipeline per ref at a time; a newer push cancels a stale run on
-# the same ref. Tag builds (refs/tags/*) form their own groups, so release
-# publishes never cancel each other or a main build.
+# Cancel only a superseded pull-request run. A push to main or a tag build is
+# the publish itself: it must finish, so it is never cancelled by a newer run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: docker-publish-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   REGISTRY: ghcr.io
