@@ -48,7 +48,7 @@ flowchart TD
 1. **`test-backend`** — starts Postgres (TimescaleDB) and Redis via `docker run` on the job's own network (the runner's `services:` DNS aliases are unreliable, so siblings are started explicitly with `--network-alias`), installs dependencies with **uv** (`uv sync --frozen`), and runs the pytest suite. The locked workspace includes the shared [`neuronection-auth-kit`](https://github.com/neuronection/auth-kit) as a git-SHA-pinned dependency, so install steps (CI and Docker image builds) need network access to `github.com`.
 2. **`test-frontend`** — `pnpm install --frozen-lockfile` (the one lockfile is `frontend/pnpm-lock.yaml`), the vitest suite (`pnpm exec vitest run`), lint, and a production build check. The `test-backend` job additionally runs the repo-specific no-legacy gate.
 3. **`build-and-push`** — builds both images with the host's Docker daemon and pushes them to the Gitea container registry (floating tag `latest`/`test` + the commit SHA).
-4. **`deploy`** — SSHes to the target server, writes `.env` from repo secrets, copies `docker-compose.standalone.yml` + DB init scripts, runs a PG-major pre-flight on the existing data volume, brings the stack up, and runs `alembic upgrade head`.
+4. **`deploy`** — SSHes to the target server, writes `.env` from repo secrets (0600 under `umask 077`, previous file kept as `.env.prev` for the failure rollback and manual restore), copies `docker-compose.standalone.yml` + DB init scripts, pre-flights the app DB credential (`HA_DB_PASSWORD`: non-empty, distinct from `POSTGRES_PASSWORD`, URL-safe) and the PG major on the existing data volume **before** the stack is touched, brings the stack up, and runs `alembic upgrade head`. A failure restores `.env.prev` and the previous image digests. The job cannot be cancelled mid-deploy (`cancel-in-progress: false`) and is bounded by `timeout-minutes`.
 5. The standalone stack exposes a single published port — the bundled nginx gateway (`${HTTP_PORT:-80}`) — which also routes Flower at `/flower/` behind basic auth. Backend/frontend/Flower ports are bound to loopback only.
 
 ### Required Gitea repository secrets
@@ -61,7 +61,8 @@ flowchart TD
 | **`SSH_PRIVATE_KEY`** | SSH key authorized for the `deploy` user. |
 | **`APP_URL`** | Canonical public origin (drives CORS, TrustedHost, OAuth issuer). Optional: `FRONTEND_URL`, `HTTP_PORT` for front-proxy topologies. |
 | **`HA_SESSION_KEY`** / **`HA_REFRESH_KEY`** / **`HA_DATA_KEY`** | Per-purpose signing + at-rest keys (independent values; see the install security checklist). Optional `HA_DATA_KEY_PREVIOUS` for rotation. |
-| **`POSTGRES_DB`** / **`POSTGRES_USER`** / **`POSTGRES_PASSWORD`** | Database name, owner role, password. |
+| **`POSTGRES_DB`** / **`POSTGRES_USER`** / **`POSTGRES_PASSWORD`** | Database name, owner role (DDL) and its password. |
+| **`HA_DB_PASSWORD`** | App (DML) role password for the two-role split (owner vs app) — **required** (compose refuses to start without it). Choose a strong, distinct, URL-safe value: `[A-Za-z0-9._~-]` only, because it is interpolated unencoded into `HA_DATABASE_URL`; it must differ from `POSTGRES_PASSWORD`. It does **not** have to match the role's current password: `provision_db pre` re-syncs the app role to this value on every deploy, and on a fresh volume the role is created from it (`POSTGRES_APP_PASSWORD`). Rotate by changing the secret and re-running the deploy. |
 | **`REDIS_PASSWORD`** | Required — Redis runs with `requirepass`. |
 | **`FLOWER_USER`** / **`FLOWER_PASSWORD`** | Flower basic auth. |
 | **`VAPID_PUBLIC_KEY`** / **`VAPID_PRIVATE_KEY`** / **`VAPID_ADMIN_EMAIL`** | Web Push (required in production). |

@@ -8,11 +8,14 @@ on:
       - test
   workflow_dispatch:
 
-# One pipeline per branch at a time; a newer push cancels any stale run so a
-# superseded commit never reaches production.
+# One pipeline per branch at a time; a newer push queues behind the running
+# one instead of cancelling it, then deploys its own commit. The deploy writes
+# .env and takes the stack down before `up`, and the `if: failure()` rollback
+# never runs on a cancellation — cancelling mid-deploy would leave the
+# previous release down with no restore.
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 # Least-privilege token scopes. Registry pushes authenticate with the
 # REGISTRY_TOKEN PAT (docker/login-action), not the workflow token.
@@ -227,6 +230,7 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           VM_HOST: ${{ secrets.VM_HOST }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          HA_DB_PASSWORD: ${{ secrets.HA_DB_PASSWORD }}
         run: |
           if [ -n "$REGISTRY_HOST" ] && [ -n "$REGISTRY_TOKEN" ]; then
             echo "registry=true" >> "$GITHUB_OUTPUT"
@@ -234,6 +238,15 @@ jobs:
             echo "registry=false" >> "$GITHUB_OUTPUT"
           fi
           if [ -n "$VM_HOST" ] && [ -n "$SSH_PRIVATE_KEY" ]; then
+            # A deploy-capable repository must also carry the app DB role
+            # secret (ADR-0064): docker-compose.standalone.yml requires
+            # HA_DB_PASSWORD, so a missing secret would otherwise fail only
+            # after the images were built and the stack was being pulled.
+            # Fail the config gate, by name, before any build or SSH.
+            if [ -z "$HA_DB_PASSWORD" ]; then
+              echo "::error::Deployment Config Gate: HA_DB_PASSWORD is not set. Add the HA_DB_PASSWORD repository secret (a strong, URL-safe value distinct from POSTGRES_PASSWORD) before deploying."
+              exit 1
+            fi
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
@@ -313,6 +326,10 @@ jobs:
     container:
       image: gitea/runner-images:ubuntu-latest
     if: needs.deploy-config.outputs.deploy == 'true'
+    # Bounded: image pull + down/up + the 120s readiness probe. A hung SSH
+    # session now fails the job (and runs the rollback) instead of holding
+    # the concurrency group forever.
+    timeout-minutes: 45
     steps:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -416,6 +433,15 @@ jobs:
             # Log in to registry on the target server
             echo "${{ secrets.REGISTRY_TOKEN }}" | docker login "$REGISTRY_LOWER" -u ${{ github.actor }} --password-stdin
             
+            # .env carries every deployment secret. Create it unreadable to
+            # other users, and keep the previous file as the documented
+            # restore point (.env.prev, 0600) — the rollback step restores it.
+            umask 077
+            if [ -f .env ]; then
+                cp -p .env .env.prev
+                chmod 600 .env.prev
+            fi
+
             # Write environmental configs using secrets stored in Gitea Repo Settings
             cat << 'EOF' > .env
             REGISTRY=__DEPLOY_REGISTRY__
@@ -463,6 +489,13 @@ jobs:
             POSTGRES_DB=${{ secrets.POSTGRES_DB || 'neuronection_health' }}
             POSTGRES_USER=${{ secrets.POSTGRES_USER || 'neuronection_health_owner' }}
             POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+            # App (DML) role secret — the ADR-0064 two-role split. REQUIRED:
+            # compose refuses to start without it, and it must differ from
+            # POSTGRES_PASSWORD (the owner secret) and be URL-safe, because it
+            # is interpolated unencoded into HA_DATABASE_URL. The deploy's
+            # `provision_db pre` re-syncs the role to this value every run; on
+            # a fresh volume the role is created from it (POSTGRES_APP_PASSWORD).
+            HA_DB_PASSWORD=${{ secrets.HA_DB_PASSWORD }}
             POSTGRES_PORT=${{ env.POSTGRES_PORT }}
             
             # Redis Secrets
@@ -527,6 +560,34 @@ jobs:
                 HTTP_PORT_DERIVED="${{ secrets.HTTP_PORT }}"
             fi
             sed -i "s|^HTTP_PORT=.*$|HTTP_PORT=${HTTP_PORT_DERIVED}|" .env
+
+            # ── App DB credential pre-flight (ADR-0064) ─────────────────────
+            # HA_DB_PASSWORD is the DML app role's secret and is interpolated
+            # UNENCODED into HA_DATABASE_URL, so it must be non-empty,
+            # distinct from the owner secret and URL-safe. A missing or
+            # malformed value would otherwise surface as a compose
+            # interpolation error at `pull`, after .env was rewritten. Fail
+            # here, by name, with the running stack untouched.
+            ENV_HA_DB_PASSWORD="$(grep -E '^HA_DB_PASSWORD=' .env | head -n1 | cut -d= -f2- || true)"
+            ENV_POSTGRES_PASSWORD="$(grep -E '^POSTGRES_PASSWORD=' .env | head -n1 | cut -d= -f2- || true)"
+            if [ -z "$ENV_HA_DB_PASSWORD" ]; then
+                echo "::error::HA_DB_PASSWORD is empty or missing from .env — set the HA_DB_PASSWORD repository secret (distinct from POSTGRES_PASSWORD). The running stack was not touched."
+                exit 1
+            fi
+            if [ "$ENV_HA_DB_PASSWORD" = "$ENV_POSTGRES_PASSWORD" ]; then
+                echo "::error::HA_DB_PASSWORD must differ from POSTGRES_PASSWORD (ADR-0064 two-role split). The running stack was not touched."
+                exit 1
+            fi
+            if ! printf '%s' "$ENV_HA_DB_PASSWORD" | grep -Eq '^[A-Za-z0-9._~-]+$'; then
+                echo "::error::HA_DB_PASSWORD contains characters outside [A-Za-z0-9._~-]; it is interpolated unencoded into HA_DATABASE_URL. Generate one with: python3 -c 'import secrets; print(secrets.token_urlsafe(48))'. The running stack was not touched."
+                exit 1
+            fi
+            # Record the attempted app-role secret for the rollback. The
+            # rollback restores .env.prev, but the app role may already have
+            # been re-synced to THIS value by `provision_db pre`, and the
+            # deployed compose cannot render without the variable at all — so
+            # the rollback keeps this value rather than the pre-deploy one.
+            printf 'ATTEMPTED_HA_DB_PASSWORD=%s\n' "$ENV_HA_DB_PASSWORD" >> .deploy-previous.env
 
             # 1. Pull new images explicitly BEFORE bringing down active containers
             # This prevents downtime if network or authentication fails during pull!
@@ -784,6 +845,34 @@ jobs:
           script: |
             set -euo pipefail
             cd ${{ env.DEPLOY_PATH }}
+
+            # Restore the pre-deploy .env first. This covers a failure before
+            # the stack was switched (e.g. the app-DB credential pre-flight)
+            # as well as a post-switch failure, and it is the documented
+            # manual restore point. No .env.prev means this was a first
+            # deploy (or the deploy never rewrote .env): nothing to restore.
+            if [ -f .env.prev ]; then
+                echo "Restoring .env from .env.prev"
+                cp -p .env.prev .env
+                chmod 600 .env
+            fi
+            # Keep the attempted app-role secret (recorded by the deploy step
+            # after its pre-flight). The app role may already be synced to it,
+            # the deployed compose requires the variable to render, and on the
+            # first deploy with the two-role split .env.prev has no value at
+            # all. Every other setting comes from .env.prev.
+            ATTEMPTED_HA_DB_PASSWORD="$(
+                grep -E '^ATTEMPTED_HA_DB_PASSWORD=' .deploy-previous.env 2>/dev/null \
+                    | head -n1 | cut -d= -f2- || true
+            )"
+            if [ -n "$ATTEMPTED_HA_DB_PASSWORD" ]; then
+                ATTEMPTED_ESCAPED="$(printf '%s' "$ATTEMPTED_HA_DB_PASSWORD" | sed -e 's/[\\&|]/\\&/g')"
+                if grep -qE '^HA_DB_PASSWORD=' .env; then
+                    sed -i "s|^HA_DB_PASSWORD=.*$|HA_DB_PASSWORD=${ATTEMPTED_ESCAPED}|" .env
+                else
+                    printf 'HA_DB_PASSWORD=%s\n' "$ATTEMPTED_HA_DB_PASSWORD" >> .env
+                fi
+            fi
 
             SWITCH_RUN="$(cat .deploy-switched 2>/dev/null || true)"
             if [ "$SWITCH_RUN" != "${{ github.run_id }}-${{ github.sha }}" ]; then
