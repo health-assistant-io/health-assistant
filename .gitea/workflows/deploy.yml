@@ -119,7 +119,7 @@ jobs:
           printf '%s postgres\n%s redis\n' "$PG_IP" "$REDIS_IP" >> /etc/hosts
 
           echo "Waiting for postgres to accept connections…"
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if docker exec ha-test-postgres pg_isready -U neuronection_health_owner -d neuronection_health_test >/dev/null 2>&1; then
               echo "postgres is ready"
               break
@@ -148,7 +148,8 @@ jobs:
           cd backend
           # Mirror production Docker PYTHONPATH (/app/backend:/app) so the
           # top-level `integrations` package is importable during tests.
-          export PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          export PYTHONPATH
           uv run pytest
 
       # The repo-specific no-legacy extras (plan 9 W6): zero-importer
@@ -245,14 +246,21 @@ jobs:
     container:
       image: gitea/runner-images:ubuntu-latest
     if: needs.deploy-config.outputs.registry == 'true'
+    # The deploy pulls the digest of the image this run pushed, never a tag
+    # that a concurrent main/tag build could move. Both tags are still
+    # published (floating + ${{ github.sha }}) for humans; the digest is the
+    # deployment reference.
+    outputs:
+      backend_image: ${{ steps.image-digests.outputs.backend_image }}
+      frontend_image: ${{ steps.image-digests.outputs.frontend_image }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Lowercase Registry and Repository
         run: |
-          echo "REGISTRY_LOWER=$(echo '${{ env.REGISTRY }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-          echo "REPOSITORY_LOWER=$(echo '${{ env.REPOSITORY }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+          echo "REGISTRY_LOWER=$(echo '${{ env.REGISTRY }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+          echo "REPOSITORY_LOWER=$(echo '${{ env.REPOSITORY }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
       - name: Log in to Gitea Container Registry
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -273,6 +281,31 @@ jobs:
           docker push ${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:${{ env.IMAGE_TAG_FLOATING }}
           docker push ${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:${{ github.sha }}
 
+      # Pushing a tag proves only which tag the registry accepted; the digest
+      # is the bytes. Capture both digests here so the deploy job can pin the
+      # exact image this run built (a re-push of :latest or :<sha> cannot
+      # change it).
+      - name: Capture immutable image digests
+        id: image-digests
+        run: |
+          set -euo pipefail
+          backend="$(docker image inspect --format '{{index .RepoDigests 0}}' \
+            "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-backend:${{ github.sha }}")"
+          frontend="$(docker image inspect --format '{{index .RepoDigests 0}}' \
+            "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:${{ github.sha }}")"
+          case "$backend" in
+            *@sha256:*) ;;
+            *) echo "::error::backend push produced no digest (got '${backend}')"; exit 1 ;;
+          esac
+          case "$frontend" in
+            *@sha256:*) ;;
+            *) echo "::error::frontend push produced no digest (got '${frontend}')"; exit 1 ;;
+          esac
+          echo "backend_image=$backend" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=$frontend" >> "$GITHUB_OUTPUT"
+          echo "backend:  $backend"
+          echo "frontend: $frontend"
+
   deploy:
     name: Deploy to Target Server
     needs: [build-and-push, deploy-config]
@@ -286,8 +319,8 @@ jobs:
 
       - name: Lowercase Registry and Repository
         run: |
-          echo "REGISTRY_LOWER=$(echo '${{ env.REGISTRY }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
-          echo "REPOSITORY_LOWER=$(echo '${{ env.REPOSITORY }}' | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+          echo "REGISTRY_LOWER=$(echo '${{ env.REGISTRY }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
+          echo "REPOSITORY_LOWER=$(echo '${{ env.REPOSITORY }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
 
       - name: Prepare Deployment Directory via SSH
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
@@ -322,6 +355,57 @@ jobs:
             set -euo pipefail
             
             cd ${{ env.DEPLOY_PATH }}
+
+            # ── Immutable release reference ──────────────────────────────────
+            # The build job captured the digest of the image THIS run pushed.
+            # Refuse anything but an @sha256 pin: a floating tag (or a tag a
+            # concurrent main/tag build can move) must never decide what the
+            # target pulls.
+            NEW_BACKEND_IMAGE="${{ needs.build-and-push.outputs.backend_image }}"
+            NEW_FRONTEND_IMAGE="${{ needs.build-and-push.outputs.frontend_image }}"
+            for ref in "$NEW_BACKEND_IMAGE" "$NEW_FRONTEND_IMAGE"; do
+                case "$ref" in
+                    *@sha256:*) ;;
+                    *) echo "::error::refusing to deploy a mutable image reference (got '${ref:-<empty>}')"; exit 1 ;;
+                esac
+            done
+            echo "Deploying immutable images:"
+            echo "  backend:  $NEW_BACKEND_IMAGE"
+            echo "  frontend: $NEW_FRONTEND_IMAGE"
+
+            # ── Capture the currently deployed images for rollback ───────────
+            # Read the image each running container was actually created from
+            # (Config.Image), not the tag in .env: .env is about to be
+            # overwritten with the new release, and the container is the
+            # ground truth for what is live right now. Both refs are persisted
+            # to disk so the rollback step (a separate SSH session) can restore
+            # them even if this step dies abruptly.
+            PREV_BACKEND_ID="$(docker compose -f docker-compose.standalone.yml ps -q backend 2>/dev/null || true)"
+            PREV_FRONTEND_ID="$(docker compose -f docker-compose.standalone.yml ps -q frontend 2>/dev/null || true)"
+            PREV_BACKEND_IMAGE=""
+            PREV_FRONTEND_IMAGE=""
+            if [ -n "$PREV_BACKEND_ID" ]; then
+                PREV_BACKEND_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$PREV_BACKEND_ID" 2>/dev/null || true)"
+            fi
+            if [ -n "$PREV_FRONTEND_ID" ]; then
+                PREV_FRONTEND_IMAGE="$(docker inspect --format '{{.Config.Image}}' "$PREV_FRONTEND_ID" 2>/dev/null || true)"
+            fi
+            PREV_IMAGE_TAG="$(grep -E '^IMAGE_TAG=' .env 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+            PREV_HA_BACKEND_IMAGE="$(grep -E '^HA_BACKEND_IMAGE=' .env 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+            PREV_HA_FRONTEND_IMAGE="$(grep -E '^HA_FRONTEND_IMAGE=' .env 2>/dev/null | head -n1 | cut -d= -f2- || true)"
+            {
+                printf 'PREV_BACKEND_IMAGE=%q\n' "$PREV_BACKEND_IMAGE"
+                printf 'PREV_FRONTEND_IMAGE=%q\n' "$PREV_FRONTEND_IMAGE"
+                printf 'PREV_IMAGE_TAG=%q\n' "$PREV_IMAGE_TAG"
+                printf 'PREV_HA_BACKEND_IMAGE=%q\n' "$PREV_HA_BACKEND_IMAGE"
+                printf 'PREV_HA_FRONTEND_IMAGE=%q\n' "$PREV_HA_FRONTEND_IMAGE"
+            } > .deploy-previous.env
+            chmod 600 .deploy-previous.env
+            rm -f .deploy-switched
+            echo "Previous release (for rollback):"
+            echo "  backend:  ${PREV_BACKEND_IMAGE:-<none>}"
+            echo "  frontend: ${PREV_FRONTEND_IMAGE:-<none>}"
+            echo "  IMAGE_TAG: ${PREV_IMAGE_TAG:-<none>}"
             
             # Log in to registry on the target server
             echo "${{ secrets.REGISTRY_TOKEN }}" | docker login ${{ env.REGISTRY_LOWER }} -u ${{ github.actor }} --password-stdin
@@ -330,7 +414,11 @@ jobs:
             cat << 'EOF' > .env
             REGISTRY=${{ env.REGISTRY_LOWER }}
             REPOSITORY=${{ env.REPOSITORY_LOWER }}
+            # IMAGE_TAG records the release commit; the HA_*_IMAGE digests are
+            # the deployment pin and take precedence in the compose file.
             IMAGE_TAG=${{ github.sha }}
+            HA_BACKEND_IMAGE=${{ needs.build-and-push.outputs.backend_image }}
+            HA_FRONTEND_IMAGE=${{ needs.build-and-push.outputs.frontend_image }}
             STACK_NAME=${{ env.STACK_NAME }}
             
             # Application
@@ -473,6 +561,13 @@ jobs:
             # image with the compose labels pre-applied. Idempotent: after
             # the first migration there is nothing legacy to find, and when
             # the basename already equals STACK_NAME the block is skipped.
+            # ── Point of no return ───────────────────────────────────────────
+            # The live stack is about to be replaced. Record this run so the
+            # rollback step can tell a real post-switch failure from a fresh
+            # checkout whose deploy step never got this far. run_id + sha
+            # keeps the marker unique even when run_id is absent.
+            printf '%s\n' '${{ github.run_id }}-${{ github.sha }}' > .deploy-switched
+
             LEGACY_PROJECT="$(basename "$PWD")"
             NEW_PROJECT="$(grep -E '^STACK_NAME=' .env | head -n1 | cut -d= -f2- || true)"
             NEW_PROJECT="${NEW_PROJECT:-health-assistant}"
@@ -511,7 +606,7 @@ jobs:
             # when the legacy names don't exist (fresh installs).
             docker compose -f docker-compose.standalone.yml up -d postgres
             CONNECTED=""
-            for i in $(seq 1 30); do
+            for _ in $(seq 1 30); do
                 for ROLE in neuronection_health_owner neuro_health_owner admin; do
                     if docker compose -f docker-compose.standalone.yml exec -T postgres \
                             psql -U "$ROLE" -d postgres -tAc "select 1" >/dev/null 2>&1; then
@@ -565,8 +660,23 @@ jobs:
             $PSQLC -c "DROP ROLE IF EXISTS ha_db_migrator;" >/dev/null 2>&1 || true
             docker compose -f docker-compose.standalone.yml up -d
             
-            # 3. Wait and verify that containers successfully started
-            echo "Verifying application startup..."
+            # 3. Migrations already ran: `up -d` does not return until the
+            #    one-shot `migrate` service has completed successfully (every
+            #    app container depends on `service_completed_successfully`).
+            #    Confirm the database reports this release's head. Idempotent:
+            #    the app role is DML-only, so with a successful migrate service
+            #    this is a no-op; a failure means the schema is not ready.
+            echo "Confirming database migration head..."
+            if ! docker compose -f docker-compose.standalone.yml exec -T backend alembic upgrade head; then
+                echo "::error::database did not reach this release's migration head."
+                docker compose -f docker-compose.standalone.yml ps || true
+                docker compose -f docker-compose.standalone.yml logs --tail 60 migrate backend || true
+                exit 1
+            fi
+
+            # 4. Only now — after migrations are confirmed — check that the
+            #    long-running containers did not exit.
+            echo "Verifying application startup (after migrations)..."
             sleep 5
             CONTAINER_EXITS=$(docker compose -f docker-compose.standalone.yml ps --format json | grep -i "exited" || true)
             if [ -n "$CONTAINER_EXITS" ]; then
@@ -575,12 +685,199 @@ jobs:
                 docker compose -f docker-compose.standalone.yml logs
                 exit 1
             fi
-            
-            # 4. Run Database Migrations
-            echo "Running database migrations..."
-            docker compose -f docker-compose.standalone.yml exec -T backend alembic upgrade head
-            
-            # 5. Clean up old docker images to preserve disk space
-            echo "Pruning old unused Docker images..."
-            docker image prune -af
+
+            echo "Stack is up and at the migration head; the post-migration readiness probe runs next."
+            echo "Post-deploy image pruning is deferred until readiness passes."
+
+      # The deployment gate: `/ready` is this release's own readiness contract
+      # (boot complete + DB at THIS image's Alembic head + required storage).
+      # It is an HTTP probe, run only after the migrate service and the
+      # explicit head confirmation above, with a hard timeout. Any failure
+      # leaves the job red and the next step restores the previous images.
+      - name: Verify Post-Migration Readiness
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: deploy
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VM_PORT || '22' }}
+          script: |
+            set -euo pipefail
+            cd ${{ env.DEPLOY_PATH }}
+
+            # Bounded: 24 x 5s = 120s. Backend boot includes the lifespan
+            # (DB pool, storage probe), so allow longer than a liveness ping.
+            ATTEMPTS="${READINESS_ATTEMPTS:-24}"
+            INTERVAL="${READINESS_INTERVAL_SECONDS:-5}"
+            echo "Probing backend /ready (up to ${ATTEMPTS} attempts, ${INTERVAL}s apart)..."
+            READY=0
+            BODY=""
+            for i in $(seq 1 "$ATTEMPTS"); do
+                if BODY="$(docker compose -f docker-compose.standalone.yml exec -T backend \
+                        curl -fsS --max-time 5 http://127.0.0.1:8000/ready 2>&1)"; then
+                    echo "attempt ${i}/${ATTEMPTS}: 200"
+                    echo "$BODY"
+                    READY=1
+                    break
+                fi
+                echo "attempt ${i}/${ATTEMPTS}: not ready"
+                echo "$BODY"
+                sleep "$INTERVAL"
+            done
+            if [ "$READY" != "1" ]; then
+                echo "::error::/ready did not return 2xx within the bounded window — the new release is not serving."
+                echo "── container state ──"
+                docker compose -f docker-compose.standalone.yml ps || true
+                echo "── backend + migrate logs (tail) ──"
+                docker compose -f docker-compose.standalone.yml logs --tail 60 backend migrate || true
+                exit 1
+            fi
+
+            # The same route through the bundled gateway proves ingress, not
+            # just the process. Best-effort host curl; the backend probe above
+            # is the gate.
+            if command -v curl >/dev/null 2>&1; then
+                HTTP_PORT_VALUE="$(grep -E '^HTTP_PORT=' .env | head -n1 | cut -d= -f2- || true)"
+                APP_URL_VALUE="$(grep -E '^APP_URL=' .env | head -n1 | cut -d= -f2- || true)"
+                READY_HOST="${APP_URL_VALUE#*://}"
+                READY_HOST="${READY_HOST%%/*}"
+                READY_HOST="${READY_HOST%%:*}"
+                if [ -n "$HTTP_PORT_VALUE" ] && [ -n "$READY_HOST" ]; then
+                    # Production validates Host against APP_URL (TrustedHost);
+                    # a bare 127.0.0.1 Host is a 400, not a health signal.
+                    if curl -fsS --max-time 5 -H "Host: ${READY_HOST}" \
+                            "http://127.0.0.1:${HTTP_PORT_VALUE}/ready" >/dev/null; then
+                        echo "gateway /ready: 200"
+                    else
+                        echo "::error::gateway /ready failed on 127.0.0.1:${HTTP_PORT_VALUE} (Host: ${READY_HOST})"
+                        exit 1
+                    fi
+                fi
+            fi
+            echo "Readiness passed — release is live."
+
+      # Runs only when an earlier step failed. A failure before the stack was
+      # touched is a no-op (no switch marker for this run). Once switched, the
+      # previously captured image references are restored, the stack is
+      # recreated from them, and recovery is logged separately from the failed
+      # attempt. Database migrations are NOT reversed automatically — see the
+      # warning below when the old image's /ready disagrees with the schema.
+      - name: Roll Back to Previous Images on Failure
+        if: failure()
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: deploy
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VM_PORT || '22' }}
+          script: |
+            set -euo pipefail
+            cd ${{ env.DEPLOY_PATH }}
+
+            SWITCH_RUN="$(cat .deploy-switched 2>/dev/null || true)"
+            if [ "$SWITCH_RUN" != "${{ github.run_id }}-${{ github.sha }}" ]; then
+                echo "This run did not switch the stack (or the marker is absent) — nothing to roll back."
+                exit 0
+            fi
+            if [ ! -f .deploy-previous.env ]; then
+                echo "::error::Deploy failed after the switch but no previous-image record exists. Inspect the stack manually."
+                docker compose -f docker-compose.standalone.yml ps || true
+                exit 1
+            fi
+            # shellcheck disable=SC1091
+            . ./.deploy-previous.env
+
+            if [ -z "${PREV_BACKEND_IMAGE:-}" ] || [ -z "${PREV_FRONTEND_IMAGE:-}" ]; then
+                echo "::error::No previous backend/frontend images were captured (first deploy?). Cannot roll back automatically."
+                docker compose -f docker-compose.standalone.yml ps || true
+                exit 1
+            fi
+
+            echo "══ ROLLBACK: restoring the previous release ══"
+            echo "  backend:  ${PREV_BACKEND_IMAGE}"
+            echo "  frontend: ${PREV_FRONTEND_IMAGE}"
+            echo "  IMAGE_TAG: ${PREV_IMAGE_TAG:-<unset>}"
+
+            set_env() {
+                local key="$1" value="$2" escaped
+                escaped="$(printf '%s' "$value" | sed -e 's/[\\&|]/\\&/g')"
+                if grep -qE "^${key}=" .env; then
+                    sed -i "s|^${key}=.*$|${key}=${escaped}|" .env
+                else
+                    printf '%s=%s\n' "$key" "$value" >> .env
+                fi
+            }
+            set_env HA_BACKEND_IMAGE "$PREV_BACKEND_IMAGE"
+            set_env HA_FRONTEND_IMAGE "$PREV_FRONTEND_IMAGE"
+            if [ -n "${PREV_IMAGE_TAG:-}" ]; then
+                set_env IMAGE_TAG "$PREV_IMAGE_TAG"
+            fi
+
+            # Recreate only the image-bearing app services and skip `migrate`:
+            # the schema may already be at the failed release's head, and the
+            # previous image's Alembic chain cannot be relied on to accept a
+            # newer revision. postgres/redis/nginx stay untouched.
+            docker compose -f docker-compose.standalone.yml up -d --no-deps --force-recreate \
+                backend worker beat frontend
+
+            echo "Rollback stack state:"
+            docker compose -f docker-compose.standalone.yml ps || true
+
+            # Best-effort recovery check; the job stays red for the original
+            # failure either way.
+            RECOVERED=0
+            for _ in $(seq 1 12); do
+                if docker compose -f docker-compose.standalone.yml exec -T backend \
+                        curl -fsS --max-time 5 http://127.0.0.1:8000/ready >/dev/null 2>&1; then
+                    RECOVERED=1
+                    break
+                fi
+                sleep 5
+            done
+            if [ "$RECOVERED" = "1" ]; then
+                echo "ROLLBACK: previous release is serving /ready again."
+            else
+                echo "::warning::ROLLBACK: previous images are restored and the stack is up, but /ready did not pass."
+                echo "::warning::The database may already be at the failed release's migration head; /ready compares it against the previous image's head."
+                echo "::warning::Reconcile the schema before the next deploy (see docker/README.md → rollback/update)."
+            fi
+            rm -f .deploy-switched
+
+      # Success-only and dangling-only. `-a` is deliberately absent: tagged
+      # images (including the previous release the rollback path restored) are
+      # never removed, and Docker does not prune an image a container uses.
+      # The previous release is also tagged locally as rollback-<stack> so it
+      # stays available if someone needs to roll back by hand later.
+      - name: Prune Dangling Images (rollback images kept)
+        if: success()
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: deploy
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.VM_PORT || '22' }}
+          script: |
+            set -euo pipefail
+            cd ${{ env.DEPLOY_PATH }}
+
+            if [ -f .deploy-previous.env ]; then
+                # shellcheck disable=SC1091
+                . ./.deploy-previous.env
+                if [ -n "${PREV_BACKEND_IMAGE:-}" ] \
+                    && docker image inspect "$PREV_BACKEND_IMAGE" >/dev/null 2>&1; then
+                    docker image tag "$PREV_BACKEND_IMAGE" \
+                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-backend:rollback-${{ env.STACK_NAME }}"
+                    echo "kept previous backend as rollback-${{ env.STACK_NAME }}: $PREV_BACKEND_IMAGE"
+                fi
+                if [ -n "${PREV_FRONTEND_IMAGE:-}" ] \
+                    && docker image inspect "$PREV_FRONTEND_IMAGE" >/dev/null 2>&1; then
+                    docker image tag "$PREV_FRONTEND_IMAGE" \
+                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:rollback-${{ env.STACK_NAME }}"
+                    echo "kept previous frontend as rollback-${{ env.STACK_NAME }}: $PREV_FRONTEND_IMAGE"
+                fi
+            fi
+
+            echo "Pruning dangling images only (tagged rollback images are kept)..."
+            docker image prune -f
+            rm -f .deploy-switched
             echo "Deployment completed successfully! 🎉"
