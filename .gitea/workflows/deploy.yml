@@ -317,11 +317,6 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Lowercase Registry and Repository
-        run: |
-          echo "REGISTRY_LOWER=$(echo '${{ env.REGISTRY }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
-          echo "REPOSITORY_LOWER=$(echo '${{ env.REPOSITORY }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_ENV"
-
       - name: Prepare Deployment Directory via SSH
         uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1
         with:
@@ -363,6 +358,17 @@ jobs:
             # target pulls.
             NEW_BACKEND_IMAGE="${{ needs.build-and-push.outputs.backend_image }}"
             NEW_FRONTEND_IMAGE="${{ needs.build-and-push.outputs.frontend_image }}"
+
+            # Derive registry and repository from the digest ref itself.
+            # `${{ env.REGISTRY_LOWER }}` cannot be used inside a `with.script`:
+            # Gitea resolves action inputs before the Lowercase step runs, so
+            # it renders empty (verified on run 1472). The image ref built by
+            # the build job is already lowercase and self-consistent.
+            BACKEND_REPO="${NEW_BACKEND_IMAGE%@*}"
+            REGISTRY_LOWER="${BACKEND_REPO%%/*}"
+            REPO_PATH="${BACKEND_REPO#*/}"
+            REPOSITORY_LOWER="${REPO_PATH%%/*}"
+
             for ref in "$NEW_BACKEND_IMAGE" "$NEW_FRONTEND_IMAGE"; do
                 case "$ref" in
                     *@sha256:*) ;;
@@ -408,12 +414,12 @@ jobs:
             echo "  IMAGE_TAG: ${PREV_IMAGE_TAG:-<none>}"
             
             # Log in to registry on the target server
-            echo "${{ secrets.REGISTRY_TOKEN }}" | docker login ${{ env.REGISTRY_LOWER }} -u ${{ github.actor }} --password-stdin
+            echo "${{ secrets.REGISTRY_TOKEN }}" | docker login "$REGISTRY_LOWER" -u ${{ github.actor }} --password-stdin
             
             # Write environmental configs using secrets stored in Gitea Repo Settings
             cat << 'EOF' > .env
-            REGISTRY=${{ env.REGISTRY_LOWER }}
-            REPOSITORY=${{ env.REPOSITORY_LOWER }}
+            REGISTRY=__DEPLOY_REGISTRY__
+            REPOSITORY=__DEPLOY_REPOSITORY__
             # IMAGE_TAG records the release commit; the HA_*_IMAGE digests are
             # the deployment pin and take precedence in the compose file.
             IMAGE_TAG=${{ github.sha }}
@@ -499,6 +505,11 @@ jobs:
             VAPID_PRIVATE_KEY=${{ secrets.VAPID_PRIVATE_KEY }}
             VAPID_ADMIN_EMAIL=${{ secrets.VAPID_ADMIN_EMAIL || 'admin@healthassistant.local' }}
             EOF
+
+            # Fill the registry/repository placeholders from the digest refs
+            # derived above (a quoted heredoc cannot expand them).
+            sed -i "s|^REGISTRY=.*$|REGISTRY=${REGISTRY_LOWER}|" .env
+            sed -i "s|^REPOSITORY=.*$|REPOSITORY=${REPOSITORY_LOWER}|" .env
             
             # Gateway published port: the optional HTTP_PORT secret wins
             # (front-proxy topology, where the canonical port lives on the
@@ -860,6 +871,17 @@ jobs:
             set -euo pipefail
             cd ${{ env.DEPLOY_PATH }}
 
+            # Repository part of an image ref, for either `repo:tag` (a
+            # pre-digest release) or `repo@sha256:…` (this workflow's refs).
+            # Do not use `${{ env.REGISTRY_LOWER }}`: Gitea resolves
+            # `with.script` inputs before the lowercase step, so it is empty.
+            image_repo() {
+                case "$1" in
+                    *@*) printf '%s' "${1%@*}" ;;
+                    *)   printf '%s' "${1%:*}" ;;
+                esac
+            }
+
             KEEP_OK=1
             if [ -f .deploy-previous.env ]; then
                 # shellcheck disable=SC1091
@@ -867,7 +889,7 @@ jobs:
                 if [ -n "${PREV_BACKEND_IMAGE:-}" ] \
                     && docker image inspect "$PREV_BACKEND_IMAGE" >/dev/null 2>&1; then
                     if docker image tag "$PREV_BACKEND_IMAGE" \
-                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-backend:rollback-${{ env.STACK_NAME }}"; then
+                        "$(image_repo "$PREV_BACKEND_IMAGE"):rollback-${{ env.STACK_NAME }}"; then
                         echo "kept previous backend as rollback-${{ env.STACK_NAME }}: $PREV_BACKEND_IMAGE"
                     else
                         KEEP_OK=0
@@ -876,7 +898,7 @@ jobs:
                 if [ -n "${PREV_FRONTEND_IMAGE:-}" ] \
                     && docker image inspect "$PREV_FRONTEND_IMAGE" >/dev/null 2>&1; then
                     if docker image tag "$PREV_FRONTEND_IMAGE" \
-                        "${{ env.REGISTRY_LOWER }}/${{ env.REPOSITORY_LOWER }}/health-assistant-frontend:rollback-${{ env.STACK_NAME }}"; then
+                        "$(image_repo "$PREV_FRONTEND_IMAGE"):rollback-${{ env.STACK_NAME }}"; then
                         echo "kept previous frontend as rollback-${{ env.STACK_NAME }}: $PREV_FRONTEND_IMAGE"
                     else
                         KEEP_OK=0
