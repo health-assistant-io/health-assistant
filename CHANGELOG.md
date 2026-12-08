@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **English is the default interface language when no saved preference exists.** Browser language is no longer used; a saved user preference, then the tenant/system default, then English wins. The sign-in selector is a preview until the account preference loads.
+
 ### Added
 
 - **Login now uses the shared AuthShell.** The sign-in, MFA and first-run setup surfaces carry the Health Assistant mark, interface-language selection, a link back to the Health Assistant website, the app version and a small footer.
