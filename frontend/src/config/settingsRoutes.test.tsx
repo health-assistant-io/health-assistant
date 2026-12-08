@@ -51,6 +51,7 @@ describe('user settings routes (plan 82 H2)', () => {
       '/settings/general',
       '/settings/security',
       '/settings/appearance',
+      '/settings/notifications',
       '/settings/ai-config',
       '/settings/integrations',
       '/settings/export-import',

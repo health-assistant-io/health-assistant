@@ -77,6 +77,7 @@ import {
 import {
   SETTINGS_APPEARANCE_PATH,
   SETTINGS_GENERAL_PATH,
+  SETTINGS_NOTIFICATIONS_PATH,
   SettingsLandingRedirect,
 } from './config/settingsRoutes';
 import { ToastContainer } from 'react-toastify';
@@ -364,7 +365,7 @@ function App() {
             <Route path={SETTINGS_GENERAL_PATH} element={<GeneralSettings />} />
             <Route path="/settings/security" element={<Security />} />
             <Route path={SETTINGS_APPEARANCE_PATH} element={<AppearanceSettings />} />
-            <Route path="/settings/notifications" element={<NotificationPreferences />} />
+            <Route path={SETTINGS_NOTIFICATIONS_PATH} element={<NotificationPreferences />} />
             <Route path="/settings/ai-config" element={<AIConfig scope="user" />} />
             <Route path="/settings/integrations" element={<Integrations />} />
             {(user?.role === 'ADMIN' || user?.role === 'SYSTEM_ADMIN') && (

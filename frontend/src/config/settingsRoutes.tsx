@@ -7,6 +7,7 @@ import { Navigate } from 'react-router-dom';
  */
 export const SETTINGS_GENERAL_PATH = '/settings/general';
 export const SETTINGS_APPEARANCE_PATH = '/settings/appearance';
+export const SETTINGS_NOTIFICATIONS_PATH = '/settings/notifications';
 
 /** Canonical landing for `/settings` after plan 82 H2. */
 export const SETTINGS_LANDING_PATH = SETTINGS_GENERAL_PATH;
