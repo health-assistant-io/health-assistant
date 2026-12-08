@@ -299,6 +299,8 @@ function Header() {
             languages={uiLocaleOptions.map((option) => ({
               id: option.value,
               label: option.label,
+              description: option.description,
+              ariaLabel: option.ariaLabel,
             }))}
             theme={theme === 'dark' ? 'dark' : 'light'}
             onThemeChange={(next) => setTheme(next === 'dark' ? 'dark' : 'light')}
