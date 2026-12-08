@@ -1954,6 +1954,8 @@
     "nav_ai": "Ρύθμιση AI",
     "nav_tools": "Εργαλεία",
     "nav_general": "Γενικά",
+    "general_title": "Γενικά",
+    "general_subtitle": "Γλώσσα διεπαφής, περιοχή, μονάδες, θέμα και μορφή ημερομηνίας.",
     "nav_anatomy_atlas": "Άτλας Ανατομίας",
     "user_header": "Οι Ρυθμίσεις μου",
     "section_security": "Ασφάλεια",

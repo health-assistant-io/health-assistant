@@ -2233,6 +2233,8 @@
     "nav_ai": "KI-Konfiguration",
     "nav_tools": "Tools",
     "nav_general": "Allgemein",
+    "general_title": "Allgemein",
+    "general_subtitle": "Sprache der Benutzeroberfläche, Region, Einheiten, Design und Datumsformat.",
     "nav_anatomy_atlas": "Anatomieatlas",
     "user_header": "Meine Einstellungen",
     "section_security": "Sicherheit",

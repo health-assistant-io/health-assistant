@@ -1954,6 +1954,8 @@
     "nav_ai": "AI Configuration",
     "nav_tools": "Tools",
     "nav_general": "General",
+    "general_title": "General",
+    "general_subtitle": "Interface language, region, units, theme and date format.",
     "nav_anatomy_atlas": "Anatomy Atlas",
     "user_header": "My Settings",
     "section_security": "Security",

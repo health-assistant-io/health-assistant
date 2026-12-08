@@ -2245,6 +2245,8 @@
     "nav_ai": "Configuración de IA",
     "nav_tools": "Herramientas",
     "nav_general": "General",
+    "general_title": "General",
+    "general_subtitle": "Idioma de la interfaz, región, unidades, tema y formato de fecha.",
     "nav_anatomy_atlas": "Atlas de anatomía",
     "user_header": "Mi configuración",
     "section_security": "Seguridad",
