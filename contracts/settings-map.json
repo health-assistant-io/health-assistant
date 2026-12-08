@@ -1230,12 +1230,11 @@
         "routes": {
           "profile": null,
           "account": "/settings?tab=general",
-          "notification_inbox": null,
+          "notification_inbox": "/notifications",
           "notification_preferences": null
         },
         "gaps": {
           "profile": "no identity page",
-          "notification_inbox": "computed bell only; no persisted inbox page",
           "notification_preferences": "no preference surface"
         }
       },
@@ -1261,7 +1260,7 @@
           "profile": "/profile",
           "account": "/settings/security",
           "notification_inbox": "/notifications",
-          "notification_preferences": "/notifications/settings"
+          "notification_preferences": "/settings/notifications"
         }
       },
       "desktop-assistant": {
