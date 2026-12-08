@@ -943,6 +943,11 @@
       "owner": "me_passkeys"
     },
     {
+      "route": "GET /api/v1/me/profile",
+      "route_class": "session",
+      "owner": "me"
+    },
+    {
       "route": "GET /api/v1/me/sessions",
       "route_class": "session",
       "owner": "me_sessions"

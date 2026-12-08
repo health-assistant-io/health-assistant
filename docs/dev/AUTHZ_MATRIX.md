@@ -3,8 +3,8 @@
 # Authorization matrix (internal)
 
 Generated from the permission catalog (`backend/app/core/authz/`) and the
-route inventory (`backend/app/core/authz/route_inventory.json`); this file
-is the generated view. Regenerate with:
+route inventory (`backend/app/core/authz/route_inventory.json`). ADR 0054
+records the model; this file is its generated view. Regenerate with:
 
     cd backend && HA_ENV_FILE=.env.test uv run python scripts/authz_inventory.py matrix
 
@@ -76,13 +76,13 @@ public docs tree.
 | `break_glass:request` | yes | yes | yes | — |
 | `break_glass:approve` | yes | yes | — | — |
 
-Scope rules narrow who a permission reaches (system / tenant / own / grant / break-glass — `backend/app/core/authz/scopes.py`); the table is the holding defaults only. Deletes are ADMIN/SYSTEM_ADMIN in the baseline (a deliberate tightening of the draft matrix).
+Scope rules narrow who a permission reaches (system / tenant / own / grant / break-glass — `backend/app/core/authz/scopes.py`); the table is the holding defaults only. Deletes are ADMIN/SYSTEM_ADMIN in the baseline (ADR 0054 — Phase-0 tightening of the draft matrix).
 
 ## Route inventory
 
-464 routes across 9 principal classes.
+476 routes across 9 principal classes.
 
-### `public` — 8 routes
+### `public` — 9 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -94,6 +94,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 | `GET /api/v1/fhir/R4/metadata` | `—` | `—` | fhir_r4 |
 | `GET /api/v1/notifications/vapid-public-key` | `—` | `—` | notifications |
 | `GET /health` | `—` | `—` | main |
+| `GET /ready` | `—` | `—` | readiness |
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
@@ -117,7 +118,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 418 routes
+### `session` — 429 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -128,6 +129,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `DELETE /api/v1/ai-config/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/ai-config/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/ai-config/task-assignments/{assignment_id}` | `ai:config_write` | `own` | ai_config |
+| `DELETE /api/v1/ai/prices/{override_id}` | `ai:config_write` | `own` | ai_pricing |
 | `DELETE /api/v1/allergies/catalog/{catalog_id}` | `catalog:create` | `grant` | allergies |
 | `DELETE /api/v1/allergies/{allergy_id}` | `clinical:delete` | `grant` | allergies |
 | `DELETE /api/v1/anatomy/figures/{slug}` | `catalog:create` | `grant` | anatomy |
@@ -170,6 +172,8 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/audit/export` | `audit:read` | `tenant` | admin |
 | `GET /api/v1/admin/audit/retention` | `audit:read` | `system` | admin |
 | `GET /api/v1/admin/audit/verify` | `audit:read` | `system` | admin |
+| `GET /api/v1/admin/catalogs/pickers` | `seed_source:read` | `system` | admin_catalog |
+| `GET /api/v1/admin/catalogs/status` | `seed_source:read` | `system` | admin_catalog |
 | `GET /api/v1/admin/integrations` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/integrations/registration-failures` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/seed-sources` | `seed_source:read` | `tenant` | admin_seed_sources |
@@ -178,6 +182,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/seed-sources/{source_id}/runs/{run_id}` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seed-sources/{source_id}/versions` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seeds/export.zip` | `seed_source:read` | `system` | admin |
+| `GET /api/v1/admin/system/storage` | `settings:read` | `system` | admin_storage |
 | `GET /api/v1/admin/tenants` | `tenant:read` | `system` | admin_tenants |
 | `GET /api/v1/admin/tenants/{tenant_id}` | `tenant:read` | `tenant` | admin_tenants |
 | `GET /api/v1/admin/tenants/{tenant_id}/audit` | `audit:read` | `tenant` | admin_tenants |
@@ -200,6 +205,8 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/ai-config/task-assignments/active/{task_type}` | `ai:config_read` | `own` | ai_config |
 | `GET /api/v1/ai-config/task-assignments/{assignment_id}` | `ai:config_read` | `own` | ai_config |
 | `GET /api/v1/ai-config/usage` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/prices` | `ai:config_read` | `own` | ai_pricing |
+| `GET /api/v1/ai/usage/costs` | `ai:config_read` | `own` | ai_pricing |
 | `GET /api/v1/allergies/active` | `clinical:read` | `grant` | allergies |
 | `GET /api/v1/allergies/catalog` | `catalog:read` | `grant` | allergies |
 | `GET /api/v1/allergies/catalog/{catalog_id}` | `catalog:read` | `grant` | allergies |
@@ -301,6 +308,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/me/elevations` | `—` | `—` | me_access |
 | `GET /api/v1/me/mfa` | `—` | `—` | me_mfa |
 | `GET /api/v1/me/mfa/passkeys` | `—` | `—` | me_passkeys |
+| `GET /api/v1/me/profile` | `—` | `—` | me |
 | `GET /api/v1/me/sessions` | `—` | `—` | me_sessions |
 | `GET /api/v1/medications/catalog` | `catalog:read` | `grant` | medications |
 | `GET /api/v1/medications/catalog/{catalog_id}` | `catalog:read` | `grant` | medications |
@@ -376,13 +384,16 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/integrations/{domain}/enable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/notifications/broadcast` | `tenant:manage` | `tenant` | admin |
 | `POST /api/v1/admin/seed-sources` | `seed_source:manage` | `tenant` | admin_seed_sources |
+| `POST /api/v1/admin/seed-sources/install-default` | `seed_source:manage` | `system` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/apply` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/approve` | `seed_source:approve` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/reject` | `seed_source:approve` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/revoke` | `seed_source:approve` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/adopt` | `seed_source:manage` | `tenant` | admin_seed_sources |
+| `POST /api/v1/admin/seed-sources/{source_id}/check-updates` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/disable` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/enable` | `seed_source:manage` | `tenant` | admin_seed_sources |
+| `POST /api/v1/admin/seed-sources/{source_id}/pin` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/retire` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/sync` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/upload` | `seed_source:manage` | `tenant` | admin_seed_sources |
@@ -516,6 +527,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PUT /api/v1/ai-config/providers/{provider_id}/set-default` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/settings` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/task-assignments/{assignment_id}` | `ai:config_write` | `own` | ai_config |
+| `PUT /api/v1/ai/prices` | `ai:config_write` | `own` | ai_pricing |
 | `PUT /api/v1/allergies/catalog/{catalog_id}` | `catalog:create` | `grant` | allergies |
 | `PUT /api/v1/allergies/{allergy_id}` | `clinical:write` | `grant` | allergies |
 | `PUT /api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}` | `catalog:create` | `grant` | biomarkers |
@@ -611,10 +623,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 427 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 439 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 
 ## Access-scope taxonomy
 
-`system` covers every tenant; `tenant` is one tenant; `own` is the caller's own records; `grant` is reach through an active care-team grant; break-glass is the audited, time-boxed `access_elevations` widening, never a role permission.
+`system` covers every tenant; `tenant` is one tenant; `own` is the caller's own records; `grant` is reach through an active care-team grant; break-glass is the audited, time-boxed `access_elevations` widening (ADR 0054 D1/D6), never a role permission.
