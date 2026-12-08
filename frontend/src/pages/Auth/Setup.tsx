@@ -183,7 +183,7 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
     <AuthShell
       logo={<HealthMark size={28} theme={theme === 'dark' ? 'dark' : 'light'} />}
       appName="Health Assistant"
-      tagline={t('auth.setup_title')}
+      tagline={t('auth.setup_welcome')}
       homeHref="https://health-assistant.io"
       homeLabel={t('auth.mainSite')}
       language={language}
