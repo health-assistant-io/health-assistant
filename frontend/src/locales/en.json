@@ -1982,7 +1982,6 @@
     "push_subscribed": "Successfully subscribed to push notifications!",
     "push_failed": "Failed to subscribe. Please check browser permissions.",
     "appearance_short": "Appearance & Visualization",
-    "appearance_title": "My Settings",
     "appearance_subtitle": "Personal preferences. Override the defaults set by your organization.",
     "tenant_title": "Tenant Settings",
     "tenant_subtitle": "Defaults for everyone in this tenant. Users can override these.",

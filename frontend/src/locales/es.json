@@ -2273,7 +2273,6 @@
     "push_subscribed": "Se ha suscrito correctamente a las notificaciones push.",
     "push_failed": "No se pudo completar la suscripción. Compruebe los permisos del navegador.",
     "appearance_short": "Apariencia y visualización",
-    "appearance_title": "Mi configuración",
     "appearance_subtitle": "Preferencias personales. Sustituyen la configuración predeterminada de su organización.",
     "tenant_title": "Configuración del espacio de trabajo",
     "tenant_subtitle": "Configuración predeterminada para todos los usuarios de este espacio de trabajo. Los usuarios pueden cambiarla.",

@@ -2315,7 +2315,6 @@
     "push_subscribed": "Abonnement aux notifications push effectué !",
     "push_failed": "Impossible de s’abonner. Vérifiez les autorisations du navigateur.",
     "appearance_short": "Apparence et visualisation",
-    "appearance_title": "Mes paramètres",
     "appearance_subtitle": "Préférences personnelles. Elles remplacent les valeurs par défaut définies par votre organisation.",
     "tenant_title": "Paramètres du tenant",
     "tenant_subtitle": "Valeurs par défaut pour tous les utilisateurs de ce tenant. Chacun peut les modifier.",

@@ -2261,7 +2261,6 @@
     "push_subscribed": "Push-Benachrichtigungen erfolgreich abonniert!",
     "push_failed": "Das Abonnieren ist fehlgeschlagen. Bitte überprüfe die Browserberechtigungen.",
     "appearance_short": "Darstellung & Visualisierung",
-    "appearance_title": "Meine Einstellungen",
     "appearance_subtitle": "Persönliche Einstellungen. Überschreibe die von deiner Organisation festgelegten Standardwerte.",
     "tenant_title": "Mandanteneinstellungen",
     "tenant_subtitle": "Standardwerte für alle in diesem Mandanten. Nutzer können diese überschreiben.",
