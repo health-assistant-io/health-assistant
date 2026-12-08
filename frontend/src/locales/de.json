@@ -2751,7 +2751,9 @@
     "sso_link_required": "Diese E-Mail-Adresse gehört bereits zu einem lokalen Konto. Melde dich mit deinem Passwort an und verknüpfe anschließend SSO.",
     "sso_failed": "Single Sign-on ist fehlgeschlagen. Versuch es erneut oder verwende dein Passwort.",
     "sso_popup_blocked": "Erlaube Pop-ups für diese Website, um dich mit SSO anzumelden.",
-    "sso_timeout": "Das Zeitlimit für das Single-Sign-on-Fenster ist abgelaufen. Versuch es erneut."
+    "sso_timeout": "Das Zeitlimit für das Single-Sign-on-Fenster ist abgelaufen. Versuch es erneut.",
+    "mainSite": "Health-Assistant-Website",
+    "footerNote": "Ein Neuronection-Produkt"
   },
   "mfa": {
     "copy": "Kopieren",

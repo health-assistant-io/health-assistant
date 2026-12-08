@@ -2763,7 +2763,9 @@
     "setup_token_disabled_after": "dans l’environnement du backend.",
     "setup_no_session": "Aucune session n’a été créée. Veuillez réessayer.",
     "setup_creating": "Création du compte…",
-    "setup_submit": "Créer un compte administrateur"
+    "setup_submit": "Créer un compte administrateur",
+    "mainSite": "Site de Health Assistant",
+    "footerNote": "Un produit Neuronection"
   },
   "mfa": {
     "copy": "Copier",

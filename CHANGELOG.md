@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Login now uses the shared AuthShell.** The sign-in and MFA surfaces carry the Health Assistant mark, interface-language selection, a link back to the Health Assistant website, the app version and a small footer.
+
 ### Changed
 
 - **The data-model gate is strict.** The seed code no longer uses the word
