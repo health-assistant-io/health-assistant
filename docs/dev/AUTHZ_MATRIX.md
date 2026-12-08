@@ -3,8 +3,8 @@
 # Authorization matrix (internal)
 
 Generated from the permission catalog (`backend/app/core/authz/`) and the
-route inventory (`backend/app/core/authz/route_inventory.json`). ADR 0054
-records the model; this file is its generated view. Regenerate with:
+route inventory (`backend/app/core/authz/route_inventory.json`). This file is
+the generated view of the central authorization model. Regenerate with:
 
     cd backend && HA_ENV_FILE=.env.test uv run python scripts/authz_inventory.py matrix
 
@@ -76,7 +76,7 @@ public docs tree.
 | `break_glass:request` | yes | yes | yes | — |
 | `break_glass:approve` | yes | yes | — | — |
 
-Scope rules narrow who a permission reaches (system / tenant / own / grant / break-glass — `backend/app/core/authz/scopes.py`); the table is the holding defaults only. Deletes are ADMIN/SYSTEM_ADMIN in the baseline (ADR 0054 — Phase-0 tightening of the draft matrix).
+Scope rules narrow who a permission reaches (system / tenant / own / grant / break-glass — `backend/app/core/authz/scopes.py`); the table is the holding defaults only. Deletes are ADMIN/SYSTEM_ADMIN in the baseline (the Phase-0 tightening of the draft matrix).
 
 ## Route inventory
 
@@ -629,4 +629,4 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Access-scope taxonomy
 
-`system` covers every tenant; `tenant` is one tenant; `own` is the caller's own records; `grant` is reach through an active care-team grant; break-glass is the audited, time-boxed `access_elevations` widening (ADR 0054 D1/D6), never a role permission.
+`system` covers every tenant; `tenant` is one tenant; `own` is the caller's own records; `grant` is reach through an active care-team grant; break-glass is the audited, time-boxed `access_elevations` widening, never a role permission.

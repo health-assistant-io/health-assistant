@@ -4,8 +4,8 @@
 
 Every route with its principal class, the permission the central gate
 requires and the scope it must be held at — resolved from
-`backend/app/core/authz/route_policy.py` (the declaration of record, ADR
-0054 Phase 1b) against the route inventory (the class baseline).
+`backend/app/core/authz/route_policy.py` (the declaration of record, Phase 1b)
+against the route inventory (the class baseline).
 `—` means the route is enforced by its class mechanism (public metadata,
 auth bootstrap, token principals, WebSockets) or is auth-only self-service.
 Regenerate with:
