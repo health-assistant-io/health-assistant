@@ -2763,7 +2763,9 @@
     "sso_link_required": "Este correo electrónico ya está asociado a una cuenta local. Inicie sesión con su contraseña y, después, vincule el inicio de sesión único.",
     "sso_failed": "No se ha podido iniciar sesión con el inicio de sesión único. Inténtelo de nuevo o use su contraseña.",
     "sso_popup_blocked": "Permita las ventanas emergentes de este sitio para iniciar sesión con SSO.",
-    "sso_timeout": "Se ha agotado el tiempo de espera de la ventana de inicio de sesión único. Inténtelo de nuevo."
+    "sso_timeout": "Se ha agotado el tiempo de espera de la ventana de inicio de sesión único. Inténtelo de nuevo.",
+    "mainSite": "Sitio web de Health Assistant",
+    "footerNote": "Un producto de Neuronection"
   },
   "mfa": {
     "copy": "Copiar",

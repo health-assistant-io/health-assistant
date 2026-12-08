@@ -2472,7 +2472,9 @@
     "setup_token_disabled_after": " in the backend env.",
     "setup_no_session": "Setup did not return a session. Please try again.",
     "setup_creating": "Creating account…",
-    "setup_submit": "Create admin account"
+    "setup_submit": "Create admin account",
+    "mainSite": "Health Assistant website",
+    "footerNote": "A Neuronection product"
   },
   "mfa": {
     "copy": "Copy",

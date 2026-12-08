@@ -2472,7 +2472,9 @@
     "setup_token_disabled_after": " στο περιβάλλον του backend.",
     "setup_no_session": "Η ρύθμιση δεν επέστρεψε συνεδρία. Δοκιμάστε ξανά.",
     "setup_creating": "Δημιουργία λογαριασμού…",
-    "setup_submit": "Δημιουργία λογαριασμού διαχειριστή"
+    "setup_submit": "Δημιουργία λογαριασμού διαχειριστή",
+    "mainSite": "Ιστότοπος Health Assistant",
+    "footerNote": "Ένα προϊόν Neuronection"
   },
   "mfa": {
     "copy": "Αντιγραφή",

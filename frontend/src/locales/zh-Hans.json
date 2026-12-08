@@ -2739,7 +2739,9 @@
     "sso_link_failed": "已登录，但未能完成 SSO 关联。请前往设置重试。",
     "invite_only_hint": "请向管理员索取邀请，或设置新的安装实例。",
     "setup_welcome": "欢迎！让我们创建您的管理员账户。",
-    "setup_logo_alt": "Health Assistant 徽标"
+    "setup_logo_alt": "Health Assistant 徽标",
+    "mainSite": "Health Assistant 网站",
+    "footerNote": "Neuronection 产品"
   },
   "mfa": {
     "copy": "复制",
