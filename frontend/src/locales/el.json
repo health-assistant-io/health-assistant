@@ -2686,7 +2686,8 @@
     "push_init_failed": "Αποτυχία αρχικοποίησης push: {{error}}",
     "unknown_error": "Άγνωστο σφάλμα",
     "push_active": "Push ενεργό",
-    "enable_push": "Ενεργοποίηση push"
+    "enable_push": "Ενεργοποίηση push",
+    "settings_subtitle": "Επιλέξτε πώς και πότε θα σας ειδοποιεί το Health Assistant."
   },
   "catalogs": {
     "scope_all": "Όλα",

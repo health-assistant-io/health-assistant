@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Bell,
   UserCircle,
   Shield,
   Palette,
@@ -61,6 +62,7 @@ export const userSettingsNav: SettingsNavItem[] = [
   { to: '/profile', icon: UserCircle, labelKey: 'settings.nav_profile', labelFallback: 'Profile', end: true },
   { to: '/settings/security', icon: Shield, labelKey: 'settings.nav_security', labelFallback: 'Security' },
   { to: SETTINGS_APPEARANCE_PATH, icon: Palette, labelKey: 'settings.appearance_short', labelFallback: 'Appearance & Visualization' },
+  { to: '/settings/notifications', icon: Bell, labelKey: 'notifications.settings_tab', labelFallback: 'Notifications' },
   { to: '/settings/ai-config', icon: Cpu, labelKey: 'settings.nav_ai', labelFallback: 'AI Configuration' },
   { to: '/settings/integrations', icon: Plug, labelKey: 'common.integrations', labelFallback: 'Integrations' },
   { to: '/settings/export-import', icon: Download, labelKey: 'backup.title', labelFallback: 'Export & Import', roles: ['ADMIN', 'SYSTEM_ADMIN'] },

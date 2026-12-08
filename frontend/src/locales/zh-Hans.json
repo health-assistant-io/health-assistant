@@ -2953,7 +2953,8 @@
     "push_init_failed": "推送初始化失败：{{error}}",
     "unknown_error": "未知错误",
     "push_active": "推送已启用",
-    "enable_push": "启用推送"
+    "enable_push": "启用推送",
+    "settings_subtitle": "选择 Health Assistant 通知您的方式和时间。"
   },
   "catalogs": {
     "scope_tenant": "租户",
