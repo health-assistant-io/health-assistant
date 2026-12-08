@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Login now uses the shared AuthShell.** The sign-in, MFA and first-run setup surfaces carry the Health Assistant mark, interface-language selection, a link back to the Health Assistant website, the app version and a small footer.
 
+- **The account menu links to Notifications.** The existing Notification Center is now reachable from the user badge, alongside Profile, Settings, Integrations and About.
+
 ### Changed
 
 - **The data-model gate is strict.** The seed code no longer uses the word
