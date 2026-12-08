@@ -1160,5 +1160,136 @@
       ],
       "notes": "n/a for shared preferences until it ships a user-facing interface locale; /settings is operator connection config."
     }
+  },
+  "user_surfaces": {
+    "purpose": "Where profile, notification inbox, notification preferences and the account-menu entries live. Additive to the settings taxonomy; labels stay app-side.",
+    "canonical_menu_order": [
+      "identity",
+      "language",
+      "theme",
+      "profile",
+      "settings",
+      "notifications",
+      "integrations",
+      "about",
+      "logout"
+    ],
+    "surfaces": {
+      "profile": {
+        "settings_domain": "app.account"
+      },
+      "account": {
+        "settings_domain": "app.account"
+      },
+      "notification_inbox": {
+        "settings_domain": null
+      },
+      "notification_preferences": {
+        "settings_domain": "app.notifications"
+      }
+    },
+    "products": {
+      "career-assistant": {
+        "user_menu": {
+          "surface": "account-menu",
+          "order": [
+            "identity",
+            "language",
+            "profile",
+            "settings",
+            "notifications",
+            "about",
+            "logout"
+          ],
+          "extras": [
+            "release-notes"
+          ]
+        },
+        "routes": {
+          "profile": "/profile",
+          "account": "/settings/account",
+          "notification_inbox": "/notifications",
+          "notification_preferences": "/settings/notifications"
+        }
+      },
+      "study-assistant": {
+        "user_menu": {
+          "surface": "account-menu",
+          "order": [
+            "identity",
+            "language",
+            "theme",
+            "settings",
+            "about",
+            "logout"
+          ],
+          "extras": [
+            "update"
+          ]
+        },
+        "routes": {
+          "profile": null,
+          "account": "/settings?tab=general",
+          "notification_inbox": null,
+          "notification_preferences": null
+        },
+        "gaps": {
+          "profile": "no identity page",
+          "notification_inbox": "computed bell only; no persisted inbox page",
+          "notification_preferences": "no preference surface"
+        }
+      },
+      "health-assistant/core": {
+        "user_menu": {
+          "surface": "account-menu",
+          "order": [
+            "identity",
+            "language",
+            "theme",
+            "profile",
+            "settings",
+            "notifications",
+            "integrations",
+            "about",
+            "logout"
+          ],
+          "extras": [
+            "setup"
+          ]
+        },
+        "routes": {
+          "profile": "/profile",
+          "account": "/settings/security",
+          "notification_inbox": "/notifications",
+          "notification_preferences": "/notifications/settings"
+        }
+      },
+      "desktop-assistant": {
+        "user_menu": {
+          "surface": "none",
+          "order": []
+        },
+        "routes": {
+          "profile": null,
+          "account": null,
+          "notification_inbox": null,
+          "notification_preferences": null
+        },
+        "presentation": {
+          "notification_inbox": "settings:notifications"
+        },
+        "gaps": {
+          "profile": "single-user local product",
+          "notification_preferences": "only notifyOnComplete in General"
+        }
+      }
+    },
+    "invariants": [
+      "A product's user_menu.order is a subsequence of canonical_menu_order; extras are declared.",
+      "A menu entry for profile/settings/notifications requires the corresponding route or a declared surface.",
+      "notification_inbox and notification_preferences are distinct routes when both exist.",
+      "desktop-assistant user_menu.surface is none (no fake avatar).",
+      "Gaps are recorded, not invented."
+    ]
   }
 }
