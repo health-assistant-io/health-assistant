@@ -1,23 +1,23 @@
 {
   "schema": 1,
   "contract": "settings-map",
-  "updated": "2026-11-24",
+  "updated": "2026-12-08",
   "purpose": "One family taxonomy for settings surfaces: what a setting IS decides where it LIVES. Canonical per ADR-0033 / ADR-0031 (sync-and-gate): this file is the master; product repos vendor it byte-identical under contracts/ and scripts/verify-wiring.sh flags drift. A setting may not ship (or move) in any product without a domain entry (or adopter line) here.",
   "groups": {
     "ai": {
-      "title": "AI — model access & assignment",
-      "membership": "If the setting names a provider endpoint, a model-API key, a model row, or a capability-to-model assignment slot, it is ai.*. Nothing else may live under the AI tabs — not web search, not discovery, not integrations, not behavior knobs."
+      "title": "AI \u2014 model access & assignment",
+      "membership": "If the setting names a provider endpoint, a model-API key, a model row, or a capability-to-model assignment slot, it is ai.*. Nothing else may live under the AI tabs \u2014 not web search, not discovery, not integrations, not behavior knobs."
     },
     "tools": {
-      "title": "Tools — non-model capabilities",
-      "membership": "If the assistant invokes it at run time as a capability/tool and it is not a model, it is tools.*: web search providers, discovery sources, scanned sources, translation, generated-content language policy, indexing, memories, the tool catalog, connectors, skills. Decision and agent BEHAVIOR (thresholds, scope, rules, iterations) lives here too — their SETUP (provider, model, assignment) stays in ai.* (ADR-0032)."
+      "title": "Tools \u2014 non-model capabilities",
+      "membership": "If the assistant invokes it at run time as a capability/tool and it is not a model, it is tools.*: web search providers, discovery sources, scanned sources, translation, generated-content language policy, indexing, memories, the tool catalog, connectors, skills. Decision and agent BEHAVIOR (thresholds, scope, rules, iterations) lives here too \u2014 their SETUP (provider, model, assignment) stays in ai.* (ADR-0032)."
     },
     "automations": {
-      "title": "Automations — scheduled autonomous runs",
+      "title": "Automations \u2014 scheduled autonomous runs",
       "membership": "If the setting defines or schedules an autonomous run (prompt or mini-app schedule, saved-search digest rhythms: interval/daily/weekly/cron, timezone, enable), it is automations.*."
     },
     "app": {
-      "title": "App-level — the product itself",
+      "title": "App-level \u2014 the product itself",
       "membership": "Settings about the product rather than the assistant's capabilities: general/appearance/interface language (device/user; instance default where offered), account & security, data (backup/export/trash), users (admin), developer/diagnostics, voice I/O, hotkeys, commands, mini-apps, notifications. Family-constrained only by the naming and i18n rules; product-specific tabs are declared per product below."
     }
   },
@@ -31,7 +31,7 @@
         "tab": "ai",
         "section": "providers"
       },
-      "secrets": "product secret store (OS keyring / Fernet atrest) — never a plaintext column",
+      "secrets": "product secret store (OS keyring / Fernet atrest) \u2014 never a plaintext column",
       "scope": "user + system (multi-user web) / profile (local-first desktop)",
       "adopters": {
         "desktop-assistant": "aligned",
@@ -62,7 +62,7 @@
       "id": "ai.tasks",
       "group": "ai",
       "title": "Task assignments",
-      "definition": "Capability/task → model slots (text/vision/stt/tts/embeddings), the decision default slot (decision) and its decision:<kind> override slots, primary + fallback — resolution per ADR-0036 (kind override → decision default → unassigned). Capability defaults are single-slot per ADR-0037 (fallbacks live only on specialist assignments: task rows and decision:<kind> overrides). Includes the decision-group privacy note.",
+      "definition": "Capability/task \u2192 model slots (text/vision/stt/tts/embeddings), the decision default slot (decision) and its decision:<kind> override slots, primary + fallback \u2014 resolution per ADR-0036 (kind override \u2192 decision default \u2192 unassigned). Capability defaults are single-slot per ADR-0037 (fallbacks live only on specialist assignments: task rows and decision:<kind> overrides). Includes the decision-group privacy note.",
       "home": {
         "tab": "ai",
         "section": "tasks"
@@ -85,12 +85,12 @@
         "tab": "tools",
         "section": "web-search"
       },
-      "secrets": "product secret store — never a plaintext column",
+      "secrets": "product secret store \u2014 never a plaintext column",
       "scope": "user (web) / profile (desktop)",
       "adopters": {
-        "desktop-assistant": "aligned (section id 'search': ordered multi-provider list; catalog + fixtures vendored, parity wall — plan 28 Phase 3)",
+        "desktop-assistant": "aligned (section id 'search': ordered multi-provider list; catalog + fixtures vendored, parity wall \u2014 plan 28 Phase 3)",
         "study-assistant": "aligned (multi-provider family shape since plan 28 Phase 1: ordered providers[] + vendored adapter core, ADR-0035)",
-        "career-assistant": "aligned (ordered providers[] shape + catalog since plan 28 Phase 4; career's SSRF-guarded searxng transport stays app-side — searxng ships, keyed POST providers wait for guarded adapters)",
+        "career-assistant": "aligned (ordered providers[] shape + catalog since plan 28 Phase 4; career's SSRF-guarded searxng transport stays app-side \u2014 searxng ships, keyed POST providers wait for guarded adapters)",
         "health-assistant/core": "n/a (no web search yet)"
       }
     },
@@ -155,7 +155,7 @@
       "scope": "profile",
       "adopters": {
         "desktop-assistant": "aligned (section id 'translation')",
-        "career-assistant": "n/a (no provider surface: the TRANSLATE gateway task and offline local-model batches cover generation — plan 121; the catalog-overlay review queue lives in the Taxonomy admin page, not settings)"
+        "career-assistant": "n/a (no provider surface: the TRANSLATE gateway task and offline local-model batches cover generation \u2014 plan 121; the catalog-overlay review queue lives in the Taxonomy admin page, not settings)"
       }
     },
     {
@@ -177,7 +177,7 @@
       "id": "tools.decisions",
       "group": "tools",
       "title": "Decision behavior",
-      "definition": "How the assistant decides: act/confirm thresholds, scope, route tools, prompt steer, rules, version pinning. Setup (provider/model/assignment) is ai.* (ADR-0032) — only behavior lives here.",
+      "definition": "How the assistant decides: act/confirm thresholds, scope, route tools, prompt steer, rules, version pinning. Setup (provider/model/assignment) is ai.* (ADR-0032) \u2014 only behavior lives here.",
       "home": {
         "tab": "tools",
         "section": "decisions"
@@ -221,18 +221,18 @@
     {
       "id": "tools.connectors",
       "group": "tools",
-      "title": "Connectors — the MCP server surface",
+      "title": "Connectors \u2014 the MCP server surface",
       "definition": "The MCP server section: endpoint + transport, the write-access switch, client tokens (sealed, shown once), the live tool catalog and the recent-call audit.",
       "home": {
         "tab": "tools",
         "section": "mcp"
       },
-      "secrets": "product secret store — never a plaintext column",
+      "secrets": "product secret store \u2014 never a plaintext column",
       "scope": "user",
       "adopters": {
-        "study-assistant": "aligned (connectors section manages MCP server instances — D19 rows with keyring token/env slots, per-tool allowlists, explicit refresh — plus the read-only MCP resource-server info card, ADR-0012; plan 32 Phase 7)",
+        "study-assistant": "aligned (connectors section manages MCP server instances \u2014 D19 rows with keyring token/env slots, per-tool allowlists, explicit refresh \u2014 plus the read-only MCP resource-server info card, ADR-0012; plan 32 Phase 7)",
         "career-assistant": "aligned (plan 148: MCP-only after sources split off)",
-        "health-assistant/core": "n/a (data-source connectors — the extension integrations — live in the user-tier Integrations page: config-flow instances with sealed credential slots, not the tools tab; the tools tab hosts only tools.agent)"
+        "health-assistant/core": "n/a (data-source connectors \u2014 the extension integrations \u2014 live in the user-tier Integrations page: config-flow instances with sealed credential slots, not the tools tab; the tools tab hosts only tools.agent)"
       }
     },
     {
@@ -288,11 +288,15 @@
       "definition": "Update-channel selection (stable/beta) and manual checks against the family version API (neuronection.com /api/v1/versions). Check-only: apply stays consent-gated and out of scope until plan-48 W5 (ADR-0048).",
       "home": {
         "tab": "about",
-        "section": "updates"
+        "section": "updates",
+        "route": "/about"
       },
-      "scope": "device-local (desktop)",
+      "scope": "device/user (desktop or About route)",
       "adopters": {
-        "desktop-assistant": "aligned"
+        "desktop-assistant": "aligned (About \u2192 Updates)",
+        "career-assistant": "aligned (About route + version badge)",
+        "study-assistant": "aligned (About route + sidebar version badge)",
+        "health-assistant/core": "n/a (no version-check surface yet)"
       }
     },
     {
@@ -306,15 +310,155 @@
       "secrets": "none",
       "scope": "device/user + instance default (where offered)",
       "adopters": {
-        "study-assistant": "aligned (plan 114)",
-        "career-assistant": "planned (existing instance-default UI locale; map entry to be completed)"
+        "study-assistant": "aligned (plan 114 / plan 82 H1: General + account-menu quick switch)",
+        "career-assistant": "aligned (plan 82 H1/H2: General + account-menu quick switch; rich rows track H3)",
+        "health-assistant/core": "aligned (plan 82 H2: General + account-menu quick switch; rich rows track H3)",
+        "desktop-assistant": "pending (plan 82 P2: General exists; report rich rows later)"
+      }
+    },
+    {
+      "id": "app.appearance",
+      "group": "app",
+      "title": "Appearance and visual preferences",
+      "definition": "Visual preferences for the product UI: theme (light/dark/system where supported), density, motion, text size and contrast. Product palettes and theme tokens stay app-side; a product without a theme surface records the gap rather than a fake control. Regional date/time/number/unit formatting is a separate domain (app.formatting).",
+      "home": {
+        "tab": "general"
+      },
+      "secrets": "none",
+      "scope": "device/user + instance default where offered",
+      "adopters": {
+        "desktop-assistant": "aligned (General theme select)",
+        "study-assistant": "pending (plan 82 P3: General inventory; theme is UserMenu-only today)",
+        "health-assistant/core": "pending (plan 82 P2/P3: theme is in General; compact_dashboard density still under Appearance)",
+        "career-assistant": "pending (plan 82 records the no-theme gap; do not fake a control)"
+      }
+    },
+    {
+      "id": "app.formatting",
+      "group": "app",
+      "title": "Regional formatting",
+      "definition": "Date, time, number and unit-system formatting preferences (locale-aware defaults where no explicit setting exists). Separate from theme/density and from interface language: the UI locale supplies defaults, but an explicit format/unit choice is its own value.",
+      "home": {
+        "tab": "general"
+      },
+      "secrets": "none",
+      "scope": "device/user + instance default where offered",
+      "adopters": {
+        "health-assistant/core": "aligned (plan 82 H2: General shows date format + unit system)",
+        "study-assistant": "n/a (locale-aware formatting; no explicit setting)",
+        "career-assistant": "n/a (locale-aware formatting; no explicit setting)",
+        "desktop-assistant": "n/a (locale-aware formatting; no explicit setting)"
+      }
+    },
+    {
+      "id": "app.account",
+      "group": "app",
+      "title": "Account and identity",
+      "definition": "Identity and account self-service: profile, display name/email, sign-out, account deletion and the entry point to sessions/security. Present only in products with accounts; desktop local mode is n/a.",
+      "home": {
+        "tab": "account"
+      },
+      "secrets": "none",
+      "scope": "user",
+      "adopters": {
+        "career-assistant": "aligned (Account tab)",
+        "health-assistant/core": "aligned (Profile + Security)",
+        "study-assistant": "pending (AccountCard sits in General; plan 82 P3 inventory)",
+        "desktop-assistant": "n/a (single-user local product)"
+      }
+    },
+    {
+      "id": "app.security",
+      "group": "app",
+      "title": "Security and sessions",
+      "definition": "Password change, active-session list/revocation, sign-out everywhere and account deletion confirmation. Uses AccountSessionList where available; server-side authorization remains authoritative.",
+      "home": {
+        "tab": "account",
+        "section": "security"
+      },
+      "secrets": "none",
+      "scope": "user",
+      "adopters": {
+        "career-assistant": "aligned (Account security card)",
+        "health-assistant/core": "aligned (/settings/security)",
+        "study-assistant": "pending (password/sessions inside AccountCard; plan 82 P3 inventory)",
+        "desktop-assistant": "n/a (single-user local product)"
+      }
+    },
+    {
+      "id": "app.export",
+      "group": "app",
+      "title": "User data export and import",
+      "definition": "User-owned data portability: export/import, backup, restore and destructive clear/trash. Separate from Data & Cost (usage ledger/prices) and Storage (deployment facts). Import review uses the family ImportReviewCard; the host owns the fetch/apply calls.",
+      "home": {
+        "tab": "export"
+      },
+      "secrets": "none",
+      "scope": "user",
+      "adopters": {
+        "health-assistant/core": "aligned (/settings/export-import)",
+        "career-assistant": "pending (data section inside Account; plan 82 P3 records or moves it)",
+        "study-assistant": "pending (Data tab; plan 82 P1 data-portability plan)",
+        "desktop-assistant": "pending (config import/export in settings; plan 82 P1)"
+      }
+    },
+    {
+      "id": "app.notifications",
+      "group": "app",
+      "title": "Notification preferences",
+      "definition": "Non-secret notification preferences: channels, per-event routing, quiet hours, test delivery. The notification centre/inbox is product-owned and separate; channel credentials/feed tokens stay in the existing product secret store, never a preferences JSON.",
+      "home": {
+        "tab": "notifications"
+      },
+      "secrets": "channel credentials/feed tokens in the product secret store \u2014 never preference JSON",
+      "scope": "user + instance default where offered",
+      "adopters": {
+        "career-assistant": "aligned (Notifications tab; channel secrets sealed)",
+        "health-assistant/core": "pending (canonical preferences live at /notifications/settings outside the settings shell; plan 82 records)",
+        "desktop-assistant": "pending (Notifications tab is an inbox; only notifyOnComplete is a General preference)",
+        "study-assistant": "n/a (no notification-preference surface)"
+      }
+    },
+    {
+      "id": "app.mobile",
+      "group": "app",
+      "title": "Mobile client endpoints",
+      "definition": "System-only base URLs for the mobile/companion clients. Instance-scoped deployment configuration, not a user preference.",
+      "home": {
+        "tab": "general",
+        "section": "mobile"
+      },
+      "secrets": "none",
+      "scope": "instance (system admin)",
+      "adopters": {
+        "health-assistant/core": "aligned (system settings)",
+        "career-assistant": "n/a",
+        "study-assistant": "n/a",
+        "desktop-assistant": "n/a"
+      }
+    },
+    {
+      "id": "app.users",
+      "group": "app",
+      "title": "Users and roles",
+      "definition": "Admin user management: list, invite/create, role assignment, deactivation and audit entry points. Present where the product has multi-user accounts; health keeps its admin route outside the settings shell.",
+      "home": {
+        "tab": "users"
+      },
+      "secrets": "none",
+      "scope": "instance (admin)",
+      "adopters": {
+        "career-assistant": "aligned (Users tab)",
+        "study-assistant": "aligned (Users tab)",
+        "health-assistant/core": "aligned (outside settings: /admin/{tenant,system}/users)",
+        "desktop-assistant": "n/a (single-user local product)"
       }
     },
     {
       "id": "app.data",
       "group": "app",
       "title": "Data & Cost",
-      "definition": "Local AI usage ledger (recorded call-time micro-USD cost, tokens, unpriced/partial counts) and the per-model price overrides/effective built-in list prices. Price is a per-model attribute; the editor lives here in P1 (Data & Cost → Prices), the ledger is app.*, and a later single move to ai.models is allowed only as a move, never a second editor.",
+      "definition": "Local AI usage ledger (recorded call-time micro-USD cost, tokens, unpriced/partial counts) and the per-model price overrides/effective built-in list prices. Price is a per-model attribute; the editor lives here in P1 (Data & Cost \u2192 Prices), the ledger is app.*, and a later single move to ai.models is allowed only as a move, never a second editor.",
       "home": {
         "tab": "data",
         "section": "overview"
@@ -346,13 +490,13 @@
     {
       "id": "tools.job-sources",
       "group": "tools",
-      "title": "Job sources — posting ingestion",
+      "title": "Job sources \u2014 posting ingestion",
       "definition": "Job-source connector instances (catalog-driven, sealed secrets, probes, query plans, presets).",
       "home": {
         "tab": "tools",
         "section": "job-sources"
       },
-      "secrets": "product secret store — sealed at rest, shown as hints only",
+      "secrets": "product secret store \u2014 sealed at rest, shown as hints only",
       "scope": "instance (admin)",
       "adopters": {
         "career-assistant": "aligned (plan 154: split from tools.connectors; plan 186: extension sources split off)"
@@ -361,13 +505,13 @@
     {
       "id": "tools.extensions",
       "group": "tools",
-      "title": "Extension sources — third-party source bundles",
+      "title": "Extension sources \u2014 third-party source bundles",
       "definition": "Extension sources imported from git (digest-pinned, consent-gated, managed spawns): third-party posting bundles an admin installs onto a running instance.",
       "home": {
         "tab": "tools",
         "section": "extensions"
       },
-      "secrets": "product secret store — sealed at rest, shown as hints only",
+      "secrets": "product secret store \u2014 sealed at rest, shown as hints only",
       "scope": "instance (admin)",
       "adopters": {
         "career-assistant": "aligned (plan 186: split from the combined sources domain)"
@@ -394,7 +538,7 @@
       "id": "tools.mappings",
       "group": "tools",
       "title": "Job mappings",
-      "definition": "Job-post → job-type mapping operations: coverage funnel (active/described/extracted/mapped/accounted-for), unmapped triage with typed outcomes, per-source and per-job-type breakdowns, decision trace, extraction and re-decide run controls. The mapping behavior switches stay in Taxonomy; the embeddings index stays tools.retrieval.",
+      "definition": "Job-post \u2192 job-type mapping operations: coverage funnel (active/described/extracted/mapped/accounted-for), unmapped triage with typed outcomes, per-source and per-job-type breakdowns, decision trace, extraction and re-decide run controls. The mapping behavior switches stay in Taxonomy; the embeddings index stays tools.retrieval.",
       "home": {
         "tab": "tools",
         "section": "mappings"
@@ -425,11 +569,13 @@
     "INV-1: An 'aligned' surface hosts only domains whose group matches its tab's group. AI tabs (personal and instance) host exactly ai.* domains.",
     "INV-2: Web search provider config (tools.web-search) never appears under AI providers, models, or tasks.",
     "INV-3: Behavior (tools.decisions, tools.agent) never carries setup; setup (key, model, assignment) never carries behavior.",
-    "INV-4: Secrets for ai.* and tools.* domains go to the product secret store (OS keyring on desktop, Fernet atrest / keyring seal on web) — never plaintext config or preference JSON.",
+    "INV-4: Secrets for ai.* and tools.* domains go to the product secret store (OS keyring on desktop, Fernet atrest / keyring seal on web) \u2014 never plaintext config or preference JSON.",
     "INV-5: Tab and section ids are kebab-case ASCII; labels resolve through the product's i18n layer (settings.tabs.<id> pattern where the app has i18n keys).",
-    "INV-6: Web deep links use ?tab=<id>&section=<id>; desktop navigates via the settings-shell navigate contract. Legacy ids redirect, never 404.",
-    "INV-7: A product's declared nav (products block) matches its actual UI arrays — enforced by a per-product conformance test against the vendored copy of this file.",
-    "INV-8: New settings classify here before the UI ships: the PR adds the domain entry (or an adopter line) in the same wave."
+    "INV-6: Settings deep links use the grammar declared per product in `products.<id>.url_grammar` (`query` = ?tab=<id>&section=<id>; `route` = /settings/<tab> with ?section=<id>; desktop = settings-shell navigation). Legacy ids/routes redirect, never 404.",
+    "INV-7: A product's declared nav (products block) matches its actual UI arrays \u2014 enforced by a per-product conformance test against the vendored copy of this file.",
+    "INV-8: New settings classify here before the UI ships: the PR adds the domain entry (or an adopter line) in the same wave.",
+    "INV-9: A product's `tabs` is the shipped truth; `target_tabs` is the plan-82 target. `status` is `aligned` only after the product UI moves; a map change alone never flips it.",
+    "INV-10: A product adopting the family settings IA declares a `general` tab in `target_tabs`; `app.language.home.tab` is `general`; the current and target quick-switch surfaces are recorded (`quick_switch`, `quick_switch_target`)."
   ],
   "products": {
     "desktop-assistant": {
@@ -467,6 +613,11 @@
           "id": "voice",
           "group": "app",
           "note": "audio I/O + STT/TTS surface (ADR-0018); model choice rides ai.tasks"
+        },
+        {
+          "id": "hub",
+          "group": "app",
+          "note": "hub popover / launcher behavior (HUB tab)"
         },
         {
           "id": "tools",
@@ -544,7 +695,7 @@
         {
           "id": "apps",
           "group": "app",
-          "note": "Integrations umbrella (plan 38 D1): subsection 'MCP apps' (tool apps, T3 external process), 'Packs' (mini-app packs, ADR-0029) and 'Commands' (custom + command packs); hosts the extension Sources block since plan 32 Phase 8 (git/local import, consent with origin chips, pins/updates/park)"
+          "note": "Integrations umbrella (plan 38 D1): subsection 'MCP apps' (tool apps, T3 external process), 'Packs' (mini-app packs, ADR-0029) and 'Commands' (custom + command packs); hosts the extension Sources block since plan 32 Phase 8 (git/local import, consent with origin chips, pins/updates/park) Commands is a section inside Apps, not a separate tab."
         },
         {
           "id": "notifications",
@@ -552,15 +703,16 @@
           "note": "Inbox (plan 42 S2): persisted notification records, unread filter, mark-read/clear, and the closed click-action deep links; the tray badge rides the same records"
         },
         {
+          "id": "calendar",
+          "group": "app",
+          "note": "calendar settings (CALENDAR_NAV)"
+        },
+        {
           "id": "automation",
           "group": "automations",
           "domains": [
             "automations.runs"
           ]
-        },
-        {
-          "id": "commands",
-          "group": "app"
         },
         {
           "id": "hotkeys",
@@ -578,7 +730,25 @@
             }
           ]
         }
-      ]
+      ],
+      "url_grammar": "shell",
+      "quick_switch": "none",
+      "quick_switch_target": "none",
+      "target_tabs": [
+        "general",
+        "api",
+        "voice",
+        "hub",
+        "tools",
+        "data",
+        "apps",
+        "notifications",
+        "calendar",
+        "automation",
+        "hotkeys",
+        "about"
+      ],
+      "notes": "Plan 82: General is the only UI-language surface (no account/avatar menu); product theme palettes stay. Map corrected to the shipped hub/calendar tabs and commands-as-section; rich menu rows are n/a."
     },
     "study-assistant": {
       "tabs": [
@@ -612,7 +782,7 @@
               ]
             }
           ],
-          "note": "hosts exactly ai.* since plan 27 Phase 2 — legacy ?section=skills|mcp deep links redirect to the tools tab"
+          "note": "hosts exactly ai.* since plan 27 Phase 2 \u2014 legacy ?section=skills|mcp deep links redirect to the tools tab"
         },
         {
           "id": "tools",
@@ -663,7 +833,7 @@
               ]
             }
           ],
-          "note": "assembled across plan 27 Phases 1–2: cards that used to sit under AI providers + the former top-level 'search' tab + the former AI skills/mcp sections"
+          "note": "assembled across plan 27 Phases 1\u20132: cards that used to sit under AI providers + the former top-level 'search' tab + the former AI skills/mcp sections"
         },
         {
           "id": "data",
@@ -691,10 +861,27 @@
           ],
           "note": "diagnostics stays user-visible; storage is the admin-only read-only deployment card (plan 55 P4b2). No separate tab."
         }
-      ]
+      ],
+      "url_grammar": "query",
+      "quick_switch": "account-menu",
+      "quick_switch_target": "account-menu",
+      "target_tabs": [
+        "general",
+        "ai",
+        "tools",
+        "data",
+        "users",
+        "developer"
+      ],
+      "notes": "Plan 82 H1 shipped 2026-12-08: sidebar-footer picker removed; the account menu is the only quick switch; General and onboarding keep the shared picker. General inventory/split (H2) remains staged; theme is UserMenu-only today."
     },
     "career-assistant": {
       "tabs": [
+        {
+          "id": "general",
+          "group": "app",
+          "note": "plan 82 H1/H2: interface language + admin instance default (General); admin theme gap recorded"
+        },
         {
           "id": "account",
           "group": "app",
@@ -729,7 +916,7 @@
               ]
             }
           ],
-          "note": "personal AI configuration (user scope) since ADR-0069 / plan 215; hosts exactly ai.* since plan 27 Phase 3 — the former admin 'web' tab moved to tools; legacy ?tab=web redirects"
+          "note": "personal AI configuration (user scope) since ADR-0069 / plan 215; hosts exactly ai.* since plan 27 Phase 3 \u2014 the former admin 'web' tab moved to tools; legacy ?tab=web redirects"
         },
         {
           "id": "ai-admin",
@@ -756,7 +943,7 @@
               ]
             }
           ],
-          "note": "instance AI configuration (system scope, admins) since ADR-0069 / plan 215 — the personal surface is 'ai'"
+          "note": "instance AI configuration (system scope, admins) since ADR-0069 / plan 215 \u2014 the personal surface is 'ai'"
         },
         {
           "id": "tools",
@@ -781,7 +968,7 @@
                 "tools.job-sources",
                 "tools.extensions"
               ],
-              "note": "plan 186 split the domains; the section id stays 'sources' until the UI split ships (plan 186 step 3) — one section hosting both domains keeps INV-7 true in the interim"
+              "note": "plan 186 split the domains; the section id stays 'sources' until the UI split ships (plan 186 step 3) \u2014 one section hosting both domains keeps INV-7 true in the interim"
             },
             {
               "id": "retrieval",
@@ -821,7 +1008,7 @@
           "id": "companies",
           "group": "app",
           "admin": true,
-          "note": "plan 135: the company-matching review surface (aliases with provenance/state, never-link exclusions, the gray-band queue, merge suggestions, matcher thresholds) — an admin review surface after the taxonomy-tab precedent, not a behavior-knob settings group; the thresholds are matcher rules, not tools.* sections"
+          "note": "plan 135: the company-matching review surface (aliases with provenance/state, never-link exclusions, the gray-band queue, merge suggestions, matcher thresholds) \u2014 an admin review surface after the taxonomy-tab precedent, not a behavior-knob settings group; the thresholds are matcher rules, not tools.* sections"
         },
         {
           "id": "users",
@@ -839,14 +1026,32 @@
           "group": "app",
           "admin": true
         }
-      ]
+      ],
+      "url_grammar": "route",
+      "quick_switch": "account-menu",
+      "quick_switch_target": "account-menu",
+      "target_tabs": [
+        "general",
+        "account",
+        "notifications",
+        "ai",
+        "ai-admin",
+        "tools",
+        "automations",
+        "taxonomy",
+        "companies",
+        "users",
+        "storage",
+        "audit"
+      ],
+      "notes": "Plan 82 H1/H2 shipped 2026-12-08: General is the default landing; the account menu is the only quick switch; localeStore owns the value. Account keeps identity/security/data/delete. No theme surface today (recorded gap)."
     },
     "health-assistant/core": {
       "tabs": [
         {
           "id": "user-nav",
           "group": "app",
-          "note": "profile/preferences/security/appearance/ai-config/integrations/export-import"
+          "note": "plan 82 H2: General (language/format/theme) first, then Profile/Security/Appearance/AI/Integrations/Export; Appearance stays the visualization page; tenant/system General unfiltered."
         },
         {
           "id": "ai-config",
@@ -871,7 +1076,7 @@
               ]
             }
           ],
-          "note": "scope-tiered navs (user/tenant/system) stay product-specific; hosts exactly ai.* since plan 27 Phase 4 — legacy ?tab=agent redirects to the tier's tools page"
+          "note": "scope-tiered navs (user/tenant/system) stay product-specific; hosts exactly ai.* since plan 27 Phase 4 \u2014 legacy ?tab=agent redirects to the tier's tools page"
         },
         {
           "id": "data",
@@ -923,16 +1128,37 @@
           ],
           "note": "the /admin/system/* system-settings shell; storage is the system-admin read-only deployment card"
         }
-      ]
+      ],
+      "url_grammar": "route",
+      "quick_switch": "account-menu",
+      "quick_switch_target": "account-menu",
+      "target_tabs": [
+        "general",
+        "user-nav",
+        "ai-config",
+        "data",
+        "tools",
+        "integrations",
+        "anatomy-atlas",
+        "admin-system"
+      ],
+      "notes": "Plan 82 H2 shipped 2026-12-08: /settings lands General; /settings/appearance remains the visualization page; onlyKeys runs after isRelevant/allowed_levels; mobile.* stays system-only."
     },
     "world-knowledge-assistant": {
       "tabs": [
         {
           "id": "settings",
           "group": "app",
-          "note": "connection + preferences only (localStorage); out of scope until it grows BYOK (plan 26 §12)"
+          "note": "connection + preferences only (localStorage); out of scope until it grows BYOK (plan 26 \u00a712)"
         }
-      ]
+      ],
+      "url_grammar": "route",
+      "quick_switch": "none",
+      "quick_switch_target": "none",
+      "target_tabs": [
+        "settings"
+      ],
+      "notes": "n/a for shared preferences until it ships a user-facing interface locale; /settings is operator connection config."
     }
   }
 }
