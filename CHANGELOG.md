@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A read-only user-profile envelope is available at `GET /api/v1/me/profile`.** It projects the signed-in account onto the family user-profile contract; `details` carries the home tenant and role only, never patient or clinical data. The account page and security settings remain the product surfaces.
+
 ### Changed
 
 - **English is the default interface language when no saved preference exists.** Browser language is no longer used; a saved user preference, then the tenant/system default, then English wins. The sign-in selector is a preview until the account preference loads.
