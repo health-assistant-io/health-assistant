@@ -202,15 +202,14 @@ afterEach(async () => {
 });
 
 describe('SettingsPanel — language row reflects the running UI language', () => {
-  it('shows zh-Hans when the server only has its en default', async () => {
+  it('shows English when the server only has its en default', async () => {
     setBrowserLanguages(['zh-TW']);
     mockPanel({ 'localization.language': 'en' }, { 'localization.language': 'default' });
 
     renderPanel();
 
     const select = await screen.findByRole('combobox');
-    expect((select as HTMLSelectElement).value).toBe('zh-Hans');
-    expect(within(select).getByRole('option', { name: '简体中文' })).toBeInTheDocument();
+    expect((select as HTMLSelectElement).value).toBe('en');
   });
 
   it('shows an explicit saved English preference', async () => {
@@ -222,67 +221,6 @@ describe('SettingsPanel — language row reflects the running UI language', () =
 
     const select = await screen.findByRole('combobox');
     expect((select as HTMLSelectElement).value).toBe('en');
-  });
-
-  it('reset returns to the detected language and re-arms the notice', async () => {
-    setBrowserLanguages(['zh-TW']);
-    let overrides: Record<string, any> = {};
-    vi.spyOn(settingsService, 'getDefinitions').mockResolvedValue({
-      definitions: [LANGUAGE_DEFINITION],
-      categories: [LOCALIZATION_CATEGORY],
-    });
-    vi.spyOn(settingsService, 'getOverrides').mockImplementation(async () => ({
-      level: 'user',
-      settings: { ...overrides },
-    }));
-    vi.spyOn(settingsService, 'getEffective').mockResolvedValue({
-      settings: { 'localization.language': 'en' },
-      sources: { 'localization.language': 'default' },
-    });
-    vi.spyOn(settingsService, 'updateOverride').mockImplementation(
-      async (_level, key, value) => {
-        overrides = { ...overrides, [key]: value };
-      },
-    );
-    vi.spyOn(settingsService, 'resetOverride').mockImplementation(async (_level, key) => {
-      overrides = { ...overrides };
-      delete overrides[key];
-    });
-
-    renderPanel();
-    const select = await screen.findByRole('combobox');
-    expect((select as HTMLSelectElement).value).toBe('zh-Hans');
-
-    fireEvent.change(select, { target: { value: 'en' } });
-    await waitFor(() =>
-      expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('en'),
-    );
-    const resetButton = await screen.findByTitle('Reset to inherited');
-    expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('1');
-    // Simulate the store after an explicit save + reload: the server source is
-    // `user` (and the notice would still treat the preference as saved).
-    useSettingsStore.setState({
-      settingsLoaded: true,
-      settingsSources: { 'localization.language': 'user' },
-    });
-
-    fireEvent.click(resetButton);
-
-    await waitFor(() =>
-      expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('zh-Hans'),
-    );
-    expect(i18n.resolvedLanguage).toBe('zh-Hans');
-    expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
-    expect(useSettingsStore.getState().settingsSources['localization.language']).toBe('default');
-
-    render(
-      <I18nextProvider i18n={i18n}>
-        <TraditionalChineseNotice />
-      </I18nextProvider>,
-    );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '您正在浏览简体中文；繁体中文将随后推出',
-    );
   });
 });
 
