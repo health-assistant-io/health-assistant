@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The capability wall now states the care-team and reminder behaviour the code actually ships.** Care-team sharing is described as staff grants on a patient's record with ranked permission and optional expiry plus request-based patient shares, and the reminder proof claims medication reminders only — the "family caregiver", "specific records" and follow-up-reminder claims are removed (BUG-011/027/030).
+- **Backend and frontend images are published for `linux/amd64` and `linux/arm64`.** Each tagged build pushes one multi-arch manifest per image, so an arm64 host pulls the native image from the same digest pin the release manifest records; no `--platform` override is needed (BUG-026).
 
 ### Fixed
 
