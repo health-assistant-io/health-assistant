@@ -21,6 +21,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
+from app.core.timezones import DEFAULT_TIMEZONE, valid_timezone, wall_clock_utc, zone_or_utc
 from app.models.enums import (
     NotificationCategory,
     NotificationSeverity,
@@ -41,14 +42,36 @@ class NotificationManager:
     """Orchestrates the trigger lifecycle (schedule → fire)."""
 
     @staticmethod
-    def calculate_next_occurrence(at_time_str: str, days: list[str] | None = None) -> datetime:
-        """Calculates the next occurrence of a wall-clock time."""
-        now = datetime.now(UTC)
+    def calculate_next_occurrence(
+        at_time_str: str,
+        days: list[str] | None = None,
+        timezone: str | None = None,
+        now: datetime | None = None,
+    ) -> datetime:
+        """The next UTC instant for a wall-clock ``"HH:MM"`` in ``timezone``.
+
+        ``days`` restricts the scan to weekdays of the *local* calendar
+        (``mon``..``sun``). ``now`` is injectable for tests and for the
+        trigger loop, which recomputes from its own clock; it defaults to
+        the current UTC time.
+
+        DST is handled by :func:`app.core.timezones.wall_clock_utc`: an
+        ambiguous fall-back time fires once (first occurrence) and a
+        nonexistent spring-forward time is shifted forward on the same
+        day, so a transition can neither double-fire nor skip a day.
+        """
+        reference = now or datetime.now(UTC)
+        if reference.tzinfo is None:
+            reference = reference.replace(tzinfo=UTC)
+        else:
+            reference = reference.astimezone(UTC)
+        zone = zone_or_utc(timezone)
         try:
-            hour, minute = map(int, at_time_str.split(":"))
-            next_run = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-            if next_run <= now:
-                next_run += timedelta(days=1)
+            parts = [int(piece) for piece in at_time_str.split(":")]
+            hour, minute = parts[0], parts[1]
+            if not (0 <= hour < 24 and 0 <= minute < 60):
+                raise ValueError(f"wall clock out of range: {at_time_str}")
+            target_days: set[int] = set()
             if days:
                 day_map = {
                     "mon": 0,
@@ -59,14 +82,65 @@ class NotificationManager:
                     "sat": 5,
                     "sun": 6,
                 }
-                target_days = [day_map[d.lower()[:3]] for d in days if d.lower()[:3] in day_map]
-                if target_days:
-                    while next_run.weekday() not in target_days:
-                        next_run += timedelta(days=1)
-            return next_run
+                target_days = {day_map[d.lower()[:3]] for d in days if d.lower()[:3] in day_map}
+            local_today = reference.astimezone(zone).date()
+            horizon = 8 if target_days else 2
+            for offset in range(horizon):
+                day = local_today + timedelta(days=offset)
+                if target_days and day.weekday() not in target_days:
+                    continue
+                candidate = wall_clock_utc(day, hour, minute, zone)
+                if candidate > reference:
+                    return candidate
+            return reference + timedelta(days=1)
         except Exception as e:
             logger.error("Error calculating next occurrence for %s: %s", at_time_str, e)
-            return now + timedelta(days=1)
+            return reference + timedelta(days=1)
+
+    @classmethod
+    async def resolve_timezone(
+        cls,
+        explicit: str | None,
+        patient_id: str | UUID | None,
+        tenant_id: str | UUID | None,
+        session: AsyncSession | None,
+    ) -> str:
+        """Resolve the zone for a reminder: trigger → user → tenant → UTC.
+
+        ``explicit`` is the trigger's configured zone; an invalid or
+        missing value falls through instead of failing the reminder.
+        """
+        zone = valid_timezone(explicit)
+        if zone:
+            return zone
+        if session is not None and patient_id:
+            from app.models.fhir.patient import Patient
+            from app.models.user_model import UserModel
+
+            patient_uuid = UUID(str(patient_id))
+            stmt = (
+                select(UserModel.timezone)
+                .select_from(UserModel)
+                .join(Patient, Patient.user_id == UserModel.id)
+                .where(Patient.id == patient_uuid)
+            )
+            if tenant_id:
+                stmt = stmt.where(Patient.tenant_id == UUID(str(tenant_id)))
+            zone = valid_timezone((await session.execute(stmt)).scalar_one_or_none())
+            if zone:
+                return zone
+        if session is not None and tenant_id:
+            from app.models.tenant_model import TenantModel
+
+            tenant_zone = (
+                await session.execute(
+                    select(TenantModel.timezone).where(TenantModel.id == UUID(str(tenant_id)))
+                )
+            ).scalar_one_or_none()
+            zone = valid_timezone(tenant_zone)
+            if zone:
+                return zone
+        return DEFAULT_TIMEZONE
 
     @classmethod
     async def create_trigger(
@@ -80,41 +154,65 @@ class NotificationManager:
         tenant_id: str | UUID | None = None,
         reference_id: str | UUID | None = None,
         enabled: bool = True,
+        timezone: str | None = None,
     ) -> NotificationTrigger | None:
-        """Creates a new notification trigger rule."""
+        """Creates a new notification trigger rule.
+
+        Only an *explicit* zone survives on the trigger: the config's
+        ``timezone`` or the ``timezone`` argument. When neither is present
+        the zone is resolved from the patient's user, then the tenant, then
+        UTC for the first occurrence, but it is **not** written back — the
+        fire loop re-resolves at fire time so a later user/tenant change is
+        honoured.
+        """
         if not DATABASE_AVAILABLE:
             return None
 
-        next_trigger = None
-        if trigger_type == TriggerType.TIME:
-            at_str = config.get("at")
-            if at_str:
-                try:
-                    next_trigger = datetime.fromisoformat(at_str.replace("Z", "+00:00"))
-                except ValueError:
-                    next_trigger = cls.calculate_next_occurrence(at_str)
-        elif trigger_type == TriggerType.RECURRING:
-            at_str = config.get("at")
-            if at_str:
-                next_trigger = cls.calculate_next_occurrence(at_str, config.get("days"))
-            else:
-                interval_mins = config.get("interval_minutes", 1440)
-                next_trigger = datetime.now(UTC) + timedelta(minutes=interval_mins)
-
-        new_trigger = NotificationTrigger(
-            patient_id=UUID(str(patient_id)) if patient_id else None,
-            notification_type=notification_type,
-            trigger_type=trigger_type,
-            config=config,
-            title=title,
-            body=body,
-            tenant_id=UUID(str(tenant_id)) if tenant_id else None,
-            reference_id=UUID(str(reference_id)) if reference_id else None,
-            enabled=enabled,
-            next_trigger=next_trigger,
-        )
-
+        config = dict(config or {})
+        explicit_zone = valid_timezone(config.get("timezone") or timezone)
         async with AsyncSessionLocal() as session:
+            resolved_zone = await cls.resolve_timezone(
+                explicit_zone or config.get("timezone") or timezone,
+                patient_id,
+                tenant_id,
+                session,
+            )
+            if explicit_zone:
+                config["timezone"] = explicit_zone
+            else:
+                config.pop("timezone", None)
+
+            next_trigger = None
+            if trigger_type == TriggerType.TIME:
+                at_str = config.get("at")
+                if at_str:
+                    try:
+                        next_trigger = datetime.fromisoformat(at_str.replace("Z", "+00:00"))
+                    except ValueError:
+                        next_trigger = cls.calculate_next_occurrence(at_str, timezone=resolved_zone)
+            elif trigger_type == TriggerType.RECURRING:
+                at_str = config.get("at")
+                if at_str:
+                    next_trigger = cls.calculate_next_occurrence(
+                        at_str, config.get("days"), timezone=resolved_zone
+                    )
+                else:
+                    interval_mins = config.get("interval_minutes", 1440)
+                    next_trigger = datetime.now(UTC) + timedelta(minutes=interval_mins)
+
+            new_trigger = NotificationTrigger(
+                patient_id=UUID(str(patient_id)) if patient_id else None,
+                notification_type=notification_type,
+                trigger_type=trigger_type,
+                config=config,
+                title=title,
+                body=body,
+                tenant_id=UUID(str(tenant_id)) if tenant_id else None,
+                reference_id=UUID(str(reference_id)) if reference_id else None,
+                enabled=enabled,
+                next_trigger=next_trigger,
+            )
+
             session.add(new_trigger)
             await session.commit()
             await session.refresh(new_trigger)
@@ -373,8 +471,14 @@ class NotificationManager:
                 if trigger.trigger_type == TriggerType.RECURRING:
                     at_str = trigger.config.get("at")
                     if at_str:
+                        zone = await cls.resolve_timezone(
+                            trigger.config.get("timezone"),
+                            trigger.patient_id,
+                            trigger.tenant_id,
+                            session,
+                        )
                         trigger.next_trigger = cls.calculate_next_occurrence(
-                            at_str, trigger.config.get("days")
+                            at_str, trigger.config.get("days"), timezone=zone
                         )
                     else:
                         interval_mins = trigger.config.get("interval_minutes", 1440)

@@ -1253,6 +1253,11 @@
       "owner": "me"
     },
     {
+      "route": "PATCH /api/v1/me/timezone",
+      "route_class": "session",
+      "owner": "me"
+    },
+    {
       "route": "PATCH /api/v1/notifications/{recipient_id}/dismiss",
       "route_class": "session",
       "owner": "notifications"

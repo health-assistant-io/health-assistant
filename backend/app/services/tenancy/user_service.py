@@ -146,6 +146,8 @@ async def update_user(
     tenant_id: UUID | None = None,
     allow_system_admin: bool = False,
     password_hash: str | None = None,
+    timezone: str | None = None,
+    clear_timezone: bool = False,
     *,
     session: AsyncSession | None = None,
 ) -> UserModel | None:
@@ -182,6 +184,10 @@ async def update_user(
             update_data["role"] = Role(role)
     if settings is not None:
         update_data["settings"] = settings
+    if timezone:
+        update_data["timezone"] = timezone
+    elif clear_timezone:
+        update_data["timezone"] = None
     if password_hash:
         update_data["password_hash"] = password_hash
 
