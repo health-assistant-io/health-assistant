@@ -8,12 +8,15 @@ from app.services.imports.types import (
     CommunicationModel,
     DeviceModel,
     ExaminationModel,
+    ImmunizationStatus,
+    PatientImmunization,
     ProvenanceModel,
     _parse_date,
     _parse_dt,
     _uuid,
     datetime,
     sa_update,
+    select,
     uuid4,
 )
 
@@ -107,6 +110,67 @@ class G8UpsertsMixin:
             diagnoses=orm.get("diagnoses"),
         )
         self.db.add(exam)
+        await self.db.flush()
+        if source_id_str:
+            id_remap[source_id_str] = str(new_id)
+        return "created"
+
+    async def _upsert_immunization(
+        self,
+        orm: dict[str, Any],
+        source_id_str: str | None,
+        tenant_id: UUID,
+        id_remap: dict[str, str],
+        *,
+        force_id: UUID | None = None,
+    ) -> str:
+        existing_id, new_id, _action = await self._resolve_id(
+            PatientImmunization, source_id_str, tenant_id, force_id=force_id
+        )
+        patient_id = _uuid(orm.get("patient_id"))
+        examination_id = _uuid(orm.get("examination_id"))
+        if examination_id is not None:
+            # The Encounter may not travel in the bundle (encounters are not
+            # exported yet); only keep the link when the target row exists.
+            found = await self.db.scalar(
+                select(ExaminationModel.id).where(
+                    ExaminationModel.id == examination_id,
+                    ExaminationModel.tenant_id == tenant_id,
+                )
+            )
+            if found is None:
+                examination_id = None
+        try:
+            status = ImmunizationStatus(orm.get("status") or "completed")
+        except ValueError:
+            status = ImmunizationStatus.COMPLETED
+        values: dict[str, Any] = {
+            "status": status,
+            "vaccine_code": orm.get("vaccine_code") or {"text": "unknown"},
+            "administered_at": _parse_dt(orm.get("administered_at")),
+            "dose_number": orm.get("dose_number"),
+            "lot_number": orm.get("lot_number"),
+            "manufacturer": orm.get("manufacturer"),
+            "location": orm.get("location"),
+            "note": orm.get("note"),
+            "examination_id": examination_id,
+        }
+        if existing_id:
+            await self.db.execute(
+                sa_update(PatientImmunization)
+                .where(PatientImmunization.id == existing_id)
+                .values(patient_id=patient_id, **values)
+            )
+            if source_id_str:
+                id_remap[source_id_str] = str(existing_id)
+            return "updated"
+        imm = PatientImmunization(
+            id=new_id,
+            tenant_id=tenant_id,
+            patient_id=patient_id or uuid4(),
+            **values,
+        )
+        self.db.add(imm)
         await self.db.flush()
         if source_id_str:
             id_remap[source_id_str] = str(new_id)

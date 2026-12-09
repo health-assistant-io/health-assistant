@@ -319,6 +319,48 @@ def fhir_to_diagnostic_report_orm(f: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+def fhir_to_immunization_orm(f: dict[str, Any]) -> dict[str, Any]:
+    """Convert a canonical FHIR ``Immunization`` to a PatientImmunization dict.
+
+    The reverse of :meth:`PatientImmunization.to_fhir_dict`. Maps:
+    - status → ImmunizationStatus value
+    - vaccineCode → vaccine_code (JSONB, the CVX coding survives)
+    - patient → patient_id
+    - encounter → examination_id
+    - occurrenceDateTime → administered_at
+    - protocolApplied[0].doseNumber* → dose_number
+    - lotNumber/manufacturer.display/location.display/note[0].text pass through
+    """
+    protocol = f.get("protocolApplied") or []
+    dose_number = None
+    if protocol and isinstance(protocol[0], dict):
+        dose = protocol[0].get("doseNumberPositiveInt") or protocol[0].get("doseNumberString")
+        if dose is not None:
+            dose_number = str(dose)
+    manufacturer = f.get("manufacturer") or {}
+    location = f.get("location") or {}
+    note_list = f.get("note") or []
+    return _clean(
+        {
+            "id": f.get("id"),
+            "status": f.get("status") or "completed",
+            "vaccine_code": f.get("vaccineCode") or {"text": "unknown"},
+            "patient_id": _extract_patient_id(f.get("patient")),
+            "examination_id": _extract_patient_id(f.get("encounter")),
+            "administered_at": f.get("occurrenceDateTime"),
+            "dose_number": dose_number,
+            "lot_number": f.get("lotNumber"),
+            "manufacturer": manufacturer.get("display")
+            if isinstance(manufacturer, dict)
+            else None,
+            "location": location.get("display") if isinstance(location, dict) else None,
+            "note": note_list[0].get("text")
+            if note_list and isinstance(note_list[0], dict)
+            else None,
+        }
+    )
+
+
 def fhir_to_organization_orm(f: dict[str, Any]) -> dict[str, Any]:
     return _clean(
         {
@@ -682,6 +724,7 @@ _TO_ORM = {
     "MedicationRequest": fhir_to_medication_request_orm,
     "Medication": lambda f: _clean({"id": f.get("id"), "code": f.get("code")}),
     "AllergyIntolerance": fhir_to_allergy_orm,
+    "Immunization": fhir_to_immunization_orm,
     "DiagnosticReport": fhir_to_diagnostic_report_orm,
     "Organization": fhir_to_organization_orm,
     "Practitioner": fhir_to_practitioner_orm,
