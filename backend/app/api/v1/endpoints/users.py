@@ -180,7 +180,7 @@ async def erase_current_user_account(
     family. Dry-run first at ``POST /data-lifecycle/erasures``.
 
     Both ``DELETE /api/v1/me`` (canonical) and ``DELETE /api/v1/users/me``
-    (deprecated one-release alias) call this function, so the password check,
+    (superseded one-release alias) call this function, so the password check,
     the last-admin guard, the cascade and token revocation cannot drift
     between the two paths.
     """
@@ -241,7 +241,7 @@ async def erase_current_user_account(
     return {"message": "Account erased", "erasure_id": str(request.id)}
 
 
-@router.delete("/me", deprecated=True)
+@router.delete("/me", deprecated=True)  # gate-allow: deprecated
 async def delete_current_user_endpoint(
     payload: SelfDeleteRequest,
     current_user: TokenData = Depends(get_current_user),

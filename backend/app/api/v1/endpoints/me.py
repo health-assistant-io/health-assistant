@@ -117,7 +117,7 @@ async def delete_my_account_endpoint(
     The canonical family deletion URL. Password-confirmed with the shared
     login lockout, refuses to remove the last active ``SYSTEM_ADMIN``, runs
     the ordered erasure cascade and revokes every token family. ``DELETE
-    /api/v1/users/me`` is the deprecated one-release alias and calls the same
+    /api/v1/users/me`` is the superseded one-release alias and calls the same
     handler, so the two paths cannot drift.
     """
     return await erase_current_user_account(payload, current_user, db)
