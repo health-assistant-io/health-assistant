@@ -121,6 +121,12 @@ def group_blood_pressure_readings(observations: list[Any]) -> int:
                 break
             if abs(obs.effective_datetime - anchor) > READING_PAIR_WINDOW:
                 break
+            # A row that adds no marker the cluster lacks is a second
+            # measurement of a marker already present (e.g. two systolic rows
+            # ten minutes apart): leave it for its own reading instead of
+            # merging two measurements into one and losing the second.
+            if not (row_markers - markers):
+                break
             cluster.append(candidates[cursor])
             markers |= row_markers
             cursor += 1

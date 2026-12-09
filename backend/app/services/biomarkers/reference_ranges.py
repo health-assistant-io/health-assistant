@@ -490,7 +490,7 @@ async def resolve_for_patient(
     )
 
 
-async def active_condition_tags(db: AsyncSession, patient_ids) -> dict:
+async def active_condition_tags(db: AsyncSession, patient_ids, *, tenant_id=None) -> dict:
     """Active clinical-journey tags per patient, for ``applies_to`` matching.
 
     A row tagged ``pregnant`` only applies while the patient has an active
@@ -510,6 +510,7 @@ async def active_condition_tags(db: AsyncSession, patient_ids) -> dict:
         .where(
             ClinicalEvent.patient_id.in_(ids),
             ClinicalEvent.status == ClinicalEventStatus.ACTIVE,
+            *([ClinicalEvent.tenant_id == tenant_id] if tenant_id is not None else []),
         )
     )
     conditions: dict = {}

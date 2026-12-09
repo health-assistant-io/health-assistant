@@ -598,3 +598,25 @@ def test_migration_downgrade_keeps_rows_and_values(scratch_db):
             assert cur.fetchone()[0] == 1, "the column returns with existing rows intact"
     finally:
         conn.close()
+
+
+def test_two_systolic_measurements_are_not_merged_into_one_reading():
+    """Two readings of the same marker stay two readings.
+
+    The cluster used to absorb every row inside the 15-minute window once both
+    markers were present, so two systolic measurements ten minutes apart got
+    one ``reading_id`` and one timestamp — and the trend dedup then dropped
+    one of them.
+    """
+    base = datetime(2026, 10, 20, 9, 0, tzinfo=UTC)
+    first_sys = _obs(code=SYSTOLIC, value=140, ts=base)
+    second_sys = _obs(code=SYSTOLIC, value=155, ts=base + timedelta(minutes=5))
+    dia = _obs(code=DIASTOLIC, value=70, ts=base + timedelta(minutes=7))
+
+    grouped = group_blood_pressure_readings([first_sys, second_sys, dia])
+
+    # The diastolic pairs with the nearest systolic, not with both.
+    assert grouped == 1
+    assert second_sys.reading_id is not None
+    assert second_sys.reading_id == dia.reading_id
+    assert first_sys.reading_id is None, "the earlier systolic is its own reading"

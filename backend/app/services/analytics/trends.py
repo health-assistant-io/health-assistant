@@ -36,10 +36,31 @@ from app.services.biomarkers.reference_ranges import (
     pick_reference_range,
     range_status,
 )
+from app.services.fhir.fhir_helpers import _flatten_interpretation
 
 logger = logging.getLogger(__name__)
 
 _BP_MARKER_CODES = frozenset({BP_SYSTOLIC_CODE, BP_DIASTOLIC_CODE})
+
+
+def _interpretation_status(interpretation) -> str:
+    """Status from a FHIR interpretation, for a range with no numeric bounds.
+
+    ``range_status`` can only compare against numbers. A resolved range that
+    carries text but no parseable bounds (e.g. ``referenceRange: [{text: ...}]``)
+    must not silently read as Normal: the UI's ``computeStatus`` falls back to
+    the recorded interpretation, so the backend does the same.
+    """
+    text = (_flatten_interpretation(interpretation) or "").lower().strip()
+    if text == "h" or "high" in text:
+        return "High"
+    if text == "l" or "low" in text:
+        return "Low"
+    if "warning" in text:
+        return "Warning"
+    if text == "a" or "abnormal" in text:
+        return "Abnormal"
+    return "Normal"
 
 
 def _coding_codes(concept) -> list[str]:
@@ -361,14 +382,20 @@ async def get_biomarker_trends(
             _pid = None
         if _pid is not None:
             _patient_ctx = (
-                await db.execute(select(Patient).where(Patient.id == _pid))
+                await db.execute(
+                    select(Patient).where(
+                        Patient.id == _pid, Patient.tenant_id == tenant_id
+                    )
+                )
             ).scalar_one_or_none()
 
     # ``applies_to`` (pregnancy/…) is honoured from the patient's active
     # clinical journeys, resolved once for the whole trends loop.
     _patient_conditions: set[str] = set()
     if _patient_ctx is not None:
-        _condition_map = await active_condition_tags(db, {_patient_ctx.id})
+        _condition_map = await active_condition_tags(
+            db, {_patient_ctx.id}, tenant_id=tenant_id
+        )
         _patient_conditions = _condition_map.get(_patient_ctx.id, set())
 
     # Fetch clinical groups via concept_edges (MEMBER_OF) — replaces the old
@@ -590,13 +617,21 @@ async def get_biomarker_trends(
             # printed unit, so its catalog range is not comparable — only its
             # own printed range may be used.
             rows = getattr(b_def, "reference_ranges", None) or [] if b_def else []
+            # The compared value is the normalized value when present, which
+            # the chokepoint converted to the catalog's preferred unit — so a
+            # unit-scoped row must be matched against that unit, exactly as
+            # ``resolve_for_observation`` does. Using the raw unit here made
+            # trends and the observations API resolve different rows (BUG-015).
+            resolved_unit_id = getattr(obs, "raw_unit_id", None)
+            if getattr(obs, "normalized_value", None) is not None and b_def is not None:
+                resolved_unit_id = getattr(b_def, "preferred_unit_id", None) or resolved_unit_id
             resolved = pick_reference_range(
                 None if unit_unconverted else b_def,
                 [] if unit_unconverted else rows,
                 sex=getattr(_patient_ctx, "sex_at_birth", None)
                 or getattr(_patient_ctx, "gender", None),
                 age=getattr(_patient_ctx, "age", None),
-                unit_id=getattr(obs, "raw_unit_id", None),
+                unit_id=resolved_unit_id,
                 lab_range=lab_range_from_observation(obs),
                 conditions=_patient_conditions,
             )
@@ -685,9 +720,14 @@ async def get_biomarker_trends(
                     else "Unknown"
                 )
             elif resolved is not None and isinstance(val, (int, float)):
-                # Compare against exactly the resolved bounds the response
-                # exposes — the same algorithm the UI badge runs.
-                status = range_status(val, ref_range_min, ref_range_max)
+                if ref_range_min is None and ref_range_max is None:
+                    # Text-only range: nothing to compare against, so use the
+                    # recorded interpretation the UI also falls back to.
+                    status = _interpretation_status(getattr(obs, "interpretation", None))
+                else:
+                    # Compare against exactly the resolved bounds the response
+                    # exposes — the same algorithm the UI badge runs.
+                    status = range_status(val, ref_range_min, ref_range_max)
             else:
                 status = (
                     "Unknown"
@@ -697,10 +737,16 @@ async def get_biomarker_trends(
 
             marker_code = _blood_pressure_marker_code(obs.code)
             if marker_code is not None:
+                # Key on the reading, not the timestamp: one reading's panel
+                # and its marker row share a reading_id and must collapse,
+                # while two separate readings of the same marker (minutes
+                # apart, same canonical time after grouping) must both
+                # survive.
                 bp_key = (
                     str(getattr(obs, "patient_id", None)),
                     marker_code,
-                    obs_date.isoformat() if obs_date else None,
+                    str(getattr(obs, "reading_id", None))
+                    or (obs_date.isoformat() if obs_date else None),
                 )
                 if bp_key in bp_reading_seen:
                     continue

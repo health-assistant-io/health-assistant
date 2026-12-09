@@ -258,10 +258,12 @@ class PatientImmunization(
             "note": [{"text": self.note}] if self.note else None,
             "meta": build_meta(str(self.id)),
         }
-        # FHIR R4 Immunization.occurrence[x] is 0..1 and fhir.resources treats
-        # the occurrence fields as a one-of: a present-but-None
-        # ``occurrenceDateTime`` fails validation, so only emit it when the
-        # record actually has a date.
+        # FHIR R4 Immunization.occurrence[x] is 1..1, so an undated row is
+        # not a valid resource; fhir.resources also treats the occurrence
+        # fields as a one-of, and a present-but-None ``occurrenceDateTime``
+        # fails validation. Only emit it when the record has a date — the
+        # write service refuses to create an undated record, and the export
+        # then fails loudly for any legacy row instead of dropping it.
         administered_at = fhir_isoformat(self.administered_at)
         if administered_at:
             data["occurrenceDateTime"] = administered_at

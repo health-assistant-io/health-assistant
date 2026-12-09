@@ -651,12 +651,21 @@ async def delete_observation(
 async def _serialize_observations_with_ranges(session, items) -> list[dict]:
     """Serialize observation rows and attach the resolved range + provenance."""
     patient_ids = {item.patient_id for item in items if getattr(item, "patient_id", None)}
+    tenant_ids = {item.tenant_id for item in items if getattr(item, "tenant_id", None)}
     patients: dict[Any, Any] = {}
     conditions: dict[Any, set[str]] = {}
     if patient_ids:
-        patient_rows = await session.execute(select(Patient).where(Patient.id.in_(patient_ids)))
+        patient_rows = await session.execute(
+            select(Patient).where(
+                Patient.id.in_(patient_ids), Patient.tenant_id.in_(tenant_ids)
+            )
+        )
         patients = {patient.id: patient for patient in patient_rows.scalars().all()}
-        conditions = await active_condition_tags(session, patient_ids)
+        conditions = await active_condition_tags(
+            session,
+            patient_ids,
+            tenant_id=next(iter(tenant_ids)) if len(tenant_ids) == 1 else None,
+        )
 
     obs_list: list[dict] = []
     for item in items:
@@ -705,8 +714,17 @@ async def enrich_observation_payload(db, observation):
     patient = None
     conditions: set[str] = set()
     if getattr(observation, "patient_id", None):
-        patient = await db.get(Patient, observation.patient_id)
-        condition_map = await active_condition_tags(db, {observation.patient_id})
+        patient = (
+            await db.execute(
+                select(Patient).where(
+                    Patient.id == observation.patient_id,
+                    Patient.tenant_id == observation.tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
+        condition_map = await active_condition_tags(
+            db, {observation.patient_id}, tenant_id=observation.tenant_id
+        )
         conditions = condition_map.get(observation.patient_id, set())
     resolved = resolve_for_observation(
         observation,

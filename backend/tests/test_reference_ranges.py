@@ -443,3 +443,148 @@ async def test_resolve_for_patient_uses_sex_at_birth_over_gender():
         res = await resolve_for_patient(session, bio, patient)
         assert (res.low, res.high) == (0.4, 3.5)
         assert res.source == "stratified"
+
+
+@pytest.mark.asyncio
+async def test_trends_resolve_unit_scoped_rows_against_the_normalized_unit():
+    """A unit-scoped stratified row must match the unit trends compares in.
+
+    The compared value is ``normalized_value`` (converted to the catalog's
+    preferred unit), but trends used to pass the *raw* unit id, so a
+    unit-scoped row matched in the observations API and not in trends — the
+    same value then read Normal in one place and High in the other (BUG-015).
+    """
+    from datetime import date
+
+    from app.models.biomarker_model import Unit
+    from app.models.fhir import Observation, Patient
+    from app.models.tenant_model import TenantModel
+    from app.services.analytics import get_biomarker_trends
+
+    async with AsyncSessionLocal() as session:
+        tenant = TenantModel(name=f"t-{uuid.uuid4().hex[:6]}", slug=f"t-{uuid.uuid4().hex[:6]}")
+        session.add(tenant)
+        await session.flush()
+        preferred = Unit(symbol=f"mgdl-{uuid.uuid4().hex[:5]}", name="mg/dL")
+        raw = Unit(symbol=f"mmol-{uuid.uuid4().hex[:5]}", name="mmol/L")
+        session.add_all([preferred, raw])
+        await session.flush()
+        bio = BiomarkerDefinition(
+            id=uuid.uuid4(),
+            slug=f"glu-{uuid.uuid4().hex[:6]}",
+            name="Glucose",
+            aliases=[],
+            reference_range_min=0.4,
+            reference_range_max=4.0,
+            preferred_unit_id=preferred.id,
+            tenant_id=tenant.id,
+            scope="tenant",
+        )
+        session.add(bio)
+        await session.flush()
+        session.add(
+            BiomarkerReferenceRange(
+                biomarker_id=bio.id, unit_id=preferred.id, low=100.0, high=200.0
+            )
+        )
+        patient = Patient(
+            id=uuid.uuid4(),
+            tenant_id=tenant.id,
+            name=[{"text": "Test"}],
+            gender=Gender.MALE,
+            birth_date=date(1995, 1, 1),
+        )
+        session.add(patient)
+        await session.flush()
+        session.add(
+            Observation(
+                tenant_id=tenant.id,
+                patient_id=patient.id,
+                status="final",
+                code={"coding": [{"system": "http://loinc.org", "code": "2339-0"}], "text": "Glucose"},
+                subject={"reference": f"Patient/{patient.id}"},
+                biomarker_id=bio.id,
+                value_quantity={"value": 150.0, "unit": preferred.symbol},
+                normalized_value=150.0,
+                raw_unit_id=raw.id,
+            )
+        )
+        await session.commit()
+        tenant_id, patient_id, slug = tenant.id, patient.id, bio.slug
+
+    async with AsyncSessionLocal() as db:
+        trends = await get_biomarker_trends(
+            tenant_id=str(tenant_id), patient_id=str(patient_id), period="all-time", db=db
+        )
+    point = trends["biomarkers"][slug][0]
+    assert point["reference_range_source"] == "stratified"
+    assert (point["reference_range_min"], point["reference_range_max"]) == (100.0, 200.0)
+    assert point["status"] == "Normal"
+
+
+@pytest.mark.asyncio
+async def test_trends_use_interpretation_when_the_range_has_no_bounds():
+    """A text-only range must not force ``Normal``.
+
+    ``referenceRange: [{text: ...}]`` can resolve to a range with no numeric
+    bounds. ``range_status`` then has nothing to compare and returned Normal,
+    while the UI falls back to the recorded interpretation — a High value
+    could read Normal in trends.
+    """
+    from datetime import date
+
+    from app.models.fhir import Observation, Patient
+    from app.models.tenant_model import TenantModel
+    from app.services.analytics import get_biomarker_trends
+
+    async with AsyncSessionLocal() as session:
+        tenant = TenantModel(name=f"t-{uuid.uuid4().hex[:6]}", slug=f"t-{uuid.uuid4().hex[:6]}")
+        session.add(tenant)
+        await session.flush()
+        bio = BiomarkerDefinition(
+            id=uuid.uuid4(),
+            slug=f"lab-{uuid.uuid4().hex[:6]}",
+            name="Lab Marker",
+            aliases=[],
+            reference_range_min=None,
+            reference_range_max=None,
+            tenant_id=tenant.id,
+            scope="tenant",
+        )
+        session.add(bio)
+        await session.flush()
+        patient = Patient(
+            id=uuid.uuid4(),
+            tenant_id=tenant.id,
+            name=[{"text": "Test"}],
+            gender=Gender.MALE,
+            birth_date=date(1995, 1, 1),
+        )
+        session.add(patient)
+        await session.flush()
+        session.add(
+            Observation(
+                tenant_id=tenant.id,
+                patient_id=patient.id,
+                status="final",
+                code={"coding": [{"system": "http://loinc.org", "code": "9999-9"}], "text": "Marker"},
+                subject={"reference": f"Patient/{patient.id}"},
+                biomarker_id=bio.id,
+                value_quantity={"value": 42.0, "unit": "u"},
+                normalized_value=42.0,
+                lab_reference_range=[{"text": "target varies"}],
+                interpretation=[{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": "H"}]}],
+            )
+        )
+        await session.commit()
+        tenant_id, patient_id, slug = tenant.id, patient.id, bio.slug
+
+    async with AsyncSessionLocal() as db:
+        trends = await get_biomarker_trends(
+            tenant_id=str(tenant_id), patient_id=str(patient_id), period="all-time", db=db
+        )
+    point = trends["biomarkers"][slug][0]
+    assert point["reference_range_min"] is None
+    assert point["reference_range_max"] is None
+    assert point["reference_range_source"] == "lab"
+    assert point["status"] == "High"
