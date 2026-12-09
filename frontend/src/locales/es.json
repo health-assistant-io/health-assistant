@@ -2245,6 +2245,8 @@
     "nav_ai": "Configuración de IA",
     "nav_tools": "Herramientas",
     "nav_general": "General",
+    "general_title": "General",
+    "general_subtitle": "Idioma de la interfaz, región, unidades, tema y formato de fecha.",
     "nav_anatomy_atlas": "Atlas de anatomía",
     "user_header": "Mi configuración",
     "section_security": "Seguridad",
@@ -2271,7 +2273,6 @@
     "push_subscribed": "Se ha suscrito correctamente a las notificaciones push.",
     "push_failed": "No se pudo completar la suscripción. Compruebe los permisos del navegador.",
     "appearance_short": "Apariencia y visualización",
-    "appearance_title": "Mi configuración",
     "appearance_subtitle": "Preferencias personales. Sustituyen la configuración predeterminada de su organización.",
     "tenant_title": "Configuración del espacio de trabajo",
     "tenant_subtitle": "Configuración predeterminada para todos los usuarios de este espacio de trabajo. Los usuarios pueden cambiarla.",
@@ -2762,7 +2763,9 @@
     "sso_link_required": "Este correo electrónico ya está asociado a una cuenta local. Inicie sesión con su contraseña y, después, vincule el inicio de sesión único.",
     "sso_failed": "No se ha podido iniciar sesión con el inicio de sesión único. Inténtelo de nuevo o use su contraseña.",
     "sso_popup_blocked": "Permita las ventanas emergentes de este sitio para iniciar sesión con SSO.",
-    "sso_timeout": "Se ha agotado el tiempo de espera de la ventana de inicio de sesión único. Inténtelo de nuevo."
+    "sso_timeout": "Se ha agotado el tiempo de espera de la ventana de inicio de sesión único. Inténtelo de nuevo.",
+    "mainSite": "Sitio web de Health Assistant",
+    "footerNote": "Un producto de Neuronection"
   },
   "mfa": {
     "copy": "Copiar",
@@ -2974,7 +2977,8 @@
     "loading": "Cargando…",
     "empty": "Todavía no hay nada aquí.",
     "triggers_empty": "No hay recordatorios programados activos.",
-    "next_run": "Próxima ejecución"
+    "next_run": "Próxima ejecución",
+    "settings_subtitle": "Elige cómo y cuándo te notifica Health Assistant."
   },
   "catalogs": {
     "scope_all": "Todos",
