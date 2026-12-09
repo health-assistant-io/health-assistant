@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import update
 
 from app.core.database import AsyncSessionLocal
 from app.core.timezones import valid_timezone
@@ -293,7 +294,7 @@ async def _make_patient(tenant_id, user_id) -> Patient:
 
 
 @pytest.mark.asyncio
-async def test_create_trigger_defaults_to_the_user_zone():
+async def test_create_trigger_does_not_pin_the_resolved_user_zone():
     tenant = await _make_tenant(timezone="America/New_York")
     user = await _make_user(tenant.id, timezone="Europe/Athens")
     patient = await _make_patient(tenant.id, user.id)
@@ -307,7 +308,9 @@ async def test_create_trigger_defaults_to_the_user_zone():
         tenant_id=tenant.id,
     )
     assert trigger is not None
-    assert trigger.config["timezone"] == "Europe/Athens"
+    assert "timezone" not in trigger.config
+    assert trigger.next_trigger is not None
+    assert trigger.next_trigger.astimezone(ZoneInfo("Europe/Athens")).strftime("%H:%M") == "09:00"
 
 
 @pytest.mark.asyncio
@@ -327,6 +330,8 @@ async def test_create_trigger_explicit_zone_overrides_the_user():
     )
     assert trigger is not None
     assert trigger.config["timezone"] == "Asia/Tokyo"
+    assert trigger.next_trigger is not None
+    assert trigger.next_trigger.astimezone(ZoneInfo("Asia/Tokyo")).strftime("%H:%M") == "09:00"
 
 
 @pytest.mark.asyncio
@@ -344,7 +349,16 @@ async def test_create_trigger_falls_back_to_the_tenant_zone():
         tenant_id=tenant.id,
     )
     assert trigger is not None
-    assert trigger.config["timezone"] == "America/New_York"
+    assert "timezone" not in trigger.config
+    assert trigger.next_trigger is not None
+    assert (
+        trigger.next_trigger.astimezone(ZoneInfo("America/New_York")).strftime("%H:%M") == "09:00"
+    )
+    async with AsyncSessionLocal() as session:
+        fire_zone = await NotificationManager.resolve_timezone(
+            trigger.config.get("timezone"), patient.id, tenant.id, session
+        )
+    assert fire_zone == "America/New_York"
 
 
 @pytest.mark.asyncio
@@ -362,7 +376,84 @@ async def test_create_trigger_without_any_zone_uses_utc():
         tenant_id=tenant.id,
     )
     assert trigger is not None
-    assert trigger.config["timezone"] == "UTC"
+    assert "timezone" not in trigger.config
+    assert trigger.next_trigger is not None
+    assert trigger.next_trigger.astimezone(ZoneInfo("UTC")).strftime("%H:%M") == "09:00"
+
+
+@pytest.mark.asyncio
+async def test_non_explicit_trigger_follows_a_later_user_timezone_change():
+    """A trigger without an explicit zone resolves at fire time, not creation."""
+    tenant = await _make_tenant(timezone="America/New_York")
+    user = await _make_user(tenant.id, timezone="Europe/Athens")
+    patient = await _make_patient(tenant.id, user.id)
+
+    trigger = await NotificationManager.create_trigger(
+        patient_id=patient.id,
+        notification_type=NotificationType.MEDICATION_REMINDER,
+        trigger_type=TriggerType.RECURRING,
+        config={"at": "09:00"},
+        title="Dose",
+        tenant_id=tenant.id,
+    )
+    assert trigger is not None
+    assert "timezone" not in trigger.config
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            update(UserModel).where(UserModel.id == user.id).values(timezone="Asia/Tokyo")
+        )
+        await session.commit()
+
+    async with AsyncSessionLocal() as session:
+        fire_zone = await NotificationManager.resolve_timezone(
+            trigger.config.get("timezone"), patient.id, tenant.id, session
+        )
+    assert fire_zone == "Asia/Tokyo"
+
+    reference = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
+    moved = NotificationManager.calculate_next_occurrence(
+        "09:00", timezone=fire_zone, now=reference
+    )
+    old_zone = NotificationManager.calculate_next_occurrence(
+        "09:00", timezone="Europe/Athens", now=reference
+    )
+    assert moved != old_zone
+    assert moved.astimezone(ZoneInfo("Asia/Tokyo")).strftime("%H:%M") == "09:00"
+
+
+@pytest.mark.asyncio
+async def test_recreated_trigger_does_not_materialise_the_zone():
+    """The delete+create update path (medication sync) keeps the trigger unpinned."""
+    tenant = await _make_tenant()
+    user = await _make_user(tenant.id, timezone="Europe/Athens")
+    patient = await _make_patient(tenant.id, user.id)
+    reference_id = uuid4()
+    kwargs = {
+        "patient_id": patient.id,
+        "notification_type": NotificationType.MEDICATION_REMINDER,
+        "trigger_type": TriggerType.RECURRING,
+        "config": {"at": "09:00"},
+        "title": "Dose",
+        "tenant_id": tenant.id,
+        "reference_id": reference_id,
+    }
+    first = await NotificationManager.create_trigger(**kwargs)
+    assert first is not None
+    assert "timezone" not in first.config
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            update(UserModel).where(UserModel.id == user.id).values(timezone="Asia/Tokyo")
+        )
+        await session.commit()
+    await NotificationManager.delete_triggers_by_reference(reference_id)
+
+    recreated = await NotificationManager.create_trigger(**kwargs)
+    assert recreated is not None
+    assert "timezone" not in recreated.config
+    assert recreated.next_trigger is not None
+    assert recreated.next_trigger.astimezone(ZoneInfo("Asia/Tokyo")).strftime("%H:%M") == "09:00"
 
 
 # ---------------------------------------------------------------------------

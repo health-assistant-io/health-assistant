@@ -158,20 +158,29 @@ class NotificationManager:
     ) -> NotificationTrigger | None:
         """Creates a new notification trigger rule.
 
-        The config's ``timezone`` (or the ``timezone`` argument) is
-        validated and stored; when absent it is resolved from the
-        patient's user, then the tenant, then UTC, so the wall-clock time
-        means the same thing at fire time.
+        Only an *explicit* zone survives on the trigger: the config's
+        ``timezone`` or the ``timezone`` argument. When neither is present
+        the zone is resolved from the patient's user, then the tenant, then
+        UTC for the first occurrence, but it is **not** written back — the
+        fire loop re-resolves at fire time so a later user/tenant change is
+        honoured.
         """
         if not DATABASE_AVAILABLE:
             return None
 
         config = dict(config or {})
+        explicit_zone = valid_timezone(config.get("timezone") or timezone)
         async with AsyncSessionLocal() as session:
             resolved_zone = await cls.resolve_timezone(
-                config.get("timezone") or timezone, patient_id, tenant_id, session
+                explicit_zone or config.get("timezone") or timezone,
+                patient_id,
+                tenant_id,
+                session,
             )
-            config["timezone"] = resolved_zone
+            if explicit_zone:
+                config["timezone"] = explicit_zone
+            else:
+                config.pop("timezone", None)
 
             next_trigger = None
             if trigger_type == TriggerType.TIME:
