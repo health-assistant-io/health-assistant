@@ -1739,6 +1739,17 @@
     "start_date": "Fecha de inicio",
     "indication": "Indicación",
     "no_active_reminders": "No hay recordatorios personalizados para este medicamento",
+    "add_reminder": "Añadir recordatorio",
+    "delete_reminder": "Eliminar recordatorio",
+    "reminder_every_day": "Todos los días",
+    "reminder_load_failed": "No se pudieron cargar los recordatorios.",
+    "reminder_create_failed": "No se pudo guardar el recordatorio.",
+    "reminder_delete_failed": "No se pudo eliminar el recordatorio.",
+    "reminder_delete_confirm": "¿Eliminar este recordatorio?",
+    "reminder_no_patient": "Seleccione un paciente antes de añadir un recordatorio.",
+    "reminder_pick_day": "Elija al menos un día.",
+    "reminder_notification_title": "Recordatorio de medicación: {{name}}",
+    "reminder_notification_body": "Es hora de tomar {{name}}.",
     "loading_details": "Cargando los detalles del medicamento..."
   },
   "vaccinations": {
@@ -2973,6 +2984,9 @@
     "loading": "Cargando…",
     "empty": "Todavía no hay nada aquí.",
     "triggers_empty": "No hay recordatorios programados activos.",
+    "triggers_create": "Nuevo recordatorio",
+    "triggers_create_hint": "Los recordatorios están vinculados a un medicamento. Abra un medicamento para añadir uno sin editar su prescripción.",
+    "triggers_delete_confirm": "¿Eliminar este recordatorio?",
     "next_run": "Próxima ejecución",
     "settings_subtitle": "Elige cómo y cuándo te notifica Health Assistant."
   },

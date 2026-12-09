@@ -38,6 +38,7 @@ from app.models.enums import (
     EdgeApprovalStatus,
     EdgeEndpointType,
     Gender,
+    ImmunizationStatus,
     JobStatus,
     MedicationStatus,
 )
@@ -50,6 +51,7 @@ from app.models.fhir.medication import Medication, MedicationCatalog
 from app.models.fhir.organization import OrganizationModel
 from app.models.fhir.patient import DiagnosticReport, Observation, Patient
 from app.models.fhir.provenance import ProvenanceModel
+from app.models.fhir.vaccine import PatientImmunization
 from app.models.notification import NotificationTrigger
 from app.models.telemetry_model import TelemetryDataModel
 from app.models.user_integration import UserIntegration
@@ -93,6 +95,7 @@ _RESOURCE_TYPE_TO_MODEL: dict[str, Any] = {
     "MedicationStatement": Medication,
     "MedicationRequest": Medication,
     "AllergyIntolerance": AllergyIntolerance,
+    "Immunization": PatientImmunization,
     "DiagnosticReport": DiagnosticReport,
     "Organization": OrganizationModel,
     "Condition": ClinicalEvent,
