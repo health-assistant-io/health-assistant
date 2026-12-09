@@ -54,6 +54,7 @@ const OrganizationDetail = lazy(() => import('./pages/Organizations/Organization
 const AboutPage = lazy(() => import('./pages/About/AboutPage'));
 const MyAccount = lazy(() => import('./pages/Account/MyAccount'));
 const AppearanceSettings = lazy(() => import('./pages/Settings/AppearanceSettings'));
+const NotificationPreferences = lazy(() => import('./pages/Settings/NotificationPreferences'));
 const GeneralSettings = lazy(() => import('./pages/Settings/GeneralSettings'));
 const Security = lazy(() => import('./pages/Settings/Security'));
 const TenantSettingsPage = lazy(() => import('./pages/Admin/TenantSettings'));
@@ -76,6 +77,7 @@ import {
 import {
   SETTINGS_APPEARANCE_PATH,
   SETTINGS_GENERAL_PATH,
+  SETTINGS_NOTIFICATIONS_PATH,
   SettingsLandingRedirect,
 } from './config/settingsRoutes';
 import { ToastContainer } from 'react-toastify';
@@ -255,6 +257,7 @@ function App() {
           <Route path="/allergies" element={<AllergyList />} />
           <Route path="/allergies/details/:allergyId" element={<AllergyDetail />} />
           <Route path="/notifications" element={<NotificationManagement />} />
+          <Route path="/notifications/settings" element={<Navigate to="/settings/notifications" replace />} />
           <Route path="/notifications/:tab" element={<NotificationManagement />} />
           <Route path="/analytics/correlative" element={<CorrelativeAnalytics />} />
           <Route path="/biomarkers" element={<BiomarkerTrends />} />
@@ -362,6 +365,7 @@ function App() {
             <Route path={SETTINGS_GENERAL_PATH} element={<GeneralSettings />} />
             <Route path="/settings/security" element={<Security />} />
             <Route path={SETTINGS_APPEARANCE_PATH} element={<AppearanceSettings />} />
+            <Route path={SETTINGS_NOTIFICATIONS_PATH} element={<NotificationPreferences />} />
             <Route path="/settings/ai-config" element={<AIConfig scope="user" />} />
             <Route path="/settings/integrations" element={<Integrations />} />
             {(user?.role === 'ADMIN' || user?.role === 'SYSTEM_ADMIN') && (

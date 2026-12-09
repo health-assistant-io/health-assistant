@@ -2977,7 +2977,8 @@
     "push_init_failed": "Échec de l’initialisation des notifications push : {{error}}",
     "unknown_error": "Erreur inconnue",
     "push_active": "Notifications push activées",
-    "enable_push": "Activer les notifications push"
+    "enable_push": "Activer les notifications push",
+    "settings_subtitle": "Choisissez comment et quand Health Assistant vous notifie."
   },
   "catalogs": {
     "scope_all": "Tout",

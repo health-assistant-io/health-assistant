@@ -2977,7 +2977,8 @@
     "loading": "Cargando…",
     "empty": "Todavía no hay nada aquí.",
     "triggers_empty": "No hay recordatorios programados activos.",
-    "next_run": "Próxima ejecución"
+    "next_run": "Próxima ejecución",
+    "settings_subtitle": "Elige cómo y cuándo te notifica Health Assistant."
   },
   "catalogs": {
     "scope_all": "Todos",

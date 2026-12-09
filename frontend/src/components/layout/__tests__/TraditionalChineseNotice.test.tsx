@@ -147,7 +147,7 @@ describe('TraditionalChineseNotice (H14)', () => {
 });
 
 describe('TraditionalChineseNotice — authenticated settings load (H14)', () => {
-  it('keeps the detector language and shows the notice when getEffective returns the default', async () => {
+  it('falls back to English and hides the notice when getEffective returns the default', async () => {
     setBrowserLanguages(['zh-TW']);
     vi.spyOn(settingsService, 'getDefinitions').mockResolvedValue({
       definitions: [],
@@ -158,18 +158,16 @@ describe('TraditionalChineseNotice — authenticated settings load (H14)', () =>
       sources: { 'localization.language': 'default' },
     });
 
-    await i18n.changeLanguage('zh-Hans'); // what the browser detector resolved
+    await i18n.changeLanguage('zh-Hans');
     await useSettingsStore.getState().loadSettings();
 
-    expect(i18n.resolvedLanguage).toBe('zh-Hans');
-    expect(useSettingsStore.getState().language).toBe('zh-Hans');
-    expect(useSettingsStore.getState().getSetting('localization.language')).toBe('zh-Hans');
+    await waitFor(() => expect(i18n.resolvedLanguage).toBe('en'));
+    expect(useSettingsStore.getState().language).toBe('en');
+    expect(useSettingsStore.getState().getSetting('localization.language')).toBe('en');
     expect(localStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
 
     renderNotice();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      '您正在浏览简体中文；繁体中文将随后推出',
-    );
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('lets an explicit saved English preference win and hides the notice', async () => {
