@@ -284,6 +284,24 @@ class MedicationIntent(enum.StrEnum):
     PROPOSAL = "proposal"
 
 
+class ExtractionOrigin(enum.StrEnum):
+    """Where a clinical row attached to an examination came from.
+
+    Re-extraction replaces only ``AI`` rows; ``MANUAL``, ``VERIFIED`` and
+    ``REJECTED`` rows are patient/user decisions and are preserved (BUG-007).
+    ``REJECTED`` also suppresses a repeat suggestion for the same biomarker
+    or medication on the next extraction.
+    """
+
+    AI = "ai"
+    MANUAL = "manual"
+    VERIFIED = "verified"
+    REJECTED = "rejected"
+
+
+EXTRACTION_ORIGIN_VALUES: tuple[str, ...] = tuple(member.value for member in ExtractionOrigin)
+
+
 class AIScope(enum.StrEnum):
     SYSTEM = "SYSTEM"
     TENANT = "TENANT"
