@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.0-rc.4] - 2026-12-10
+
 ### Added
 
 - **Ops baseline: a token-gated `/metrics` surface, an operator status endpoint, and backup-health monitoring.** Remote Prometheus scrapes require the env-only `HA_METRICS_TOKEN` (loopback is allowed by default); labels are limited to templated route/method/status and never carry tenant, patient, user or raw-path ids. `GET /api/v1/admin/system/status` (SYSTEM_ADMIN) reports DB/migration head, queue depth, last backup success age, storage bytes and the rolling 5xx rate. A SYSTEM notification alert channel (plus the configured SMTP email) fires for a 5xx threshold and for backup `failed`/`stale`/`unconfigured`/`no_scheduler` transitions. `scripts/install-backup-scheduler.sh` offers a non-root user-level timer/crontab and writes the marker the hourly Celery monitor reads; `BACKUP_KEEP` retention is unchanged.
