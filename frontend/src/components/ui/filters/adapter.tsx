@@ -5,10 +5,13 @@ import type { FacetDefinition, FacetIcon, FacetOption, FilterValue } from './typ
 
 /**
  * Translation function shape the adapters need (kept structural, not
- * i18next-specific). `options` is `any` so both i18next's `TFunction` and
- * plain structural mocks in tests satisfy it.
+ * i18next-specific). Two overloads keep it assignable from i18next's
+ * `TFunction` while still accepting plain mocks in tests.
  */
-export type Translate = (key: string, options?: any) => string;
+export type Translate = {
+  (key: string): string;
+  (key: string, options: any): string;
+};
 
 /** Render a facet icon — DynamicIcon for strings/IconConfigs, raw node otherwise. */
 export function renderFacetIcon(icon: FacetIcon | undefined | null, className: string): React.ReactNode {

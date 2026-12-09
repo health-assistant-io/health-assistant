@@ -1,6 +1,9 @@
 import type { AIStreamMessage } from '../../services/aiAssistanceService';
 
-export type TranslateFn = (key: string, options?: any) => string;
+export type TranslateFn = {
+  (key: string): string;
+  (key: string, options: any): string;
+};
 
 /**
  * Map a streamed AI error to a localized, user-facing message.
