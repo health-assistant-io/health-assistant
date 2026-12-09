@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neuronection.dev/contracts/user-profile.schema.json",
   "title": "Family user-profile envelope (schema 1)",
-  "$comment": "The account-level profile projection shared by career, study and health (ADR-0081 / plan 85). The envelope is closed; product-specific growth lives in the open `details` object, whose version is embedded as `details.schemaVersion`. `email` and `userId` are identity facts and are read-only; `fullName` is a producer field (identity for study/health, default profile for career); only `displayName` is writable. `updatedAt` is the last profile-relevant change, except health documents its account-row timestamp. No secrets, clinical records or external avatar URLs.",
+  "$comment": "The account-level profile projection shared by career, study and health (ADR-0081 / plan 85). The envelope is closed; product-specific growth lives in the open `details` object, whose version is embedded as `details.schemaVersion`. `email` and `userId` are identity facts and are read-only; `displayName` and `fullName` are writable through the product's native profile surface (an empty `fullName` falls back to `displayName`); `avatarUrl` is server-produced and read-only. `updatedAt` is the last profile-relevant change, except health documents its account-row timestamp. No secrets, clinical records or external avatar URLs.",
   "type": "object",
   "required": [
     "schemaVersion",
