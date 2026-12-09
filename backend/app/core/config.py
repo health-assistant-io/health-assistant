@@ -736,6 +736,23 @@ class Settings(BaseSettings):
     # operator explicitly enables them (e.g. behind an authenticated gateway).
     ENABLE_API_DOCS: bool = False
 
+    # --- Ops baseline (C4.6): Prometheus scrape surface --------------------
+    # ``/metrics`` is loopback-only by default. A remote scraper must present
+    # this env-pinned bearer token (never a DB setting — rotation is an env
+    # change + restart). Unset means remote scrapes are refused.
+    HA_METRICS_TOKEN: str = ""
+    # The 5xx alert threshold is evaluated in-process over a short rolling
+    # window; these are deliberately conservative so a spike alerts once.
+    HA_5XX_ALERT_RATE: float = 0.05
+    HA_5XX_ALERT_MIN_REQUESTS: int = 20
+
+    # --- Ops baseline (C4.7): backup scheduler marker ---------------------
+    # The opt-in user-level scheduler installer writes this JSON marker
+    # (``{"installed": true, "configured": true, ...}``). The backup monitor
+    # reads it to distinguish "no scheduler" from "stale/failed". Empty means
+    # the per-user XDG state path (``~/.local/state/neuronection/health``).
+    HA_BACKUP_SCHEDULER_STATE: str = ""
+
     # Audit 2026-08 AUTH-H1 + §16: number of TRUSTED reverse-proxy hops that
     # append to X-Forwarded-For (nginx/traefik + their LB). 0 = direct
     # exposure (the header is ignored; the socket peer is the rate-limit

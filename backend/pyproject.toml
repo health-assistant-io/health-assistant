@@ -28,6 +28,7 @@ dependencies = [
     "openai>=2.54",
     "pdf2image>=1.17",
     "pillow>=13.0.0",
+    "prometheus-client==0.26.0",
     # pydicom decode backends — loaded dynamically by pydicom via entry
     # points (never imported directly); without them DICOM decoding fails.
     "pydicom>=3.0",

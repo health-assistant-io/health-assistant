@@ -303,6 +303,11 @@
       "owner": "admin"
     },
     {
+      "route": "GET /api/v1/admin/system/status",
+      "route_class": "session",
+      "owner": "admin_status"
+    },
+    {
       "route": "GET /api/v1/admin/system/storage",
       "route_class": "session",
       "owner": "admin_storage"
@@ -1189,6 +1194,11 @@
     },
     {
       "route": "GET /health",
+      "route_class": "public",
+      "owner": "main"
+    },
+    {
+      "route": "GET /metrics",
       "route_class": "public",
       "owner": "main"
     },
