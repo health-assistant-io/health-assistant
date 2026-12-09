@@ -31,6 +31,7 @@ import { OrganizationSelector } from '../../components/ui/OrganizationSelector';
 import { CategorySelector } from '../../components/ui/CategorySelector';
 import { listOrganizations, createOrganization, Organization } from '../../services/organizationService';
 import { BiomarkerList } from '../../components/biomarkers/BiomarkerList';
+import { ExtractionStatusLine } from '../../components/examinations/ExtractionStatusLine';
 
 // Import visualizers
 import { AuthenticatedThumbnail } from '../../components/ui/AuthenticatedThumbnail';
@@ -705,6 +706,8 @@ const ExaminationDetail = () => {
         showBackButton={true}
       />
 
+      <ExtractionStatusLine status={examination?.extraction_status} />
+
       <StickyToolbar
         actions={
           <div className="flex flex-col md:flex-row items-end md:items-center justify-between gap-4 w-full">
@@ -840,15 +843,19 @@ const ExaminationDetail = () => {
       />
 
 
-        {/* Task Progress Indicator - Reusable component for all statuses */}
+        {/* Task Progress Indicator - Reusable component for all statuses.
+            A blocked run is surfaced by the status line above instead of a
+            progress card. */}
         <div className="mb-8">
-          <TaskProgressIndicator 
-            examinationId={examinationId}
-            examinationStatus={examination?.extraction_status}
-            examinationProgress={examination?.extraction_progress}
-            errorMessage={examination?.error_message}
-            documents={documents}
-          />
+          {examination?.extraction_status !== 'blocked_injection' && (
+            <TaskProgressIndicator 
+              examinationId={examinationId}
+              examinationStatus={examination?.extraction_status}
+              examinationProgress={examination?.extraction_progress}
+              errorMessage={examination?.error_message}
+              documents={documents}
+            />
+          )}
           
           {/* Show Retry Button if failed (distinct from progress component for better UX) */}
           {examination?.extraction_status === 'failed' && (

@@ -1123,6 +1123,14 @@
       "edit_details_desc": "Datum, Kategorie, Ärzte und Notizen bearbeiten",
       "category": "Kategorie"
     },
+    "extraction": {
+      "blocked_title": "Extraktion blockiert",
+      "blocked_body": "Das hochgeladene Dokument enthielt Text, der versuchte, die KI zu steuern. Es wurden keine Beobachtungen oder Medikamente geschrieben. Prüfen Sie das Dokument und starten Sie die Extraktion erneut.",
+      "blocked_badge": "Blockiert: feindseliger Dokumenttext",
+      "blocked_short": "Es wurden keine Beobachtungen geschrieben.",
+      "blocked_link": "Bekannte Einschränkungen ansehen",
+      "how_it_works": "So funktioniert die Extraktion und bekannte Einschränkungen"
+    },
     "ai_actions": {
       "summarize": {
         "label": "Zusammenfassung des Arztbesuchs",

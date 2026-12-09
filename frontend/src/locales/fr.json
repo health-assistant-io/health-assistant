@@ -1130,6 +1130,14 @@
       "fast_extraction_desc": "Extraire les champs du texte existant uniquement",
       "retry_full_analysis": "Relancer l’analyse complète"
     },
+    "extraction": {
+      "blocked_title": "Extraction bloquée",
+      "blocked_body": "Le document importé contenait du texte destiné à orienter l’IA. Aucune observation ni aucun médicament n’a été enregistré. Vérifiez le document, puis relancez l’extraction.",
+      "blocked_badge": "Bloqué : texte de document hostile",
+      "blocked_short": "Aucune observation n’a été enregistrée.",
+      "blocked_link": "Voir les limitations connues",
+      "how_it_works": "Fonctionnement de l’extraction et limitations connues"
+    },
     "ai_actions": {
       "summarize": {
         "label": "Résumé de la consultation",

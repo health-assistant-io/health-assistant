@@ -400,6 +400,14 @@
       "edit_details_desc": "Edit date, category, doctors and notes",
       "category": "Category"
     },
+    "extraction": {
+      "blocked_title": "Extraction blocked",
+      "blocked_body": "The uploaded document contained text that tried to steer the AI. No observations or medications were written. Review the document, then run extraction again.",
+      "blocked_badge": "Blocked: hostile document text",
+      "blocked_short": "No observations were written.",
+      "blocked_link": "See known limitations",
+      "how_it_works": "How extraction works & known limitations"
+    },
     "ai_actions": {
       "summarize": {
         "label": "Visit Summary",

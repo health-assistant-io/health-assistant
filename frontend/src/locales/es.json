@@ -1135,6 +1135,14 @@
       "edit_details_desc": "Edite la fecha, la categoría, los médicos y las notas",
       "category": "Categoría"
     },
+    "extraction": {
+      "blocked_title": "Extracción bloqueada",
+      "blocked_body": "El documento subido contenía texto que intentaba dirigir la IA. No se escribieron observaciones ni medicamentos. Revise el documento y vuelva a ejecutar la extracción.",
+      "blocked_badge": "Bloqueado: texto de documento hostil",
+      "blocked_short": "No se escribieron observaciones.",
+      "blocked_link": "Ver limitaciones conocidas",
+      "how_it_works": "Cómo funciona la extracción y limitaciones conocidas"
+    },
     "ai_actions": {
       "summarize": {
         "label": "Resumen de la consulta",

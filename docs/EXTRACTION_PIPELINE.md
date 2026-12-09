@@ -519,6 +519,7 @@ stateDiagram-v2
 | `defining_ontology` | 50 | Pass 2 running |
 | `persisting_results` | 85 | Writing observations |
 | `completed` | 100 | Done (also: nothing to analyse) |
+| `blocked_injection` | 0 | Stopped before any model call: the uploaded text was flagged as hostile, so no observations or medications were written |
 | `failed` | 0 | Error message on the row |
 
 Rows written by older versions may still carry `aggregating` or
@@ -548,7 +549,8 @@ the examination's cascade gate waiting. See
 
 ## 9. Limitations and known gaps
 
-Documented so they are not mistaken for intended behaviour:
+Documented so they are not mistaken for intended behaviour. Each gap is tracked
+with an owner and a one-line status in [EXTRACTION_GAPS.md](EXTRACTION_GAPS.md).
 
 1. **A numeric result for a state biomarker is not rejected.** The state branch
    validates membership, but the numeric branch does not check the matched

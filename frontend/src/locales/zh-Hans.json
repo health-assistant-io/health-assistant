@@ -1111,6 +1111,14 @@
       "edit_details_desc": "编辑日期、类别、医生和笔记",
       "category": "类别"
     },
+    "extraction": {
+      "blocked_title": "提取已阻止",
+      "blocked_body": "上传的文档包含试图操纵 AI 的文本。未写入任何观察结果或药物。请检查文档，然后重新运行提取。",
+      "blocked_badge": "已阻止：恶意文档文本",
+      "blocked_short": "未写入任何观察结果。",
+      "blocked_link": "查看已知限制",
+      "how_it_works": "提取的工作原理及已知限制"
+    },
     "ai_actions": {
       "summarize": {
         "description": "获取简明的临床摘要",
