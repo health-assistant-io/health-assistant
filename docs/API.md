@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 464 HTTP/WS handlers across 60 router modules (incl. `oauth` client management). For
+> 466 HTTP/WS handlers across 60 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -228,6 +228,7 @@ Self-service surface (settings → Security), mounted under `/me` to match the
 |---|---|---|---|---|---|
 | `GET` | `/me/mfa` | any | — | `MFAStatusResponse` | `{enabled, enforced, pending}` — drives the settings card. |
 | `PATCH` | `/me/password` | any | `{current_password, new_password}` | `204` | Password rotation. Wrong current passwords share the login lockout; success bumps `token_version` and revokes every token family, so the caller signs in again. Rate-limited (5/min per IP). |
+| `DELETE` | `/me` | any | `{password}` | `{message, erasure_id}` | Canonical account erasure. Password-confirmed (shared login lockout); refused for the last `SYSTEM_ADMIN`; runs the ordered cascade and revokes every token family. Rate-limited (5/min). |
 | `GET` | `/me/sessions` | any | — | list of session rows | Live sign-in families: `id`, `client_label`, `ip`, `user_agent`, `last_seen_at` (≥60 s throttled activity stamp), `created_at`, `expires_at`, `absolute_expires_at`, and `current` for the family serving this request. |
 | `DELETE` | `/me/sessions/{session_id}` | any | — | `{revoked: true}` | Revoke one device's family (its refresh chain dies at once; revoking the caller's own family also kills its bearer). Hidden 404 for a family the caller does not own. |
 | `POST` | `/me/sessions/revoke-others` | any | — | `{revoked: <count>}` | Sign out every device **except** this one — no `token_version` bump, so the caller keeps working (unlike `/auth/logout-all`). Audited (`session.revoke_others`). |
@@ -682,7 +683,7 @@ expired, cross-tenant and scope-less credentials answer `401`.
 | `GET` | `/users` | `ADMIN` / `MANAGER` | — | `List[UserResponse]` | List users in the caller's tenant. |
 | `POST` | `/users` | `ADMIN` / `SYSTEM_ADMIN` | `UserCreate` | `UserResponse` (`201`) | Create user in a tenant. `tenant_id` defaults to caller's tenant. |
 | `PUT` | `/users/{user_id}` | self / admin / manager | (query: `email?`, `role?`, `settings?`) | `UserResponse` | Role change requires admin. |
-| `DELETE` | `/users/me` | any | `{password}` | `{message, erasure_id}` | Self-service erasure. Requires the account password and is refused for the last `SYSTEM_ADMIN`. |
+| `DELETE` | `/users/me` | any | `{password}` | `{message, erasure_id}` | **Deprecated alias** for `DELETE /me` (removed the release after the canonical route ships). Same password check, last-`SYSTEM_ADMIN` guard, cascade and token revocation. |
 | `POST` | `/users/{user_id}/reset-password` | `ADMIN` / `SYSTEM_ADMIN` | `{new_password}` | `204` | Admin reset. Revokes every token family for the target. A tenant `ADMIN` cannot reset a `SYSTEM_ADMIN`. |
 | `POST` | `/users/{user_id}/force-logout` | `ADMIN` / `SYSTEM_ADMIN` | — | `{revoked: true}` | Bumps the target's `token_version` and revokes all sessions. |
 | `DELETE` | `/users/{user_id}` | `ADMIN` / `SYSTEM_ADMIN` | — | `{message}` | Tenant-isolated for non-system admins. |

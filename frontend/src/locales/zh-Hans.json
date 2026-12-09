@@ -2221,6 +2221,8 @@
     "nav_ai": "AI 配置",
     "nav_tools": "工具",
     "nav_general": "常规",
+    "general_title": "通用",
+    "general_subtitle": "界面语言、地区、单位、主题和日期格式。",
     "nav_anatomy_atlas": "人体解剖图谱",
     "user_header": "我的设置",
     "section_security": "安全",
@@ -2247,7 +2249,6 @@
     "push_subscribed": "已成功订阅推送通知！",
     "push_failed": "订阅失败。请检查浏览器权限。",
     "appearance_short": "外观与可视化",
-    "appearance_title": "我的设置",
     "appearance_subtitle": "个人偏好设置。可覆盖组织设定的默认值。",
     "tenant_title": "租户设置",
     "tenant_subtitle": "此租户中所有用户的默认设置。用户可以自行覆盖。",
@@ -2738,7 +2739,9 @@
     "sso_link_failed": "已登录，但未能完成 SSO 关联。请前往设置重试。",
     "invite_only_hint": "请向管理员索取邀请，或设置新的安装实例。",
     "setup_welcome": "欢迎！让我们创建您的管理员账户。",
-    "setup_logo_alt": "Health Assistant 徽标"
+    "setup_logo_alt": "Health Assistant 徽标",
+    "mainSite": "Health Assistant 网站",
+    "footerNote": "Neuronection 产品"
   },
   "mfa": {
     "copy": "复制",
@@ -2950,7 +2953,8 @@
     "push_init_failed": "推送初始化失败：{{error}}",
     "unknown_error": "未知错误",
     "push_active": "推送已启用",
-    "enable_push": "启用推送"
+    "enable_push": "启用推送",
+    "settings_subtitle": "选择 Health Assistant 通知您的方式和时间。"
   },
   "catalogs": {
     "scope_tenant": "租户",

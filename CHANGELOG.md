@@ -11,6 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A read-only user-profile envelope is available at `GET /api/v1/me/profile`.** It projects the signed-in account onto the family user-profile contract; `details` carries the home tenant and role only, never patient or clinical data. The account page and security settings remain the product surfaces.
+
+### Changed
+
+- **English is the default interface language when no saved preference exists.** Browser language is no longer used; a saved user preference, then the tenant/system default, then English wins. The sign-in selector is a preview until the account preference loads.
+
+- **Notification preferences now live in Settings → Notifications.** The Notification Center keeps the inbox, biomarker rules, reminders and admin surfaces; `/notifications/settings` redirects to `/settings/notifications`.
+
+### Added
+
+- **Login now uses the shared AuthShell.** The sign-in, MFA and first-run setup surfaces carry the Health Assistant mark, interface-language selection, a link back to the Health Assistant website, the app version and a small footer.
+
+- **The account menu links to Notifications.** The existing Notification Center is now reachable from the user badge, alongside Profile, Settings, Integrations and About.
+
 ### Changed
 
 - **The data-model gate is strict.** The seed code no longer uses the word

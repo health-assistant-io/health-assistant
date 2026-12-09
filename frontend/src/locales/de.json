@@ -2233,6 +2233,8 @@
     "nav_ai": "KI-Konfiguration",
     "nav_tools": "Tools",
     "nav_general": "Allgemein",
+    "general_title": "Allgemein",
+    "general_subtitle": "Sprache der Benutzeroberfläche, Region, Einheiten, Design und Datumsformat.",
     "nav_anatomy_atlas": "Anatomieatlas",
     "user_header": "Meine Einstellungen",
     "section_security": "Sicherheit",
@@ -2259,7 +2261,6 @@
     "push_subscribed": "Push-Benachrichtigungen erfolgreich abonniert!",
     "push_failed": "Das Abonnieren ist fehlgeschlagen. Bitte überprüfe die Browserberechtigungen.",
     "appearance_short": "Darstellung & Visualisierung",
-    "appearance_title": "Meine Einstellungen",
     "appearance_subtitle": "Persönliche Einstellungen. Überschreibe die von deiner Organisation festgelegten Standardwerte.",
     "tenant_title": "Mandanteneinstellungen",
     "tenant_subtitle": "Standardwerte für alle in diesem Mandanten. Nutzer können diese überschreiben.",
@@ -2750,7 +2751,9 @@
     "sso_link_required": "Diese E-Mail-Adresse gehört bereits zu einem lokalen Konto. Melde dich mit deinem Passwort an und verknüpfe anschließend SSO.",
     "sso_failed": "Single Sign-on ist fehlgeschlagen. Versuch es erneut oder verwende dein Passwort.",
     "sso_popup_blocked": "Erlaube Pop-ups für diese Website, um dich mit SSO anzumelden.",
-    "sso_timeout": "Das Zeitlimit für das Single-Sign-on-Fenster ist abgelaufen. Versuch es erneut."
+    "sso_timeout": "Das Zeitlimit für das Single-Sign-on-Fenster ist abgelaufen. Versuch es erneut.",
+    "mainSite": "Health-Assistant-Website",
+    "footerNote": "Ein Neuronection-Produkt"
   },
   "mfa": {
     "copy": "Kopieren",
@@ -2962,7 +2965,8 @@
     "loading": "Wird geladen …",
     "empty": "Hier ist noch nichts.",
     "triggers_empty": "Keine aktiven geplanten Erinnerungen.",
-    "next_run": "Nächster Lauf"
+    "next_run": "Nächster Lauf",
+    "settings_subtitle": "Wählen Sie, wie und wann Health Assistant Sie benachrichtigt."
   },
   "catalogs": {
     "scope_all": "Alle",

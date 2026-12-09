@@ -1954,6 +1954,8 @@
     "nav_ai": "AI Configuration",
     "nav_tools": "Tools",
     "nav_general": "General",
+    "general_title": "General",
+    "general_subtitle": "Interface language, region, units, theme and date format.",
     "nav_anatomy_atlas": "Anatomy Atlas",
     "user_header": "My Settings",
     "section_security": "Security",
@@ -1980,7 +1982,6 @@
     "push_subscribed": "Successfully subscribed to push notifications!",
     "push_failed": "Failed to subscribe. Please check browser permissions.",
     "appearance_short": "Appearance & Visualization",
-    "appearance_title": "My Settings",
     "appearance_subtitle": "Personal preferences. Override the defaults set by your organization.",
     "tenant_title": "Tenant Settings",
     "tenant_subtitle": "Defaults for everyone in this tenant. Users can override these.",
@@ -2471,7 +2472,9 @@
     "setup_token_disabled_after": " in the backend env.",
     "setup_no_session": "Setup did not return a session. Please try again.",
     "setup_creating": "Creating account…",
-    "setup_submit": "Create admin account"
+    "setup_submit": "Create admin account",
+    "mainSite": "Health Assistant website",
+    "footerNote": "A Neuronection product"
   },
   "mfa": {
     "copy": "Copy",
@@ -2683,7 +2686,8 @@
     "push_init_failed": "Failed to initialize push: {{error}}",
     "unknown_error": "Unknown error",
     "push_active": "Push Active",
-    "enable_push": "Enable Push"
+    "enable_push": "Enable Push",
+    "settings_subtitle": "Choose how and when Health Assistant notifies you."
   },
   "catalogs": {
     "scope_all": "All",
