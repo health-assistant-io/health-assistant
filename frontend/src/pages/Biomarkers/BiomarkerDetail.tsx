@@ -26,15 +26,14 @@ import { useBiomarkerPrecisionProfile } from '../../hooks/useBiomarkerPrecision'
 import {
   BiomarkerInfoTab,
   BiomarkerHistoryTab,
-  BiomarkerInsightsTab,
   BiomarkerRelationsTab,
   BiomarkerSnapshotTab,
   BiomarkerTechnicalTab,
   BiomarkerTrendTab,
 } from '../../components/biomarkers/tabs';
 
-type BiomarkerTabId = 'snapshot' | 'trend' | 'info' | 'history' | 'insights' | 'relations' | 'technical';
-const VALID_TABS: BiomarkerTabId[] = ['snapshot', 'trend', 'info', 'history', 'insights', 'relations', 'technical'];
+type BiomarkerTabId = 'snapshot' | 'trend' | 'info' | 'history' | 'relations' | 'technical';
+const VALID_TABS: BiomarkerTabId[] = ['snapshot', 'trend', 'info', 'history', 'relations', 'technical'];
 
 const BiomarkerDetail: React.FC = () => {
   const { t } = useTranslation();
@@ -367,7 +366,6 @@ const BiomarkerDetail: React.FC = () => {
     { id: 'trend', label: t('biomarkers.tab_trend', 'Trend'), icon: TrendingUp },
     { id: 'info', label: t('biomarkers.tab_clinical', 'Clinical'), icon: Info },
     { id: 'history', label: t('biomarkers.tab_history', 'History'), icon: Calendar },
-    { id: 'insights', label: t('biomarkers.tab_insights', 'Insights'), icon: Activity },
     { id: 'relations', label: t('biomarkers.tab_relations', 'Relations'), icon: Share2 },
     { id: 'technical', label: t('biomarkers.tab_technical', 'Technical'), icon: Tag },
   ];
@@ -384,7 +382,6 @@ const BiomarkerDetail: React.FC = () => {
     trend: { title: t('biomarkers.longitudinal_trend'), description: t('biomarkers.tab_trend_desc') },
     info: { title: t('biomarkers.clinical_significance'), description: t('biomarkers.tab_clinical_desc') },
     history: { title: t('biomarkers.observations'), description: t('biomarkers.tab_history_desc') },
-    insights: { title: t('biomarkers.ai_insights'), description: t('biomarkers.tab_insights_desc') },
     relations: { title: t('biomarkers.tab_relations', 'Relations'), description: t('biomarkers.tab_relations_desc') },
     technical: { title: t('biomarkers.technical_metadata'), description: t('biomarkers.tab_technical_desc') },
   };
@@ -494,7 +491,6 @@ const BiomarkerDetail: React.FC = () => {
                   onDeleteRecord={handleDeleteRecord}
                 />
               )}
-              {activeTab === 'insights' && <BiomarkerInsightsTab biomarker={biomarker} />}
               {activeTab === 'relations' && <BiomarkerRelationsTab biomarker={biomarker} />}
               {activeTab === 'technical' && (
                 <BiomarkerTechnicalTab

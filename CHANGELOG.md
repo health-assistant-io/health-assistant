@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The biomarker detail page no longer shows a fabricated "AI Insights" tab.** The tab rendered fixed "stable / within range / +0.4%" copy regardless of the patient's data; it is removed rather than replaced in this phase.
+
 - **English is the default interface language when no saved preference exists.** Browser language is no longer used; a saved user preference, then the tenant/system default, then English wins. The sign-in selector is a preview until the account preference loads.
 
 - **Notification preferences now live in Settings → Notifications.** The Notification Center keeps the inbox, biomarker rules, reminders and admin surfaces; `/notifications/settings` redirects to `/settings/notifications`.
