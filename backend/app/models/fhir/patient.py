@@ -24,7 +24,7 @@ from app.models.base import (
     UUIDMixin,
     VersionedMixin,
 )
-from app.models.enums import Gender
+from app.models.enums import EXTRACTION_ORIGIN_VALUES, ExtractionOrigin, Gender
 from app.services.fhir.fhir_extensions import to_fhir_extension_list as _patient_fhir_extension_list
 from app.services.fhir.fhir_helpers import (
     _as_list,
@@ -34,6 +34,8 @@ from app.services.fhir.fhir_helpers import (
     build_fhir_resource,
     build_meta,
 )
+
+_ORIGIN_IN = ", ".join(f"'{value}'" for value in EXTRACTION_ORIGIN_VALUES)
 
 
 class Patient(
@@ -184,6 +186,18 @@ class Observation(
 
     # FHIR Observation resource fields
     status = Column(String, nullable=False)
+    # Provenance of the row: AI extraction output vs a user decision
+    # (BUG-007). Re-extraction replaces only ``ai`` rows.
+    origin = Column(
+        Enum(
+            ExtractionOrigin,
+            native_enum=False,
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
+        nullable=False,
+        default=ExtractionOrigin.AI,
+        server_default=text("'ai'"),
+    )
     category = Column(JSONB, nullable=True)
     code = Column(JSONB, nullable=False)  # LOINC code
     subject = Column(JSONB, nullable=False)  # Reference to Patient
@@ -309,6 +323,7 @@ class Observation(
 
     # Indexes for common queries
     __table_args__ = (
+        CheckConstraint(f"origin IN ({_ORIGIN_IN})", name="origin_vocabulary"),
         Index("ix_observation_tenant_patient", "tenant_id", "subject"),
         Index("ix_observation_tenant_code", "tenant_id", "code"),
         Index("ix_observation_tenant_date", "tenant_id", "effective_datetime"),

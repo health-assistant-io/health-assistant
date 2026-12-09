@@ -169,7 +169,7 @@ def test_0014_backfills_chain_and_downgrade_removes_it(scratch_db, scratch_url):
     try:
         cur = conn.cursor()
         cur.execute("SELECT version_num FROM alembic_version")
-        assert cur.fetchone()[0] == "0028_seed_operator_import"
+        assert cur.fetchone()[0] == "0029_extraction_origin"
 
         cur.execute(
             "SELECT chain_key, seq, prev_hash, entry_hash, action, resource_id, "

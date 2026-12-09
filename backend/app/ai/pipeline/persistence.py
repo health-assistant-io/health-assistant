@@ -22,13 +22,13 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.schemas.nlp import KnownBiomarkerExtract
 from app.models.biomarker_model import BiomarkerDefinition, Unit
 from app.models.document_model import DocumentModel
-from app.models.enums import CodingSystem, QuantityType
+from app.models.enums import CodingSystem, ExtractionOrigin, QuantityType
 from app.models.fhir.medication import Medication, MedicationCatalog, MedicationStatus
 from app.models.fhir.patient import Observation
 from app.services.biomarkers.reference_ranges import correct_one_sided_range
@@ -41,6 +41,12 @@ from app.services.fhir.fhir_helpers import (
 logger = logging.getLogger(__name__)
 
 _OBS_CATEGORY_SYSTEM = "http://terminology.hl7.org/CodeSystem/observation-category"
+
+_PROTECTED_ORIGINS = (
+    ExtractionOrigin.MANUAL,
+    ExtractionOrigin.VERIFIED,
+    ExtractionOrigin.REJECTED,
+)
 
 
 def _fhir_observation_category(concept=None) -> list[dict[str, Any]]:
@@ -89,14 +95,58 @@ async def persist_results(
     # rollback, restoring the prior Observations + Medications. The outer
     # transaction stays open for the caller to handle the error.
     async with db.begin_nested():
-        # Clear existing
-        await db.execute(delete(Observation).where(Observation.examination_id == exam.id))
-        await db.execute(delete(Medication).where(Medication.examination_id == exam.id))
+        tenant_id = exam.tenant_id
 
-        # Refresh maps
-        bio_res = await db.execute(select(BiomarkerDefinition))
+        # Diff and merge (BUG-007): only model-origin rows are replaced. A
+        # manual correction, a verified row, or a rejected suggestion is a
+        # user decision and must survive re-extraction.
+        existing_obs = (
+            (await db.execute(select(Observation).where(Observation.examination_id == exam.id)))
+            .scalars()
+            .all()
+        )
+        existing_meds = (
+            (await db.execute(select(Medication).where(Medication.examination_id == exam.id)))
+            .scalars()
+            .all()
+        )
+        protected_obs = [o for o in existing_obs if o.origin in _PROTECTED_ORIGINS]
+        protected_meds = [m for m in existing_meds if m.origin in _PROTECTED_ORIGINS]
+        protected_obs_keys = {_observation_merge_key(o.code, o.biomarker_id) for o in protected_obs}
+        protected_med_keys = {_medication_merge_key(m.code) for m in protected_meds}
+
+        await db.execute(
+            delete(Observation).where(
+                Observation.examination_id == exam.id,
+                Observation.origin == ExtractionOrigin.AI,
+            )
+        )
+        await db.execute(
+            delete(Medication).where(
+                Medication.examination_id == exam.id,
+                Medication.origin == ExtractionOrigin.AI,
+            )
+        )
+
+        # Refresh maps — catalog reads are tenant-scoped: a foreign tenant's
+        # slug/name must never win the bind (BUG-003).
+        bio_res = await db.execute(
+            select(BiomarkerDefinition).where(
+                or_(
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                    BiomarkerDefinition.tenant_id.is_(None),
+                )
+            )
+        )
         bio_map = {b.slug: b for b in bio_res.scalars().all()}
-        med_res = await db.execute(select(MedicationCatalog))
+        med_res = await db.execute(
+            select(MedicationCatalog).where(
+                or_(
+                    MedicationCatalog.tenant_id == tenant_id,
+                    MedicationCatalog.tenant_id.is_(None),
+                )
+            )
+        )
         med_map = {m.name.lower(): m for m in med_res.scalars().all()}
         unit_res = await db.execute(select(Unit))
         unit_map = {u.symbol.lower(): u for u in unit_res.scalars().all()}
@@ -110,13 +160,20 @@ async def persist_results(
             tzinfo=datetime.UTC,
         )
 
+        skipped_obs = 0
+        skipped_meds = 0
+
         # Save Biomarkers
         for b in parsed_data.known_biomarkers:
+            target = bio_map.get(b.matched_slug)
+            if _biomarker_merge_key(target, b.name) in protected_obs_keys:
+                skipped_obs += 1
+                continue
             source_doc_id = find_source_doc(b.name, docs_with_text)
             await save_observation(
                 db,
                 b,
-                bio_map.get(b.matched_slug),
+                target,
                 unit_map,
                 exam,
                 patient_ref,
@@ -130,6 +187,9 @@ async def persist_results(
                 (bio for bio in bio_map.values() if bio.name.lower() == b.raw_name.lower()),
                 None,
             )
+            if _biomarker_merge_key(target, b.raw_name) in protected_obs_keys:
+                skipped_obs += 1
+                continue
             source_doc_id = find_source_doc(b.raw_name, docs_with_text)
 
             wrapped = KnownBiomarkerExtract(
@@ -156,6 +216,9 @@ async def persist_results(
         # Save Medications
         for m in parsed_data.known_medications + parsed_data.unknown_medications:
             name = m.name if hasattr(m, "name") else m.raw_name
+            if _medication_merge_key({"text": name}) in protected_med_keys:
+                skipped_meds += 1
+                continue
             mapped_name = med_name_map.get(name, name)
             catalog_item = med_map.get(mapped_name.lower())
             db.add(
@@ -164,6 +227,7 @@ async def persist_results(
                     tenant_id=exam.tenant_id,
                     examination_id=exam.id,
                     status=MedicationStatus.ACTIVE,
+                    origin=ExtractionOrigin.AI,
                     code={
                         "text": name,
                         "catalog_id": str(catalog_item.id) if catalog_item else None,
@@ -174,7 +238,38 @@ async def persist_results(
                     start_date=exam.examination_date,
                 )
             )
+
+        logger.info(
+            "Re-extraction merge for exam %s: observations replaced=%d kept=%d skipped=%d; "
+            "medications replaced=%d kept=%d skipped=%d",
+            exam.id,
+            len(existing_obs) - len(protected_obs),
+            len(protected_obs),
+            skipped_obs,
+            len(existing_meds) - len(protected_meds),
+            len(protected_meds),
+            skipped_meds,
+        )
     # end begin_nested — savepoint released cleanly, outer txn continues
+
+
+def _observation_merge_key(code: dict[str, Any] | None, biomarker_id) -> str:
+    """Identity used to match an existing observation to a new suggestion."""
+    if biomarker_id is not None:
+        return f"bio:{biomarker_id}"
+    return f"text:{((code or {}).get('text') or '').strip().lower()}"
+
+
+def _biomarker_merge_key(target, name: str) -> str:
+    """Identity of an extracted biomarker before a row exists."""
+    if target is not None:
+        return f"bio:{target.id}"
+    return f"text:{(name or '').strip().lower()}"
+
+
+def _medication_merge_key(code: dict[str, Any] | None) -> str:
+    """Identity used to match an existing medication to a new suggestion."""
+    return f"text:{((code or {}).get('text') or '').strip().lower()}"
 
 
 def find_source_doc(text_to_find: str, docs: list[DocumentModel]) -> UUID | None:
@@ -240,6 +335,7 @@ async def save_observation(
             patient_id=exam.patient_id,
             tenant_id=exam.tenant_id,
             status="final",
+            origin=ExtractionOrigin.AI,
             code={"coding": coding, "text": b.name},
             subject={"reference": patient_ref},
             effective_datetime=effective_date,
@@ -385,6 +481,7 @@ async def save_observation(
         patient_id=exam.patient_id,
         tenant_id=exam.tenant_id,
         status="final",
+        origin=ExtractionOrigin.AI,
         code={"coding": coding, "text": b.name},
         subject={"reference": patient_ref},
         effective_datetime=effective_date,

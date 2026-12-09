@@ -113,8 +113,17 @@ class MedicalProcessingService:
             ],
         }
 
-        # 2. Catalogs
-        bio_defs = await self.db.execute(select(BiomarkerDefinition))
+        # 2. Catalogs — tenant-scoped or global. A foreign tenant's
+        # names/aliases must never reach the model prompt (BUG-003).
+        tenant_id = examination.tenant_id
+        bio_defs = await self.db.execute(
+            select(BiomarkerDefinition).where(
+                or_(
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                    BiomarkerDefinition.tenant_id.is_(None),
+                )
+            )
+        )
         biomarker_catalog = []
         for b in bio_defs.scalars().all():
             entry = {
@@ -139,7 +148,14 @@ class MedicalProcessingService:
                 ]
             biomarker_catalog.append(entry)
 
-        med_defs = await self.db.execute(select(MedicationCatalog))
+        med_defs = await self.db.execute(
+            select(MedicationCatalog).where(
+                or_(
+                    MedicationCatalog.tenant_id == tenant_id,
+                    MedicationCatalog.tenant_id.is_(None),
+                )
+            )
+        )
         medication_catalog = [{"id": str(m.id), "name": m.name} for m in med_defs.scalars().all()]
 
         return {
