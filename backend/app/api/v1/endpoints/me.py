@@ -8,12 +8,15 @@ self-service actions are not mixed with tenant user administration.
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.endpoints.users import erase_current_user_account
 from app.core import token_store
 from app.core.config import settings
+from app.core.database import get_db
 from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user, get_password_hash, verify_password
-from app.schemas.user import PasswordChangeRequest, TokenData
+from app.schemas.user import PasswordChangeRequest, SelfDeleteRequest, TokenData
 from app.schemas.user_profile import UserProfileEnvelope
 from app.services.audit.audit_service import log_audit_action
 from app.services.tenancy.user_service import (
@@ -100,3 +103,21 @@ async def change_password_endpoint(
         resource_id=str(user.id),
     )
     return None
+
+
+@router.delete("")
+async def delete_my_account_endpoint(
+    payload: SelfDeleteRequest,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _rl=Depends(rate_limit("self_delete", max_requests=5, window=60, bucket="auth")),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
+):
+    """Erase the caller's own account (identity-auth §7/§12).
+
+    The canonical family deletion URL. Password-confirmed with the shared
+    login lockout, refuses to remove the last active ``SYSTEM_ADMIN``, runs
+    the ordered erasure cascade and revokes every token family. ``DELETE
+    /api/v1/users/me`` is the superseded one-release alias and calls the same
+    handler, so the two paths cannot drift.
+    """
+    return await erase_current_user_account(payload, current_user, db)

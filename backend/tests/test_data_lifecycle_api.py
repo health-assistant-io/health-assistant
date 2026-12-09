@@ -123,6 +123,26 @@ async def test_self_account_delete(async_client):
 
 
 @pytest.mark.asyncio
+async def test_self_account_delete_via_canonical_me_route(async_client):
+    """``DELETE /api/v1/me`` is the canonical family deletion URL (86d.2)."""
+    user = await create_user(role=Role.USER, password="canonical-delete-password")
+    headers = await auth_headers(user)
+
+    response = await async_client.request(
+        "DELETE",
+        "/api/v1/me",
+        headers=headers,
+        json={"password": "canonical-delete-password"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["erasure_id"]
+    async with AsyncSessionLocal() as db:
+        assert (
+            await db.execute(select(UserModel).where(UserModel.id == user.id))
+        ).scalar_one_or_none() is None
+
+
+@pytest.mark.asyncio
 async def test_system_admin_can_dry_run_a_tenant_erasure(async_client):
     tenant = TenantModel(name="Api tenant", slug=f"api-{uuid.uuid4().hex[:10]}")
     async with AsyncSessionLocal() as db:

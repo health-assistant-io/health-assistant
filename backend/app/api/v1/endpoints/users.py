@@ -166,20 +166,23 @@ async def get_current_user_endpoint(
     return await _factor_aware_shape(user)
 
 
-@router.delete("/me")
-async def delete_current_user_endpoint(
+async def erase_current_user_account(
     payload: SelfDeleteRequest,
-    current_user: TokenData = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-    _rl=Depends(rate_limit("self_delete", max_requests=5, window=60, bucket="auth")),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
-):
-    """Self-service account erasure (``USER`` deletes self).
+    current_user: TokenData,
+    db: AsyncSession,
+) -> dict[str, str]:
+    """Shared self-service account erasure (``USER`` deletes self).
 
     Destructive and irreversible, so identity-auth §7/§12 require the
     account password (with the shared login lockout) — a hijacked session
     alone must not be able to erase the account and every owned patient.
     Runs the same ordered cascade as admin erasure and revokes every token
     family. Dry-run first at ``POST /data-lifecycle/erasures``.
+
+    Both ``DELETE /api/v1/me`` (canonical) and ``DELETE /api/v1/users/me``
+    (superseded one-release alias) call this function, so the password check,
+    the last-admin guard, the cascade and token revocation cannot drift
+    between the two paths.
     """
     from app.core import token_store
 
@@ -236,6 +239,24 @@ async def delete_current_user_endpoint(
     )
     await token_store.revoke_everything(str(current_user.user_id))
     return {"message": "Account erased", "erasure_id": str(request.id)}
+
+
+@router.delete("/me", deprecated=True)  # gate-allow: deprecated
+async def delete_current_user_endpoint(
+    payload: SelfDeleteRequest,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _rl=Depends(rate_limit("self_delete", max_requests=5, window=60, bucket="auth")),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
+):
+    """Deprecated alias for ``DELETE /api/v1/me`` (one release).
+
+    Kept so existing clients keep working after the canonical family URL
+    lands. Delegates to :func:`erase_current_user_account`, so password
+    confirmation, the last-admin guard, the cascade and token revocation are
+    identical to the canonical route. Removal target: the release after the
+    canonical route ships (plan 86d.2).
+    """
+    return await erase_current_user_account(payload, current_user, db)
 
 
 @router.get("/{user_id}", response_model=UserResponse)
