@@ -1954,6 +1954,8 @@
     "nav_ai": "Ρύθμιση AI",
     "nav_tools": "Εργαλεία",
     "nav_general": "Γενικά",
+    "general_title": "Γενικά",
+    "general_subtitle": "Γλώσσα διεπαφής, περιοχή, μονάδες, θέμα και μορφή ημερομηνίας.",
     "nav_anatomy_atlas": "Άτλας Ανατομίας",
     "user_header": "Οι Ρυθμίσεις μου",
     "section_security": "Ασφάλεια",
@@ -1980,7 +1982,6 @@
     "push_subscribed": "Επιτυχής εγγραφή σε ειδοποιήσεις push!",
     "push_failed": "Αποτυχία εγγραφής. Ελέγξτε τα δικαιώματα του περιηγητή.",
     "appearance_short": "Εμφάνιση & Οπτικοποίηση",
-    "appearance_title": "Οι ρυθμίσεις μου",
     "appearance_subtitle": "Προσωπικές προτιμήσεις. Παρακάμπτουν τις προεπιλογές του οργανισμού σας.",
     "tenant_title": "Ρυθμίσεις Ενοικιαστή",
     "tenant_subtitle": "Προεπιλογές για όλους στον ενοικιαστή. Οι χρήστες μπορούν να τις παρακάμψουν.",
@@ -2471,7 +2472,9 @@
     "setup_token_disabled_after": " στο περιβάλλον του backend.",
     "setup_no_session": "Η ρύθμιση δεν επέστρεψε συνεδρία. Δοκιμάστε ξανά.",
     "setup_creating": "Δημιουργία λογαριασμού…",
-    "setup_submit": "Δημιουργία λογαριασμού διαχειριστή"
+    "setup_submit": "Δημιουργία λογαριασμού διαχειριστή",
+    "mainSite": "Ιστότοπος Health Assistant",
+    "footerNote": "Ένα προϊόν Neuronection"
   },
   "mfa": {
     "copy": "Αντιγραφή",
@@ -2683,7 +2686,8 @@
     "push_init_failed": "Αποτυχία αρχικοποίησης push: {{error}}",
     "unknown_error": "Άγνωστο σφάλμα",
     "push_active": "Push ενεργό",
-    "enable_push": "Ενεργοποίηση push"
+    "enable_push": "Ενεργοποίηση push",
+    "settings_subtitle": "Επιλέξτε πώς και πότε θα σας ειδοποιεί το Health Assistant."
   },
   "catalogs": {
     "scope_all": "Όλα",

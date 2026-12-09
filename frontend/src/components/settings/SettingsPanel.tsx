@@ -20,6 +20,18 @@ interface SettingsPanelProps {
   title: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  /**
+   * Render only these setting keys. Applied *after* `isRelevant()`, so a key
+   * that the current level may not see is never revealed by this filter.
+   * An empty array means "no restriction".
+   */
+  onlyKeys?: string[];
+  /**
+   * Drop these setting keys. Applied *after* `isRelevant()`, so storage and
+   * `allowed_levels` still decide visibility first. Use this to keep a
+   * category's remaining keys while moving a subset to another page.
+   */
+  excludeKeys?: string[];
 }
 
 const LEVEL_LABEL_KEY: Record<SettingLevel, string> = {
@@ -56,12 +68,19 @@ function effectiveWithUiLanguage(effRes: {
 }): Record<string, any> {
   const settings = { ...(effRes.settings || {}) };
   if (effRes.sources?.['localization.language'] === 'default') {
-    settings['localization.language'] = i18n.resolvedLanguage ?? i18n.language;
+    settings['localization.language'] = 'en';
   }
   return settings;
 }
 
-export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subtitle, icon }) => {
+export const SettingsPanel: React.FC<SettingsPanelProps> = ({
+  level,
+  title,
+  subtitle,
+  icon,
+  onlyKeys,
+  excludeKeys,
+}) => {
   const { t } = useTranslation();
   const theme = useSettingsStore(state => state.theme);
   const setTheme = useSettingsStore(state => state.setTheme);
@@ -131,6 +150,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
     // Device settings are only meaningful at the user (personal) level.
     if (d.storage === 'device') return level === 'user';
     return d.allowed_levels.includes(level);
+  };
+
+  // Page-scoped subset for the user General/Appearance split. Runs after
+  // `isRelevant()`, so a system-only or device-only definition is filtered by
+  // its own storage/allowed_levels before the page filter can see it.
+  const matchesKeyFilter = (d: SettingDefinition): boolean => {
+    if (onlyKeys && onlyKeys.length > 0 && !onlyKeys.includes(d.key)) return false;
+    if (excludeKeys && excludeKeys.length > 0 && excludeKeys.includes(d.key)) return false;
+    return true;
   };
 
   const resolveDisplayValue = (d: SettingDefinition): { value: any; overridden: boolean } => {
@@ -263,7 +291,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
         ))}
 
       {sortedCategories.map((cat) => {
-        const defs = (defsByCategory[cat.key] || []).filter(isRelevant);
+        const defs = (defsByCategory[cat.key] || [])
+          .filter(isRelevant)
+          .filter(matchesKeyFilter);
         if (defs.length === 0) return null;
         return (
           <div
