@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
@@ -106,6 +107,22 @@ def validate_bundle(bundle_dict: dict[str, Any]) -> tuple[bool, list[str]]:
 # ---------------------------------------------------------------------------
 
 
+def _parse_fhir_datetime(value: Any) -> Any:
+    """Parse a FHIR dateTime string into an aware datetime for the ORM.
+
+    The generic facade assigns converter output straight onto DateTime columns
+    and validates the ORM projection before flush; a raw ISO string would crash
+    ``fhir_isoformat`` (BUG-016 write path). Non-strings pass through untouched.
+    """
+    if not isinstance(value, str) or not value:
+        return value
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return value
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
+
+
 def fhir_to_patient_orm(f: dict[str, Any]) -> dict[str, Any]:
     mrn = None
     for ident in f.get("identifier") or []:
@@ -135,7 +152,7 @@ def fhir_to_observation_orm(f: dict[str, Any]) -> dict[str, Any]:
             "category": f.get("category"),
             "code": f.get("code"),
             "subject": f.get("subject"),
-            "effective_datetime": f.get("effectiveDateTime"),
+            "effective_datetime": _parse_fhir_datetime(f.get("effectiveDateTime")),
             "value_quantity": f.get("valueQuantity"),
             "value_string": f.get("valueString"),
             "value_codeable_concept": f.get("valueCodeableConcept"),

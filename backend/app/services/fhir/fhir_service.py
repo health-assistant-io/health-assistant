@@ -1128,6 +1128,128 @@ async def list_medications(
 # (app/shared/.../HealthConnectMapper.kt).
 _AUTO_CREATE_TELEMETRY_CODES = {"8867-4", "55423-8", "59408-5"}
 
+#: ``meta_data`` key recording that an Observation's code could not be mapped
+#: to the catalog (BUG-016). Kept out of the FHIR projection — it is a
+#: write-path flag, like ``unit_unconverted``.
+OBSERVATION_MAPPING_GAP_KEY = "mapping_gap"
+
+
+def _observation_loinc_code(obs: Any) -> str | None:
+    """Return the observation's LOINC code (first ``loinc.org`` coding), if any."""
+    code = getattr(obs, "code", None) or {}
+    if not isinstance(code, dict):
+        return None
+    for coding in code.get("coding") or []:
+        if isinstance(coding, dict) and "loinc.org" in (coding.get("system") or ""):
+            return coding.get("code")
+    return None
+
+
+def _observation_code_text(obs: Any) -> str | None:
+    """Return the observation's ``code.text`` label, if any."""
+    code = getattr(obs, "code", None) or {}
+    if not isinstance(code, dict):
+        return None
+    return code.get("text") or None
+
+
+def _alias_matches(text: str):
+    """Case-insensitive exact match against a JSONB string-list alias column.
+
+    ``aliases`` is a JSONB array, so ``cast(... AS TEXT)`` yields a value like
+    ``["WBC", "Leukocytes"]``. Wrapping the lower-cased term in quotes keeps
+    the match exact (a substring inside an alias does not match).
+    """
+    from app.models.biomarker_model import BiomarkerDefinition
+
+    escaped = text.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return func.lower(cast(BiomarkerDefinition.aliases, String)).like(f'%"{escaped}"%', escape="\\")
+
+
+async def _match_biomarker_definition(
+    db: Any,
+    tenant_id: Any,
+    loinc_code: str | None,
+    text: str | None,
+):
+    """Resolve a catalog definition: LOINC exact first, then name, then alias.
+
+    Each tier is resolved tenant-first, then against the global (NULL-tenant)
+    catalog. Another tenant's rows are never considered, so a mapping in
+    tenant B can never win for tenant A (BUG-016 / BUG-003).
+    """
+    from app.models.biomarker_model import BiomarkerDefinition
+
+    scopes = []
+    if tenant_id is not None:
+        scopes.append(BiomarkerDefinition.tenant_id == tenant_id)
+    scopes.append(BiomarkerDefinition.tenant_id.is_(None))
+
+    async def _first(condition) -> Any | None:
+        for scope in scopes:
+            res = await db.execute(
+                select(BiomarkerDefinition).where(condition, scope).order_by(BiomarkerDefinition.id)
+            )
+            bdef = res.scalars().first()
+            if bdef is not None:
+                return bdef
+        return None
+
+    if loinc_code:
+        bdef = await _first(BiomarkerDefinition.code == loinc_code)
+        if bdef is not None:
+            return bdef
+
+    if text:
+        bdef = await _first(func.lower(BiomarkerDefinition.name) == text.lower())
+        if bdef is not None:
+            return bdef
+
+        bdef = await _first(_alias_matches(text))
+        if bdef is not None:
+            return bdef
+
+    return None
+
+
+def _flag_mapping_gap(obs: Any) -> None:
+    """Mark an unmapped facade Observation in ``meta_data`` (never drop it)."""
+    code = _observation_loinc_code(obs)
+    display = _observation_code_text(obs)
+    meta = dict(getattr(obs, "meta_data", None) or {})
+    meta[OBSERVATION_MAPPING_GAP_KEY] = {"code": code, "display": display}
+    obs.meta_data = meta
+    logger.warning(
+        "Observation code=%r text=%r could not be mapped to a catalog biomarker; "
+        "stored raw with mapping_gap recorded (BUG-016)",
+        code,
+        display,
+    )
+
+
+def _clear_mapping_gap(obs: Any) -> None:
+    """Remove a stale mapping-gap flag once the code resolves to a biomarker."""
+    meta = getattr(obs, "meta_data", None)
+    if isinstance(meta, dict) and OBSERVATION_MAPPING_GAP_KEY in meta:
+        meta = {k: v for k, v in meta.items() if k != OBSERVATION_MAPPING_GAP_KEY}
+        obs.meta_data = meta or None
+
+
+async def map_observation_for_facade(db: Any, obs: Any) -> bool:
+    """Map one facade-written Observation, recording a gap when it cannot map.
+
+    Reuses :func:`map_observations_to_biomarkers` (the same lookup the
+    integration funnel uses) but never auto-creates a definition: a facade
+    write whose code the catalog does not know is stored raw and flagged, so
+    the trends surface never silently buckets it as "Unknown" (BUG-016).
+    """
+    await map_observations_to_biomarkers(db, [obs], auto_create_missing=False)
+    if obs.biomarker_id is None:
+        _flag_mapping_gap(obs)
+        return False
+    _clear_mapping_gap(obs)
+    return True
+
 
 async def map_observations_to_biomarkers(
     db, observations, auto_create_missing: bool = True
@@ -1165,42 +1287,19 @@ async def map_observations_to_biomarkers(
     for obs in observations:
         bdef: BiomarkerDefinition | None = None
         if not obs.biomarker_id and obs.code:
-            loinc_code = next(
-                (
-                    c.get("code")
-                    for c in obs.code.get("coding", [])
-                    if "loinc.org" in c.get("system", "")
-                ),
-                None,
-            )
-            text = obs.code.get("text")
+            loinc_code = _observation_loinc_code(obs)
+            text = _observation_code_text(obs)
 
-            # Tenant scope: match the observation's own tenant OR a global
-            # (NULL-tenant) definition — NEVER another tenant's biomarker. Without
-            # this, a sync in tenant B would link to tenant A's biomarker for the
-            # same LOINC code, and the tenant-scoped catalog/details lookup 404s
-            # ("biomarker not found") even though the row exists. (audit: the
-            # cross-tenant link discovered via the mobile-app HR sync.)
+            # Tenant scope: resolve the observation's own tenant first, then the
+            # global (NULL-tenant) catalog — NEVER another tenant's biomarker.
+            # Without this, a sync in tenant B would link to tenant A's biomarker
+            # for the same LOINC code, and the tenant-scoped catalog/details
+            # lookup 404s ("biomarker not found") even though the row exists.
+            # (audit: the cross-tenant link discovered via the mobile-app HR sync.)
+            bdef = await _match_biomarker_definition(db, obs.tenant_id, loinc_code, text)
             tenant_scope = BiomarkerDefinition.tenant_id.is_(None) | (
                 BiomarkerDefinition.tenant_id == obs.tenant_id
             )
-            if loinc_code:
-                res = await db.execute(
-                    select(BiomarkerDefinition).where(
-                        BiomarkerDefinition.code == loinc_code,
-                        tenant_scope,
-                    )
-                )
-                bdef = res.scalars().first()
-
-            if not bdef and text:
-                res = await db.execute(
-                    select(BiomarkerDefinition).where(
-                        BiomarkerDefinition.name.ilike(text),
-                        tenant_scope,
-                    )
-                )
-                bdef = res.scalars().first()
 
             if not bdef and text and auto_create_missing:
                 slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
