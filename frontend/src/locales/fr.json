@@ -339,17 +339,17 @@
     "loading_examination_details": "Chargement des détails de l’examen...",
     "no_events": "Aucun événement",
     "no_upcoming_events": "Aucun événement à venir",
-    "no_past_events": "Aucun événement passé",
+    "no_past_events": "Aucun événement passé ce mois-ci",
     "remove_named": "Supprimer {{name}}",
     "delete_failed": "Suppression impossible",
     "saving": "Enregistrement…",
     "load_more": "Afficher plus",
     "events": "événements",
     "current_page": "Page actuelle",
-    "global_search": "Recherche globale",
+    "global_search": "Rechercher des dossiers",
     "search_current_page": "Rechercher dans la page actuelle...",
-    "search_everything": "Rechercher dans tous les dossiers...",
-    "type_to_search": "Saisissez au moins 2 caractères pour lancer une recherche globale",
+    "search_everything": "Rechercher des patients, examens, documents et événements...",
+    "type_to_search": "Saisissez au moins 2 caractères pour rechercher",
     "search_shortcuts": "Navigation et recherche",
     "to_close": "pour fermer",
     "total": "total",
@@ -360,7 +360,8 @@
     "reminder_days": "Jours de rappel",
     "clear_selection": "Désélectionner",
     "sending": "Envoi…",
-    "live": "En direct"
+    "live": "En direct",
+    "all_day": "Toute la journée"
   },
   "ai_chat": {
     "hitl": {
@@ -2772,7 +2773,9 @@
     "setup_creating": "Création du compte…",
     "setup_submit": "Créer un compte administrateur",
     "mainSite": "Site de Health Assistant",
-    "footerNote": "Un produit Neuronection"
+    "footerNote": "Un produit Neuronection",
+    "setup_failed_generic": "La configuration a échoué. Vérifiez vos informations et réessayez.",
+    "setup_invalid_value": "valeur non valide"
   },
   "mfa": {
     "copy": "Copier",
@@ -3291,7 +3294,34 @@
     "derived_hint": "Cette étape est vérifiée automatiquement.",
     "manual_complete": "Marquer comme terminé",
     "manual_undo": "Marquer comme non terminé",
-    "manually_completed_hint": "Marqué manuellement comme terminé"
+    "manually_completed_hint": "Marqué manuellement comme terminé",
+    "progress_complete": "{{percent}}% terminé",
+    "required_steps": "étapes obligatoires",
+    "step_done": "{{done}}/{{total}} terminés",
+    "completed": "terminé",
+    "to_do": "à faire",
+    "step_complete": "Cette étape est terminée.",
+    "step_auto_checked": "Cette étape est vérifiée automatiquement — aucune action nécessaire ici.",
+    "manual_toggle_failed": "Impossible de mettre à jour l’étape.",
+    "form": {
+      "demographics_title": "Données démographiques",
+      "demographics_description": "Date de naissance, sexe et numéro de dossier médical.",
+      "date_of_birth": "Date de naissance",
+      "sex": "Sexe",
+      "mrn": "Numéro de dossier médical (MRN)",
+      "mrn_hint": "Facultatif. Identifiant patient utilisé par votre clinique.",
+      "mrn_placeholder": "p. ex. PAT-123456",
+      "extensions_description": "Race, origine ethnique, langue préférée et assurance — tout facultatif. Stocké comme extensions FHIR R4.",
+      "loading_options": "Chargement des options…",
+      "race_free_text": "Race en texte libre",
+      "insurance_placeholder": "p. ex. Acme Health Insurance"
+    },
+    "gender": {
+      "male": "Homme",
+      "female": "Femme",
+      "other": "Autre",
+      "unknown": "Inconnu"
+    }
   },
   "patient_form": {
     "steps": {
@@ -3718,7 +3748,25 @@
     "cloud_detail_published": "Détails publiés",
     "cloud_bind": "Associer un calendrier",
     "cloud_reconnect": "Reconnecter le compte",
-    "cloud_none_bound": "Aucun calendrier cloud n’est encore associé."
+    "cloud_none_bound": "Aucun calendrier cloud n’est encore associé.",
+    "views": {
+      "timeline": "Chronologie",
+      "classic": "Calendrier",
+      "list": "Planning",
+      "history": "Ce mois-ci"
+    },
+    "include_categories": "Inclure les catégories",
+    "examination_types": "Types d’examen",
+    "event_types": {
+      "medication": "Médicament",
+      "examination": "Examen",
+      "allergy": "Allergie",
+      "clinical-event": "Événement clinique"
+    },
+    "clinical_details": "Détails cliniques",
+    "no_clinical_details": "Aucun détail clinique supplémentaire disponible pour ce dossier.",
+    "indication_reason": "Indication / Motif",
+    "go_to_record": "Aller au dossier"
   },
   "task_monitor": {
     "title": "Moniteur des tâches",

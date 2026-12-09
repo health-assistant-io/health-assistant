@@ -161,10 +161,10 @@
     "load_more": "Mehr laden",
     "events": "Ereignisse",
     "current_page": "Aktuelle Seite",
-    "global_search": "Globale Suche",
+    "global_search": "Einträge durchsuchen",
     "search_current_page": "Auf der aktuellen Seite suchen...",
-    "search_everything": "Alle Einträge durchsuchen...",
-    "type_to_search": "Geben Sie mindestens 2 Zeichen ein, um global zu suchen",
+    "search_everything": "Patienten, Untersuchungen, Dokumente und Ereignisse durchsuchen...",
+    "type_to_search": "Geben Sie mindestens 2 Zeichen ein, um zu suchen",
     "search_shortcuts": "Navigation und Suche",
     "to_close": "zum Schließen",
     "total": "Gesamt",
@@ -213,8 +213,9 @@
     "loading_examination_details": "Untersuchungsdetails werden geladen …",
     "no_events": "Keine Ereignisse",
     "no_upcoming_events": "Keine bevorstehenden Ereignisse",
-    "no_past_events": "Keine vergangenen Ereignisse",
-    "remove_named": "{{name}} entfernen"
+    "no_past_events": "Keine vergangenen Ereignisse in diesem Monat",
+    "remove_named": "{{name}} entfernen",
+    "all_day": "Ganztägig"
   },
   "ai_chat": {
     "hitl": {
@@ -2760,7 +2761,9 @@
     "sso_popup_blocked": "Erlaube Pop-ups für diese Website, um dich mit SSO anzumelden.",
     "sso_timeout": "Das Zeitlimit für das Single-Sign-on-Fenster ist abgelaufen. Versuch es erneut.",
     "mainSite": "Health-Assistant-Website",
-    "footerNote": "Ein Neuronection-Produkt"
+    "footerNote": "Ein Neuronection-Produkt",
+    "setup_failed_generic": "Die Einrichtung ist fehlgeschlagen. Prüfen Sie Ihre Angaben und versuchen Sie es erneut.",
+    "setup_invalid_value": "ungültiger Wert"
   },
   "mfa": {
     "copy": "Kopieren",
@@ -3279,7 +3282,34 @@
     "derived_hint": "Dieser Schritt wird automatisch überprüft.",
     "manual_complete": "Als erledigt markieren",
     "manual_undo": "Als nicht erledigt markieren",
-    "manually_completed_hint": "Manuell als erledigt markiert"
+    "manually_completed_hint": "Manuell als erledigt markiert",
+    "progress_complete": "{{percent}}% abgeschlossen",
+    "required_steps": "erforderliche Schritte",
+    "step_done": "{{done}}/{{total}} erledigt",
+    "completed": "abgeschlossen",
+    "to_do": "offen",
+    "step_complete": "Dieser Schritt ist abgeschlossen.",
+    "step_auto_checked": "Dieser Schritt wird automatisch geprüft — hier ist keine Aktion erforderlich.",
+    "manual_toggle_failed": "Der Schritt konnte nicht aktualisiert werden.",
+    "form": {
+      "demographics_title": "Demografische Daten",
+      "demographics_description": "Geburtsdatum, Geschlecht und Krankenaktennummer.",
+      "date_of_birth": "Geburtsdatum",
+      "sex": "Geschlecht",
+      "mrn": "Krankenaktennummer (MRN)",
+      "mrn_hint": "Optional. Eine Patienten-ID, die von Ihrer Klinik verwendet wird.",
+      "mrn_placeholder": "z. B. PAT-123456",
+      "extensions_description": "Rasse, Ethnie, bevorzugte Sprache und Versicherung — alles optional. Wird als FHIR-R4-Erweiterungen gespeichert.",
+      "loading_options": "Optionen werden geladen…",
+      "race_free_text": "Freitext-Rasse",
+      "insurance_placeholder": "z. B. Acme Health Insurance"
+    },
+    "gender": {
+      "male": "Männlich",
+      "female": "Weiblich",
+      "other": "Andere",
+      "unknown": "Unbekannt"
+    }
   },
   "patient_form": {
     "steps": {
@@ -3706,7 +3736,25 @@
     "cloud_detail_published": "Details veröffentlicht",
     "cloud_bind": "Kalender verknüpfen",
     "cloud_reconnect": "Konto erneut verbinden",
-    "cloud_none_bound": "Es ist noch kein Cloud-Kalender verknüpft."
+    "cloud_none_bound": "Es ist noch kein Cloud-Kalender verknüpft.",
+    "views": {
+      "timeline": "Zeitleiste",
+      "classic": "Kalender",
+      "list": "Zeitplan",
+      "history": "Dieser Monat"
+    },
+    "include_categories": "Kategorien einschließen",
+    "examination_types": "Untersuchungstypen",
+    "event_types": {
+      "medication": "Medikament",
+      "examination": "Untersuchung",
+      "allergy": "Allergie",
+      "clinical-event": "Klinisches Ereignis"
+    },
+    "clinical_details": "Klinische Details",
+    "no_clinical_details": "Für diesen Eintrag sind keine weiteren klinischen Details verfügbar.",
+    "indication_reason": "Indikation / Grund",
+    "go_to_record": "Zum Eintrag"
   },
   "task_monitor": {
     "title": "Aufgabenüberwachung",

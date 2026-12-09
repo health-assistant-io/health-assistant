@@ -141,10 +141,10 @@
     "load_more": "加载更多",
     "events": "个事件",
     "current_page": "当前页面",
-    "global_search": "全局搜索",
+    "global_search": "搜索记录",
     "search_current_page": "在当前页面中搜索……",
-    "search_everything": "搜索所有记录……",
-    "type_to_search": "至少输入 2 个字符以进行全局搜索",
+    "search_everything": "搜索患者、检查、文档和事件……",
+    "type_to_search": "至少输入 2 个字符以搜索",
     "search_shortcuts": "导航和搜索",
     "to_close": "关闭",
     "total": "总计",
@@ -213,8 +213,9 @@
     "loading_examination_details": "正在加载检查详情……",
     "no_events": "暂无事件",
     "no_upcoming_events": "暂无即将到来的活动",
-    "no_past_events": "暂无过往活动",
-    "remove_named": "移除 {{name}}"
+    "no_past_events": "本月暂无过往活动",
+    "remove_named": "移除 {{name}}",
+    "all_day": "全天"
   },
   "ai_chat": {
     "hitl": {
@@ -2748,7 +2749,9 @@
     "setup_welcome": "欢迎！让我们创建您的管理员账户。",
     "setup_logo_alt": "Health Assistant 徽标",
     "mainSite": "Health Assistant 网站",
-    "footerNote": "Neuronection 产品"
+    "footerNote": "Neuronection 产品",
+    "setup_failed_generic": "设置失败。请检查您的信息并重试。",
+    "setup_invalid_value": "无效值"
   },
   "mfa": {
     "copy": "复制",
@@ -3267,7 +3270,34 @@
     "manually_completed_hint": "已手动标记为完成",
     "exit_wizard": "退出向导",
     "open_full_wizard": "打开完整向导",
-    "derived_hint": "此步骤会自动勾选。"
+    "derived_hint": "此步骤会自动勾选。",
+    "progress_complete": "已完成 {{percent}}%",
+    "required_steps": "必填步骤",
+    "step_done": "已完成 {{done}}/{{total}}",
+    "completed": "已完成",
+    "to_do": "待办",
+    "step_complete": "此步骤已完成。",
+    "step_auto_checked": "此步骤会自动检查，无需在此操作。",
+    "manual_toggle_failed": "更新步骤失败。",
+    "form": {
+      "demographics_title": "人口统计信息",
+      "demographics_description": "出生日期、性别和病历号。",
+      "date_of_birth": "出生日期",
+      "sex": "性别",
+      "mrn": "病历号 (MRN)",
+      "mrn_hint": "可选。诊所使用的患者标识。",
+      "mrn_placeholder": "例如 PAT-123456",
+      "extensions_description": "种族、族裔、首选语言和保险——均为可选。以 FHIR R4 扩展形式存储。",
+      "loading_options": "正在加载选项……",
+      "race_free_text": "自由文本族裔",
+      "insurance_placeholder": "例如 Acme Health Insurance"
+    },
+    "gender": {
+      "male": "男性",
+      "female": "女性",
+      "other": "其他",
+      "unknown": "未知"
+    }
   },
   "patient_form": {
     "steps": {
@@ -3694,7 +3724,25 @@
     "cloud_detail_published": "已发布详细信息",
     "cloud_bind": "绑定日历",
     "cloud_reconnect": "重新连接账户",
-    "cloud_none_bound": "尚未绑定云端日历。"
+    "cloud_none_bound": "尚未绑定云端日历。",
+    "views": {
+      "timeline": "时间线",
+      "classic": "日历",
+      "list": "日程",
+      "history": "本月"
+    },
+    "include_categories": "包括类别",
+    "examination_types": "检查类型",
+    "event_types": {
+      "medication": "药物",
+      "examination": "检查",
+      "allergy": "过敏",
+      "clinical-event": "临床事件"
+    },
+    "clinical_details": "临床详情",
+    "no_clinical_details": "此记录没有其他临床详情。",
+    "indication_reason": "适应症 / 原因",
+    "go_to_record": "前往记录"
   },
   "task_monitor": {
     "title": "任务监控",

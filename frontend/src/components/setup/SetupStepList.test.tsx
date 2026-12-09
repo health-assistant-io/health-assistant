@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import '../../i18n';
 import { SetupStepList, type SetupStepListView } from './SetupStepList';
 
 function makeStep(overrides: Partial<SetupStepListView> = {}): SetupStepListView {

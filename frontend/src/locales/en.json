@@ -161,10 +161,10 @@
     "load_more": "Load more",
     "events": "events",
     "current_page": "Current Page",
-    "global_search": "Global Search",
+    "global_search": "Search records",
     "search_current_page": "Search in current page...",
-    "search_everything": "Search across all records...",
-    "type_to_search": "Type at least 2 characters to search globally",
+    "search_everything": "Search patients, exams, documents and events...",
+    "type_to_search": "Type at least 2 characters to search",
     "search_shortcuts": "Navigation and search",
     "to_close": "to close",
     "total": "total",
@@ -213,8 +213,9 @@
     "loading_examination_details": "Loading examination details...",
     "no_events": "No events",
     "no_upcoming_events": "No upcoming events",
-    "no_past_events": "No past events",
-    "remove_named": "Remove {{name}}"
+    "no_past_events": "No past events this month",
+    "remove_named": "Remove {{name}}",
+    "all_day": "All day"
   },
   "nav": {
     "close_sidebar": "Close sidebar",
@@ -2481,7 +2482,9 @@
     "setup_creating": "Creating account…",
     "setup_submit": "Create admin account",
     "mainSite": "Health Assistant website",
-    "footerNote": "A Neuronection product"
+    "footerNote": "A Neuronection product",
+    "setup_failed_generic": "Setup failed. Check your details and try again.",
+    "setup_invalid_value": "invalid value"
   },
   "mfa": {
     "copy": "Copy",
@@ -3000,7 +3003,34 @@
     "derived_hint": "This step is checked automatically.",
     "manual_complete": "Mark as complete",
     "manual_undo": "Mark as not done",
-    "manually_completed_hint": "Marked manually as complete"
+    "manually_completed_hint": "Marked manually as complete",
+    "progress_complete": "{{percent}}% complete",
+    "required_steps": "required steps",
+    "step_done": "{{done}}/{{total}} done",
+    "completed": "completed",
+    "to_do": "to do",
+    "step_complete": "This step is complete.",
+    "step_auto_checked": "This step is checked automatically — no action needed here.",
+    "manual_toggle_failed": "Failed to update step.",
+    "form": {
+      "demographics_title": "Demographics",
+      "demographics_description": "Date of birth, sex, and medical record number.",
+      "date_of_birth": "Date of birth",
+      "sex": "Sex",
+      "mrn": "Medical record number (MRN)",
+      "mrn_hint": "Optional. A patient identifier used by your clinic.",
+      "mrn_placeholder": "e.g. PAT-123456",
+      "extensions_description": "Race, ethnicity, preferred language, and insurance — all optional. Stored as FHIR R4 extensions.",
+      "loading_options": "Loading options…",
+      "race_free_text": "Free-text race",
+      "insurance_placeholder": "e.g. Acme Health Insurance"
+    },
+    "gender": {
+      "male": "Male",
+      "female": "Female",
+      "other": "Other",
+      "unknown": "Unknown"
+    }
   },
   "patient_form": {
     "steps": {
@@ -3590,7 +3620,25 @@
     "cloud_detail_published": "Detail published",
     "cloud_bind": "Bind a calendar",
     "cloud_reconnect": "Reconnect account",
-    "cloud_none_bound": "No cloud calendar is bound yet."
+    "cloud_none_bound": "No cloud calendar is bound yet.",
+    "views": {
+      "timeline": "Timeline",
+      "classic": "Calendar",
+      "list": "Schedule",
+      "history": "This month"
+    },
+    "include_categories": "Include Categories",
+    "examination_types": "Examination Types",
+    "event_types": {
+      "medication": "Medication",
+      "examination": "Examination",
+      "allergy": "Allergy",
+      "clinical-event": "Clinical Event"
+    },
+    "clinical_details": "Clinical Details",
+    "no_clinical_details": "No additional clinical details available for this record.",
+    "indication_reason": "Indication / Reason",
+    "go_to_record": "Go to Record"
   },
   "export_import": {
     "title": "Export & Import (Backup)",

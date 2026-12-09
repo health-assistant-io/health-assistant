@@ -145,10 +145,10 @@
     "load_more": "Φόρτωση περισσότερων",
     "events": "συμβάντα",
     "current_page": "Τρέχουσα σελίδα",
-    "global_search": "Αναζήτηση παντού",
+    "global_search": "Αναζήτηση εγγραφών",
     "search_current_page": "Αναζήτηση στην τρέχουσα σελίδα...",
-    "search_everything": "Αναζήτηση σε όλες τις καταχωρίσεις...",
-    "type_to_search": "Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες για αναζήτηση παντού",
+    "search_everything": "Αναζήτηση ασθενών, εξετάσεων, εγγράφων και συμβάντων...",
+    "type_to_search": "Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες για αναζήτηση",
     "search_shortcuts": "Πλοήγηση και αναζήτηση",
     "to_close": "για κλείσιμο",
     "total": "σύνολο",
@@ -213,8 +213,9 @@
     "loading_examination_details": "Φόρτωση λεπτομερειών εξέτασης...",
     "no_events": "Δεν υπάρχουν συμβάντα",
     "no_upcoming_events": "Δεν υπάρχουν προσεχή συμβάντα",
-    "no_past_events": "Δεν υπάρχουν προηγούμενα συμβάντα",
-    "remove_named": "Αφαίρεση: {{name}}"
+    "no_past_events": "Δεν υπάρχουν προηγούμενα συμβάντα αυτόν τον μήνα",
+    "remove_named": "Αφαίρεση: {{name}}",
+    "all_day": "Όλη την ημέρα"
   },
   "nav": {
     "close_sidebar": "Κλείσιμο πλευρικής στήλης",
@@ -2481,7 +2482,9 @@
     "setup_creating": "Δημιουργία λογαριασμού…",
     "setup_submit": "Δημιουργία λογαριασμού διαχειριστή",
     "mainSite": "Ιστότοπος Health Assistant",
-    "footerNote": "Ένα προϊόν Neuronection"
+    "footerNote": "Ένα προϊόν Neuronection",
+    "setup_failed_generic": "Η ρύθμιση απέτυχε. Ελέγξτε τα στοιχεία σας και δοκιμάστε ξανά.",
+    "setup_invalid_value": "μη έγκυρη τιμή"
   },
   "mfa": {
     "copy": "Αντιγραφή",
@@ -3000,7 +3003,34 @@
     "derived_hint": "Αυτό το βήμα ελέγχεται αυτόματα.",
     "manual_complete": "Σήμανση ως ολοκληρωμένο",
     "manual_undo": "Σήμανση ως μη ολοκληρωμένο",
-    "manually_completed_hint": "Μηχανικά σημειωμένο ως ολοκληρωμένο"
+    "manually_completed_hint": "Μηχανικά σημειωμένο ως ολοκληρωμένο",
+    "progress_complete": "{{percent}}% ολοκληρωμένο",
+    "required_steps": "απαιτούμενα βήματα",
+    "step_done": "{{done}}/{{total}} ολοκληρωμένα",
+    "completed": "ολοκληρωμένο",
+    "to_do": "προς εκτέλεση",
+    "step_complete": "Αυτό το βήμα ολοκληρώθηκε.",
+    "step_auto_checked": "Αυτό το βήμα ελέγχεται αυτόματα — δεν απαιτείται ενέργεια εδώ.",
+    "manual_toggle_failed": "Αποτυχία ενημέρωσης βήματος.",
+    "form": {
+      "demographics_title": "Δημογραφικά στοιχεία",
+      "demographics_description": "Ημερομηνία γέννησης, φύλο και αριθμός ιατρικού φακέλου.",
+      "date_of_birth": "Ημερομηνία γέννησης",
+      "sex": "Φύλο",
+      "mrn": "Αριθμός ιατρικού φακέλου (MRN)",
+      "mrn_hint": "Προαιρετικό. Αναγνωριστικό ασθενούς που χρησιμοποιεί η κλινική σας.",
+      "mrn_placeholder": "π.χ. PAT-123456",
+      "extensions_description": "Φυλή, εθνικότητα, προτιμώμενη γλώσσα και ασφάλιση — όλα προαιρετικά. Αποθηκεύονται ως επεκτάσεις FHIR R4.",
+      "loading_options": "Φόρτωση επιλογών…",
+      "race_free_text": "Φυλή ελεύθερου κειμένου",
+      "insurance_placeholder": "π.χ. Acme Health Insurance"
+    },
+    "gender": {
+      "male": "Άνδρας",
+      "female": "Γυναίκα",
+      "other": "Άλλο",
+      "unknown": "Άγνωστο"
+    }
   },
   "patient_form": {
     "steps": {
@@ -3590,7 +3620,25 @@
     "cloud_detail_published": "Οι λεπτομέρειες δημοσιεύτηκαν",
     "cloud_bind": "Σύνδεση ημερολογίου",
     "cloud_reconnect": "Επανασύνδεση λογαριασμού",
-    "cloud_none_bound": "Δεν έχει συνδεθεί ακόμη ημερολόγιο cloud."
+    "cloud_none_bound": "Δεν έχει συνδεθεί ακόμη ημερολόγιο cloud.",
+    "views": {
+      "timeline": "Χρονολόγιο",
+      "classic": "Ημερολόγιο",
+      "list": "Πρόγραμμα",
+      "history": "Αυτός ο μήνας"
+    },
+    "include_categories": "Συμπερίληψη κατηγοριών",
+    "examination_types": "Τύποι εξετάσεων",
+    "event_types": {
+      "medication": "Φάρμακο",
+      "examination": "Εξέταση",
+      "allergy": "Αλλεργία",
+      "clinical-event": "Κλινικό συμβάν"
+    },
+    "clinical_details": "Κλινικές λεπτομέρειες",
+    "no_clinical_details": "Δεν υπάρχουν πρόσθετες κλινικές λεπτομέρειες για αυτή την εγγραφή.",
+    "indication_reason": "Ένδειξη / Αιτία",
+    "go_to_record": "Μετάβαση στην εγγραφή"
   },
   "export_import": {
     "title": "Εξαγωγή & εισαγωγή (αντίγραφα ασφαλείας)",
