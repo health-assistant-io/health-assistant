@@ -2686,7 +2686,8 @@
     "push_init_failed": "Failed to initialize push: {{error}}",
     "unknown_error": "Unknown error",
     "push_active": "Push Active",
-    "enable_push": "Enable Push"
+    "enable_push": "Enable Push",
+    "settings_subtitle": "Choose how and when Health Assistant notifies you."
   },
   "catalogs": {
     "scope_all": "All",

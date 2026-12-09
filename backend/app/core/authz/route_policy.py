@@ -186,6 +186,12 @@ RULES: tuple[RouteRule, ...] = (
     _auth_only("auth-step-up", "/auth/step-up", _POST_ONLY),
     _auth_only("auth-step-up-passkeys-options", "/auth/step-up/passkeys/options", _POST_ONLY),
     _auth_only("auth-step-up-passkeys-verify", "/auth/step-up/passkeys/verify", _POST_ONLY),
+    _rule(
+        "me-self-erase",
+        "/me",
+        _DELETE_ONLY,
+        delete=_p(Permission.LIFECYCLE_REQUEST, AccessScope.OWN),
+    ),
     _auth_only("me-self-service", "/me/{rest:path}", _ALL_METHODS),
     _auth_only("integration-principals-collection", "/integration-principals", _ALL_METHODS),
     _auth_only("integration-principals", "/integration-principals/{rest:path}", _ALL_METHODS),

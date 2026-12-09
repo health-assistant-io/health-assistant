@@ -168,18 +168,18 @@ export const useSettingsStore = create<SettingsState>()(
                 i18n.changeLanguage(lang).catch(() => undefined);
               }
             } else {
-              // No saved preference: the server's `en` default must not
-              // override the language the browser detector resolved (a
-              // Traditional browser resolves to zh-Hans). Mirror that
-              // resolved language into the store AND the effective cache so
-              // `getSetting('localization.language')` and the settings panel
-              // show the language the app is actually running in.
-              const resolved = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+              // No saved preference: English is the family default. Do not
+              // infer from the browser; apply English to the live i18n and
+              // mirror it into the store/effective cache.
+              const resolved = 'en';
               patch.language = resolved;
               patch.effectiveSettings = {
                 ...(effRes.settings || {}),
                 'localization.language': resolved,
               };
+              if ((i18n.resolvedLanguage ?? i18n.language) !== resolved) {
+                i18n.changeLanguage(resolved).catch(() => undefined);
+              }
             }
           }
           set(patch);
@@ -242,15 +242,14 @@ export const useSettingsStore = create<SettingsState>()(
           /* offline: fall back to browser detection below */
         }
         if (!inherited) {
-          // The detector caches the previous (explicit) choice under its own
-          // key, so clear that too before re-detecting from navigator.
+          // No explicit/user/tenant/system choice: English is the fallback.
           try {
             localStorage.removeItem(LANGUAGE_DETECTION_STORAGE_KEY);
           } catch {
-            /* storage unavailable — changeLanguage still detects from navigator */
+            /* storage unavailable */
           }
-          await i18n.changeLanguage();
-          inherited = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+          await i18n.changeLanguage('en');
+          inherited = 'en';
         } else if (inherited !== (i18n.resolvedLanguage ?? i18n.language)) {
           await i18n.changeLanguage(inherited);
         }
