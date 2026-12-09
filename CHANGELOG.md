@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Reminders fire at the wall-clock time in the user's timezone.** Trigger times were computed against UTC, so a 09:00 dose fired at 11:00 in Athens and 01:00 in California. A trigger now resolves its IANA zone from the trigger config, then the user's zone, then the tenant's, then UTC, and both DST transitions produce exactly one reminder (an ambiguous fall-back time takes its first occurrence; a nonexistent spring-forward time is shifted forward on the same day). The zone is set on `PATCH /api/v1/me/timezone` and the existing tenant update; invalid IANA names are rejected.
 - **Medication reminders are a real list/create/delete surface.** The medication page loads the user's existing triggers, creates and deletes them through the notification API, and the copy is translated; the fabricated "Daily Routine" card is gone.
 - **Full backups now include immunizations.** The FHIR bundle carries each patient's `Immunization` (vaccine CVX code and administered date) and the restore path brings it back, closing a silent omission in export/import.
+- **Hostile document text can no longer drive extraction.** Uploaded documents are treated as untrusted: aggregated text is scanned before any model call, and a high-risk prompt-injection verdict stops the extraction without writing observations or medications. The examination's existing status shows `blocked_injection`; document text and matched snippets are never logged.
 
 ## [v0.14.0-rc.3] - 2026-12-09
 

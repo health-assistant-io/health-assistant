@@ -19,6 +19,7 @@ from app.models.doctor_model import DoctorModel
 from app.models.document_model import DocumentModel
 from app.models.examination_model import ExaminationModel
 from app.models.fhir.medication import MedicationCatalog
+from app.utils.prompt_guard import classify_for_documents
 from app.workers.task_logger import TaskLogger, TaskProgressTracker
 
 logger = logging.getLogger(__name__)
@@ -220,6 +221,34 @@ class MedicalProcessingService:
             await progress_tracker.update_examination_status("completed", 100)
             await task_logger.log_success(message="No text found for analysis")
             return {"status": "completed", "message": "No text found"}
+
+        # Prompt-injection gate (BUG-033). Extracted document text is
+        # untrusted. A high-risk verdict blocks the model call entirely, writes
+        # no observations/medications, and surfaces through the existing
+        # extraction status. The classifier is PHI-safe: only the risk level and
+        # the match count are logged, never the text or a snippet.
+        verdict = classify_for_documents(cumulative_text)
+        if verdict["risk"] == "high":
+            logger.warning(
+                "Blocked document extraction for examination %s: risk=%s patterns=%d",
+                examination_id,
+                verdict["risk"],
+                verdict["matches_count"],
+            )
+            await progress_tracker.update_examination_status("blocked_injection", 0)
+            await task_logger.log_error(
+                RuntimeError("Document text blocked by the prompt-injection gate"),
+                "injection_gate",
+            )
+            return {"status": "blocked_injection"}
+        if verdict["risk"] == "medium":
+            logger.warning(
+                "Prompt-injection signal in document text for examination %s "
+                "(risk=%s patterns=%d); continuing extraction",
+                examination_id,
+                verdict["risk"],
+                verdict["matches_count"],
+            )
 
         await progress_tracker.update_examination_status("clinical_analysis", 10)
         await task_logger.log_progress("text_aggregated", 10, num_docs=len(docs_with_text))
