@@ -108,6 +108,10 @@ async def _seed_bp_world():
             gender="UNKNOWN",
         )
         session.add(patient)
+        # Tenant-scoped overrides, never global rows: a global insert here
+        # would leak into every other tenant and every later test in this
+        # module (the code map is first-wins, so duplicates make the chart
+        # order-dependent).
         systolic_def = BiomarkerDefinition(
             slug=f"systolic-bp-{uuid.uuid4().hex[:6]}",
             coding_system=CodingSystem.LOINC,
@@ -115,7 +119,8 @@ async def _seed_bp_world():
             name="Systolic Blood Pressure",
             aliases=[],
             value_type=BiomarkerValueType.QUANTITY,
-            scope=CatalogScope.SYSTEM,
+            scope=CatalogScope.TENANT,
+            tenant_id=tenant.id,
         )
         diastolic_def = BiomarkerDefinition(
             slug=f"diastolic-bp-{uuid.uuid4().hex[:6]}",
@@ -124,7 +129,8 @@ async def _seed_bp_world():
             name="Diastolic Blood Pressure",
             aliases=[],
             value_type=BiomarkerValueType.QUANTITY,
-            scope=CatalogScope.SYSTEM,
+            scope=CatalogScope.TENANT,
+            tenant_id=tenant.id,
         )
         session.add_all([systolic_def, diastolic_def])
         await session.commit()
@@ -152,12 +158,18 @@ async def test_grouped_rows_show_both_trends_at_one_date():
     async with AsyncSessionLocal() as session:
         sys_def = (
             await session.execute(
-                select(BiomarkerDefinition).where(BiomarkerDefinition.code == SYSTOLIC)
+                select(BiomarkerDefinition).where(
+                    BiomarkerDefinition.code == SYSTOLIC,
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                )
             )
         ).scalars().first()
         dia_def = (
             await session.execute(
-                select(BiomarkerDefinition).where(BiomarkerDefinition.code == DIASTOLIC)
+                select(BiomarkerDefinition).where(
+                    BiomarkerDefinition.code == DIASTOLIC,
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                )
             )
         ).scalars().first()
         session.add_all(
@@ -366,12 +378,18 @@ async def test_duplicate_panel_and_components_do_not_double_count():
     async with AsyncSessionLocal() as session:
         sys_def = (
             await session.execute(
-                select(BiomarkerDefinition).where(BiomarkerDefinition.code == SYSTOLIC)
+                select(BiomarkerDefinition).where(
+                    BiomarkerDefinition.code == SYSTOLIC,
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                )
             )
         ).scalars().first()
         dia_def = (
             await session.execute(
-                select(BiomarkerDefinition).where(BiomarkerDefinition.code == DIASTOLIC)
+                select(BiomarkerDefinition).where(
+                    BiomarkerDefinition.code == DIASTOLIC,
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                )
             )
         ).scalars().first()
         session.add_all(

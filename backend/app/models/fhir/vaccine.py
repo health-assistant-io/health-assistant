@@ -252,13 +252,19 @@ class PatientImmunization(
             "encounter": {"reference": f"Encounter/{self.examination_id}"}
             if self.examination_id
             else None,
-            "occurrenceDateTime": fhir_isoformat(self.administered_at),
             "lotNumber": self.lot_number,
             "manufacturer": {"display": self.manufacturer} if self.manufacturer else None,
             "location": {"display": self.location} if self.location else None,
             "note": [{"text": self.note}] if self.note else None,
             "meta": build_meta(str(self.id)),
         }
+        # FHIR R4 Immunization.occurrence[x] is 0..1 and fhir.resources treats
+        # the occurrence fields as a one-of: a present-but-None
+        # ``occurrenceDateTime`` fails validation, so only emit it when the
+        # record actually has a date.
+        administered_at = fhir_isoformat(self.administered_at)
+        if administered_at:
+            data["occurrenceDateTime"] = administered_at
         # FHIR R4 Immunization.protocolApplied.doseNumber is a PositiveInt;
         # only emit it when dose_number parses as one (e.g. "1", "2").
         if self.dose_number and self.dose_number.isdigit():

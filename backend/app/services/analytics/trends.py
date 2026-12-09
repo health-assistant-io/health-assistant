@@ -289,7 +289,15 @@ async def get_biomarker_trends(
             (BiomarkerDefinition.tenant_id == tenant_id)
             | BiomarkerDefinition.tenant_id.is_(None)
         )
-        .order_by(BiomarkerDefinition.tenant_id.is_(None))
+        # Tenant rows first (the override wins the first-wins maps below),
+        # then a stable tiebreak: without it a catalog that holds two rows
+        # for one code/slug resolves by physical row order, so the same
+        # chart can flip series between requests.
+        .order_by(
+            BiomarkerDefinition.tenant_id.is_(None),
+            BiomarkerDefinition.created_at,
+            BiomarkerDefinition.id,
+        )
         .options(selectinload(BiomarkerDefinition.reference_ranges))
         # allowed_states is needed to (a) detect STATE biomarkers and (b)
         # resolve display + is_normal for the trends response. Without this

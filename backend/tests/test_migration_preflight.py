@@ -13,7 +13,6 @@ DDL runs. These tests pin the three states:
 
 from __future__ import annotations
 
-import ast
 import os
 import subprocess
 import sys
@@ -25,10 +24,15 @@ import psycopg2
 import pytest
 
 from app.core.config import settings
+from tests.alembic_head import current_head
 
 BACKEND = Path(__file__).resolve().parents[1]
 V080_HEAD = "b1y2o3k4s5e6"
-CURRENT_HEAD = "0030_reminder_timezone"
+
+
+# Derived, never hardcoded: a new migration moves the head without touching
+# this test.
+CURRENT_HEAD = current_head()
 
 
 def _admin_dsn() -> dict:
@@ -153,22 +157,5 @@ def test_database_at_head_is_not_refused(scratch_db, scratch_url):
 
 
 def test_recorded_revision_matches_the_chain_head():
-    """The test's head constant follows the migration lane automatically."""
-    revisions = {}
-    for path in (BACKEND / "alembic" / "versions").glob("0*.py"):
-        tree = ast.parse(path.read_text())
-        revision = down_revision = None
-        for node in tree.body:
-            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
-                continue
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            names = [target.id for target in targets if isinstance(target, ast.Name)]
-            value = node.value
-            if "revision" in names and isinstance(value, ast.Constant):
-                revision = value.value
-            if "down_revision" in names and isinstance(value, ast.Constant):
-                down_revision = value.value
-        revisions[revision] = down_revision
-
-    heads = set(revisions) - {down for down in revisions.values() if down}
-    assert heads == {CURRENT_HEAD}
+    """The lane has exactly one head, and the constant names it."""
+    assert current_head() == CURRENT_HEAD

@@ -30,6 +30,7 @@ import pytest
 
 from app.core.config import settings
 from app.services.audit.audit_chain import GENESIS_HASH, compute_entry_hash
+from tests.alembic_head import current_head
 
 BACKEND = Path(__file__).resolve().parents[1]
 TARGET = "0013_patient_access_grants"
@@ -169,7 +170,7 @@ def test_0014_backfills_chain_and_downgrade_removes_it(scratch_db, scratch_url):
     try:
         cur = conn.cursor()
         cur.execute("SELECT version_num FROM alembic_version")
-        assert cur.fetchone()[0] == "0030_reminder_timezone"
+        assert cur.fetchone()[0] == current_head()
 
         cur.execute(
             "SELECT chain_key, seq, prev_hash, entry_hash, action, resource_id, "
