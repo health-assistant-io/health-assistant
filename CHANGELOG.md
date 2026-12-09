@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A plain user can export their own record again.** The settings route now requires the patient export permission instead of the group one, and group/system scopes stay locked unless the matching export permission is held.
+
 - **Full backups now include immunizations.** The FHIR bundle carries each patient's `Immunization` (vaccine CVX code and administered date) and the restore path brings it back, closing a silent omission in export/import.
 
 ## [v0.14.0-rc.3] - 2026-12-09
