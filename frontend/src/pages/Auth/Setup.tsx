@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AuthShell } from '@neuronection/assistant-ui/auth-shell';
+import { HealthMark } from '@neuronection/assistant-ui';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
+import { uiLocaleOptions } from '../../lib/uiLanguages';
 import api from '../../api/axios';
 import AppVersion from '../../components/ui/AppVersion';
 import { useTranslation } from 'react-i18next';
+import packageJson from '../../../package.json';
 
 type SetupTokenMode = 'log' | 'env' | 'time' | 'disabled';
 
@@ -59,6 +63,8 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
   const navigate = useNavigate();
   const { login } = useAuthStore();
   const theme = useSettingsStore(state => state.theme);
+  const language = useSettingsStore(state => state.language);
+  const setLanguage = useSettingsStore(state => state.setLanguage);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -174,8 +180,25 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
   }
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-dark-bg px-4 py-8">
-      <div className="max-w-md w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
+    <AuthShell
+      logo={<HealthMark size={28} theme={theme === 'dark' ? 'dark' : 'light'} />}
+      appName="Health Assistant"
+      tagline={t('auth.setup_welcome')}
+      homeHref="https://health-assistant.io"
+      homeLabel={t('auth.mainSite')}
+      language={language}
+      onLanguageChange={setLanguage}
+      languages={uiLocaleOptions.map((option) => ({
+        id: option.value,
+        label: option.label,
+        description: option.description,
+        ariaLabel: option.ariaLabel,
+      }))}
+      version={packageJson.version}
+      footerNote={t('auth.footerNote')}
+      copyright="© 2026 Neuronection"
+    >
+      <div className="w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
         <div className="text-center mb-8">
           <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-16 h-16 mx-auto mb-4" alt={t('auth.setup_logo_alt')} />
           <h1 className="text-3xl font-bold text-blue-600">Health Assistant</h1>
@@ -321,7 +344,7 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
           </div>
         </form>
       </div>
-    </div>
+    </AuthShell>
   );
 }
 

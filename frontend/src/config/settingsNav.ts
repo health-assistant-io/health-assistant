@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  Bell,
   UserCircle,
   Shield,
   Palette,
@@ -14,7 +15,9 @@ import {
   Fingerprint,
   HardDrive,
   ShieldAlert,
+  SlidersHorizontal,
 } from 'lucide-react';
+import { SETTINGS_APPEARANCE_PATH, SETTINGS_GENERAL_PATH, SETTINGS_NOTIFICATIONS_PATH } from './settingsRoutes';
 
 /**
  * Role values as used at runtime (uppercase — see authSlice). Kept as a local
@@ -55,9 +58,11 @@ export interface SettingsNavHeader {
  * The Export & Import entry is gated to admins.
  */
 export const userSettingsNav: SettingsNavItem[] = [
+  { to: SETTINGS_GENERAL_PATH, icon: SlidersHorizontal, labelKey: 'settings.nav_general', labelFallback: 'General', end: true },
   { to: '/profile', icon: UserCircle, labelKey: 'settings.nav_profile', labelFallback: 'Profile', end: true },
   { to: '/settings/security', icon: Shield, labelKey: 'settings.nav_security', labelFallback: 'Security' },
-  { to: '/settings/appearance', icon: Palette, labelKey: 'settings.appearance_short', labelFallback: 'Appearance & Visualization' },
+  { to: SETTINGS_APPEARANCE_PATH, icon: Palette, labelKey: 'settings.appearance_short', labelFallback: 'Appearance & Visualization' },
+  { to: SETTINGS_NOTIFICATIONS_PATH, icon: Bell, labelKey: 'notifications.settings_tab', labelFallback: 'Notifications' },
   { to: '/settings/ai-config', icon: Cpu, labelKey: 'settings.nav_ai', labelFallback: 'AI Configuration' },
   { to: '/settings/integrations', icon: Plug, labelKey: 'common.integrations', labelFallback: 'Integrations' },
   { to: '/settings/export-import', icon: Download, labelKey: 'backup.title', labelFallback: 'Export & Import', roles: ['ADMIN', 'SYSTEM_ADMIN'] },

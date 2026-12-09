@@ -7,7 +7,7 @@ import { useSettingsStore } from '../../store/slices/settingsSlice';
 import { useTenantStore } from '../../store/slices/tenantSlice';
 import { listPatients } from '../../services/patientService';
 import { PatientSelect } from '../patients';
-import { Search, Settings, Menu, X, Sparkles, ArrowLeft, Link as LinkIcon, Info, UserCircle, ListChecks } from 'lucide-react';
+import { Bell, Search, Settings, Menu, X, Sparkles, ArrowLeft, Link as LinkIcon, Info, UserCircle, ListChecks } from 'lucide-react';
 import { useIsDesktop, useIsMobile } from '../../hooks/useMediaQuery';
 import { useSyncStatus } from '../ui/SyncIndicator';
 import { UserMenu, type UserMenuItem, type UserMenuStatus } from '../ui/user-menu';
@@ -145,6 +145,7 @@ function Header() {
     { id: '/profile', label: t('common.profile'), icon: UserCircle },
     { id: '/setup/wizard', label: t('setup.role.title'), icon: ListChecks },
     { id: '/settings', label: t('common.settings'), icon: Settings },
+    { id: '/notifications', label: t('common.notifications'), icon: Bell },
     { id: '/settings/integrations', label: t('common.integrations'), icon: LinkIcon },
     { id: '/about', label: t('common.about'), icon: Info },
   ];
@@ -299,6 +300,8 @@ function Header() {
             languages={uiLocaleOptions.map((option) => ({
               id: option.value,
               label: option.label,
+              description: option.description,
+              ariaLabel: option.ariaLabel,
             }))}
             theme={theme === 'dark' ? 'dark' : 'light'}
             onThemeChange={(next) => setTheme(next === 'dark' ? 'dark' : 'light')}
