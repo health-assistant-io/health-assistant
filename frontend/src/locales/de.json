@@ -1727,6 +1727,17 @@
     "start_date": "Startdatum",
     "indication": "Indikation",
     "no_active_reminders": "Für dieses Medikament sind keine eigenen Erinnerungen eingerichtet",
+    "add_reminder": "Erinnerung hinzufügen",
+    "delete_reminder": "Erinnerung löschen",
+    "reminder_every_day": "Täglich",
+    "reminder_load_failed": "Erinnerungen konnten nicht geladen werden.",
+    "reminder_create_failed": "Die Erinnerung konnte nicht gespeichert werden.",
+    "reminder_delete_failed": "Die Erinnerung konnte nicht gelöscht werden.",
+    "reminder_delete_confirm": "Diese Erinnerung löschen?",
+    "reminder_no_patient": "Wählen Sie einen Patienten, bevor Sie eine Erinnerung hinzufügen.",
+    "reminder_pick_day": "Wählen Sie mindestens einen Tag.",
+    "reminder_notification_title": "Medikamentenerinnerung: {{name}}",
+    "reminder_notification_body": "Es ist Zeit, {{name}} einzunehmen.",
     "loading_details": "Medikamentendetails werden geladen..."
   },
   "vaccinations": {
@@ -2961,6 +2972,9 @@
     "loading": "Wird geladen …",
     "empty": "Hier ist noch nichts.",
     "triggers_empty": "Keine aktiven geplanten Erinnerungen.",
+    "triggers_create": "Neue Erinnerung",
+    "triggers_create_hint": "Erinnerungen sind mit einem Medikament verknüpft. Öffnen Sie ein Medikament, um eine hinzuzufügen, ohne die Verordnung zu bearbeiten.",
+    "triggers_delete_confirm": "Diese Erinnerung löschen?",
     "next_run": "Nächster Lauf",
     "settings_subtitle": "Wählen Sie, wie und wann Health Assistant Sie benachrichtigt."
   },
