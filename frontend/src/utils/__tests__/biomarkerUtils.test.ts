@@ -167,12 +167,12 @@ describe('getObservationStatus — API-resolved range (BUG-015)', () => {
     expect(getObservationStatus(obs)).toBe('High');
   });
 
-  it('falls back to the legacy fields only when the resolved field is absent', () => {
-    const legacy = {
+  it('falls back to the older fields only when the resolved field is absent', () => {
+    const fallback = {
       normalized_value: 9,
       lab_reference_range: { min: 3, max: 7 },
     } as Observation;
-    expect(getObservationStatus(legacy)).toBe('High');
+    expect(getObservationStatus(fallback)).toBe('High');
   });
 });
 

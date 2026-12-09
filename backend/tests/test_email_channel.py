@@ -19,7 +19,7 @@ from app.core.config import is_loopback_host
 from app.services.notifications import email_channel as ec
 from tests.settings_factory import dev_settings, prod_settings
 
-INVITE_TOKEN = "inv_SENTINEL_0123456789"
+INVITE_TOKEN = "inv_SENTINEL_0123456789"  # gitleaks:allow (fixture sentinel)
 SMTP_PASSWORD = "smtp-SENTINEL-password"
 PATIENT_NAME = "Jane Doe"
 CLINICAL_VALUE = "hemoglobin 9.1 g/dL"

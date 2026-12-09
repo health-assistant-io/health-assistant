@@ -65,7 +65,7 @@ export interface Observation {
   /**
    * The range the API resolved for this result through the single resolver
    * (printed lab range → stratified catalog row → default), with provenance.
-   * Render this; the legacy fields below are only a fallback when absent.
+   * Render this; the fields below are only a fallback when it is absent.
    */
   resolved_reference_range?: {
     min?: number | null;

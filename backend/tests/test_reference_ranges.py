@@ -501,7 +501,10 @@ async def test_trends_resolve_unit_scoped_rows_against_the_normalized_unit():
                 tenant_id=tenant.id,
                 patient_id=patient.id,
                 status="final",
-                code={"coding": [{"system": "http://loinc.org", "code": "2339-0"}], "text": "Glucose"},
+                code={
+                    "coding": [{"system": "http://loinc.org", "code": "2339-0"}],
+                    "text": "Glucose",
+                },
                 subject={"reference": f"Patient/{patient.id}"},
                 biomarker_id=bio.id,
                 value_quantity={"value": 150.0, "unit": preferred.symbol},
@@ -567,13 +570,28 @@ async def test_trends_use_interpretation_when_the_range_has_no_bounds():
                 tenant_id=tenant.id,
                 patient_id=patient.id,
                 status="final",
-                code={"coding": [{"system": "http://loinc.org", "code": "9999-9"}], "text": "Marker"},
+                code={
+                    "coding": [{"system": "http://loinc.org", "code": "9999-9"}],
+                    "text": "Marker",
+                },
                 subject={"reference": f"Patient/{patient.id}"},
                 biomarker_id=bio.id,
                 value_quantity={"value": 42.0, "unit": "u"},
                 normalized_value=42.0,
                 lab_reference_range=[{"text": "target varies"}],
-                interpretation=[{"coding": [{"system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": "H"}]}],
+                interpretation=[
+                    {
+                        "coding": [
+                            {
+                                "system": (
+                                    "http://terminology.hl7.org/CodeSystem/"
+                                    "v3-ObservationInterpretation"
+                                ),
+                                "code": "H",
+                            }
+                        ]
+                    }
+                ],
             )
         )
         await session.commit()

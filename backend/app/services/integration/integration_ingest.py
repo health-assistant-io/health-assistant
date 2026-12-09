@@ -515,12 +515,12 @@ async def ingest_observations(
                     # must not resurrect it or trip the unique index.
                     report.deduped += 1
                     continue
-                old_key = observation_natural_key(matched)
+                previous_key = observation_natural_key(matched)
                 if apply_observation_correction(matched, obs):
                     report.updated += 1
                 else:
                     report.deduped += 1
-                _drop_natural_key(existing, old_key)
+                _drop_natural_key(existing, previous_key)
                 new_key = observation_natural_key(matched)
                 existing[new_key] = existing.get(new_key, 0) + 1
                 continue

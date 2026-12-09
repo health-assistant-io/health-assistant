@@ -62,8 +62,8 @@ export const getObservationStatus = (o: Observation | null | undefined): string 
   let max: number | null | undefined;
   // The backend resolved this range through the single resolver (printed lab
   // range → stratified catalog row → default). Trust it directly so the badge
-  // cannot disagree with the API. The legacy client-side resolution below is
-  // a display fallback only for responses that predate the field.
+  // cannot disagree with the API. The client-side resolution below is only a
+  // display fallback for responses that predate the field.
   const resolved = o.resolved_reference_range;
   if (resolved) {
     min = resolved.min ?? null;
