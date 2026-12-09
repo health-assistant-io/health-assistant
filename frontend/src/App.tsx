@@ -75,7 +75,9 @@ import {
   systemSettingsHeader,
 } from './config/settingsNav';
 import {
+  EXPORT_IMPORT_PERMISSION,
   SETTINGS_APPEARANCE_PATH,
+  SETTINGS_EXPORT_IMPORT_PATH,
   SETTINGS_GENERAL_PATH,
   SETTINGS_NOTIFICATIONS_PATH,
   SettingsLandingRedirect,
@@ -368,9 +370,10 @@ function App() {
             <Route path={SETTINGS_NOTIFICATIONS_PATH} element={<NotificationPreferences />} />
             <Route path="/settings/ai-config" element={<AIConfig scope="user" />} />
             <Route path="/settings/integrations" element={<Integrations />} />
-            {(user?.role === 'ADMIN' || user?.role === 'SYSTEM_ADMIN') && (
-              <Route path="/settings/export-import" element={<RequirePermission permission="export:group"><ExportImport /></RequirePermission>} />
-            )}
+            {/* Export/import is reachable by anyone allowed to export their
+                own patient record; the page hides group/system scopes unless
+                the matching export permission is held (BUG-010). */}
+            <Route path={SETTINGS_EXPORT_IMPORT_PATH} element={<RequirePermission permission={EXPORT_IMPORT_PERMISSION}><ExportImport /></RequirePermission>} />
           </Route>
           <Route path="/settings/integrations/:id" element={<IntegrationDetail />} />
           <Route path="/integrations/:domain/connected" element={<OAuthConnected />} />
