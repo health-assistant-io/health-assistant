@@ -40,7 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Re-extraction no longer destroys manual corrections.** Observations and medications attached to an examination now carry an `origin` marker; the extraction pipeline replaces only model-origin (`ai`) rows and keeps `manual`, `verified` and `rejected` rows, so a user's correction survives a re-run and a rejected suggestion is not offered again.
-- **AI extraction catalogs are tenant-scoped.** The prompt catalog and the persistence slug/name maps now read only the current tenant's catalog plus global rows, so another tenant's biomarker or medication names can never leak into the prompt or win the bind on write.
+- **Bridge-supplied examination records survive re-extraction.** Records pushed by the Android bridge are stamped as client data (`manual`), not AI output, so re-running extraction on the same examination no longer deletes them. Direct medication creates are stamped `manual` for the same reason.
+- **AI extraction catalogs are tenant-scoped.** The prompt catalog and the persistence slug/name maps now read only the current tenant's catalog plus global rows, so another tenant's biomarker or medication names can never leak into the prompt or win the bind on write. The auto-catalog slug de-dupe is tenant-scoped too, so a foreign tenant's slug no longer suppresses a new definition for the current tenant.
 
 ## [v0.14.0-rc.2] - 2026-12-06
 

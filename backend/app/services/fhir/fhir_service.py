@@ -987,6 +987,9 @@ async def create_medication(medication_data: dict, tenant_id: str | UUID) -> Med
         start_date=_parse_date(medication_data.get("start_date")),
         end_date=_parse_date(medication_data.get("end_date")),
         frequency=medication_data.get("frequency"),
+        # A direct create is a user/import decision, not AI extraction output
+        # (BUG-007); never fall back to the storage default.
+        origin=ExtractionOrigin.MANUAL,
     )
     assert_valid_fhir(new_med)
 
