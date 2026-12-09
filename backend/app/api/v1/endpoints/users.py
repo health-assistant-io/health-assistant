@@ -31,6 +31,7 @@ from app.services.tenancy.user_service import (
     create_user,
     get_user_by_email,
     get_user_by_id,
+    home_tenant_id_for_lookup,
     reset_login_failures,
     set_login_failures,
     update_user,
@@ -155,14 +156,10 @@ async def get_current_user_endpoint(
     the tenant filter entirely for non-switched SYSTEM_ADMIN (whose user
     row is in their own tenant).
     """
-    if current_user.role == Role.SYSTEM_ADMIN.value:
-        lookup_tenant = (
-            current_user.original_tenant_id if getattr(current_user, "switched", False) else None
-        )
-    else:
-        lookup_tenant = current_user.tenant_id
-
-    user = await get_user_by_id(current_user.user_id, tenant_id=lookup_tenant)
+    user = await get_user_by_id(
+        current_user.user_id,
+        tenant_id=home_tenant_id_for_lookup(current_user),
+    )
     if not user:
         raise HTTPException(status_code=404, detail="User not found in database")
 

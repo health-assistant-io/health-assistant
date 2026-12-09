@@ -363,7 +363,7 @@
       "adopters": {
         "career-assistant": "aligned (Account tab)",
         "health-assistant/core": "aligned (Profile + Security)",
-        "study-assistant": "pending (AccountCard sits in General; plan 82 P3 inventory)",
+        "study-assistant": "aligned (Account tab; plan 85)",
         "desktop-assistant": "n/a (single-user local product)"
       }
     },
@@ -381,7 +381,7 @@
       "adopters": {
         "career-assistant": "aligned (Account security card)",
         "health-assistant/core": "aligned (/settings/security)",
-        "study-assistant": "pending (password/sessions inside AccountCard; plan 82 P3 inventory)",
+        "study-assistant": "aligned (Account tab; plan 85)",
         "desktop-assistant": "n/a (single-user local product)"
       }
     },
@@ -760,6 +760,15 @@
           ]
         },
         {
+          "id": "account",
+          "group": "app",
+          "domains": [
+            "app.account",
+            "app.security"
+          ],
+          "note": "plan 85: AccountCard moved out of General; profile is the separate /profile route"
+        },
+        {
           "id": "ai",
           "group": "ai",
           "sections": [
@@ -867,6 +876,7 @@
       "quick_switch_target": "account-menu",
       "target_tabs": [
         "general",
+        "account",
         "ai",
         "tools",
         "data",
@@ -1219,7 +1229,9 @@
             "identity",
             "language",
             "theme",
+            "profile",
             "settings",
+            "notifications",
             "about",
             "logout"
           ],
@@ -1228,13 +1240,12 @@
           ]
         },
         "routes": {
-          "profile": null,
-          "account": "/settings?tab=general",
+          "profile": "/profile",
+          "account": "/settings?tab=account",
           "notification_inbox": "/notifications",
           "notification_preferences": null
         },
         "gaps": {
-          "profile": "no identity page",
           "notification_preferences": "no preference surface"
         }
       },

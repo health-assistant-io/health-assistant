@@ -4,8 +4,8 @@
 
 Every route with its principal class, the permission the central gate
 requires and the scope it must be held at — resolved from
-`backend/app/core/authz/route_policy.py` (the declaration of record, ADR
-0054 Phase 1b) against the route inventory (the class baseline).
+`backend/app/core/authz/route_policy.py` (the declaration of record, Phase 1b)
+against the route inventory (the class baseline).
 `—` means the route is enforced by its class mechanism (public metadata,
 auth bootstrap, token principals, WebSockets) or is auth-only self-service.
 Regenerate with:
@@ -523,6 +523,7 @@ public docs tree.
 
 | Route | Class | Permission | Required scope | Rule |
 |---|---|---|---|---|
+| `GET /api/v1/me/profile` | `session` | — (auth/class mechanism) | — | `me-self-service` |
 | `PATCH /api/v1/me/password` | `session` | — (auth/class mechanism) | — | `me-self-service` |
 
 ### `me_access`
@@ -802,6 +803,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 475 routes resolve under the central resolver; 362 session routes enforce a permission + scope at the gate.
-- 113 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
+- 476 routes resolve under the central resolver; 362 session routes enforce a permission + scope at the gate.
+- 114 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

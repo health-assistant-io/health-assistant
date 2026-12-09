@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuronection.dev/contracts/user-profile.schema.json",
+  "title": "Family user-profile envelope (schema 1)",
+  "$comment": "The account-level profile projection shared by career, study and health (ADR-0081 / plan 85). The envelope is closed; product-specific growth lives in the open `details` object, whose version is embedded as `details.schemaVersion`. `email` and `userId` are identity facts and are read-only; `fullName` is a producer field (identity for study/health, default profile for career); only `displayName` is writable. `updatedAt` is the last profile-relevant change, except health documents its account-row timestamp. No secrets, clinical records or external avatar URLs.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "userId",
+    "displayName",
+    "fullName",
+    "email",
+    "avatarUrl",
+    "bio",
+    "timezone",
+    "links",
+    "details",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "$comment": "Envelope contract version. A new common field is a schema 2 decision, not additive growth inside 1."
+    },
+    "userId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "$comment": "The account identity id (users.id), never a product profiles.id."
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "$comment": "The writable preferred name. Servers return an effective non-empty value: stored display name -> full name -> email local-part, truncated to 160."
+    },
+    "fullName": {
+      "type": "string",
+      "maxLength": 200,
+      "$comment": "Read-only producer field: users.full_name for study/health, default profile basics.full_name for career. May be empty."
+    },
+    "email": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 320,
+      "pattern": "^[^@\\s]+@[^@\\s]+$",
+      "$comment": "The account login email, never a product contact email. Read-only."
+    },
+    "avatarUrl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500,
+      "pattern": "^/(?!/)",
+      "$comment": "Same-origin authenticated path or null. External URLs and protocol-relative paths are forbidden (tracking/IP leak, CSP)."
+    },
+    "bio": {
+      "type": "string",
+      "maxLength": 2000,
+      "$comment": "Plain text, newlines allowed; rendered as text, never HTML."
+    },
+    "timezone": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64,
+      "pattern": "^(?:UTC|[A-Za-z0-9_+\\-]+(?:/[A-Za-z0-9_+\\-]+)+)$",
+      "$comment": "IANA zone or null; the backend validates with zoneinfo. Never a UTC-offset string."
+    },
+    "links": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/link"
+      },
+      "$comment": "Ordered, bounded list; the child rows in study carry sort_order."
+    },
+    "details": {
+      "$ref": "#/$defs/details",
+      "$comment": "Product-owned detail document; family schema checks only the object/version/product keys."
+    },
+    "updatedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "$comment": "UTC ISO 8601 date-time. Last profile-relevant change where the product can provide it; health documents its broader account-row timestamp."
+    }
+  },
+  "$defs": {
+    "link": {
+      "type": "object",
+      "required": [
+        "kind",
+        "url",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "linkedin",
+            "github",
+            "portfolio",
+            "website",
+            "other"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://",
+          "$comment": "Only http(s); the pattern accepts the uppercase scheme career can store."
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 120
+        }
+      }
+    },
+    "details": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "product"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "$comment": "Product detail version, independent of the envelope version."
+        },
+        "product": {
+          "enum": [
+            "career",
+            "health",
+            "study"
+          ],
+          "$comment": "Closed family roster; desktop has no profile envelope."
+        }
+      }
+    }
+  }
+}
