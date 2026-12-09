@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "health",
-  "updated": "2026-12-03",
+  "updated": "2026-12-09",
   "capabilities": [
     {
       "id": "own-your-records",
@@ -123,7 +123,7 @@
     {
       "id": "share-your-care-team",
       "verb": "Share your record with the people who treat you",
-      "summary": "Grant your doctor or a family caregiver access to specific records with a chosen permission level and optional expiry - you decide who sees what, and you can revoke in one click.",
+      "summary": "Grant staff in your organization access to a patient's record with a chosen permission level and optional expiry; patient-initiated shares are request-based and audited.",
       "category": "privacy",
       "status": "shipped",
       "proofs": [
@@ -362,7 +362,7 @@
       "category": "automate",
       "status": "shipped",
       "proofs": [
-        "Medication and follow-up reminders fire on Celery beat schedules",
+        "Medication reminders fire on Celery beat schedules",
         "Threshold alerts evaluate on observation ingestion — a bad result alerts immediately",
         "Delivery is real-time in-app (WebSocket) and Web Push (VAPID)",
         "Per-kind preferences with inline mute and digest collapsing"
