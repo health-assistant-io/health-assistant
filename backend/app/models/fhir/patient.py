@@ -242,6 +242,13 @@ class Observation(
     # chokepoint's ``unit_unconverted`` marker (BUG-008). Kept out of the FHIR
     # projection on purpose.
     meta_data = Column(JSONB, nullable=True)
+    # Groups the rows that make up ONE clinical reading (BUG-013). Blood
+    # pressure can arrive as one FHIR panel row (``85354-9`` with
+    # ``component[]``) or as separate systolic/diastolic observations; the
+    # latter share a ``reading_id`` and one ``effective_datetime`` so charts and
+    # status treat them as a single reading. The rows themselves are never
+    # merged or deleted. Not part of the FHIR projection.
+    reading_id = Column(PG_UUID(as_uuid=True), nullable=True)
 
     # Relationships
     biomarker = relationship("BiomarkerDefinition", lazy="selectin")
@@ -269,6 +276,7 @@ class Observation(
             "component": self.component,
             "comment": self.comment,
             "performer": self.performer,
+            "reading_id": str(self.reading_id) if self.reading_id else None,
             "biomarker_id": str(self.biomarker_id) if self.biomarker_id else None,
             "biomarker_slug": self.biomarker.slug if self.biomarker else None,
             "biomarker_info": self.biomarker.info if self.biomarker else None,
@@ -331,6 +339,7 @@ class Observation(
         Index("ix_observation_tenant_patient", "tenant_id", "subject"),
         Index("ix_observation_tenant_code", "tenant_id", "code"),
         Index("ix_observation_tenant_date", "tenant_id", "effective_datetime"),
+        Index("ix_observation_reading_id", "reading_id"),
         # Expression index on the extracted JSONB path — the most-used query
         # pattern in the codebase (12+ call sites do
         # ``subject["reference"].astext == "Patient/<uuid>"``). Without this

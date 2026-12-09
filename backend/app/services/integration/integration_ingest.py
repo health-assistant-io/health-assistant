@@ -354,6 +354,13 @@ async def ingest_observations(
 
     await map_observations_to_biomarkers(db, observations)
 
+    # BUG-013: a systolic/diastolic pair is ONE reading. Give the two rows a
+    # shared reading id and a single timestamp before dedup/telemetry split;
+    # the rows themselves are kept (no merge, no delete).
+    from app.services.biomarkers.blood_pressure import group_blood_pressure_readings
+
+    group_blood_pressure_readings(observations)
+
     for obs in observations:
         if obs.biomarker_id is None:
             code, display = _observation_code_label(obs)

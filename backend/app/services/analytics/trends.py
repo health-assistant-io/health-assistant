@@ -2,6 +2,7 @@
 """Biomarker trends (slug resolution, OHLC buckets, series assembly)."""
 
 import logging
+from types import SimpleNamespace
 
 from app.services.analytics.status import (
     _get_observation_status,
@@ -23,9 +24,110 @@ from app.services.analytics.types import (
     selectinload,
     units_are_compatible,
 )
+from app.services.biomarkers.blood_pressure import (
+    BP_DIASTOLIC_CODE,
+    BP_PANEL_CODE,
+    BP_SYSTOLIC_CODE,
+)
 from app.services.biomarkers.observation_normalizer import is_unit_unconverted
 
 logger = logging.getLogger(__name__)
+
+_BP_MARKER_CODES = frozenset({BP_SYSTOLIC_CODE, BP_DIASTOLIC_CODE})
+
+
+def _coding_codes(concept) -> list[str]:
+    if not isinstance(concept, dict):
+        return []
+    return [
+        coding["code"]
+        for coding in concept.get("coding") or []
+        if isinstance(coding, dict) and isinstance(coding.get("code"), str)
+    ]
+
+
+def _blood_pressure_marker_code(concept) -> str | None:
+    for code in _coding_codes(concept):
+        if code in _BP_MARKER_CODES:
+            return code
+    return None
+
+
+def _component_views(obs, bio_by_code: dict):
+    """One trend view per numeric ``component[]`` of a blood-pressure panel.
+
+    A blood-pressure panel (``85354-9``) has no top-level value, so the
+    numeric reader used to skip it entirely. Each component is projected as a
+    standalone view: both markers then appear at the panel's single timestamp.
+    Non-BP panels keep their existing behaviour (not expanded here).
+    """
+    component_codes = {
+        code
+        for component in getattr(obs, "component", None) or []
+        if isinstance(component, dict)
+        for code in _coding_codes(component.get("code"))
+    }
+    if (
+        BP_PANEL_CODE not in _coding_codes(getattr(obs, "code", None))
+        and not (component_codes & _BP_MARKER_CODES)
+    ):
+        return []
+    views = []
+    for component in getattr(obs, "component", None) or []:
+        if not isinstance(component, dict):
+            continue
+        code = component.get("code")
+        value_quantity = component.get("valueQuantity")
+        if (
+            not isinstance(code, dict)
+            or not isinstance(value_quantity, dict)
+            or value_quantity.get("value") is None
+        ):
+            continue
+        b_def = next(
+            (bio_by_code[c] for c in _coding_codes(code) if c in bio_by_code),
+            None,
+        )
+        views.append(
+            SimpleNamespace(
+                id=obs.id,
+                reading_id=getattr(obs, "reading_id", None),
+                patient_id=getattr(obs, "patient_id", None),
+                code=code,
+                biomarker_id=b_def.id if b_def else None,
+                biomarker=b_def,
+                effective_datetime=obs.effective_datetime,
+                value_quantity=value_quantity,
+                value_string=None,
+                value_codeable_concept=None,
+                normalized_value=None,
+                raw_value=None,
+                relative_score=None,
+                reference_range=component.get("referenceRange") or obs.reference_range,
+                interpretation=component.get("interpretation") or obs.interpretation,
+                performer=obs.performer,
+                examination_id=obs.examination_id,
+                document_id=obs.document_id,
+                raw_unit_id=None,
+                meta_data=getattr(obs, "meta_data", None),
+                status=getattr(obs, "status", "final"),
+                component=None,
+                lab_reference_range=None,
+            )
+        )
+    return views
+
+
+def _expand_components(observations, bio_by_code: dict):
+    """Replace a panel row with one view per marker component it carries."""
+    expanded = []
+    for obs in observations:
+        views = _component_views(obs, bio_by_code)
+        if views:
+            expanded.extend(views)
+        else:
+            expanded.append(obs)
+    return expanded
 
 
 def _class_label(b_def) -> str | None:
@@ -81,6 +183,7 @@ async def get_biomarker_trends(
 
         expanded_terms = list(text_codes)
         matched_def_ids = []
+        matched_def_codes = set()
 
         def_filters = []
         if text_codes:
@@ -99,6 +202,8 @@ async def get_biomarker_trends(
             def_res = await db.execute(select(BiomarkerDefinition).where(def_filter))
             for b in def_res.scalars().all():
                 matched_def_ids.append(b.id)
+                if b.code:
+                    matched_def_codes.add(b.code)
                 if b.name:
                     expanded_terms.append(b.name)
                 if b.aliases:
@@ -122,6 +227,22 @@ async def get_biomarker_trends(
         # Match by slug via the join (mapped observations)
         for code in text_codes:
             filter_clauses.append(BiomarkerDefinition.slug.ilike(f"%{code}%"))
+        # BUG-013: a blood-pressure panel row carries its markers in
+        # ``component[]`` and its top-level code is the panel LOINC code, so a
+        # request filtered to the systolic/diastolic marker must still include
+        # the panel row for the component expansion to run.
+        requested_marker_codes = {
+            code
+            for code in (matched_def_codes | set(text_codes))
+            if code in _BP_MARKER_CODES
+        }
+        if requested_marker_codes:
+            from sqlalchemy import Text, cast
+
+            for marker_code in requested_marker_codes:
+                filter_clauses.append(
+                    cast(Observation.component, Text).ilike(f'%"{marker_code}"%')
+                )
         # Match by biomarker_id directly (mapped observations)
         if matched_def_ids:
             filter_clauses.append(Observation.biomarker_id.in_(matched_def_ids))
@@ -171,6 +292,15 @@ async def get_biomarker_trends(
             for alias in b.aliases:
                 if alias.lower() not in bio_name_map:
                     bio_name_map[alias.lower()] = b
+
+    # BUG-013: a blood-pressure panel row stores its markers in ``component[]``
+    # and has no top-level value. Expand it into one view per marker (resolved
+    # by the component's LOINC code) so both the systolic and the diastolic
+    # series render from the panel's single timestamp.
+    bio_code_map = {
+        b.code: b for b in bio_map_def.values() if getattr(b, "code", None)
+    }
+    observations = _expand_components(observations, bio_code_map)
 
     # Stratified reference ranges (audit B9/F3): load the patient once so the
     # fallback range below can be resolved by sex/age instead of using the
@@ -280,6 +410,11 @@ async def get_biomarker_trends(
                 }
 
     trends = {}
+    # BUG-013: one reading must not be counted twice when a source sends both a
+    # panel row and its separate component rows. The key is
+    # (patient, marker, timestamp) — the grouped rows and the panel share the
+    # same single timestamp after ``group_blood_pressure_readings``.
+    bp_reading_seen: set[tuple] = set()
     from datetime import datetime
 
     for obs in observations:
@@ -521,6 +656,17 @@ async def get_biomarker_trends(
                     if unit_unconverted and ref_range_min is None and ref_range_max is None
                     else await _get_observation_status(name, val, obs, ref_range_min, ref_range_max)
                 )
+
+            marker_code = _blood_pressure_marker_code(obs.code)
+            if marker_code is not None:
+                bp_key = (
+                    str(getattr(obs, "patient_id", None)),
+                    marker_code,
+                    obs_date.isoformat() if obs_date else None,
+                )
+                if bp_key in bp_reading_seen:
+                    continue
+                bp_reading_seen.add(bp_key)
 
             trends[key].append(
                 {

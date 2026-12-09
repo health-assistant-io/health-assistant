@@ -832,6 +832,68 @@ async def test_happy_path_lands_telemetry_canonical_units_and_the_device(integra
     await client.aclose()
 
 
+def _blood_pressure_body() -> dict:
+    created = _epoch(2026, 10, 20, 9, 0, 0)
+    return {
+        "status": 0,
+        "body": {
+            "measuregrps": [
+                _measuregrp(
+                    20,
+                    created,
+                    [_measure(140, type_=10), _measure(70, type_=9)],
+                )
+            ],
+            "more": False,
+        },
+    }
+
+
+@pytest.mark.asyncio
+async def test_blood_pressure_pair_is_one_reading_with_both_trends(integration):
+    """BUG-013: a Withings 140/70 group is one reading, one timestamp, two trends."""
+    from app.services.analytics import get_biomarker_trends
+
+    await _seal_oauth_slot(integration, access_expires_at=_live_slot())
+    client = _fixture_server(measure_body=_blood_pressure_body())
+
+    result = await _run_sync(integration, client)
+    assert result.fhir_persisted == 2, "both markers are stored as source rows"
+
+    async with AsyncSessionLocal() as db:
+        observations = (
+            (
+                await db.execute(
+                    select(Observation).where(
+                        Observation.tenant_id == integration.tenant_id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert len(observations) == 2
+        assert observations[0].reading_id == observations[1].reading_id is not None
+        assert observations[0].effective_datetime == observations[1].effective_datetime
+        assert {o.value_quantity["value"] for o in observations} == {140.0, 70.0}
+
+        trends = await get_biomarker_trends(
+            tenant_id=str(integration.tenant_id),
+            patient_id=str(integration.patient_id),
+            period="all-time",
+            db=db,
+        )
+    biomarkers = trends["biomarkers"]
+    sys_key = next(key for key in biomarkers if "systolic" in key)
+    dia_key = next(key for key in biomarkers if "diastolic" in key)
+    assert len(biomarkers[sys_key]) == 1 and biomarkers[sys_key][0]["value"] == 140.0
+    assert len(biomarkers[dia_key]) == 1 and biomarkers[dia_key][0]["value"] == 70.0
+    assert biomarkers[sys_key][0]["date"] == biomarkers[dia_key][0]["date"], (
+        "the reading has one timestamp, not 09:00 and 09:05"
+    )
+    await client.aclose()
+
+
 @pytest.mark.asyncio
 async def test_resync_writes_zero_duplicates(integration):
     await _seal_oauth_slot(integration, access_expires_at=_live_slot())

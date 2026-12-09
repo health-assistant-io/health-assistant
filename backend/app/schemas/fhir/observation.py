@@ -46,6 +46,7 @@ class ObservationCreate(ObservationBase):
     comment: str | None = None
     performer: list[dict[str, Any]] | None = None
     component: list[dict[str, Any]] | None = None
+    reading_id: UUID | None = None
     # Provenance of the row (BUG-007). AI extraction stays the storage default;
     # a connector/client-supplied row must stamp ``MANUAL`` explicitly so a
     # later re-extraction of its examination preserves it.
