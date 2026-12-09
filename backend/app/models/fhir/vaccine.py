@@ -263,7 +263,7 @@ class PatientImmunization(
         # fields as a one-of, and a present-but-None ``occurrenceDateTime``
         # fails validation. Only emit it when the record has a date — the
         # write service refuses to create an undated record, and the export
-        # then fails loudly for any legacy row instead of dropping it.
+        # then fails loudly for any such stored row instead of dropping it.
         administered_at = fhir_isoformat(self.administered_at)
         if administered_at:
             data["occurrenceDateTime"] = administered_at
