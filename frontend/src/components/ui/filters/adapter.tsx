@@ -1,11 +1,14 @@
 import React from 'react';
-import type { TFunction } from 'i18next';
 import type { FilterBarLabels, FilterFacet, FilterOption, FilterValue as LibraryFilterValue } from '@neuronection/assistant-ui/filters';
 import { DynamicIcon } from '../DynamicIcon';
 import type { FacetDefinition, FacetIcon, FacetOption, FilterValue } from './types';
 
-/** Translation function shape the adapters need, using i18next's overloads. */
-export type Translate = TFunction;
+/**
+ * Translation function shape the adapters need (kept structural, not
+ * i18next-specific). `options` is `any` so both i18next's `TFunction` and
+ * plain structural mocks in tests satisfy it.
+ */
+export type Translate = (key: string, options?: any) => string;
 
 /** Render a facet icon — DynamicIcon for strings/IconConfigs, raw node otherwise. */
 export function renderFacetIcon(icon: FacetIcon | undefined | null, className: string): React.ReactNode {

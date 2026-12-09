@@ -1,7 +1,6 @@
-import type { TFunction } from 'i18next';
 import type { AIStreamMessage } from '../../services/aiAssistanceService';
 
-export type TranslateFn = TFunction;
+export type TranslateFn = (key: string, options?: any) => string;
 
 /**
  * Map a streamed AI error to a localized, user-facing message.
