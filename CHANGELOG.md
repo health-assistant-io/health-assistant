@@ -11,8 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The capability wall now states the care-team and reminder behaviour the code actually ships.** Care-team sharing is described as staff grants on a patient's record with ranked permission and optional expiry plus request-based patient shares, and the reminder proof claims medication reminders only — the "family caregiver", "specific records" and follow-up-reminder claims are removed (BUG-011/027/030).
+
 ### Fixed
 
+- **A plain user can export their own record again.** The settings route now requires the patient export permission instead of the group one, and group/system scopes stay locked unless the matching export permission is held.
 - **Reminders fire at the wall-clock time in the user's timezone.** Trigger times were computed against UTC, so a 09:00 dose fired at 11:00 in Athens and 01:00 in California. A trigger now resolves its IANA zone from the trigger config, then the user's zone, then the tenant's, then UTC, and both DST transitions produce exactly one reminder (an ambiguous fall-back time takes its first occurrence; a nonexistent spring-forward time is shifted forward on the same day). The zone is set on `PATCH /api/v1/me/timezone` and the existing tenant update; invalid IANA names are rejected.
 - **Medication reminders are a real list/create/delete surface.** The medication page loads the user's existing triggers, creates and deletes them through the notification API, and the copy is translated; the fabricated "Daily Routine" card is gone.
 - **Full backups now include immunizations.** The FHIR bundle carries each patient's `Immunization` (vaccine CVX code and administered date) and the restore path brings it back, closing a silent omission in export/import.

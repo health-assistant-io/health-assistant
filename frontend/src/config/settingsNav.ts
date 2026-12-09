@@ -17,7 +17,12 @@ import {
   ShieldAlert,
   SlidersHorizontal,
 } from 'lucide-react';
-import { SETTINGS_APPEARANCE_PATH, SETTINGS_GENERAL_PATH, SETTINGS_NOTIFICATIONS_PATH } from './settingsRoutes';
+import {
+  SETTINGS_APPEARANCE_PATH,
+  SETTINGS_EXPORT_IMPORT_PATH,
+  SETTINGS_GENERAL_PATH,
+  SETTINGS_NOTIFICATIONS_PATH,
+} from './settingsRoutes';
 
 /**
  * Role values as used at runtime (uppercase — see authSlice). Kept as a local
@@ -31,6 +36,8 @@ export type SettingsRole = 'SYSTEM_ADMIN' | 'ADMIN' | 'MANAGER' | 'USER';
  *
  * - `labelKey`     i18n key (with `labelFallback` if missing).
  * - `roles`        optional gate; item is hidden for users whose role isn't listed.
+ * - `permissions`  optional gate; item is hidden unless the access mirror holds
+ *                  any of these (ADR 0054 — the real permission, not the role).
  * - `end`          forwarded to NavLink — set on an index/landing route so it
  *                  doesn't stay "active" when a sibling is selected.
  */
@@ -40,6 +47,7 @@ export interface SettingsNavItem {
   labelKey: string;
   labelFallback: string;
   roles?: SettingsRole[];
+  permissions?: string[];
   end?: boolean;
 }
 
@@ -55,7 +63,8 @@ export interface SettingsNavHeader {
 
 /**
  * User-level ("My Settings"). Reaches across to /profile and /settings/*.
- * The Export & Import entry is gated to admins.
+ * Export & Import is gated by the patient export permission so a plain USER
+ * can export their own record; the page hides wider scopes itself.
  */
 export const userSettingsNav: SettingsNavItem[] = [
   { to: SETTINGS_GENERAL_PATH, icon: SlidersHorizontal, labelKey: 'settings.nav_general', labelFallback: 'General', end: true },
@@ -65,7 +74,7 @@ export const userSettingsNav: SettingsNavItem[] = [
   { to: SETTINGS_NOTIFICATIONS_PATH, icon: Bell, labelKey: 'notifications.settings_tab', labelFallback: 'Notifications' },
   { to: '/settings/ai-config', icon: Cpu, labelKey: 'settings.nav_ai', labelFallback: 'AI Configuration' },
   { to: '/settings/integrations', icon: Plug, labelKey: 'common.integrations', labelFallback: 'Integrations' },
-  { to: '/settings/export-import', icon: Download, labelKey: 'backup.title', labelFallback: 'Export & Import', roles: ['ADMIN', 'SYSTEM_ADMIN'] },
+  { to: SETTINGS_EXPORT_IMPORT_PATH, icon: Download, labelKey: 'backup.title', labelFallback: 'Export & Import', permissions: ['export:patient'] },
 ];
 
 export const userSettingsHeader: SettingsNavHeader = {
