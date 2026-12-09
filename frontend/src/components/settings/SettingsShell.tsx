@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/slices/authSlice';
+import { useAccessStore } from '../../store/slices/accessSlice';
 import type { SettingsNavItem, SettingsNavHeader, SettingsRole } from '../../config/settingsNav';
 import {
   SettingsShell as LibrarySettingsShell,
@@ -24,11 +25,13 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
   const { t } = useTranslation();
   const { user } = useAuthStore();
   const userRole = user?.role as SettingsRole | undefined;
+  const permissions = useAccessStore((s) => s.permissions);
   const location = useLocation();
   const navigate = useNavigate();
 
   const items: LibraryNavItem[] = nav
     .filter((item) => !userRole || !item.roles || item.roles.includes(userRole))
+    .filter((item) => !item.permissions || item.permissions.some((p) => permissions.has(p)))
     .map(({ to, icon, labelKey, labelFallback }) => ({
       id: to,
       icon,
