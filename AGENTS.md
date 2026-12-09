@@ -31,7 +31,7 @@ core/
 ```bash
 # Backend (needs the dev DB up: docker/docker-compose.dev-db.yml)
 ./scripts/run-dev.sh                          # honcho: backend + worker + beat + flower + frontend
-cd backend && ./run-tests.sh [tests/test_x.py] # pytest (async; requires the migrated test DB)
+cd backend && ./run-tests.sh [test_x.py]      # pytest (async; requires the migrated test DB)
 cd backend && ruff check && ruff format        # lint/format
 bash scripts/install.selftest.sh              # install path (offline; no Docker daemon)
 # Frontend
@@ -40,6 +40,9 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
 - Backend tests: `backend/pyproject.toml` `[tool.pytest.ini_options]`
   (`asyncio_mode=auto`, `.env.test`). Real Postgres test DB required
   (`conftest.py` runs `alembic upgrade head`).
+- `./run-tests.sh` accepts `test_x.py`, `tests/test_x.py` and a directory
+  (`tests/` or a subdirectory such as `fixtures`); the plain and prefixed
+  file forms resolve to the same file.
 - `PYTHONPATH=.` from `backend/` — the extension subsystem is an ordinary
   `app.*` package (`app/extensions/`).
 
