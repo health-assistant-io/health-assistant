@@ -128,6 +128,11 @@
       "owner": "integrations"
     },
     {
+      "route": "DELETE /api/v1/me",
+      "route_class": "session",
+      "owner": "me"
+    },
+    {
       "route": "DELETE /api/v1/me/mfa",
       "route_class": "session",
       "owner": "me_mfa"

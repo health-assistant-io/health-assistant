@@ -523,6 +523,7 @@ public docs tree.
 
 | Route | Class | Permission | Required scope | Rule |
 |---|---|---|---|---|
+| `DELETE /api/v1/me` | `session` | `lifecycle:request` | `own` | `me-self-erase` |
 | `GET /api/v1/me/profile` | `session` | — (auth/class mechanism) | — | `me-self-service` |
 | `PATCH /api/v1/me/password` | `session` | — (auth/class mechanism) | — | `me-self-service` |
 
@@ -803,6 +804,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 476 routes resolve under the central resolver; 362 session routes enforce a permission + scope at the gate.
+- 477 routes resolve under the central resolver; 363 session routes enforce a permission + scope at the gate.
 - 114 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.
