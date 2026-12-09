@@ -242,6 +242,98 @@ async def test_fhir_panel_renders_both_markers():
 
 
 @pytest.mark.asyncio
+async def test_tenant_scope_keeps_foreign_bp_definition_out():
+    """BUG-003/BUG-013: same LOINC code in two tenants must not cross over."""
+    base = datetime(2026, 10, 20, 9, 0, tzinfo=UTC)
+    async with AsyncSessionLocal() as session:
+        tenant_a = TenantModel(id=uuid.uuid4(), name="A", slug=f"bp-a-{uuid.uuid4().hex[:8]}")
+        tenant_b = TenantModel(id=uuid.uuid4(), name="B", slug=f"bp-b-{uuid.uuid4().hex[:8]}")
+        session.add_all([tenant_a, tenant_b])
+        await session.flush()
+        patient_a = Patient(
+            id=uuid.uuid4(),
+            tenant_id=tenant_a.id,
+            name={"family": "A", "given": ["BP"]},
+            gender="UNKNOWN",
+        )
+        session.add(patient_a)
+
+        def bp_def(tenant, slug, code, name):
+            return BiomarkerDefinition(
+                slug=slug,
+                coding_system=CodingSystem.LOINC,
+                code=code,
+                name=name,
+                aliases=[],
+                value_type=BiomarkerValueType.QUANTITY,
+                scope=CatalogScope.TENANT,
+                tenant_id=tenant.id,
+            )
+
+        a_sys = bp_def(tenant_a, "a-systolic", SYSTOLIC, "A Systolic")
+        a_dia = bp_def(tenant_a, "a-diastolic", DIASTOLIC, "A Diastolic")
+        b_sys = bp_def(tenant_b, "b-systolic", SYSTOLIC, "B Systolic")
+        session.add_all([a_sys, a_dia, b_sys])
+        await session.flush()
+
+        # Grouped rows use A's definitions directly.
+        session.add_all(
+            [
+                Observation(
+                    tenant_id=tenant_a.id,
+                    patient_id=patient_a.id,
+                    status="final",
+                    code={"coding": [{"system": LOINC, "code": SYSTOLIC}]},
+                    subject={"reference": f"Patient/{patient_a.id}"},
+                    biomarker_id=a_sys.id,
+                    value_quantity={"value": 140, "unit": "mmHg"},
+                    effective_datetime=base,
+                    reading_id=uuid.uuid4(),
+                ),
+                Observation(
+                    tenant_id=tenant_a.id,
+                    patient_id=patient_a.id,
+                    status="final",
+                    code={"coding": [{"system": LOINC, "code": DIASTOLIC}]},
+                    subject={"reference": f"Patient/{patient_a.id}"},
+                    biomarker_id=a_dia.id,
+                    value_quantity={"value": 70, "unit": "mmHg"},
+                    effective_datetime=base,
+                    reading_id=uuid.uuid4(),
+                ),
+                # A panel resolves its markers through the LOINC code map —
+                # the path where B's definition used to win.
+                Observation(
+                    tenant_id=tenant_a.id,
+                    patient_id=patient_a.id,
+                    status="final",
+                    code={"coding": [{"system": LOINC, "code": PANEL}]},
+                    subject={"reference": f"Patient/{patient_a.id}"},
+                    value_quantity=None,
+                    effective_datetime=base + timedelta(days=30),
+                    component=[
+                        {
+                            "code": {"coding": [{"system": LOINC, "code": SYSTOLIC}]},
+                            "valueQuantity": {"value": 135, "unit": "mmHg"},
+                        },
+                        {
+                            "code": {"coding": [{"system": LOINC, "code": DIASTOLIC}]},
+                            "valueQuantity": {"value": 68, "unit": "mmHg"},
+                        },
+                    ],
+                ),
+            ]
+        )
+        await session.commit()
+        tenant_a_id, patient_a_id = tenant_a.id, patient_a.id
+
+    bm = (await _trends(tenant_a_id, patient_a_id))["biomarkers"]
+    assert set(bm) == {"a-systolic", "a-diastolic"}, "no foreign tenant slug leaks in"
+    assert [p["value"] for p in bm["a-systolic"]] == [140, 135]
+    assert [p["value"] for p in bm["a-diastolic"]] == [70, 68]
+
+
+@pytest.mark.asyncio
 async def test_duplicate_panel_and_components_do_not_double_count():
     from app.extensions.sdk.fhir import fhir_observation_to_create
     from app.services.fhir.fhir_helpers import coerce_observation_patient_ids

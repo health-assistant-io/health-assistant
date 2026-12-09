@@ -199,7 +199,15 @@ async def get_biomarker_trends(
 
         if def_filters:
             def_filter = or_(*def_filters)
-            def_res = await db.execute(select(BiomarkerDefinition).where(def_filter))
+            # Tenant isolation (BUG-003): only this tenant's overrides and the
+            # global catalog may resolve a requested code/slug/name.
+            def_res = await db.execute(
+                select(BiomarkerDefinition).where(
+                    def_filter,
+                    (BiomarkerDefinition.tenant_id == tenant_id)
+                    | BiomarkerDefinition.tenant_id.is_(None),
+                )
+            )
             for b in def_res.scalars().all():
                 matched_def_ids.append(b.id)
                 if b.code:
@@ -262,9 +270,20 @@ async def get_biomarker_trends(
     observations = result.scalars().all()
 
     # Fetch Biomarker Definitions and their Groups
+    #
+    # Tenant scope (BUG-003): a tenant may override a global definition while
+    # sharing its LOINC code/slug/name. Reading every tenant's rows let a
+    # foreign definition win the code/slug map and leak its slug, name and
+    # ranges into this tenant's chart. Read only this tenant's rows plus the
+    # global (NULL-tenant) catalog, tenant rows first so the override wins.
     bio_defs_query = (
         select(BiomarkerDefinition, Unit.symbol.label("unit_symbol"))
         .outerjoin(Unit, BiomarkerDefinition.preferred_unit_id == Unit.id)
+        .where(
+            (BiomarkerDefinition.tenant_id == tenant_id)
+            | BiomarkerDefinition.tenant_id.is_(None)
+        )
+        .order_by(BiomarkerDefinition.tenant_id.is_(None))
         .options(selectinload(BiomarkerDefinition.reference_ranges))
         # allowed_states is needed to (a) detect STATE biomarkers and (b)
         # resolve display + is_normal for the trends response. Without this
@@ -284,22 +303,32 @@ async def get_biomarker_trends(
         b.preferred_unit_symbol = symbol
         bio_map_def[b.id] = b
 
-    bio_slug_map = {b.slug: b for b in bio_map_def.values()}
-    bio_name_map = {b.name.lower(): b for b in bio_map_def.values()}
-    # Also include aliases in the name map for better matching
+    # First-wins maps: the query returns the tenant row before the global row,
+    # so a shared code/slug/name keeps the tenant override. Global rows still
+    # fill names/aliases the tenant override does not declare.
+    bio_slug_map = {}
+    bio_name_map = {}
     for b in bio_map_def.values():
-        if b.aliases:
-            for alias in b.aliases:
-                if alias.lower() not in bio_name_map:
-                    bio_name_map[alias.lower()] = b
+        slug = getattr(b, "slug", None)
+        if slug and slug not in bio_slug_map:
+            bio_slug_map[slug] = b
+        name = (getattr(b, "name", "") or "").lower()
+        if name and name not in bio_name_map:
+            bio_name_map[name] = b
+        for alias in getattr(b, "aliases", None) or []:
+            alias_key = (alias or "").lower()
+            if alias_key and alias_key not in bio_name_map:
+                bio_name_map[alias_key] = b
 
     # BUG-013: a blood-pressure panel row stores its markers in ``component[]``
     # and has no top-level value. Expand it into one view per marker (resolved
     # by the component's LOINC code) so both the systolic and the diastolic
     # series render from the panel's single timestamp.
-    bio_code_map = {
-        b.code: b for b in bio_map_def.values() if getattr(b, "code", None)
-    }
+    bio_code_map = {}
+    for b in bio_map_def.values():
+        code = getattr(b, "code", None)
+        if code and code not in bio_code_map:
+            bio_code_map[code] = b
     observations = _expand_components(observations, bio_code_map)
 
     # Stratified reference ranges (audit B9/F3): load the patient once so the
