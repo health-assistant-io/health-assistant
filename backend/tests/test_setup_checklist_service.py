@@ -290,6 +290,79 @@ async def test_user_linked_self_patient_step_completes_when_patient_created():
 
 
 @pytest.mark.asyncio
+async def test_user_linked_self_patient_routes_to_link_not_create_when_incomplete():
+    """BUG-019: an invited member is never nudged straight into the create
+    modal — the link step opens the link flow even with no record yet."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.USER)
+    token = _make_token(Role.USER, user_id, tenant_id)
+    async with AsyncSessionLocal() as session:
+        steps = await SetupChecklistService(session).get_role_checklist(token)
+    step = next(s for s in steps if s.id == "user.linked_self_patient")
+    assert step.completed is False
+    assert step.payload_hint == {"route": "/patients?link=patient"}
+
+    await _cleanup(("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
+async def test_user_linked_self_patient_stays_unlinked_when_tenant_has_unlinked_record():
+    """An existing, not-yet-linked record stays incomplete and still routes to
+    the link flow (the linker is what attaches it — never a second record)."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.USER)
+    patient_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO fhir_patients (id, tenant_id, user_id, name, gender) "
+                "VALUES (:id, :tid, NULL, :name, 'FEMALE')"
+            ),
+            {"id": patient_id, "tid": tenant_id, "name": '{"family": "Spouse"}'},
+        )
+        await session.commit()
+
+        token = _make_token(Role.USER, user_id, tenant_id)
+        steps = await SetupChecklistService(session).get_role_checklist(token)
+    step = next(s for s in steps if s.id == "user.linked_self_patient")
+    assert step.completed is False
+    assert step.payload_hint == {"route": "/patients?link=patient"}
+
+    await _cleanup(("fhir_patients", patient_id), ("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
+async def test_admin_org_and_doctor_steps_are_optional_and_do_not_block():
+    """A household has no doctor directory entry to add; org/doctor are
+    optional so the mandatory completion ratio closes without inventing them."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.ADMIN)
+    patient_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO fhir_patients (id, tenant_id, name, gender) "
+                "VALUES (:id, :tid, :name, 'MALE')"
+            ),
+            {"id": patient_id, "tid": tenant_id, "name": '{"family": "X"}'},
+        )
+        await session.commit()
+
+        token = _make_token(Role.ADMIN, user_id, tenant_id)
+        resp = await SetupChecklistService(session).get_checklist(token)
+
+    by_id = {s.id: s for s in resp.steps}
+    assert by_id["tenant.first_org"].optional is True
+    assert by_id["tenant.first_doctor"].optional is True
+    assert by_id["tenant.first_org"].completed is False
+    assert by_id["tenant.first_doctor"].completed is False
+    assert by_id["tenant.first_patient"].completed is True
+    # Org/doctor excluded: the only mandatory admin step left is the patient.
+    mandatory = [s for s in resp.steps if s.entity is None and not s.optional]
+    assert [s.id for s in mandatory] == ["tenant.first_patient"]
+    assert resp.completion == 1.0
+
+    await _cleanup(("fhir_patients", patient_id), ("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
 async def test_tenant_first_patient_step_completes_for_admin():
     tenant_id, user_id = await _make_tenant_and_user(Role.ADMIN)
     patient_id = uuid.uuid4()
@@ -792,7 +865,7 @@ async def test_extension_catalog_endpoint_returns_catalog(async_client):
 # test guards against. Update BOTH sides together if a route moves.
 EXPECTED_ROLE_ROUTES = {
     "user.preferences_language": "/settings/preferences",
-    "user.linked_self_patient": "/patients?new=patient",
+    "user.linked_self_patient": "/patients?link=patient",
     "tenant.first_org": "/organizations?new",
     "tenant.first_patient": "/patients?new=patient",
     "tenant.first_doctor": "/doctors?new=doctor",

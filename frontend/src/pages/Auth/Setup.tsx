@@ -27,12 +27,12 @@ interface SetupStatus {
  * React ("Objects are not valid as a React child"). Our own HTTPException
  * raises return `detail` as a plain string. Handle both.
  */
-function normalizeDetail(detail: unknown): string {
+function normalizeDetail(detail: unknown, t: (key: string) => string): string {
   if (typeof detail === 'string' && detail.trim()) return detail;
   if (Array.isArray(detail) && detail.length) {
     return detail
       .map((e: any) => {
-        const msg = e?.msg || 'invalid value';
+        const msg = e?.msg || t('auth.setup_invalid_value');
         const field =
           Array.isArray(e?.loc) && e.loc.length > 1
             ? e.loc[e.loc.length - 1]
@@ -41,7 +41,7 @@ function normalizeDetail(detail: unknown): string {
       })
       .join('; ');
   }
-  return 'Setup failed. Check your details and try again.';
+  return t('auth.setup_failed_generic');
 }
 
 /**
@@ -165,7 +165,7 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
         }
         return;
       }
-      setError(normalizeDetail(detail));
+      setError(normalizeDetail(detail, t));
     } finally {
       setLoading(false);
     }
