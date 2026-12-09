@@ -12,6 +12,10 @@ from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
 from app.models.enums import BiomarkerValueType, CatalogScope, ExtractionOrigin
 from app.models.fhir import DiagnosticReport, Medication, Observation, Patient
 from app.services.biomarkers.observation_value_validator import validate_observation_value
+from app.services.biomarkers.reference_ranges import (
+    active_condition_tags,
+    resolve_for_observation,
+)
 from app.services.fhir.fhir_extensions import validate_patient_extensions
 from app.services.fhir.fhir_helpers import (
     _extract_patient_id,
@@ -97,6 +101,12 @@ async def create_patient(patient_data: dict, tenant_id: str | UUID) -> Patient |
         gender_enum = getattr(Gender, gender_str)
     except AttributeError:
         gender_enum = Gender.UNKNOWN
+    sex_at_birth_enum = None
+    if patient_data.get("sex_at_birth"):
+        try:
+            sex_at_birth_enum = getattr(Gender, str(patient_data["sex_at_birth"]).upper())
+        except AttributeError:
+            sex_at_birth_enum = Gender.UNKNOWN
 
     mrn = (patient_data.get("mrn") or "").strip() or None
 
@@ -111,6 +121,7 @@ async def create_patient(patient_data: dict, tenant_id: str | UUID) -> Patient |
         user_id=patient_data.get("user_id"),
         name=patient_data.get("name") or {},
         gender=gender_enum,
+        sex_at_birth=sex_at_birth_enum,
         birth_date=_parse_date(patient_data.get("birth_date")),
         mrn=mrn,
         address=patient_data.get("address"),
@@ -207,6 +218,16 @@ async def update_patient(patient_id: str | UUID, patient_data: dict) -> Patient 
                     patient.gender = getattr(Gender, gender_str)
                 except AttributeError:
                     patient.gender = Gender.UNKNOWN
+
+            if "sex_at_birth" in patient_data:
+                raw_sex = patient_data.get("sex_at_birth")
+                if not raw_sex:
+                    patient.sex_at_birth = None
+                else:
+                    try:
+                        patient.sex_at_birth = getattr(Gender, str(raw_sex).upper())
+                    except AttributeError:
+                        patient.sex_at_birth = Gender.UNKNOWN
 
             if "birth_date" in patient_data:
                 patient.birth_date = _parse_date(patient_data["birth_date"])
@@ -627,6 +648,77 @@ async def delete_observation(
         return False
 
 
+async def _serialize_observations_with_ranges(session, items) -> list[dict]:
+    """Serialize observation rows and attach the resolved range + provenance."""
+    patient_ids = {item.patient_id for item in items if getattr(item, "patient_id", None)}
+    patients: dict[Any, Any] = {}
+    conditions: dict[Any, set[str]] = {}
+    if patient_ids:
+        patient_rows = await session.execute(select(Patient).where(Patient.id.in_(patient_ids)))
+        patients = {patient.id: patient for patient in patient_rows.scalars().all()}
+        conditions = await active_condition_tags(session, patient_ids)
+
+    obs_list: list[dict] = []
+    for item in items:
+        try:
+            if not hasattr(item, "to_dict"):
+                obs_list.append(str(item))
+                continue
+            payload = item.to_dict()
+            resolved = resolve_for_observation(
+                item,
+                getattr(item, "biomarker", None),
+                patient=patients.get(getattr(item, "patient_id", None)),
+                conditions=conditions.get(getattr(item, "patient_id", None)),
+            )
+            payload["resolved_reference_range"] = (
+                resolved.to_dict() if resolved is not None else None
+            )
+            payload["reference_range_source"] = resolved.source if resolved is not None else None
+            obs_list.append(payload)
+        except Exception as e:
+            logger.error(f"Error serializing observation {getattr(item, 'id', 'unknown')}: {e}")
+            obs_list.append(
+                {
+                    "id": str(getattr(item, "id", "")),
+                    "error": "Serialization failed",
+                }
+            )
+    return obs_list
+
+
+async def enrich_observation_payload(db, observation):
+    """Attach the resolved range + provenance to one serialized observation.
+
+    A dict payload (already serialized by a caller) is returned untouched, so
+    the endpoint can keep using the plain ``get_observation`` loader.
+    """
+    if isinstance(observation, dict) or not hasattr(observation, "to_dict"):
+        return observation
+
+    payload = observation.to_dict()
+    biomarker = None
+    if getattr(observation, "biomarker_id", None):
+        from app.models.biomarker_model import BiomarkerDefinition
+
+        biomarker = await db.get(BiomarkerDefinition, observation.biomarker_id)
+    patient = None
+    conditions: set[str] = set()
+    if getattr(observation, "patient_id", None):
+        patient = await db.get(Patient, observation.patient_id)
+        condition_map = await active_condition_tags(db, {observation.patient_id})
+        conditions = condition_map.get(observation.patient_id, set())
+    resolved = resolve_for_observation(
+        observation,
+        biomarker,
+        patient=patient,
+        conditions=conditions,
+    )
+    payload["resolved_reference_range"] = resolved.to_dict() if resolved is not None else None
+    payload["reference_range_source"] = resolved.source if resolved is not None else None
+    return payload
+
+
 async def list_observations(
     tenant_id: str | UUID,
     patient_id: str | UUID | None = None,
@@ -698,21 +790,7 @@ async def list_observations(
         result = await session.execute(query)
         items = result.scalars().all()
 
-        obs_list = []
-        for item in items:
-            try:
-                if hasattr(item, "to_dict"):
-                    obs_list.append(item.to_dict())
-                else:
-                    obs_list.append(str(item))
-            except Exception as e:
-                logger.error(f"Error serializing observation {getattr(item, 'id', 'unknown')}: {e}")
-                obs_list.append(
-                    {
-                        "id": str(getattr(item, "id", "")),
-                        "error": "Serialization failed",
-                    }
-                )
+        obs_list = await _serialize_observations_with_ranges(session, items)
 
         return {
             "items": obs_list,
@@ -809,21 +887,7 @@ async def list_observations_latest(
         result = await session.execute(query)
         items = result.scalars().all()
 
-        obs_list = []
-        for item in items:
-            try:
-                if hasattr(item, "to_dict"):
-                    obs_list.append(item.to_dict())
-                else:
-                    obs_list.append(str(item))
-            except Exception as e:
-                logger.error(f"Error serializing observation {getattr(item, 'id', 'unknown')}: {e}")
-                obs_list.append(
-                    {
-                        "id": str(getattr(item, "id", "")),
-                        "error": "Serialization failed",
-                    }
-                )
+        obs_list = await _serialize_observations_with_ranges(session, items)
 
         return {
             "items": obs_list,

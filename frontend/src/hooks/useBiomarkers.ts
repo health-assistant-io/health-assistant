@@ -248,15 +248,27 @@ export function useBiomarkers({ documents = [], trendsData, observations = [] }:
         const name = obs.code?.text || obs.code?.coding?.[0]?.display || obs.code?.coding?.[0]?.code || 'Unknown';
         const slug = obs.biomarker_slug || generateSafeSlug(name);
         
-        // Use robust extractor for raw range
-        const rawRange = extractRange(obs.lab_reference_range || obs.reference_range);
-        const standardRange = extractRange({
-          min: obs.biomarker_reference_range_min,
-          max: obs.biomarker_reference_range_max
-        });
+        // The API resolved this result's range through the single resolver
+        // (lab → stratified → default). Render that; only compute a display
+        // fallback when the field is absent (pre-BUG-015 responses).
+        const resolved = obs.resolved_reference_range;
+        const rawRange = resolved
+          ? {
+              min: resolved.min ?? null,
+              max: resolved.max ?? null,
+              source: resolved.source ?? null,
+            }
+          : extractRange(obs.lab_reference_range || obs.reference_range);
+        const standardRange = resolved
+          ? { ...rawRange }
+          : extractRange({
+              min: obs.biomarker_reference_range_min,
+              max: obs.biomarker_reference_range_max
+            });
 
-        const rawRef = { ...rawRange, displayText: getRangeText(rawRange.min, rawRange.max) };
-        const stdRef = { ...standardRange, displayText: getRangeText(standardRange.min, standardRange.max) };
+        const rawText = resolved?.text || getRangeText(rawRange.min, rawRange.max);
+        const rawRef = { ...rawRange, displayText: rawText };
+        const stdRef = { ...standardRange, displayText: rawText };
 
         // Value extraction — STATE biomarkers (valueCodeableConcept) take a
         // separate branch so the state code/display land in ``value.state``

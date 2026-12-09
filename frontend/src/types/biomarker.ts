@@ -167,15 +167,19 @@ export interface BiomarkerObservation {
     min: number | null;
     max: number | null;
     displayText: string;
+    /** Where the resolved range came from (API resolver provenance). */
+    source?: 'lab' | 'stratified' | 'default' | string | null;
     raw?: {
       min: number | null;
       max: number | null;
       displayText: string;
+      source?: string | null;
     };
     standard?: {
       min: number | null;
       max: number | null;
       displayText: string;
+      source?: string | null;
     };
   };
   

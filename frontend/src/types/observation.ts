@@ -62,6 +62,22 @@ export interface Observation {
     | { min?: number; max?: number; low?: { value: number }; high?: { value: number } }
     | string
     | null;
+  /**
+   * The range the API resolved for this result through the single resolver
+   * (printed lab range → stratified catalog row → default), with provenance.
+   * Render this; the legacy fields below are only a fallback when absent.
+   */
+  resolved_reference_range?: {
+    min?: number | null;
+    max?: number | null;
+    text?: string | null;
+    source?: 'lab' | 'stratified' | 'default' | string | null;
+    reference_range_id?: string | null;
+    unit_id?: string | null;
+    unit?: string | null;
+    applies_to?: string | null;
+  } | null;
+  reference_range_source?: string | null;
   method?: string;
   examination_id?: string;
   document_id?: string;

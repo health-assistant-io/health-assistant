@@ -57,7 +57,11 @@ class Patient(
     )
     # FHIR Patient resource fields
     name = Column(JSONB, nullable=False)
+    # ``gender`` is the administrative FHIR gender. ``sex_at_birth`` is the
+    # clinical sex the reference-range resolver stratifies on; when it is unset
+    # the resolver falls back to ``gender`` (documented in reference_ranges.py).
     gender = Column(Enum(Gender), nullable=False)
+    sex_at_birth = Column(Enum(Gender), nullable=True)
     birth_date = Column(Date, nullable=True)
     deceased_boolean = Column(Boolean, nullable=True)
     deceased_datetime = Column(DateTime(timezone=True), nullable=True)
@@ -108,6 +112,7 @@ class Patient(
             "user_id": str(self.user_id) if self.user_id else None,
             "name": _primary_human_name(self.name),
             "gender": self.gender.value if self.gender else None,
+            "sex_at_birth": self.sex_at_birth.value if self.sex_at_birth else None,
             "birth_date": self.birth_date.isoformat() if self.birth_date else None,
             "birthDate": self.birth_date.isoformat() if self.birth_date else None,
             "age": self.age,

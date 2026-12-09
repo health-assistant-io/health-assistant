@@ -51,7 +51,7 @@ core/
 - **tenants**: Multi-tenant isolation (id, name, settings)
 - **users**: Identity & Auth (id, tenant_id, email, role, settings)
 - **fhir_organizations**: Hierarchical grouping (id, tenant_id, name, org_type, part_of_id, created_at, updated_at, deleted_at)
-- **fhir_patients**: Clinical profiles (id, tenant_id, user_id, name, gender, birth_date, mrn)
+- **fhir_patients**: Clinical profiles (id, tenant_id, user_id, name, gender, sex_at_birth (optional clinical sex; reference ranges stratify on it and fall back to gender only while unset), birth_date, mrn)
 - **clinical_event_types**: Blueprint for specific journeys. Contains `metadata_schema` for dynamic field rendering, `schedule_kind` for calendar rendering, and a NOT NULL `category_concept_id` FK → `concepts.id` (event_category). See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md) for the seed JSON schema and field reference.
 - **clinical_events**: Longitudinal health journeys (patient_id, type_id, status, `event_metadata`). Episodes live in the child table `clinical_event_occurrences` (the former JSONB `occurrences` column is gone — one source of truth). See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md).
 - **event_examination_links**: Many-to-many relationship between events and examinations with clinical reasoning.

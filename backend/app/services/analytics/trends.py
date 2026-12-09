@@ -22,7 +22,6 @@ from app.services.analytics.types import (
     re,
     select,
     selectinload,
-    units_are_compatible,
 )
 from app.services.biomarkers.blood_pressure import (
     BP_DIASTOLIC_CODE,
@@ -30,6 +29,13 @@ from app.services.biomarkers.blood_pressure import (
     BP_SYSTOLIC_CODE,
 )
 from app.services.biomarkers.observation_normalizer import is_unit_unconverted
+from app.services.biomarkers.reference_ranges import (
+    active_condition_tags,
+    compute_relative_score,
+    lab_range_from_observation,
+    pick_reference_range,
+    range_status,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -350,6 +356,13 @@ async def get_biomarker_trends(
                 await db.execute(select(Patient).where(Patient.id == _pid))
             ).scalar_one_or_none()
 
+    # ``applies_to`` (pregnancy/…) is honoured from the patient's active
+    # clinical journeys, resolved once for the whole trends loop.
+    _patient_conditions: set[str] = set()
+    if _patient_ctx is not None:
+        _condition_map = await active_condition_tags(db, {_patient_ctx.id})
+        _patient_conditions = _condition_map.get(_patient_ctx.id, set())
+
     # Fetch clinical groups via concept_edges (MEMBER_OF) — replaces the old
     # BiomarkerGroup/BiomarkerGroupMember tables. A biomarker may belong to one
     # or more panel concepts; we group by the destination concept's name.
@@ -563,66 +576,50 @@ async def get_biomarker_trends(
             # catalog range expressed in the preferred unit.
             unit_unconverted = is_unit_unconverted(obs)
 
-            # Get reference range
-            ref_range_min = None
-            ref_range_max = None
-            ref_range_text = "--"
+            # One resolver for both surfaces (BUG-015): printed lab range →
+            # stratified catalog row (sex/age/unit/applies_to) → default.
+            # A row the unit chokepoint could not convert (BUG-008) keeps its
+            # printed unit, so its catalog range is not comparable — only its
+            # own printed range may be used.
+            rows = getattr(b_def, "reference_ranges", None) or [] if b_def else []
+            resolved = pick_reference_range(
+                None if unit_unconverted else b_def,
+                [] if unit_unconverted else rows,
+                sex=getattr(_patient_ctx, "sex_at_birth", None)
+                or getattr(_patient_ctx, "gender", None),
+                age=getattr(_patient_ctx, "age", None),
+                unit_id=getattr(obs, "raw_unit_id", None),
+                lab_range=lab_range_from_observation(obs),
+                conditions=_patient_conditions,
+            )
+            ref_range_min = resolved.low if resolved is not None else None
+            ref_range_max = resolved.high if resolved is not None else None
+            ref_range_source = resolved.source if resolved is not None else None
+            ref_range_unit = None
+            if resolved is not None:
+                ref_range_unit = resolved.unit_symbol or (
+                    obs.value_quantity.get("unit") if obs.value_quantity else None
+                )
+            ref_range_id = resolved.reference_range_id if resolved is not None else None
 
-            # Current observation unit
-            obs_unit_symbol = obs.value_quantity.get("unit", "") if obs.value_quantity else ""
-
-            if (
-                obs.reference_range
-                and isinstance(obs.reference_range, list)
-                and len(obs.reference_range) > 0
-            ):
-                low = obs.reference_range[0].get("low", {}).get("value")
-                high = obs.reference_range[0].get("high", {}).get("value")
-                ref_range_min = low
-                ref_range_max = high
-            elif b_def:
-                if unit_unconverted:
-                    ref_range_min = None
-                    ref_range_max = None
-                else:
-                    # Fallback to global definition
-                    # Use smarter unit compatibility check
-                    pref_unit = getattr(b_def, "preferred_unit_symbol", None)
-                    units_match = False
-                    if pref_unit and obs_unit_symbol:
-                        units_match = units_are_compatible(obs_unit_symbol, pref_unit)
-                    elif not pref_unit and not obs_unit_symbol:
-                        # Both missing units
-                        units_match = True
-
-                    # Leniency: If we matched the biomarker and the definition has a range,
-                    # we show it even if units don't perfectly match (best effort),
-                    # unless they are obviously different (e.g. mass vs molar).
-                    # For now, we allow it if the observation itself has no range.
-                    if units_match or (ref_range_min is None and ref_range_max is None):
-                        # Stratified resolution (audit B9/F3): pick the most-specific
-                        # reference range for this patient's sex/age/unit instead of
-                        # the single global definition range. Falls back to the global
-                        # range when no stratified row matches (resolver contract).
-                        from app.services.biomarkers.reference_ranges import pick_reference_range
-
-                        resolved = pick_reference_range(
-                            b_def,
-                            getattr(b_def, "reference_ranges", None) or [],
-                            sex=getattr(_patient_ctx, "gender", None),
-                            age=getattr(_patient_ctx, "age", None),
-                            unit_id=getattr(obs, "raw_unit_id", None),
-                        )
-                        if resolved is not None:
-                            ref_range_min = resolved.low
-                            ref_range_max = resolved.high
-
-            if ref_range_min is not None and ref_range_max is not None:
+            if resolved is not None and resolved.text:
+                ref_range_text = resolved.text
+            elif ref_range_min is not None and ref_range_max is not None:
                 ref_range_text = f"{ref_range_min} - {ref_range_max}"
             elif ref_range_min is not None:
                 ref_range_text = f"> {ref_range_min}"
             elif ref_range_max is not None:
                 ref_range_text = f"< {ref_range_max}"
+            else:
+                ref_range_text = "--"
+
+            # Score against the same resolved range the status uses, so the
+            # stored/returned relative score and the badge agree.
+            relative_score = (
+                compute_relative_score(val, ref_range_min, ref_range_max)
+                if not is_state_biomarker and isinstance(val, (int, float))
+                else None
+            )
 
             # Priority 1: Use direct examination_id if present
             exam_id = str(obs.examination_id) if obs.examination_id else None
@@ -679,6 +676,10 @@ async def get_biomarker_trends(
                     if state_is_normal is False
                     else "Unknown"
                 )
+            elif resolved is not None and isinstance(val, (int, float)):
+                # Compare against exactly the resolved bounds the response
+                # exposes — the same algorithm the UI badge runs.
+                status = range_status(val, ref_range_min, ref_range_max)
             else:
                 status = (
                     "Unknown"
@@ -711,6 +712,12 @@ async def get_biomarker_trends(
                     "reference_range_min": ref_range_min,
                     "reference_range_max": ref_range_max,
                     "reference_range_text": ref_range_text,
+                    # Resolved-range provenance (BUG-015): lab / stratified /
+                    # default, the stratified row and the unit it is scoped to.
+                    "reference_range_source": ref_range_source,
+                    "reference_range_unit": ref_range_unit,
+                    "reference_range_id": ref_range_id,
+                    "relative_score": relative_score,
                     "source_type": source_type,
                     "source_name": source_name,
                     "source_id": source_id,
@@ -931,6 +938,10 @@ async def get_biomarker_trends(
                             "reference_range_text": f"{b_def.reference_range_min} - {b_def.reference_range_max}"
                             if b_def and b_def.reference_range_min
                             else "--",
+                            "reference_range_source": "default" if b_def else None,
+                            "reference_range_unit": getattr(b_def, "preferred_unit_symbol", None),
+                            "reference_range_id": None,
+                            "relative_score": None,
                             "source_type": "telemetry",
                             "source_name": device_id or "IoT Device",
                             "source_id": None,

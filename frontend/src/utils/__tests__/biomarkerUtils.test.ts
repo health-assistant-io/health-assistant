@@ -4,11 +4,13 @@ import {
   getPrecisionForValue,
   formatUnit,
   getFinalStatus,
+  getObservationStatus,
   isAbnormal,
   getStatusColorClass,
   getStatusTextColor,
   type BiomarkerPrecisionProfile,
 } from '../biomarkerUtils';
+import type { Observation } from '../../types/observation';
 
 const PROFILE: BiomarkerPrecisionProfile = {
   default: 0,
@@ -142,6 +144,35 @@ describe('getFinalStatus', () => {
 
   it('returns Normal as default', () => {
     expect(getFinalStatus(make(100) as any)).toBe('Normal');
+  });
+});
+
+describe('getObservationStatus — API-resolved range (BUG-015)', () => {
+  it('renders the resolved range from the API, not a second client range', () => {
+    // The printed lab range would say High, but the resolved (stratified)
+    // range says the value is inside. The API range must win.
+    const obs = {
+      normalized_value: 9,
+      lab_reference_range: { min: 3, max: 7 },
+      resolved_reference_range: { min: 1, max: 12, source: 'stratified' },
+    } as Observation;
+    expect(getObservationStatus(obs)).toBe('Normal');
+  });
+
+  it('agrees with the backend High status for the same value/range', () => {
+    const obs = {
+      normalized_value: 180,
+      resolved_reference_range: { min: 135, max: 175, source: 'stratified' },
+    } as Observation;
+    expect(getObservationStatus(obs)).toBe('High');
+  });
+
+  it('falls back to the legacy fields only when the resolved field is absent', () => {
+    const legacy = {
+      normalized_value: 9,
+      lab_reference_range: { min: 3, max: 7 },
+    } as Observation;
+    expect(getObservationStatus(legacy)).toBe('High');
   });
 });
 

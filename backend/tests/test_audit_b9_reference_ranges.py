@@ -189,7 +189,7 @@ def test_resolver_falls_back_to_legacy_global_range():
     bio = _bio()
     # No stratified rows → legacy global range.
     res = pick_reference_range(bio, [])
-    assert res == ResolvedRange(0.4, 4.0, None, "definition")
+    assert res == ResolvedRange(0.4, 4.0, None, "default")
 
 
 def test_resolver_returns_none_when_no_range_anywhere():
@@ -212,7 +212,7 @@ def test_resolver_falls_through_when_sex_does_not_match():
     rows = [_range(sex=Gender.FEMALE, low=0.4, high=3.5)]
     # A male patient: the female-only row does not apply → catch-all fallback.
     res = pick_reference_range(bio, rows, sex=Gender.MALE)
-    assert res.source == "definition"
+    assert res.source == "default"
     assert res.low == 0.4 and res.high == 4.0
 
 
@@ -233,7 +233,7 @@ def test_resolver_age_outside_window_falls_back_to_global():
     rows = [_range(age_min=0, age_max=17, low=0.7, high=5.5)]
     # An 80-year-old matches no stratified row → global fallback.
     res = pick_reference_range(bio, rows, age=80)
-    assert res.source == "definition"
+    assert res.source == "default"
 
 
 def test_resolver_unit_specificity():
