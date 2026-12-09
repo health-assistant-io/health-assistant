@@ -138,13 +138,13 @@ async def test_persist_binds_only_the_current_tenant_catalog():
                     name="Own Glucose",
                     matched_slug="own-glucose",
                     value=5.0,
-                    unit_symbol="mg/dL",
+                    unit_symbol="mg/dL-b003",
                 ),
                 KnownBiomarkerExtract(
                     name="Foreign Glucose",
                     matched_slug="foreign-glucose",
                     value=6.0,
-                    unit_symbol="mg/dL",
+                    unit_symbol="mg/dL-b003",
                 ),
             ],
             known_medications=[
