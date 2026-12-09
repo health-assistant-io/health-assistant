@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Reminders fire at the wall-clock time in the user's timezone.** Trigger times were computed against UTC, so a 09:00 dose fired at 11:00 in Athens and 01:00 in California. A trigger now resolves its IANA zone from the trigger config, then the user's zone, then the tenant's, then UTC, and both DST transitions produce exactly one reminder (an ambiguous fall-back time takes its first occurrence; a nonexistent spring-forward time is shifted forward on the same day). The zone is set on `PATCH /api/v1/me/timezone` and the existing tenant update; invalid IANA names are rejected.
+
 ## [v0.14.0-rc.3] - 2026-12-09
 
 ### Added

@@ -80,7 +80,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-477 routes across 9 principal classes.
+478 routes across 9 principal classes.
 
 ### `public` — 9 routes
 
@@ -118,7 +118,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 430 routes
+### `session` — 431 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -369,6 +369,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PATCH /api/v1/documents/{document_id}` | `document:write` | `grant` | documents |
 | `PATCH /api/v1/me/api-tokens/{token_id}` | `—` | `—` | me_api_tokens |
 | `PATCH /api/v1/me/password` | `—` | `—` | me |
+| `PATCH /api/v1/me/timezone` | `—` | `—` | me |
 | `PATCH /api/v1/notifications/{recipient_id}/dismiss` | `—` | `—` | notifications |
 | `PATCH /api/v1/notifications/{recipient_id}/read` | `—` | `—` | notifications |
 | `PATCH /api/v1/oauth/clients/{client_row_id}` | `integration:manage` | `tenant` | oauth |
@@ -624,7 +625,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 440 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 441 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

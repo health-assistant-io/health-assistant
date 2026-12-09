@@ -307,6 +307,8 @@ class TenantAdminService:
         if payload.settings is not None:
             tenant.settings = payload.settings
             flag_modified(tenant, "settings")
+        if payload.timezone is not None:
+            tenant.timezone = payload.timezone
         if payload.slug is not None and payload.slug != tenant.slug:
             candidate = await self._ensure_unique_slug(slugify(payload.slug), exclude_id=tenant.id)
             tenant.slug = candidate

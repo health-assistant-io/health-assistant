@@ -16,7 +16,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user, get_password_hash, verify_password
-from app.schemas.user import PasswordChangeRequest, SelfDeleteRequest, TokenData
+from app.schemas.user import PasswordChangeRequest, SelfDeleteRequest, TimezoneUpdate, TokenData
 from app.schemas.user_profile import UserProfileEnvelope
 from app.services.audit.audit_service import log_audit_action
 from app.services.tenancy.user_service import (
@@ -56,6 +56,37 @@ async def get_my_profile_endpoint(
 
     response.headers["Cache-Control"] = "private, no-store"
     return build_user_profile_envelope(user)
+
+
+@router.patch("/timezone")
+async def update_my_timezone_endpoint(
+    payload: TimezoneUpdate,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set (or clear) the caller's IANA zone for reminder wall-clock times.
+
+    Reminders resolve their zone as trigger config → this value → tenant →
+    UTC (BUG-004). ``null`` clears it and falls through to the tenant.
+    """
+    user = await get_user_by_id(
+        current_user.user_id,
+        tenant_id=home_tenant_id_for_lookup(current_user),
+    )
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    updated = await update_user(
+        user.id,
+        timezone=payload.timezone,
+        clear_timezone="timezone" in payload.model_fields_set and payload.timezone is None,
+        tenant_id=user.tenant_id,
+        session=db,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    await db.commit()
+    return {"timezone": updated.timezone}
 
 
 @router.patch("/password", status_code=204)

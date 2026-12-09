@@ -88,6 +88,7 @@ def _tenant_row(
     is_active=True,
     owner_id=None,
     settings=None,
+    timezone=None,
 ):
     """A fake TenantModel row with the fields the response schema reads."""
     fake = MagicMock()
@@ -98,6 +99,7 @@ def _tenant_row(
     fake.is_active = is_active
     fake.owner_id = owner_id
     fake.settings = settings or {}
+    fake.timezone = timezone
     fake.created_at = datetime.now(UTC)
     fake.updated_at = datetime.now(UTC)
     return fake
