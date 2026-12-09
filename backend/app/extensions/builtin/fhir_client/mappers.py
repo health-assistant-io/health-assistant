@@ -13,10 +13,11 @@ Conventions inherited from the funnel (``services/integration_ingest.py``):
 
 - every payload is attached to the **local** ``patient_id`` of the owning
   integration; the remote patient id is only the search key;
-- ``external_id``-shaped identities stay on the payloads that have the
-  columns (examinations, medications); observations dedup on their natural
-  key and lab reports on (patient, code, effective) — the connector only
-  produces deterministic shapes;
+- ``external_id``-shaped identities stay on the payloads that carry the
+  columns (examinations, medications, observations — the Observation's own
+  ``id`` becomes its stable source identity); lab reports dedup on
+  (patient, code, effective) — the connector only produces deterministic
+  shapes;
 - a resource that cannot be mapped returns ``None`` — the provider counts
   it, the funnel never sees it, nothing is dropped silently.
 """

@@ -249,6 +249,18 @@ class Observation(
     # status treat them as a single reading. The rows themselves are never
     # merged or deleted. Not part of the FHIR projection.
     reading_id = Column(PG_UUID(as_uuid=True), nullable=True)
+    # Stable source identity (BUG-014). The partial unique index
+    # ``uq_observation_integration_dedup`` keeps one row per
+    # ``(tenant, patient, integration, external_id)`` so a corrected result
+    # updates its row; rows without ``external_id`` (UI entry, pre-fix data)
+    # bypass it.
+    source_integration_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("user_integrations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    external_id = Column(String(255), nullable=True, index=True)
 
     # Relationships
     biomarker = relationship("BiomarkerDefinition", lazy="selectin")
@@ -340,6 +352,16 @@ class Observation(
         Index("ix_observation_tenant_code", "tenant_id", "code"),
         Index("ix_observation_tenant_date", "tenant_id", "effective_datetime"),
         Index("ix_observation_reading_id", "reading_id"),
+        Index(
+            "uq_observation_integration_dedup",
+            "tenant_id",
+            "patient_id",
+            "source_integration_id",
+            "external_id",
+            unique=True,
+            postgresql_where=text("external_id IS NOT NULL"),
+            sqlite_where=text("external_id IS NOT NULL"),
+        ),
         # Expression index on the extracted JSONB path — the most-used query
         # pattern in the codebase (12+ call sites do
         # ``subject["reference"].astext == "Patient/<uuid>"``). Without this

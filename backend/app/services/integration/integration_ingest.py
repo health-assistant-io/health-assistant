@@ -21,12 +21,16 @@ no direct model construction anywhere).
 longitudinal clinical events), written through their canonical services.
 
 Dedup-key standard (the 2026-07 ``integration_dedup`` convention): every write
-carries a stable source identity. Documents, examinations and clinical events
-use ``source_integration_id`` + ``external_id`` against their partial unique
-indexes; observations and telemetry rows — which carry no source-id columns —
-are deduped on their natural key (patient, timestamp, metric, value /
-device) before insert. A re-sync with the same cursor therefore writes zero
-duplicates, and the report says so (``deduped``).
+carries a stable source identity. Documents, examinations, clinical events and
+observations use ``source_integration_id`` + ``external_id`` against their
+partial unique indexes; telemetry rows — which carry no source-id columns —
+are deduped on their natural key (patient, device, timestamp). Observations
+without an ``external_id`` keep the value-shaped natural key as a fallback, and
+a same-time/same-code different-value row is kept but reported as a possible
+duplicate rather than silently dropped or duplicated (BUG-014). A re-sync with
+the same cursor therefore writes zero duplicates, and the report says so
+(``deduped``); a corrected result with the same identity updates its row
+(``updated``).
 """
 
 from __future__ import annotations
@@ -66,6 +70,21 @@ class MappingGap:
     patient_id: str | None
 
 
+@dataclass(frozen=True)
+class PossibleDuplicate:
+    """A row kept alongside a same-time/same-code reading with another value.
+
+    Without a stable source identity the funnel cannot tell a correction from
+    a second legitimate reading, so it keeps both and surfaces this marker
+    (BUG-014) — never a silent drop, never a silent duplicate.
+    """
+
+    code: str | None
+    display: str | None
+    patient_id: str | None
+    effective_datetime: str | None
+
+
 @dataclass
 class TelemetryReading:
     """One raw telemetry sample from a connector.
@@ -89,9 +108,11 @@ class IngestReport:
 
     received: int = 0
     written: int = 0
+    updated: int = 0
     deduped: int = 0
     rejected: int = 0
     mapping_gaps: list[MappingGap] = field(default_factory=list)
+    possible_duplicates: list[PossibleDuplicate] = field(default_factory=list)
     rejections: list[dict[str, Any]] = field(default_factory=list)
     written_by_stream: dict[str, int] = field(default_factory=dict)
     written_by_kind: dict[str, int] = field(default_factory=dict)
@@ -108,9 +129,11 @@ class IngestReport:
     def merge(self, other: IngestReport) -> None:
         self.received += other.received
         self.written += other.written
+        self.updated += other.updated
         self.deduped += other.deduped
         self.rejected += other.rejected
         self.mapping_gaps.extend(other.mapping_gaps)
+        self.possible_duplicates.extend(other.possible_duplicates)
         self.rejections.extend(other.rejections)
         for key, value in other.written_by_stream.items():
             self.written_by_stream[key] = self.written_by_stream.get(key, 0) + value
@@ -122,20 +145,28 @@ class IngestReport:
         return bool(self.mapping_gaps)
 
     @property
+    def has_possible_duplicates(self) -> bool:
+        return bool(self.possible_duplicates)
+
+    @property
     def status(self) -> str:
-        """``partial`` when anything was deduped/rejected/gap'd, else success."""
-        if self.rejected or self.has_mapping_gaps:
+        """``partial`` when anything needs a human look, else ``success``."""
+        if self.rejected or self.has_mapping_gaps or self.has_possible_duplicates:
             return "partial"
         return "success"
 
     def summary(self) -> str:
         parts = [f"received={self.received}", f"written={self.written}"]
+        if self.updated:
+            parts.append(f"updated={self.updated}")
         if self.deduped:
             parts.append(f"deduped={self.deduped}")
         if self.rejected:
             parts.append(f"rejected={self.rejected}")
         if self.mapping_gaps:
             parts.append(f"mapping_gaps={len(self.mapping_gaps)}")
+        if self.possible_duplicates:
+            parts.append(f"possible_duplicates={len(self.possible_duplicates)}")
         return " ".join(parts)
 
 
@@ -184,7 +215,7 @@ def _natural_key(
 
 
 def observation_natural_key(obs: Observation) -> tuple:
-    """The dedup key for an observation (no source-id columns exist)."""
+    """The dedup key for an observation without a stable source identity."""
     return _natural_key(
         patient_id=getattr(obs, "patient_id", None),
         effective_datetime=getattr(obs, "effective_datetime", None),
@@ -194,6 +225,53 @@ def observation_natural_key(obs: Observation) -> tuple:
         value_string=getattr(obs, "value_string", None),
         value_quantity=getattr(obs, "value_quantity", None),
     )
+
+
+def _observation_identity(obs: Observation) -> tuple | None:
+    """``(patient, source integration, external id)`` when all three exist."""
+    external_id = getattr(obs, "external_id", None)
+    patient_id = getattr(obs, "patient_id", None)
+    source_id = getattr(obs, "source_integration_id", None)
+    if not external_id or not patient_id or not source_id:
+        return None
+    return (str(patient_id), str(source_id), str(external_id))
+
+
+#: Fields a corrected result may legitimately rewrite on its matched row.
+#: Identity-defining fields (code/biomarker), patient/subject, provenance
+#: (origin/performer) and free-text annotations (comment/method) are
+#: deliberately excluded.
+_OBSERVATION_CORRECTION_FIELDS = (
+    "status",
+    "value_quantity",
+    "value_string",
+    "value_codeable_concept",
+    "component",
+    "effective_datetime",
+    "reference_range",
+    "interpretation",
+    "raw_value",
+    "raw_unit_id",
+    "normalized_value",
+    "lab_reference_range",
+    "reading_id",
+)
+
+
+def apply_observation_correction(existing: Observation, incoming: Observation) -> bool:
+    """Copy the clinical fields of ``incoming`` onto ``existing``.
+
+    Returns ``True`` when anything changed. Used only when both rows carry the
+    same stable source identity, so the rewrite is a correction, not a
+    silent overwrite of a different reading (BUG-014).
+    """
+    changed = False
+    for name in _OBSERVATION_CORRECTION_FIELDS:
+        new_value = getattr(incoming, name, None)
+        if getattr(existing, name, None) != new_value:
+            setattr(existing, name, new_value)
+            changed = True
+    return changed
 
 
 def _observation_code_label(obs: Observation) -> tuple[str | None, str | None]:
@@ -207,12 +285,17 @@ def _observation_code_label(obs: Observation) -> tuple[str | None, str | None]:
 
 async def _existing_observation_keys(
     db: AsyncSession, integration: Any, observations: list[Observation]
-) -> set[tuple]:
-    """Load natural keys of already-stored observations in the batch window."""
+) -> tuple[dict[tuple, int], dict[tuple, set[str | None]]]:
+    """Load stored natural keys (with counts) and (patient, time, code) probes.
+
+    The natural key catches an identical replay. The probe map (its first
+    three components → stored values) lets the funnel tell an exact replay from
+    a same-time/same-code row with another value, which it keeps but flags.
+    """
     patient_ids = {obs.patient_id for obs in observations if obs.patient_id}
     times = [obs.effective_datetime for obs in observations if obs.effective_datetime]
     if not patient_ids or not times:
-        return set()
+        return {}, {}
     result = await db.execute(
         select(
             Observation.patient_id,
@@ -229,7 +312,8 @@ async def _existing_observation_keys(
             Observation.effective_datetime <= max(times),
         )
     )
-    keys: set[tuple] = set()
+    keys: dict[tuple, int] = {}
+    probes: dict[tuple, set[str | None]] = {}
     for (
         patient_id,
         effective_datetime,
@@ -239,18 +323,57 @@ async def _existing_observation_keys(
         value_string,
         value_quantity,
     ) in result.all():
-        keys.add(
-            _natural_key(
-                patient_id=patient_id,
-                effective_datetime=effective_datetime,
-                code=code,
-                normalized_value=normalized_value,
-                raw_value=raw_value,
-                value_string=value_string,
-                value_quantity=value_quantity,
-            )
+        key = _natural_key(
+            patient_id=patient_id,
+            effective_datetime=effective_datetime,
+            code=code,
+            normalized_value=normalized_value,
+            raw_value=raw_value,
+            value_string=value_string,
+            value_quantity=value_quantity,
         )
-    return keys
+        keys[key] = keys.get(key, 0) + 1
+        probes.setdefault(key[:3], set()).add(key[3])
+    return keys, probes
+
+
+def _drop_natural_key(existing: dict[tuple, int], key: tuple) -> None:
+    """Remove one occurrence of ``key`` so a corrected row re-keys cleanly."""
+    count = existing.get(key, 0)
+    if count <= 1:
+        existing.pop(key, None)
+    else:
+        existing[key] = count - 1
+
+
+async def _existing_observation_identities(
+    db: AsyncSession, integration: Any, observations: list[Observation]
+) -> dict[tuple, Observation]:
+    """Load stored observations by their stable source identity.
+
+    Deliberately not time-windowed: a corrected result may move the effective
+    time, and a miss here would hit the partial unique index at flush.
+    """
+    external_ids = {
+        obs.external_id
+        for obs in observations
+        if getattr(obs, "external_id", None) and getattr(obs, "patient_id", None)
+    }
+    if not external_ids:
+        return {}
+    result = await db.execute(
+        select(Observation).where(
+            Observation.tenant_id == integration.tenant_id,
+            Observation.source_integration_id == integration.id,
+            Observation.external_id.in_(external_ids),
+        )
+    )
+    identities: dict[tuple, Observation] = {}
+    for row in result.scalars():
+        key = _observation_identity(row)
+        if key is not None:
+            identities[key] = row
+    return identities
 
 
 async def _existing_telemetry_keys(
@@ -372,14 +495,58 @@ async def ingest_observations(
                 )
             )
 
-    existing = await _existing_observation_keys(db, integration, observations)
+    # Stamp the source integration on identified rows: it is the engine's
+    # value, never the provider's (BUG-014).
+    for obs in observations:
+        if getattr(obs, "external_id", None):
+            obs.source_integration_id = integration.id
+
+    existing, probes = await _existing_observation_keys(db, integration, observations)
+    identities = await _existing_observation_identities(db, integration, observations)
+
     fresh: list[Observation] = []
     for obs in observations:
+        identity = _observation_identity(obs)
+        if identity is not None:
+            matched = identities.get(identity)
+            if matched is not None:
+                if getattr(matched, "deleted_at", None) is not None:
+                    # A soft-deleted row still owns the index tuple; a sync
+                    # must not resurrect it or trip the unique index.
+                    report.deduped += 1
+                    continue
+                old_key = observation_natural_key(matched)
+                if apply_observation_correction(matched, obs):
+                    report.updated += 1
+                else:
+                    report.deduped += 1
+                _drop_natural_key(existing, old_key)
+                new_key = observation_natural_key(matched)
+                existing[new_key] = existing.get(new_key, 0) + 1
+                continue
+            identities[identity] = obs
+
         key = observation_natural_key(obs)
-        if key in existing:
+        if existing.get(key):
             report.deduped += 1
             continue
-        existing.add(key)
+
+        probe_key = key[:3]
+        seen_values = probes.setdefault(probe_key, set())
+        if seen_values and key[3] not in seen_values:
+            code, display = _observation_code_label(obs)
+            report.possible_duplicates.append(
+                PossibleDuplicate(
+                    code=code,
+                    display=display,
+                    patient_id=str(obs.patient_id) if obs.patient_id else None,
+                    effective_datetime=(
+                        obs.effective_datetime.isoformat() if obs.effective_datetime else None
+                    ),
+                )
+            )
+        seen_values.add(key[3])
+        existing[key] = existing.get(key, 0) + 1
         fresh.append(obs)
 
     telemetry_records, fhir_records = await apply_telemetry_split(

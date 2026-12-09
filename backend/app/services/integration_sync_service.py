@@ -348,7 +348,7 @@ async def run_sync(
                 f"{len(ingest_report.mapping_gaps)} observation(s) stored raw "
                 f"(no catalog mapping): {gap_codes}"
             )[:2000]
-        elif ingest_report.rejected:
+        elif ingest_report.rejected or ingest_report.has_possible_duplicates:
             error_msg = ingest_report.summary()
         else:
             error_msg = None

@@ -47,6 +47,11 @@ class ObservationCreate(ObservationBase):
     performer: list[dict[str, Any]] | None = None
     component: list[dict[str, Any]] | None = None
     reading_id: UUID | None = None
+    # Stable upstream identity (BUG-014). Providers set it to the source
+    # system's stable result id; the ingest funnel stamps
+    # ``source_integration_id`` itself and updates the matching row instead of
+    # inserting a duplicate.
+    external_id: str | None = None
     # Provenance of the row (BUG-007). AI extraction stays the storage default;
     # a connector/client-supplied row must stamp ``MANUAL`` explicitly so a
     # later re-extraction of its examination preserves it.

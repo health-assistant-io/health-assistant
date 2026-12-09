@@ -1907,7 +1907,7 @@ async def integration_webhook(
             if ingest_report.has_mapping_gaps:
                 webhook_error_class = "mapping_gap"
                 webhook_error_message = ingest_report.summary()
-            elif ingest_report.rejected:
+            elif ingest_report.rejected or ingest_report.has_possible_duplicates:
                 webhook_error_message = ingest_report.summary()
 
         integration.last_synced_at = datetime.datetime.now(datetime.UTC)
