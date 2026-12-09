@@ -276,11 +276,12 @@ Per biomarker row:
 
 | Field | Rule |
 |---|---|
-| `value_quantity` | `{value, unit}` as printed |
+| `value_quantity` | `{value, unit}` in the preferred unit when a declared conversion exists, else as printed |
 | `raw_unit_id` | the matched `Unit` row for the printed symbol; an unknown symbol creates one |
-| `normalized_value` | `value × raw.multiplier`, then divided by the preferred unit's multiplier when the biomarker has one, else left in base SI |
-| `relative_score` | two-sided range: `(value − min) / (max − min)` clamped to `[0, 1]`; one-sided: `0.5`; no range: null |
-| `lab_reference_range` | `{min, max}` exactly as extracted (see §4) |
+| `normalized_value` | the printed value converted to the biomarker's preferred unit by the unit chokepoint (`app/services/biomarkers/unit_conversion.py`); NULL when the unit is marked `unit_unconverted` |
+| `relative_score` | two-sided range: `(value − min) / (max − min)` clamped to `[0, 1]`; one-sided: `0.5`; no range or unconverted unit: null |
+| `lab_reference_range` | `{min, max}` converted with the value's factor (see §4) |
+| `meta_data` | `{unit_unconverted: true, unit_unconverted_reason, unit_unconverted_source_unit}` when no declared conversion reaches the preferred unit |
 | `interpretation` | normalized flag (`High`/`H` → the canonical interpretation vocabulary) |
 | `category` | the class concept's `fhir_observation_category`, else `laboratory` |
 | `code` | the linked definition's coding system/code/display, else empty |
@@ -348,12 +349,20 @@ Two consequences worth knowing:
 
 - A one-sided range can only be corrected when the lab prints a flag. Two-sided
   data is never modified, and a genuine single bound is never moved.
-- **Range values are not unit-converted.** Only the measured value is normalized
-  into the biomarker's preferred unit. A document printing the range in a
-  different unit than the result keeps the range as printed.
+- **The range is converted with the value.** Both the measured value and the
+  printed bounds go through the one unit chokepoint
+  (`app/services/biomarkers/unit_conversion.py`) and land in the biomarker
+  catalog's preferred unit with the same factor. A document printing `g/L` for
+  a `g/dL` catalog marker stores both the value and the range in the preferred
+  unit, so the score compares like with like. When no declared conversion
+  reaches the preferred unit, the row keeps the printed unit, is marked
+  `unit_unconverted` in `meta_data` with a reason, and is **not scored**
+  (`normalized_value` and `relative_score` stay NULL).
 
 Rows written *before* the one-sided convention existed are not rewritten by
-this pipeline; re-extracting the examination is the repair path.
+this pipeline; re-extracting the examination is the repair path. The same is
+true for pre-chokepoint unit history: `scripts/report_unit_normalization.py`
+prints a dry-run count/sample of rows a backfill would touch, and never writes.
 
 ```mermaid
 flowchart TD
@@ -549,7 +558,8 @@ Documented so they are not mistaken for intended behaviour:
    `patient_info`. The analytics code reads `documents.entities["document_category"]`,
    but no extraction path writes that JSONB, so the read is always empty. Tokens
    are spent on output that is discarded.
-3. **Reference ranges are never unit-converted**, only the value is (§4).
+3. **An unconvertible unit is flagged, not guessed** — the row keeps the printed
+   unit, is marked `unit_unconverted`, and is left unscored (§4).
 4. **No within-document de-duplication** — repeated rows become repeated
    observations, and re-extraction deletes and recreates every observation of the
    examination.

@@ -238,6 +238,10 @@ class Observation(
     normalized_value = Column(Float, nullable=True)
     relative_score = Column(Float, nullable=True)
     lab_reference_range = Column(JSONB, nullable=True)
+    # Write-path flags that are not FHIR resource data: today the unit
+    # chokepoint's ``unit_unconverted`` marker (BUG-008). Kept out of the FHIR
+    # projection on purpose.
+    meta_data = Column(JSONB, nullable=True)
 
     # Relationships
     biomarker = relationship("BiomarkerDefinition", lazy="selectin")

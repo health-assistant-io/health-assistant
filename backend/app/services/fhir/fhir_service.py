@@ -420,6 +420,14 @@ async def create_observation(observation_data: dict, tenant_id: str | UUID) -> O
     assert_valid_fhir(new_obs)
 
     async with AsyncSessionLocal() as session:
+        if _biomarker is not None:
+            # BUG-008: manual entry and accepted proposals normalize through the
+            # same chokepoint as connector and OCR writes.
+            from app.services.biomarkers.observation_normalizer import (
+                normalize_observation_units,
+            )
+
+            await normalize_observation_units(session, new_obs, _biomarker)
         session.add(new_obs)
         await session.commit()
         await session.refresh(new_obs)
@@ -1148,7 +1156,14 @@ async def map_observations_to_biomarkers(
     if dropped:
         logger.info("Dropped %d invalid observation(s) before biomarker mapping", dropped)
 
+    from app.models.biomarker_model import Unit
+    from app.services.biomarkers.observation_normalizer import normalize_observation_units
+
+    # Shared per-call cache of raw-unit rows (symbol lower-cased -> Unit|None).
+    units_by_symbol: dict[str, Unit | None] = {}
+
     for obs in observations:
+        bdef: BiomarkerDefinition | None = None
         if not obs.biomarker_id and obs.code:
             loinc_code = next(
                 (
@@ -1160,7 +1175,6 @@ async def map_observations_to_biomarkers(
             )
             text = obs.code.get("text")
 
-            bdef = None
             # Tenant scope: match the observation's own tenant OR a global
             # (NULL-tenant) definition — NEVER another tenant's biomarker. Without
             # this, a sync in tenant B would link to tenant A's biomarker for the
@@ -1263,5 +1277,18 @@ async def map_observations_to_biomarkers(
                         bdef.slug,
                         exc,
                     )
+
+        # BUG-008: one unit-normalization chokepoint for every inbound
+        # observation (sync, webhook, bridge, FHIR pull). Runs after mapping so
+        # the catalog's preferred unit — not the connector's guess — is the
+        # conversion target. Never rewrites an existing ``normalized_value``.
+        if obs.biomarker_id is not None:
+            target_def = bdef
+            if target_def is None or target_def.id != obs.biomarker_id:
+                target_def = await db.get(BiomarkerDefinition, obs.biomarker_id)
+            if target_def is not None:
+                await normalize_observation_units(
+                    db, obs, target_def, units_by_symbol=units_by_symbol
+                )
 
     return {"mapped": len(observations), "dropped_invalid": dropped}

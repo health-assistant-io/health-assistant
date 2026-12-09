@@ -88,6 +88,7 @@ fhir_observations.code :: keep-open   open payload
 fhir_observations.component :: keep-open   open payload
 fhir_observations.interpretation :: keep-open   open payload
 fhir_observations.lab_reference_range :: keep-open   open payload
+fhir_observations.meta_data :: keep-open   open payload
 fhir_observations.performer :: keep-open   open payload
 fhir_observations.reference_range :: keep-open   open payload
 fhir_observations.subject :: keep-open   open payload
