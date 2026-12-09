@@ -61,6 +61,7 @@ from app.schemas.tenant import (
 from app.services.audit.audit_service import log_audit_action
 from app.services.auth.auth_session_service import issue_session
 from app.services.data_lifecycle.erasure import run_erasure
+from app.services.notifications.email_channel import EmailChannel, EmailError
 from app.utils.slug import slugify
 
 logger = logging.getLogger(__name__)
@@ -629,11 +630,30 @@ class TenantAdminService:
                 "jti": invite_jti_value,
             },
         )
+        email_sent = False
+        if email:
+            try:
+                channel = EmailChannel.from_settings()
+                await channel.send_invite(
+                    recipient=email,
+                    invite_token=token,
+                    tenant_id=str(tenant.id),
+                    role=role,
+                    expires_days=expires_days,
+                )
+                email_sent = True
+            except EmailError as exc:
+                logger.warning(
+                    "Invite email not sent (%s); returning the copy-paste token",
+                    type(exc).__name__,
+                )
+
         return {
             "invite_token": token,
             "tenant_id": tenant.id,
             "role": role,
             "expires_in_days": expires_days,
+            "email_sent": email_sent,
         }
 
     # ------------------------------------------------------------------

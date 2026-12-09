@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -26,6 +27,7 @@ from app.schemas.user import (
 from app.services.audit.audit_service import log_audit_action
 from app.services.auth import passkeys, step_up
 from app.services.data_lifecycle.erasure import ErasureError, resolve_subject, run_erasure
+from app.services.notifications.email_channel import EmailChannel, EmailError
 from app.services.tenancy.user_service import (
     bump_token_version,
     create_user,
@@ -38,6 +40,7 @@ from app.services.tenancy.user_service import (
 )
 
 router = APIRouter(prefix="/users", tags=["users"])
+logger = logging.getLogger(__name__)
 
 
 async def _factor_aware_shape(user, passkey_count: int | None = None) -> UserResponse:
@@ -426,6 +429,19 @@ async def reset_user_password_endpoint(
 
     await bump_token_version(str(updated.id))
     await token_store.revoke_everything(str(updated.id))
+
+    # Best-effort one-time notice: the new password is never mailed, so the
+    # message carries only a sign-in link. A delivery failure never undoes a
+    # completed reset.
+    if updated.email:
+        try:
+            channel = EmailChannel.from_settings()
+            await channel.send_admin_reset(recipient=updated.email)
+        except EmailError as exc:
+            logger.warning(
+                "Password-reset notice not sent (%s); the reset still completed",
+                type(exc).__name__,
+            )
     return None
 
 

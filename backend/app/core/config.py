@@ -2,11 +2,12 @@
 import os
 import secrets
 from functools import lru_cache
+from ipaddress import ip_address
 from pathlib import Path
 from typing import ClassVar
 from urllib.parse import urlparse
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.ai.providers.presets_data import PRESETS as _CANONICAL_PRESETS
@@ -94,6 +95,19 @@ TOOLING_ENV_NAMES: frozenset[str] = frozenset(
         "HA_DEMO_INIT",  # ui-capture/seed_demo.sh: --init-demo flag
     }
 )
+
+
+def is_loopback_host(host: str) -> bool:
+    """Whether ``host`` is a loopback name/address (``localhost``, ``127/8``, ``::1``)."""
+    candidate = (host or "").strip().strip("[]").lower()
+    if not candidate:
+        return True
+    if candidate == "localhost" or candidate.endswith(".localhost"):
+        return True
+    try:
+        return ip_address(candidate).is_loopback
+    except ValueError:
+        return False
 
 
 class Settings(BaseSettings):
@@ -937,11 +951,16 @@ class Settings(BaseSettings):
     HA_EXPORT_MAX_MB: int = Field(default=1024, ge=1, le=1024)
 
     # Email
+    # ``SMTP_PASSWORD`` is an environment-only secret (never a DB setting,
+    # never logged). ``SMTP_TLS_MODE=none`` is refused for a non-loopback
+    # host — plaintext auth over the network is never acceptable.
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
-    SMTP_PASSWORD: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
     SMTP_FROM: str = "noreply@healthassistant.local"
+    SMTP_TLS_MODE: str = "starttls"  # starttls | ssl | none (loopback only)
+    SMTP_CA_FILE: str = ""  # pin a private CA bundle; empty = system trust
 
     # Web Push (VAPID)
     # Generate using: vapid --gen
@@ -976,6 +995,27 @@ class Settings(BaseSettings):
                 f"environment variables for HA_APP_ENV={self.HA_APP_ENV!r}. Generate "
                 "with `vapid --gen` or `npx web-push generate-vapid-keys`. "
                 "Refusing to boot without them."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_smtp_tls(self) -> "Settings":
+        """Bound ``SMTP_TLS_MODE`` to its vocabulary + the loopback-only plaintext rule.
+
+        STARTTLS with certificate verification is the default. ``none`` is
+        accepted only when the SMTP host is loopback (a local sink for
+        development/tests); refusing it elsewhere keeps credentials and mail
+        off a plaintext network path even when an operator mistypes the mode.
+        """
+        mode = (self.SMTP_TLS_MODE or "starttls").strip().lower()
+        if mode not in {"starttls", "ssl", "none"}:
+            raise ValueError(
+                f"SMTP_TLS_MODE must be one of starttls/ssl/none, got {self.SMTP_TLS_MODE!r}"
+            )
+        if mode == "none" and self.SMTP_HOST and not is_loopback_host(self.SMTP_HOST):
+            raise ValueError(
+                "SMTP_TLS_MODE='none' is only permitted for a loopback SMTP host; "
+                "use 'starttls' or 'ssl' for a remote server."
             )
         return self
 

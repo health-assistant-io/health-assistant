@@ -157,6 +157,7 @@ class InviteResponse(BaseModel):
     tenant_id: UUID
     role: str
     expires_in_days: int
+    email_sent: bool = False
 
 
 class SwitchTenantResponse(BaseModel):
