@@ -15,7 +15,8 @@ from typing import ClassVar
 import pytest
 from pydantic import ValidationError
 
-from app.core.config import Settings, is_loopback_host
+from app.core.config import is_loopback_host
+from tests.settings_factory import dev_settings, prod_settings
 from app.services.notifications import email_channel as ec
 
 INVITE_TOKEN = "inv_SENTINEL_0123456789"
@@ -76,19 +77,19 @@ def _body(message) -> str:
 
 def test_remote_plaintext_tls_is_refused():
     with pytest.raises(ValidationError) as excinfo:
-        Settings(SMTP_HOST="mail.example.com", SMTP_TLS_MODE="none")
+        prod_settings(SMTP_HOST="mail.example.com", SMTP_TLS_MODE="none")
     assert "SMTP_TLS_MODE" in str(excinfo.value)
 
 
 def test_loopback_plaintext_tls_is_allowed():
-    configured = Settings(SMTP_HOST="127.0.0.1", SMTP_TLS_MODE="none")
+    configured = dev_settings(SMTP_HOST="127.0.0.1", SMTP_TLS_MODE="none")
     assert configured.SMTP_TLS_MODE == "none"
     assert is_loopback_host("::1") is True
     assert is_loopback_host("mail.example.com") is False
 
 
 def test_smtp_password_is_masked_in_repr():
-    configured = Settings(SMTP_PASSWORD=SMTP_PASSWORD)
+    configured = dev_settings(SMTP_PASSWORD=SMTP_PASSWORD)
     assert SMTP_PASSWORD not in repr(configured)
     assert configured.SMTP_PASSWORD.get_secret_value() == SMTP_PASSWORD
 
