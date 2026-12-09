@@ -177,6 +177,11 @@ ghcr.io/health-assistant-io/health-assistant/health-assistant-backend
 ghcr.io/health-assistant-io/health-assistant/health-assistant-frontend
 ```
 
+Each image is published as one **multi-arch manifest** for `linux/amd64` and
+`linux/arm64`; the digest pin resolves to the host's architecture, so an arm64
+host (Raspberry Pi, Ampere/Graviton VM) pulls the native image with no
+`--platform` override.
+
 Four `.env` variables redirect the images without editing the compose file:
 
 | Variable | Default | Purpose |

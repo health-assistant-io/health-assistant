@@ -17,6 +17,9 @@ Role steps:
 - ``user.preferences_language``  (USER) — tiered ``localization.language``
   override resolved via ``SettingsService.resolve_effective``.
 - ``user.linked_self_patient``   (USER) — a Patient with ``user_id == self``.
+  When incomplete it deep-links to the *link* flow (``/patients?link=patient``),
+  never straight to the create modal: an invited member with an existing
+  household record must be able to attach it instead of duplicating it.
 - ``tenant.first_patient``       (ADMIN/MANAGER) — ≥1 patient in tenant.
 - ``tenant.first_doctor``        (ADMIN/MANAGER) — ≥1 doctor in tenant.
 - ``tenant.first_org``           (ADMIN/MANAGER) — ≥1 organization in tenant.
@@ -206,7 +209,7 @@ async def _user_linked_self_patient(db, user, scope) -> StepResult:
         "setup.steps.user.linked_self_patient",
         "redirect",
         completed=(count or 0) > 0,
-        payload_hint={"route": "/patients?new=patient"},
+        payload_hint={"route": "/patients?link=patient"},
     )
 
 
@@ -237,6 +240,7 @@ async def _tenant_first_doctor(db, user, scope) -> StepResult:
         "setup.steps.tenant.first_doctor",
         "redirect",
         completed=(count or 0) > 0,
+        optional=True,
         payload_hint={"route": "/doctors?new=doctor"},
     )
 
@@ -253,6 +257,7 @@ async def _tenant_first_org(db, user, scope) -> StepResult:
         "setup.steps.tenant.first_org",
         "redirect",
         completed=(count or 0) > 0,
+        optional=True,
         payload_hint={"route": "/organizations?new"},
     )
 
