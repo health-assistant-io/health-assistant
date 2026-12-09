@@ -91,6 +91,12 @@ public docs tree.
 | `POST /api/v1/admin/tenants/{tenant_id}/sso` | `session` | `settings:write` | `tenant` | `admin-tenant-sso-configs` |
 | `POST /api/v1/admin/tenants/{tenant_id}/sso/{config_id}/test-connection` | `session` | `settings:write` | `tenant` | `admin-tenant-sso-config-test` |
 
+### `admin_status`
+
+| Route | Class | Permission | Required scope | Rule |
+|---|---|---|---|---|
+| `GET /api/v1/admin/system/status` | `session` | `settings:read` | `system` | `admin-system-status` |
+
 ### `admin_storage`
 
 | Route | Class | Permission | Required scope | Rule |
@@ -518,6 +524,7 @@ public docs tree.
 | `GET /` | `public` | — (auth/class mechanism) | — | `public-root` |
 | `GET /.well-known/smart-configuration` | `public` | — (auth/class mechanism) | — | `public-smart-config` |
 | `GET /health` | `public` | — (auth/class mechanism) | — | `public-health` |
+| `GET /metrics` | `public` | — (auth/class mechanism) | — | `public-metrics` |
 
 ### `me`
 
@@ -805,6 +812,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 478 routes resolve under the central resolver; 363 session routes enforce a permission + scope at the gate.
-- 115 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
+- 480 routes resolve under the central resolver; 364 session routes enforce a permission + scope at the gate.
+- 116 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

@@ -266,6 +266,10 @@ off-host backups keep the strict PHI encryption policy. Set
 encrypt the snapshot too.
 `BACKUP_KEEP=N` prunes older local archives after a successful run (remote
 copies are never pruned).
+Install the nightly schedule with `scripts/install-backup-scheduler.sh`
+(user-level systemd timer or crontab, no root) once
+`BACKUP_ENCRYPTION_KEY`/`BACKUP_AGE_RECIPIENT` and `BACKUP_DESTINATION` are
+set; see [backup & migration](BACKUP_AND_MIGRATION.md#scheduling-opt-in-user-level).
 New installs write snapshots to `${XDG_DATA_HOME:-~/.local/share}/neuronection/health/backups`;
 an existing `<install>/backups` is kept, and `BACKUP_DIR` overrides either.
 

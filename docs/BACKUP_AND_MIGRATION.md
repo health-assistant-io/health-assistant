@@ -24,6 +24,41 @@ local-only (non-DR: label it as such); off-host destinations
 (S3/Azure/rclone-style) make any VM replaceable. Schedule with cron —
 nightly is a sane default for health data.
 
+## Scheduling (opt-in, user-level)
+
+The installer never enables the same-host compose `backup` profile: it is a
+convenience copy, not disaster recovery. Instead install the per-user
+scheduler (no root):
+
+```bash
+scripts/install-backup-scheduler.sh            # systemd --user if available, else crontab
+scripts/install-backup-scheduler.sh --dry-run  # print the selected mode
+scripts/install-backup-scheduler.sh --uninstall
+```
+
+It reads `BACKUP_ENCRYPTION_KEY` (or `BACKUP_AGE_RECIPIENT`) and
+`BACKUP_DESTINATION` from the root `.env`, refuses to install without them,
+and writes a JSON marker the backup monitor reads. Point the app at the same
+marker with `HA_BACKUP_SCHEDULER_STATE` when it is not the default
+(`${XDG_STATE_HOME:-~/.local/state}/neuronection/health/backup-scheduler.json`).
+With no marker and no successful run, the monitor reports `no_scheduler`
+instead of a silent success.
+
+## Retention
+
+`BACKUP_KEEP=N` prunes older **local** archives after a successful run; the
+newest N are kept and remote copies are never pruned. The compose sidecar
+defaults to 14; choose a window that covers your restore-drill cadence.
+
+## Backup health monitor
+
+A Celery beat task (`app.workers.ops_tasks.check_backup_health`, hourly) reads
+`backup_runs` and reports `ok`, `stale` (last success > 48 h), `failed`,
+`unconfigured`, or `no_scheduler` on the SYSTEM_ADMIN status surface. Each
+transition into a problem state emits one SYSTEM notification (and the
+configured SMTP email, when present); repeated polls of the same state stay quiet.
+
+
 ## Restore
 
 ```bash

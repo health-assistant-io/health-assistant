@@ -947,6 +947,12 @@ RULES: tuple[RouteRule, ...] = (
     ),
     # --- instance admin ---------------------------------------------------------------
     _rule(
+        "admin-system-status",
+        "/admin/system/status",
+        _READ_METHODS,
+        read=_p(Permission.SETTINGS_READ, AccessScope.SYSTEM),
+    ),
+    _rule(
         "admin-system-storage",
         "/admin/system/storage",
         _READ_METHODS,
@@ -1188,6 +1194,7 @@ RULES: tuple[RouteRule, ...] = (
     _class_rule("public-root", "/", RouteClass.PUBLIC),
     _class_rule("public-health", "/health", RouteClass.PUBLIC),
     _class_rule("public-ready", "/ready", RouteClass.PUBLIC),
+    _class_rule("public-metrics", "/metrics", RouteClass.PUBLIC),
     _class_rule("public-smart-config", "/.well-known/smart-configuration", RouteClass.PUBLIC),
     _class_rule("public-config", "/config/public", RouteClass.PUBLIC),
     _class_rule("public-ai-presets", "/ai-config/provider-presets", RouteClass.PUBLIC),

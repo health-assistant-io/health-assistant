@@ -32,7 +32,12 @@ celery_app = Celery(
     "health_assistant_workers",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=["app.workers.tasks", "app.workers.ai_tasks", "app.workers.lifecycle"],
+    include=[
+        "app.workers.tasks",
+        "app.workers.ai_tasks",
+        "app.workers.lifecycle",
+        "app.workers.ops_tasks",
+    ],
 )
 
 celery_app.conf.update(
@@ -85,6 +90,10 @@ celery_app.conf.update(
             "task": "app.workers.tasks.sync_seed_sources",
             "schedule": 21600.0,  # 6 hours — remote packs are digest-pinned
             #   and approval-gated; startup never fetches (ADR 0056 Phase 3)
+        },
+        "check-backup-health-hourly": {
+            "task": "app.workers.ops_tasks.check_backup_health",
+            "schedule": 3600.0,  # hourly — stale is >48h, alert once per transition
         },
     },
 )

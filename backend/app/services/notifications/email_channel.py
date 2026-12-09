@@ -177,8 +177,7 @@ def build_invite_message(
 ) -> EmailMessage:
     """An invitation with a single-use link (the token is the onboarding secret)."""
     link = (
-        f"{frontend_url}/login?tenant_id={quote(str(tenant_id))}"
-        f"&invite_token={quote(invite_token)}"
+        f"{frontend_url}/login?tenant_id={quote(str(tenant_id))}&invite_token={quote(invite_token)}"
     )
     body = (
         "You have been invited to Health Assistant.\n\n"
@@ -212,6 +211,22 @@ def build_backup_failure_message(*, sender: str, recipient: str, frontend_url: s
         "This message contains no patient data.\n"
     )
     return _message(sender, recipient, "Health Assistant backup failed", body)
+
+
+def build_ops_alert_message(
+    *, sender: str, recipient: str, subject: str, body: str, frontend_url: str
+) -> EmailMessage:
+    """A generic operational alert (5xx rate) with no clinical data.
+
+    The subject is flattened to one line so a caller cannot inject headers.
+    """
+    safe_subject = " ".join((subject or "Health Assistant alert").split())
+    content = (
+        f"{body.strip()}\n\n"
+        f"Sign in to the admin status surface:\n{frontend_url}/admin\n\n"
+        "This message contains no patient data.\n"
+    )
+    return _message(sender, recipient, safe_subject, content)
 
 
 def build_results_ready_message(*, sender: str, recipient: str, frontend_url: str) -> EmailMessage:
@@ -265,9 +280,7 @@ class EmailChannel:
         except EmailError:
             raise
         except ssl.SSLCertVerificationError as exc:
-            raise EmailTLSVerificationError(
-                "SMTP server certificate verification failed"
-            ) from exc
+            raise EmailTLSVerificationError("SMTP server certificate verification failed") from exc
         except (smtplib.SMTPException, OSError) as exc:
             raise EmailDeliveryError(f"SMTP delivery failed ({type(exc).__name__})") from exc
 
@@ -312,6 +325,19 @@ class EmailChannel:
             build_backup_failure_message(
                 sender=config.sender,
                 recipient=recipient,
+                frontend_url=_frontend_url(self._settings),
+            )
+        )
+
+    async def send_ops_alert(self, *, recipient: str, subject: str, message: str) -> None:
+        """Send a generic ops alert (e.g. the 5xx rate threshold)."""
+        config = self._require_config()
+        await self.send(
+            build_ops_alert_message(
+                sender=config.sender,
+                recipient=recipient,
+                subject=subject,
+                body=message,
                 frontend_url=_frontend_url(self._settings),
             )
         )
