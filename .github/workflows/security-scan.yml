@@ -14,6 +14,9 @@ concurrency:
   group: security-scan-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+
 jobs:
   python-dependency-scan:
     name: pip-audit (backend)

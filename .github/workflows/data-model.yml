@@ -23,6 +23,9 @@ on:
       - '.github/workflows/data-model.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   data-model:
     runs-on: ubuntu-latest

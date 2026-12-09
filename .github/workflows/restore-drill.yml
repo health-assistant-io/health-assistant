@@ -19,6 +19,9 @@ on:
       - 'docker/docker-compose.standalone.yml'
       - '.github/workflows/restore-drill.yml'
 
+permissions:
+  contents: read
+
 jobs:
   restore-drill:
     runs-on: ubuntu-latest
