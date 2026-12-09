@@ -2965,7 +2965,8 @@
     "loading": "Wird geladen …",
     "empty": "Hier ist noch nichts.",
     "triggers_empty": "Keine aktiven geplanten Erinnerungen.",
-    "next_run": "Nächster Lauf"
+    "next_run": "Nächster Lauf",
+    "settings_subtitle": "Wählen Sie, wie und wann Health Assistant Sie benachrichtigt."
   },
   "catalogs": {
     "scope_all": "Alle",

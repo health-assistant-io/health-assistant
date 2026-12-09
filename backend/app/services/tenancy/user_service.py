@@ -64,6 +64,25 @@ async def get_user_by_id(user_id: str | UUID, tenant_id: UUID | None = None) -> 
         return result.scalar_one_or_none()
 
 
+def home_tenant_id_for_lookup(current_user) -> UUID | None:
+    """The tenant filter for reading the caller's own ``users`` row.
+
+    A switched SYSTEM_ADMIN's JWT ``tenant_id`` is the target tenant while
+    the row lives in their ``original_tenant_id`` (identity-auth §17); a
+    non-switched SYSTEM_ADMIN has no filter (the row is already in their
+    own tenant); every other principal is filtered to their token tenant.
+    ``None`` means "no tenant filter". Shared by ``/users/me`` and
+    ``/me/profile`` so the two surfaces cannot drift.
+    """
+    role = getattr(current_user, "role", None)
+    role_value = role.value if isinstance(role, Role) else role
+    if role_value == Role.SYSTEM_ADMIN.value:
+        if getattr(current_user, "switched", False):
+            return current_user.original_tenant_id
+        return None
+    return current_user.tenant_id
+
+
 async def create_user(
     email: str,
     password_hash: str | None,

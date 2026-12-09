@@ -1,0 +1,417 @@
+{
+  "schema": 1,
+  "contract": "user-profile",
+  "valid": [
+    {
+      "name": "study-minimal",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "study-edited",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/api/v1/me/profile/avatar",
+        "bio": "Second-year computer science student.",
+        "timezone": "Europe/Athens",
+        "links": [
+          {
+            "kind": "github",
+            "url": "HTTPS://github.com/alex",
+            "label": "GitHub"
+          },
+          {
+            "kind": "website",
+            "url": "https://alex.example",
+            "label": ""
+          }
+        ],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00+00:00"
+      }
+    },
+    {
+      "name": "study-detail-version-bump",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": null,
+        "links": [],
+        "details": {
+          "schemaVersion": 2,
+          "product": "study",
+          "goal": "Pass algorithms"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "career-default",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "1b3c5d7e-9f20-4a61-8b72-9c3d4e5f6a7b",
+        "displayName": "Sam",
+        "fullName": "Sam Rivera",
+        "email": "sam@example.com",
+        "avatarUrl": null,
+        "bio": "Backend engineer moving into platform work.",
+        "timezone": "UTC",
+        "links": [
+          {
+            "kind": "linkedin",
+            "url": "https://www.linkedin.com/in/samrivera",
+            "label": "LinkedIn"
+          }
+        ],
+        "details": {
+          "schemaVersion": 1,
+          "product": "career",
+          "profileId": "2c4d6e8f-0a31-4b72-9c83-0d4e5f6a7b8c"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "health-account",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "3d5e7f90-1b42-4c83-8d94-1e5f6a7b8c9d",
+        "displayName": "Dr. Lee",
+        "fullName": "Dr. Lee",
+        "email": "lee@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": null,
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "health",
+          "tenantId": "4e6f8091-2c53-4d94-9ea5-2f6a7b8c9d0e",
+          "role": "USER"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    }
+  ],
+  "validSummary": [
+    {
+      "name": "summary-minimal",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": null
+      }
+    },
+    {
+      "name": "summary-avatar",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": "/api/v1/me/profile/avatar"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "name": "missing-user-id",
+      "reason": "missing required property 'userId'",
+      "doc": {
+        "schemaVersion": 1,
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "envelope-version-2",
+      "reason": "expected const 1",
+      "doc": {
+        "schemaVersion": 2,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "blank-display-name",
+      "reason": "shorter than minLength 1",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "external-avatar",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "https://evil.example/avatar.png",
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "bad-timezone",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC+2",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "too-many-links",
+      "reason": "more than maxItems 8",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [
+          {
+            "kind": "github",
+            "url": "https://example.com/1",
+            "label": "1"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/2",
+            "label": "2"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/3",
+            "label": "3"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/4",
+            "label": "4"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/5",
+            "label": "5"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/6",
+            "label": "6"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/7",
+            "label": "7"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/8",
+            "label": "8"
+          },
+          {
+            "kind": "github",
+            "url": "https://example.com/9",
+            "label": "9"
+          }
+        ],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "javascript-link",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [
+          {
+            "kind": "other",
+            "url": "javascript:alert(1)",
+            "label": "bad"
+          }
+        ],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "details-missing-version",
+      "reason": "missing required property 'schemaVersion'",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "unknown-product",
+      "reason": "not in enum",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "desktop"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "date-only-updated-at",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08"
+      }
+    }
+  ],
+  "invalidSummary": [
+    {
+      "name": "summary-extra-email",
+      "reason": "additional property 'email' not allowed",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": null,
+        "email": "alex@example.com"
+      }
+    },
+    {
+      "name": "summary-version-2",
+      "reason": "expected const 1",
+      "doc": {
+        "schemaVersion": 2,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": null
+      }
+    }
+  ]
+}

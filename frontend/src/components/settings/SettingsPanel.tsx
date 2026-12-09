@@ -68,7 +68,7 @@ function effectiveWithUiLanguage(effRes: {
 }): Record<string, any> {
   const settings = { ...(effRes.settings || {}) };
   if (effRes.sources?.['localization.language'] === 'default') {
-    settings['localization.language'] = i18n.resolvedLanguage ?? i18n.language;
+    settings['localization.language'] = 'en';
   }
   return settings;
 }
