@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.ai.schemas.nlp import MetricMappingRequest
 from app.extensions.sdk import BaseHealthProvider, BridgeError
 from app.extensions.sdk.observation_builder import ObservationBuilder
-from app.models.enums import IntegrationSyncStream
+from app.models.enums import ExtractionOrigin, IntegrationSyncStream
 from app.models.user_integration import UserIntegration
 from app.schemas.fhir.observation import ObservationCreate
 
@@ -2703,6 +2703,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     obs.examination_id = (
                         UUID(examination_id) if isinstance(examination_id, str) else examination_id
                     )
+                # Bridge-supplied examination records are client/user data, not
+                # AI extraction output: stamp MANUAL explicitly (BUG-007) so a
+                # later re-extraction of this examination preserves them.
+                obs.origin = ExtractionOrigin.MANUAL
 
             observations.append(obs)
 

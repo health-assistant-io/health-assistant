@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import String, and_, cast, false, func, or_, select
 
 from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
-from app.models.enums import BiomarkerValueType, CatalogScope
+from app.models.enums import BiomarkerValueType, CatalogScope, ExtractionOrigin
 from app.models.fhir import DiagnosticReport, Medication, Observation, Patient
 from app.services.biomarkers.observation_value_validator import validate_observation_value
 from app.services.fhir.fhir_extensions import validate_patient_extensions
@@ -399,6 +399,7 @@ async def create_observation(observation_data: dict, tenant_id: str | UUID) -> O
     new_obs = Observation(
         tenant_id=tenant_id,
         status=observation_data.get("status", "final"),
+        origin=ExtractionOrigin.MANUAL,
         code=observation_data.get("code") or {},
         subject=subject,
         value_quantity=value_quantity,
@@ -540,6 +541,8 @@ async def update_observation(
             obs.comment = _extract_comment_text(
                 updates.get("comment") or updates.get("note_text") or updates.get("note")
             )
+
+        obs.origin = ExtractionOrigin.MANUAL
 
         await session.commit()
         await session.refresh(obs)
@@ -984,6 +987,9 @@ async def create_medication(medication_data: dict, tenant_id: str | UUID) -> Med
         start_date=_parse_date(medication_data.get("start_date")),
         end_date=_parse_date(medication_data.get("end_date")),
         frequency=medication_data.get("frequency"),
+        # A direct create is a user/import decision, not AI extraction output
+        # (BUG-007); never fall back to the storage default.
+        origin=ExtractionOrigin.MANUAL,
     )
     assert_valid_fhir(new_med)
 

@@ -11,11 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.0-rc.3] - 2026-12-09
+
 ### Added
 
 - **A read-only user-profile envelope is available at `GET /api/v1/me/profile`.** It projects the signed-in account onto the family user-profile contract; `details` carries the home tenant and role only, never patient or clinical data. The account page and security settings remain the product surfaces.
 
 ### Changed
+
+- **The biomarker detail page no longer shows a fabricated "AI Insights" tab.** The tab rendered fixed "stable / within range / +0.4%" copy regardless of the patient's data; it is removed rather than replaced in this phase.
 
 - **English is the default interface language when no saved preference exists.** Browser language is no longer used; a saved user preference, then the tenant/system default, then English wins. The sign-in selector is a preview until the account preference loads.
 
@@ -34,6 +38,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   authoring shape and the pre-notice cache are named for what they are — so
   the repo's data-model workflow now runs in strict mode, matching the family
   `REPOS` table and failing the build on any new occurrence.
+
+### Fixed
+
+- **Re-extraction no longer destroys manual corrections.** Observations and medications attached to an examination now carry an `origin` marker; the extraction pipeline replaces only model-origin (`ai`) rows and keeps `manual`, `verified` and `rejected` rows, so a user's correction survives a re-run and a rejected suggestion is not offered again.
+- **Bridge-supplied examination records survive re-extraction.** Records pushed by the Android bridge are stamped as client data (`manual`), not AI output, so re-running extraction on the same examination no longer deletes them. Direct medication creates are stamped `manual` for the same reason.
+- **AI extraction catalogs are tenant-scoped.** The prompt catalog and the persistence slug/name maps now read only the current tenant's catalog plus global rows, so another tenant's biomarker or medication names can never leak into the prompt or win the bind on write. The auto-catalog slug de-dupe is tenant-scoped too, so a foreign tenant's slug no longer suppresses a new definition for the current tenant.
 
 ## [v0.14.0-rc.2] - 2026-12-06
 

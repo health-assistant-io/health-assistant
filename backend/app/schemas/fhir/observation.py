@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.models.enums import ExtractionOrigin
+
 
 class ObservationBase(BaseModel):
     """Base observation schema"""
@@ -44,6 +46,10 @@ class ObservationCreate(ObservationBase):
     comment: str | None = None
     performer: list[dict[str, Any]] | None = None
     component: list[dict[str, Any]] | None = None
+    # Provenance of the row (BUG-007). AI extraction stays the storage default;
+    # a connector/client-supplied row must stamp ``MANUAL`` explicitly so a
+    # later re-extraction of its examination preserves it.
+    origin: ExtractionOrigin = Field(default=ExtractionOrigin.AI)
 
     model_config = ConfigDict(populate_by_name=True)
 

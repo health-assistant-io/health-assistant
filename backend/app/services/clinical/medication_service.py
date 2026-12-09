@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.processors.nlp import get_nlp_extractor_from_db
 from app.ai.schemas.nlp import UnknownMedicationExtract
 from app.core.authz.permissions import Permission
+from app.models.enums import ExtractionOrigin
 from app.models.fhir.medication import Medication, MedicationCatalog
 from app.models.patient_access_grant import GrantPermission
 from app.schemas.medication import (
@@ -141,6 +142,7 @@ async def add_patient_medication(
         **dump,
         patient_id=patient_id,
         tenant_id=current_user.tenant_id,
+        origin=ExtractionOrigin.MANUAL,
         subject={"reference": f"Patient/{patient_id}"},
         created_by=current_user.user_id,
         source_integration_id=source_integration_id,
@@ -266,6 +268,8 @@ async def update_patient_medication(
 
     for key, value in update_data.items():
         setattr(record, key, value)
+
+    record.origin = ExtractionOrigin.MANUAL
 
     # FHIR validation gate (audit: write-time gate coverage). Verifies the
     # mutated Medication still projects to a valid MedicationStatement /
