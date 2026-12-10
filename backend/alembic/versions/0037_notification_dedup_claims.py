@@ -93,6 +93,21 @@ def upgrade() -> None:
         ["tenant_id"],
         unique=False,
     )
+    # TimestampMixin declares both columns ``index=True``; the drift gate
+    # compares model metadata to the database, so the migration must own the
+    # indexes too (and drop them on downgrade).
+    op.create_index(
+        "ix_notification_dedup_claims_created_at",
+        "notification_dedup_claims",
+        ["created_at"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_notification_dedup_claims_updated_at",
+        "notification_dedup_claims",
+        ["updated_at"],
+        unique=False,
+    )
     op.execute("ALTER TABLE notification_dedup_claims ENABLE ROW LEVEL SECURITY")
     op.execute(
         "CREATE POLICY rls_tenant ON notification_dedup_claims "
@@ -106,6 +121,12 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.drop_index(
+        "ix_notification_dedup_claims_updated_at", table_name="notification_dedup_claims"
+    )
+    op.drop_index(
+        "ix_notification_dedup_claims_created_at", table_name="notification_dedup_claims"
+    )
     op.drop_index(
         "ix_notification_dedup_claims_tenant_id", table_name="notification_dedup_claims"
     )

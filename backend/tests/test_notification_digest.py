@@ -13,7 +13,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.enums import (
     NotificationChannel,
@@ -313,9 +312,17 @@ async def test_digest_skips_a_patient_with_nothing_to_report():
 @pytest.mark.asyncio
 async def test_digest_kill_switch_off_sends_nothing(monkeypatch):
     ctx = await _seed()
-    monkeypatch.setattr(settings, "NOTIFICATION_DIGEST_ENABLED", False)
+    from app.services.notifications import digest_service
+
+    # Patch the object the service reads, and pass the switch directly so the
+    # test cannot depend on which Settings instance is current (a suite-wide
+    # get_settings.cache_clear() makes the module singleton and get_settings()
+    # diverge).
+    monkeypatch.setattr(digest_service.settings, "NOTIFICATION_DIGEST_ENABLED", False)
     async with AsyncSessionLocal() as db:
-        sent = await run_weekly_digest(db, now=ctx["now"], tenant_id=ctx["tenant_id"])
+        sent = await run_weekly_digest(
+            db, now=ctx["now"], tenant_id=ctx["tenant_id"], enabled=False
+        )
     assert sent == []
     assert await _digest_rows(ctx["tenant_id"]) == []
 

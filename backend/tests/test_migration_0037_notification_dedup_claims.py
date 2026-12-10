@@ -105,6 +105,15 @@ def test_migration_creates_and_downgrades_the_claim_table(scratch_db):
                 "'ix_notification_dedup_claims_expires_at'"
             )
             assert cur.fetchone()[0] == 1
+            # TimestampMixin declares both columns indexed; the model-metadata
+            # drift gate requires the migration to create them too.
+            cur.execute(
+                "SELECT count(*) FROM pg_indexes WHERE tablename = "
+                "'notification_dedup_claims' AND indexname IN ("
+                "'ix_notification_dedup_claims_created_at', "
+                "'ix_notification_dedup_claims_updated_at')"
+            )
+            assert cur.fetchone()[0] == 2
             cur.execute(
                 "SELECT relrowsecurity FROM pg_class "
                 "WHERE oid = 'notification_dedup_claims'::regclass"

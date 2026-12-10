@@ -60,6 +60,12 @@ from app.models.medication_dose_event import DoseEventStatus, MedicationDoseEven
 from app.models.notification import Notification, NotificationTrigger
 from app.services.notifications.medication_timing import is_as_needed
 
+#: Module-level settings object a caller (or test) can patch in place. It is
+#: the *default* for the kill-switch only: an explicit ``enabled=`` argument
+#: always wins, so a test never depends on which Settings instance
+#: ``get_settings()`` hands out after another test clears its cache.
+settings = get_settings()
+
 #: H14 — a scheduled dose escalates after this grace window.
 GRACE = timedelta(minutes=60)
 
@@ -319,15 +325,16 @@ async def check_missed_doses(
     now: datetime | None = None,
     *,
     tenant_id: UUID | None = None,
+    enabled: bool | None = None,
 ) -> list[Notification]:
     """Emit one escalation per missed scheduled dose; returns what it sent.
 
-    The kill-switch is checked here as well as at the beat entry so any
-    caller (task, test, future scheduler) gets the same off-state.
+    The kill-switch is read exactly once, here (an explicit ``enabled`` wins),
+    so any caller — task, manual run, test — gets the same off-state without
+    depending on which ``Settings`` instance is current.
     ``tenant_id`` narrows the pass (manual run / tests); the beat is unscoped.
     """
-    settings = get_settings()
-    if not settings.NOTIFICATION_ESCALATION_ENABLED:
+    if not (settings.NOTIFICATION_ESCALATION_ENABLED if enabled is None else enabled):
         return []
 
     from app.services.notifications.notification_service import emit

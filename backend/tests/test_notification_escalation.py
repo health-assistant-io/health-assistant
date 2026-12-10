@@ -22,7 +22,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import func, select
 
-from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.enums import NotificationType, TriggerType
 from app.models.fhir.medication import Medication
@@ -543,19 +542,40 @@ async def test_trigger_medication_join_is_tenant_scoped():
 @pytest.mark.asyncio
 async def test_kill_switch_off_sends_nothing(monkeypatch):
     ctx = await _seed()
-    monkeypatch.setattr(settings, "NOTIFICATION_ESCALATION_ENABLED", False)
+    from app.services.notifications import escalation_service
+
+    # Patch the object the service reads, and pass the switch directly so the
+    # test cannot depend on which Settings instance is current (a suite-wide
+    # get_settings.cache_clear() makes the module singleton and get_settings()
+    # diverge).
+    monkeypatch.setattr(
+        escalation_service.settings, "NOTIFICATION_ESCALATION_ENABLED", False
+    )
     async with AsyncSessionLocal() as db:
-        assert await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"]) == []
+        assert (
+            await check_missed_doses(
+                db, now=CLOCK, tenant_id=ctx["tenant_id"], enabled=False
+            )
+            == []
+        )
     assert await _notifications(ctx["tenant_id"]) == []
 
 
 @pytest.mark.asyncio
 async def test_kill_switch_on_keeps_current_behaviour(monkeypatch):
     ctx = await _seed()
-    monkeypatch.setattr(settings, "NOTIFICATION_ESCALATION_ENABLED", True)
+    from app.services.notifications import escalation_service
+
+    monkeypatch.setattr(
+        escalation_service.settings, "NOTIFICATION_ESCALATION_ENABLED", True
+    )
     async with AsyncSessionLocal() as db:
         assert (
-            len(await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"]))
+            len(
+                await check_missed_doses(
+                    db, now=CLOCK, tenant_id=ctx["tenant_id"], enabled=True
+                )
+            )
             == 1
         )
     assert len(await _notifications(ctx["tenant_id"])) == 1
