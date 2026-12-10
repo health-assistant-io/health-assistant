@@ -34,6 +34,12 @@ from app.models.notification import (
     NotificationSubscription,
     NotificationTrigger,
 )
+from app.services.notifications.medication_timing import (
+    is_as_needed,
+    repeat_of,
+    schedule_of,
+    times_of_day,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +102,26 @@ class NotificationManager:
         except Exception as e:
             logger.error("Error calculating next occurrence for %s: %s", at_time_str, e)
             return reference + timedelta(days=1)
+
+    @staticmethod
+    def _interval_occurrence(
+        now: datetime,
+        at_time_str: str,
+        every_days: int,
+        timezone: str | None,
+    ) -> datetime:
+        """The next ``"HH:MM"`` occurrence ``every_days`` after ``now``.
+
+        Anchored on the *local calendar day of the fire* so a ``1 per 2
+        days`` prescription is reminded on days 0, 2, 4 — not daily — and a
+        ``1 per week`` prescription keeps its wall clock across the interval.
+        """
+        zone = zone_or_utc(timezone)
+        hour, minute = (int(piece) for piece in at_time_str.split(":")[:2])
+        local_today = now.astimezone(zone).date()
+        return wall_clock_utc(
+            local_today + timedelta(days=every_days), hour, minute, zone
+        )
 
     @classmethod
     async def resolve_timezone(
@@ -384,30 +410,74 @@ class NotificationManager:
         timing_data: dict[str, Any],
         tenant_id: str | UUID,
     ):
-        """Synchronizes notification triggers with the latest medication timing."""
+        """Synchronizes notification triggers with the latest medication timing.
+
+        The trigger follows the **prescription cadence**, read through
+        :mod:`app.services.notifications.medication_timing` (W2.0c review):
+        ``repeat.period``/``periodUnit`` decide the interval, an explicit
+        ``dayOfWeek`` list is the schedule, and a cadence that cannot be
+        expressed safely creates no trigger at all.
+        """
         await cls.delete_triggers_by_reference(medication_id)
         if not timing_data:
             return
 
-        repeat = timing_data.get("repeat")
-        if not repeat and "frequency" in timing_data:
-            times_of_day = timing_data.get("time_of_day", [])
-            frequency = timing_data.get("frequency")
-            days_of_week = timing_data.get("days_of_week", [])
-        elif repeat:
-            times_of_day = repeat.get("timeOfDay", [])
-            frequency = repeat.get("frequency")
-            days_of_week = repeat.get("dayOfWeek", [])
-        else:
+        # PRN (``as_needed``) has no scheduled dose: creating a daily trigger
+        # would both remind the patient wrongly and hand the escalation pass a
+        # candidate it must then exclude (W2.0c review). No trigger at all.
+        if is_as_needed(timing_data):
             return
 
-        if not isinstance(times_of_day, list):
-            times_of_day = [times_of_day]
-        if not isinstance(days_of_week, list):
-            days_of_week = [days_of_week]
+        if repeat_of(timing_data):
+            cadence = schedule_of(timing_data)
+            if cadence.kind == "unsupported":
+                logger.info(
+                    "No reminder trigger for medication %s: %s",
+                    medication_id,
+                    cadence.reason,
+                )
+                return
+            times = times_of_day(timing_data)
+            if not times:
+                logger.info(
+                    "No reminder trigger for medication %s: cadence has no timeOfDay",
+                    medication_id,
+                )
+                return
+            for at_time in times:
+                clean_time = at_time[:5] if len(at_time) >= 5 else at_time
+                config: dict[str, Any] = {
+                    "at": clean_time,
+                    "days": list(cadence.days),
+                    "medication_name": medication_name,
+                }
+                if cadence.kind == "every_days" and cadence.every_days > 1:
+                    config["every_days"] = cadence.every_days
+                await cls.create_trigger(
+                    patient_id=patient_id,
+                    notification_type=NotificationType.MEDICATION_REMINDER,
+                    trigger_type=TriggerType.RECURRING,
+                    config=config,
+                    title=f"Time to take your {medication_name}",
+                    body=f"Please take your scheduled dose of {medication_name}.",
+                    tenant_id=tenant_id,
+                    reference_id=medication_id,
+                )
+            return
 
-        if times_of_day:
-            for at_time in times_of_day:
+        # Legacy flat timing (``time_of_day`` / ``frequency``) — kept for
+        # callers that predate the FHIR Timing shape.
+        flat_times = timing_data.get("time_of_day", [])
+        frequency = timing_data.get("frequency")
+        flat_days = timing_data.get("days_of_week", [])
+
+        if not isinstance(flat_times, list):
+            flat_times = [flat_times]
+        if not isinstance(flat_days, list):
+            flat_days = [flat_days]
+
+        if flat_times:
+            for at_time in flat_times:
                 clean_time = at_time[:5] if len(at_time) >= 5 else at_time
                 await cls.create_trigger(
                     patient_id=patient_id,
@@ -415,7 +485,7 @@ class NotificationManager:
                     trigger_type=TriggerType.RECURRING,
                     config={
                         "at": clean_time,
-                        "days": days_of_week,
+                        "days": flat_days,
                         "medication_name": medication_name,
                     },
                     title=f"Time to take your {medication_name}",
@@ -477,9 +547,18 @@ class NotificationManager:
                             trigger.tenant_id,
                             session,
                         )
-                        trigger.next_trigger = cls.calculate_next_occurrence(
-                            at_str, trigger.config.get("days"), timezone=zone
-                        )
+                        every_days = int(trigger.config.get("every_days") or 1)
+                        if every_days > 1 and not trigger.config.get("days"):
+                            # Interval cadence (``1 per N days`` / ``1 per
+                            # week``): the next dose is N days after this
+                            # fire, at the same wall clock — never tomorrow.
+                            trigger.next_trigger = cls._interval_occurrence(
+                                now, at_str, every_days, zone
+                            )
+                        else:
+                            trigger.next_trigger = cls.calculate_next_occurrence(
+                                at_str, trigger.config.get("days"), timezone=zone
+                            )
                     else:
                         interval_mins = trigger.config.get("interval_minutes", 1440)
                         trigger.next_trigger = now + timedelta(minutes=interval_mins)

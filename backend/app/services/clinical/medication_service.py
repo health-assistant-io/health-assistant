@@ -119,7 +119,10 @@ async def add_patient_medication(
     # Handle both schema field 'frequency' and internal 'timing'
     timing_data = getattr(data, "timing", None)
     if not timing_data and hasattr(data, "frequency"):
-        # Map our internal frequency schema to FHIR timing
+        # Map our internal frequency schema to FHIR timing. ``as_needed`` is
+        # not a FHIR Timing field; it is stored beside ``repeat`` so the
+        # scheduler/escalation/digest can read the PRN rule (W2.0c), and the
+        # FHIR projection lifts it to dosage[].asNeededBoolean.
         freq = data.frequency
         if freq:
             timing_data = {
@@ -131,6 +134,8 @@ async def add_patient_medication(
                     "timeOfDay": freq.time_of_day,
                 }
             }
+            if freq.as_needed:
+                timing_data["as_needed"] = True
 
     # ``intent`` is Optional on the schema so the ORM column default
     # (STATEMENT) applies when a caller doesn't specify it; pull it out
@@ -263,6 +268,10 @@ async def update_patient_medication(
                 "timeOfDay": freq.time_of_day,
             }
         }
+        # A PRN flag survives an edit, and editing a PRN medication back to a
+        # scheduled one removes it (the mapping replaces the whole timing).
+        if freq.as_needed:
+            timing_data["as_needed"] = True
         record.frequency = timing_data
         del update_data["frequency"]
 

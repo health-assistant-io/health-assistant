@@ -167,6 +167,30 @@ async def test_emit_collapses_duplicate_within_ttl_window(tenant_and_user):
 
 
 @pytest.mark.asyncio
+async def test_concurrent_emits_with_same_key_create_one_row(tenant_and_user):
+    """The durable claim arbitrates a race that lookup-then-insert missed."""
+    import asyncio
+
+    tenant_id, user_id = tenant_and_user
+    key = f"test:race:{uuid.uuid4()}"
+
+    first, second = await asyncio.gather(
+        _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300),
+        _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300),
+    )
+    assert first is not None and second is not None
+    assert first.id == second.id
+
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(Notification).where(Notification.dedup_key == key)))
+            .scalars()
+            .all()
+        )
+    assert len(rows) == 1
+
+
+@pytest.mark.asyncio
 async def test_emit_creates_new_row_after_ttl_expires(tenant_and_user, monkeypatch):
     """When the dedup_expires_at is in the past, a new emit creates a
     fresh row."""
@@ -174,6 +198,15 @@ async def test_emit_creates_new_row_after_ttl_expires(tenant_and_user, monkeypat
     # returning None — emit() catches Exception and logs.exception it.
     # Without this patch, a regression would surface as "second is None".
     import logging
+
+    from app.services.notifications import notification_service
+
+    async def _no_announce(*_args, **_kwargs):
+        """The Redis publish path is environment-dependent across test loops;
+        this test is about the dedup row, not fan-out."""
+        return None
+
+    monkeypatch.setattr(notification_service, "_announce", _no_announce)
 
     class _RaisingHandler(logging.Handler):
         def emit(self, record):
@@ -190,10 +223,20 @@ async def test_emit_creates_new_row_after_ttl_expires(tenant_and_user, monkeypat
         first = await _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300)
         assert first is not None
 
-        # Manually expire the first row.
+        # Manually expire the first row and its durable claim.
         async with AsyncSessionLocal() as db:
             first_row = await db.get(Notification, first.id)
             first_row.dedup_expires_at = utcnow() - timedelta(seconds=1)
+            from app.models.notification import NotificationDedupClaim
+
+            claim = (
+                await db.execute(
+                    select(NotificationDedupClaim).where(
+                        NotificationDedupClaim.notification_id == first.id
+                    )
+                )
+            ).scalar_one()
+            claim.expires_at = utcnow() - timedelta(seconds=1)
             await db.commit()
 
         second = await _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300)

@@ -23,7 +23,7 @@ import logging
 from collections.abc import Iterable, Sequence
 from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -186,9 +186,49 @@ async def emit(
         )
         return (await s.execute(stmt)).scalars().first()
 
+    async def _claim_dedup(s: AsyncSession, notification_id: UUID) -> bool:
+        """Durably claim ``(tenant, key)``; False when another writer owns it.
+
+        ``ON CONFLICT DO UPDATE … WHERE expires_at <= now()`` is the whole
+        arity: a live claim is untouched (no row returned → this writer
+        loses), while an expired one is re-claimed by exactly one writer.
+        Only called when a dedup key *and* a positive TTL were supplied.
+        """
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+        from app.models.notification import NotificationDedupClaim
+
+        now = _now()
+        expires_at = now + timedelta(seconds=resolved_ttl)
+        stmt = (
+            pg_insert(NotificationDedupClaim)
+            .values(
+                id=uuid4(),
+                tenant_id=tenant_uuid,
+                dedup_key=dedup_key,
+                notification_id=notification_id,
+                expires_at=expires_at,
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                constraint="uq_notification_dedup_claims_tenant_key",
+                set_={
+                    "notification_id": notification_id,
+                    "expires_at": expires_at,
+                    "updated_at": now,
+                },
+                where=NotificationDedupClaim.expires_at <= now,
+            )
+            .returning(NotificationDedupClaim.id)
+        )
+        return (await s.execute(stmt)).first() is not None
+
     async def _write(
         s: AsyncSession,
-    ) -> tuple[Notification, set[UUID], list[tuple[UUID, UUID, NotificationChannel]]]:
+    ) -> tuple[
+        Notification | None, set[UUID], list[tuple[UUID, UUID, NotificationChannel]]
+    ]:
         # Short-circuit on digest hit — return the existing row + an
         # empty fan-out set (we don't re-announce or re-push).
         existing = await _find_existing_dedup(s)
@@ -224,9 +264,11 @@ async def emit(
         # ``payload`` parameter as local for the whole closure (UnboundLocalError
         # on the earlier ``_create_communication`` reference).
         effective_payload = dict(payload or {})
+        kind_id: str | None = None
         try:
             kind_meta = await resolve_kind(s, source, type, source_ref, severity)
             if kind_meta is not None:
+                kind_id = kind_meta.kind_id
                 effective_payload["preferences"] = {
                     "kind_id": kind_meta.kind_id,
                     "label": kind_meta.label,
@@ -256,18 +298,45 @@ async def emit(
         s.add(notification)
         await s.flush()  # populate notification.id
 
+        # Durable dedupe (W2.0c): the check-then-insert above is racy, so the
+        # claim row decides the winner. The loser drops its uncommitted event
+        # and resolves to the winner's row (or, in the vanishing window where
+        # that row is not yet readable, emits nothing rather than a duplicate).
+        if (
+            dedup_key is not None
+            and tenant_uuid is not None
+            and resolved_ttl is not None
+            and not await _claim_dedup(s, notification.id)
+        ):
+            await s.delete(notification)
+            await s.flush()
+            existing = await _find_existing_dedup(s)
+            logger.info(
+                "Notification dedup claim lost for key=%s → %s",
+                dedup_key,
+                existing.id if existing is not None else "no visible row; skipping",
+            )
+            return existing, set(), []
+
         resolved = await resolve_targets(s, tenant_uuid, targets)
 
         # Apply per-user per-source/channel preferences (USER > TENANT >
-        # SYSTEM > default). Users who opted out of the source entirely are
+        # SYSTEM > default) and the per-user quiet-hours window (W2.0c:
+        # PUSH/EMAIL suppressed, IN_APP always kept; the suppression is
+        # audited below). Users who opted out of the source entirely are
         # dropped; users who opted out of a channel drop just that channel.
-        user_channels = await _resolve_user_channel_preferences(
+        user_channels, quiet_suppressed = await _resolve_user_channel_preferences(
             s,
             resolved,
             source,
             channels,
             ignore_source_mute=is_immutable_type(type),
+            kind_id=kind_id,
         )
+        if quiet_suppressed:
+            await _audit_quiet_hours(
+                s, tenant_uuid, notification.id, quiet_suppressed, kind_id=kind_id
+            )
 
         to_queue: list[tuple[UUID, UUID, NotificationChannel]] = []
         for user_id in resolved:
@@ -316,11 +385,18 @@ async def emit(
             async with AsyncSessionLocal() as session:
                 notification, user_ids, to_queue = await _write(session)
                 await session.commit()
-                await session.refresh(notification)
+                if notification is not None:
+                    await session.refresh(notification)
         else:
             notification, user_ids, to_queue = await _write(session)
             await session.commit()
-            await session.refresh(notification)
+            if notification is not None:
+                await session.refresh(notification)
+
+        if notification is None:
+            # Another writer owns this dedup key and its row is not readable
+            # from this transaction yet; emitting nothing is correct.
+            return None
 
         if not user_ids:
             logger.info("Notification emitted with no resolved recipients: %s", title)
@@ -334,6 +410,22 @@ async def emit(
     except Exception as exc:
         logger.exception("Failed to emit notification %r: %s", title, exc)
         return None
+
+
+async def purge_expired_dedup_claims(session: AsyncSession) -> int:
+    """Delete expired dedupe claims (transient rows; TTL-bounded).
+
+    Called by the scheduled passes so the claim table cannot grow without
+    bound. Returns the number of rows removed.
+    """
+    from sqlalchemy import delete
+
+    from app.models.notification import NotificationDedupClaim
+
+    result = await session.execute(
+        delete(NotificationDedupClaim).where(NotificationDedupClaim.expires_at <= _now())
+    )
+    return result.rowcount or 0
 
 
 def _infer_recipient_meta(
@@ -389,8 +481,9 @@ async def _resolve_user_channel_preferences(
     channels: Sequence[NotificationChannel],
     *,
     ignore_source_mute: bool = False,
-) -> dict[UUID, list[NotificationChannel]]:
-    """For each user, return the channels they actually want for ``source``.
+    kind_id: str | None = None,
+) -> tuple[dict[UUID, list[NotificationChannel]], dict[UUID, list[NotificationChannel]]]:
+    """Resolve each user's channels, then apply that user's quiet hours.
 
     Reads the tiered settings store (USER > TENANT > SYSTEM > default) and
     filters out:
@@ -399,19 +492,28 @@ async def _resolve_user_channel_preferences(
       ``ignore_source_mute`` is set (safety-critical types cannot be
       silenced by muting the whole source; channel choices still apply)
     * channels disabled per-user (``notifications.channels.<CHANNEL> = false``)
+    * PUSH/EMAIL inside a configured quiet-hours window (W2.0c). The window
+      never removes IN_APP: the in-app record always exists, and the caller
+      audits the suppression. Security/system/clinical alerts are never
+      suppressed; a kind in the window's ``allow`` list is delivered (H37
+      per-kind override).
 
-    Returns ``{user_id: [channels they should receive on]}``. Users who
+    Returns ``(channels_by_user, quiet_suppressed_by_user)``. Users who
     opted out of the source entirely map to an empty list.
 
     Channel defaults: IN_APP=True, PUSH=True, EMAIL=False (no SMTP wired).
     Source defaults: True for all sources.
     """
     if not user_ids:
-        return {}
+        return {}, {}
 
     from app.models.system_setting import SystemSetting
     from app.models.tenant_model import TenantModel
     from app.models.user_model import UserModel
+    from app.services.notifications.quiet_hours import (
+        suppress_channels,
+        window_from_user_settings,
+    )
 
     source_key = f"notifications.sources.{source.value}"
     channel_keys = {f"notifications.channels.{c.value}" for c in channels}
@@ -467,6 +569,8 @@ async def _resolve_user_channel_preferences(
         return default
 
     out: dict[UUID, list[NotificationChannel]] = {}
+    quiet: dict[UUID, list[NotificationChannel]] = {}
+    now = _now()
     for uid, user_settings_raw, tenant_id in user_rows:
         user_settings = user_settings_raw or {}
 
@@ -484,8 +588,52 @@ async def _resolve_user_channel_preferences(
                 tenant_id,
             )
         ]
+        kept, suppressed = suppress_channels(
+            kept,
+            window_from_user_settings(user_settings),
+            now,
+            source=source,
+            kind_id=kind_id,
+        )
         out[uid] = kept
-    return out
+        if suppressed:
+            quiet[uid] = suppressed
+    return out, quiet
+
+
+async def _audit_quiet_hours(
+    session: AsyncSession,
+    tenant_id: UUID | None,
+    notification_id: UUID,
+    suppressed: dict[UUID, list[NotificationChannel]],
+    *,
+    kind_id: str | None = None,
+) -> None:
+    """Record that quiet hours removed non-in-app channels (W2.0c / H37).
+
+    Ids, the notification kind and channel names only — never notification
+    content. Best-effort: the in-app record is the safety floor, so a failed
+    audit write must not turn a suppressed push into an emission failure.
+    """
+    from app.services.audit.audit_service import log_audit_action
+
+    await log_audit_action(
+        tenant_id=tenant_id,
+        user_id=None,
+        action="notification.quiet_hours.suppressed",
+        resource_type="notification",
+        resource_id=notification_id,
+        outcome="ok",
+        new_value={
+            "kind_id": kind_id,
+            "recipients": len(suppressed),
+            "channels": sorted(
+                {channel.value for channel_list in suppressed.values() for channel in channel_list}
+            ),
+        },
+        required=False,
+        session=session,
+    )
 
 
 async def _create_communication(

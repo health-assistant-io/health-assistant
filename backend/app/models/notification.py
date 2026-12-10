@@ -203,6 +203,37 @@ class Notification(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
         }
 
 
+class NotificationDedupClaim(Base, UUIDMixin, TenantMixin, TimestampMixin):
+    """Durable dedupe claim for a ``(tenant_id, dedup_key)`` emission (W2.0c).
+
+    The lookup-then-insert digest collapse in :func:`emit` is racy: two
+    concurrent passes can both miss each other and insert twice. This row is
+    the durable sent marker — one row per live key, claimed with
+    ``INSERT … ON CONFLICT DO UPDATE … WHERE expires_at <= now()`` so exactly
+    one writer wins and an expired window can be re-claimed. It carries ids
+    only (no content); retention is transient — the owners purge expired rows
+    on each scheduled pass.
+    """
+
+    __tablename__ = "notification_dedup_claims"
+
+    dedup_key = Column(String(64), nullable=False)
+    notification_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("notifications.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "dedup_key",
+            name="uq_notification_dedup_claims_tenant_key",
+        ),
+    )
+
+
 class NotificationRecipient(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
     """Per-user inbox state for a notification (the fan-out result).
 

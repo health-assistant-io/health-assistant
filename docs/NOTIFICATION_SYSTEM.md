@@ -87,9 +87,16 @@ Set `digest_key` on any spec that may fire repeatedly inside a TTL window — mo
 
 - The TTL defaults to 6 hours, clamped to `[60s, 7d]`, tunable via `settings.NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS`.
 - On a digest hit, `emit()` returns the existing row as-is — **no new row, no re-fan-out, no re-push**. After `dedup_expires_at` passes, the next emit creates a fresh row (so a daily summary can be emitted once per day, not once ever).
-- **No unique partial index** (unlike every other dedup pattern in the codebase). Postgres partial indexes can't reference `now()` in the predicate, and the TTL semantics require multiple historical rows per key. The lookup is a SELECT-then-INSERT on the non-unique composite index `ix_notification_dedup_lookup` — the race window is benign (worst case: two notifications emitted instead of one, the pre-digest behaviour).
+- **Durable claim** (W2.0c): a live key is also held by one `notification_dedup_claims` row, claimed with `INSERT … ON CONFLICT DO UPDATE … WHERE expires_at <= now()`. The historical row-per-window TTL semantics stay, but two **concurrent** passes can no longer both insert — exactly one writer wins, and the loser resolves to the winner's notification (or emits nothing if it cannot read it yet).
 
 **Worked reference**: `backend/app/extensions/builtin/dev_dummy/provider.py` declares the `notify` capability, declares **4 NotificationTypeSpecs** (alert/warning, hitl/warning, system/info, agent/critical), tags every emitted spec with the matching `type_id`, tags the elevated-HR spec with `digest_key="dev_dummy:elevated_heart_rate:patient/{uuid}"` so consecutive syncs collapse, and implements `handle_notification_action` for the Acknowledge / Dismiss buttons. Read it as a copy-paste recipe for the full type-declaration + runtime-link + digest + action-handler round-trip.
+
+### Missed-dose escalation, weekly digest and quiet hours (W2.0c)
+
+- **Escalation.** A recurring `MEDICATION_REMINDER` trigger that fired for a scheduled occurrence with no dose event after **60 minutes** emits one escalation to the patient's own account. The scheduled occurrence is recomputed from the trigger's wall clock (`config.at` + days + resolved zone), so a late fire stamp neither moves the deadline nor the key. The dedupe key is `medication:<medication_id>:<YYYYMMDDTHHMMSSZ>` (<= 64 chars, `notifications.dedup_key` width). A synced `snoozed_until` restarts the window; a taken or skipped row answers the dose (matched on `scheduled_at` **or** the action timestamps, so a row recorded late still counts). **PRN** (`as_needed`) is stored beside the FHIR `repeat` block, creates **no trigger**, and never escalates.
+- **Weekly digest.** `app.workers.tasks.run_weekly_digest` runs Sundays 09:00 UTC. One digest per linked patient per ISO week (`digest:<patient_id>:YYYY-Www`), carrying **counts only** — new results, out-of-range items, upcoming doses/appointments, expiring grants. Title/body/payload are non-identifying because the push task copies them verbatim; the detail stays in the app. Email is opt-in (`notifications.channels.EMAIL`, default off) and notice-only.
+- **Quiet hours.** `users.settings["notifications.quiet_hours"] = {"start": "22:00", "end": "07:00", "timezone": "Europe/Athens", "allow": ["source:SCHEDULED"]}`. Off by default; malformed or `start == end` means off. Inside the window PUSH and EMAIL are dropped, the **in-app record always exists**, and the suppression is audited (`notification.quiet_hours.suppressed`, with the kind). `SYSTEM`/`CLINICAL` alerts are **never** suppressed; `allow` is the per-kind override (H37).
+- **Kill-switch.** `NOTIFICATION_ESCALATION_ENABLED` / `NOTIFICATION_DIGEST_ENABLED` (default `true`) make their scheduled pass a no-op when false — the second, independent gate next to the app flag.
 
 ### Three-layer preference filter
 
@@ -302,6 +309,13 @@ UI: `NotificationRules` component (searchable biomarker picker with normal-range
 | `POST` | `/admin/notifications/broadcast` | `ADMIN` tenant-scoped; `SYSTEM_ADMIN` can `scope=system` (all tenants) or target a specific `tenant_id`. **`MANAGER` is not permitted** (endpoint allows `ADMIN` + `SYSTEM_ADMIN` only). Query params: `title`, `body`, `severity`, `scope`, `tenant_id`. |
 
 ### Triggers (scheduled reminders — retained, simplified)
+
+Medication reminders are derived from the prescription's stored FHIR timing
+(`repeat.period` / `periodUnit` / `dayOfWeek`), not from `timeOfDay` alone: a
+`1 per N days` or `1 per week` prescription fires at that interval, an explicit
+`dayOfWeek` list is the schedule, and a cadence the scheduler cannot express
+(`2 per week` without days, hourly/monthly periods) creates **no** reminder.
+PRN (`as_needed`) medications never get a reminder trigger.
 
 | Method | Path | Notes |
 |---|---|---|

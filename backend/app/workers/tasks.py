@@ -311,6 +311,54 @@ async def check_notification_triggers():
         await db.close()
 
 
+@celery_app.task(name="app.workers.tasks.check_missed_dose_escalations")
+@async_task
+async def check_missed_dose_escalations():
+    """Escalate scheduled doses that have no event after the grace (W2.0c).
+
+    Next-occurrence scheduling stays in ``check_notification_triggers``; this
+    pass only reads a reminder trigger's ``last_triggered`` and asks the
+    escalation service whether that occurrence is unanswered. The kill-switch
+    is read inside the service, so an off flag makes this a no-op.
+    """
+    from app.services.notifications.escalation_service import check_missed_doses
+    from app.services.notifications.notification_service import purge_expired_dedup_claims
+
+    db, _engine = get_async_session()
+    try:
+        async with db:
+            sent = await check_missed_doses(db)
+            await purge_expired_dedup_claims(db)
+            await db.commit()
+            if sent:
+                logger.info("Missed-dose escalation emitted %d notification(s).", len(sent))
+    finally:
+        await db.close()
+
+
+@celery_app.task(name="app.workers.tasks.run_weekly_digest")
+@async_task
+async def run_weekly_digest():
+    """Build and emit the Sunday digest for every linked patient (W2.0c).
+
+    The kill-switch (``NOTIFICATION_DIGEST_ENABLED``) is read inside the
+    service so an off flag sends nothing.
+    """
+    from app.services.notifications.digest_service import run_weekly_digest as build_and_emit
+    from app.services.notifications.notification_service import purge_expired_dedup_claims
+
+    db, _engine = get_async_session()
+    try:
+        async with db:
+            sent = await build_and_emit(db)
+            await purge_expired_dedup_claims(db)
+            await db.commit()
+            if sent:
+                logger.info("Weekly digest emitted %d notification(s).", len(sent))
+    finally:
+        await db.close()
+
+
 @celery_app.task(name="app.workers.tasks.expire_proposals")
 @async_task
 async def expire_proposals():

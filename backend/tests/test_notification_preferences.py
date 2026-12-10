@@ -17,6 +17,7 @@ Covers:
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -25,8 +26,10 @@ from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
 from app.core.errors import NotFoundError, ValidationError
+from app.models.audit_model import AuditEvent
 from app.models.enums import (
     NotificationCategory,
+    NotificationChannel,
     NotificationSeverity,
     NotificationSource,
     NotificationType,
@@ -534,3 +537,293 @@ async def test_filter_specs_uses_per_instance_key():
     kept_b = await _filter_specs_by_owner_type_prefs(_FakeIntegrationB(), [spec])
     assert kept_a == []  # muted on A
     assert kept_b == [spec]  # still fires on B
+
+
+# ---------------------------------------------------------------------------
+# Quiet hours (W2.0c — plan W2.0.5 / H37)
+#
+# Rule: a quiet-hours window suppresses PUSH/EMAIL delivery but never the
+# in-app record; the suppression is audited. Off by default.
+# ---------------------------------------------------------------------------
+
+
+def test_quiet_hours_parse_defaults_to_off():
+    from app.services.notifications.quiet_hours import parse_window
+
+    assert parse_window(None) is None
+    assert parse_window({}) is None
+    assert parse_window({"start": "22:00"}) is None
+    assert parse_window({"start": "nope", "end": "07:00"}) is None
+    # start == end is an empty window, not an all-day mute.
+    assert parse_window({"start": "22:00", "end": "22:00"}) is None
+
+
+def test_quiet_hours_window_wraps_midnight_in_its_zone():
+    from app.services.notifications.quiet_hours import parse_window
+
+    window = parse_window({"start": "22:00", "end": "07:00", "timezone": "Europe/Athens"})
+    assert window is not None
+    # 22:30 Athens (EET, UTC+2 in December) is inside the window.
+    assert window.is_active(datetime(2026, 12, 10, 20, 30, tzinfo=UTC)) is True
+    # 06:30 Athens is still inside; 07:00 Athens is not.
+    assert window.is_active(datetime(2026, 12, 10, 4, 30, tzinfo=UTC)) is True
+    assert window.is_active(datetime(2026, 12, 10, 5, 0, tzinfo=UTC)) is False
+    # 12:00 Athens is outside.
+    assert window.is_active(datetime(2026, 12, 10, 10, 0, tzinfo=UTC)) is False
+
+
+async def _make_push_reachable(db, user_id, tenant_id, endpoint: str) -> None:
+    from app.models.notification import NotificationSubscription
+
+    db.add(
+        NotificationSubscription(
+            user_id=user_id,
+            tenant_id=tenant_id,
+            subscription_data={"endpoint": endpoint},
+            is_active=True,
+        )
+    )
+    await db.flush()
+
+
+async def _set_quiet_window(db, user_id, window: dict) -> None:
+    from sqlalchemy.orm.attributes import flag_modified
+
+    row = (await db.execute(select(UserModel).where(UserModel.id == user_id))).scalar_one()
+    row.settings = {"notifications.quiet_hours": window}
+    flag_modified(row, "settings")
+    await db.flush()
+
+
+@pytest.mark.asyncio
+async def test_quiet_hours_suppress_push_but_keep_the_record(monkeypatch):
+    """Push is dropped inside the window; the Notification + IN_APP row stay."""
+    from app.models.notification import NotificationDelivery, NotificationRecipient
+    from app.services.notifications import notification_service
+
+    tenant = await _make_tenant()
+    user = await _make_user(tenant)
+
+    async with AsyncSessionLocal() as db:
+        await _set_quiet_window(
+            db,
+            user.id,
+            {"start": "22:00", "end": "07:00", "timezone": "UTC"},
+        )
+        # A push-reachable user, so suppression (not reachability) removes PUSH.
+        await _make_push_reachable(db, user.id, tenant, "https://push.test/quiet")
+        await db.commit()
+
+    quiet_clock = datetime(2026, 12, 10, 23, 0, tzinfo=UTC)
+    monkeypatch.setattr(notification_service, "_now", lambda: quiet_clock)
+
+    notif = await notification_service.emit(
+        source=NotificationSource.SCHEDULED,
+        type=NotificationType.MEDICATION_REMINDER,
+        category=NotificationCategory.REMINDER,
+        severity=NotificationSeverity.INFO,
+        title="Quiet",
+        targets=[{"kind": "USER", "id": str(user.id)}],
+        tenant_id=tenant,
+    )
+    assert notif is not None
+
+    async with AsyncSessionLocal() as db:
+        deliveries = (
+            await db.execute(
+                select(NotificationDelivery).where(
+                    NotificationDelivery.notification_id == notif.id
+                )
+            )
+        ).scalars()
+        by_channel = {d.channel.value: d for d in deliveries}
+        recipients = (
+            await db.execute(
+                select(NotificationRecipient).where(
+                    NotificationRecipient.notification_id == notif.id
+                )
+            )
+        ).scalars()
+        recipient_count = len(list(recipients))
+        audit = (
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "notification.quiet_hours.suppressed",
+                        AuditEvent.resource_id == notif.id,
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+
+    assert recipient_count == 1, "the in-app record must exist during quiet hours"
+    assert "IN_APP" in by_channel
+    assert by_channel["IN_APP"].status.value == "DELIVERED"
+    assert "PUSH" not in by_channel, "quiet hours suppress the push delivery"
+    assert audit is not None
+    assert audit.new_value["channels"] == ["PUSH"]
+    assert audit.new_value["kind_id"] == "source:SCHEDULED"
+
+
+@pytest.mark.asyncio
+async def test_outside_quiet_hours_push_is_still_queued(monkeypatch):
+    """Control: the same user outside the window keeps the PUSH delivery."""
+    from app.models.notification import NotificationDelivery
+    from app.services.notifications import notification_service
+
+    tenant = await _make_tenant()
+    user = await _make_user(tenant)
+    async with AsyncSessionLocal() as db:
+        await _set_quiet_window(
+            db,
+            user.id,
+            {"start": "22:00", "end": "07:00", "timezone": "UTC"},
+        )
+        await _make_push_reachable(db, user.id, tenant, "https://push.test/loud")
+        await db.commit()
+
+    noon = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr(notification_service, "_now", lambda: noon)
+    notif = await notification_service.emit(
+        source=NotificationSource.SYSTEM,
+        type=NotificationType.SYSTEM_BROADCAST,
+        category=NotificationCategory.SYSTEM,
+        severity=NotificationSeverity.INFO,
+        title="Loud",
+        targets=[{"kind": "USER", "id": str(user.id)}],
+        tenant_id=tenant,
+    )
+    assert notif is not None
+    async with AsyncSessionLocal() as db:
+        channels = {
+            d.channel.value
+            for d in (
+                await db.execute(
+                    select(NotificationDelivery).where(
+                        NotificationDelivery.notification_id == notif.id
+                    )
+                )
+            ).scalars()
+        }
+    assert "PUSH" in channels
+    assert "IN_APP" in channels
+
+
+@pytest.mark.asyncio
+async def test_quiet_hours_never_suppress_security_or_system_alerts(monkeypatch):
+    """A SECURITY_EVENT is safety-critical: the window must not touch it."""
+    from app.models.notification import NotificationDelivery
+    from app.services.notifications import notification_service
+
+    tenant = await _make_tenant()
+    user = await _make_user(tenant)
+    async with AsyncSessionLocal() as db:
+        await _set_quiet_window(
+            db,
+            user.id,
+            {"start": "22:00", "end": "07:00", "timezone": "UTC"},
+        )
+        await _make_push_reachable(db, user.id, tenant, "https://push.test/security")
+        await db.commit()
+
+    quiet_clock = datetime(2026, 12, 10, 23, 0, tzinfo=UTC)
+    monkeypatch.setattr(notification_service, "_now", lambda: quiet_clock)
+    notif = await notification_service.emit(
+        source=NotificationSource.SYSTEM,
+        type=NotificationType.SECURITY_EVENT,
+        category=NotificationCategory.SECURITY,
+        severity=NotificationSeverity.CRITICAL,
+        title="New sign-in",
+        targets=[{"kind": "USER", "id": str(user.id)}],
+        tenant_id=tenant,
+    )
+    assert notif is not None
+    async with AsyncSessionLocal() as db:
+        channels = {
+            d.channel.value
+            for d in (
+                await db.execute(
+                    select(NotificationDelivery).where(
+                        NotificationDelivery.notification_id == notif.id
+                    )
+                )
+            ).scalars()
+        }
+    assert "PUSH" in channels, "security alerts are never quieted"
+    assert "IN_APP" in channels
+
+
+@pytest.mark.asyncio
+async def test_quiet_hours_per_kind_override_lets_that_kind_through(monkeypatch):
+    """H37: an explicit per-kind exemption is honoured inside the window."""
+    from app.models.notification import NotificationDelivery
+    from app.services.notifications import notification_service
+
+    tenant = await _make_tenant()
+    user = await _make_user(tenant)
+    async with AsyncSessionLocal() as db:
+        await _set_quiet_window(
+            db,
+            user.id,
+            {
+                "start": "22:00",
+                "end": "07:00",
+                "timezone": "UTC",
+                "allow": ["source:SCHEDULED"],
+            },
+        )
+        await _make_push_reachable(db, user.id, tenant, "https://push.test/override")
+        await db.commit()
+
+    quiet_clock = datetime(2026, 12, 10, 23, 0, tzinfo=UTC)
+    monkeypatch.setattr(notification_service, "_now", lambda: quiet_clock)
+
+    allowed = await notification_service.emit(
+        source=NotificationSource.SCHEDULED,
+        type=NotificationType.MEDICATION_REMINDER,
+        category=NotificationCategory.REMINDER,
+        severity=NotificationSeverity.INFO,
+        title="Override",
+        targets=[{"kind": "USER", "id": str(user.id)}],
+        tenant_id=tenant,
+    )
+    assert allowed is not None
+    async with AsyncSessionLocal() as db:
+        channels = {
+            d.channel.value
+            for d in (
+                await db.execute(
+                    select(NotificationDelivery).where(
+                        NotificationDelivery.notification_id == allowed.id
+                    )
+                )
+            ).scalars()
+        }
+    assert "PUSH" in channels, "the exempted kind keeps its channels"
+
+    # A different kind is still quieted.
+    quieted = await notification_service.emit(
+        source=NotificationSource.AGENT,
+        type=NotificationType.AGENT_RESULT,
+        category=NotificationCategory.AGENT,
+        severity=NotificationSeverity.INFO,
+        title="Quieted",
+        targets=[{"kind": "USER", "id": str(user.id)}],
+        tenant_id=tenant,
+    )
+    assert quieted is not None
+    async with AsyncSessionLocal() as db:
+        quieted_channels = {
+            d.channel
+            for d in (
+                await db.execute(
+                    select(NotificationDelivery).where(
+                        NotificationDelivery.notification_id == quieted.id
+                    )
+                )
+            ).scalars()
+        }
+    assert NotificationChannel.PUSH not in quieted_channels
+

@@ -100,6 +100,7 @@ notifications        :: operational  notification events (fan-out children casca
 notification_recipients :: operational inbox state rows
 notification_deliveries :: operational per-channel delivery log
 notification_subscriptions :: operational Web Push (VAPID) subscriptions
+notification_dedup_claims :: transient TTL-bounded dedupe claims (one live row per tenant+key; re-claimable after expiry)
 mobile_push_targets  :: operational  native push device registrations
 integration_sync_logs :: operational append-only sync-run history
 integration_debug_logs :: operational debug-mode payload captures

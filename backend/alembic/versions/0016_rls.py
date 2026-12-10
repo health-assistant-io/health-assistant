@@ -186,6 +186,7 @@ POST_0016_TABLES = frozenset(
         "api_tokens",
         "integration_principals",
         "medication_dose_events",
+        "notification_dedup_claims",
         "scim_group_members",
         "scim_groups",
         "scim_tokens",

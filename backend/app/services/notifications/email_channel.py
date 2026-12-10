@@ -242,6 +242,20 @@ def build_results_ready_message(*, sender: str, recipient: str, frontend_url: st
     return _message(sender, recipient, "New results are available", body)
 
 
+def build_weekly_digest_message(*, sender: str, recipient: str, frontend_url: str) -> EmailMessage:
+    """The weekly-digest notice (W2.0c / H36): sign-in only, never content.
+
+    The digest itself (counts, upcoming doses/appointments) stays in the
+    authenticated app. This message deliberately takes no summary argument:
+    there is no way to leak a patient name, a medication or a value through it.
+    """
+    body = (
+        "Your weekly Health Assistant summary is ready.\n\n"
+        f"Sign in to view it:\n{frontend_url}/login\n"
+    )
+    return _message(sender, recipient, "Your weekly health summary", body)
+
+
 class EmailChannel:
     """Sends the small set of transactional messages through one SMTP config."""
 
@@ -347,6 +361,17 @@ class EmailChannel:
         config = self._require_config()
         await self.send(
             build_results_ready_message(
+                sender=config.sender,
+                recipient=recipient,
+                frontend_url=_frontend_url(self._settings),
+            )
+        )
+
+    async def send_weekly_digest(self, *, recipient: str) -> None:
+        """Send the PHI-free weekly-digest notice (default off, opt-in per user)."""
+        config = self._require_config()
+        await self.send(
+            build_weekly_digest_message(
                 sender=config.sender,
                 recipient=recipient,
                 frontend_url=_frontend_url(self._settings),
