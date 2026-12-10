@@ -1,5 +1,152 @@
 import * as crypto from "crypto";
 
+import type {
+  Allergy,
+  AllergyCreateRequest,
+  AllergyUpdateRequest,
+  BiomarkerSummary,
+  BridgeStatus,
+  ChangesResponse,
+  ChatMessage,
+  ChatTurnResult,
+  ClinicalEventCreateRequest,
+  ClinicalEventDetail,
+  ClinicalEventOccurrenceRequest,
+  ClinicalEventSummary,
+  ClinicalEventUpdateRequest,
+  DeleteResult,
+  DeviceConfirmRequest,
+  DeviceConfirmResult,
+  DeviceDeleteResult,
+  DeviceRegistrationPending,
+  DeviceRegistrationRequest,
+  Doctor,
+  DoctorCreateRequest,
+  DoctorUpdateRequest,
+  DocumentExtractionStatus,
+  DocumentSummary,
+  DocumentText,
+  DocumentUploadRequest,
+  DocumentUploadResult,
+  ExamExtractionStatus,
+  ExaminationCreate,
+  ExaminationCreated,
+  ExaminationDetail,
+  ExaminationSummary,
+  ExtractionJob,
+  ExtractionLogEntry,
+  InboxResponse,
+  MapRequest,
+  MapResponse,
+  Medication,
+  MedicationCreateRequest,
+  MedicationUpdateRequest,
+  MessagesResponse,
+  MetricMappingRequest,
+  MobilePushTarget,
+  NotificationKind,
+  NotificationTrigger,
+  ObservationPoint,
+  PreferenceToggleResult,
+  ReadAllResult,
+  ReadEnvelope,
+  ResolveTaskRequest,
+  ResolveTaskResult,
+  SessionListResponse,
+  SessionRenameResult,
+  StatusAck,
+  SuccessAck,
+  SyncRequest,
+  SyncResponse,
+  TranscriptionResult,
+  TranscribeRequest,
+  TriggerCreateRequest,
+  TriggerCreateResult,
+  UnreadCount,
+  Vaccine,
+  VaccineCreateRequest,
+  VaccineUpdateRequest,
+} from "./generated-models";
+
+// The generated layer is the shipped model layer (B1.3) — these are
+// type-only re-exports for existing callers, not a second declaration.
+export type {
+  Allergy,
+  AllergyCreateRequest,
+  AllergyUpdateRequest,
+  BiomarkerSummary,
+  BridgeStatus,
+  ChangesResponse,
+  ChatMessage,
+  ChatTurnResult,
+  ClinicalEventCreateRequest,
+  ClinicalEventDetail,
+  ClinicalEventOccurrenceRequest,
+  ClinicalEventSummary,
+  ClinicalEventUpdateRequest,
+  DeleteResult,
+  DeviceConfirmRequest,
+  DeviceConfirmResult,
+  DeviceDeleteResult,
+  DeviceRegistrationPending,
+  DeviceRegistrationRequest,
+  Doctor,
+  DoctorCreateRequest,
+  DoctorUpdateRequest,
+  DocumentExtractionStatus,
+  DocumentSummary,
+  DocumentText,
+  DocumentUploadRequest,
+  DocumentUploadResult,
+  ExamExtractionStatus,
+  ExaminationCreate,
+  ExaminationCreated,
+  ExaminationDetail,
+  ExaminationSummary,
+  ExtractionJob,
+  ExtractionLogEntry,
+  InboxResponse,
+  MapRequest,
+  MapResponse,
+  Medication,
+  MedicationCreateRequest,
+  MedicationUpdateRequest,
+  MessagesResponse,
+  MetricMappingRequest,
+  MobilePushTarget,
+  NotificationKind,
+  NotificationTrigger,
+  ObservationPoint,
+  PreferenceToggleResult,
+  ReadAllResult,
+  ReadEnvelope,
+  ResolveTaskRequest,
+  ResolveTaskResult,
+  SessionListResponse,
+  SessionRenameResult,
+  StatusAck,
+  SuccessAck,
+  SyncRequest,
+  SyncResponse,
+  TranscriptionResult,
+  TranscribeRequest,
+  TriggerCreateRequest,
+  TriggerCreateResult,
+  UnreadCount,
+  Vaccine,
+  VaccineCreateRequest,
+  VaccineUpdateRequest,
+} from "./generated-models";
+
+/** Backwards-compatible name for the generated `ChatMessage`. */
+export type BridgeChatMessage = ChatMessage;
+/** Backwards-compatible name for the generated `MapRequest`. */
+export type MapRequestPayload = MapRequest;
+/** Backwards-compatible name for the generated `MapResponse`. */
+export type MapResponsePayload = MapResponse;
+/** Backwards-compatible name for the generated `SyncRequest`. */
+export type SyncPayload = SyncRequest;
+
 export const SDK_VERSION = "1.4.0";
 
 // Default per-request timeout (30s). The client passes an AbortSignal derived
@@ -9,146 +156,6 @@ export const DEFAULT_TIMEOUT_MS = 30_000;
 // capped at 8s).
 export const DEFAULT_MAX_RETRIES = 3;
 const BACKOFF_CEILING_MS = 8_000;
-
-export interface BridgeStatus {
-  status: string;
-  /** Server clock (epoch seconds) — present in BOTH tiers; resync a skewed
-   *  client clock before signing (the replay window is ±5 min). */
-  server_time?: number;
-  /** Signed tier only (null/absent on the minimal unsigned probe). */
-  integration_id?: string;
-  last_synced_at?: string | null;
-  cursor?: string | null;
-  latest_sdks?: {
-    python?: string;
-    ts?: string;
-    kotlin?: string;
-    [key: string]: string | undefined;
-  };
-  /** The server's frontend/PWA origin (e.g. `http://host:3000`). */
-  frontend_base_url?: string | null;
-  /** The server's own version (display only; capability gating uses
-   *  `bridge_features`). */
-  server_version?: string | null;
-  /** Closed feature-flag vocabulary clients gate on. Empty/absent on older
-   *  servers = every gated feature falls back to its legacy path. */
-  bridge_features?: string[];
-}
-
-export interface MetricMappingRequest {
-  name: string;
-  code?: string | null;
-}
-
-export interface MappedMetric {
-  original_name: string;
-  action: "map_to_existing" | "create_new";
-  existing_biomarker_id?: string | null;
-  new_biomarker_name?: string | null;
-  new_biomarker_code?: string | null;
-  new_biomarker_coding_system?: string | null;
-}
-
-export interface MapResponsePayload {
-  mappings: MappedMetric[];
-}
-
-export interface ClientRecord {
-  type: "quantitative" | "categorical";
-  biomarker_id?: string | null;
-  code?: string | null;
-  coding_system?: string;
-  name: string;
-  value?: number | null;
-  value_string?: string | null;
-  value_codeable_concept?: Record<string, unknown> | null;
-  unit?: string | null;
-  timestamp?: string | null;
-  reference_range?: {
-    low?: number;
-    high?: number;
-  } | null;
-  interpretation?: string | null;
-  performer?: string | null;
-  external_id?: string | null;
-}
-
-export interface ClientExaminationRecord {
-  id?: string | null;
-  date?: string | null;
-  lab_name?: string | null;
-  notes?: string | null;
-  patient_notes?: string | null;
-  category?: string | null;
-  diagnoses?: string[];
-  impressions?: string | null;
-  records?: ClientRecord[] | null;
-}
-
-export interface SyncPayload {
-  client_version: string;
-  source_system: string;
-  cursor?: string | null;
-  records?: ClientRecord[] | null;
-  examinations?: ClientExaminationRecord[] | null;
-}
-
-export interface SyncOutcomeCount {
-  code: string | null;
-  count: number;
-}
-
-export interface SyncResponse {
-  success: boolean;
-  metrics_synced?: number;
-  message?: string;
-  error?: string;
-  rejected?: SyncOutcomeCount[];
-  mapping_gaps?: SyncOutcomeCount[];
-  possible_duplicates?: SyncOutcomeCount[];
-}
-
-// --- AI assistant (bridge /ai/* paths) -------------------------------------
-
-/** One message row from `GET /ai/sessions/{id}/messages` (newest first).
- * `content` is `{text: …}`; `tasks` carries HITL proposal cards. */
-export interface BridgeChatMessage {
-  id: string;
-  role?: string;
-  content?: { text?: string; [key: string]: unknown };
-  tasks?: Record<string, unknown>[];
-  citations?: Record<string, unknown>[];
-  created_at?: string | null;
-}
-
-/** Reply of `POST /ai/chat` — one non-streaming turn. `tasks` carries the
- * HITL proposal cards persisted with the assistant row (render them without
- * a messages refetch); `message_id` is null on the max-iterations path (no
- * assistant row), where `tasks`/`citations` are empty. */
-export interface ChatTurnResult {
-  message: string | null;
-  session_id: string | null;
-  success: boolean;
-  message_id?: string | null;
-  tasks?: Record<string, unknown>[];
-  citations?: Record<string, unknown>[];
-}
-
-/** Reply of `PATCH /ai/sessions/{id}` — the renamed session row. */
-export interface SessionRenameResult {
-  id: string;
-  title?: string | null;
-  updated_at?: string | null;
-}
-
-/** Reply of `POST /ai/transcribe` — voice input. `success` is false when
- * the provider transcribed nothing (silence); the audio is ephemeral
- * server-side (never persisted — the gateway rate budget + audit trail are
- * the only ledger). */
-export interface TranscriptionResult {
-  text: string | null;
-  success: boolean;
-}
 
 export interface BridgeClientOptions {
   /** HMAC secret. When set, requests are signed (X-Api-Signature) —
@@ -247,8 +254,11 @@ export function signRequest(
 
 /**
  * Client for the Health Assistant Bridge two-way API proxy (Node/TypeScript
- * twin of the Kotlin `BridgeClient`). Every request is HMAC-signed when
- * `apiSecret` is set.
+ * twin of the Kotlin `BridgeClient`). Every route in `bridge-api.schema.json`
+ * has exactly one method here (writes included); list routes return
+ * `ReadEnvelope<T>` and single reads return their typed component. Every
+ * request is HMAC-signed when `apiSecret` is set, through the one private
+ * `request()`/`signedHeaders()` pair.
  *
  * ## Retry matrix
  *
@@ -266,13 +276,13 @@ export function signRequest(
  * - **Never retried**: the AI turn POSTs — {@link chat}, and every stream
  *   that goes through {@link requestLines} (`POST /ai/chat/stream` via
  *   {@link chatStream} and `POST /ai/sessions/{id}/resume` via
- *   {@link resumeChatStream}). A turn POST is not idempotent: replaying it
+ *   {@link resumeStream}). A turn POST is not idempotent: replaying it
  *   after a transport failure duplicates the user message and the LLM spend
  *   (and a partially-delivered answer cannot be resumed mid-stream). Those
  *   paths are single-attempt by construction: a 429/5xx response and any
  *   network failure — including one before the request was dispatched —
  *   surface to the caller without a second attempt. **Recovery is starting
- *   a NEW turn** (re-send the message, or {@link resumeChatStream} for a
+ *   a NEW turn** (re-send the message, or {@link resumeStream} for a
  *   HITL continuation); the server-side single-flight turn lock keeps that
  *   new turn from colliding with one that is still running.
  */
@@ -299,6 +309,8 @@ export class HealthAssistantBridgeClient {
     );
   }
 
+  // --- discovery / ingest ------------------------------------------------
+
   /**
    * Two-tier status probe. Without an `apiSecret` it is the unsigned
    * pre-pairing probe — the server answers the minimal
@@ -308,13 +320,7 @@ export class HealthAssistantBridgeClient {
    * `bridge_features` flags.
    */
   async getStatus(): Promise<BridgeStatus> {
-    const response = await this.request(
-      "GET",
-      this.apiUrl + "/status",
-      Buffer.alloc(0),
-      "/status",
-    );
-    const data: BridgeStatus = (await response.json()) as BridgeStatus;
+    const data = await this.json<BridgeStatus>("GET", "/status");
     if (data.latest_sdks?.ts && data.latest_sdks.ts !== SDK_VERSION) {
       console.warn(
         "[Health Assistant Bridge] Notice: You are using SDK version " +
@@ -328,31 +334,659 @@ export class HealthAssistantBridgeClient {
   }
 
   /** Ask the Health Assistant AI to map unrecognized metrics. */
-  async requestMapping(metrics: MetricMappingRequest[]): Promise<MapResponsePayload> {
-    const rawBody = Buffer.from(
-      JSON.stringify({ unmapped_metrics: metrics }),
-      "utf8",
-    );
-    const response = await this.request(
-      "POST",
-      this.apiUrl + "/map",
-      rawBody,
-      "/map",
-    );
-    return (await response.json()) as MapResponsePayload;
+  async requestMapping(metrics: MetricMappingRequest[]): Promise<MapResponse> {
+    const payload: MapRequest = { unmapped_metrics: metrics };
+    return this.json<MapResponse>("POST", "/map", this.body(payload));
   }
 
   /** Push data into the Health Assistant platform. */
-  async syncData(payload: SyncPayload): Promise<SyncResponse> {
-    const rawBody = Buffer.from(JSON.stringify(payload), "utf8");
-    const response = await this.request(
-      "POST",
-      this.apiUrl + "/sync",
-      rawBody,
-      "/sync",
-    );
-    return (await response.json()) as SyncResponse;
+  async syncData(payload: SyncRequest): Promise<SyncResponse> {
+    return this.json<SyncResponse>("POST", "/sync", this.body(payload));
   }
+
+  /** Read the unified incremental-sync delta. */
+  async getChanges(
+    limit?: number,
+    since?: string,
+    types?: string,
+  ): Promise<ChangesResponse> {
+    return this.json<ChangesResponse>(
+      "GET",
+      this.query("/changes", { limit, since, types }),
+    );
+  }
+
+  // --- observations / biomarkers ----------------------------------------
+
+  /** List observations, newest first. */
+  async readObservations(params: {
+    biomarker?: string;
+    limit?: number;
+    since?: string;
+    until?: string;
+  } = {}): Promise<ReadEnvelope<ObservationPoint>> {
+    return this.json<ReadEnvelope<ObservationPoint>>(
+      "GET",
+      this.query("/observations", params),
+    );
+  }
+
+  /** Read the latest observation per biomarker. */
+  async readObservationsLatest(
+    limit?: number,
+  ): Promise<ReadEnvelope<ObservationPoint>> {
+    return this.json<ReadEnvelope<ObservationPoint>>(
+      "GET",
+      this.query("/observations/latest", { limit }),
+    );
+  }
+
+  /** List biomarkers with their summary counts. */
+  async readBiomarkers(limit?: number): Promise<ReadEnvelope<BiomarkerSummary>> {
+    return this.json<ReadEnvelope<BiomarkerSummary>>(
+      "GET",
+      this.query("/biomarkers", { limit }),
+    );
+  }
+
+  // --- clinical reads ----------------------------------------------------
+
+  /** List medications. */
+  async readMedications(limit?: number): Promise<ReadEnvelope<Medication>> {
+    return this.json<ReadEnvelope<Medication>>(
+      "GET",
+      this.query("/medications", { limit }),
+    );
+  }
+
+  /** List allergies. */
+  async readAllergies(
+    limit?: number,
+    active?: boolean,
+  ): Promise<ReadEnvelope<Allergy>> {
+    return this.json<ReadEnvelope<Allergy>>(
+      "GET",
+      this.query("/allergies", { active, limit }),
+    );
+  }
+
+  /** List immunizations. */
+  async readVaccines(limit?: number): Promise<ReadEnvelope<Vaccine>> {
+    return this.json<ReadEnvelope<Vaccine>>(
+      "GET",
+      this.query("/vaccines", { limit }),
+    );
+  }
+
+  /** List clinical events. */
+  async readClinicalEvents(
+    limit?: number,
+    status?: string,
+  ): Promise<ReadEnvelope<ClinicalEventSummary>> {
+    return this.json<ReadEnvelope<ClinicalEventSummary>>(
+      "GET",
+      this.query("/clinical-events", { limit, status }),
+    );
+  }
+
+  /** Read one clinical event. */
+  async readClinicalEvent(eventId: string): Promise<ClinicalEventDetail> {
+    return this.json<ClinicalEventDetail>(
+      "GET",
+      `/clinical-events/${eventId}`,
+    );
+  }
+
+  /** List doctors. */
+  async readDoctors(limit?: number): Promise<ReadEnvelope<Doctor>> {
+    return this.json<ReadEnvelope<Doctor>>(
+      "GET",
+      this.query("/doctors", { limit }),
+    );
+  }
+
+  // --- clinical writes ---------------------------------------------------
+
+  /** Create a medication. */
+  async createMedication(request: MedicationCreateRequest): Promise<Medication> {
+    return this.json<Medication>("POST", "/medications", this.body(request));
+  }
+
+  /** Update a medication. */
+  async updateMedication(
+    medicationId: string,
+    request: MedicationUpdateRequest,
+  ): Promise<Medication> {
+    return this.json<Medication>(
+      "PUT",
+      `/medications/${medicationId}`,
+      this.body(request),
+    );
+  }
+
+  /** Delete a medication. */
+  async deleteMedication(medicationId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/medications/${medicationId}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** Create an allergy. */
+  async createAllergy(request: AllergyCreateRequest): Promise<Allergy> {
+    return this.json<Allergy>("POST", "/allergies", this.body(request));
+  }
+
+  /** Update an allergy. */
+  async updateAllergy(
+    allergyId: string,
+    request: AllergyUpdateRequest,
+  ): Promise<Allergy> {
+    return this.json<Allergy>(
+      "PUT",
+      `/allergies/${allergyId}`,
+      this.body(request),
+    );
+  }
+
+  /** Delete an allergy. */
+  async deleteAllergy(allergyId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/allergies/${allergyId}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** Create an immunization. */
+  async createVaccine(request: VaccineCreateRequest): Promise<Vaccine> {
+    return this.json<Vaccine>("POST", "/vaccines", this.body(request));
+  }
+
+  /** Update an immunization. */
+  async updateVaccine(
+    vaccineId: string,
+    request: VaccineUpdateRequest,
+  ): Promise<Vaccine> {
+    return this.json<Vaccine>(
+      "PUT",
+      `/vaccines/${vaccineId}`,
+      this.body(request),
+    );
+  }
+
+  /** Delete an immunization. */
+  async deleteVaccine(vaccineId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/vaccines/${vaccineId}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** Create a clinical event. */
+  async createClinicalEvent(
+    request: ClinicalEventCreateRequest,
+  ): Promise<ClinicalEventDetail> {
+    return this.json<ClinicalEventDetail>(
+      "POST",
+      "/clinical-events",
+      this.body(request),
+    );
+  }
+
+  /** Update a clinical event. */
+  async updateClinicalEvent(
+    eventId: string,
+    request: ClinicalEventUpdateRequest,
+  ): Promise<ClinicalEventDetail> {
+    return this.json<ClinicalEventDetail>(
+      "PUT",
+      `/clinical-events/${eventId}`,
+      this.body(request),
+    );
+  }
+
+  /** Delete a clinical event. */
+  async deleteClinicalEvent(eventId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/clinical-events/${eventId}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** Append an occurrence to a clinical event. */
+  async addClinicalEventOccurrence(
+    eventId: string,
+    request: ClinicalEventOccurrenceRequest,
+  ): Promise<ClinicalEventDetail> {
+    return this.json<ClinicalEventDetail>(
+      "POST",
+      `/clinical-events/${eventId}/occurrences`,
+      this.body(request),
+    );
+  }
+
+  /** Create a doctor. */
+  async createDoctor(request: DoctorCreateRequest): Promise<Doctor> {
+    return this.json<Doctor>("POST", "/doctors", this.body(request));
+  }
+
+  /** Update a doctor. */
+  async updateDoctor(
+    doctorId: string,
+    request: DoctorUpdateRequest,
+  ): Promise<Doctor> {
+    return this.json<Doctor>("PUT", `/doctors/${doctorId}`, this.body(request));
+  }
+
+  /** Delete a doctor. */
+  async deleteDoctor(doctorId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/doctors/${doctorId}`,
+      this.emptyBody(),
+    );
+  }
+
+  // --- examinations ------------------------------------------------------
+
+  /** List examinations. */
+  async listExaminations(limit?: number): Promise<ReadEnvelope<ExaminationSummary>> {
+    return this.json<ReadEnvelope<ExaminationSummary>>(
+      "GET",
+      this.query("/examinations", { limit }),
+    );
+  }
+
+  /** Create an examination. */
+  async createExamination(request: ExaminationCreate): Promise<ExaminationCreated> {
+    return this.json<ExaminationCreated>(
+      "POST",
+      "/examinations",
+      this.body(request),
+    );
+  }
+
+  /** Read one examination. */
+  async readExamination(examId: string): Promise<ExaminationDetail> {
+    return this.json<ExaminationDetail>("GET", `/examinations/${examId}`);
+  }
+
+  /** Delete an examination. */
+  async deleteExamination(examId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/examinations/${examId}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** Upload a document to an examination. */
+  async uploadExaminationDocument(
+    examId: string,
+    request: DocumentUploadRequest,
+  ): Promise<DocumentUploadResult> {
+    return this.json<DocumentUploadResult>(
+      "POST",
+      `/examinations/${examId}/documents`,
+      this.body(request),
+    );
+  }
+
+  /** List an examination's documents. */
+  async listExaminationDocuments(
+    examId: string,
+  ): Promise<ReadEnvelope<DocumentSummary>> {
+    return this.json<ReadEnvelope<DocumentSummary>>(
+      "GET",
+      `/examinations/${examId}/documents`,
+    );
+  }
+
+  /** Read an examination's extraction log entries. */
+  async listExaminationLogs(examId: string): Promise<ExtractionLogEntry[]> {
+    return this.json<ExtractionLogEntry[]>(
+      "GET",
+      `/examinations/${examId}/logs`,
+    );
+  }
+
+  /** Read an examination's extraction status. */
+  async getExaminationStatus(examId: string): Promise<ExamExtractionStatus> {
+    return this.json<ExamExtractionStatus>(
+      "GET",
+      `/examinations/${examId}/status`,
+    );
+  }
+
+  // --- documents ---------------------------------------------------------
+
+  /** List documents across examinations. */
+  async listDocuments(
+    examinationId?: string,
+    limit?: number,
+  ): Promise<ReadEnvelope<DocumentSummary>> {
+    return this.json<ReadEnvelope<DocumentSummary>>(
+      "GET",
+      this.query("/documents", { examination_id: examinationId, limit }),
+    );
+  }
+
+  /** Read one document summary. */
+  async readDocument(docId: string): Promise<DocumentSummary> {
+    return this.json<DocumentSummary>("GET", `/documents/${docId}`);
+  }
+
+  /** Download the stored file bytes. */
+  async getDocumentContent(docId: string): Promise<Uint8Array> {
+    return this.bytes("GET", `/documents/${docId}/content`);
+  }
+
+  /** Download a rendered page preview. */
+  async getDocumentPreview(docId: string, page?: number): Promise<Uint8Array> {
+    return this.bytes("GET", this.query(`/documents/${docId}/preview`, { page }));
+  }
+
+  /** Read a document's extracted text. */
+  async getDocumentText(docId: string): Promise<DocumentText> {
+    return this.json<DocumentText>("GET", `/documents/${docId}/text`);
+  }
+
+  /** Read a document's extraction status. */
+  async getExtractionStatus(docId: string): Promise<DocumentExtractionStatus> {
+    return this.json<DocumentExtractionStatus>(
+      "GET",
+      `/documents/${docId}/extract/status`,
+    );
+  }
+
+  /** Start document extraction. */
+  async triggerExtraction(docId: string): Promise<ExtractionJob> {
+    return this.json<ExtractionJob>(
+      "POST",
+      `/documents/${docId}/extract`,
+      this.emptyBody(),
+    );
+  }
+
+  /** Delete a document. */
+  async deleteDocument(docId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/documents/${docId}`,
+      this.emptyBody(),
+    );
+  }
+
+  // --- AI ----------------------------------------------------------------
+
+  /** List chat sessions. */
+  async listSessions(): Promise<SessionListResponse> {
+    return this.json<SessionListResponse>("GET", "/ai/sessions");
+  }
+
+  /** The session's messages (`GET /ai/sessions/{id}/messages`), newest
+   * first. `limit` defaults to 200 server-side (max 500). */
+  async getMessages(
+    sessionId: string,
+    limit?: number,
+  ): Promise<MessagesResponse> {
+    return this.json<MessagesResponse>(
+      "GET",
+      this.query(`/ai/sessions/${sessionId}/messages`, { limit }),
+    );
+  }
+
+  /** Rename a session (`PATCH /ai/sessions/{id}`) — title non-blank, ≤ 200
+   * chars (validated server-side). Idempotent, so the default retry policy
+   * applies. Returns the renamed row. */
+  async renameSession(sessionId: string, title: string): Promise<SessionRenameResult> {
+    return this.json<SessionRenameResult>(
+      "PATCH",
+      `/ai/sessions/${sessionId}`,
+      this.body({ title }),
+    );
+  }
+
+  /** Delete a session (`DELETE /ai/sessions/{id}`). */
+  async deleteSession(sessionId: string): Promise<SuccessAck> {
+    return this.json<SuccessAck>(
+      "DELETE",
+      `/ai/sessions/${sessionId}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** One non-streaming chat turn over `POST /ai/chat`. NEVER auto-retries
+   * (`retry: false` — one dispatch): a replayed chat POST would duplicate the
+   * user message and the LLM call. Recovery for a failed turn is starting a
+   * NEW turn (see the class retry matrix). */
+  async chat(message: string, sessionId?: string): Promise<ChatTurnResult> {
+    const payload: Record<string, string> = { message };
+    if (sessionId) {
+      payload.session_id = sessionId;
+    }
+    const path = "/ai/chat";
+    return this.json<ChatTurnResult>("POST", path, this.body(payload), {
+      retry: false,
+    });
+  }
+
+  /**
+   * `POST /ai/chat/stream` — one streaming chat turn. Builds and signs the
+   * `{message, session_id?}` body and yields the raw SSE lines via
+   * {@link requestLines} (`data:` frames, empty separators, `:` comments).
+   * Like every AI turn POST this is **never retried** (see the class retry
+   * matrix): a failed turn is recovered by starting a NEW turn.
+   */
+  async *chatStream(message: string, sessionId?: string): AsyncGenerator<string> {
+    const payload: Record<string, unknown> =
+      sessionId === undefined ? { message } : { message, session_id: sessionId };
+    yield* this.requestLines(
+      "POST",
+      "/ai/chat/stream",
+      Buffer.from(JSON.stringify(payload), "utf8"),
+    );
+  }
+
+  /** Voice input over `POST /ai/transcribe`: base64 `audio` + `mime` (a
+   * full mime with parameters, e.g. `audio/webm;codecs=opus`, is
+   * normalized and allowlisted server-side; oversize audio or a non-audio
+   * mime is a typed 400 `validation`). The audio is **ephemeral**
+   * server-side — transcribed and discarded, never persisted — so this is
+   * read-only (a replay just re-transcribes) and the default retry policy
+   * applies, unlike the AI turn POSTs (see the class retry matrix).
+   * Counts toward the `/ai/*` rate budget. */
+  async transcribe(audio: Uint8Array, mime: string): Promise<TranscriptionResult> {
+    const request: TranscribeRequest = {
+      data: Buffer.from(audio).toString("base64"),
+      mime,
+    };
+    return this.json<TranscriptionResult>(
+      "POST",
+      "/ai/transcribe",
+      this.body(request),
+    );
+  }
+
+  /** Resolve a HITL proposal card. */
+  async resolveTask(
+    sessionId: string,
+    proposalId: string,
+    request: ResolveTaskRequest,
+  ): Promise<ResolveTaskResult> {
+    return this.json<ResolveTaskResult>(
+      "POST",
+      `/ai/sessions/${sessionId}/tasks/${proposalId}/resolve`,
+      this.body(request),
+    );
+  }
+
+  /**
+   * `POST /ai/sessions/{id}/resume` — the HITL continuation turn after the
+   * user resolved task cards. `messageId` selects which assistant message's
+   * resolved tasks are summarized; `undefined` omits the field so the
+   * server picks the most recent task-bearing message. Yields the raw SSE
+   * lines via {@link requestLines}. Like every AI turn POST this is
+   * **never retried** (see the class retry matrix): a failed resume is
+   * recovered by starting a new turn.
+   */
+  async *resumeStream(
+    sessionId: string,
+    messageId?: string,
+  ): AsyncGenerator<string> {
+    const payload: Record<string, unknown> =
+      messageId === undefined ? {} : { message_id: messageId };
+    yield* this.requestLines(
+      "POST",
+      `/ai/sessions/${sessionId}/resume`,
+      Buffer.from(JSON.stringify(payload), "utf8"),
+    );
+  }
+
+  /** Backwards-compatible name for {@link resumeStream}. */
+  async *resumeChatStream(
+    sessionId: string,
+    messageId?: string,
+  ): AsyncGenerator<string> {
+    yield* this.resumeStream(sessionId, messageId);
+  }
+
+  // --- notifications -----------------------------------------------------
+
+  /** Read the notification inbox. */
+  async getInbox(params: {
+    category?: string;
+    limit?: number;
+    offset?: number;
+    source?: string;
+    status?: string;
+  } = {}): Promise<InboxResponse> {
+    return this.json<InboxResponse>(
+      "GET",
+      this.query("/notifications/inbox", params),
+    );
+  }
+
+  /** Read the unread notification count. */
+  async getUnreadCount(): Promise<UnreadCount> {
+    return this.json<UnreadCount>("GET", "/notifications/unread-count");
+  }
+
+  /** Mark every notification read. */
+  async markAllRead(): Promise<ReadAllResult> {
+    return this.json<ReadAllResult>(
+      "POST",
+      "/notifications/read-all",
+      this.emptyBody(),
+    );
+  }
+
+  /** Mark one notification `read` or `dismiss`. */
+  async markNotification(
+    recipientId: string,
+    action: "read" | "dismiss",
+  ): Promise<StatusAck> {
+    return this.json<StatusAck>(
+      "PATCH",
+      `/notifications/${recipientId}/${action}`,
+      this.emptyBody(),
+    );
+  }
+
+  /** List notification preferences. */
+  async getPreferences(): Promise<ReadEnvelope<NotificationKind>> {
+    return this.json<ReadEnvelope<NotificationKind>>(
+      "GET",
+      "/notifications/preferences",
+    );
+  }
+
+  /** Toggle one notification preference. */
+  async setPreference(
+    kindId: string,
+    enabled: boolean,
+  ): Promise<PreferenceToggleResult> {
+    return this.json<PreferenceToggleResult>(
+      "PUT",
+      `/notifications/preferences/${kindId}`,
+      this.body({ enabled }),
+    );
+  }
+
+  /** List notification triggers. */
+  async listTriggers(
+    limit?: number,
+    offset?: number,
+  ): Promise<ReadEnvelope<NotificationTrigger>> {
+    return this.json<ReadEnvelope<NotificationTrigger>>(
+      "GET",
+      this.query("/notifications/triggers", { limit, offset }),
+    );
+  }
+
+  /** Create a notification trigger. */
+  async createTrigger(
+    request: TriggerCreateRequest,
+  ): Promise<TriggerCreateResult> {
+    return this.json<TriggerCreateResult>(
+      "POST",
+      "/notifications/triggers",
+      this.body(request),
+    );
+  }
+
+  /** Delete a notification trigger. */
+  async deleteTrigger(triggerId: string): Promise<DeleteResult> {
+    return this.json<DeleteResult>(
+      "DELETE",
+      `/notifications/triggers/${triggerId}`,
+      this.emptyBody(),
+    );
+  }
+
+  // --- devices -----------------------------------------------------------
+
+  /** List registered push devices. */
+  async listDevices(): Promise<ReadEnvelope<MobilePushTarget>> {
+    return this.json<ReadEnvelope<MobilePushTarget>>("GET", "/devices");
+  }
+
+  /** Register a push device (challenge round-trip). */
+  async registerDevice(
+    request: DeviceRegistrationRequest,
+  ): Promise<DeviceRegistrationPending> {
+    return this.json<DeviceRegistrationPending>(
+      "POST",
+      "/notifications/register-device",
+      this.body(request),
+    );
+  }
+
+  /** Confirm a push-device challenge. */
+  async confirmDevice(
+    request: DeviceConfirmRequest,
+  ): Promise<DeviceConfirmResult> {
+    return this.json<DeviceConfirmResult>(
+      "POST",
+      "/notifications/confirm-device",
+      this.body(request),
+    );
+  }
+
+  /** Unregister a push device. */
+  async unregisterDevice(deviceId: string): Promise<DeviceDeleteResult> {
+    return this.json<DeviceDeleteResult>(
+      "DELETE",
+      `/notifications/register-device/${deviceId}`,
+      this.emptyBody(),
+    );
+  }
+
+  // --- transport ---------------------------------------------------------
 
   /**
    * Line-by-line reading of a signed streaming response body (SSE): a
@@ -416,104 +1050,52 @@ export class HealthAssistantBridgeClient {
     }
   }
 
-  /**
-   * `POST /ai/chat/stream` — one streaming chat turn. Builds and signs the
-   * `{message, session_id?}` body and yields the raw SSE lines via
-   * {@link requestLines} (`data:` frames, empty separators, `:` comments).
-   * Like every AI turn POST this is **never retried** (see the class retry
-   * matrix): a failed turn is recovered by starting a NEW turn.
-   */
-  async *chatStream(message: string, sessionId?: string): AsyncGenerator<string> {
-    const payload: Record<string, unknown> =
-      sessionId === undefined ? { message } : { message, session_id: sessionId };
-    yield* this.requestLines(
-      "POST",
-      "/ai/chat/stream",
-      Buffer.from(JSON.stringify(payload), "utf8"),
-    );
+  private body(value: unknown): Buffer {
+    return Buffer.from(JSON.stringify(value), "utf8");
   }
 
-  /**
-   * `POST /ai/sessions/{id}/resume` — the HITL continuation turn after the
-   * user resolved task cards. `messageId` selects which assistant message's
-   * resolved tasks are summarized; `undefined` omits the field so the
-   * server picks the most recent task-bearing message. Yields the raw SSE
-   * lines via {@link requestLines}. Like every AI turn POST this is
-   * **never retried** (see the class retry matrix): a failed resume is
-   * recovered by starting a new turn.
-   */
-  async *resumeChatStream(
-    sessionId: string,
-    messageId?: string,
-  ): AsyncGenerator<string> {
-    const payload: Record<string, unknown> =
-      messageId === undefined ? {} : { message_id: messageId };
-    yield* this.requestLines(
-      "POST",
-      `/ai/sessions/${sessionId}/resume`,
-      Buffer.from(JSON.stringify(payload), "utf8"),
-    );
+  private emptyBody(): Buffer {
+    return Buffer.alloc(0);
   }
 
-  // --- AI assistant ---------------------------------------------------------
-
-  /** One non-streaming chat turn over `POST /ai/chat`. The reply carries the
-   * persisted assistant row's id + HITL `tasks` cards + `citations`, so a
-   * turn with proposals renders without a messages refetch. NEVER
-   * auto-retries (`retry: false` — one dispatch): a replayed chat POST would
-   * duplicate the user message and the LLM call. Recovery for a failed turn
-   * is starting a NEW turn (see the class retry matrix). */
-  async chat(message: string, sessionId?: string): Promise<ChatTurnResult> {
-    const payload: Record<string, string> = { message };
-    if (sessionId) {
-      payload.session_id = sessionId;
+  private query(
+    path: string,
+    params: Record<string, string | number | boolean | undefined | null>,
+  ): string {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null) {
+        search.append(key, String(value));
+      }
     }
-    const path = "/ai/chat";
-    const rawBody = Buffer.from(JSON.stringify(payload), "utf8");
-    const response = await this.request("POST", this.apiUrl + path, rawBody, path, {
-      retry: false,
-    });
-    return (await response.json()) as ChatTurnResult;
+    const qs = search.toString();
+    return qs.length > 0 ? `${path}?${qs}` : path;
   }
 
-  /** The session's messages (`GET /ai/sessions/{id}/messages`), newest
-   * first. `limit` defaults to 200 server-side (max 500). */
-  async getMessages(
-    sessionId: string,
-    limit?: number,
-  ): Promise<{ data: BridgeChatMessage[] }> {
-    const path =
-      "/ai/sessions/" + sessionId + "/messages" + (limit != null ? "?limit=" + limit : "");
-    const response = await this.request("GET", this.apiUrl + path, Buffer.alloc(0), path);
-    return (await response.json()) as { data: BridgeChatMessage[] };
-  }
-
-  /** Rename a session (`PATCH /ai/sessions/{id}`) — title non-blank, ≤ 200
-   * chars (validated server-side). Idempotent, so the default retry policy
-   * applies. Returns the renamed row. */
-  async renameSession(sessionId: string, title: string): Promise<SessionRenameResult> {
-    const path = "/ai/sessions/" + sessionId;
-    const rawBody = Buffer.from(JSON.stringify({ title }), "utf8");
-    const response = await this.request("PATCH", this.apiUrl + path, rawBody, path);
-    return (await response.json()) as SessionRenameResult;
-  }
-
-  /** Voice input over `POST /ai/transcribe`: base64 `audio` + `mime` (a
-   * full mime with parameters, e.g. `audio/webm;codecs=opus`, is
-   * normalized and allowlisted server-side; oversize audio or a non-audio
-   * mime is a typed 400 `validation`). The audio is **ephemeral**
-   * server-side — transcribed and discarded, never persisted — so this is
-   * read-only (a replay just re-transcribes) and the default retry policy
-   * applies, unlike the AI turn POSTs (see the class retry matrix).
-   * Counts toward the `/ai/*` rate budget. */
-  async transcribe(audio: Buffer, mime: string): Promise<TranscriptionResult> {
-    const path = "/ai/transcribe";
-    const rawBody = Buffer.from(
-      JSON.stringify({ data: audio.toString("base64"), mime }),
-      "utf8",
+  private async json<T>(
+    method: string,
+    path: string,
+    rawBody?: Buffer,
+    opts?: { retry?: boolean },
+  ): Promise<T> {
+    const response = await this.request(
+      method,
+      this.apiUrl + path,
+      rawBody ?? Buffer.alloc(0),
+      path,
+      opts,
     );
-    const response = await this.request("POST", this.apiUrl + path, rawBody, path);
-    return (await response.json()) as TranscriptionResult;
+    return (await response.json()) as T;
+  }
+
+  private async bytes(method: string, path: string): Promise<Uint8Array> {
+    const response = await this.request(
+      method,
+      this.apiUrl + path,
+      Buffer.alloc(0),
+      path,
+    );
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   private signedHeaders(method: string, path: string, rawBody: Buffer): Record<string, string> {

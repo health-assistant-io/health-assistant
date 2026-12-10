@@ -5,8 +5,8 @@ table + payload models by ``scripts/export_bridge_schema.py``) is pinned
 four ways: the publish route serves exactly the committed bytes; the
 schema's route table matches ``_ROUTES``; the cross-SDK fixtures validate
 against the schema's components; and the generated python-sdk model layer
-(plus the legacy hand-written models) round-trip the fixture payloads —
-the search-providers wall: implementations may differ, outputs may not.
+(now the shipped model layer) round-trips the fixture payloads — the
+search-providers wall: implementations may differ, outputs may not.
 """
 
 import importlib.util
@@ -40,7 +40,6 @@ GENERATED_MODELS_PATH = (
     / "health_assistant_bridge"
     / "generated_models.py"
 )
-LEGACY_MODELS_PATH = GENERATED_MODELS_PATH.with_name("models.py")
 PYTHON_GENERATOR_PATH = (
     pathlib.Path(__file__).resolve().parents[2]
     / "integrations"
@@ -82,11 +81,6 @@ def fixtures():
 @pytest.fixture(scope="module")
 def generated_models():
     return _load_module(GENERATED_MODELS_PATH, "bridge_generated_models_testhaul")
-
-
-@pytest.fixture(scope="module")
-def legacy_models():
-    return _load_module(LEGACY_MODELS_PATH, "bridge_legacy_models_testhaul")
 
 
 # ---------------------------------------------------------------------------
@@ -426,38 +420,13 @@ def test_generated_stream_event_types_match_fixtures(schema, fixtures, generated
     assert flags == generated_models.BRIDGE_FEATURE_FLAGS
 
 
-def _example_projected(dump, example):
-    """Project a parsed dump onto the example's key structure — the wall
-    compares what the wire carries, not client-side default filling for
-    fields the payload omits."""
-    if isinstance(example, dict):
-        return {k: _example_projected(dump[k], v) for k, v in example.items() if k in dump}
-    if isinstance(example, list):
-        return [_example_projected(d, e) for d, e in zip(dump, example, strict=True)]
-    return dump
-
-
-def test_legacy_sdk_models_agree_with_generated(schema, fixtures, legacy_models, generated_models):
-    """The hand-written layer is pinned to the schema-derived layer on every
-    payload it models — neither may drift from the fixtures."""
-    overlapping = {
-        "BridgeStatus": legacy_models.BridgeStatus,
-        "MetricMappingRequest": legacy_models.MetricMappingRequest,
-        "MapRequest": legacy_models.MapRequestPayload,
-        "MapResponse": legacy_models.MapResponsePayload,
-        "MappedMetric": legacy_models.MappedMetric,
-        "ClientRecord": legacy_models.ClientRecord,
-        "ClientExaminationRecord": legacy_models.ClientExaminationRecord,
-        "SyncRequest": legacy_models.SyncPayload,
-        "SyncResponse": legacy_models.SyncResponse,
-    }
-    components = schema["components"]
-    for name, legacy in overlapping.items():
-        generated = getattr(generated_models, name)
-        example = components[name]["examples"][0]
-        legacy_out = _example_projected(legacy.model_validate(example).model_dump(), example)
-        generated_out = _example_projected(generated.model_validate(example).model_dump(), example)
-        assert legacy_out == generated_out, f"{name} diverged from the generated layer"
+def test_shipped_python_layer_has_no_hand_declared_wire_types():
+    """B1.3: the generated layer *is* the shipped model layer — the old hand
+    declarations (``models.py``) are gone and the client imports generated."""
+    assert not GENERATED_MODELS_PATH.with_name("models.py").exists()
+    client_source = GENERATED_MODELS_PATH.with_name("client.py").read_text()
+    assert "from .generated_models import" in client_source
+    assert "class Medication(" not in client_source
 
 
 # ---------------------------------------------------------------------------
