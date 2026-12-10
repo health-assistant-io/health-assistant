@@ -225,49 +225,75 @@ async def test_categorical_value_codeable_concept_reaches_a_state_biomarker(ctx)
             )
         )
         await db.commit()
-        bio_id = bio.id
+        bio_id, state_id = bio.id, state.id
+    try:
+        provider = HealthAssistantBridgeProvider()
+        builder = provider.create_observation_builder(ctx)
 
-    provider = HealthAssistantBridgeProvider()
-    builder = provider.create_observation_builder(ctx)
+        # Free-text categorical keeps the legacy value_string shape.
+        parsed = provider._parse_records(
+            [ClientRecord(type="categorical", name="Free text", value_string="see report")],
+            builder,
+            str(ctx.id),
+            ctx.instance_name,
+        )
+        assert parsed[0].value_string == "see report"
+        assert parsed[0].value_codeable_concept is None
+        assert parsed[0].external_id is None
 
-    # Free-text categorical keeps the legacy value_string shape.
-    parsed = provider._parse_records(
-        [ClientRecord(type="categorical", name="Free text", value_string="see report")],
-        builder,
-        str(ctx.id),
-        ctx.instance_name,
-    )
-    assert parsed[0].value_string == "see report"
-    assert parsed[0].value_codeable_concept is None
-    assert parsed[0].external_id is None
+        record = ClientRecord(
+            type="categorical",
+            code=code,
+            coding_system="custom",
+            name="W1 State Marker",
+            value_codeable_concept={
+                "coding": [{"system": state_system, "code": state_code, "display": "Positive"}]
+            },
+            timestamp="2026-12-03T09:00:00+00:00",
+            external_id="state-1:positive",
+        )
+        written, report = await _run(provider, ctx, [record], builder)
+        assert written == 1
+        assert report.rejected == 0
 
-    record = ClientRecord(
-        type="categorical",
-        code=code,
-        coding_system="custom",
-        name="W1 State Marker",
-        value_codeable_concept={
-            "coding": [{"system": state_system, "code": state_code, "display": "Positive"}]
-        },
-        timestamp="2026-12-03T09:00:00+00:00",
-        external_id="state-1:positive",
-    )
-    written, report = await _run(provider, ctx, [record], builder)
-    assert written == 1
-    assert report.rejected == 0
+        async with AsyncSessionLocal() as db:
+            row = (
+                await db.execute(
+                    select(Observation).where(
+                        Observation.tenant_id == ctx.tenant_id,
+                        Observation.external_id == "state-1:positive",
+                    )
+                )
+            ).scalar_one()
+            assert row.biomarker_id == bio_id, "the coded value must land on the STATE biomarker"
+            assert row.value_codeable_concept["coding"][0]["code"] == state_code
+            assert row.value_string is None
 
-    async with AsyncSessionLocal() as db:
-        row = (
+    finally:
+        # The STATE vocabulary is global and the seed export bundles every row:
+        # leaving this test's custom system behind makes the seed pack invalid
+        # for later tests (and breaks the seed idempotency count).
+        from sqlalchemy import delete
+
+        from app.models.biomarker_model import (
+            BiomarkerAllowedState,
+            BiomarkerDefinition,
+            BiomarkerState,
+        )
+
+        async with AsyncSessionLocal() as db:
             await db.execute(
-                select(Observation).where(
+                delete(Observation).where(
                     Observation.tenant_id == ctx.tenant_id,
                     Observation.external_id == "state-1:positive",
                 )
             )
-        ).scalar_one()
-        assert row.biomarker_id == bio_id, "the coded value must land on the STATE biomarker"
-        assert row.value_codeable_concept["coding"][0]["code"] == state_code
-        assert row.value_string is None
+            await db.execute(
+                delete(BiomarkerAllowedState).where(BiomarkerAllowedState.biomarker_id == bio_id)
+            )
+            await db.execute(delete(BiomarkerDefinition).where(BiomarkerDefinition.id == bio_id))
+            await db.execute(delete(BiomarkerState).where(BiomarkerState.id == state_id))
+            await db.commit()
 
 
 @pytest.mark.asyncio
