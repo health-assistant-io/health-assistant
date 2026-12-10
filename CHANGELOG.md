@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.0-rc.5] - 2026-12-10
+
+### Fixed
+
+- **The install bootstrap orders prerelease versions correctly.** `version_cmp` compared prerelease strings by prefix, so `rc.10` sorted *before* `rc.9`; it now compares identifiers field by field (numeric before alphanumeric, shorter list sorts earlier) and the "existing install" line says "requested release" when a specific tag was pinned rather than "latest stable".
+
 ## [v0.14.0-rc.4] - 2026-12-10
 
 ### Added
