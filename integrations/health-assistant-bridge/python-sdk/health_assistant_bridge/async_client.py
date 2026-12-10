@@ -623,7 +623,9 @@ class AsyncHealthAssistantBridgeClient:
             else ChatTurnRequest(message=message, session_id=session_id)
         )
         return ChatTurnResult.model_validate(
-            await self._json_request("POST", "/ai/chat", body=self._body(request))
+            await self._json_request(
+                "POST", "/ai/chat", body=self._body(request), retry=False
+            )
         )
 
     async def chat_stream(
@@ -849,6 +851,7 @@ class AsyncHealthAssistantBridgeClient:
         path: str,
         body: Optional[bytes] = None,
         params: Optional[dict] = None,
+        retry: bool = True,
     ):
         signed_path = self._path(path, params)
         request_kwargs = {}
@@ -858,6 +861,7 @@ class AsyncHealthAssistantBridgeClient:
             method,
             f"{self.api_url}{signed_path}",
             headers=self._signed_headers(method, signed_path, body or b""),
+            retry=retry,
             **request_kwargs,
         )
         return response.json()
@@ -899,26 +903,36 @@ class AsyncHealthAssistantBridgeClient:
             headers.update(sign_request(self.api_secret, method, path, raw_body))
         return headers
 
-    async def _request(self, method: str, url: str, **kwargs) -> httpx.Response:
-        """Issue a request with simple full-jitter retry on transient errors."""
+    async def _request(
+        self, method: str, url: str, retry: bool = True, **kwargs
+    ) -> httpx.Response:
+        """Issue a request with simple full-jitter retry on transient errors.
+
+        ``retry=False`` makes the call single-attempt — the non-idempotent AI
+        chat turn, matching the TypeScript client's ``{retry: false}``.
+
+        Follow-up (not B1.3): write retries carry no idempotency header; the
+        server dedupes only on a body ``id``/``client_request_id``.
+        """
         import asyncio
         import random
 
+        attempts = self.max_retries if retry else 1
         attempt = 0
         while True:
             try:
                 response = await self._client.request(method, url, **kwargs)
             except (httpx.RequestError, httpx.TimeoutException) as e:
                 attempt += 1
-                if attempt >= self.max_retries:
+                if attempt >= attempts:
                     raise
                 wait = random.uniform(0.0, min(_BACKOFF_CEILING, 2 ** attempt))
-                logger.warning("Network error %s %s (attempt %d/%d): %s", method, url, attempt, self.max_retries, e)
+                logger.warning("Network error %s %s (attempt %d/%d): %s", method, url, attempt, attempts, e)
                 await asyncio.sleep(wait)
                 continue
             if response.status_code in (429, 500, 502, 503, 504):
                 attempt += 1
-                if attempt >= self.max_retries:
+                if attempt >= attempts:
                     response.raise_for_status()
                 wait = random.uniform(0.0, min(_BACKOFF_CEILING, 2 ** attempt))
                 await asyncio.sleep(wait)

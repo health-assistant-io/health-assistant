@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -420,13 +421,33 @@ def test_generated_stream_event_types_match_fixtures(schema, fixtures, generated
     assert flags == generated_models.BRIDGE_FEATURE_FLAGS
 
 
-def test_shipped_python_layer_has_no_hand_declared_wire_types():
-    """B1.3: the generated layer *is* the shipped model layer — the old hand
-    declarations (``models.py``) are gone and the client imports generated."""
+def test_shipped_entry_points_have_no_hand_declared_wire_types(schema):
+    """B1.3: the generated layer *is* the shipped model layer — no entry
+    point (Python or TypeScript) may redeclare a schema component."""
     assert not GENERATED_MODELS_PATH.with_name("models.py").exists()
-    client_source = GENERATED_MODELS_PATH.with_name("client.py").read_text()
-    assert "from .generated_models import" in client_source
-    assert "class Medication(" not in client_source
+    python_entries = [
+        GENERATED_MODELS_PATH.with_name(name)
+        for name in ("client.py", "async_client.py", "__init__.py")
+    ]
+    ts_index = (
+        GENERATED_MODELS_PATH.parents[2]
+        / "ts-sdk"
+        / "src"
+        / "index.ts"
+    )
+    entries = [*python_entries, ts_index]
+    for name in schema["components"]:
+        hand_declaration = re.compile(
+            rf"^\s*(?:export\s+)?(?:class|interface)\s+{re.escape(name)}\b",
+            re.MULTILINE,
+        )
+        for entry in entries:
+            assert not hand_declaration.search(entry.read_text()), (
+                f"{entry.relative_to(entry.parents[3])} redeclares {name}"
+            )
+    for entry in python_entries:
+        assert "from .generated_models import" in entry.read_text()
+    assert 'from "./generated-models"' in ts_index.read_text()
 
 
 # ---------------------------------------------------------------------------

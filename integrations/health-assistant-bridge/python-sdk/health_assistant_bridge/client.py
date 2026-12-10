@@ -643,7 +643,11 @@ class HealthAssistantBridgeClient:
         )
         return ChatTurnResult.model_validate(
             self._json_request(
-                "POST", "/ai/chat", body=self._body(request), **kwargs
+                "POST",
+                "/ai/chat",
+                body=self._body(request),
+                retry=False,
+                **kwargs,
             )
         )
 
@@ -882,6 +886,7 @@ class HealthAssistantBridgeClient:
         path: str,
         body: Optional[bytes] = None,
         params: Optional[dict] = None,
+        retry: bool = True,
         **kwargs,
     ):
         signed_path = self._path(path, params)
@@ -892,6 +897,7 @@ class HealthAssistantBridgeClient:
             method,
             f"{self.api_url}{signed_path}",
             headers=self._signed_headers(method, signed_path, body or b""),
+            retry=retry,
             **request_kwargs,
         )
         return response.json()
@@ -931,16 +937,23 @@ class HealthAssistantBridgeClient:
         finally:
             response.close()
 
-    def _request(self, method: str, url: str, **kwargs) -> requests.Response:
+    def _request(
+        self, method: str, url: str, retry: bool = True, **kwargs
+    ) -> requests.Response:
         """Issue a request with simple full-jitter retry on transient errors.
 
         Mirrors the async client's retry contract: network errors and the
         retryable status set (429/5xx) are retried up to ``max_retries``
         times with full-jitter exponential backoff capped at
         ``_BACKOFF_CEILING``. Non-retryable 4xx raises immediately via
-        ``raise_for_status``.
+        ``raise_for_status``. ``retry=False`` makes the call single-attempt
+        (the non-idempotent AI chat turn).
+
+        Follow-up (not B1.3): write retries carry no idempotency header; the
+        server dedupes only on a body ``id``/``client_request_id``.
         """
         timeout = kwargs.pop("timeout", self.timeout)
+        attempts = self.max_retries if retry else 1
         attempt = 0
         while True:
             try:
@@ -949,18 +962,18 @@ class HealthAssistantBridgeClient:
                 )
             except requests.RequestException as e:
                 attempt += 1
-                if attempt >= self.max_retries:
+                if attempt >= attempts:
                     raise
                 wait = random.uniform(0.0, min(_BACKOFF_CEILING, 2 ** attempt))
                 logger.warning(
                     "Network error %s %s (attempt %d/%d): %s",
-                    method, url, attempt, self.max_retries, e,
+                    method, url, attempt, attempts, e,
                 )
                 time.sleep(wait)
                 continue
             if response.status_code in _RETRYABLE_STATUS:
                 attempt += 1
-                if attempt >= self.max_retries:
+                if attempt >= attempts:
                     response.raise_for_status()
                 wait = random.uniform(0.0, min(_BACKOFF_CEILING, 2 ** attempt))
                 time.sleep(wait)

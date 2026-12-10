@@ -1,7 +1,14 @@
 import asyncio
+import inspect
 import json
 import pathlib
+import re
 
+import httpx
+import pytest
+import requests
+
+import health_assistant_bridge.client as client_module
 from health_assistant_bridge import (
     ClinicalEventDetail,
     HealthAssistantBridgeClient,
@@ -54,6 +61,52 @@ def _fixture_decode(name):
     return fixtures["conformance"]["components"][name]["decode"]
 
 
+class _Captured(Exception):
+    pass
+
+
+class _DummyModel:
+    def model_dump_json(self, **kwargs):
+        return "{}"
+
+
+def _required_args(fn):
+    args = []
+    for name, param in inspect.signature(fn).parameters.items():
+        if name == "self" or param.default is not inspect.Parameter.empty:
+            continue
+        if param.kind in (
+            inspect.Parameter.VAR_POSITIONAL,
+            inspect.Parameter.VAR_KEYWORD,
+        ):
+            continue
+        if name == "audio":
+            args.append(b"")
+        elif name == "enabled":
+            args.append(True)
+        elif name == "action":
+            args.append("read")
+        elif name == "metrics":
+            args.append([])
+        elif name in {"request", "payload"}:
+            args.append(_DummyModel())
+        else:
+            args.append("x")
+    return args
+
+
+def _render_path(path):
+    return re.sub(
+        r"\{([^}]+)\}",
+        lambda match: "read" if match.group(1) == "action" else "x",
+        path,
+    )
+
+
+def _manifest_routes():
+    return json.loads(MANIFEST.read_text())["routes"]
+
+
 def test_route_manifest_covers_every_route_and_method():
     schema = _schema()
     manifest = json.loads(MANIFEST.read_text())
@@ -77,6 +130,136 @@ def test_route_manifest_covers_every_route_and_method():
 
     schema_keys = {f"{r['method']} {r['path']}" for r in schema["routes"]}
     assert set(routes) == schema_keys
+
+
+def test_sync_methods_call_the_mapped_verb_and_path():
+    client = HealthAssistantBridgeClient(BASE, INTEGRATION)
+    captured = {}
+
+    def fake_request(method, url, **kwargs):
+        captured.update(method=method, url=url)
+        raise _Captured
+
+    def fake_stream(method, path, body=b""):
+        captured.update(method=method, url=f"{client.api_url}{path}")
+        raise _Captured
+
+    client._request = fake_request
+    client._stream_lines = fake_stream
+
+    for key, names in _manifest_routes().items():
+        method, path = key.split(" ", 1)
+        captured.clear()
+        fn = getattr(client, names["python"])
+        try:
+            result = fn(*_required_args(fn))
+            if inspect.isgenerator(result):
+                next(result)
+        except _Captured:
+            pass
+        else:  # pragma: no cover - a method skipped its transport
+            raise AssertionError(f"{key} did not call the transport")
+        assert captured["method"] == method, f"{key}: wrong verb"
+        assert captured["url"] == f"{client.api_url}/{_render_path(path)}", (
+            f"{key}: wrong path"
+        )
+
+
+def test_async_methods_call_the_mapped_verb_and_path():
+    async def run():
+        client = AsyncHealthAssistantBridgeClient(BASE, INTEGRATION)
+        captured = {}
+
+        async def fake_request(method, url, **kwargs):
+            captured.update(method=method, url=url)
+            raise _Captured
+
+        async def fake_stream(method, path, body=b""):
+            captured.update(method=method, url=f"{client.api_url}{path}")
+            raise _Captured
+            yield ""  # pragma: no cover
+
+        client._request = fake_request
+        client._stream_lines = fake_stream
+        try:
+            for key, names in _manifest_routes().items():
+                method, path = key.split(" ", 1)
+                captured.clear()
+                fn = getattr(client, names["python"])
+                try:
+                    result = fn(*_required_args(fn))
+                    if inspect.isasyncgen(result):
+                        await anext(result)
+                    else:
+                        await result
+                except _Captured:
+                    pass
+                else:  # pragma: no cover - a method skipped its transport
+                    raise AssertionError(f"{key} did not call the transport")
+                assert captured["method"] == method, f"{key}: wrong verb"
+                assert captured["url"] == (
+                    f"{client.api_url}/{_render_path(path)}"
+                ), f"{key}: wrong path"
+        finally:
+            await client.aclose()
+
+    asyncio.run(run())
+
+
+def test_chat_is_attempted_once():
+    calls = []
+
+    class Response:
+        status_code = 503
+
+        def raise_for_status(self):
+            raise requests.HTTPError("503")
+
+    def fake_request(*args, **kwargs):
+        calls.append((args, kwargs))
+        return Response()
+
+    original = client_module.requests.request
+    client_module.requests.request = fake_request
+    try:
+        client = HealthAssistantBridgeClient(
+            BASE, INTEGRATION, max_retries=3
+        )
+        with pytest.raises(requests.HTTPError):
+            client.chat("hello")
+    finally:
+        client_module.requests.request = original
+
+    assert len(calls) == 1, "a transient chat failure must not be replayed"
+
+
+def test_async_chat_is_attempted_once():
+    async def run():
+        calls = []
+
+        class FakeClient:
+            async def request(self, *args, **kwargs):
+                calls.append((args, kwargs))
+                return httpx.Response(
+                    503, request=httpx.Request("POST", BASE)
+                )
+
+            async def aclose(self):
+                pass
+
+        client = AsyncHealthAssistantBridgeClient(
+            BASE, INTEGRATION, max_retries=3
+        )
+        client._client = FakeClient()
+        try:
+            with pytest.raises(httpx.HTTPStatusError):
+                await client.chat("hello")
+        finally:
+            await client.aclose()
+        return calls
+
+    calls = asyncio.run(run())
+    assert len(calls) == 1, "a transient chat failure must not be replayed"
 
 
 def test_envelope_decodes_typed_items():
