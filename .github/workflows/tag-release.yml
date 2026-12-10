@@ -124,5 +124,12 @@ jobs:
 
           git tag -a "${TAG}" -m "Release ${VERSION}" "${GITHUB_SHA}"
           git push origin "refs/tags/${TAG}"
+
+          # A tag pushed with GITHUB_TOKEN does not fire the workflows'
+          # `on: push`, so the image build must be dispatched explicitly — and
+          # BEFORE the release workflow, whose gate refuses to build a manifest
+          # from a same-commit `main` run (branch refs, not `:<version>`). Order
+          # matters: the release gate waits for the tag-ref publish run.
+          gh workflow run docker-publish.yml --ref "${TAG}"
           gh workflow run release.yml --ref "${TAG}"
-          echo "Tagged ${TAG} on ${GITHUB_SHA} and dispatched the release."
+          echo "Tagged ${TAG} on ${GITHUB_SHA}; dispatched the image build and the release."
