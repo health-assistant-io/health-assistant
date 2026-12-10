@@ -12,7 +12,20 @@
     { "seed_key": "unit:10-9-per-l", "symbol": "10^9/L", "name": "Billion cells per liter", "quantity_type": "NUMBER_CONCENTRATION" },
     { "seed_key": "unit:umol-per-l", "symbol": "µmol/L", "name": "Micromoles per liter", "quantity_type": "MOLAR_CONCENTRATION" },
     { "seed_key": "unit:miu-per-l", "symbol": "mIU/L", "name": "Milli-international units per liter", "quantity_type": "OTHER" },
-    { "seed_key": "unit:percent", "symbol": "%", "name": "Percentage", "quantity_type": "PERCENTAGE" }
+    { "seed_key": "unit:percent", "symbol": "%", "name": "Percentage", "quantity_type": "PERCENTAGE" },
+    { "seed_key": "unit:bpm", "symbol": "bpm", "name": "Beats per minute", "quantity_type": "OTHER" },
+    { "seed_key": "unit:ms", "symbol": "ms", "name": "Milliseconds", "quantity_type": "TIME" },
+    { "seed_key": "unit:ml-per-min-per-kg", "symbol": "mL/min/kg", "name": "Milliliters per minute per kilogram", "quantity_type": "OTHER" },
+    { "seed_key": "unit:min", "symbol": "min", "name": "Minutes", "quantity_type": "TIME" },
+    { "seed_key": "unit:kcal", "symbol": "kcal", "name": "Kilocalories", "quantity_type": "OTHER" },
+    { "seed_key": "unit:m-per-s", "symbol": "m/s", "name": "Meters per second", "quantity_type": "OTHER" },
+    { "seed_key": "unit:watt", "symbol": "W", "name": "Watts", "quantity_type": "OTHER" },
+    { "seed_key": "unit:count", "symbol": "count", "name": "Count", "quantity_type": "OTHER" },
+    { "seed_key": "unit:kg", "symbol": "kg", "name": "Kilograms", "quantity_type": "MASS" },
+    { "seed_key": "unit:kcal-per-day", "symbol": "kcal/day", "name": "Kilocalories per day", "quantity_type": "OTHER" },
+    { "seed_key": "unit:g", "symbol": "g", "name": "Grams", "quantity_type": "MASS" },
+    { "seed_key": "unit:l", "symbol": "L", "name": "Liters", "quantity_type": "VOLUME" },
+    { "seed_key": "unit:d", "symbol": "d", "name": "Days", "quantity_type": "TIME" }
   ],
   "biomarkers": [
     {
@@ -150,6 +163,250 @@
       "reference_ranges": [
         { "age_min": 0, "age_max": 18, "low": 0.7, "high": 5.7, "text": "Pediatric (0–18 y): 0.7–5.7 mIU/L" }
       ]
+    },
+    {
+      "seed_key": "biomarker:resting-heart-rate",
+      "slug": "resting-heart-rate",
+      "coding_system": "loinc",
+      "code": "40443-4",
+      "name": "Resting Heart Rate",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "bpm",
+      "aliases": ["Resting HR", "RHR"]
+    },
+    {
+      "seed_key": "biomarker:hrv-rmssd",
+      "slug": "hrv-rmssd",
+      "coding_system": "custom",
+      "code": "ha-hrv-rmssd",
+      "name": "Heart Rate Variability (RMSSD)",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "ms",
+      "aliases": ["HRV", "RMSSD"]
+    },
+    {
+      "seed_key": "biomarker:vo2-max",
+      "slug": "vo2-max",
+      "coding_system": "custom",
+      "code": "ha-vo2-max",
+      "name": "VO2 Max",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "mL/min/kg",
+      "aliases": ["VO2max", "Maximal oxygen uptake"]
+    },
+    {
+      "seed_key": "biomarker:sleep-stage",
+      "slug": "sleep-stage",
+      "coding_system": "custom",
+      "code": "ha-sleep-stage",
+      "name": "Sleep Stage",
+      "class_concept_slug": "other",
+      "value_type": "state",
+      "allowed_states": [
+        { "state_slug": "sleep-awake", "is_normal": false, "sort_order": 0 },
+        { "state_slug": "sleep-light", "is_normal": true, "sort_order": 1 },
+        { "state_slug": "sleep-deep", "is_normal": true, "sort_order": 2 },
+        { "state_slug": "sleep-rem", "is_normal": true, "sort_order": 3 }
+      ]
+    },
+    {
+      "seed_key": "biomarker:exercise-session",
+      "slug": "exercise-session",
+      "coding_system": "custom",
+      "code": "ha-exercise-session",
+      "name": "Exercise Session Type",
+      "class_concept_slug": "other",
+      "value_type": "state",
+      "allowed_states": [
+        { "state_slug": "exercise-walking", "is_normal": true, "sort_order": 0 },
+        { "state_slug": "exercise-running", "is_normal": true, "sort_order": 1 },
+        { "state_slug": "exercise-cycling", "is_normal": true, "sort_order": 2 },
+        { "state_slug": "exercise-swimming", "is_normal": true, "sort_order": 3 },
+        { "state_slug": "exercise-strength-training", "is_normal": true, "sort_order": 4 },
+        { "state_slug": "exercise-yoga", "is_normal": true, "sort_order": 5 },
+        { "state_slug": "exercise-hiking", "is_normal": true, "sort_order": 6 },
+        { "state_slug": "exercise-dancing", "is_normal": true, "sort_order": 7 },
+        { "state_slug": "exercise-rowing", "is_normal": true, "sort_order": 8 },
+        { "state_slug": "exercise-elliptical", "is_normal": true, "sort_order": 9 },
+        { "state_slug": "exercise-other", "is_normal": true, "sort_order": 10 }
+      ]
+    },
+    {
+      "seed_key": "biomarker:exercise-duration",
+      "slug": "exercise-duration",
+      "coding_system": "custom",
+      "code": "ha-exercise-duration",
+      "name": "Exercise Duration",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "min"
+    },
+    {
+      "seed_key": "biomarker:exercise-energy",
+      "slug": "exercise-energy",
+      "coding_system": "custom",
+      "code": "ha-exercise-energy",
+      "name": "Exercise Energy",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "kcal"
+    },
+    {
+      "seed_key": "biomarker:speed",
+      "slug": "speed",
+      "coding_system": "custom",
+      "code": "ha-speed",
+      "name": "Speed",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "m/s"
+    },
+    {
+      "seed_key": "biomarker:power",
+      "slug": "power",
+      "coding_system": "custom",
+      "code": "ha-power",
+      "name": "Power",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "W"
+    },
+    {
+      "seed_key": "biomarker:floors-climbed",
+      "slug": "floors-climbed",
+      "coding_system": "custom",
+      "code": "ha-floors-climbed",
+      "name": "Floors Climbed",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "count"
+    },
+    {
+      "seed_key": "biomarker:wheelchair-pushes",
+      "slug": "wheelchair-pushes",
+      "coding_system": "custom",
+      "code": "ha-wheelchair-pushes",
+      "name": "Wheelchair Pushes",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "count"
+    },
+    {
+      "seed_key": "biomarker:body-fat",
+      "slug": "body-fat",
+      "coding_system": "custom",
+      "code": "ha-body-fat",
+      "name": "Body Fat Percentage",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "%",
+      "aliases": ["Body Fat"]
+    },
+    {
+      "seed_key": "biomarker:lean-mass",
+      "slug": "lean-mass",
+      "coding_system": "custom",
+      "code": "ha-lean-mass",
+      "name": "Lean Body Mass",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "kg",
+      "aliases": ["Lean Mass"]
+    },
+    {
+      "seed_key": "biomarker:bone-mass",
+      "slug": "bone-mass",
+      "coding_system": "custom",
+      "code": "ha-bone-mass",
+      "name": "Bone Mass",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "kg"
+    },
+    {
+      "seed_key": "biomarker:basal-metabolic-rate",
+      "slug": "basal-metabolic-rate",
+      "coding_system": "custom",
+      "code": "ha-basal-metabolic-rate",
+      "name": "Basal Metabolic Rate",
+      "class_concept_slug": "vital-signs",
+      "preferred_unit_symbol": "kcal/day",
+      "aliases": ["BMR"]
+    },
+    {
+      "seed_key": "biomarker:nutrition-energy",
+      "slug": "nutrition-energy",
+      "coding_system": "custom",
+      "code": "ha-nutrition-energy",
+      "name": "Nutrition Energy",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "kcal",
+      "aliases": ["Caloric Intake"]
+    },
+    {
+      "seed_key": "biomarker:nutrition-protein",
+      "slug": "nutrition-protein",
+      "coding_system": "custom",
+      "code": "ha-nutrition-protein",
+      "name": "Nutrition Protein",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "g",
+      "aliases": ["Protein Intake"]
+    },
+    {
+      "seed_key": "biomarker:nutrition-carbs",
+      "slug": "nutrition-carbs",
+      "coding_system": "custom",
+      "code": "ha-nutrition-carbs",
+      "name": "Nutrition Carbohydrates",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "g",
+      "aliases": ["Carbohydrate Intake", "Carbs"]
+    },
+    {
+      "seed_key": "biomarker:nutrition-fat",
+      "slug": "nutrition-fat",
+      "coding_system": "custom",
+      "code": "ha-nutrition-fat",
+      "name": "Nutrition Fat",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "g",
+      "aliases": ["Fat Intake"]
+    },
+    {
+      "seed_key": "biomarker:hydration",
+      "slug": "hydration",
+      "coding_system": "custom",
+      "code": "ha-hydration",
+      "name": "Hydration",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "L",
+      "aliases": ["Water Intake"]
+    },
+    {
+      "seed_key": "biomarker:mindfulness",
+      "slug": "mindfulness",
+      "coding_system": "custom",
+      "code": "ha-mindfulness",
+      "name": "Mindfulness",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "min",
+      "aliases": ["Mindfulness Session"]
+    },
+    {
+      "seed_key": "biomarker:menstrual-flow",
+      "slug": "menstrual-flow",
+      "coding_system": "custom",
+      "code": "ha-menstrual-flow",
+      "name": "Menstrual Flow",
+      "class_concept_slug": "other",
+      "value_type": "state",
+      "allowed_states": [
+        { "state_slug": "menstrual-flow-light", "is_normal": true, "sort_order": 0 },
+        { "state_slug": "menstrual-flow-medium", "is_normal": true, "sort_order": 1 },
+        { "state_slug": "menstrual-flow-heavy", "is_normal": true, "sort_order": 2 }
+      ]
+    },
+    {
+      "seed_key": "biomarker:menstrual-period",
+      "slug": "menstrual-period",
+      "coding_system": "custom",
+      "code": "ha-menstrual-period",
+      "name": "Menstrual Period",
+      "class_concept_slug": "other",
+      "preferred_unit_symbol": "d",
+      "aliases": ["Period Duration"]
     }
   ]
 }

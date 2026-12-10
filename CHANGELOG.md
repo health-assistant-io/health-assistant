@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`POST /sync` carries per-row identity and a coded-value field, and reports the ingest outcome.** A client record may now send `external_id` (the app computes a per-emitted-row `UUIDv5`) so replays dedupe and corrections update the matching row instead of appending, and `value_codeable_concept` so a STATE biomarker receives a coding pair instead of `value_string`. The response adds `rejected`, `mapping_gaps` and `possible_duplicates` as `[{code, count}]` buckets — never a display text, timestamp or patient id. Both new request fields are optional, so an older app behaves exactly as before.
+- **The catalog seeds the new Health Connect types, so wearable sync maps them instead of storing raw rows.** Resting heart rate, HRV (RMSSD), VO₂max, sleep stages, exercise type/duration/energy, speed, power, floors, wheelchair pushes, body fat, lean and bone mass, basal metabolic rate, nutrition energy and macros, hydration, mindfulness, and menstrual flow and period now have global definitions and units, plus the accepted state codes for sleep stage, exercise type and menstrual flow. These types no longer arrive as a `mapping_gap` or depend on a tenant-scoped auto-created definition.
 
 ## [v0.14.0-rc.6] - 2026-12-10
 

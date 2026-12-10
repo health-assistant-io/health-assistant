@@ -2,13 +2,13 @@
   "contract": "seed-bundle-lock",
   "schema": 1,
   "repository": "https://github.com/health-assistant-io/health-assistant-seeds.git",
-  "ref": "v2026.12.04.3",
-  "commit": "2048af273ee286480afddaed755c7c6403a53181",
+  "ref": "v2026.12.10.1",
+  "commit": "32997fb5d0ddecb5317659f91eca39553cc81454",
   "pack": {
     "id": "health-core-catalog",
-    "version": "1.0.2",
-    "published_digest": "sha256:1b2f48d51ad7d6245e43914029f0da77e480afdb9534975da659a1fae8d60109",
-    "derived_digest": "sha256:1b2f48d51ad7d6245e43914029f0da77e480afdb9534975da659a1fae8d60109"
+    "version": "1.1.0",
+    "published_digest": "sha256:59b4bd673339c7d8f7205632cd6bcf2cba8e526dbf3725d5949e2c9a38f32be2",
+    "derived_digest": "sha256:59b4bd673339c7d8f7205632cd6bcf2cba8e526dbf3725d5949e2c9a38f32be2"
   },
   "files": [
     {
@@ -41,11 +41,11 @@
     },
     {
       "path": "items/biomarker_states/biomarker_states.json",
-      "sha256": "ed636c770519961144bb52b2cc485b3fa50f4ac4481b9f11e3dbcb15456c6257"
+      "sha256": "bfcae8d91a4be1035d52f331adb85946fc587cd69d383b61a408c20b2ceaadb2"
     },
     {
       "path": "items/default_catalog/default_catalog.json",
-      "sha256": "302386a53f1674b117e507f7d66c11f25c81a2b85b393fb6373738306c9eb946"
+      "sha256": "cebf7de36ed6c516eef2ef9e141c9e355c8eaa20b0e2ed02871aef96f0e36d21"
     },
     {
       "path": "items/concept_edges/concept_edges.json",
