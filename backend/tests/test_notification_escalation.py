@@ -27,8 +27,14 @@ from app.models.enums import NotificationType, TriggerType
 from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Patient
 from app.models.medication_dose_event import DoseEventStatus, MedicationDoseEvent
-from app.models.notification import Notification, NotificationRecipient, NotificationTrigger
+from app.models.notification import (
+    MobilePushTarget,
+    Notification,
+    NotificationRecipient,
+    NotificationTrigger,
+)
 from app.models.tenant_model import TenantModel
+from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
 from app.schemas.medication import MedicationRecordCreate, MedicationTiming
 from app.schemas.user import TokenData
@@ -201,10 +207,7 @@ def test_scheduled_occurrence_is_the_wall_clock_not_the_fire_stamp():
     late_fire = OCCURRENCE + timedelta(minutes=9)
     assert scheduled_occurrence({"at": "08:00"}, late_fire, "UTC") == OCCURRENCE
     # A day filter still resolves the matching day.
-    assert (
-        scheduled_occurrence({"at": "08:00", "days": ["thu"]}, late_fire, "UTC")
-        == OCCURRENCE
-    )
+    assert scheduled_occurrence({"at": "08:00", "days": ["thu"]}, late_fire, "UTC") == OCCURRENCE
 
 
 # ---------------------------------------------------------------------------
@@ -379,6 +382,47 @@ async def test_missed_dose_escalates_once_after_grace():
 
 
 @pytest.mark.asyncio
+async def test_app_bound_patient_still_receives_escalation():
+    """Suppression is opt-in: the escalation emitter never opts in."""
+    ctx = await _seed()
+    integration_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserIntegration(
+                id=integration_id,
+                tenant_id=ctx["tenant_id"],
+                user_id=ctx["owner_id"],
+                patient_id=ctx["patient_id"],
+                provider="health_assistant_bridge",
+                status="ACTIVE",
+                user_config={},
+            )
+        )
+        await db.flush()
+        db.add(
+            MobilePushTarget(
+                tenant_id=ctx["tenant_id"],
+                user_id=ctx["owner_id"],
+                integration_id=integration_id,
+                device_id=f"esc-device-{uuid.uuid4().hex[:8]}",
+                platform="unifiedpush",
+                endpoint_url="https://ntfy.example.test/escalation",
+                is_active=True,
+                challenge_id=None,
+                reminders_enabled=True,
+                last_seen_at=datetime.now(UTC),
+            )
+        )
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        sent = await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"])
+
+    assert len(sent) == 1
+    assert sent[0].type == NotificationType.MEDICATION_REMINDER
+
+
+@pytest.mark.asyncio
 async def test_second_scheduler_pass_does_not_duplicate():
     ctx = await _seed()
     async with AsyncSessionLocal() as db:
@@ -548,15 +592,10 @@ async def test_kill_switch_off_sends_nothing(monkeypatch):
     # test cannot depend on which Settings instance is current (a suite-wide
     # get_settings.cache_clear() makes the module singleton and get_settings()
     # diverge).
-    monkeypatch.setattr(
-        escalation_service.settings, "NOTIFICATION_ESCALATION_ENABLED", False
-    )
+    monkeypatch.setattr(escalation_service.settings, "NOTIFICATION_ESCALATION_ENABLED", False)
     async with AsyncSessionLocal() as db:
         assert (
-            await check_missed_doses(
-                db, now=CLOCK, tenant_id=ctx["tenant_id"], enabled=False
-            )
-            == []
+            await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"], enabled=False) == []
         )
     assert await _notifications(ctx["tenant_id"]) == []
 
@@ -566,16 +605,10 @@ async def test_kill_switch_on_keeps_current_behaviour(monkeypatch):
     ctx = await _seed()
     from app.services.notifications import escalation_service
 
-    monkeypatch.setattr(
-        escalation_service.settings, "NOTIFICATION_ESCALATION_ENABLED", True
-    )
+    monkeypatch.setattr(escalation_service.settings, "NOTIFICATION_ESCALATION_ENABLED", True)
     async with AsyncSessionLocal() as db:
         assert (
-            len(
-                await check_missed_doses(
-                    db, now=CLOCK, tenant_id=ctx["tenant_id"], enabled=True
-                )
-            )
+            len(await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"], enabled=True))
             == 1
         )
     assert len(await _notifications(ctx["tenant_id"])) == 1

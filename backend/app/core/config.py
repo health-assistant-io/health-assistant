@@ -1002,6 +1002,22 @@ class Settings(BaseSettings):
     NOTIFICATION_ESCALATION_ENABLED: bool = True
     NOTIFICATION_DIGEST_ENABLED: bool = True
 
+    # Channel ownership (W2.0.7): when the companion app has a confirmed
+    # push endpoint registered through a bridge integration, the device owns
+    # that patient's medication reminders and the server suppresses its
+    # scheduled MEDICATION_REMINDER fan-out. Result, security and system
+    # kinds are never suppressed, and patients with no bound app keep server
+    # reminders. Set false to keep server reminders for app-bound patients
+    # too (rollback / operator override).
+    NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS: bool = True
+
+    # An app binding is only trusted while the endpoint has checked in
+    # recently. A target whose last_seen_at is older than this window no
+    # longer owns the patient's reminders, so server reminders resume (and
+    # the dispatch failure path prunes it). Kept short because an uninstalled
+    # app must not silence reminders indefinitely.
+    NOTIFICATION_APP_BOUND_FRESHNESS_DAYS: int = Field(default=7, ge=1, le=90)
+
     @model_validator(mode="after")
     def _validate_vapid_keys(self) -> "Settings":
         """VAPID keys are required in production for Web Push delivery.

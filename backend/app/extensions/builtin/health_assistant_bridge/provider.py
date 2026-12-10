@@ -4104,6 +4104,11 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         if not endpoint_url:
             raise BridgeError(400, "validation", "'endpoint_url' is required.")
         self._validate_push_endpoint(platform, endpoint_url)
+        reminders_enabled = payload.get("reminders_enabled", False)
+        if reminders_enabled is None:
+            reminders_enabled = False
+        if not isinstance(reminders_enabled, bool):
+            raise BridgeError(400, "validation", "'reminders_enabled' must be a boolean.")
 
         challenge = secrets.token_urlsafe(32)
         async with AsyncSessionLocal() as db:
@@ -4119,6 +4124,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 encryption_pubkey=payload.get("encryption_pubkey"),
                 app_version=(payload.get("app_version") or None),
                 user_agent=(payload.get("user_agent") or None),
+                reminders_enabled=reminders_enabled,
             )
 
         # Deliver the one-time challenge to the endpoint (reuses the same

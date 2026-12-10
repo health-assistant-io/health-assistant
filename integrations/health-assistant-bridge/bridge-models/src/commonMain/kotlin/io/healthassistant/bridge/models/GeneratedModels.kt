@@ -390,6 +390,7 @@ data class DeviceRegistrationRequest(
     @SerialName("encryption_pubkey") val encryptionPubkey: String = "",
     @SerialName("app_version") val appVersion: String? = null,
     @SerialName("user_agent") val userAgent: String? = null,
+    @SerialName("reminders_enabled") val remindersEnabled: Boolean = false,
 )
 
 @Serializable

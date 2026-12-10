@@ -42,6 +42,17 @@ logger = logging.getLogger(__name__)
 _PUSH_HTTP_TIMEOUT = 8.0
 
 
+def _is_stale(target: MobilePushTarget) -> bool:
+    """Whether a failing target has outlived the app-binding freshness window."""
+    if target.last_seen_at is None:
+        return False
+    from app.core.config import get_settings
+
+    days = int(get_settings().NOTIFICATION_APP_BOUND_FRESHNESS_DAYS)
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days)
+    return target.last_seen_at < cutoff
+
+
 async def register_device(
     db: AsyncSession,
     *,
@@ -55,6 +66,7 @@ async def register_device(
     encryption_pubkey: str | None = None,
     app_version: str | None = None,
     user_agent: str | None = None,
+    reminders_enabled: bool = False,
 ) -> MobilePushTarget:
     """Upsert a device registration.
 
@@ -68,7 +80,9 @@ async def register_device(
     the caller that received that one-time challenge confirms it. Passing no
     challenge registers an already-active endpoint (the user-session /
     pre-handshake path). ``integration_id`` binds the (pending) endpoint to the instance that
-    registered it.
+    registered it. ``reminders_enabled`` is the app's own medication-reminder
+    switch (default false), refreshed on every register/heartbeat; the server
+    only lets a bound app own reminders while it is true.
     """
     platform_norm = (platform or "").lower().strip()
     if platform_norm not in ("unifiedpush", "fcm"):
@@ -90,6 +104,7 @@ async def register_device(
             encryption_pubkey=encryption_pubkey,
             app_version=app_version,
             user_agent=user_agent,
+            reminders_enabled=reminders_enabled,
             is_active=challenge_id is None,
             last_seen_at=now,
         )
@@ -103,6 +118,7 @@ async def register_device(
                 "encryption_pubkey": encryption_pubkey,
                 "app_version": app_version,
                 "user_agent": user_agent,
+                "reminders_enabled": reminders_enabled,
                 "is_active": challenge_id is None,
                 "last_seen_at": now,
                 "updated_at": now,
@@ -216,6 +232,16 @@ async def dispatch(
                 }
             )
         except Exception as exc:
+            if _is_stale(target):
+                # Same prune as the Web Push 404/410 path: a device that has
+                # not checked in inside the freshness window and just failed
+                # delivery is treated as uninstalled, so it can no longer
+                # claim the patient's reminders.
+                target.is_active = False
+                logger.info(
+                    "Deactivated stale mobile push target %s after a failed send",
+                    target.device_id,
+                )
             logger.warning(
                 "Mobile push to device %s (%s) failed: %s",
                 target.device_id,

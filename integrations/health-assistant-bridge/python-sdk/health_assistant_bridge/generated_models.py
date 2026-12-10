@@ -363,6 +363,7 @@ class DeviceRegistrationRequest(BaseModel):
     encryption_pubkey: Optional[str] = None
     app_version: Optional[str] = None
     user_agent: Optional[str] = None
+    reminders_enabled: Optional[bool] = None
 
 class Doctor(BaseModel):
     id: str

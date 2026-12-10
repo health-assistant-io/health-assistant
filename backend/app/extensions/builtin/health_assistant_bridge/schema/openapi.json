@@ -6976,6 +6976,10 @@
           },
           "user_agent": {
             "type": "string"
+          },
+          "reminders_enabled": {
+            "type": "boolean",
+            "description": "The app's local medication reminders switch; re-sent on every register/heartbeat. Absent = false (older app)."
           }
         },
         "required": [
@@ -6989,7 +6993,8 @@
             "platform": "unifiedpush",
             "endpoint_url": "https://push.example/endpoint/abc",
             "app_version": "2.1.0",
-            "user_agent": "HealthAssistant-Android/2.1.0"
+            "user_agent": "HealthAssistant-Android/2.1.0",
+            "reminders_enabled": true
           }
         ],
         "x-sdk": true
