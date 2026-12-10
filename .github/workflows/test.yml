@@ -112,6 +112,9 @@ jobs:
           cd ../integrations/health-assistant-bridge
           python3 scripts/generate_python_models.py --check
           node scripts/generate_ts_models.mjs --check
+          # B1.2: the Kotlin layer is generated too; the Gradle twin is
+          # `:bridge-models:verifyGeneratedModels` (run in any Gradle CI).
+          bash scripts/check-kotlin-models.sh
       - name: Seed pack format gate (ADR 0056 Phase 6)
         # The committed fixture pack must build a contract-valid pack,
         # deterministically (two builds byte-identical, `seed_pack.py pack
