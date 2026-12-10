@@ -53,7 +53,7 @@ def repeat_of(timing: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def times_of_day(timing: dict[str, Any] | None) -> list[str]:
-    """Scheduled wall clocks (``"HH:MM"``), accepting the legacy flat shape."""
+    """Scheduled wall clocks (``"HH:MM"``), falling back to a flat ``time_of_day``."""
     source = repeat_of(timing).get("timeOfDay")
     if source is None and isinstance(timing, dict):
         source = timing.get("time_of_day")
@@ -61,7 +61,7 @@ def times_of_day(timing: dict[str, Any] | None) -> list[str]:
 
 
 def days_of_week(timing: dict[str, Any] | None) -> list[str]:
-    """Scheduled day codes (``mon``..``sun``), accepting the legacy flat shape."""
+    """Scheduled day codes (``mon``..``sun``), falling back to a flat ``days_of_week``."""
     source = repeat_of(timing).get("dayOfWeek")
     if source is None and isinstance(timing, dict):
         source = timing.get("days_of_week")
