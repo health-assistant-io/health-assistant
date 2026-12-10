@@ -87,14 +87,26 @@ function emitComponent(name, comp, components, lines) {
     lines.push(``);
     return;
   }
-  lines.push(`export interface ${name} {`);
+  const generic = name === "ReadEnvelope";
+  lines.push(
+    generic
+      ? `export interface ${name}<T = Record<string, unknown>> {`
+      : `export interface ${name} {`,
+  );
   if (comp.description) {
     for (const line of comp.description.split("\n")) lines.push(`/** ${line.trim()} */`);
   }
   const required = new Set(comp.required ?? []);
   for (const [field, prop] of Object.entries(comp.properties ?? {})) {
     const opt = required.has(field) ? "" : "?";
-    lines.push(`  ${field}${opt}: ${tsType(prop, components)};`);
+    let type = tsType(prop, components);
+    if (generic && field === "data") {
+      const dataIsArray =
+        prop.type === "array" ||
+        (Array.isArray(prop.anyOf) && prop.anyOf.some((branch) => branch.type === "array"));
+      type = dataIsArray ? "T[]" : "T";
+    }
+    lines.push(`  ${field}${opt}: ${type};`);
   }
   lines.push(`}`);
   lines.push(``);

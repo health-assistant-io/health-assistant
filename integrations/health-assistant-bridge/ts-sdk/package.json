@@ -6,7 +6,8 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "test": "node --test",
+    "test": "node --test && npm run test:types",
+    "test:types": "tsc -p tsconfig.types.json",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
