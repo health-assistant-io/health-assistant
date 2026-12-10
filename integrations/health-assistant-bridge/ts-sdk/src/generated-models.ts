@@ -1055,9 +1055,10 @@ export interface ReadAllResult {
   marked_read: number;
 }
 
-export interface ReadEnvelope<T = Record<string, unknown>> {
-  data: T[];
-  cursor: string | null;
+export interface ReadEnvelope {
+/** The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json) */
+  data: Record<string, unknown>[];
+  cursor?: string | null;
   cached_at: string;
 }
 

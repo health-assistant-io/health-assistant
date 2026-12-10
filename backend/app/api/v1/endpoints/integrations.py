@@ -2142,13 +2142,14 @@ async def _serve_signed_schema(
         "X-Schema-Checksum": digest,
         "Cache-Control": "private, max-age=0, must-revalidate",
     }
+    # One audit event per request (BRG-030), including the 304 path: the
+    # normal post-dispatch audit never runs for this intercept.
+    await _audit_bridge_call(None, integration, request.method, provider, "schema", "ok")
     if_none_match = request.headers.get("if-none-match")
     if if_none_match and any(
         token.strip().removeprefix("W/") == etag for token in if_none_match.split(",")
     ):
         return Response(status_code=304, headers=headers)
-    # The normal post-dispatch audit never runs for this intercept.
-    await _audit_bridge_call(None, integration, request.method, provider, "schema", "ok")
     return Response(content=raw, media_type="application/json", headers=headers)
 
 

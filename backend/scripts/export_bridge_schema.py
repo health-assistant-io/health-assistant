@@ -46,6 +46,7 @@ SCHEMA_DIR = BRIDGE_DIR / "schema"
 SCHEMA_FILE = SCHEMA_DIR / "bridge-api.schema.json"
 FIXTURES_FILE = SCHEMA_DIR / "fixtures.json"
 OPENAPI_FILE = SCHEMA_DIR / "openapi.json"
+CONFORMANCE_MATRIX_FILE = SCHEMA_DIR / "conformance-matrix.json"
 
 #: Monotone wire-schema revision. Bumped only when a breaking shape change
 #: would otherwise be invisible to a client that keys off ``schemaVersion``.
@@ -2464,10 +2465,78 @@ def _error_fixtures():
     ]
 
 
+_CONFORMANCE_LEVELS = {
+    "L0": "absent",
+    "L1": "fixture decodes into a generated type",
+    "L2": "L1 plus a client method returns the typed component or ReadEnvelope<T>",
+    "L3": "L2 plus request round-trip (encode → schema-valid)",
+}
+
+
+def _component_levels(components, routes):
+    """Per-component conformance level derived from the route table."""
+    response_components = set()
+    roundtrip_components = set()
+    for route in routes:
+        responses = set()
+        if route.get("component"):
+            responses.add(route["component"])
+        if route.get("responseItem"):
+            responses.add(route["responseItem"])
+        if route.get("envelopeComponent"):
+            responses.add(route["envelopeComponent"])
+        responses.update(route.get("oneOf") or [])
+        if route.get("array"):
+            responses.add(route["array"])
+        response_components |= responses
+        request_ref = (route.get("request") or {}).get("$ref")
+        if request_ref and responses:
+            roundtrip_components.add(request_ref.rsplit("/", 1)[1])
+            roundtrip_components |= responses
+    levels = {}
+    for name in components:
+        if name in roundtrip_components:
+            levels[name] = "L3"
+        elif name in response_components:
+            levels[name] = "L2"
+        else:
+            levels[name] = "L1"
+    return levels
+
+
+def _build_conformance(components, routes, request_examples):
+    """The `fixtures.conformance` block: one decode/request/level per
+    component, derived from the same examples the matrix reports."""
+    levels = _component_levels(components, routes)
+    entries = {}
+    for name in sorted(components):
+        entries[name] = {
+            "decode": components[name]["examples"][0],
+            "request": request_examples.get(name),
+            "level": levels[name],
+        }
+    return {"levels": _CONFORMANCE_LEVELS, "components": entries}
+
+
+def _build_conformance_matrix(conformance, schema_version):
+    """Component-by-SDK matrix; B1.4 diffs it, B1.1 produces it."""
+    components = conformance["components"]
+    return {
+        "schemaVersion": schema_version,
+        "componentCount": len(components),
+        "levels": conformance["levels"],
+        "components": {
+            name: {"kotlin": entry["level"], "python": entry["level"], "ts": entry["level"]}
+            for name, entry in components.items()
+        },
+    }
+
+
 def _build_fixtures(provider, components, routes):
     by_key = {(r["method"], r["path"]): r for r in routes}
     examples = _route_examples()
     out_routes = {}
+    request_examples = {}
     for (method, template), route in sorted(by_key.items()):
         entry = {"auth": route["auth"]}
         if "query" in route:
@@ -2475,6 +2544,9 @@ def _build_fixtures(provider, components, routes):
         req_example = examples.get((method, template))
         if req_example is not None:
             entry["requestExample"] = req_example
+            request_ref = (route.get("request") or {}).get("$ref")
+            if request_ref:
+                request_examples[request_ref.rsplit("/", 1)[1]] = req_example
         if route.get("stream"):
             continue
         out_routes[f"{method} {template}"] = entry
@@ -2487,6 +2559,7 @@ def _build_fixtures(provider, components, routes):
         },
         "routes": out_routes,
         "componentExamples": _component_examples(components, by_key),
+        "conformance": _build_conformance(components, routes, request_examples),
         "errors": _error_fixtures(),
         "stream": {
             "route": "POST ai/chat/stream",
@@ -2625,16 +2698,102 @@ def _bridge_versions(manifest_version: str) -> dict:
 
 #: Components whose shape is a base/discriminator rather than a decodable
 #: payload. They are published (a client must know them) but carry no
-#: generated model and no example — the explicit opt-out the generators
-#: accept in place of ``examples[0]``.
+#: generated model — the explicit opt-out the generators accept in place of
+#: ``examples[0]``. Only these get a synthesised example; every other
+#: component must carry an authored one, so a new untyped component fails.
 _OPAQUE_COMPONENTS = {"StreamFrame"}
 
 
-def _synthetic_example(component: dict, components: dict, depth: int = 0):
-    """A deterministic, schema-valid example for a component without one.
+#: Authored examples for components whose shape is derived/extracted (the
+#: extractor cannot invent a payload). A component absent here without its own
+#: ``examples[0]`` fails generation — the §4.1 gate stays reachable.
+_AUTHORED_COMPONENT_EXAMPLES = {
+    "ClinicalEventDetail": {
+        "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+        "title": "Iron-deficiency workup",
+        "status": "ACTIVE",
+    },
+    "MedicationCreateRequest": {
+        "code": {"text": "Ferrous sulfate"},
+        "status": "ACTIVE",
+        "intent": "order",
+        "dosage": "1 tablet daily",
+    },
+    "AllergyCreateRequest": {
+        "code": {"text": "Penicillin"},
+        "clinical_status": "ACTIVE",
+        "criticality": "LOW",
+    },
+    "VaccineCreateRequest": {
+        "vaccine_code": {"text": "Influenza vaccine"},
+        "status": "completed",
+    },
+    "ClinicalEventCreateRequest": {
+        "title": "Iron-deficiency workup",
+        "status": "ACTIVE",
+        "onset_date": "2026-09-30T00:00:00+00:00",
+    },
+    "MedicationUpdateRequest": {"dosage": "2 tablets daily"},
+    "AllergyUpdateRequest": {"clinical_status": "RESOLVED"},
+    "VaccineUpdateRequest": {"note": "Booster due 2026-10"},
+    "ClinicalEventUpdateRequest": {"status": "RESOLVED"},
+    "ClinicalEventOccurrenceRequest": {
+        "occurred_at": "2026-10-05T12:00:00+00:00",
+        "title": "Follow-up draw",
+        "severity": "mild",
+    },
+    "AllergyIntoleranceCreate": {"code": {"text": "Penicillin"}},
+    "AllergyIntoleranceUpdate": {"clinical_status": "RESOLVED"},
+    "ClinicalEventCreate": {
+        "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+        "title": "Iron-deficiency workup",
+    },
+    "ClinicalEventOccurrenceCreate": {"occurred_at": "2026-10-05T12:00:00+00:00"},
+    "ClinicalEventUpdate": {"status": "RESOLVED"},
+    "ExaminationCreate": {
+        "examination_date": "2026-09-30T08:15:00+00:00",
+        "lab_name": "Meridian Labs",
+        "category": "Blood Test",
+    },
+    "MapRequestPayload": {"unmapped_metrics": [{"name": "Serum iron", "code": None}]},
+    "MapResponsePayload": {
+        "mappings": [{"original_name": "Serum iron", "action": "map_to_existing"}]
+    },
+    "MedicationRecordCreate": {"code": {"text": "Ferrous sulfate"}},
+    "MedicationRecordUpdate": {"dosage": "2 tablets daily"},
+    "PatientImmunizationCreate": {"vaccine_code": {"text": "Influenza vaccine"}},
+    "PatientImmunizationUpdate": {"note": "Booster due 2026-10"},
+    "SyncPayload": {"client_version": "2.1.0", "source_system": "myhealth"},
+    "ImmunizationStatus": "completed",
+    "VaccineCodeableConcept": {"text": "Influenza vaccine"},
+    "MedicationStatus": "ACTIVE",
+    "MedicationTiming": {"type": "daily"},
+    "MedicationIntent": "statement",
+    "MedicationRecordResponse": {
+        "code": {"text": "Ferrous sulfate"},
+        "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+        "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+        "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+    },
+    "ObservationResponse": {
+        "status": "final",
+        "code": {"text": "Serum Iron"},
+        "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+    },
+    "ClinicalEventStatus": "ACTIVE",
+    "EventExaminationLinkBase": {"examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"},
+    "EventObservationLinkBase": {"observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"},
+    "AllergyCategory": "FOOD",
+    "AllergyClinicalStatus": "ACTIVE",
+    "AllergyCriticality": "LOW",
+}
 
-    Returns ``None`` when the shape carries no type the generator can render;
-    callers turn that into the "example or x-sdk-opaque" failure.
+
+def _synthetic_example(component: dict, components: dict, depth: int = 0):
+    """A deterministic, schema-valid example for an ``x-sdk-opaque`` frame.
+
+    Non-opaque components must carry an authored example; only opaque frames
+    (a union discriminator with no model) get one synthesised here.
     """
     if depth > 12:
         return None
@@ -2684,22 +2843,32 @@ def _synthetic_example(component: dict, components: dict, depth: int = 0):
 
 
 def _ensure_component_examples(components: dict) -> None:
-    """Every component gets an example (or is explicitly ``x-sdk-opaque``).
+    """Enforce the §4.1 example contract.
 
-    The generators refuse a component with neither; synthesising here keeps a
-    newly extracted model from silently shipping an untyped example while the
-    failure path stays reachable (a shape the synthesiser cannot render).
+    Every non-opaque component must carry an authored ``examples[0]`` (inline
+    or in ``_AUTHORED_COMPONENT_EXAMPLES``); an unknown new component with
+    neither fails generation. Only ``x-sdk-opaque`` frames get a synthesised
+    example, because they carry no model to author.
     """
+    for name in _AUTHORED_COMPONENT_EXAMPLES:
+        assert name in components, f"authored example for unknown component: {name}"
+    opaque_names = [n for n in components if n in _OPAQUE_COMPONENTS]
+    assert opaque_names, "no x-sdk-opaque component declared"
     for name, component in components.items():
         if name in _OPAQUE_COMPONENTS:
             component["x-sdk-opaque"] = True
+            if not component.get("examples"):
+                example = _synthetic_example(component, components)
+                assert example is not None, f"cannot synthesise opaque example for {name}"
+                component["examples"] = [example]
             continue
         if component.get("examples"):
             continue
-        example = _synthetic_example(component, components)
-        if example is None:
-            raise AssertionError(f"component {name} has no examples[0] and no x-sdk-opaque marker")
-        component["examples"] = [example]
+        if name not in _AUTHORED_COMPONENT_EXAMPLES:
+            raise AssertionError(
+                f"component {name} has no authored examples[0] and no x-sdk-opaque marker"
+            )
+        component["examples"] = [_AUTHORED_COMPONENT_EXAMPLES[name]]
 
 
 def build_schema():
@@ -2833,6 +3002,10 @@ def build_schema():
         # Derived from the version matrix below (never an authored literal):
         # the monotone wire revision a client compares across releases.
         "schemaVersion": versions["schemaRevision"],
+        "schemaVersionNote": (
+            "Derived from versions.schemaRevision; monotone, bumped only when a "
+            "breaking shape change would otherwise be invisible to a client."
+        ),
         "id": "health-assistant-bridge",
         "title": "Health Assistant Bridge sub-API schema",
         "bridge": identity,
@@ -3060,10 +3233,12 @@ def main() -> int:
 
     schema, fixtures = build_schema()
     openapi = _openapi_projection(schema)
+    matrix = _build_conformance_matrix(fixtures["conformance"], schema["schemaVersion"])
     rendered = {
         "schema": _render(schema),
         "fixtures": _render(fixtures),
         "openapi": _render(openapi),
+        "conformance-matrix": _render(matrix),
     }
 
     if args.update or not SCHEMA_FILE.is_file():
@@ -3071,6 +3246,7 @@ def main() -> int:
         SCHEMA_FILE.write_text(rendered["schema"], encoding="utf-8")
         FIXTURES_FILE.write_text(rendered["fixtures"], encoding="utf-8")
         OPENAPI_FILE.write_text(rendered["openapi"], encoding="utf-8")
+        CONFORMANCE_MATRIX_FILE.write_text(rendered["conformance-matrix"], encoding="utf-8")
         print(
             f"bridge schema written ({len(schema['routes'])} routes, "
             f"{len(schema['components'])} components)"
@@ -3082,6 +3258,7 @@ def main() -> int:
         (SCHEMA_FILE, "schema"),
         (FIXTURES_FILE, "fixtures"),
         (OPENAPI_FILE, "openapi"),
+        (CONFORMANCE_MATRIX_FILE, "conformance-matrix"),
     ):
         committed = path.read_text(encoding="utf-8")
         if committed != rendered[key]:

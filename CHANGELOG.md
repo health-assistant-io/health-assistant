@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The bridge contract is machine-reachable and fully typed.** `GET /api/v1/integrations/{domain}/api/{integration_id}/schema` serves the committed bridge schema on the signed HMAC base path (no user session), with `ETag: "sha256:<hex>"`, `X-Schema-Checksum` over the exact bytes served, `Cache-Control: private, max-age=0, must-revalidate`, and `304` on a matching `If-None-Match`. Every schema component is generated into the Python/TypeScript model layers (120 models; `StreamFrame` is explicitly opaque), `ReadEnvelope<T>` is a real generic envelope for the 14 list routes, and `schema/openapi.json` is an OpenAPI 3.1 projection of the same dict. `bridge.versions` (`bridge`, `schema`, `schemaRevision`, `sdk`) and `deprecations[]` ship in the schema; `schemaVersion` is derived from `schemaRevision`. The cross-SDK `fixtures.json` gains a `conformance` block and `schema/conformance-matrix.json` records component × SDK coverage.
+
 ## [v0.15.0-rc.1] - 2026-12-10
 
 ### Fixed

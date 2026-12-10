@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "schemaVersionNote": "Derived from versions.schemaRevision; monotone, bumped only when a breaking shape change would otherwise be invisible to a client.",
   "id": "health-assistant-bridge",
   "title": "Health Assistant Bridge sub-API schema",
   "bridge": {
@@ -2900,7 +2901,9 @@
       "x-sdk": true,
       "examples": [
         {
-          "id": "example"
+          "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE"
         }
       ]
     },
@@ -4208,7 +4211,12 @@
         "event"
       ],
       "description": "Union discriminator: every stream frame is one JSON object carried as `data: <json>`, keyed by `event`",
-      "x-sdk-opaque": true
+      "x-sdk-opaque": true,
+      "examples": [
+        {
+          "event": "example"
+        }
+      ]
     },
     "FlowStartedFrame": {
       "type": "object",
@@ -4703,7 +4711,12 @@
       "x-sdk": true,
       "examples": [
         {
-          "code": {}
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "status": "ACTIVE",
+          "intent": "order",
+          "dosage": "1 tablet daily"
         }
       ]
     },
@@ -4822,7 +4835,11 @@
       "x-sdk": true,
       "examples": [
         {
-          "code": {}
+          "code": {
+            "text": "Penicillin"
+          },
+          "clinical_status": "ACTIVE",
+          "criticality": "LOW"
         }
       ]
     },
@@ -4954,8 +4971,9 @@
       "examples": [
         {
           "vaccine_code": {
-            "text": "example"
-          }
+            "text": "Influenza vaccine"
+          },
+          "status": "completed"
         }
       ]
     },
@@ -5103,7 +5121,9 @@
       "x-sdk": true,
       "examples": [
         {
-          "title": "example"
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE",
+          "onset_date": "2026-09-30T00:00:00+00:00"
         }
       ]
     },
@@ -5225,7 +5245,9 @@
       "description": "Extracted from the live payload model MedicationRecordUpdate",
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "dosage": "2 tablets daily"
+        }
       ]
     },
     "AllergyUpdateRequest": {
@@ -5361,7 +5383,9 @@
       "description": "Extracted from the live payload model AllergyIntoleranceUpdate",
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "clinical_status": "RESOLVED"
+        }
       ]
     },
     "VaccineUpdateRequest": {
@@ -5480,7 +5504,9 @@
       "description": "Extracted from the live payload model PatientImmunizationUpdate",
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "note": "Booster due 2026-10"
+        }
       ]
     },
     "ClinicalEventUpdateRequest": {
@@ -5648,7 +5674,9 @@
       "description": "Extracted from the live payload model ClinicalEventUpdate",
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "status": "RESOLVED"
+        }
       ]
     },
     "ClinicalEventOccurrenceRequest": {
@@ -5744,7 +5772,9 @@
       "x-sdk": true,
       "examples": [
         {
-          "occurred_at": "example"
+          "occurred_at": "2026-10-05T12:00:00+00:00",
+          "title": "Follow-up draw",
+          "severity": "mild"
         }
       ]
     },
@@ -6496,7 +6526,9 @@
       "x-sdk": true,
       "examples": [
         {
-          "code": {}
+          "code": {
+            "text": "Penicillin"
+          }
         }
       ]
     },
@@ -6632,7 +6664,9 @@
       "x-extracted": true,
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "clinical_status": "RESOLVED"
+        }
       ]
     },
     "ClinicalEventCreate": {
@@ -6788,8 +6822,8 @@
       "x-sdk": true,
       "examples": [
         {
-          "patient_id": "example",
-          "title": "example"
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "title": "Iron-deficiency workup"
         }
       ]
     },
@@ -6886,7 +6920,7 @@
       "x-sdk": true,
       "examples": [
         {
-          "occurred_at": "example"
+          "occurred_at": "2026-10-05T12:00:00+00:00"
         }
       ]
     },
@@ -7054,7 +7088,9 @@
       "x-extracted": true,
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "status": "RESOLVED"
+        }
       ]
     },
     "ExaminationCreate": {
@@ -7299,7 +7335,11 @@
       "x-extracted": true,
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "examination_date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test"
+        }
       ]
     },
     "MapRequestPayload": {
@@ -7322,7 +7362,8 @@
         {
           "unmapped_metrics": [
             {
-              "name": "example"
+              "name": "Serum iron",
+              "code": null
             }
           ]
         }
@@ -7348,7 +7389,7 @@
         {
           "mappings": [
             {
-              "original_name": "example",
+              "original_name": "Serum iron",
               "action": "map_to_existing"
             }
           ]
@@ -7510,7 +7551,9 @@
       "x-sdk": true,
       "examples": [
         {
-          "code": {}
+          "code": {
+            "text": "Ferrous sulfate"
+          }
         }
       ]
     },
@@ -7631,7 +7674,9 @@
       "x-extracted": true,
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "dosage": "2 tablets daily"
+        }
       ]
     },
     "PatientImmunizationCreate": {
@@ -7778,7 +7823,7 @@
       "examples": [
         {
           "vaccine_code": {
-            "text": "example"
+            "text": "Influenza vaccine"
           }
         }
       ]
@@ -7898,7 +7943,9 @@
       "x-extracted": true,
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "note": "Booster due 2026-10"
+        }
       ]
     },
     "SyncPayload": {
@@ -7963,8 +8010,8 @@
       "x-sdk": true,
       "examples": [
         {
-          "client_version": "example",
-          "source_system": "example"
+          "client_version": "2.1.0",
+          "source_system": "myhealth"
         }
       ]
     },
@@ -8025,7 +8072,7 @@
       "x-sdk": true,
       "examples": [
         {
-          "text": "example"
+          "text": "Influenza vaccine"
         }
       ]
     },
@@ -8125,7 +8172,9 @@
       "type": "object",
       "x-sdk": true,
       "examples": [
-        {}
+        {
+          "type": "daily"
+        }
       ]
     },
     "MedicationIntent": {
@@ -8327,10 +8376,12 @@
       "x-sdk": true,
       "examples": [
         {
-          "code": {},
-          "patient_id": "example",
-          "id": "example",
-          "tenant_id": "example"
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877"
         }
       ]
     },
@@ -8642,9 +8693,11 @@
       "x-sdk": true,
       "examples": [
         {
-          "status": "example",
-          "code": {},
-          "id": "example"
+          "status": "final",
+          "code": {
+            "text": "Serum Iron"
+          },
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
         }
       ]
     },
@@ -8688,7 +8741,7 @@
       "x-sdk": true,
       "examples": [
         {
-          "examination_id": "example"
+          "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
         }
       ]
     },
@@ -8719,7 +8772,7 @@
       "x-sdk": true,
       "examples": [
         {
-          "observation_id": "example"
+          "observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
         }
       ]
     },
