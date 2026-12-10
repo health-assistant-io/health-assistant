@@ -39,6 +39,13 @@ enum class ClinicalEventStatus {
 }
 
 @Serializable
+enum class DoseEventStatus {
+    @SerialName("taken") TAKEN,
+    @SerialName("skipped") SKIPPED,
+    @SerialName("snoozed") SNOOZED,
+}
+
+@Serializable
 enum class ImmunizationStatus {
     @SerialName("completed") COMPLETED,
     @SerialName("entered-in-error") ENTERED_IN_ERROR,

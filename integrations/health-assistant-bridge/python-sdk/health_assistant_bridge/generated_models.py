@@ -438,6 +438,31 @@ class DocumentUploadResult(BaseModel):
     status: Optional[str] = None
     progress: Optional[int] = None
 
+class DoseEventCreate(BaseModel):
+    """One reported dose action from the app's offline outbox."""
+    patient_id: Optional[str] = None
+    medication_id: str
+    scheduled_at: str
+    status: 'DoseEventStatus' = 'taken'
+    taken_at: Optional[str] = None
+    skipped_at: Optional[str] = None
+    snoozed_until: Optional[str] = None
+    note: Optional[str] = None
+    client_uuid: str
+
+class DoseEventCreateRequest(BaseModel):
+    """DoseEventCreate as the bridge accepts it; patient_id is pinned server-side to the bound patient"""
+    medication_id: str
+    scheduled_at: str
+    status: 'DoseEventStatus' = 'taken'
+    taken_at: Optional[str] = None
+    skipped_at: Optional[str] = None
+    snoozed_until: Optional[str] = None
+    note: Optional[str] = None
+    client_uuid: str
+
+DoseEventStatus = Literal["taken", "skipped", "snoozed"]
+
 class EventExaminationLinkBase(BaseModel):
     examination_id: str
     reason: Optional[str] = None
@@ -664,6 +689,25 @@ class MedicationCreateRequest(BaseModel):
     timing: Optional[Dict[str, Any]] = None
     id: Optional[str] = None
     client_request_id: Optional[str] = None
+
+class MedicationDoseEvent(BaseModel):
+    """One reported dose action (taken/skipped/snoozed)"""
+    id: str
+    tenant_id: Optional[str] = None
+    patient_id: Optional[str] = None
+    medication_id: Optional[str]
+    scheduled_at: Optional[str]
+    status: Optional[str]
+    taken_at: Optional[str] = None
+    skipped_at: Optional[str] = None
+    snoozed_until: Optional[str] = None
+    actor_user_id: Optional[str] = None
+    actor_integration_principal_id: Optional[str] = None
+    source: Optional[str] = None
+    note: Optional[str] = None
+    client_uuid: str
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
 
 MedicationIntent = Literal["statement", "order", "plan", "proposal"]
 
@@ -923,7 +967,7 @@ class ReadAllResult(BaseModel):
     marked_read: int
 
 class ReadEnvelope(BaseModel, Generic[T]):
-    """The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)"""
+    """The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)"""
     data: List[T]
     cursor: Optional[str] = None
     cached_at: str

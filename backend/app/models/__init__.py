@@ -73,6 +73,7 @@ from .integration_principal import (
     IntegrationPrincipalKind,
     IntegrationPrincipalStatus,
 )
+from .medication_dose_event import DoseEventStatus, MedicationDoseEvent
 from .notification import (
     Notification,
     NotificationCategory,
@@ -174,6 +175,7 @@ __all__ = [
     "DiagnosticReport",
     "DoctorModel",
     "DocumentModel",
+    "DoseEventStatus",
     "ErasureRequest",
     "EventAnatomyLink",
     "EventExaminationLink",
@@ -198,6 +200,7 @@ __all__ = [
     "IntegrationSyncState",
     "Laboratory",
     "Medication",
+    "MedicationDoseEvent",
     "Notification",
     "NotificationCategory",
     "NotificationChannel",

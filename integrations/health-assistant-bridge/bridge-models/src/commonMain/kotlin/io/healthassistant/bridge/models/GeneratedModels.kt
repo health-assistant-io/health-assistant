@@ -482,6 +482,31 @@ data class DocumentUploadResult(
 )
 
 @Serializable
+data class DoseEventCreate(
+    @SerialName("patient_id") val patientId: String? = null,
+    @SerialName("medication_id") val medicationId: String,
+    @SerialName("scheduled_at") val scheduledAt: String,
+    val status: DoseEventStatus? = null,
+    @SerialName("taken_at") val takenAt: String? = null,
+    @SerialName("skipped_at") val skippedAt: String? = null,
+    @SerialName("snoozed_until") val snoozedUntil: String? = null,
+    val note: String? = null,
+    @SerialName("client_uuid") val clientUuid: String,
+)
+
+@Serializable
+data class DoseEventCreateRequest(
+    @SerialName("medication_id") val medicationId: String,
+    @SerialName("scheduled_at") val scheduledAt: String,
+    val status: DoseEventStatus? = null,
+    @SerialName("taken_at") val takenAt: String? = null,
+    @SerialName("skipped_at") val skippedAt: String? = null,
+    @SerialName("snoozed_until") val snoozedUntil: String? = null,
+    val note: String? = null,
+    @SerialName("client_uuid") val clientUuid: String,
+)
+
+@Serializable
 data class EventExaminationLinkBase(
     @SerialName("examination_id") val examinationId: String,
     val reason: String? = null,
@@ -745,6 +770,26 @@ data class MedicationCreateRequest(
     val timing: JsonObject? = null,
     val id: String = "",
     @SerialName("client_request_id") val clientRequestId: String = "",
+)
+
+@Serializable
+data class MedicationDoseEvent(
+    val id: String,
+    @SerialName("tenant_id") val tenantId: String? = null,
+    @SerialName("patient_id") val patientId: String? = null,
+    @SerialName("medication_id") val medicationId: String? = null,
+    @SerialName("scheduled_at") val scheduledAt: String? = null,
+    val status: String? = null,
+    @SerialName("taken_at") val takenAt: String? = null,
+    @SerialName("skipped_at") val skippedAt: String? = null,
+    @SerialName("snoozed_until") val snoozedUntil: String? = null,
+    @SerialName("actor_user_id") val actorUserId: String? = null,
+    @SerialName("actor_integration_principal_id") val actorIntegrationPrincipalId: String? = null,
+    val source: String? = null,
+    val note: String? = null,
+    @SerialName("client_uuid") val clientUuid: String,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 @Serializable

@@ -185,6 +185,7 @@ POST_0016_TABLES = frozenset(
         "ai_price_overrides",
         "api_tokens",
         "integration_principals",
+        "medication_dose_events",
         "scim_group_members",
         "scim_groups",
         "scim_tokens",

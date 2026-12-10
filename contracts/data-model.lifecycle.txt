@@ -26,6 +26,7 @@ auth_sessions       :: transient     refresh families; prunable once absolutely 
 fhir_patients        :: record       FHIR R4 Patient (tombstoned for 410 Gone)
 fhir_observations    :: record       FHIR R4 Observation / biomarker values
 fhir_medications     :: record       FHIR R4 MedicationStatement
+medication_dose_events :: record     patient-reported dose actions (taken/skipped/snoozed); erased with the patient/medication
 fhir_allergy_intolerances :: record  FHIR R4 AllergyIntolerance
 fhir_diagnostic_reports :: record    FHIR R4 DiagnosticReport
 fhir_communications  :: record       FHIR R4 Communication

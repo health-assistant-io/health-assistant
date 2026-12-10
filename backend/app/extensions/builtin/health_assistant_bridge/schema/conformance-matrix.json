@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 121,
+  "componentCount": 125,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -223,6 +223,21 @@
       "python": "L3",
       "ts": "L3"
     },
+    "DoseEventCreate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "DoseEventCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DoseEventStatus": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
     "EventExaminationLinkBase": {
       "kotlin": "L1",
       "python": "L1",
@@ -349,6 +364,11 @@
       "ts": "L3"
     },
     "MedicationCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "MedicationDoseEvent": {
       "kotlin": "L3",
       "python": "L3",
       "ts": "L3"

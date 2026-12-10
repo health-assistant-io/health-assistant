@@ -1,6 +1,6 @@
 {
   "generatedFrom": "bridge-api.schema.json",
-  "routeCount": 67,
+  "routeCount": 69,
   "routes": {
     "DELETE ai/sessions/{session_id}": {
       "python": "delete_session",
@@ -101,6 +101,10 @@
     "GET documents/{doc_id}/text": {
       "python": "get_document_text",
       "ts": "getDocumentText"
+    },
+    "GET doses": {
+      "python": "read_doses",
+      "ts": "readDoses"
     },
     "GET examinations": {
       "python": "list_examinations",
@@ -205,6 +209,10 @@
     "POST documents/{doc_id}/extract": {
       "python": "trigger_extraction",
       "ts": "triggerExtraction"
+    },
+    "POST dose-events": {
+      "python": "create_dose_event",
+      "ts": "createDoseEvent"
     },
     "POST examinations": {
       "python": "create_examination",

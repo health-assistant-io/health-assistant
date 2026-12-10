@@ -794,7 +794,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -898,7 +898,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1012,7 +1012,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1116,7 +1116,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1171,7 +1171,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1267,7 +1267,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1448,6 +1448,87 @@
         ]
       }
     },
+    "/doses": {
+      "get": {
+        "operationId": "_read_doses",
+        "summary": "GET doses",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MedicationDoseEvent"
+                      }
+                    },
+                    "cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Opaque pagination/continuation cursor; per-route semantics"
+                    },
+                    "cached_at": {
+                      "type": "string",
+                      "description": "ISO 8601 read timestamp"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "cached_at"
+                  ],
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "examples": [
+                    {
+                      "data": [],
+                      "cursor": null,
+                      "cached_at": "2026-10-16T09:24:00+00:00"
+                    }
+                  ],
+                  "x-sdk": true
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/examinations": {
       "get": {
         "operationId": "_read_examinations",
@@ -1482,7 +1563,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1578,7 +1659,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1753,7 +1834,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1914,7 +1995,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -1969,7 +2050,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -2096,7 +2177,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -2185,7 +2266,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -2281,7 +2362,7 @@
                     "data",
                     "cached_at"
                   ],
-                  "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
                   "examples": [
                     {
                       "data": [],
@@ -2655,6 +2736,39 @@
         ]
       }
     },
+    "/dose-events": {
+      "post": {
+        "operationId": "_create_dose_event",
+        "summary": "POST dose-events",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDoseEvent"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DoseEventCreateRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/map": {
       "post": {
         "operationId": "_api_map",
@@ -3002,7 +3116,7 @@
           "data",
           "cached_at"
         ],
-        "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+        "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
         "examples": [
           {
             "data": [],
@@ -5047,6 +5161,229 @@
             "external_id": "med-21",
             "created_at": "2026-10-01T10:00:00+00:00",
             "updated_at": "2026-10-01T10:00:00+00:00"
+          }
+        ],
+        "x-sdk": true
+      },
+      "MedicationDoseEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patient_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "medication_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "taken | skipped | snoozed"
+          },
+          "taken_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "skipped_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snoozed_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Synced grace window; never local-only"
+          },
+          "actor_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_integration_principal_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_uuid": {
+            "type": "string",
+            "description": "Outbox identity — unique per tenant; a replay returns this row"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "medication_id",
+          "scheduled_at",
+          "status",
+          "client_uuid"
+        ],
+        "description": "One reported dose action (taken/skipped/snoozed)",
+        "examples": [
+          {
+            "id": "7c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+            "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+            "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "taken",
+            "taken_at": "2026-12-10T09:04:00+02:00",
+            "skipped_at": null,
+            "snoozed_until": null,
+            "actor_user_id": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+            "actor_integration_principal_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+            "source": "app",
+            "note": null,
+            "client_uuid": "outbox-2026-12-10-0900",
+            "created_at": "2026-12-10T09:04:01+00:00",
+            "updated_at": "2026-12-10T09:04:01+00:00"
+          }
+        ],
+        "x-sdk": true
+      },
+      "DoseEventCreateRequest": {
+        "additionalProperties": false,
+        "description": "DoseEventCreate as the bridge accepts it; patient_id is pinned server-side to the bound patient",
+        "properties": {
+          "medication_id": {
+            "format": "uuid",
+            "title": "Medication Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DoseEventStatus",
+            "default": "taken"
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Taken At"
+          },
+          "skipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skipped At"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Snoozed Until"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          },
+          "client_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "medication_id",
+          "scheduled_at",
+          "client_uuid"
+        ],
+        "type": "object",
+        "x-extracted": "app.schemas.dose_event + bridge patient pin",
+        "examples": [
+          {
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "snoozed",
+            "snoozed_until": "2026-12-10T09:30:00+02:00",
+            "note": "Snoozed until after breakfast",
+            "client_uuid": "outbox-2026-12-10-0900"
           }
         ],
         "x-sdk": true
@@ -9787,6 +10124,113 @@
           }
         ]
       },
+      "DoseEventCreate": {
+        "additionalProperties": false,
+        "description": "One reported dose action from the app's offline outbox.",
+        "properties": {
+          "patient_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Patient Id"
+          },
+          "medication_id": {
+            "format": "uuid",
+            "title": "Medication Id",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DoseEventStatus",
+            "default": "taken"
+          },
+          "taken_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Taken At"
+          },
+          "skipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Skipped At"
+          },
+          "snoozed_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Snoozed Until"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Note"
+          },
+          "client_uuid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "medication_id",
+          "scheduled_at",
+          "client_uuid"
+        ],
+        "type": "object",
+        "x-extracted": true,
+        "x-sdk": true,
+        "examples": [
+          {
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "taken",
+            "client_uuid": "outbox-2026-12-10-0900"
+          }
+        ]
+      },
       "ExaminationCreate": {
         "properties": {
           "patient_id": {
@@ -11393,6 +11837,19 @@
             },
             "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
           }
+        ]
+      },
+      "DoseEventStatus": {
+        "description": "The closed dose-action vocabulary (the app's three actions).",
+        "enum": [
+          "taken",
+          "skipped",
+          "snoozed"
+        ],
+        "type": "string",
+        "x-sdk": true,
+        "examples": [
+          "taken"
         ]
       },
       "ClinicalEventStatus": {

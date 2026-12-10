@@ -108,6 +108,7 @@ def _pydantic_models():
         ClinicalEventOccurrenceCreate,
         ClinicalEventUpdate,
     )
+    from app.schemas.dose_event import DoseEventCreate
     from app.schemas.examination import ExaminationCreate
     from app.schemas.medication import MedicationRecordCreate, MedicationRecordUpdate
     from app.schemas.vaccine import PatientImmunizationCreate, PatientImmunizationUpdate
@@ -122,6 +123,7 @@ def _pydantic_models():
         ClientExaminationRecord,
         MedicationRecordCreate,
         MedicationRecordUpdate,
+        DoseEventCreate,
         AllergyIntoleranceCreate,
         AllergyIntoleranceUpdate,
         PatientImmunizationCreate,
@@ -421,7 +423,7 @@ def _authored_components(extracted):
         },
         required=["data", "cached_at"],
         description=(
-            "The universal read-path envelope returned by the 14 list routes; "
+            "The universal read-path envelope returned by the 15 list routes; "
             "``data`` items are the route's responseItem component (B1.1: typed "
             "as a generic object here, itemised per route in openapi.json)"
         ),
@@ -1079,6 +1081,68 @@ def _authored_components(extracted):
             "updated_at": "2026-10-01T10:00:00+00:00",
         },
     )
+    c["MedicationDoseEvent"] = _obj(
+        {
+            "id": _s(),
+            "tenant_id": _nullable(_s()),
+            "patient_id": _nullable(_s()),
+            "medication_id": _nullable(_s()),
+            "scheduled_at": _nullable(_s()),
+            "status": _nullable(_s("taken | skipped | snoozed")),
+            "taken_at": _nullable(_s()),
+            "skipped_at": _nullable(_s()),
+            "snoozed_until": _nullable(_s("Synced grace window; never local-only")),
+            "actor_user_id": _nullable(_s()),
+            "actor_integration_principal_id": _nullable(_s()),
+            "source": _nullable(_s()),
+            "note": _nullable(_s()),
+            "client_uuid": _s("Outbox identity — unique per tenant; a replay returns this row"),
+            "created_at": _nullable(_s()),
+            "updated_at": _nullable(_s()),
+        },
+        required=["id", "medication_id", "scheduled_at", "status", "client_uuid"],
+        description="One reported dose action (taken/skipped/snoozed)",
+        example={
+            "id": "7c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+            "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+            "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "taken",
+            "taken_at": "2026-12-10T09:04:00+02:00",
+            "skipped_at": None,
+            "snoozed_until": None,
+            "actor_user_id": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+            "actor_integration_principal_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+            "source": "app",
+            "note": None,
+            "client_uuid": "outbox-2026-12-10-0900",
+            "created_at": "2026-12-10T09:04:01+00:00",
+            "updated_at": "2026-12-10T09:04:01+00:00",
+        },
+    )
+    dose_create = copy.deepcopy(ex["DoseEventCreate"])
+    dose_props = dose_create.get("properties", {})
+    dose_props.pop("patient_id", None)
+    dose_create["required"] = [
+        r for r in dose_create.get("required", []) if r != "patient_id"
+    ]
+    dose_create["description"] = (
+        "DoseEventCreate as the bridge accepts it; patient_id is pinned "
+        "server-side to the bound patient"
+    )
+    dose_create["x-extracted"] = "app.schemas.dose_event + bridge patient pin"
+    dose_create["examples"] = [
+        {
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "snoozed",
+            "snoozed_until": "2026-12-10T09:30:00+02:00",
+            "note": "Snoozed until after breakfast",
+            "client_uuid": "outbox-2026-12-10-0900",
+        }
+    ]
+    c["DoseEventCreateRequest"] = dose_create
     c["Allergy"] = _obj(
         {
             "id": _s(),
@@ -2018,6 +2082,7 @@ def _build_routes(provider, ex, authored):
             "ClinicalEventUpdate": "ClinicalEventUpdateRequest",
             "ClinicalEventOccurrenceCreate": "ClinicalEventOccurrenceRequest",
             "MedicationRecordUpdate": "MedicationUpdateRequest",
+            "DoseEventCreate": "DoseEventCreateRequest",
             "AllergyIntoleranceUpdate": "AllergyUpdateRequest",
             "PatientImmunizationUpdate": "VaccineUpdateRequest",
         }
@@ -2149,6 +2214,7 @@ def _response_table(authored):
         ("GET", "documents/{doc_id}/text"): comp("DocumentText"),
         ("GET", "documents/{doc_id}/extract/status"): comp("DocumentExtractionStatus"),
         ("GET", "medications"): env("Medication"),
+        ("GET", "doses"): env("MedicationDoseEvent"),
         ("GET", "allergies"): env("Allergy"),
         ("GET", "vaccines"): env("Vaccine"),
         ("GET", "clinical-events"): env("ClinicalEventSummary"),
@@ -2156,6 +2222,7 @@ def _response_table(authored):
         ("GET", "doctors"): env("Doctor"),
         ("GET", "changes"): comp("ChangesResponse"),
         ("POST", "medications"): comp("Medication"),
+        ("POST", "dose-events"): comp("MedicationDoseEvent"),
         ("PUT", "medications/{medication_id}"): comp("Medication"),
         ("DELETE", "medications/{medication_id}"): comp("DeleteResult"),
         ("POST", "allergies"): comp("Allergy"),
@@ -2300,6 +2367,14 @@ def _route_examples():
             "start_date": "2026-10-01T00:00:00+00:00",
         },
         ("PUT", "medications/{medication_id}"): {"dosage": "2 tablets daily"},
+        ("POST", "dose-events"): {
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "snoozed",
+            "snoozed_until": "2026-12-10T09:30:00+02:00",
+            "note": "Snoozed until after breakfast",
+            "client_uuid": "outbox-2026-12-10-0900",
+        },
         ("POST", "allergies"): {
             "id": "allergy-9",
             "code": {"text": "Penicillin"},
@@ -2595,6 +2670,7 @@ def _component_examples(components, by_key):
         ("GET", "documents", None, "DocumentSummary"),
         ("GET", "documents/{doc_id}/text", None, "DocumentText"),
         ("GET", "medications", None, "Medication"),
+        ("GET", "doses", None, "MedicationDoseEvent"),
         ("GET", "allergies", None, "Allergy"),
         ("GET", "vaccines", None, "Vaccine"),
         ("GET", "clinical-events", None, "ClinicalEventSummary"),
@@ -2623,6 +2699,7 @@ def _component_examples(components, by_key):
         ("GET", "devices", None, "MobilePushTarget"),
         ("DELETE", "medications/{medication_id}", None, "DeleteResult"),
         ("POST", "medications", "MedicationCreateRequest", "Medication"),
+        ("POST", "dose-events", "DoseEventCreateRequest", "MedicationDoseEvent"),
         ("PUT", "medications/{medication_id}", "MedicationUpdateRequest", "Medication"),
         ("POST", "doctors", "DoctorCreateRequest", "Doctor"),
     ]
@@ -2761,6 +2838,13 @@ _AUTHORED_COMPONENT_EXAMPLES = {
     },
     "MedicationRecordCreate": {"code": {"text": "Ferrous sulfate"}},
     "MedicationRecordUpdate": {"dosage": "2 tablets daily"},
+    "DoseEventCreate": {
+        "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+        "scheduled_at": "2026-12-10T09:00:00+02:00",
+        "status": "taken",
+        "client_uuid": "outbox-2026-12-10-0900",
+    },
+    "DoseEventStatus": "taken",
     "PatientImmunizationCreate": {"vaccine_code": {"text": "Influenza vaccine"}},
     "PatientImmunizationUpdate": {"note": "Booster due 2026-10"},
     "SyncPayload": {"client_version": "2.1.0", "source_system": "myhealth"},

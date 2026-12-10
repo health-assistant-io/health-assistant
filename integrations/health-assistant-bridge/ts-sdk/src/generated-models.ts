@@ -524,6 +524,33 @@ export interface DocumentUploadResult {
   progress?: number | null;
 }
 
+export interface DoseEventCreate {
+/** One reported dose action from the app's offline outbox. */
+  patient_id?: string | null;
+  medication_id: string;
+  scheduled_at: string;
+  status?: DoseEventStatus;
+  taken_at?: string | null;
+  skipped_at?: string | null;
+  snoozed_until?: string | null;
+  note?: string | null;
+  client_uuid: string;
+}
+
+export interface DoseEventCreateRequest {
+/** DoseEventCreate as the bridge accepts it; patient_id is pinned server-side to the bound patient */
+  medication_id: string;
+  scheduled_at: string;
+  status?: DoseEventStatus;
+  taken_at?: string | null;
+  skipped_at?: string | null;
+  snoozed_until?: string | null;
+  note?: string | null;
+  client_uuid: string;
+}
+
+export type DoseEventStatus = "taken" | "skipped" | "snoozed";
+
 export interface EventExaminationLinkBase {
   examination_id: string;
   reason?: string | null;
@@ -774,6 +801,26 @@ export interface MedicationCreateRequest {
   timing?: Record<string, unknown> | null;
   id?: string;
   client_request_id?: string;
+}
+
+export interface MedicationDoseEvent {
+/** One reported dose action (taken/skipped/snoozed) */
+  id: string;
+  tenant_id?: string | null;
+  patient_id?: string | null;
+  medication_id: string | null;
+  scheduled_at: string | null;
+  status: string | null;
+  taken_at?: string | null;
+  skipped_at?: string | null;
+  snoozed_until?: string | null;
+  actor_user_id?: string | null;
+  actor_integration_principal_id?: string | null;
+  source?: string | null;
+  note?: string | null;
+  client_uuid: string;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export type MedicationIntent = "statement" | "order" | "plan" | "proposal";
@@ -1056,7 +1103,7 @@ export interface ReadAllResult {
 }
 
 export interface ReadEnvelope<T = Record<string, unknown>> {
-/** The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json) */
+/** The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json) */
   data: T[];
   cursor?: string | null;
   cached_at: string;

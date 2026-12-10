@@ -155,6 +155,23 @@
     "GET documents/{doc_id}/text": {
       "auth": "hmac"
     },
+    "GET doses": {
+      "auth": "hmac",
+      "query": [
+        {
+          "name": "from",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "string"
+        },
+        {
+          "name": "to",
+          "type": "string"
+        }
+      ]
+    },
     "GET examinations": {
       "auth": "hmac",
       "query": [
@@ -344,6 +361,17 @@
     "POST documents/{doc_id}/extract": {
       "auth": "hmac",
       "requestExample": {}
+    },
+    "POST dose-events": {
+      "auth": "hmac",
+      "requestExample": {
+        "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+        "scheduled_at": "2026-12-10T09:00:00+02:00",
+        "status": "snoozed",
+        "snoozed_until": "2026-12-10T09:30:00+02:00",
+        "note": "Snoozed until after breakfast",
+        "client_uuid": "outbox-2026-12-10-0900"
+      }
     },
     "POST examinations": {
       "auth": "hmac",
@@ -624,6 +652,10 @@
       "responseComponent": "Medication"
     },
     {
+      "route": "GET doses",
+      "responseComponent": "MedicationDoseEvent"
+    },
+    {
       "route": "GET allergies",
       "responseComponent": "Allergy"
     },
@@ -699,6 +731,11 @@
       "route": "POST medications",
       "responseComponent": "Medication",
       "requestComponent": "MedicationCreateRequest"
+    },
+    {
+      "route": "POST dose-events",
+      "responseComponent": "MedicationDoseEvent",
+      "requestComponent": "DoseEventCreateRequest"
     },
     {
       "route": "PUT medications/{medication_id}",
@@ -1251,6 +1288,40 @@
         "request": null,
         "level": "L3"
       },
+      "DoseEventCreate": {
+        "decode": {
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "taken",
+          "client_uuid": "outbox-2026-12-10-0900"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "DoseEventCreateRequest": {
+        "decode": {
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "snoozed",
+          "snoozed_until": "2026-12-10T09:30:00+02:00",
+          "note": "Snoozed until after breakfast",
+          "client_uuid": "outbox-2026-12-10-0900"
+        },
+        "request": {
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "snoozed",
+          "snoozed_until": "2026-12-10T09:30:00+02:00",
+          "note": "Snoozed until after breakfast",
+          "client_uuid": "outbox-2026-12-10-0900"
+        },
+        "level": "L3"
+      },
+      "DoseEventStatus": {
+        "decode": "taken",
+        "request": null,
+        "level": "L1"
+      },
       "EventExaminationLinkBase": {
         "decode": {
           "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
@@ -1720,6 +1791,28 @@
           "reason": "Iron deficiency",
           "start_date": "2026-10-01T00:00:00+00:00"
         },
+        "level": "L3"
+      },
+      "MedicationDoseEvent": {
+        "decode": {
+          "id": "7c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "taken",
+          "taken_at": "2026-12-10T09:04:00+02:00",
+          "skipped_at": null,
+          "snoozed_until": null,
+          "actor_user_id": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+          "actor_integration_principal_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+          "source": "app",
+          "note": null,
+          "client_uuid": "outbox-2026-12-10-0900",
+          "created_at": "2026-12-10T09:04:01+00:00",
+          "updated_at": "2026-12-10T09:04:01+00:00"
+        },
+        "request": null,
         "level": "L3"
       },
       "MedicationIntent": {
