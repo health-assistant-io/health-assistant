@@ -78,11 +78,13 @@ data class ClientRecord(
     val name: String,
     val value: Double? = null,
     @SerialName("value_string") val valueString: String? = null,
+    @SerialName("value_codeable_concept") val valueCodeableConcept: CodeableConcept? = null,
     val unit: String? = null,
     val timestamp: String? = null,
     @SerialName("reference_range") val referenceRange: ReferenceRange? = null,
     val interpretation: String? = null,
     val performer: String? = null,
+    @SerialName("external_id") val externalId: String? = null,
 )
 
 @Serializable
@@ -108,11 +110,20 @@ data class SyncPayload(
 )
 
 @Serializable
+data class SyncOutcomeCount(
+    val code: String? = null,
+    val count: Int = 0,
+)
+
+@Serializable
 data class SyncResponse(
     val success: Boolean,
     @SerialName("metrics_synced") val metricsSynced: Int? = null,
     val message: String? = null,
     val error: String? = null,
+    val rejected: List<SyncOutcomeCount> = emptyList(),
+    @SerialName("mapping_gaps") val mappingGaps: List<SyncOutcomeCount> = emptyList(),
+    @SerialName("possible_duplicates") val possibleDuplicates: List<SyncOutcomeCount> = emptyList(),
 )
 
 @Serializable

@@ -114,11 +114,13 @@ export interface ClientRecord {
   name: string;
   value?: number | null;
   value_string?: string | null;
+  value_codeable_concept?: Record<string, unknown> | null;
   unit?: string | null;
   timestamp?: string | null;
   reference_range?: Record<string, unknown> | null;
   interpretation?: string | null;
   performer?: string | null;
+  external_id?: string | null;
 }
 
 export interface DeltaFrame {
@@ -240,6 +242,12 @@ export interface SuccessAck {
   success: boolean;
 }
 
+export interface SyncOutcomeCount {
+/** One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id. */
+  code: string | null;
+  count: number;
+}
+
 export interface SyncRequest {
 /** Extracted from the live payload model SyncPayload */
   client_version: string;
@@ -254,6 +262,9 @@ export interface SyncResponse {
   metrics_synced?: number | null;
   message?: string | null;
   error?: string | null;
+  rejected?: SyncOutcomeCount[];
+  mapping_gaps?: SyncOutcomeCount[];
+  possible_duplicates?: SyncOutcomeCount[];
 }
 
 export interface TaskFrame {

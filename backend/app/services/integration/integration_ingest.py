@@ -460,7 +460,7 @@ async def ingest_observations(
     await _require_ingest_actor(db, integration, actor)
     from app.services.fhir.fhir_helpers import (
         coerce_observation_patient_ids,
-        validate_and_filter_observations,
+        validate_and_filter_observations_with_reasons,
     )
     from app.services.fhir.fhir_service import map_observations_to_biomarkers
     from app.services.integration_sync_service import apply_telemetry_split
@@ -470,10 +470,12 @@ async def ingest_observations(
     coerce_observation_patient_ids(observations)
 
     # Drop rows that cannot be projected to valid FHIR *before* anything is
-    # queued (the mapping helper reports a count but not which rows).
-    observations, dropped_invalid = validate_and_filter_observations(observations, logger)
-    if dropped_invalid:
-        report.rejected += dropped_invalid
+    # queued. Each rejection carries the row's own code (null when it has
+    # none) so the sync response can bucket it as ``{code, count}``.
+    observations, rejections = validate_and_filter_observations_with_reasons(observations, logger)
+    if rejections:
+        report.rejected += len(rejections)
+        report.rejections.extend(rejections)
 
     await map_observations_to_biomarkers(db, observations)
 

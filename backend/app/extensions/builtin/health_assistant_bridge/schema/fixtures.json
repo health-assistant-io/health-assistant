@@ -444,7 +444,25 @@
             "reference_range": {
               "low": 60.0,
               "high": 170.0
-            }
+            },
+            "external_id": "health-connect:serum-iron:2026-09-30T08:15:00Z"
+          },
+          {
+            "type": "categorical",
+            "code": "94500-6",
+            "coding_system": "loinc",
+            "name": "SARS-CoV-2 PCR",
+            "value_codeable_concept": {
+              "coding": [
+                {
+                  "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                  "code": "POS",
+                  "display": "Positive"
+                }
+              ]
+            },
+            "timestamp": "2026-09-30T08:15:00+00:00",
+            "external_id": "health-connect:sars-cov-2:2026-09-30T08:15:00Z"
           }
         ],
         "examinations": [

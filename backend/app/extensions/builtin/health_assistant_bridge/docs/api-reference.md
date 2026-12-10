@@ -181,7 +181,8 @@ Push observations and/or examinations into Health Assistant. The endpoint is **i
       "value": 75.0,
       "unit": "bpm",
       "timestamp": "2026-07-24T11:00:00Z",
-      "performer": "Apple Watch"
+      "performer": "Apple Watch",
+      "external_id": "health-connect:hr-sample-42:2026-07-24T11:00:00Z"
     }
   ]
 }
@@ -227,7 +228,10 @@ Push observations and/or examinations into Health Assistant. The endpoint is **i
 {
   "success": true,
   "metrics_synced": 2,
-  "message": "Data synchronized successfully"
+  "message": "Data synchronized successfully",
+  "rejected": [],
+  "mapping_gaps": [{ "code": "2711-0", "count": 1 }],
+  "possible_duplicates": []
 }
 ```
 
@@ -236,6 +240,13 @@ Push observations and/or examinations into Health Assistant. The endpoint is **i
 | `success` | bool | `true` on a clean ingest. |
 | `metrics_synced` | int | Count of observations + telemetry records actually written. |
 | `message` | string | Human-readable summary. |
+| `rejected` | `{code, count}[]` | Rows dropped before storage, grouped by the row's own code (`null` when it carried none). No display text, timestamp or patient id. |
+| `mapping_gaps` | `{code, count}[]` | Rows stored raw because no catalog mapping applied, grouped by code. |
+| `possible_duplicates` | `{code, count}[]` | Rows kept alongside a same-time/same-code reading with another value, grouped by code. |
+
+The three outcome lists are always present (empty when nothing applies) on the
+success answer. A client built against an older core must tolerate their
+absence; an older client ignores the extra keys.
 
 **Errors:** `400` on a malformed payload, a bad/missing HMAC signature (when `api_secret` is set), or a validation failure. The error body carries `success: false` + a stable `error` string + the charter `error_code` class (for example `io`); raw exception text is never returned.
 
@@ -245,18 +256,20 @@ A `record` is one biomarker reading:
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `type` | `"quantitative"` \| `"categorical"` | ✅ | `value` vs `value_string`. |
+| `type` | `"quantitative"` \| `"categorical"` | ✅ | `value` vs `value_string` / `value_codeable_concept`. |
 | `biomarker_id` | string (uuid)\|null | ❌ | The resolved biomarker definition id from `/map`. Strongly recommended — without it the backend resolves by code/name heuristics. |
 | `code` | string\|null | ❌ | The LOINC/SNOMED/custom code. |
 | `coding_system` | string | ❌ | `loinc`, `snomed`, or `custom` (default). |
 | `name` | string | ✅ | Display name from the portal. |
 | `value` | float\|null | ❌ | Required for `type=quantitative`. |
-| `value_string` | string\|null | ❌ | Required for `type=categorical`. |
+| `value_string` | string\|null | ❌ | Free-text categorical result (no controlled vocabulary). |
+| `value_codeable_concept` | `{coding:[{system,code,display}]}`\|null | ❌ | Coded categorical result for STATE biomarkers; the first coding's `system` + `code` must be one of the biomarker's allowed states. |
 | `unit` | string\|null | ❌ | Unit (UCUM). |
 | `timestamp` | string\|null | ❌ | ISO 8601 of the reading. Defaults to now. |
 | `reference_range` | `{low, high}`\|null | ❌ | Reference range (FHIR `referenceRange`). |
 | `interpretation` | string\|null | ❌ | e.g. `INSIDE_LIMIT`, `HIGH`. |
 | `performer` | string\|null | ❌ | Display name of the source (lab, device). |
+| `external_id` | string\|null | ❌ | Per-emitted-row identity: `UUIDv5(namespace, metadata.id + ":" + code/field + ":" + rowTime)`. One Health Connect record that emits several rows must send a distinct id per row. With it, a replay is deduped and a corrected value updates the matching row. |
 
 An `examination` groups records under a lab report / visit:
 
@@ -278,7 +291,7 @@ The `cursor` in the request body is **opaque to the server** — it's stored as-
 ### Deduplication & Idempotency
 
 - **Grouped examinations**: dedup keys on `(tenant, patient, integration_id, examination.id)`. **Always pass the upstream's stable `id`** (the portal's `reportId` / `encounterId`) — without it every sync creates a duplicate exam. A re-pull of the same upstream file is a no-op: the exam and its nested records are skipped.
-- **Flat records**: rely on backend heuristics (matching timestamps + values) — weaker. For structured lab data, prefer grouped examinations with explicit ids.
+- **Flat records**: send `external_id` on every emitted row. Identity is `(patient, source integration, external_id)`: a replay is deduped and a corrected value updates the matching row. Without it the funnel falls back to matching timestamps + values — weaker, and a same-time/same-code row with another value is reported under `possible_duplicates`. For structured lab data, prefer grouped examinations with explicit ids.
 
 ## Read & management paths
 

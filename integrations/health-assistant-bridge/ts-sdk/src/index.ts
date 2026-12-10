@@ -61,6 +61,7 @@ export interface ClientRecord {
   name: string;
   value?: number | null;
   value_string?: string | null;
+  value_codeable_concept?: Record<string, unknown> | null;
   unit?: string | null;
   timestamp?: string | null;
   reference_range?: {
@@ -69,6 +70,7 @@ export interface ClientRecord {
   } | null;
   interpretation?: string | null;
   performer?: string | null;
+  external_id?: string | null;
 }
 
 export interface ClientExaminationRecord {
@@ -91,11 +93,19 @@ export interface SyncPayload {
   examinations?: ClientExaminationRecord[] | null;
 }
 
+export interface SyncOutcomeCount {
+  code: string | null;
+  count: number;
+}
+
 export interface SyncResponse {
   success: boolean;
   metrics_synced?: number;
   message?: string;
   error?: string;
+  rejected?: SyncOutcomeCount[];
+  mapping_gaps?: SyncOutcomeCount[];
+  possible_duplicates?: SyncOutcomeCount[];
 }
 
 // --- AI assistant (bridge /ai/* paths) -------------------------------------

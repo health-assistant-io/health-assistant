@@ -67,11 +67,13 @@ class ClientRecord(BaseModel):
     name: str
     value: Optional[float] = None
     value_string: Optional[str] = None
+    value_codeable_concept: Optional[Dict[str, Any]] = None
     unit: Optional[str] = None
     timestamp: Optional[str] = None
     reference_range: Optional[Dict[str, Any]] = None
     interpretation: Optional[str] = None
     performer: Optional[str] = None
+    external_id: Optional[str] = None
 
 class DeltaFrame(BaseModel):
     """Family core — one assistant text delta"""
@@ -173,6 +175,11 @@ class SessionRenameResult(BaseModel):
 class SuccessAck(BaseModel):
     success: bool
 
+class SyncOutcomeCount(BaseModel):
+    """One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id."""
+    code: Optional[str]
+    count: int
+
 class SyncRequest(BaseModel):
     """Extracted from the live payload model SyncPayload"""
     client_version: str
@@ -186,6 +193,9 @@ class SyncResponse(BaseModel):
     metrics_synced: Optional[int] = None
     message: Optional[str] = None
     error: Optional[str] = None
+    rejected: List['SyncOutcomeCount'] = Field(default_factory=list)
+    mapping_gaps: List['SyncOutcomeCount'] = Field(default_factory=list)
+    possible_duplicates: List['SyncOutcomeCount'] = Field(default_factory=list)
 
 class TaskFrame(BaseModel):
     """Health payload"""
