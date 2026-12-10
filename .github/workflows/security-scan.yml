@@ -46,7 +46,22 @@ jobs:
         run: |
           uv export --frozen --no-dev --no-emit-project --no-hashes > /tmp/reqs.txt
           grep -v '^neuronection-auth-kit' /tmp/reqs.txt > /tmp/reqs-pypl.txt
-          pip-audit -r /tmp/reqs-pypl.txt --no-deps --strict
+          # --- Documented exceptions (reviewed, dated) -------------------
+          # PYSEC-2026-4403..4406: four advisories against orjson, published
+          # 2026-12-10 after the last green run. orjson arrives ONLY
+          # transitively (langsmith, langgraph-sdk,
+          # langgraph-checkpoint-postgres); no app code imports it, the
+          # default checkpoint serde is JSON, and LangSmith tracing is off
+          # unless an operator sets its environment. There is no fixed
+          # release: 3.13.0, the newest on PyPI, is itself listed as
+          # last_affected, so an upgrade cannot clear this.
+          # Re-review as soon as upstream ships a fix and drop these lines
+          # then - the exception must not outlive the advisory.
+          pip-audit -r /tmp/reqs-pypl.txt --no-deps --strict \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
   frontend-dependency-scan:
     name: pnpm audit (frontend)
