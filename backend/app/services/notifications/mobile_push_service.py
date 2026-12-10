@@ -42,6 +42,17 @@ logger = logging.getLogger(__name__)
 _PUSH_HTTP_TIMEOUT = 8.0
 
 
+def _is_stale(target: MobilePushTarget) -> bool:
+    """Whether a failing target has outlived the app-binding freshness window."""
+    if target.last_seen_at is None:
+        return False
+    from app.core.config import get_settings
+
+    days = int(get_settings().NOTIFICATION_APP_BOUND_FRESHNESS_DAYS)
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days)
+    return target.last_seen_at < cutoff
+
+
 async def register_device(
     db: AsyncSession,
     *,
@@ -216,6 +227,16 @@ async def dispatch(
                 }
             )
         except Exception as exc:
+            if _is_stale(target):
+                # Same prune as the Web Push 404/410 path: a device that has
+                # not checked in inside the freshness window and just failed
+                # delivery is treated as uninstalled, so it can no longer
+                # claim the patient's reminders.
+                target.is_active = False
+                logger.info(
+                    "Deactivated stale mobile push target %s after a failed send",
+                    target.device_id,
+                )
             logger.warning(
                 "Mobile push to device %s (%s) failed: %s",
                 target.device_id,

@@ -124,6 +124,7 @@ async def emit(
     session: AsyncSession | None = None,
     dedup_key: str | None = None,
     dedup_ttl_seconds: int | None = None,
+    app_bound_suppressible: bool = True,
 ) -> Notification | None:
     """Create a notification event and fan it out to its recipients.
 
@@ -152,9 +153,14 @@ async def emit(
       Defaults to ``settings.NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS``
       (6h), capped at 7d.
 
+    Channel ownership (W2.0.7): a ``MEDICATION_REMINDER`` for an app-bound
+    patient is suppressed unless the caller marks the emission
+    ``app_bound_suppressible=False`` (the missed-dose escalation path does
+    so — the device never produces that signal).
+
     Returns the created ``Notification`` (or the existing one on a
-    digest hit, or ``None`` when the DB is unavailable or the write
-    failed).
+    digest hit, or ``None`` when the DB is unavailable, the emission is
+    suppressed, or the write failed).
     """
     if not DATABASE_AVAILABLE:
         logger.warning("Notification emit skipped: database unavailable")
@@ -164,6 +170,17 @@ async def emit(
     patient_uuid = _uuid(patient_id)
     sender_uuid = _uuid(sender_user_id)
     trigger_uuid = _uuid(trigger_id)
+
+    from app.services.notifications.notification_manager import NotificationManager
+
+    if await NotificationManager.should_suppress_medication_reminder(
+        notification_type=type,
+        patient_id=patient_uuid,
+        tenant_id=tenant_uuid,
+        app_bound_suppressible=app_bound_suppressible,
+        session=session,
+    ):
+        return None
 
     owns_session = session is None
 

@@ -1011,6 +1011,13 @@ class Settings(BaseSettings):
     # too (rollback / operator override).
     NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS: bool = True
 
+    # An app binding is only trusted while the endpoint has checked in
+    # recently. A target whose last_seen_at is older than this window no
+    # longer owns the patient's reminders, so server reminders resume (and
+    # the dispatch failure path prunes it). Kept short because an uninstalled
+    # app must not silence reminders indefinitely.
+    NOTIFICATION_APP_BOUND_FRESHNESS_DAYS: int = Field(default=7, ge=1, le=90)
+
     @model_validator(mode="after")
     def _validate_vapid_keys(self) -> "Settings":
         """VAPID keys are required in production for Web Push delivery.

@@ -21,6 +21,8 @@ from sqlalchemy import select
 from app.core.database import AsyncSessionLocal
 from app.models.audit_model import AuditEvent
 from app.models.enums import (
+    NotificationCategory,
+    NotificationSource,
     NotificationType,
     TriggerType,
 )
@@ -119,6 +121,7 @@ async def _make_scene(*, with_endpoint: bool, integration_bound: bool = True) ->
                     endpoint_url="https://ntfy.example.test/channel",
                     is_active=True,
                     challenge_id=None,
+                    last_seen_at=_FROZEN["now"] - timedelta(hours=1),
                 )
             )
         trigger = NotificationTrigger(
@@ -292,6 +295,199 @@ async def test_pending_challenge_endpoint_is_not_app_bound(frozen_clock):
     await _run_pass()
 
     assert len(await _notifications(scene["patient_id"])) == 1
+
+
+@pytest.mark.asyncio
+async def test_stale_endpoint_resumes_server_reminder(frozen_clock):
+    scene = await _make_scene(with_endpoint=True)
+    async with AsyncSessionLocal() as db:
+        target = (
+            await db.execute(
+                select(MobilePushTarget).where(MobilePushTarget.user_id == scene["user_id"])
+            )
+        ).scalar_one()
+        target.last_seen_at = _FROZEN["now"] - timedelta(days=8)
+        await db.commit()
+
+    await _run_pass()
+
+    assert len(await _notifications(scene["patient_id"])) == 1
+    assert await _suppression_audits(scene["patient_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_app_binding_is_scoped_to_the_integrations_patient(frozen_clock):
+    """One user owning two patients must not make the sibling app-bound."""
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+    bound_id = uuid.uuid4()
+    sibling_id = uuid.uuid4()
+    integration_id = uuid.uuid4()
+
+    async with AsyncSessionLocal() as db:
+        db.add(
+            TenantModel(
+                id=tenant_id,
+                name=f"Two patients {tenant_id.hex[:6]}",
+                slug=f"tp-{tenant_id.hex[:8]}",
+            )
+        )
+        await db.flush()
+        db.add(
+            UserModel(
+                id=user_id,
+                email=f"tp-{user_id.hex[:6]}@test.local",
+                tenant_id=tenant_id,
+                role="USER",
+            )
+        )
+        await db.flush()
+        for patient_id in (bound_id, sibling_id):
+            db.add(
+                Patient(
+                    id=patient_id,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    name=[{"text": "Sibling Patient"}],
+                    gender="UNKNOWN",
+                )
+            )
+        await db.flush()
+        db.add(
+            UserIntegration(
+                id=integration_id,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                patient_id=bound_id,
+                provider="health_assistant_bridge",
+                status="ACTIVE",
+                user_config={},
+            )
+        )
+        await db.flush()
+        db.add(
+            MobilePushTarget(
+                id=uuid.uuid4(),
+                tenant_id=tenant_id,
+                user_id=user_id,
+                integration_id=integration_id,
+                device_id=f"device-{uuid.uuid4().hex[:8]}",
+                platform="unifiedpush",
+                endpoint_url="https://ntfy.example.test/sibling",
+                is_active=True,
+                challenge_id=None,
+                last_seen_at=_FROZEN["now"] - timedelta(hours=1),
+            )
+        )
+        for patient_id in (bound_id, sibling_id):
+            db.add(
+                NotificationTrigger(
+                    tenant_id=tenant_id,
+                    patient_id=patient_id,
+                    trigger_type=TriggerType.RECURRING,
+                    notification_type=NotificationType.MEDICATION_REMINDER,
+                    config={"at": "09:00", "timezone": "UTC"},
+                    title="Time for a scheduled dose",
+                    enabled=True,
+                    next_trigger=_FROZEN["now"] - timedelta(minutes=1),
+                )
+            )
+        await db.commit()
+
+    await _run_pass()
+
+    assert await _notifications(bound_id) == []
+    assert [n.type for n in await _notifications(sibling_id)] == [
+        NotificationType.MEDICATION_REMINDER
+    ]
+    assert [a.resource_id for a in await _suppression_audits(bound_id)] == [bound_id]
+
+
+@pytest.mark.asyncio
+async def test_app_bound_suppressible_false_passes_for_the_same_patient(frozen_clock):
+    scene = await _make_scene(with_endpoint=True)
+
+    suppressed = await notification_service.emit(
+        source=NotificationSource.SCHEDULED,
+        type=NotificationType.MEDICATION_REMINDER,
+        category=NotificationCategory.REMINDER,
+        title="Suppressible reminder",
+        patient_id=scene["patient_id"],
+        tenant_id=scene["tenant_id"],
+        targets=[{"kind": "PATIENT", "id": str(scene["patient_id"])}],
+    )
+    assert suppressed is None
+
+    escalation = await notification_service.emit(
+        source=NotificationSource.SCHEDULED,
+        type=NotificationType.MEDICATION_REMINDER,
+        category=NotificationCategory.REMINDER,
+        title="Missed-dose escalation",
+        patient_id=scene["patient_id"],
+        tenant_id=scene["tenant_id"],
+        targets=[{"kind": "PATIENT", "id": str(scene["patient_id"])}],
+        app_bound_suppressible=False,
+    )
+    assert escalation is not None
+    assert escalation.type == NotificationType.MEDICATION_REMINDER
+
+
+@pytest.mark.asyncio
+async def test_dispatch_prunes_a_stale_failing_target(frozen_clock, monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    stale_id = uuid.uuid4()
+    fresh_id = uuid.uuid4()
+    real_now = datetime.now(UTC)
+    async with AsyncSessionLocal() as db:
+        db.add(
+            MobilePushTarget(
+                id=stale_id,
+                tenant_id=scene["tenant_id"],
+                user_id=scene["user_id"],
+                device_id="stale-device",
+                platform="unifiedpush",
+                endpoint_url="https://ntfy.example.test/stale",
+                is_active=True,
+                last_seen_at=real_now - timedelta(days=10),
+            )
+        )
+        db.add(
+            MobilePushTarget(
+                id=fresh_id,
+                tenant_id=scene["tenant_id"],
+                user_id=scene["user_id"],
+                device_id="fresh-device",
+                platform="unifiedpush",
+                endpoint_url="https://ntfy.example.test/fresh",
+                is_active=True,
+                last_seen_at=real_now - timedelta(hours=1),
+            )
+        )
+        await db.commit()
+
+    from app.services.notifications import mobile_push_service as svc
+
+    async def failing_send(target, payload):
+        raise RuntimeError("endpoint gone")
+
+    monkeypatch.setattr(svc, "send_unifiedpush", failing_send)
+    async with AsyncSessionLocal() as db:
+        results = await svc.dispatch(db, user_id=scene["user_id"], payload={"title": "x"})
+        await db.commit()
+
+    assert {r["device_id"] for r in results if r["status"] == "failed"} == {
+        "stale-device",
+        "fresh-device",
+    }
+    async with AsyncSessionLocal() as db:
+        stale = (
+            await db.execute(select(MobilePushTarget).where(MobilePushTarget.id == stale_id))
+        ).scalar_one()
+        fresh = (
+            await db.execute(select(MobilePushTarget).where(MobilePushTarget.id == fresh_id))
+        ).scalar_one()
+    assert stale.is_active is False
+    assert fresh.is_active is True
 
 
 # ---------------------------------------------------------------------------
