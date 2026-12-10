@@ -10,7 +10,14 @@ Semantics (the rule this module enforces):
 * Inside the window, **PUSH and EMAIL are suppressed**; the in-app record is
   never suppressed (the notification row + inbox entry + IN_APP delivery
   still exist, so nothing is silently lost). The suppression is audited by
-  :func:`app.services.notifications.notification_service.emit`.
+  :func:`app.services.notifications.notification_service.emit` with the
+  notification kind.
+* **Security/system/clinical alerts are never suppressed**, whatever the
+  settings say — a quiet window is a comfort feature, not a mute for a
+  sign-in alert.
+* A **per-kind override** (H37) exempts a specific kind from the window
+  (``"allow": ["source:SCHEDULED"]``), so e.g. medication reminders can stay
+  audible while agent chatter is quieted.
 * **Off by default** — an absent, malformed or empty window means "no quiet
   hours". There is deliberately no tenant/system default beyond "off".
 * ``start == end`` is an empty window (off), not an all-day mute.
@@ -27,13 +34,20 @@ from datetime import UTC, datetime, time
 from typing import Any
 
 from app.core.timezones import valid_timezone, zone_or_utc
-from app.models.enums import NotificationChannel
+from app.models.enums import NotificationChannel, NotificationSource
 
 #: The ``users.settings`` key carrying one user's window.
 QUIET_HOURS_KEY = "notifications.quiet_hours"
 
 #: Channels a quiet window may suppress. IN_APP is never in this set.
 SUPPRESSIBLE_CHANNELS = frozenset({NotificationChannel.PUSH, NotificationChannel.EMAIL})
+
+#: Sources a quiet window must never silence, whatever the override says:
+#: security events and system/clinical alerts are safety-critical. This is a
+#: hard rule, not a default.
+NEVER_SUPPRESS_SOURCES = frozenset(
+    {NotificationSource.SYSTEM, NotificationSource.CLINICAL}
+)
 
 
 @dataclass(frozen=True)
@@ -43,6 +57,9 @@ class QuietHoursWindow:
     start: time
     end: time
     timezone: str
+    #: Per-kind overrides (H37): kind ids that stay deliverable inside the
+    #: window (e.g. ``source:SCHEDULED``). Never applies to the sources above.
+    allow_kinds: tuple[str, ...] = ()
 
     def is_active(self, now: datetime) -> bool:
         """True when ``now`` falls inside the window in its own zone."""
@@ -57,6 +74,10 @@ class QuietHoursWindow:
             return start <= current < end
         # Wrapping window (e.g. 22:00 → 07:00).
         return current >= start or current < end
+
+    def allows(self, kind_id: str | None) -> bool:
+        """True when ``kind_id`` is explicitly exempted from the window."""
+        return bool(kind_id) and kind_id in self.allow_kinds
 
 
 def _parse_clock(value: Any) -> time | None:
@@ -90,7 +111,11 @@ def parse_window(raw: Any) -> QuietHoursWindow | None:
     zone = valid_timezone(raw.get("timezone")) or "UTC"
     if start == end:
         return None
-    return QuietHoursWindow(start=start, end=end, timezone=zone)
+    allow = raw.get("allow") or raw.get("allow_kinds") or ()
+    if isinstance(allow, str):
+        allow = (allow,)
+    allowed = tuple(str(kind) for kind in allow if isinstance(kind, str))
+    return QuietHoursWindow(start=start, end=end, timezone=zone, allow_kinds=allowed)
 
 
 def window_from_user_settings(settings: dict | None) -> QuietHoursWindow | None:
@@ -102,9 +127,20 @@ def suppress_channels(
     channels: list[NotificationChannel],
     window: QuietHoursWindow | None,
     now: datetime,
+    *,
+    source: NotificationSource | None = None,
+    kind_id: str | None = None,
 ) -> tuple[list[NotificationChannel], list[NotificationChannel]]:
-    """Split ``channels`` into (kept, suppressed) under a quiet window."""
+    """Split ``channels`` into (kept, suppressed) under a quiet window.
+
+    A security/system/clinical alert is never suppressed, and a kind the user
+    explicitly exempted (H37 per-kind override) is delivered normally.
+    """
     if window is None or not window.is_active(now):
+        return list(channels), []
+    if source is not None and source in NEVER_SUPPRESS_SOURCES:
+        return list(channels), []
+    if window.allows(kind_id):
         return list(channels), []
     kept = [channel for channel in channels if channel not in SUPPRESSIBLE_CHANNELS]
     suppressed = [channel for channel in channels if channel in SUPPRESSIBLE_CHANNELS]

@@ -149,6 +149,9 @@ _CLASSES: dict[str, LifecycleClass] = {
     "notification_recipients": LifecycleClass.OPERATIONAL,
     "notification_deliveries": LifecycleClass.OPERATIONAL,
     "notification_subscriptions": LifecycleClass.OPERATIONAL,
+    # TTL-bounded dedupe claims (W2.0c): re-claimable after expiry, purged by
+    # the scheduled passes — prunable at will.
+    "notification_dedup_claims": LifecycleClass.TRANSIENT,
     "mobile_push_targets": LifecycleClass.OPERATIONAL,
     "integration_sync_logs": LifecycleClass.OPERATIONAL,
     "integration_debug_logs": LifecycleClass.OPERATIONAL,

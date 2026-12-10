@@ -66,6 +66,7 @@ POST_BASELINE_TABLES = {
     "integration_principals": "0022_integration_principals.py",
     "ai_price_overrides": "0023_ai_cost_provenance.py",
     "medication_dose_events": "0036_medication_dose_events.py",
+    "notification_dedup_claims": "0037_notification_dedup_claims.py",
 }
 
 

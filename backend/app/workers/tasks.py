@@ -322,11 +322,14 @@ async def check_missed_dose_escalations():
     is read inside the service, so an off flag makes this a no-op.
     """
     from app.services.notifications.escalation_service import check_missed_doses
+    from app.services.notifications.notification_service import purge_expired_dedup_claims
 
     db, _engine = get_async_session()
     try:
         async with db:
             sent = await check_missed_doses(db)
+            await purge_expired_dedup_claims(db)
+            await db.commit()
             if sent:
                 logger.info("Missed-dose escalation emitted %d notification(s).", len(sent))
     finally:
@@ -342,11 +345,14 @@ async def run_weekly_digest():
     service so an off flag sends nothing.
     """
     from app.services.notifications.digest_service import run_weekly_digest as build_and_emit
+    from app.services.notifications.notification_service import purge_expired_dedup_claims
 
     db, _engine = get_async_session()
     try:
         async with db:
             sent = await build_and_emit(db)
+            await purge_expired_dedup_claims(db)
+            await db.commit()
             if sent:
                 logger.info("Weekly digest emitted %d notification(s).", len(sent))
     finally:

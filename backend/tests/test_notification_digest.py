@@ -34,6 +34,7 @@ from app.models.user_model import UserModel
 from app.services.notifications.digest_service import (
     DIGEST_BODY,
     DIGEST_TITLE,
+    build_digest,
     digest_dedup_key,
     run_weekly_digest,
 )
@@ -43,7 +44,12 @@ MEDICATION_NAME = "SecretMolName"
 PATIENT_NAME = "HospitalPatientName"
 
 
-async def _seed(*, email_opt_in: bool = False) -> dict:
+def _scheduled_timing(times: list[str] | None = None) -> dict:
+    """The exact shape the medication service stores (FHIR ``repeat``)."""
+    return {"repeat": {"timeOfDay": times or ["08:00"], "dayOfWeek": []}}
+
+
+async def _seed(*, email_opt_in: bool = False, quiet_hours: dict | None = None) -> dict:
     tenant_id = uuid.uuid4()
     owner_id = uuid.uuid4()
     grantee_id = uuid.uuid4()
@@ -52,6 +58,11 @@ async def _seed(*, email_opt_in: bool = False) -> dict:
     now = datetime.now(UTC)
 
     async with AsyncSessionLocal() as db:
+        settings_json: dict = {}
+        if email_opt_in:
+            settings_json["notifications.channels.EMAIL"] = True
+        if quiet_hours is not None:
+            settings_json["notifications.quiet_hours"] = quiet_hours
         db.add(TenantModel(id=tenant_id, name="Digest", slug=f"dig-{tenant_id.hex[:8]}"))
         await db.flush()
         db.add(
@@ -60,7 +71,7 @@ async def _seed(*, email_opt_in: bool = False) -> dict:
                 email=f"dig-{owner_id.hex[:6]}@test.local",
                 tenant_id=tenant_id,
                 role="USER",
-                settings={"notifications.channels.EMAIL": True} if email_opt_in else {},
+                settings=settings_json,
             )
         )
         db.add(
@@ -112,7 +123,7 @@ async def _seed(*, email_opt_in: bool = False) -> dict:
                 tenant_id=tenant_id,
                 patient_id=patient_id,
                 code={"text": MEDICATION_NAME},
-                frequency={"time_of_day": ["08:00"], "as_needed": False},
+                frequency=_scheduled_timing(),
             )
         )
         # A grant expiring inside the window.
@@ -215,6 +226,37 @@ async def test_digest_emits_one_in_app_record_with_counts_only():
             )
         ).scalar_one()
     assert in_app == 1
+
+
+@pytest.mark.asyncio
+async def test_digest_upcoming_doses_read_the_stored_repeat_shape():
+    """A scheduled medication stored as FHIR ``repeat`` counts; a PRN one never."""
+    ctx = await _seed()
+    async with AsyncSessionLocal() as db:
+        baseline = await build_digest(
+            db, ctx["tenant_id"], ctx["patient_id"], ctx["now"]
+        )
+    assert baseline["upcoming_doses"] >= 1, "repeat.timeOfDay must be read"
+
+    prn_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            Medication(
+                id=prn_id,
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_id"],
+                code={"text": "AsNeededOnly"},
+                frequency={
+                    "repeat": {"timeOfDay": ["09:00"], "dayOfWeek": []},
+                    "as_needed": True,
+                },
+            )
+        )
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        after = await build_digest(db, ctx["tenant_id"], ctx["patient_id"], ctx["now"])
+    assert after["upcoming_doses"] == baseline["upcoming_doses"], "PRN adds no doses"
 
 
 @pytest.mark.asyncio
@@ -334,3 +376,30 @@ async def test_digest_email_opt_in_records_a_typed_failure_without_smtp():
     # No SMTP in the test env: typed, PHI-free failure — never a stack trace.
     assert delivery.status == NotificationStatus.FAILED
     assert delivery.error == "smtp_unconfigured"
+
+
+@pytest.mark.asyncio
+async def test_digest_email_is_suppressed_by_quiet_hours():
+    """Quiet hours drop the EMAIL delivery; the in-app record stays."""
+    ctx = await _seed(
+        email_opt_in=True,
+        # 00:00 → 23:59 covers the test run (no DST edge in UTC).
+        quiet_hours={"start": "00:00", "end": "23:59", "timezone": "UTC"},
+    )
+    async with AsyncSessionLocal() as db:
+        sent = await run_weekly_digest(db, now=ctx["now"], tenant_id=ctx["tenant_id"])
+    assert len(sent) == 1
+
+    async with AsyncSessionLocal() as db:
+        channels = {
+            delivery.channel
+            for delivery in (
+                await db.execute(
+                    select(NotificationDelivery).where(
+                        NotificationDelivery.notification_id == sent[0].id
+                    )
+                )
+            ).scalars()
+        }
+    assert NotificationChannel.IN_APP in channels
+    assert NotificationChannel.EMAIL not in channels

@@ -34,6 +34,7 @@ from app.models.notification import (
     NotificationSubscription,
     NotificationTrigger,
 )
+from app.services.notifications.medication_timing import is_as_needed
 
 logger = logging.getLogger(__name__)
 
@@ -387,6 +388,12 @@ class NotificationManager:
         """Synchronizes notification triggers with the latest medication timing."""
         await cls.delete_triggers_by_reference(medication_id)
         if not timing_data:
+            return
+
+        # PRN (``as_needed``) has no scheduled dose: creating a daily trigger
+        # would both remind the patient wrongly and hand the escalation pass a
+        # candidate it must then exclude (W2.0c review). No trigger at all.
+        if is_as_needed(timing_data):
             return
 
         repeat = timing_data.get("repeat")

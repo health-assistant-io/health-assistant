@@ -45,6 +45,11 @@ from app.models.examination_model import ExaminationModel
 from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Observation, Patient
 from app.models.notification import Notification, NotificationDelivery
+from app.services.notifications.medication_timing import (
+    days_of_week,
+    is_as_needed,
+    times_of_day,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -129,11 +134,11 @@ async def _upcoming_doses(
     today = now.date()
     for medication in rows:
         timing = medication.frequency or {}
-        if timing.get("as_needed"):
+        if is_as_needed(timing):
             continue
-        times = timing.get("time_of_day") or []
-        days = timing.get("days_of_week") or []
-        day_filter = {str(day).lower()[:3] for day in days if str(day).lower()[:3] in _WEEKDAYS}
+        times = times_of_day(timing)
+        days = days_of_week(timing)
+        day_filter = {day for day in days if day in _WEEKDAYS}
         for offset in range(7):
             day: date = today + timedelta(days=offset)
             if day_filter and _WEEKDAYS[day.weekday()] not in day_filter:

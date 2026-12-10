@@ -358,14 +358,15 @@
     {
       "id": "never-miss-follow-up",
       "verb": "Get medication reminders and out-of-range alerts",
-      "summary": "Scheduled reminders and event-driven threshold alerts fan out to the in-app inbox and Web Push, with per-kind preferences and digest collapsing.",
+      "summary": "Scheduled reminders and threshold alerts fan out to the inbox and Web Push, with per-kind preferences, quiet hours and digest collapsing; missed doses escalate once and a weekly summary tracks what changed.",
       "category": "automate",
       "status": "shipped",
       "proofs": [
         "Medication reminders fire on Celery beat schedules",
+        "A scheduled dose with no record after 60 minutes escalates once — never for as-needed (PRN) medication",
         "Threshold alerts evaluate on observation ingestion — a bad result alerts immediately",
         "Delivery is real-time in-app (WebSocket) and Web Push (VAPID)",
-        "Per-kind preferences with inline mute and digest collapsing"
+        "Quiet hours drop push/email, never the in-app record or security alerts; digest collapsing and a weekly summary"
       ],
       "links": [
         {

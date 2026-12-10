@@ -25,6 +25,7 @@ from app.services.fhir.fhir_helpers import (
     build_meta,
     fhir_isoformat,
 )
+from app.services.notifications.medication_timing import fhir_timing, is_as_needed
 
 _ORIGIN_IN = ", ".join(f"'{value}'" for value in EXTRACTION_ORIGIN_VALUES)
 
@@ -295,7 +296,10 @@ class Medication(
         if self.dosage:
             dose_entry["text"] = self.dosage
         if self.frequency:
-            dose_entry["timing"] = _normalize_timing(self.frequency)
+            dose_entry["timing"] = _normalize_timing(fhir_timing(self.frequency))
+        if is_as_needed(self.frequency):
+            # FHIR carries PRN on the Dosage, not on its Timing.
+            dose_entry["asNeededBoolean"] = True
         if dose_entry:
             dosage.append(dose_entry)
 
@@ -348,7 +352,9 @@ class Medication(
         if self.dosage:
             dose_entry["text"] = self.dosage
         if self.frequency:
-            dose_entry["timing"] = _normalize_timing(self.frequency)
+            dose_entry["timing"] = _normalize_timing(fhir_timing(self.frequency))
+        if is_as_needed(self.frequency):
+            dose_entry["asNeededBoolean"] = True
         if dose_entry:
             dosage.append(dose_entry)
 
