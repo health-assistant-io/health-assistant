@@ -194,6 +194,56 @@ jobs:
           cd integrations/health-assistant-bridge/kotlin-sdk
           ./gradlew :bridge-models:verifyGeneratedModels :bridge-models:jvmTest :kotlin-sdk:test
 
+  bridge-conformance:
+    name: Run Bridge Conformance Suite
+    # B1.4: one fixtures suite, three runtimes (Python, TypeScript, Kotlin) and
+    # the conformance-matrix diff. Marking this check REQUIRED is a repository
+    # ruleset change owned by the repo admin (plan HITL-6) — a PR cannot make
+    # its own job required.
+    runs-on: ubuntu-latest
+    env:
+      # PR base SHA / push "before" SHA feeds the matrix regression diff (no SDK
+      # level may shrink). Empty on workflow_dispatch: the gate then checks the
+      # matrix structure against the schema only.
+      BRIDGE_CONFORMANCE_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The matrix regression gate reads the base revision with `git show`.
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: 'npm'
+          cache-dependency-path: integrations/health-assistant-bridge/ts-sdk/package-lock.json
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Install SDK dependencies
+        run: |
+          cd integrations/health-assistant-bridge/python-sdk
+          python -m pip install -e ".[dev]"
+          cd ../ts-sdk
+          npm ci
+
+      - name: One suite, three runners, matrix gate
+        run: bash scripts/run-bridge-conformance.sh
+
   test-frontend:
     name: Run Frontend Lint & Build Test
     runs-on: ubuntu-latest
