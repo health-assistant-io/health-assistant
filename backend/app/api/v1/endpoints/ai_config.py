@@ -10,9 +10,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.providers import setup as byok_setup
-from app.ai.providers.enums import ProviderType, TaskType
+from app.ai.providers.enums import ProviderType
 from app.ai.providers.service import AIProviderService
-from app.ai.providers.task_registry import get_task_def
+from app.ai.providers.task_registry import TaskPhiClass, get_task_def
 from app.ai.schemas.config import (
     AIConfigSummary,
     AIConfigUpdate,
@@ -509,17 +509,19 @@ async def delete_model(
 
 
 def _guard_phi_allowed(task_type: str, phi_allowed: bool) -> None:
-    """D17 PHI scope guard: the explicit opt-in exists ONLY on decision_*.
+    """D17 PHI scope guard: the explicit opt-in exists only on PHI-class tasks.
 
-    Setting ``phi_allowed`` on a non-decision task type is a 422 — the guard
-    is decision-specific by contract, not a general assignment flag.
+    Decision_* slots and the PHI-class chat/extraction tasks may carry it;
+    a task whose registry ``phi_class`` is ``none`` has no clinical prompt to
+    gate, so setting the flag there is a 422.
     """
-    if phi_allowed and not (
-        TaskType.is_decision(task_type) or TaskType.is_decision_default(task_type)
-    ):
+    if not phi_allowed:
+        return
+    definition = get_task_def(task_type)
+    if definition is None or definition.phi_class != TaskPhiClass.PHI:
         raise HTTPException(
             status_code=422,
-            detail="phi_allowed applies to decision_* task assignments only",
+            detail="phi_allowed applies to PHI-class task assignments only",
         )
 
 

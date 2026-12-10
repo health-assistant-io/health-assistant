@@ -187,13 +187,9 @@ async def deliver_notification(notification_id: str):
                 logger.error(f"Notification {notification_id} not found.")
                 return
 
-            push_payload = {
-                "id": str(notif.id),
-                "type": notif.type.value,
-                "title": notif.title,
-                "body": notif.body,
-                "payload": notif.payload,
-            }
+            from app.services.notifications.push_payload import build_push_payload
+
+            push_payload = build_push_payload(notif)
 
             # Pending PUSH deliveries only (IN_APP already delivered at emit).
             deliveries_res = await db.execute(
