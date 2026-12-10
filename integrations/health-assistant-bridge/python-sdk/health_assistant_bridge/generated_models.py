@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
-BridgeErrorCode = Literal["hitl_conflict", "not_found", "stt_failed", "turn_conflict", "validation"]
+BridgeErrorCode = Literal["challenge_invalid", "hitl_conflict", "hitl_write_forbidden", "not_found", "payload_too_large", "replay", "stt_failed", "turn_conflict", "validation"]
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
 BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming"]
 

@@ -200,10 +200,6 @@
           "type": "string"
         },
         {
-          "name": "patient_id",
-          "type": "string"
-        },
-        {
           "name": "source",
           "type": "string"
         },
@@ -400,6 +396,12 @@
         },
         "reason": "Iron deficiency",
         "start_date": "2026-10-01T00:00:00+00:00"
+      }
+    },
+    "POST notifications/confirm-device": {
+      "auth": "hmac",
+      "requestExample": {
+        "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
       }
     },
     "POST notifications/read-all": {
@@ -676,8 +678,13 @@
     },
     {
       "route": "POST notifications/register-device",
-      "responseComponent": "MobilePushTarget",
+      "responseComponent": "DeviceRegistrationPending",
       "requestComponent": "DeviceRegistrationRequest"
+    },
+    {
+      "route": "POST notifications/confirm-device",
+      "responseComponent": "DeviceConfirmResult",
+      "requestComponent": "DeviceConfirmRequest"
     },
     {
       "route": "GET devices",
@@ -753,6 +760,50 @@
           "message": "Upstream transcription failed."
         }
       }
+    },
+    {
+      "status": 413,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "payload_too_large",
+          "message": "At most 1000 records per /sync request (received 1500). Split the batch."
+        }
+      },
+      "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS"
+    },
+    {
+      "status": 409,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "challenge_invalid",
+          "message": "Unknown or already-used endpoint challenge."
+        }
+      },
+      "note": "POST /notifications/confirm-device — the challenge is unknown, already used, or belongs to another integration (single-use, integration-scoped)"
+    },
+    {
+      "status": 403,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "hitl_write_forbidden",
+          "message": "Write proposals must be resolved in the app; the bridge credential may only answer read-only cards."
+        }
+      },
+      "note": "BRG-012 — HITL resolution of a write-kind proposal is refused over the bridge credential"
+    },
+    {
+      "status": 401,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "replay",
+          "message": "This signed request was already processed."
+        }
+      },
+      "note": "BRG-011 — an identical signed request (same signature + timestamp) replayed inside the 10-minute window"
     },
     {
       "status": 400,

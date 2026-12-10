@@ -19,6 +19,15 @@ import pytest
 import pytest_asyncio
 from fastapi import HTTPException
 
+_last_ts = 0
+
+
+def _next_ts() -> int:
+    """Monotonic epoch timestamp — identical signed requests are replay-guarded."""
+    global _last_ts
+    _last_ts = max(int(time.time()), _last_ts + 1)
+    return _last_ts
+
 
 def _sign(secret: str, method: str, path: str, body: bytes, timestamp: int) -> str:
     parts = [method.upper().encode(), b"\n", path.encode(), b"\n"]
@@ -30,7 +39,7 @@ def _sign(secret: str, method: str, path: str, body: bytes, timestamp: int) -> s
 def _signed_request(
     secret: str, method: str, path: str, body: bytes = b"", json_payload: dict | None = None
 ):
-    ts = int(time.time())
+    ts = _next_ts()
     req = MagicMock()
     req.method = method
     req.headers = {
@@ -79,7 +88,7 @@ def turn_redis(monkeypatch):
 async def typed_err_ctx():
     """Tenant + owner + PatientA/PatientB + an ACTIVE integration bound to A
     (carrying an api_secret) + one chat session per patient, A's holding a
-    PROPOSED HITL card (the double-resolve target)."""
+    read-only (``ask_user``) PROPOSED HITL card — the double-resolve target."""
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
     patient_a = uuid.uuid4()
@@ -158,15 +167,15 @@ async def typed_err_ctx():
         await ChatSessionService(db).save_message(
             session_id=session_a.id,
             role="assistant",
-            content={"text": "Shall I log this as a clinical event?"},
+            content={"text": "Any new symptoms since the last visit?"},
             tasks=[
                 {
                     "schema_version": 1,
                     "proposal_id": proposal_id,
-                    "task_type": "create_clinical_event",
-                    "title": "Log follow-up",
+                    "task_type": "ask_user",
+                    "title": "Any new symptoms?",
                     "status": "proposed",
-                    "proposed_payload": {"title": "Follow-up"},
+                    "proposed_payload": {"question": "Any new symptoms since the last visit?"},
                     "context": {"patient_id": str(patient_a)},
                 }
             ],

@@ -110,8 +110,11 @@ async def test_handle_api_request_sync(mock_save, provider, integration_mock):
     side_effect=RuntimeError("db password=super-secret DSN /srv/private"),
 )
 async def test_handle_api_request_sync_failure_is_typed(mock_save, provider, integration_mock):
-    """F22: ``POST /sync`` is a machine surface. A failure answers a typed
-    code + stable detail instead of echoing the raw exception string."""
+    """F22 + BRG-001: ``POST /sync`` is a machine surface. A failure is a typed
+    non-2xx error (code + stable detail), not a 200 with ``success: false``, and
+    never echoes the raw exception string."""
+    from app.extensions.sdk import BridgeError
+
     request_mock = AsyncMock()
     request_mock.json.return_value = {
         "client_version": "1.0",
@@ -121,16 +124,43 @@ async def test_handle_api_request_sync_failure_is_typed(mock_save, provider, int
         ],
     }
 
-    result = await provider.handle_api_request(
-        integration=integration_mock, path="sync", method="POST", request=request_mock
-    )
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration_mock, path="sync", method="POST", request=request_mock
+        )
 
-    assert result == {
-        "success": False,
-        "error_code": "io",
-        "error": "Internal processing error.",
+    assert exc.value.status_code == 500
+    assert exc.value.code == "io"
+    assert "super-secret" not in str(exc.value)
+
+
+@pytest.mark.asyncio
+@patch(
+    "app.extensions.builtin.health_assistant_bridge.provider.HealthAssistantBridgeProvider._process_and_save_sync_data"
+)
+async def test_handle_api_request_sync_rejects_over_cap(mock_save, provider, integration_mock):
+    """BRG-005: a batch beyond MAX_SYNC_RECORDS answers 413 before any write."""
+    from app.extensions.builtin.health_assistant_bridge.provider import MAX_SYNC_RECORDS
+    from app.extensions.sdk import BridgeError
+
+    request_mock = AsyncMock()
+    request_mock.json.return_value = {
+        "client_version": "1.0",
+        "source_system": "test",
+        "records": [
+            {"type": "quantitative", "name": f"M{i}", "value": 1.0}
+            for i in range(MAX_SYNC_RECORDS + 1)
+        ],
     }
-    assert "super-secret" not in str(result)
+
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration_mock, path="sync", method="POST", request=request_mock
+        )
+
+    assert exc.value.status_code == 413
+    assert exc.value.code == "payload_too_large"
+    mock_save.assert_not_called()
 
 
 @pytest.mark.asyncio

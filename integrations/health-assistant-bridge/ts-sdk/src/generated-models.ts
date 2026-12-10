@@ -3,8 +3,12 @@
 // schema; hand-edits are overwritten by regeneration (plan 32 ADR-0040 D11).
 
 export type BridgeErrorCode =
+  "challenge_invalid" |
   "hitl_conflict" |
+  "hitl_write_forbidden" |
   "not_found" |
+  "payload_too_large" |
+  "replay" |
   "stt_failed" |
   "turn_conflict" |
   "validation";
@@ -28,8 +32,12 @@ export type StreamEventName =
   "tool_call";
 
 export const BRIDGE_ERROR_CODES = [
+  "challenge_invalid",
   "hitl_conflict",
+  "hitl_write_forbidden",
   "not_found",
+  "payload_too_large",
+  "replay",
   "stt_failed",
   "turn_conflict",
   "validation",

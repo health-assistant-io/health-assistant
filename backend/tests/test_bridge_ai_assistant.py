@@ -130,6 +130,7 @@ async def ai_ctx():
         await db.flush()
         await db.commit()
         proposal_id = str(uuid.uuid4())
+        read_proposal_id = str(uuid.uuid4())
         from app.services.chat.chat_session_service import ChatSessionService
 
         message = await ChatSessionService(db).save_message(
@@ -145,7 +146,16 @@ async def ai_ctx():
                     "status": "proposed",
                     "proposed_payload": {"title": "Hyperlipidemia follow-up"},
                     "context": {"patient_id": str(patient_a)},
-                }
+                },
+                {
+                    "schema_version": 1,
+                    "proposal_id": read_proposal_id,
+                    "task_type": "ask_user",
+                    "title": "Any new symptoms?",
+                    "status": "proposed",
+                    "proposed_payload": {"question": "Any new symptoms this week?"},
+                    "context": {"patient_id": str(patient_a)},
+                },
             ],
             citations=[{"source": "biomarker:ldl", "label": "LDL trend"}],
         )
@@ -155,6 +165,7 @@ async def ai_ctx():
             "session_b": session_b.id,
             "message_a": message.id,
             "proposal_id": proposal_id,
+            "read_proposal_id": read_proposal_id,
         }
 
 
@@ -462,9 +473,10 @@ async def test_ai_resolve_records_dismissal_and_appends_note(ai_ctx):
     integration = await _load_integration(ctx["integration_id"])
     provider = HealthAssistantBridgeProvider()
 
+    # A read-only (`ask_user`) card may be resolved over the bridge.
     result = await provider.handle_api_request(
         integration=integration,
-        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
         method="POST",
         request=_post_request({"status": "dismissed"}),
     )
@@ -490,7 +502,7 @@ async def test_ai_resolve_records_dismissal_and_appends_note(ai_ctx):
     # Repeating the recorded outcome is idempotent (plan 5 W4): 200 again.
     repeated = await provider.handle_api_request(
         integration=integration,
-        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
         method="POST",
         request=_post_request({"status": "dismissed"}),
     )
@@ -500,10 +512,31 @@ async def test_ai_resolve_records_dismissal_and_appends_note(ai_ctx):
     with pytest.raises(ValueError):
         await provider.handle_api_request(
             integration=integration,
-            path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+            path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
             method="POST",
             request=_post_request({"status": "confirmed"}),
         )
+
+
+@pytest.mark.asyncio
+async def test_ai_resolve_refuses_write_kind_over_bridge(ai_ctx):
+    """BRG-012: a bridge secret must not self-approve a write-kind card."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = ai_ctx
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+
+    for status in ("confirmed", "dismissed"):
+        with pytest.raises(BridgeError) as exc:
+            await provider.handle_api_request(
+                integration=integration,
+                path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+                method="POST",
+                request=_post_request({"status": status}),
+            )
+        assert exc.value.status_code == 403
+        assert exc.value.code == "hitl_write_forbidden"
 
 
 @pytest.mark.asyncio

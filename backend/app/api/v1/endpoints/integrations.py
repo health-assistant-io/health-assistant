@@ -98,6 +98,46 @@ async def _is_recent_replay(scope: str, key_material: bytes) -> bool:
         return False
 
 
+async def _audit_bridge_call(
+    session: Any,
+    integration: Any,
+    method: str,
+    provider: Any,
+    path: str,
+    outcome: str,
+) -> None:
+    """BRG-030: one redacted audit event per bridge call.
+
+    Records the integration id, HTTP method, templated route and outcome —
+    never a path parameter, body value or any other PHI. On a successful
+    dispatch the row is appended on the caller's session (``session``) so it
+    commits with the call; denials/errors use the dedicated audit lane so they
+    survive the request's rollback. Best-effort: an audit failure never changes
+    the client's response.
+    """
+    try:
+        template = provider.route_template(path, method)
+    except Exception:
+        template = None
+    if not isinstance(template, str):
+        template = "<unmatched>"
+    try:
+        from app.services.audit.audit_service import log_audit_action
+
+        await log_audit_action(
+            tenant_id=getattr(integration, "tenant_id", None),
+            user_id=getattr(integration, "user_id", None),
+            action="bridge.api_call",
+            resource_type="integration",
+            resource_id=getattr(integration, "id", None),
+            outcome=outcome,
+            new_value={"method": method, "route": template},
+            session=session,
+        )
+    except Exception as e:  # never break the client on an audit failure
+        logger.warning("Bridge audit write failed (integration=%s): %s", integration.id, e)
+
+
 router = APIRouter()
 
 
@@ -2158,6 +2198,20 @@ async def integration_api_proxy(
             detail="Invalid or missing X-Api-Signature.",
         )
 
+    # BRG-011: replay defence. The signature already binds the method, path,
+    # query, timestamp and body, so sha256(signature‖timestamp) is a stable
+    # fingerprint of one signed request — two legitimate requests with a
+    # different body/timestamp differ here and are not blocked. SETNX for the
+    # 10-minute skew window; a second identical delivery is refused.
+    if await _is_recent_replay(
+        f"api:{integration.id}",
+        provided_sig.encode("utf-8") + b"|" + provided_ts.encode("utf-8"),
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "replay", "message": "This signed request was already processed."},
+        )
+
     # The secret is proven — the rest of the proxy runs under the
     # integration's tenant (ADR 0054 Phase 5).
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
@@ -2173,6 +2227,17 @@ async def integration_api_proxy(
             max_requests=30,
             window=300,
             bucket="ai",
+        )
+
+    # The endpoint-challenge confirm is a cheap proof probe; cap it per
+    # integration so a leaked secret cannot brute-force challenge ids.
+    if path == "notifications/confirm-device":
+        await enforce_integration_rate_limit(
+            "integration_api_proxy_push_confirm",
+            str(integration.id),
+            max_requests=30,
+            window=300,
+            bucket="push_confirm",
         )
 
     try:
@@ -2191,11 +2256,14 @@ async def integration_api_proxy(
         from fastapi.responses import StreamingResponse as _StreamingResponse
 
         if isinstance(response_data, _StreamingResponse):
+            await _audit_bridge_call(None, integration, request.method, provider, path, "ok")
             return response_data
         await flush_cursors(db, integration)
+        await _audit_bridge_call(db, integration, request.method, provider, path, "ok")
         await db.commit()
         return response_data
     except NotImplementedError:
+        await _audit_bridge_call(None, integration, request.method, provider, path, "denied")
         raise HTTPException(
             status_code=400,
             detail={
@@ -2206,39 +2274,59 @@ async def integration_api_proxy(
     except BridgeError as e:
         # Bridge errors are already the client-facing typed vocabulary; the
         # message is authored/capped, never a raw exception string (F22).
-        raise HTTPException(
-            status_code=e.status_code,
-            detail={"code": e.code, "message": str(e)},
+        await _audit_bridge_call(
+            None,
+            integration,
+            request.method,
+            provider,
+            path,
+            "denied" if e.status_code < 500 else "error",
         )
+        detail: dict[str, Any] = {"code": e.code, "message": str(e)}
+        if path == "sync":
+            # BRG-001 compatibility: older clients branch on a
+            # ``{success, error_code}`` body for /sync; keep those keys
+            # alongside the typed envelope (the HTTP status is now non-2xx).
+            detail["success"] = False
+            detail["error_code"] = e.code
+        raise HTTPException(status_code=e.status_code, detail=detail)
     except DomainError as e:
         # Service-layer refusals (a scoped credential without the write
         # permission, a hidden row, a conflict) are the client's 4xx — not an
         # internal failure. The domain detail is authored for the client and
         # safe to echo; mapping it here keeps a service-seam refusal from
         # surfacing as the generic ``io`` 500.
-        raise HTTPException(
-            status_code=e.status_code,
-            detail={
-                "code": _DOMAIN_ERROR_CODES.get(e.status_code, "io"),
-                "message": e.detail,
-            },
+        await _audit_bridge_call(
+            None,
+            integration,
+            request.method,
+            provider,
+            path,
+            "denied" if e.status_code < 500 else "error",
         )
+        code = _DOMAIN_ERROR_CODES.get(e.status_code, "io")
+        detail: dict[str, Any] = {"code": code, "message": e.detail}
+        if path == "sync":
+            detail.update(success=False, error_code=code)
+        raise HTTPException(status_code=e.status_code, detail=detail)
     except ValueError:
         # Bare ValueErrors are the service-level validation class. Answer the typed
         # envelope with a stable message — the raw text may carry internal
         # detail (audit 2026-10-18 F22). Providers that need a specific
         # client message raise BridgeError.
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "validation", "message": "Invalid request."},
-        )
+        await _audit_bridge_call(None, integration, request.method, provider, path, "denied")
+        detail = {"code": "validation", "message": "Invalid request."}
+        if path == "sync":
+            detail.update(success=False, error_code="validation")
+        raise HTTPException(status_code=400, detail=detail)
     except Exception as e:
         logger.error(
             f"API request failed for {domain} (Integration: {integration_id}): {e}",
             exc_info=True,
         )
+        await _audit_bridge_call(None, integration, request.method, provider, path, "error")
         failure = machine_error_detail(e)
-        raise HTTPException(
-            status_code=500,
-            detail={"code": failure["code"], "message": failure["detail"]},
-        )
+        detail = {"code": failure["code"], "message": failure["detail"]}
+        if path == "sync":
+            detail.update(success=False, error_code=failure["code"])
+        raise HTTPException(status_code=500, detail=detail)

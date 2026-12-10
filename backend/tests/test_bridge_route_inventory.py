@@ -74,6 +74,7 @@ FROZEN_ROUTES: set[tuple[str, str]] = {
     ("POST", "medications"),
     ("POST", "notifications/read-all"),
     ("POST", "notifications/register-device"),
+    ("POST", "notifications/confirm-device"),
     ("POST", "notifications/triggers"),
     ("POST", "sync"),
     ("POST", "vaccines"),

@@ -46,11 +46,23 @@
       }
     },
     "codes": {
+      "challenge_invalid": [
+        409
+      ],
       "hitl_conflict": [
         409
       ],
+      "hitl_write_forbidden": [
+        403
+      ],
       "not_found": [
         404
+      ],
+      "payload_too_large": [
+        413
+      ],
+      "replay": [
+        401
       ],
       "stt_failed": [
         502
@@ -353,7 +365,7 @@
             "string",
             "null"
           ],
-          "description": "Present on the success:false failure answer (the sync handler never raises)"
+          "description": "Present on the failure answer, which is now a non-2xx status (4xx/5xx) with the typed error envelope"
         },
         "rejected": {
           "type": "array",
@@ -3234,7 +3246,7 @@
             "string",
             "null"
           ],
-          "description": "max(updated_at) across the batch — null means re-use the same since"
+          "description": "Opaque next-poll cursor. Plain ISO when nothing truncated; '<updated_at>|<id>' when a type was truncated (echo it as since)"
         },
         "cached_at": {
           "type": "string"
@@ -3242,12 +3254,37 @@
         "since": {
           "type": "string",
           "description": "The effective window start (default: last 7 days)"
+        },
+        "truncated": {
+          "type": "object",
+          "properties": {
+            "medications": {
+              "type": "boolean"
+            },
+            "allergies": {
+              "type": "boolean"
+            },
+            "vaccines": {
+              "type": "boolean"
+            },
+            "clinical_events": {
+              "type": "boolean"
+            },
+            "documents": {
+              "type": "boolean"
+            },
+            "examinations": {
+              "type": "boolean"
+            }
+          },
+          "description": "Per requested type: true when more rows remain past the limit. The cursor is held at the last delivered row so no row is skipped (BRG-002)."
         }
       },
       "required": [
         "data",
         "cached_at",
-        "since"
+        "since",
+        "truncated"
       ],
       "description": "Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically",
       "examples": [
@@ -3265,7 +3302,15 @@
           },
           "cursor": "2026-10-01T10:00:00+00:00",
           "cached_at": "2026-10-01T10:05:00+00:00",
-          "since": "2026-09-24T10:05:00+00:00"
+          "since": "2026-09-24T10:05:00+00:00",
+          "truncated": {
+            "medications": false,
+            "allergies": false,
+            "vaccines": false,
+            "clinical_events": false,
+            "documents": false,
+            "examinations": false
+          }
         }
       ]
     },
@@ -3838,6 +3883,72 @@
           "endpoint_url": "https://push.example/endpoint/abc",
           "app_version": "2.1.0",
           "user_agent": "HealthAssistant-Android/2.1.0"
+        }
+      ]
+    },
+    "DeviceRegistrationPending": {
+      "type": "object",
+      "properties": {
+        "pending": {
+          "type": "boolean"
+        },
+        "challenge_id": {
+          "type": "string",
+          "description": "One-time challenge pushed to the endpoint; echo it to confirm"
+        }
+      },
+      "required": [
+        "pending",
+        "challenge_id"
+      ],
+      "description": "202: the endpoint was stored pending and the server pushed a one-time challenge to it; call POST /notifications/confirm-device to activate",
+      "examples": [
+        {
+          "pending": true,
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        }
+      ]
+    },
+    "DeviceConfirmRequest": {
+      "type": "object",
+      "properties": {
+        "challenge_id": {
+          "type": "string",
+          "description": "The challenge_id returned by register-device"
+        }
+      },
+      "required": [
+        "challenge_id"
+      ],
+      "examples": [
+        {
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        }
+      ]
+    },
+    "DeviceConfirmResult": {
+      "type": "object",
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "device_id",
+        "platform"
+      ],
+      "examples": [
+        {
+          "confirmed": true,
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush"
         }
       ]
     },
@@ -8880,10 +8991,6 @@
           "type": "string"
         },
         {
-          "name": "patient_id",
-          "type": "string"
-        },
-        {
           "name": "source",
           "type": "string"
         },
@@ -9230,6 +9337,17 @@
     },
     {
       "method": "POST",
+      "path": "notifications/confirm-device",
+      "pattern": "notifications/confirm-device",
+      "handler": "_confirm_push_device",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/DeviceConfirmRequest"
+      },
+      "component": "DeviceConfirmResult"
+    },
+    {
+      "method": "POST",
       "path": "notifications/read-all",
       "pattern": "notifications/read-all",
       "handler": "_notification_read_all",
@@ -9245,7 +9363,8 @@
       "request": {
         "$ref": "#/components/DeviceRegistrationRequest"
       },
-      "component": "MobilePushTarget"
+      "component": "DeviceRegistrationPending",
+      "successStatus": 202
     },
     {
       "method": "POST",
