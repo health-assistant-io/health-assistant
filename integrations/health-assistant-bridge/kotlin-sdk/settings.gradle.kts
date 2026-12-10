@@ -18,3 +18,10 @@ dependencyResolutionManagement {
 includeBuild("../bridge-models")
 
 rootProject.name = "kotlin-sdk"
+
+// The wrapper lives in this directory, so a standalone `./gradlew` makes this
+// the root project. `:kotlin-sdk:test` is the path the app's composite build
+// uses for this build; the alias project keeps that path valid standalone too
+// (it delegates to the root test task) without changing the app's composite.
+include(":kotlin-sdk")
+project(":kotlin-sdk").projectDir = file("acceptance-alias")
