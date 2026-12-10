@@ -267,6 +267,13 @@ def _bridge_error_vocabulary(provider_cls):
             codes.setdefault(code, [])
             if status not in codes[code]:
                 codes[code].append(status)
+    # Proxy-enforced codes (no provider BridgeError site): the BRG-011 replay
+    # guard in integration_api_proxy answers 401 `replay`.
+    for code, statuses in {"replay": [401]}.items():
+        codes.setdefault(code, [])
+        for status in statuses:
+            if status not in codes[code]:
+                codes[code].append(status)
     return {code: sorted(statuses) for code, statuses in sorted(codes.items())}
 
 
@@ -427,7 +434,10 @@ def _authored_components(extracted):
             "metrics_synced": _nullable({"type": "integer"}),
             "message": _nullable(_s()),
             "error": _nullable(
-                _s("Present on the success:false failure answer (the sync handler never raises)")
+                _s(
+                    "Present on the failure answer, which is now a non-2xx status "
+                    "(4xx/5xx) with the typed error envelope"
+                )
             ),
             "rejected": _arr(
                 {"$ref": "#/components/SyncOutcomeCount"},
@@ -1318,12 +1328,30 @@ def _authored_components(extracted):
                 description="Only requested types with changes appear",
             ),
             "cursor": _nullable(
-                _s("max(updated_at) across the batch — null means re-use the same since")
+                _s(
+                    "Opaque next-poll cursor. Plain ISO when nothing truncated; "
+                    "'<updated_at>|<id>' when a type was truncated (echo it as since)"
+                )
             ),
             "cached_at": _s(),
             "since": _s("The effective window start (default: last 7 days)"),
+            "truncated": _obj(
+                {
+                    "medications": {"type": "boolean"},
+                    "allergies": {"type": "boolean"},
+                    "vaccines": {"type": "boolean"},
+                    "clinical_events": {"type": "boolean"},
+                    "documents": {"type": "boolean"},
+                    "examinations": {"type": "boolean"},
+                },
+                description=(
+                    "Per requested type: true when more rows remain past the "
+                    "limit. The cursor is held at the last delivered row so no "
+                    "row is skipped (BRG-002)."
+                ),
+            ),
         },
-        required=["data", "cached_at", "since"],
+        required=["data", "cached_at", "since", "truncated"],
         description="Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically",
         example={
             "data": {
@@ -1340,6 +1368,14 @@ def _authored_components(extracted):
             "cursor": "2026-10-01T10:00:00+00:00",
             "cached_at": "2026-10-01T10:05:00+00:00",
             "since": "2026-09-24T10:05:00+00:00",
+            "truncated": {
+                "medications": False,
+                "allergies": False,
+                "vaccines": False,
+                "clinical_events": False,
+                "documents": False,
+                "examinations": False,
+            },
         },
     )
 
@@ -2307,6 +2343,50 @@ def _error_fixtures():
             "status": 502,
             "typed": True,
             "body": {"detail": {"code": "stt_failed", "message": "Upstream transcription failed."}},
+        },
+        {
+            "status": 413,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "payload_too_large",
+                    "message": "At most 1000 records per /sync request (received 1500). Split the batch.",
+                }
+            },
+            "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS",
+        },
+        {
+            "status": 403,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "push_registration_forbidden",
+                    "message": "Push device registration requires an authenticated user session; it is not available over the bridge credential.",
+                }
+            },
+            "note": "BRG-010 — push registration is refused on the bridge path (endpoint_url is not accepted from the machine credential)",
+        },
+        {
+            "status": 403,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "hitl_write_forbidden",
+                    "message": "Write proposals must be resolved in the app; the bridge credential may only answer read-only cards.",
+                }
+            },
+            "note": "BRG-012 — HITL resolution of a write-kind proposal is refused over the bridge credential",
+        },
+        {
+            "status": 401,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "replay",
+                    "message": "This signed request was already processed.",
+                }
+            },
+            "note": "BRG-011 — an identical signed request (same signature + timestamp) replayed inside the 10-minute window",
         },
         {
             "status": 400,

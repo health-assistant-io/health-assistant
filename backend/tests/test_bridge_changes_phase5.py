@@ -352,3 +352,63 @@ async def test_changes_envelope_carries_since_echo(bridge_with_two_patients):
     assert "since" in result
     echoed = datetime.datetime.fromisoformat(result["since"].replace("Z", "+00:00"))
     assert abs((echoed - cutoff).total_seconds()) < 1
+
+
+@pytest.mark.asyncio
+async def test_changes_truncation_holds_cursor_and_never_skips(
+    bridge_with_two_patients,
+):
+    """BRG-002: a limit-clamped read must not advance past undelivered rows.
+
+    Three medications share one ``updated_at`` (the bulk-import shape that
+    used to lose its tail). A ``limit=2`` read returns two, reports
+    ``truncated`` and hands back a keyset cursor at the last delivered row; the
+    next poll returns the third. Repeating with the plain timestamp would skip
+    it permanently.
+    """
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+
+    when = datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=5)
+    cutoff = when - datetime.timedelta(hours=1)
+    async with AsyncSessionLocal() as db:
+        for i in range(3):
+            m = Medication(
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_a"],
+                status="ACTIVE",
+                intent="statement",
+                code={"text": f"Bulk {i}"},
+            )
+            db.add(m)
+            await db.flush()
+            m.updated_at = when
+        await db.commit()
+
+    seen: set[str] = set()
+    first = await provider.handle_api_request(
+        integration=integration,
+        path="changes",
+        method="GET",
+        request=_get_request({"since": cutoff.isoformat(), "limit": "2", "types": "medications"}),
+    )
+    first_ids = {m["id"] for m in first["data"]["medications"]}
+    assert len(first_ids) == 2
+    assert first["truncated"]["medications"] is True
+    assert "|" in first["cursor"]
+    seen |= first_ids
+
+    second = await provider.handle_api_request(
+        integration=integration,
+        path="changes",
+        method="GET",
+        request=_get_request(
+            {"since": first["cursor"], "limit": "2", "types": "medications"}
+        ),
+    )
+    second_ids = {m["id"] for m in second["data"]["medications"]}
+    assert second["truncated"]["medications"] is False
+    seen |= second_ids
+
+    assert len(seen) == 3, "the truncated tail must not be skipped"

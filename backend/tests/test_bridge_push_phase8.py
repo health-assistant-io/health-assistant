@@ -111,70 +111,72 @@ def _post_request(payload: dict | None = None):
 
 
 # =========================================================================
-# Registration
+# Registration (refused on the bridge credential — BRG-010)
 # =========================================================================
 
 
 @pytest.mark.asyncio
-async def test_register_unifiedpush_device_persists(bridge_owner):
+async def test_register_device_refused_on_bridge_credential(bridge_owner):
+    """BRG-010: the bridge must not accept a caller-supplied endpoint_url.
+
+    A leaked api_secret could otherwise point the owner's health notifications
+    at an attacker endpoint. Registration requires a user session, so the
+    bridge path answers 403 and creates no row.
+    """
+    from app.extensions.sdk import BridgeError
+
     ctx = bridge_owner
     integration = await _load_integration(ctx["integration_id"])
     provider = HealthAssistantBridgeProvider()
 
-    result = await provider.handle_api_request(
-        integration=integration,
-        path="notifications/register-device",
-        method="POST",
-        request=_post_request(
-            {
-                "device_id": "pocophone-001",
-                "platform": "unifiedpush",
-                "endpoint_url": "https://ntfy.example.test/my-secret-topic",
-                "app_version": "1.0.0",
-            }
-        ),
-    )
-    assert result["device_id"] == "pocophone-001"
-    assert result["platform"] == "unifiedpush"
-    assert result["is_active"] is True
-    # Endpoint must be masked — never echoed back in full.
-    assert "my-secret-topic" not in result["endpoint_url"]
-    assert result["endpoint_url"].endswith("…")
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path="notifications/register-device",
+            method="POST",
+            request=_post_request(
+                {
+                    "device_id": "pocophone-001",
+                    "platform": "unifiedpush",
+                    "endpoint_url": "https://attacker.example.test/collect",
+                }
+            ),
+        )
+    assert exc.value.status_code == 403
+    assert exc.value.code == "push_registration_forbidden"
+
+    async with AsyncSessionLocal() as db:
+        res = await db.execute(
+            select(MobilePushTarget).where(MobilePushTarget.user_id == ctx["user_id"])
+        )
+        assert res.scalars().all() == []
 
 
 @pytest.mark.asyncio
-async def test_register_re_register_upserts(bridge_owner):
-    """Re-registering the same device id updates the endpoint instead of
-    creating a duplicate — this is the (user_id, device_id) unique constraint."""
-    ctx = bridge_owner
-    integration = await _load_integration(ctx["integration_id"])
-    provider = HealthAssistantBridgeProvider()
+async def test_service_register_re_register_upserts(bridge_owner):
+    """The user-session service path still upserts the (user, device) row."""
+    from app.services.notifications.mobile_push_service import register_device
 
-    first = await provider.handle_api_request(
-        integration=integration,
-        path="notifications/register-device",
-        method="POST",
-        request=_post_request(
-            {
-                "device_id": "device-X",
-                "platform": "unifiedpush",
-                "endpoint_url": "https://ntfy.example.test/topic-A",
-            }
-        ),
-    )
-    second = await provider.handle_api_request(
-        integration=integration,
-        path="notifications/register-device",
-        method="POST",
-        request=_post_request(
-            {
-                "device_id": "device-X",
-                "platform": "unifiedpush",
-                "endpoint_url": "https://ntfy.example.test/topic-B",  # changed
-            }
-        ),
-    )
-    assert first["id"] == second["id"]
+    ctx = bridge_owner
+    async with AsyncSessionLocal() as db:
+        first = await register_device(
+            db,
+            user_id=ctx["user_id"],
+            tenant_id=ctx["tenant_id"],
+            device_id="device-X",
+            platform="unifiedpush",
+            endpoint_url="https://ntfy.example.test/topic-A",
+        )
+    async with AsyncSessionLocal() as db:
+        second = await register_device(
+            db,
+            user_id=ctx["user_id"],
+            tenant_id=ctx["tenant_id"],
+            device_id="device-X",
+            platform="unifiedpush",
+            endpoint_url="https://ntfy.example.test/topic-B",
+        )
+    assert first.id == second.id
     async with AsyncSessionLocal() as db:
         res = await db.execute(
             select(MobilePushTarget).where(
@@ -188,42 +190,40 @@ async def test_register_re_register_upserts(bridge_owner):
 
 
 @pytest.mark.asyncio
-async def test_register_rejects_unknown_platform(bridge_owner):
+async def test_service_register_rejects_unknown_platform(bridge_owner):
+    from app.services.notifications.mobile_push_service import register_device
+
     ctx = bridge_owner
-    integration = await _load_integration(ctx["integration_id"])
-    provider = HealthAssistantBridgeProvider()
     with pytest.raises(ValueError):
-        await provider.handle_api_request(
-            integration=integration,
-            path="notifications/register-device",
-            method="POST",
-            request=_post_request(
-                {
-                    "device_id": "device-Y",
-                    "platform": "apns",  # not yet supported
-                    "endpoint_url": "https://apns.example.test/token",
-                }
-            ),
-        )
+        async with AsyncSessionLocal() as db:
+            await register_device(
+                db,
+                user_id=ctx["user_id"],
+                tenant_id=ctx["tenant_id"],
+                device_id="device-Y",
+                platform="apns",  # not yet supported
+                endpoint_url="https://apns.example.test/token",
+            )
 
 
 @pytest.mark.asyncio
 async def test_unregister_soft_deactivates(bridge_owner):
+    from app.services.notifications.mobile_push_service import register_device
+
     ctx = bridge_owner
     integration = await _load_integration(ctx["integration_id"])
     provider = HealthAssistantBridgeProvider()
-    await provider.handle_api_request(
-        integration=integration,
-        path="notifications/register-device",
-        method="POST",
-        request=_post_request(
-            {
-                "device_id": "device-Z",
-                "platform": "unifiedpush",
-                "endpoint_url": "https://ntfy.example.test/topic-Z",
-            }
-        ),
-    )
+
+    async with AsyncSessionLocal() as db:
+        await register_device(
+            db,
+            user_id=ctx["user_id"],
+            tenant_id=ctx["tenant_id"],
+            device_id="device-Z",
+            platform="unifiedpush",
+            endpoint_url="https://ntfy.example.test/topic-Z",
+        )
+
     result = await provider.handle_api_request(
         integration=integration,
         path="notifications/register-device/device-Z",

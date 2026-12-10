@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Bridge / SDK B0 blockers.** A failed `POST /sync` now returns a real 4xx/5xx with the typed error envelope instead of HTTP 200 `{success:false}` (the legacy `success`/`error_code` keys stay in the body), so SDK retry logic fires. A batch beyond **1000 records** (flat plus nested examination records) is refused with `413 payload_too_large`. The signed API gains replay defence: an identical signature+timestamp replayed within 10 minutes answers `401 replay`, while a retry of a different body or a fresh timestamp passes. The bridge credential can no longer read a sibling patient's notification inbox (`?patient_id=` is ignored and the inbox is pinned to the bound patient), and `POST /notifications/register-device` is refused over the bridge (`403 push_registration_forbidden`) so a leaked secret cannot redirect the owner's push. `POST /ai/sessions/{id}/tasks/{proposal_id}/resolve` refuses write-kind proposals over the bridge (`403 hitl_write_forbidden`); read-only `ask_user` cards may still be answered. `GET /changes` never advances its cursor past undelivered rows: it reports per-type `truncated` and hands back a keyset cursor that resumes without skipping. Every bridge call now writes one redacted audit event (integration id, method, templated route, outcome — no PHI).
+
 ### Added
 
 - **`POST /sync` carries per-row identity and a coded-value field, and reports the ingest outcome.** A client record may now send `external_id` (the app computes a per-emitted-row `UUIDv5`) so replays dedupe and corrections update the matching row instead of appending, and `value_codeable_concept` so a STATE biomarker receives a coding pair instead of `value_string`. The response adds `rejected`, `mapping_gaps` and `possible_duplicates` as `[{code, count}]` buckets — never a display text, timestamp or patient id. Both new request fields are optional, so an older app behaves exactly as before.

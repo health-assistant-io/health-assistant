@@ -200,10 +200,6 @@
           "type": "string"
         },
         {
-          "name": "patient_id",
-          "type": "string"
-        },
-        {
           "name": "source",
           "type": "string"
         },
@@ -753,6 +749,50 @@
           "message": "Upstream transcription failed."
         }
       }
+    },
+    {
+      "status": 413,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "payload_too_large",
+          "message": "At most 1000 records per /sync request (received 1500). Split the batch."
+        }
+      },
+      "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS"
+    },
+    {
+      "status": 403,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "push_registration_forbidden",
+          "message": "Push device registration requires an authenticated user session; it is not available over the bridge credential."
+        }
+      },
+      "note": "BRG-010 — push registration is refused on the bridge path (endpoint_url is not accepted from the machine credential)"
+    },
+    {
+      "status": 403,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "hitl_write_forbidden",
+          "message": "Write proposals must be resolved in the app; the bridge credential may only answer read-only cards."
+        }
+      },
+      "note": "BRG-012 — HITL resolution of a write-kind proposal is refused over the bridge credential"
+    },
+    {
+      "status": 401,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "replay",
+          "message": "This signed request was already processed."
+        }
+      },
+      "note": "BRG-011 — an identical signed request (same signature + timestamp) replayed inside the 10-minute window"
     },
     {
       "status": 400,

@@ -32,7 +32,7 @@ The signature didn't verify. Five common causes, in order of likelihood:
 `/status` keeps returning the same `cursor` and you're re-pushing the same data. Causes:
 
 - **You're not sending a `cursor` on `/sync`** — without it, the server preserves the old one. Send the freshest timestamp you scraped.
-- **`/sync` is failing before the cursor advances** — check the response: `success: false` means nothing was written, including the cursor. Fix the payload error first.
+- **`/sync` is failing** — a failed ingest now returns a non-2xx status with the typed `{detail: {code, message}}` envelope; nothing was written, including the cursor. Fix the payload error first.
 - **You want to re-pull history** — use the **Reset Sync Cursor** custom action on the instance detail page. It clears `_sync_state.last_timestamp` so the next `/status` returns `null` and your client pulls the full window again.
 
 ## 400 / 422 on a malformed payload

@@ -49,8 +49,20 @@
       "hitl_conflict": [
         409
       ],
+      "hitl_write_forbidden": [
+        403
+      ],
       "not_found": [
         404
+      ],
+      "payload_too_large": [
+        413
+      ],
+      "push_registration_forbidden": [
+        403
+      ],
+      "replay": [
+        401
       ],
       "stt_failed": [
         502
@@ -353,7 +365,7 @@
             "string",
             "null"
           ],
-          "description": "Present on the success:false failure answer (the sync handler never raises)"
+          "description": "Present on the failure answer, which is now a non-2xx status (4xx/5xx) with the typed error envelope"
         },
         "rejected": {
           "type": "array",
@@ -3234,7 +3246,7 @@
             "string",
             "null"
           ],
-          "description": "max(updated_at) across the batch — null means re-use the same since"
+          "description": "Opaque next-poll cursor. Plain ISO when nothing truncated; '<updated_at>|<id>' when a type was truncated (echo it as since)"
         },
         "cached_at": {
           "type": "string"
@@ -3242,12 +3254,37 @@
         "since": {
           "type": "string",
           "description": "The effective window start (default: last 7 days)"
+        },
+        "truncated": {
+          "type": "object",
+          "properties": {
+            "medications": {
+              "type": "boolean"
+            },
+            "allergies": {
+              "type": "boolean"
+            },
+            "vaccines": {
+              "type": "boolean"
+            },
+            "clinical_events": {
+              "type": "boolean"
+            },
+            "documents": {
+              "type": "boolean"
+            },
+            "examinations": {
+              "type": "boolean"
+            }
+          },
+          "description": "Per requested type: true when more rows remain past the limit. The cursor is held at the last delivered row so no row is skipped (BRG-002)."
         }
       },
       "required": [
         "data",
         "cached_at",
-        "since"
+        "since",
+        "truncated"
       ],
       "description": "Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically",
       "examples": [
@@ -3265,7 +3302,15 @@
           },
           "cursor": "2026-10-01T10:00:00+00:00",
           "cached_at": "2026-10-01T10:05:00+00:00",
-          "since": "2026-09-24T10:05:00+00:00"
+          "since": "2026-09-24T10:05:00+00:00",
+          "truncated": {
+            "medications": false,
+            "allergies": false,
+            "vaccines": false,
+            "clinical_events": false,
+            "documents": false,
+            "examinations": false
+          }
         }
       ]
     },
@@ -8877,10 +8922,6 @@
         },
         {
           "name": "offset",
-          "type": "string"
-        },
-        {
-          "name": "patient_id",
           "type": "string"
         },
         {

@@ -48,6 +48,7 @@ async def bridge_with_two_users():
     user_a = uuid.uuid4()
     user_b = uuid.uuid4()
     patient_a = uuid.uuid4()
+    patient_b = uuid.uuid4()
     integration_id = uuid.uuid4()
 
     async with AsyncSessionLocal() as db:
@@ -84,6 +85,14 @@ async def bridge_with_two_users():
                 gender="UNKNOWN",
             )
         )
+        db.add(
+            Patient(
+                id=patient_b,
+                tenant_id=tenant_id,
+                name={"family": "B", "given": ["Sibling"]},
+                gender="UNKNOWN",
+            )
+        )
         await db.flush()
         db.add(
             UserIntegration(
@@ -103,6 +112,7 @@ async def bridge_with_two_users():
             "user_a": user_a,
             "user_b": user_b,
             "patient_a": patient_a,
+            "patient_b": patient_b,
         }
 
 
@@ -179,9 +189,12 @@ async def test_inbox_returns_only_owners_notifications(bridge_with_two_users):
     integration = await _load_integration(ctx["integration_id"])
     provider = HealthAssistantBridgeProvider()
 
-    # Seed one notification for user_a (the bridge owner) and one for user_b
-    # (a different user in the same tenant). The bridge must see ONLY user_a's.
-    await _seed_notification(ctx["tenant_id"], ctx["user_a"], title="For A")
+    # Seed one notification for user_a (the bridge owner, bound patient) and one
+    # for user_b (a different user in the same tenant). The bridge must see ONLY
+    # user_a's, and only the bound patient's slice.
+    await _seed_notification(
+        ctx["tenant_id"], ctx["user_a"], patient_id=ctx["patient_a"], title="For A"
+    )
     await _seed_notification(ctx["tenant_id"], ctx["user_b"], title="For B")
 
     result = await provider.handle_api_request(
@@ -194,6 +207,37 @@ async def test_inbox_returns_only_owners_notifications(bridge_with_two_users):
     assert "For A" in titles
     assert "For B" not in titles
     assert result["total"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_inbox_cannot_cross_the_bound_patient(bridge_with_two_users):
+    """BRG-010: the bridge pin wins over a caller-supplied ``?patient_id=``.
+
+    The same owner has notifications for the bound patient and for a sibling
+    patient; the machine credential must only ever see the bound one, even when
+    it explicitly asks for the other patient's id.
+    """
+    ctx = bridge_with_two_users
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+
+    await _seed_notification(
+        ctx["tenant_id"], ctx["user_a"], patient_id=ctx["patient_a"], title="Bound"
+    )
+    await _seed_notification(
+        ctx["tenant_id"], ctx["user_a"], patient_id=ctx["patient_b"], title="Sibling"
+    )
+
+    for query in ({}, {"patient_id": str(ctx["patient_b"])}):
+        result = await provider.handle_api_request(
+            integration=integration,
+            path="notifications/inbox",
+            method="GET",
+            request=_get_request(query),
+        )
+        titles = [item["notification"]["title"] for item in result["data"]]
+        assert "Bound" in titles
+        assert "Sibling" not in titles
 
 
 @pytest.mark.asyncio

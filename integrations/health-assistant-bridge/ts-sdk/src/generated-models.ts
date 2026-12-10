@@ -4,7 +4,11 @@
 
 export type BridgeErrorCode =
   "hitl_conflict" |
+  "hitl_write_forbidden" |
   "not_found" |
+  "payload_too_large" |
+  "push_registration_forbidden" |
+  "replay" |
   "stt_failed" |
   "turn_conflict" |
   "validation";
@@ -29,7 +33,11 @@ export type StreamEventName =
 
 export const BRIDGE_ERROR_CODES = [
   "hitl_conflict",
+  "hitl_write_forbidden",
   "not_found",
+  "payload_too_large",
+  "push_registration_forbidden",
+  "replay",
   "stt_failed",
   "turn_conflict",
   "validation",

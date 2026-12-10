@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.ai.schemas.nlp import MetricMappingRequest
+from app.core.errors import DomainError
 from app.extensions.sdk import BaseHealthProvider, BridgeError
 from app.extensions.sdk.observation_builder import ObservationBuilder
 from app.models.enums import ExtractionOrigin, IntegrationSyncStream
@@ -19,6 +20,18 @@ logger = logging.getLogger(__name__)
 
 # Per-request document upload byte cap for the bridge's /documents path.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+#: BRG-005: hard cap on the number of records one ``POST /sync`` may carry
+#: (flat ``records`` plus every examination's nested records). A larger batch
+#: is rejected with HTTP 413 ``payload_too_large`` rather than processed in one
+#: transaction under the 40 MiB body cap.
+MAX_SYNC_RECORDS = 1000
+
+#: BRG-012: resolvers whose kind performs no record write. HITL resolution
+#: over the bridge credential is refused for every other kind (a leaked bridge
+#: secret must not self-approve a write); read-only ``ask_user`` cards may
+#: still be answered.
+HITL_BRIDGE_READ_ONLY_RESOLVERS = frozenset({"record_only"})
 
 # The closed feature-flag vocabulary the signed status handshake serves as
 # ``bridge_features`` (flags, not semver math, drive client gating). Single
@@ -536,6 +549,26 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             f"Path '{path}' with method '{method}' is not supported by the bridge API."
         )
 
+    @staticmethod
+    def route_template(path: str, method: str) -> str | None:
+        """BRG-030: the templated route for a request (never a raw id).
+
+        Used by the proxy's audit ledger so one call is attributable to a
+        route pattern (``ai/sessions/{session_id}/messages``) without logging
+        any path parameter.
+        """
+        for route_method, pattern, _handler in _ROUTES:
+            if route_method != method:
+                continue
+            if isinstance(pattern, str):
+                if path == pattern:
+                    return pattern
+                continue
+            if pattern.match(path) is not None:
+                template = pattern.pattern.removeprefix("^").removesuffix("$")
+                return re.sub(r"\(\?P<(\w+)>[^)]*\)", r"{\1}", template)
+        return None
+
     async def _api_status(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """``GET /status``: server version, feature flags, latest SDK versions.
 
@@ -603,13 +636,30 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         return await self._handle_map_request(integration, map_request)
 
     async def _api_sync(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
-        """``POST /sync``: push client records into the platform."""
+        """``POST /sync``: push client records into the platform.
+
+        BRG-001: a failed ingest is an error response (4xx/5xx + the typed
+        envelope), never a 200 with ``success: false`` — SDK retry matrices
+        branch on status, so a swallowed failure was never retried. BRG-005:
+        at most :data:`MAX_SYNC_RECORDS` records per call.
+        """
         # The client pushes data here
         try:
             payload_data = await request.json()
             sync_payload = SyncPayload(**payload_data)
         except (TypeError, ValueError, RuntimeError) as e:
             raise BridgeError(400, "validation", "Invalid Sync payload format.") from e
+
+        total_records = len(sync_payload.records or []) + sum(
+            len(exam.records or []) for exam in (sync_payload.examinations or [])
+        )
+        if total_records > MAX_SYNC_RECORDS:
+            raise BridgeError(
+                413,
+                "payload_too_large",
+                f"At most {MAX_SYNC_RECORDS} records per /sync request "
+                f"(received {total_records}). Split the batch.",
+            )
 
         await self.log_debug_payload(
             integration,
@@ -638,19 +688,20 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 "message": "Data synchronized successfully",
                 **_sync_outcome(ingest_report),
             }
+        except (BridgeError, DomainError, ValueError):
+            # Typed client errors keep their own status/code — BridgeError and
+            # DomainError are mapped by the proxy; a bare ValueError is its 400.
+            raise
         except Exception as e:
             # Machine surface: typed code + capped, authored detail — never
             # the raw exception string (audit 2026-10-18 F22). The full
-            # traceback is in the log line above.
+            # traceback is in the log line above. A failed ingest is a 500,
+            # not a 200 (BRG-001).
             from app.extensions.errors import machine_error_detail
 
             logger.exception("[%s] Sync failed", self.domain)
             failure = machine_error_detail(e)
-            return {
-                "success": False,
-                "error_code": failure["code"],
-                "error": failure["detail"],
-            }
+            raise BridgeError(500, failure["code"], failure["detail"]) from e
 
     def _bound_patient_id(self, integration: UserIntegration):
         """The one patient this instance can act on. Every read/create MUST
@@ -1999,6 +2050,35 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             raise BridgeError(400, "validation", "status must be 'confirmed' or 'dismissed'")
         async with AsyncSessionLocal() as db:
             svc, actor, _session = await self._ai_owned_session(db, integration, session_id)
+
+            # BRG-012: a bridge secret must not self-approve a write. The
+            # resolution itself records an outcome (the client committed any
+            # write through REST first), but only read-only cards (`ask_user`,
+            # resolver `record_only`) may be resolved over the machine
+            # credential; every write-kind card must be resolved in the app.
+            from app.services.proposals import proposal_service
+
+            try:
+                proposal_uuid = UUID(str(proposal_id))
+            except (TypeError, ValueError):
+                proposal_uuid = None
+            if proposal_uuid is not None:
+                row, _message = await proposal_service.get_chat_proposal(
+                    db,
+                    proposal_id=proposal_uuid,
+                    session_id=UUID(session_id),
+                    tenant_id=integration.tenant_id,
+                    user_id=actor.user_id,
+                )
+                resolver = getattr(getattr(row, "kind", None), "resolver", None)
+                if resolver is not None and resolver not in HITL_BRIDGE_READ_ONLY_RESOLVERS:
+                    raise BridgeError(
+                        403,
+                        "hitl_write_forbidden",
+                        "Write proposals must be resolved in the app; the bridge "
+                        "credential may only answer read-only cards.",
+                    )
+
             try:
                 task = await resolve_chat_task(
                     svc,
@@ -2123,16 +2203,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         return {"text": text, "success": bool(text)}
 
     async def _changes_since(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
-        """`GET /changes?since=<ISO>&types=<csv>&limit=` — unified delta for
+        """`GET /changes?since=<cursor>&types=<csv>&limit=` — unified delta for
         two-way incremental sync. One round-trip replaces N per-type reads;
         powers the app's pull-to-refresh + the 15-min wake-up poll.
 
-        Each requested type is queried by ``updated_at > since`` AND the bound
-        patient + tenant + ``deleted_at IS NULL``. The response carries the
-        per-type arrays inside ``data`` plus a ``cursor`` (the
-        ``max(updated_at)`` across the batch) for the next poll. If nothing
-        changed, ``cursor`` is ``null`` and the client should re-use the same
-        ``since`` next time.
+        Each requested type is queried by ``(updated_at, id) > since`` AND the
+        bound patient + tenant + ``deleted_at IS NULL``. BRG-002: when a type
+        hits ``limit`` the read fetches one extra row, returns ``truncated``
+        for that type and holds the cursor at the last delivered row (a
+        ``"<updated_at>|<id>"`` keyset token) instead of advancing past rows it
+        did not return. The client echoes the cursor as the next ``since``; a
+        plain ISO ``since`` is still accepted. No row is ever skipped (at the
+        cost of re-delivering a boundary row when several types truncate at
+        once).
 
         **Limitation:** soft-deletes (medications/allergies/etc.) and hard-
         deletes (examinations/documents) are NOT represented — the client must
@@ -2141,7 +2224,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         Types (CSV): ``medications``, ``allergies``, ``vaccines``,
         ``clinical_events``, ``documents``, ``examinations``. Default: all six.
         """
-        from sqlalchemy import select
+        from sqlalchemy import and_, or_, select
 
         from app.core.database import AsyncSessionLocal
         from app.models.clinical_event import ClinicalEvent
@@ -2154,11 +2237,23 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         patient_id = self._bound_patient_id(integration)
         qp = request.query_params
 
-        # Parse `since` (default: last 7 days — bounded first-pull window).
+        # Parse `since`: either a plain ISO timestamp (backward compatible) or
+        # the compound "<updated_at>|<id>" cursor returned by a truncated read.
         since_str = qp.get("since")
+        since_id: UUID | None = None
         if since_str:
+            token = str(since_str).strip()
+            iso_part = token
+            if "|" in token:
+                iso_part, _, id_part = token.partition("|")
+                try:
+                    since_id = UUID(id_part)
+                except ValueError:
+                    raise BridgeError(
+                        400, "validation", f"Invalid 'since' cursor: {since_str}"
+                    ) from None
             try:
-                since = datetime.datetime.fromisoformat(since_str.replace("Z", "+00:00"))
+                since = datetime.datetime.fromisoformat(iso_part.replace("Z", "+00:00"))
                 if since.tzinfo is None:
                     since = since.replace(tzinfo=datetime.UTC)
             except ValueError:
@@ -2172,6 +2267,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             limit = min(int(qp.get("limit", "500")), 2000)
         except (TypeError, ValueError):
             limit = 500
+        limit = max(limit, 1)
 
         types_param = qp.get("types", "")
         requested = (
@@ -2194,187 +2290,128 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 f"Unknown /changes types: {sorted(unknown)}. Valid: {list(ALL_TYPES)}",
             )
 
+        def after_keyset(model: Any) -> Any:
+            if since_id is None:
+                return model.updated_at > since
+            return or_(
+                model.updated_at > since,
+                and_(model.updated_at == since, model.id > since_id),
+            )
+
+        # type-key → (model, serializer). Serialized shapes are unchanged.
+        sources = {
+            "medications": (
+                Medication,
+                lambda m: {
+                    "id": str(m.id),
+                    "updated_at": m.updated_at.isoformat() if m.updated_at else None,
+                    "status": m.status.value if hasattr(m.status, "value") else m.status,
+                    "code_text": (m.code or {}).get("text") if isinstance(m.code, dict) else None,
+                    "start_date": m.start_date.isoformat() if m.start_date else None,
+                },
+            ),
+            "allergies": (
+                AllergyIntolerance,
+                lambda a: {
+                    "id": str(a.id),
+                    "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+                    "clinical_status": a.clinical_status.value
+                    if hasattr(a.clinical_status, "value")
+                    else a.clinical_status,
+                    "code_text": (a.code or {}).get("text") if isinstance(a.code, dict) else None,
+                },
+            ),
+            "vaccines": (
+                PatientImmunization,
+                lambda v: {
+                    "id": str(v.id),
+                    "updated_at": v.updated_at.isoformat() if v.updated_at else None,
+                    "status": v.status.value if hasattr(v.status, "value") else v.status,
+                    "administered_at": v.administered_at.isoformat()
+                    if v.administered_at
+                    else None,
+                },
+            ),
+            "clinical_events": (
+                ClinicalEvent,
+                lambda e: {
+                    "id": str(e.id),
+                    "updated_at": e.updated_at.isoformat() if e.updated_at else None,
+                    "status": e.status.value if hasattr(e.status, "value") else e.status,
+                    "title": e.title,
+                    "onset_date": e.onset_date.isoformat() if e.onset_date else None,
+                },
+            ),
+            "documents": (
+                DocumentModel,
+                lambda d: {
+                    "id": str(d.id),
+                    "updated_at": d.updated_at.isoformat() if d.updated_at else None,
+                    "filename": d.filename,
+                    "status": d.status,
+                    "examination_id": str(d.examination_id) if d.examination_id else None,
+                },
+            ),
+            "examinations": (
+                ExaminationModel,
+                lambda e: {
+                    "id": str(e.id),
+                    "updated_at": e.updated_at.isoformat() if e.updated_at else None,
+                    "examination_date": e.examination_date.isoformat()
+                    if e.examination_date
+                    else None,
+                    "extraction_status": e.extraction_status,
+                },
+            ),
+        }
+
         data: dict[str, list[dict[str, Any]]] = {}
-        max_updated: datetime.datetime | None = None
+        truncated: dict[str, bool] = dict.fromkeys(to_query, False)
+        delivered_max: tuple[datetime.datetime, UUID] | None = None
+        truncated_bound: tuple[datetime.datetime, UUID] | None = None
 
         async with AsyncSessionLocal() as db:
-            if "medications" in to_query:
+            for key in ALL_TYPES:
+                if key not in to_query:
+                    continue
+                model, serialize = sources[key]
                 res = await db.execute(
-                    select(Medication)
+                    select(model)
                     .where(
-                        Medication.tenant_id == integration.tenant_id,
-                        Medication.patient_id == patient_id,
-                        Medication.updated_at > since,
-                        Medication.deleted_at.is_(None),
+                        model.tenant_id == integration.tenant_id,
+                        model.patient_id == patient_id,
+                        after_keyset(model),
+                        model.deleted_at.is_(None),
                     )
-                    .order_by(Medication.updated_at.asc())
-                    .limit(limit)
+                    .order_by(model.updated_at.asc(), model.id.asc())
+                    .limit(limit + 1)
                 )
                 rows = res.scalars().all()
-                if rows:
-                    data["medications"] = [
-                        {
-                            "id": str(m.id),
-                            "updated_at": m.updated_at.isoformat() if m.updated_at else None,
-                            "status": m.status.value if hasattr(m.status, "value") else m.status,
-                            "code_text": (m.code or {}).get("text")
-                            if isinstance(m.code, dict)
-                            else None,
-                            "start_date": m.start_date.isoformat() if m.start_date else None,
-                        }
-                        for m in rows
-                    ]
-                    max_updated = max(r.updated_at for r in rows) if rows else max_updated
+                if len(rows) > limit:
+                    truncated[key] = True
+                    rows = rows[:limit]
+                if not rows:
+                    continue
+                data[key] = [serialize(r) for r in rows]
+                last = (rows[-1].updated_at, rows[-1].id)
+                delivered_max = last if delivered_max is None else max(delivered_max, last)
+                if truncated[key]:
+                    truncated_bound = last if truncated_bound is None else min(truncated_bound, last)
 
-            if "allergies" in to_query:
-                res = await db.execute(
-                    select(AllergyIntolerance)
-                    .where(
-                        AllergyIntolerance.tenant_id == integration.tenant_id,
-                        AllergyIntolerance.patient_id == patient_id,
-                        AllergyIntolerance.updated_at > since,
-                        AllergyIntolerance.deleted_at.is_(None),
-                    )
-                    .order_by(AllergyIntolerance.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["allergies"] = [
-                        {
-                            "id": str(a.id),
-                            "updated_at": a.updated_at.isoformat() if a.updated_at else None,
-                            "clinical_status": a.clinical_status.value
-                            if hasattr(a.clinical_status, "value")
-                            else a.clinical_status,
-                            "code_text": (a.code or {}).get("text")
-                            if isinstance(a.code, dict)
-                            else None,
-                        }
-                        for a in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "vaccines" in to_query:
-                res = await db.execute(
-                    select(PatientImmunization)
-                    .where(
-                        PatientImmunization.tenant_id == integration.tenant_id,
-                        PatientImmunization.patient_id == patient_id,
-                        PatientImmunization.updated_at > since,
-                        PatientImmunization.deleted_at.is_(None),
-                    )
-                    .order_by(PatientImmunization.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["vaccines"] = [
-                        {
-                            "id": str(v.id),
-                            "updated_at": v.updated_at.isoformat() if v.updated_at else None,
-                            "status": v.status.value if hasattr(v.status, "value") else v.status,
-                            "administered_at": v.administered_at.isoformat()
-                            if v.administered_at
-                            else None,
-                        }
-                        for v in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "clinical_events" in to_query:
-                res = await db.execute(
-                    select(ClinicalEvent)
-                    .where(
-                        ClinicalEvent.tenant_id == integration.tenant_id,
-                        ClinicalEvent.patient_id == patient_id,
-                        ClinicalEvent.updated_at > since,
-                        ClinicalEvent.deleted_at.is_(None),
-                    )
-                    .order_by(ClinicalEvent.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["clinical_events"] = [
-                        {
-                            "id": str(e.id),
-                            "updated_at": e.updated_at.isoformat() if e.updated_at else None,
-                            "status": e.status.value if hasattr(e.status, "value") else e.status,
-                            "title": e.title,
-                            "onset_date": e.onset_date.isoformat() if e.onset_date else None,
-                        }
-                        for e in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "documents" in to_query:
-                res = await db.execute(
-                    select(DocumentModel)
-                    .where(
-                        DocumentModel.tenant_id == integration.tenant_id,
-                        DocumentModel.patient_id == patient_id,
-                        DocumentModel.updated_at > since,
-                        DocumentModel.deleted_at.is_(None),
-                    )
-                    .order_by(DocumentModel.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["documents"] = [
-                        {
-                            "id": str(d.id),
-                            "updated_at": d.updated_at.isoformat() if d.updated_at else None,
-                            "filename": d.filename,
-                            "status": d.status,
-                            "examination_id": str(d.examination_id) if d.examination_id else None,
-                        }
-                        for d in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "examinations" in to_query:
-                res = await db.execute(
-                    select(ExaminationModel)
-                    .where(
-                        ExaminationModel.tenant_id == integration.tenant_id,
-                        ExaminationModel.patient_id == patient_id,
-                        ExaminationModel.updated_at > since,
-                        ExaminationModel.deleted_at.is_(None),
-                    )
-                    .order_by(ExaminationModel.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["examinations"] = [
-                        {
-                            "id": str(e.id),
-                            "updated_at": e.updated_at.isoformat() if e.updated_at else None,
-                            "examination_date": e.examination_date.isoformat()
-                            if e.examination_date
-                            else None,
-                            "extraction_status": e.extraction_status,
-                        }
-                        for e in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-        # Cursor advances only if we found at least one updated row. The client
-        # uses the returned cursor as the next poll's `since`; null cursor =
-        # nothing new, client should re-use the same `since`.
-        cursor = max_updated.isoformat() if max_updated else None
+        # Hold the cursor at the earliest undelivered boundary so no row is
+        # skipped; only advance to the batch max when nothing was truncated.
+        if truncated_bound is not None:
+            cursor = f"{truncated_bound[0].isoformat()}|{truncated_bound[1]}"
+        elif delivered_max is not None:
+            cursor = delivered_max[0].isoformat()
+        else:
+            cursor = None
         return {
             "data": data,
             "cursor": cursor,
             "cached_at": datetime.datetime.now(datetime.UTC).isoformat(),
-            "since": since.isoformat(),
+            "since": str(since_str) if since_str else since.isoformat(),
+            "truncated": truncated,
         }
 
     async def _delete_examination(
@@ -3644,9 +3681,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
     async def _notification_inbox(
         self, integration: UserIntegration, request: Any
     ) -> dict[str, Any]:
-        """`GET /notifications/inbox` — the owner's inbox. Optional filters
-        mirror the PWA: ``?status=``, ``?category=``, ``?source=``,
-        ``?patient_id=``, ``?limit=`` (default 50), ``?offset=``."""
+        """`GET /notifications/inbox` — the bound patient's inbox slice.
+
+        BRG-010: the bridge credential is pinned to one patient, so the inbox
+        is forced to that patient; a caller-supplied ``?patient_id=`` is
+        ignored (it previously let the credential read any patient the owner
+        could see). Optional filters ``?status=``, ``?category=``, ``?source=``,
+        ``?limit=`` (default 50), ``?offset=``.
+        """
         from app.core.database import AsyncSessionLocal
         from app.services.notifications.notification_service import get_inbox
 
@@ -3659,14 +3701,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             offset = max(int(qp.get("offset", "0")), 0)
         except (TypeError, ValueError):
             offset = 0
-        patient_id = qp.get("patient_id")
-        if patient_id:
-            try:
-                from uuid import UUID
-
-                patient_id = UUID(patient_id)
-            except ValueError:
-                raise BridgeError(400, "validation", f"Invalid patient_id: {patient_id}") from None
+        patient_id = self._bound_patient_id(integration)
         async with AsyncSessionLocal():
             items, total = await get_inbox(
                 integration.user_id,
@@ -3871,52 +3906,24 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
     async def _register_push_device(
         self, integration: UserIntegration, request: Any
     ) -> dict[str, Any]:
-        """`POST /notifications/register-device` — register / re-register the
-        calling mobile install for native push. Owner-scoped (the integration
-        owner receives the push, not the bound patient — multi-patient
-        guardians get one inbox per owner).
+        """`POST /notifications/register-device` — refused on the bridge path.
 
-        Payload:
-        - ``device_id`` (str, required) — client-generated stable per-install id.
-        - ``platform`` (``unifiedpush`` | ``fcm``, required).
-        - ``endpoint_url`` (str, required) — UnifiedPush distributor endpoint
-          OR the FCM registration token.
-        - ``encryption_pubkey`` (str, optional) — HPKE public key for E2E
-          encryption (reserved; v2 ships plaintext-over-HTTPS).
-        - ``app_version``, ``user_agent`` (optional) — for the device list.
-
-        Re-registering the same ``(user, device)`` upserts (e.g. when the
-        user picks a new UnifiedPush distributor). The row is therefore
-        stable across app upgrades.
+        BRG-010: accepting a caller-supplied ``endpoint_url`` on the bridge
+        credential lets a leaked secret redirect the owner's health
+        notifications to an attacker-controlled endpoint. Registration must be
+        proved by a user session (or a pairing proof minted in the app), so the
+        bridge path rejects it with a clear code. The service
+        (``mobile_push_service.register_device``) is unchanged for that
+        user-session path; ``GET /devices`` and ``DELETE
+        /notifications/register-device/{id}`` remain available for listing and
+        sign-out of devices already registered.
         """
-        from app.services.notifications.mobile_push_service import register_device
-
-        payload = await request.json()
-        device_id = payload.get("device_id")
-        platform = payload.get("platform")
-        endpoint_url = payload.get("endpoint_url")
-        if not device_id:
-            raise BridgeError(400, "validation", "'device_id' is required.")
-        if not platform:
-            raise BridgeError(400, "validation", "'platform' is required ('unifiedpush' or 'fcm').")
-        if not endpoint_url:
-            raise BridgeError(400, "validation", "'endpoint_url' is required.")
-
-        from app.core.database import AsyncSessionLocal
-
-        async with AsyncSessionLocal() as db:
-            target = await register_device(
-                db,
-                user_id=integration.user_id,
-                tenant_id=integration.tenant_id,
-                device_id=device_id,
-                platform=platform,
-                endpoint_url=endpoint_url,
-                encryption_pubkey=payload.get("encryption_pubkey"),
-                app_version=payload.get("app_version"),
-                user_agent=payload.get("user_agent"),
-            )
-        return target.to_dict()
+        raise BridgeError(
+            403,
+            "push_registration_forbidden",
+            "Push device registration requires an authenticated user session; "
+            "it is not available over the bridge credential.",
+        )
 
     async def _unregister_push_device(
         self, integration: UserIntegration, device_id: str, request: Any

@@ -248,7 +248,7 @@ The three outcome lists are always present (empty when nothing applies) on the
 success answer. A client built against an older core must tolerate their
 absence; an older client ignores the extra keys.
 
-**Errors:** `400` on a malformed payload, a bad/missing HMAC signature (when `api_secret` is set), or a validation failure. The error body carries `success: false` + a stable `error` string + the charter `error_code` class (for example `io`); raw exception text is never returned.
+**Errors:** a failed ingest is **not** a 200 — it answers a 4xx/5xx with the typed envelope `{"detail": {"code", "message"}}` (BRG-001). `400` on a malformed payload or a validation failure; `413` `payload_too_large` when the batch exceeds **1000 records** (flat `records` plus every examination's nested records — split the batch; BRG-005); `500` `io` on an internal failure. For compatibility the error body also carries `success: false` and `error_code` (the same code). Raw exception text is never returned.
 
 ### The Universal Data Contract
 
@@ -554,16 +554,23 @@ the 15-min wake-up poll.
     "documents":    [{"id": "...", "updated_at": "...", "filename": "...", "status": "...", "examination_id": "..."}],
     "examinations": [{"id": "...", "updated_at": "...", "examination_date": "...", "extraction_status": "..."}]
   },
-  "cursor": "<max updated_at across this batch>|null",
+  "cursor": "<opaque; plain ISO, or '<updated_at>|<id>' when a type truncated>|null",
   "cached_at": "...",
-  "since": "<the since the server used>"
+  "since": "<the since the server used>",
+  "truncated": {"medications": false, "allergies": false, "vaccines": false, "clinical_events": false, "documents": false, "examinations": false}
 }
 ```
 
-**Cursor semantics:** `cursor` advances to `max(updated_at)` across the batch
-when at least one row matched. The client uses the returned cursor as the next
-poll's `since`. A `null` cursor means nothing changed — the client should
-re-use the same `since` next time.
+**Cursor semantics (BRG-002):** when every requested type fit under `limit`,
+`cursor` advances to the batch's `max(updated_at)` and is a plain ISO string.
+When a type hits `limit`, the server reads one extra row, sets that type's
+`truncated` to `true`, and **holds the cursor at the last delivered row** — a
+keyset token `"<updated_at>|<id>"` — so the next poll resumes exactly after it
+and no row is skipped. Echo whatever `cursor` you get back as the next
+`since` (plain ISO is still accepted, for pre-B0 clients). If several types
+truncate at once the cursor is the earliest boundary, so a boundary row may be
+re-delivered (idempotent) — but never skipped. A `null` cursor means nothing
+changed — re-use the same `since`.
 
 **Limitation:** deletions (soft or hard) are **not** represented in `/changes`.
 A soft-deleted row updates `deleted_at` but the query filters on
@@ -624,15 +631,16 @@ events have a `Raw` variant because their `to_dict()` is rich + nested.
 ### Notification inbox + preferences + triggers (Phase 7)
 
 Notifications are addressed to the **integration owner** (the user who
-onboarded the connection), NOT to the bound patient. A user with multiple
-patients (child + elderly parent) sees one inbox. Every handler keys on
-`integration.user_id` + `integration.tenant_id`; `_bound_patient_id` is
-NOT called (the one exception is `GET /notifications/triggers`, which
-filters biomarker-threshold rules by the bound patient).
+onboarded the connection), but the bridge credential is pinned to one patient:
+`GET /notifications/inbox` is forced to the **bound patient** (`BRG-010`) and
+ignores any caller-supplied `?patient_id=` — a leaked secret must not read
+another patient's notifications. The other handlers key on `integration.user_id`
++ `integration.tenant_id`; `_bound_patient_id` is also used by
+`GET /notifications/triggers` (biomarker-threshold rules).
 
 ```
-GET    /notifications/inbox                  owner inbox
-       ?status=&category=&source=&patient_id=&limit=&offset=
+GET    /notifications/inbox                  bound-patient inbox (patient_id ignored)
+       ?status=&category=&source=&limit=&offset=
 GET    /notifications/unread-count           {"unread_count": N}
 PATCH  /notifications/{recipient_id}/read    {"status": "success"}
 PATCH  /notifications/{recipient_id}/dismiss {"status": "success"}
@@ -668,22 +676,28 @@ that need the data the server holds).
 ### Native push device registration (Phase 8)
 
 One row per (user, device) registered for native push. Sibling to the
-PWA's Web Push / VAPID subscriptions. The mobile app registers a device
-on first run after onboarding; the dispatcher fans out to every active
+PWA's Web Push / VAPID subscriptions. The dispatcher fans out to every active
 device on each emitted notification. UnifiedPush default (self-hostable),
 FCM optional per-device.
 
+**Registration is refused on the bridge credential (`BRG-010`).** Accepting a
+caller-supplied `endpoint_url` here would let a leaked `api_secret` redirect the
+owner's health notifications to an attacker endpoint, so `POST
+/notifications/register-device` answers `403 push_registration_forbidden`.
+Registration must be proved by an authenticated user session (or a pairing
+proof minted in the app); the service layer (`register_device`) is unchanged for
+that path.
+
 ```
-POST    /notifications/register-device       register / re-register (upsert)
+POST    /notifications/register-device       REFUSED over the bridge (403 push_registration_forbidden)
 DELETE  /notifications/register-device/{device_id}  soft-deactivate (sign-out)
 GET    /devices                              "Where am I signed in" list (masked)
 ```
 
-**Register payload:** `device_id` (client-stable per-install id),
-`platform` (`unifiedpush` | `fcm`), `endpoint_url` (UnifiedPush
-distributor URL or FCM token), optional `encryption_pubkey`,
-`app_version`, `user_agent`. Re-registering the same `(user, device)`
-upserts — useful when the user picks a new UnifiedPush distributor.
+**Register payload (user-session path):** `device_id` (client-stable per-install
+id), `platform` (`unifiedpush` | `fcm`), `endpoint_url` (UnifiedPush distributor
+URL or FCM token), optional `encryption_pubkey`, `app_version`, `user_agent`.
+Re-registering the same `(user, device)` upserts.
 
 **List response:** endpoint URLs are masked (`https://ntfy.example…`);
 the bridge never echoes a reusable credential back. The dispatch task
@@ -726,6 +740,10 @@ published schema's `errors.codes` is extracted from the live
 | `hitl_conflict` | 409 | The HITL proposal was already resolved (a repeat `resolve` call). |
 | `validation` | 400 | Malformed input or a failed guard: blank/oversized `message`/`title`, malformed ids, invalid base64, the upload size cap, unknown `/changes` types, bad enum values, and the `/ai/transcribe` input guards (empty audio, a MIME outside the shared audio allowlist, audio beyond `AI_STT_MAX_AUDIO_BYTES`, an unresolvable STT target). |
 | `stt_failed` | 502 | The upstream speech-to-text provider failed on `POST /ai/transcribe` (timeout, auth, non-2xx). The audio was not persisted — retry with a fresh recording. |
+| `payload_too_large` | 413 | `POST /sync` carried more than 1000 records (flat + nested examination records). Split the batch. |
+| `push_registration_forbidden` | 403 | `POST /notifications/register-device` over the bridge credential — device registration requires a user session. |
+| `hitl_write_forbidden` | 403 | `POST /ai/sessions/{id}/tasks/{proposal_id}/resolve` on a write-kind proposal over the bridge credential — only read-only (`ask_user`) cards may be answered. |
+| `replay` | 401 | An identical signed request (same `X-Api-Signature` + `X-Api-Timestamp`) replayed inside the 10-minute window. Retry with a fresh timestamp. |
 
 **Service-layer refusals.** The proxy also maps the host's domain errors (the
 same typed class the web API answers): `403` `forbidden` when the integration's
