@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Push notifications are PHI-free on the lock screen.** The push title/body now come from a fixed, non-identifying template per notification kind ("Time for a scheduled dose", "New results are available"), and the payload keeps only navigation ids/links — never a medication name, patient name or clinical value. The in-app inbox keeps its full wording.
 - **Chat and extraction require a PHI-approved provider.** `get_llm` now applies the `phi_allowed` opt-in to every PHI-class task (chat, OCR, form fill, extraction), not only decision slots. A non-approved assignment — or the environment fallback — is refused with the typed `phi-excluded` error; the task-assignment API accepts the opt-in on PHI-class tasks and still rejects it on non-PHI tasks.
 
+### Changed
+
+- **The companion app owns medication reminders for an app-bound patient.** When a patient's user has a confirmed push endpoint registered through a bridge integration, the server stops fanning out the scheduled `MEDICATION_REMINDER` notification for that patient — the device's local reminder is the single notification. The trigger is not deleted and its schedule keeps advancing, so signing the app out restores server reminders on the next pass; result, security and system notifications are never suppressed, and patients with no app bound still receive web/PWA reminders. Each suppression is audited with the kind/patient/reason only (no medication name). Operators can disable the rule with `NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS=false`.
+
 ## [v0.15.0-rc.1] - 2026-12-10
 
 ### Fixed

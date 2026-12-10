@@ -571,6 +571,116 @@ class NotificationManager:
 
         await session.commit()
 
+    @staticmethod
+    async def is_app_bound(
+        session: AsyncSession,
+        patient_id: str | UUID | None,
+        tenant_id: str | UUID | None = None,
+    ) -> bool:
+        """Whether the patient's companion app owns its medication reminders.
+
+        App-bound means the patient's user has at least one confirmed push
+        endpoint registered through a bridge integration: ``integration_id``
+        set (the user-session registration path leaves it NULL),
+        ``is_active`` true, and no pending challenge. Detection reads the
+        endpoint table on every pass, so deactivating the endpoint restores
+        server reminders immediately.
+        """
+        if patient_id is None:
+            return False
+        from app.models.fhir.patient import Patient
+        from app.models.notification import MobilePushTarget
+
+        stmt = (
+            select(MobilePushTarget.id)
+            .join(Patient, Patient.user_id == MobilePushTarget.user_id)
+            .where(
+                Patient.id == UUID(str(patient_id)),
+                MobilePushTarget.is_active.is_(True),
+                MobilePushTarget.challenge_id.is_(None),
+                MobilePushTarget.integration_id.is_not(None),
+            )
+        )
+        if tenant_id is not None:
+            tenant_uuid = UUID(str(tenant_id))
+            stmt = stmt.where(
+                Patient.tenant_id == tenant_uuid,
+                MobilePushTarget.tenant_id == tenant_uuid,
+            )
+        return (await session.execute(stmt)).first() is not None
+
+    @classmethod
+    async def _suppress_app_bound_medication_reminder(
+        cls,
+        trigger: NotificationTrigger,
+        session: AsyncSession | None,
+    ) -> bool:
+        """Whether the device, not the server, should deliver this reminder.
+
+        Channel ownership (W2.0.7): a medication reminder for an app-bound
+        patient is skipped at the fan-out decision point. The trigger row is
+        left untouched (the schedule still advances), so turning the app off
+        restores server reminders on the next pass. The operator flag
+        ``NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS`` disables the
+        rule; only ``MEDICATION_REMINDER`` is affected — result, security and
+        system kinds always emit.
+        """
+        if trigger.notification_type != NotificationType.MEDICATION_REMINDER:
+            return False
+        from app.core.config import get_settings
+
+        if not getattr(
+            get_settings(),
+            "NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS",
+            True,
+        ):
+            return False
+        if session is None:
+            async with AsyncSessionLocal() as owned:
+                if not await cls.is_app_bound(owned, trigger.patient_id, trigger.tenant_id):
+                    return False
+                await cls._audit_suppression(trigger, owned)
+                await owned.commit()
+                return True
+        if not await cls.is_app_bound(session, trigger.patient_id, trigger.tenant_id):
+            return False
+        await cls._audit_suppression(trigger, session)
+        return True
+
+    @staticmethod
+    async def _audit_suppression(trigger: NotificationTrigger, session: AsyncSession) -> None:
+        """Record a PHI-free audit row for a suppressed reminder.
+
+        The row carries the notification kind, the patient id and the reason
+        only — never a medication name or free-text reminder content.
+        """
+        from app.services.audit.audit_service import log_audit_action
+
+        logger.info(
+            "Medication reminder suppressed for app-bound patient %s (kind=%s, reason=app_bound)",
+            trigger.patient_id,
+            trigger.notification_type.value,
+        )
+        try:
+            await log_audit_action(
+                tenant_id=trigger.tenant_id,
+                user_id=None,
+                action="notification.suppress_medication_reminder",
+                resource_type="medication_reminder",
+                resource_id=trigger.patient_id,
+                outcome="ok",
+                new_value={
+                    "kind": trigger.notification_type.value,
+                    "reason_code": "app_bound",
+                },
+                session=session,
+            )
+        except Exception:
+            logger.exception(
+                "Failed to audit suppressed medication reminder for patient %s",
+                trigger.patient_id,
+            )
+
     @classmethod
     async def fire_notification(
         cls,
@@ -582,8 +692,15 @@ class NotificationManager:
         ``session`` is forwarded to :func:`emit` so the Celery beat task can
         inject its worker-scoped ``NullPool`` session (avoiding the asyncpg
         loop-affinity crash). When omitted, ``emit`` opens its own session.
+
+        A medication reminder for an app-bound patient is suppressed here —
+        at the fan-out decision point, so the trigger keeps its schedule and
+        the next pass re-evaluates ownership.
         """
         from app.services.notifications.notification_service import emit
+
+        if await cls._suppress_app_bound_medication_reminder(trigger, session):
+            return
 
         targets = []
         if trigger.patient_id:

@@ -326,6 +326,22 @@ PRN (`as_needed`) medications never get a reminder trigger.
 
 `TriggerType.EVENT` and the legacy `biomarker_update` event hook were **removed** — use the biomarker rules engine instead.
 
+#### Channel ownership (medication reminders)
+
+A patient is **app-bound** when their user has at least one confirmed push
+endpoint registered through a bridge integration (`mobile_push_targets` row
+with `integration_id` set, `is_active = true`, and no pending
+`challenge_id`). For an app-bound patient the companion app owns medication
+reminders: the scheduled trigger still fires and advances its schedule, but
+the server skips the `MEDICATION_REMINDER` fan-out and writes one PHI-free
+`audit_events` row (`action = notification.suppress_medication_reminder`,
+kind + patient id + reason code only). Result, security and system notification
+kinds are never suppressed. Because ownership is re-read on every pass,
+signing the app out (or otherwise deactivating its endpoint) restores
+server reminders on the next pass. The operator flag
+`NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS` (default `true`)
+disables the rule.
+
 ### Biomarker rules
 
 | Method | Path | Notes |
@@ -377,6 +393,7 @@ Recipient inbox state is independent: `unread` → `read` (user clicked it) or `
 3. **Redis reachable** — needed for the WebSocket fan-out AND the Celery broker. If down, the WS endpoint can't subscribe and emits can't enqueue delivery tasks.
 4. **Browser permissions** — the user must grant notification permission in their browser. The first subscription attempt prompts; subsequent attempts use the saved choice (URL bar → Permissions → Notifications → Allow).
 5. **`NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS`** (optional, default `21600` = 6h) — the TTL window for `emit(dedup_key=...)` collapsing. Tune longer for low-urgency summaries (daily digests) or shorter for fast-moving alerts. Clamped to `[60s, 7d]` regardless.
+6. **`NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS`** (optional, default `true`) — server-side medication reminders are suppressed for a patient whose companion app has a confirmed push endpoint registered through a bridge integration. Set `false` to keep server reminders for app-bound patients too.
 
 ## Debugging
 
@@ -388,4 +405,4 @@ Recipient inbox state is independent: `unread` → `read` (user clicked it) or `
 | Admin "Delivered (push)" shows 0 despite deliveries | Backend must serialize enum keys via `.value` (e.g. `"DELIVERED"`), not `str(enum)` (which yields `"NotificationStatus.DELIVERED"` and breaks the frontend's status match). |
 | Recipients counter inflates per notification | That's by design — `notification_recipients` rows are cumulative inbox entries. Display **`unique_recipients`** (`COUNT(DISTINCT user_id)`) for "how many users", not `recipients` (total inbox rows). |
 | WebSocket "can't establish connection" in Firefox | Often a React StrictMode dev artifact — the cleanup aborts the in-flight WS handshake before the remount's socket opens. The second connection succeeds. Production (no StrictMode double-mount) doesn't have this. |
-| Trigger fires but no notification appears | Check the worker log for `deliver_notification` errors; verify the trigger's `tenant_id` and the resolved targets — PATIENT specs with no linked `user_id` resolve to nobody. |
+| Trigger fires but no notification appears | Check the worker log for `deliver_notification` errors; verify the trigger's `tenant_id` and the resolved targets — PATIENT specs with no linked `user_id` resolve to nobody. For a `MEDICATION_REMINDER`, check whether the patient is app-bound: `mobile_push_targets` has an active, confirmed row with `integration_id`, so the device owns the reminder (see Channel ownership above). |
