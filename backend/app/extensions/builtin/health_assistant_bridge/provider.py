@@ -3,9 +3,12 @@ import contextlib
 import datetime
 import logging
 import re
+import secrets
 from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.ai.schemas.nlp import MetricMappingRequest
@@ -486,6 +489,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ),
     # --- Phase 8: native push device registration (owner-scoped) ---
     ("POST", "notifications/register-device", "_register_push_device"),
+    ("POST", "notifications/confirm-device", "_confirm_push_device"),
     (
         "DELETE",
         re.compile(r"^notifications/register-device/(?P<device_id>[^/]+)$"),
@@ -3903,27 +3907,160 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
     # --- Phase 8: native push device registration -------------------------
 
+    @staticmethod
+    def _validate_push_endpoint(platform: str, endpoint_url: str) -> None:
+        """Reject a malformed or dangerous registration target (no SSRF surface).
+
+        UnifiedPush is an HTTPS URL the device controls; FCM is an opaque
+        registration token. Both are length-capped so a registration cannot
+        smuggle a huge payload into the column.
+        """
+        if platform == "unifiedpush":
+            parsed = urlparse(endpoint_url)
+            if parsed.scheme != "https" or not parsed.hostname:
+                raise BridgeError(
+                    400,
+                    "validation",
+                    "endpoint_url must be an https URL for the unifiedpush platform.",
+                )
+            if len(endpoint_url) > 2048:
+                raise BridgeError(400, "validation", "endpoint_url is too long (2048 char cap).")
+        else:
+            if len(endpoint_url) > 4096:
+                raise BridgeError(
+                    400, "validation", "FCM registration token is too long (4096 char cap)."
+                )
+
     async def _register_push_device(
         self, integration: UserIntegration, request: Any
-    ) -> dict[str, Any]:
-        """`POST /notifications/register-device` — refused on the bridge path.
+    ) -> Any:
+        """`POST /notifications/register-device` — challenge-gated registration.
 
-        BRG-010: accepting a caller-supplied ``endpoint_url`` on the bridge
-        credential lets a leaked secret redirect the owner's health
-        notifications to an attacker-controlled endpoint. Registration must be
-        proved by a user session (or a pairing proof minted in the app), so the
-        bridge path rejects it with a clear code. The service
-        (``mobile_push_service.register_device``) is unchanged for that
-        user-session path; ``GET /devices`` and ``DELETE
-        /notifications/register-device/{id}`` remain available for listing and
-        sign-out of devices already registered.
+        A caller-supplied ``endpoint_url`` on the bridge credential could let a
+        leaked secret redirect the owner's notifications, so the endpoint is
+        not trusted on registration alone. The row is stored **pending**,
+        bound to this integration, with a one-time random ``challenge_id``; the
+        server pushes ``{"type":"endpoint_challenge","challenge":<id>}`` (no
+        PHI) to that endpoint and answers ``202 {pending, challenge_id}``. The
+        endpoint becomes a delivery target only after the caller proves it
+        received the challenge via ``POST /notifications/confirm-device``.
+        Re-registering resets any active endpoint to pending + a fresh
+        challenge. See ``mobile_push_service.register_device``.
         """
-        raise BridgeError(
-            403,
-            "push_registration_forbidden",
-            "Push device registration requires an authenticated user session; "
-            "it is not available over the bridge credential.",
+        from app.core.database import AsyncSessionLocal
+        from app.services.notifications.mobile_push_service import (
+            register_device,
+            send_fcm,
+            send_unifiedpush,
         )
+
+        payload = await request.json()
+        device_id = (payload.get("device_id") or "").strip()
+        platform = (payload.get("platform") or "").strip().lower()
+        endpoint_url = (payload.get("endpoint_url") or "").strip()
+        if not device_id:
+            raise BridgeError(400, "validation", "'device_id' is required.")
+        if len(device_id) > 255:
+            raise BridgeError(400, "validation", "'device_id' is too long (255 char cap).")
+        if platform not in ("unifiedpush", "fcm"):
+            raise BridgeError(
+                400, "validation", "'platform' is required ('unifiedpush' or 'fcm')."
+            )
+        if not endpoint_url:
+            raise BridgeError(400, "validation", "'endpoint_url' is required.")
+        self._validate_push_endpoint(platform, endpoint_url)
+
+        challenge = secrets.token_urlsafe(32)
+        async with AsyncSessionLocal() as db:
+            target = await register_device(
+                db,
+                user_id=integration.user_id,
+                tenant_id=integration.tenant_id,
+                integration_id=integration.id,
+                device_id=device_id,
+                platform=platform,
+                endpoint_url=endpoint_url,
+                challenge_id=challenge,
+                encryption_pubkey=payload.get("encryption_pubkey"),
+                app_version=(payload.get("app_version") or None),
+                user_agent=(payload.get("user_agent") or None),
+            )
+
+        # Deliver the one-time challenge to the endpoint (reuses the same
+        # sender the notification fan-out uses). Best-effort: a transient
+        # sender failure leaves the row pending and the client can re-register.
+        challenge_payload = {"type": "endpoint_challenge", "challenge": challenge}
+        try:
+            if target.platform == "unifiedpush":
+                await send_unifiedpush(target, challenge_payload)
+            else:
+                await send_fcm(target, challenge_payload)
+        except Exception as e:  # never fail registration on a push error
+            logger.warning(
+                "Push challenge delivery to device %s failed: %s", target.device_id, e
+            )
+
+        return JSONResponse(
+            status_code=202,
+            content={"pending": True, "challenge_id": challenge},
+        )
+
+    async def _confirm_push_device(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """`POST /notifications/confirm-device` — activate a pending endpoint.
+
+        Body ``{challenge_id}``. The challenge is single-use and scoped to this
+        integration: an endpoint registered by another instance, a replay, or a
+        random value answers ``409 challenge_invalid``. A match clears the
+        challenge and marks the row active so the notification fan-out can
+        reach it.
+        """
+        from sqlalchemy import update
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.notification import MobilePushTarget
+
+        payload = await request.json()
+        challenge = (payload.get("challenge_id") or "").strip()
+        if not challenge:
+            raise BridgeError(400, "validation", "'challenge_id' is required.")
+
+        now = datetime.datetime.now(datetime.UTC)
+        async with AsyncSessionLocal() as db:
+            res = await db.execute(
+                update(MobilePushTarget)
+                .where(
+                    MobilePushTarget.tenant_id == integration.tenant_id,
+                    MobilePushTarget.integration_id == integration.id,
+                    MobilePushTarget.challenge_id == challenge,
+                )
+                .values(
+                    is_active=True,
+                    challenge_id=None,
+                    last_seen_at=now,
+                    updated_at=now,
+                )
+                .returning(
+                    MobilePushTarget.id,
+                    MobilePushTarget.device_id,
+                    MobilePushTarget.platform,
+                )
+            )
+            row = res.first()
+            if row is None:
+                await db.rollback()
+                raise BridgeError(
+                    409,
+                    "challenge_invalid",
+                    "Unknown or already-used endpoint challenge.",
+                )
+            await db.commit()
+        return {
+            "confirmed": True,
+            "device_id": row.device_id,
+            "platform": row.platform,
+        }
 
     async def _unregister_push_device(
         self, integration: UserIntegration, device_id: str, request: Any

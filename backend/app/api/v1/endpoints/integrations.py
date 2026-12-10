@@ -2229,6 +2229,17 @@ async def integration_api_proxy(
             bucket="ai",
         )
 
+    # The endpoint-challenge confirm is a cheap proof probe; cap it per
+    # integration so a leaked secret cannot brute-force challenge ids.
+    if path == "notifications/confirm-device":
+        await enforce_integration_rate_limit(
+            "integration_api_proxy_push_confirm",
+            str(integration.id),
+            max_requests=30,
+            window=300,
+            bucket="push_confirm",
+        )
+
     try:
         # Cursors are rows (plan 8 W1): hydrate before the handler runs so its
         # ``get_cursor`` sees stored values, and flush what it advances.

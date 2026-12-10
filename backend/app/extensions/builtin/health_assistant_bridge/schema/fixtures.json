@@ -398,6 +398,12 @@
         "start_date": "2026-10-01T00:00:00+00:00"
       }
     },
+    "POST notifications/confirm-device": {
+      "auth": "hmac",
+      "requestExample": {
+        "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+      }
+    },
     "POST notifications/read-all": {
       "auth": "hmac"
     },
@@ -672,8 +678,13 @@
     },
     {
       "route": "POST notifications/register-device",
-      "responseComponent": "MobilePushTarget",
+      "responseComponent": "DeviceRegistrationPending",
       "requestComponent": "DeviceRegistrationRequest"
+    },
+    {
+      "route": "POST notifications/confirm-device",
+      "responseComponent": "DeviceConfirmResult",
+      "requestComponent": "DeviceConfirmRequest"
     },
     {
       "route": "GET devices",
@@ -762,15 +773,15 @@
       "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS"
     },
     {
-      "status": 403,
+      "status": 409,
       "typed": true,
       "body": {
         "detail": {
-          "code": "push_registration_forbidden",
-          "message": "Push device registration requires an authenticated user session; it is not available over the bridge credential."
+          "code": "challenge_invalid",
+          "message": "Unknown or already-used endpoint challenge."
         }
       },
-      "note": "BRG-010 — push registration is refused on the bridge path (endpoint_url is not accepted from the machine credential)"
+      "note": "POST /notifications/confirm-device — the challenge is unknown, already used, or belongs to another integration (single-use, integration-scoped)"
     },
     {
       "status": 403,

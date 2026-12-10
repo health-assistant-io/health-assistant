@@ -50,6 +50,8 @@ async def register_device(
     device_id: str,
     platform: str,
     endpoint_url: str,
+    integration_id: UUID | None = None,
+    challenge_id: str | None = None,
     encryption_pubkey: str | None = None,
     app_version: str | None = None,
     user_agent: str | None = None,
@@ -61,6 +63,12 @@ async def register_device(
     etc.) updates the existing row instead of duplicating. Uses Postgres
     ``INSERT ... ON CONFLICT ... DO UPDATE`` so concurrent registrations
     don't race.
+
+    ``challenge_id`` marks the endpoint **pending**: the row is inactive until
+    the caller that received that one-time challenge confirms it. Passing no
+    challenge registers an already-active endpoint (the user-session / legacy
+    path). ``integration_id`` binds the (pending) endpoint to the instance that
+    registered it.
     """
     platform_norm = (platform or "").lower().strip()
     if platform_norm not in ("unifiedpush", "fcm"):
@@ -74,24 +82,28 @@ async def register_device(
         .values(
             user_id=user_id,
             tenant_id=tenant_id,
+            integration_id=integration_id,
             device_id=device_id,
             platform=platform_norm,
             endpoint_url=endpoint_url,
+            challenge_id=challenge_id,
             encryption_pubkey=encryption_pubkey,
             app_version=app_version,
             user_agent=user_agent,
-            is_active=True,
+            is_active=challenge_id is None,
             last_seen_at=now,
         )
         .on_conflict_do_update(
             index_elements=["user_id", "device_id"],
             set_={
+                "integration_id": integration_id,
                 "platform": platform_norm,
                 "endpoint_url": endpoint_url,
+                "challenge_id": challenge_id,
                 "encryption_pubkey": encryption_pubkey,
                 "app_version": app_version,
                 "user_agent": user_agent,
-                "is_active": True,
+                "is_active": challenge_id is None,
                 "last_seen_at": now,
                 "updated_at": now,
             },
@@ -109,6 +121,9 @@ async def unregister_device(db: AsyncSession, *, user_id: UUID, device_id: str) 
     exposed — the row is retained for audit + to detect a re-registration
     of the same device id (which re-activates it via the upsert above).
 
+    Clears any pending challenge so a cancelled registration can never be
+    confirmed after sign-out.
+
     Returns True if a row was deactivated, False if no such (user, device)
     pair exists."""
     now = datetime.datetime.now(datetime.UTC)
@@ -119,7 +134,7 @@ async def unregister_device(db: AsyncSession, *, user_id: UUID, device_id: str) 
             MobilePushTarget.device_id == device_id,
             MobilePushTarget.is_active.is_(True),
         )
-        .values(is_active=False, updated_at=now, last_seen_at=now)
+        .values(is_active=False, challenge_id=None, updated_at=now, last_seen_at=now)
     )
     await db.commit()
     return (res.rowcount or 0) > 0
@@ -141,11 +156,16 @@ async def list_devices(
 
 
 async def active_targets_for_user(db: AsyncSession, *, user_id: UUID) -> list[MobilePushTarget]:
-    """Read the active push targets for a user — used by the dispatch task."""
+    """Read the confirmed (active) push targets for a user — the dispatch task.
+
+    A pending registration (``challenge_id`` set) is never a delivery target:
+    the caller has not yet proved it receives pushes at that endpoint.
+    """
     res = await db.execute(
         select(MobilePushTarget).where(
             MobilePushTarget.user_id == user_id,
             MobilePushTarget.is_active.is_(True),
+            MobilePushTarget.challenge_id.is_(None),
         )
     )
     return list(res.scalars().all())

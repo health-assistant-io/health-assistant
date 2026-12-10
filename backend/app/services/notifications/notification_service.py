@@ -376,6 +376,7 @@ async def _has_push_subscription(session: AsyncSession, user_id: UUID) -> bool:
         and_(
             MobilePushTarget.user_id == user_id,
             MobilePushTarget.is_active.is_(True),
+            MobilePushTarget.challenge_id.is_(None),
         )
     )
     return (await session.execute(mobile_stmt)).first() is not None

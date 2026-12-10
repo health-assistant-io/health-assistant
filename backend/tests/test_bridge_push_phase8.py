@@ -111,45 +111,286 @@ def _post_request(payload: dict | None = None):
 
 
 # =========================================================================
-# Registration (refused on the bridge credential — BRG-010)
+# Registration — endpoint challenge handshake (BRG-010)
 # =========================================================================
 
 
-@pytest.mark.asyncio
-async def test_register_device_refused_on_bridge_credential(bridge_owner):
-    """BRG-010: the bridge must not accept a caller-supplied endpoint_url.
+def _payload(response) -> dict:
+    import json
 
-    A leaked api_secret could otherwise point the owner's health notifications
-    at an attacker endpoint. Registration requires a user session, so the
-    bridge path answers 403 and creates no row.
-    """
+    return json.loads(response.body)
+
+
+async def _register(provider, integration, payload: dict):
+    return await provider.handle_api_request(
+        integration=integration,
+        path="notifications/register-device",
+        method="POST",
+        request=_post_request(payload),
+    )
+
+
+async def _confirm(provider, integration, challenge: str):
+    return await provider.handle_api_request(
+        integration=integration,
+        path="notifications/confirm-device",
+        method="POST",
+        request=_post_request({"challenge_id": challenge}),
+    )
+
+
+def _spy_sender(monkeypatch):
+    """Capture UnifiedPush sends; return the list of (endpoint, payload)."""
+    from app.services.notifications import mobile_push_service as svc
+
+    sent: list[tuple[str, dict]] = []
+
+    async def fake_send(target, payload):
+        sent.append((target.endpoint_url, payload))
+
+    monkeypatch.setattr(svc, "send_unifiedpush", fake_send)
+    return sent
+
+
+@pytest.mark.asyncio
+async def test_register_device_returns_202_pending_and_pushes_challenge(
+    bridge_owner, monkeypatch
+):
+    """Registration stores a pending, integration-bound row and pushes a challenge."""
+    ctx = bridge_owner
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    sent = _spy_sender(monkeypatch)
+
+    response = await _register(
+        provider,
+        integration,
+        {
+            "device_id": "pocophone-001",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/topic-1",
+        },
+    )
+
+    assert response.status_code == 202
+    body = _payload(response)
+    assert body["pending"] is True
+    assert body["challenge_id"]
+
+    # The challenge (only) was pushed to the endpoint — never a health payload.
+    assert sent == [
+        (
+            "https://ntfy.example.test/topic-1",
+            {"type": "endpoint_challenge", "challenge": body["challenge_id"]},
+        )
+    ]
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(MobilePushTarget).where(
+                    MobilePushTarget.user_id == ctx["user_id"],
+                    MobilePushTarget.device_id == "pocophone-001",
+                )
+            )
+        ).scalar_one()
+    assert row.is_active is False
+    assert row.challenge_id == body["challenge_id"]
+    assert row.integration_id == ctx["integration_id"]
+
+
+@pytest.mark.asyncio
+async def test_unconfirmed_endpoint_receives_no_notifications(bridge_owner, monkeypatch):
+    """A registered-but-unconfirmed endpoint is never a delivery target."""
+    from app.services.notifications import mobile_push_service as svc
+
+    ctx = bridge_owner
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    sent = _spy_sender(monkeypatch)
+
+    await _register(
+        provider,
+        integration,
+        {
+            "device_id": "pending-1",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/pending",
+        },
+    )
+    sent.clear()  # drop the challenge push
+
+    async with AsyncSessionLocal() as db:
+        results = await svc.dispatch(db, user_id=ctx["user_id"], payload={"title": "BP 180/120"})
+    assert results == []
+    assert sent == []  # the pending endpoint received no health payload
+
+
+@pytest.mark.asyncio
+async def test_confirm_activates_endpoint_and_delivery_reaches_it(bridge_owner, monkeypatch):
+    ctx = bridge_owner
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    sent = _spy_sender(monkeypatch)
+
+    response = await _register(
+        provider,
+        integration,
+        {
+            "device_id": "device-ok",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/ok",
+        },
+    )
+    challenge = _payload(response)["challenge_id"]
+
+    confirmed = await _confirm(provider, integration, challenge)
+    assert confirmed["confirmed"] is True
+    assert confirmed["device_id"] == "device-ok"
+
+    from app.services.notifications import mobile_push_service as svc
+
+    async with AsyncSessionLocal() as db:
+        results = await svc.dispatch(db, user_id=ctx["user_id"], payload={"title": "ready"})
+    assert [r["device_id"] for r in results] == ["device-ok"]
+    assert sent[-1] == ("https://ntfy.example.test/ok", {"title": "ready"})
+
+
+@pytest.mark.asyncio
+async def test_attacker_endpoint_stays_pending_and_gets_no_phi(bridge_owner, monkeypatch):
+    """A leaked secret registers an attacker endpoint; without a confirm it
+    stays pending and never receives patient data."""
+    from app.services.notifications import mobile_push_service as svc
+
+    ctx = bridge_owner
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    sent = _spy_sender(monkeypatch)
+
+    await _register(
+        provider,
+        integration,
+        {
+            "device_id": "attacker-1",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://attacker.example.test/collect",
+        },
+    )
+    sent.clear()
+
+    async with AsyncSessionLocal() as db:
+        await svc.dispatch(db, user_id=ctx["user_id"], payload={"title": "HbA1c 7.1%"})
+
+    assert all(payload.get("type") == "endpoint_challenge" for _, payload in sent)
+    assert sent == []
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(MobilePushTarget).where(MobilePushTarget.device_id == "attacker-1")
+            )
+        ).scalar_one()
+    assert row.is_active is False
+    assert row.challenge_id is not None
+
+
+@pytest.mark.asyncio
+async def test_changing_an_active_endpoint_requires_reconfirm(bridge_owner, monkeypatch):
+    ctx = bridge_owner
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    sent = _spy_sender(monkeypatch)
+
+    first = await _register(
+        provider,
+        integration,
+        {
+            "device_id": "device-chg",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/old",
+        },
+    )
+    await _confirm(provider, integration, _payload(first)["challenge_id"])
+
+    second = await _register(
+        provider,
+        integration,
+        {
+            "device_id": "device-chg",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/new",
+        },
+    )
+    assert _payload(second)["pending"] is True
+
+    from app.services.notifications import mobile_push_service as svc
+
+    sent.clear()
+    async with AsyncSessionLocal() as db:
+        results = await svc.dispatch(db, user_id=ctx["user_id"], payload={"title": "x"})
+    assert results == []  # neither the old nor the new endpoint receives yet
+
+    await _confirm(provider, integration, _payload(second)["challenge_id"])
+    async with AsyncSessionLocal() as db:
+        results = await svc.dispatch(db, user_id=ctx["user_id"], payload={"title": "x"})
+    assert results and sent[-1][0] == "https://ntfy.example.test/new"
+
+
+@pytest.mark.asyncio
+async def test_challenge_is_single_use(bridge_owner, monkeypatch):
     from app.extensions.sdk import BridgeError
 
     ctx = bridge_owner
     integration = await _load_integration(ctx["integration_id"])
     provider = HealthAssistantBridgeProvider()
+    _spy_sender(monkeypatch)
+
+    response = await _register(
+        provider,
+        integration,
+        {
+            "device_id": "device-once",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/once",
+        },
+    )
+    challenge = _payload(response)["challenge_id"]
+    await _confirm(provider, integration, challenge)
 
     with pytest.raises(BridgeError) as exc:
-        await provider.handle_api_request(
-            integration=integration,
-            path="notifications/register-device",
-            method="POST",
-            request=_post_request(
-                {
-                    "device_id": "pocophone-001",
-                    "platform": "unifiedpush",
-                    "endpoint_url": "https://attacker.example.test/collect",
-                }
-            ),
-        )
-    assert exc.value.status_code == 403
-    assert exc.value.code == "push_registration_forbidden"
+        await _confirm(provider, integration, challenge)
+    assert exc.value.status_code == 409
+    assert exc.value.code == "challenge_invalid"
 
-    async with AsyncSessionLocal() as db:
-        res = await db.execute(
-            select(MobilePushTarget).where(MobilePushTarget.user_id == ctx["user_id"])
-        )
-        assert res.scalars().all() == []
+
+@pytest.mark.asyncio
+async def test_confirm_other_integrations_challenge_is_409(bridge_owner, monkeypatch):
+    from app.extensions.sdk import BridgeError
+
+    ctx = bridge_owner
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    _spy_sender(monkeypatch)
+
+    response = await _register(
+        provider,
+        integration,
+        {
+            "device_id": "device-a",
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/a",
+        },
+    )
+    challenge = _payload(response)["challenge_id"]
+
+    # A second integration in the same tenant/owner must not confirm it.
+    other = await _load_integration(ctx["integration_id"])
+    other.id = uuid.uuid4()
+
+    with pytest.raises(BridgeError) as exc:
+        await _confirm(provider, other, challenge)
+    assert exc.value.status_code == 409
+    assert exc.value.code == "challenge_invalid"
+
 
 
 @pytest.mark.asyncio
@@ -477,3 +718,34 @@ async def test_emit_creates_push_delivery_for_mobile_only_user(bridge_owner, mon
     async with AsyncSessionLocal() as db:
         delivery.status = NotificationStatus.DELIVERED
         await db.commit()
+
+
+# =========================================================================
+# Migration 0035 — the challenge handshake columns land on the table
+# =========================================================================
+
+
+@pytest.mark.asyncio
+async def test_mobile_push_targets_has_challenge_columns():
+    """0035 adds ``integration_id`` + ``challenge_id`` (and their lookup index)."""
+    from sqlalchemy import text
+
+    async with AsyncSessionLocal() as db:
+        res = await db.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_name = 'mobile_push_targets'"
+            )
+        )
+        columns = {row[0] for row in res}
+        idx = await db.execute(
+            text(
+                "SELECT indexname FROM pg_indexes "
+                "WHERE tablename = 'mobile_push_targets'"
+            )
+        )
+        indexes = {row[0] for row in idx}
+
+    assert {"integration_id", "challenge_id"} <= columns
+    assert "ix_mobile_push_targets_integration_challenge" in indexes
+

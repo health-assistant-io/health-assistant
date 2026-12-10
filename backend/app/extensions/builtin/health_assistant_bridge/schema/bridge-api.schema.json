@@ -46,6 +46,9 @@
       }
     },
     "codes": {
+      "challenge_invalid": [
+        409
+      ],
       "hitl_conflict": [
         409
       ],
@@ -57,9 +60,6 @@
       ],
       "payload_too_large": [
         413
-      ],
-      "push_registration_forbidden": [
-        403
       ],
       "replay": [
         401
@@ -3883,6 +3883,72 @@
           "endpoint_url": "https://push.example/endpoint/abc",
           "app_version": "2.1.0",
           "user_agent": "HealthAssistant-Android/2.1.0"
+        }
+      ]
+    },
+    "DeviceRegistrationPending": {
+      "type": "object",
+      "properties": {
+        "pending": {
+          "type": "boolean"
+        },
+        "challenge_id": {
+          "type": "string",
+          "description": "One-time challenge pushed to the endpoint; echo it to confirm"
+        }
+      },
+      "required": [
+        "pending",
+        "challenge_id"
+      ],
+      "description": "202: the endpoint was stored pending and the server pushed a one-time challenge to it; call POST /notifications/confirm-device to activate",
+      "examples": [
+        {
+          "pending": true,
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        }
+      ]
+    },
+    "DeviceConfirmRequest": {
+      "type": "object",
+      "properties": {
+        "challenge_id": {
+          "type": "string",
+          "description": "The challenge_id returned by register-device"
+        }
+      },
+      "required": [
+        "challenge_id"
+      ],
+      "examples": [
+        {
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        }
+      ]
+    },
+    "DeviceConfirmResult": {
+      "type": "object",
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "device_id",
+        "platform"
+      ],
+      "examples": [
+        {
+          "confirmed": true,
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush"
         }
       ]
     },
@@ -9271,6 +9337,17 @@
     },
     {
       "method": "POST",
+      "path": "notifications/confirm-device",
+      "pattern": "notifications/confirm-device",
+      "handler": "_confirm_push_device",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/DeviceConfirmRequest"
+      },
+      "component": "DeviceConfirmResult"
+    },
+    {
+      "method": "POST",
       "path": "notifications/read-all",
       "pattern": "notifications/read-all",
       "handler": "_notification_read_all",
@@ -9286,7 +9363,8 @@
       "request": {
         "$ref": "#/components/DeviceRegistrationRequest"
       },
-      "component": "MobilePushTarget"
+      "component": "DeviceRegistrationPending",
+      "successStatus": 202
     },
     {
       "method": "POST",

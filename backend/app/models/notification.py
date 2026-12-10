@@ -362,6 +362,24 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     # (user_id, device_id) pair identifies a single device end-to-end.
     device_id = Column(String(255), nullable=False)
 
+    # The integration instance that registered this endpoint. Delivery is by
+    # owner (a user may have several integrations), but the challenge handshake
+    # scopes a pending endpoint to exactly this instance so another leaked
+    # bridge credential cannot confirm it. NULL for legacy rows registered
+    # before the challenge handshake existed.
+    integration_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("user_integrations.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+
+    # Non-NULL while the endpoint is *pending*: the server pushed this one-time
+    # challenge to ``endpoint_url`` and only a caller that received it can
+    # confirm the endpoint. Confirmation clears it; delivery and
+    # ``_has_push_subscription`` require it NULL.
+    challenge_id = Column(String(64), nullable=True)
+
     # ``unifiedpush`` (HTTP POST to a user-chosen distributor endpoint) or
     # ``fcm`` (Firebase Cloud Messaging). Stored as a free-form string — the
     # dispatch task switches on it; we deliberately do NOT bind this to a
@@ -436,6 +454,11 @@ Index(
     "ix_mobile_push_targets_user_active",
     MobilePushTarget.user_id,
     MobilePushTarget.is_active,
+)
+Index(
+    "ix_mobile_push_targets_integration_challenge",
+    MobilePushTarget.integration_id,
+    MobilePushTarget.challenge_id,
 )
 UniqueConstraint(
     MobilePushTarget.user_id,

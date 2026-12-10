@@ -1603,6 +1603,32 @@ def _authored_components(extracted):
             "user_agent": "HealthAssistant-Android/2.1.0",
         },
     )
+    c["DeviceRegistrationPending"] = _obj(
+        {
+            "pending": {"type": "boolean"},
+            "challenge_id": _s("One-time challenge pushed to the endpoint; echo it to confirm"),
+        },
+        required=["pending", "challenge_id"],
+        description=(
+            "202: the endpoint was stored pending and the server pushed a one-time "
+            "challenge to it; call POST /notifications/confirm-device to activate"
+        ),
+        example={"pending": True, "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"},
+    )
+    c["DeviceConfirmRequest"] = _obj(
+        {"challenge_id": _s("The challenge_id returned by register-device")},
+        required=["challenge_id"],
+        example={"challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"},
+    )
+    c["DeviceConfirmResult"] = _obj(
+        {
+            "confirmed": {"type": "boolean"},
+            "device_id": _s(),
+            "platform": _s(),
+        },
+        required=["confirmed", "device_id", "platform"],
+        example={"confirmed": True, "device_id": "install-7f2a", "platform": "unifiedpush"},
+    )
     c["MobilePushTarget"] = _obj(
         {
             "id": _s(),
@@ -2036,6 +2062,7 @@ def _handler_request_overrides():
         "_notification_set_preference": "PreferenceToggleRequest",
         "_notification_create_trigger": "TriggerCreateRequest",
         "_register_push_device": "DeviceRegistrationRequest",
+        "_confirm_push_device": "DeviceConfirmRequest",
     }
 
 
@@ -2131,7 +2158,11 @@ def _response_table(authored):
         ("POST", "notifications/triggers"): comp("TriggerCreateResult"),
         ("DELETE", "notifications/triggers/{trigger_id}"): comp("DeleteResult"),
         ("PATCH", "notifications/{recipient_id}/{action}"): comp("StatusAck"),
-        ("POST", "notifications/register-device"): comp("MobilePushTarget"),
+        ("POST", "notifications/register-device"): {
+            **comp("DeviceRegistrationPending"),
+            "successStatus": 202,
+        },
+        ("POST", "notifications/confirm-device"): comp("DeviceConfirmResult"),
         ("DELETE", "notifications/register-device/{device_id}"): comp("DeviceDeleteResult"),
         ("GET", "devices"): env("MobilePushTarget"),
     }
@@ -2302,6 +2333,9 @@ def _route_examples():
             "app_version": "2.1.0",
             "user_agent": "HealthAssistant-Android/2.1.0",
         },
+        ("POST", "notifications/confirm-device"): {
+            "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w",
+        },
     }
 
 
@@ -2356,15 +2390,15 @@ def _error_fixtures():
             "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS",
         },
         {
-            "status": 403,
+            "status": 409,
             "typed": True,
             "body": {
                 "detail": {
-                    "code": "push_registration_forbidden",
-                    "message": "Push device registration requires an authenticated user session; it is not available over the bridge credential.",
+                    "code": "challenge_invalid",
+                    "message": "Unknown or already-used endpoint challenge.",
                 }
             },
-            "note": "BRG-010 — push registration is refused on the bridge path (endpoint_url is not accepted from the machine credential)",
+            "note": "POST /notifications/confirm-device — the challenge is unknown, already used, or belongs to another integration (single-use, integration-scoped)",
         },
         {
             "status": 403,
@@ -2484,7 +2518,8 @@ def _component_examples(components, by_key):
         ("GET", "notifications/triggers", None, "NotificationTrigger"),
         ("POST", "notifications/triggers", "TriggerCreateRequest", "TriggerCreateResult"),
         ("PATCH", "notifications/{recipient_id}/{action}", None, "StatusAck"),
-        ("POST", "notifications/register-device", "DeviceRegistrationRequest", "MobilePushTarget"),
+        ("POST", "notifications/register-device", "DeviceRegistrationRequest", "DeviceRegistrationPending"),
+        ("POST", "notifications/confirm-device", "DeviceConfirmRequest", "DeviceConfirmResult"),
         ("GET", "devices", None, "MobilePushTarget"),
         ("DELETE", "medications/{medication_id}", None, "DeleteResult"),
         ("POST", "medications", "MedicationCreateRequest", "Medication"),
