@@ -202,6 +202,12 @@
     "description": "How the self-hosted, open-source Health Assistant Android app reads Health Connect data (heart rate, steps, weight, SpO2, sleep) and pushes it through the Bridge integration to your server — offline-first, privacy-first, no third-party cloud."
    },
    {
+    "id": "health-connect-type-map",
+    "file": "HEALTH_CONNECT_TYPE_MAP.md",
+    "title": "Health Connect type map",
+    "description": "The contract between the Android app's Health Connect reader and the server catalog: one row per type with its slug, code, coding system, value type, canonical unit, and the categorical state codes for sleep stages, exercise types and menstrual flow."
+   },
+   {
     "id": "cloud-calendars-dev",
     "file": "dev/cloud-calendars.md",
     "title": "Cloud calendars — implementation",
