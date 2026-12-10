@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.14.0-rc.6] - 2026-12-10
+
+### Fixed
+
+- **Release artifacts now pin the release tag, not `main`.** A tag created by CI did not trigger the image build, so `manifest.json` named `:main@sha256:…` images — a branch ref that the post-publish smoke refuses. A CI-created tag now dispatches its own image build, and the release gate only accepts a build made from the tag, so the manifest names `:<version>@sha256:…`.
+
 ## [v0.14.0-rc.5] - 2026-12-10
 
 ### Fixed
