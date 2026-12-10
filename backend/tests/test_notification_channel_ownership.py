@@ -62,8 +62,17 @@ def frozen_clock(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-async def _make_scene(*, with_endpoint: bool, integration_bound: bool = True) -> dict:
-    """Create a tenant, user, patient, bridge integration and due trigger."""
+async def _make_scene(
+    *,
+    with_endpoint: bool,
+    integration_bound: bool = True,
+    reminders_enabled: bool | None = True,
+) -> dict:
+    """Create a tenant, user, patient, bridge integration and due trigger.
+
+    ``reminders_enabled=None`` omits the column on insert, modelling an older
+    app that does not send the capability (the server default is false).
+    """
     tenant_id = uuid.uuid4()
     user_id = uuid.uuid4()
     patient_id = uuid.uuid4()
@@ -110,20 +119,21 @@ async def _make_scene(*, with_endpoint: bool, integration_bound: bool = True) ->
         )
         await db.flush()
         if with_endpoint:
-            db.add(
-                MobilePushTarget(
-                    id=uuid.uuid4(),
-                    tenant_id=tenant_id,
-                    user_id=user_id,
-                    integration_id=integration_id if integration_bound else None,
-                    device_id=f"device-{uuid.uuid4().hex[:8]}",
-                    platform="unifiedpush",
-                    endpoint_url="https://ntfy.example.test/channel",
-                    is_active=True,
-                    challenge_id=None,
-                    last_seen_at=_FROZEN["now"] - timedelta(hours=1),
-                )
-            )
+            target_kwargs = {
+                "id": uuid.uuid4(),
+                "tenant_id": tenant_id,
+                "user_id": user_id,
+                "integration_id": integration_id if integration_bound else None,
+                "device_id": f"device-{uuid.uuid4().hex[:8]}",
+                "platform": "unifiedpush",
+                "endpoint_url": "https://ntfy.example.test/channel",
+                "is_active": True,
+                "challenge_id": None,
+                "last_seen_at": _FROZEN["now"] - timedelta(hours=1),
+            }
+            if reminders_enabled is not None:
+                target_kwargs["reminders_enabled"] = reminders_enabled
+            db.add(MobilePushTarget(**target_kwargs))
         trigger = NotificationTrigger(
             tenant_id=tenant_id,
             patient_id=patient_id,
@@ -213,6 +223,39 @@ async def _deactivate_endpoints(user_id) -> None:
         await db.commit()
 
 
+async def _register_via_bridge(integration_id, payload: dict):
+    """Drive the real bridge register-device path (body parsing + storage)."""
+    from app.extensions.builtin.health_assistant_bridge.provider import (
+        HealthAssistantBridgeProvider,
+    )
+
+    async with AsyncSessionLocal() as db:
+        integration = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration_id))
+        ).scalar_one()
+    request = AsyncMock()
+    request.json = AsyncMock(return_value=payload)
+    request.query_params = {}
+    return await HealthAssistantBridgeProvider().handle_api_request(
+        integration=integration,
+        path="notifications/register-device",
+        method="POST",
+        request=request,
+    )
+
+
+async def _load_target(user_id, device_id) -> MobilePushTarget:
+    async with AsyncSessionLocal() as db:
+        return (
+            await db.execute(
+                select(MobilePushTarget).where(
+                    MobilePushTarget.user_id == user_id,
+                    MobilePushTarget.device_id == device_id,
+                )
+            )
+        ).scalar_one()
+
+
 @pytest.fixture(autouse=True)
 def _isolate_push(monkeypatch):
     """No Redis / Celery in these tests."""
@@ -255,6 +298,150 @@ async def test_app_bound_patient_suppresses_then_restores_after_endpoint_removal
     notifications = await _notifications(scene["patient_id"])
     assert len(notifications) == 1
     assert notifications[0].type == NotificationType.MEDICATION_REMINDER
+
+
+@pytest.mark.asyncio
+async def test_reminders_disabled_endpoint_keeps_server_reminder(frozen_clock):
+    """A bound device with local reminders off must not create a silent gap."""
+    scene = await _make_scene(with_endpoint=True, reminders_enabled=False)
+
+    await _run_pass()
+
+    notifications = await _notifications(scene["patient_id"])
+    assert [n.type for n in notifications] == [NotificationType.MEDICATION_REMINDER]
+    assert await _suppression_audits(scene["patient_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_older_app_without_reminders_flag_keeps_server_reminder(frozen_clock):
+    """An absent capability field defaults to false — the server keeps sending."""
+    scene = await _make_scene(with_endpoint=True, reminders_enabled=None)
+
+    await _run_pass()
+
+    notifications = await _notifications(scene["patient_id"])
+    assert [n.type for n in notifications] == [NotificationType.MEDICATION_REMINDER]
+    assert await _suppression_audits(scene["patient_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_reminders_flag_flips_false_and_next_pass_resumes(frozen_clock):
+    scene = await _make_scene(with_endpoint=True, reminders_enabled=True)
+
+    await _run_pass()
+    assert await _notifications(scene["patient_id"]) == []
+
+    async with AsyncSessionLocal() as db:
+        target = (
+            await db.execute(
+                select(MobilePushTarget).where(MobilePushTarget.user_id == scene["user_id"])
+            )
+        ).scalar_one()
+        target.reminders_enabled = False
+        await db.commit()
+
+    frozen_clock["now"] = datetime(2026, 12, 11, 9, 0, 5, tzinfo=UTC)
+    await _run_pass()
+
+    notifications = await _notifications(scene["patient_id"])
+    assert [n.type for n in notifications] == [NotificationType.MEDICATION_REMINDER]
+
+
+# ---------------------------------------------------------------------------
+# Register-device capability field (the B0 handshake)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("sent_flag", "expected"),
+    [(True, True), (False, False), (None, False)],
+)
+async def test_register_device_stores_reminders_enabled(
+    frozen_clock, monkeypatch, sent_flag, expected
+):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = f"cap-{uuid.uuid4().hex[:8]}"
+    payload = {
+        "device_id": device_id,
+        "platform": "unifiedpush",
+        "endpoint_url": "https://ntfy.example.test/capability",
+    }
+    if sent_flag is not None:
+        payload["reminders_enabled"] = sent_flag
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+
+    response = await _register_via_bridge(scene["integration_id"], payload)
+
+    assert response.status_code == 202
+    target = await _load_target(scene["user_id"], device_id)
+    assert target.reminders_enabled is expected
+
+
+@pytest.mark.asyncio
+async def test_register_device_rejects_non_boolean_reminders_enabled(frozen_clock, monkeypatch):
+    from app.extensions.sdk import BridgeError
+
+    scene = await _make_scene(with_endpoint=False)
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+
+    with pytest.raises(BridgeError) as exc:
+        await _register_via_bridge(
+            scene["integration_id"],
+            {
+                "device_id": "cap-bad",
+                "platform": "unifiedpush",
+                "endpoint_url": "https://ntfy.example.test/bad",
+                "reminders_enabled": "true",
+            },
+        )
+    assert exc.value.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_register_device_refreshes_reminders_enabled(frozen_clock, monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = "cap-refresh"
+    payload = {
+        "device_id": device_id,
+        "platform": "unifiedpush",
+        "endpoint_url": "https://ntfy.example.test/capability-refresh",
+        "reminders_enabled": True,
+    }
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+
+    await _register_via_bridge(scene["integration_id"], payload)
+    assert (await _load_target(scene["user_id"], device_id)).reminders_enabled is True
+
+    payload["reminders_enabled"] = False
+    await _register_via_bridge(scene["integration_id"], payload)
+    assert (await _load_target(scene["user_id"], device_id)).reminders_enabled is False
+
+
+# ---------------------------------------------------------------------------
+# Non-binding cases
+# ---------------------------------------------------------------------------
 
 
 @pytest.mark.asyncio
@@ -376,6 +563,7 @@ async def test_app_binding_is_scoped_to_the_integrations_patient(frozen_clock):
                 endpoint_url="https://ntfy.example.test/sibling",
                 is_active=True,
                 challenge_id=None,
+                reminders_enabled=True,
                 last_seen_at=_FROZEN["now"] - timedelta(hours=1),
             )
         )

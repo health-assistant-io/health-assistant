@@ -583,7 +583,8 @@ class NotificationManager:
         registered through a bridge integration bound to **this** patient:
         ``integration_id`` set (the user-session registration path leaves it
         NULL), the integration's ``patient_id`` equals the patient and its
-        status is ACTIVE, ``is_active`` true, no pending challenge, and
+        status is ACTIVE, ``is_active`` true, no pending challenge,
+        ``reminders_enabled`` true (the app actually schedules), and
         ``last_seen_at`` inside ``NOTIFICATION_APP_BOUND_FRESHNESS_DAYS``.
         Detection reads the endpoint table on every pass, so deactivating or
         ageing out the endpoint restores server reminders immediately.
@@ -610,6 +611,7 @@ class NotificationManager:
                 UserIntegration.status == IntegrationStatus.ACTIVE,
                 MobilePushTarget.is_active.is_(True),
                 MobilePushTarget.challenge_id.is_(None),
+                MobilePushTarget.reminders_enabled.is_(True),
                 MobilePushTarget.last_seen_at.is_not(None),
                 MobilePushTarget.last_seen_at >= cutoff,
             )

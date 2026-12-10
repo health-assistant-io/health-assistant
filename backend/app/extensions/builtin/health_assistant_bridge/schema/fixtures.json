@@ -1173,7 +1173,8 @@
           "platform": "unifiedpush",
           "endpoint_url": "https://push.example/endpoint/abc",
           "app_version": "2.1.0",
-          "user_agent": "HealthAssistant-Android/2.1.0"
+          "user_agent": "HealthAssistant-Android/2.1.0",
+          "reminders_enabled": true
         },
         "request": {
           "device_id": "install-7f2a",

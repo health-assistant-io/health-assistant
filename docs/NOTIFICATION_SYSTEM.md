@@ -329,13 +329,16 @@ PRN (`as_needed`) medications never get a reminder trigger.
 #### Channel ownership (medication reminders)
 
 A patient is **app-bound** when a confirmed push endpoint is registered
-through a bridge integration **bound to that patient** and still fresh:
-a `mobile_push_targets` row with `integration_id` set, `is_active = true`,
-no pending `challenge_id`, and `last_seen_at` within
+through a bridge integration **bound to that patient**, still fresh, and the
+app reports that it schedules reminders: a `mobile_push_targets` row with
+`integration_id` set, `is_active = true`, no pending `challenge_id`,
+`reminders_enabled = true`, and `last_seen_at` within
 `NOTIFICATION_APP_BOUND_FRESHNESS_DAYS`; the joined `user_integrations` row
 must be `ACTIVE` and its `patient_id` must equal the patient. Matching only
-the user would over-suppress when one account owns two patients. For an
-app-bound patient the companion app owns medication reminders: the
+the user would over-suppress when one account owns two patients. The app
+sends `reminders_enabled` on every `POST /notifications/register-device`
+(heartbeat); absent means `false`, so an older app keeps server reminders.
+For an app-bound patient the companion app owns medication reminders: the
 scheduled trigger still fires and advances its schedule, but the server
 skips the `MEDICATION_REMINDER` fan-out and writes one PHI-free
 `audit_events` row (`action = notification.suppress_medication_reminder`,
@@ -343,10 +346,10 @@ kind + patient id + reason code only). Result, security and system
 notification kinds are never suppressed. `emit(..., app_bound_suppressible=False)`
 opts a caller out (the missed-dose escalation does this — the device never
 produces that signal). Because ownership is re-read on every pass, signing
-the app out, deactivating its endpoint, or letting it age past the window
-restores server reminders on the next pass. The operator flag
-`NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS` (default `true`)
-disables the rule.
+the app out, turning its reminders off, deactivating its endpoint, or letting
+it age past the window restores server reminders on the next pass. The
+operator flag `NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS`
+(default `true`) disables the rule.
 
 **Accepted risk:** before the freshness window expires, an uninstalled app
 can still suppress the patient's server reminders; the window bounds that

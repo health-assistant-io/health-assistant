@@ -433,6 +433,16 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     user_agent = Column(String(512), nullable=True)
 
     is_active = Column(Boolean, default=True, nullable=False)
+    # The app reports whether its local medication reminders are currently on.
+    # False (the default, and what an older app that omits the field
+    # registers) means the server must keep emitting medication reminders:
+    # a bound device that schedules nothing must never create a silent gap.
+    reminders_enabled = Column(
+        Boolean,
+        default=False,
+        nullable=False,
+        server_default="false",
+    )
     last_seen_at = Column(
         DateTime(timezone=True),
         nullable=True,
@@ -452,6 +462,7 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
             "app_version": self.app_version,
             "user_agent": self.user_agent,
             "is_active": self.is_active,
+            "reminders_enabled": self.reminders_enabled,
             "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

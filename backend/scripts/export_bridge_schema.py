@@ -1679,6 +1679,13 @@ def _authored_components(extracted):
             "encryption_pubkey": _s("Optional HPKE public key (reserved)"),
             "app_version": _s(),
             "user_agent": _s(),
+            "reminders_enabled": {
+                "type": "boolean",
+                "description": (
+                    "The app's local medication reminders switch; re-sent on every "
+                    "register/heartbeat. Absent = false (older app)."
+                ),
+            },
         },
         required=["device_id", "platform", "endpoint_url"],
         example={
@@ -1687,6 +1694,7 @@ def _authored_components(extracted):
             "endpoint_url": "https://push.example/endpoint/abc",
             "app_version": "2.1.0",
             "user_agent": "HealthAssistant-Android/2.1.0",
+            "reminders_enabled": True,
         },
     )
     c["DeviceRegistrationPending"] = _obj(

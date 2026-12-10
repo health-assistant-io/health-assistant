@@ -440,6 +440,7 @@ export interface DeviceRegistrationRequest {
   encryption_pubkey?: string;
   app_version?: string;
   user_agent?: string;
+  reminders_enabled?: boolean;
 }
 
 export interface Doctor {
