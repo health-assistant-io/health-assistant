@@ -28,6 +28,7 @@ from app.ai.assistance.turns import (
     sse_keep_alive,
     stream_error_frame,
 )
+from app.ai.providers.service import PHIProviderNotAllowedError
 from app.ai.schemas.assistance import (
     AIAssistanceRequest,
     AIAssistanceResponse,
@@ -125,6 +126,11 @@ async def assist_user(
             message=result.get("message"),
             success=True,
         )
+    except PHIProviderNotAllowedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
     except Exception:
         import logging
 

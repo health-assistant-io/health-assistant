@@ -260,9 +260,10 @@ class AITaskAssignmentCreate(BaseModel):
     phi_allowed: bool = Field(
         default=False,
         description=(
-            "D17 PHI scope guard (decision_* assignments only): explicit "
-            "opt-in that lets PHI-adjacent dispatches run on this slot. "
-            "False by default; rejected on non-decision task types."
+            "D17 PHI scope guard (PHI-class assignments: decision_* and "
+            "chat/extraction): explicit opt-in that lets PHI-adjacent "
+            "dispatches run on this slot. False by default; rejected on "
+            "non-PHI task types."
         ),
     )
     tenant_id: UUID | None = Field(None, description="Tenant ID (nullable for global)")
@@ -284,7 +285,7 @@ class AITaskAssignmentUpdate(BaseModel):
     fallback_model_id: UUID | None = Field(None)
     phi_allowed: bool | None = Field(
         default=None,
-        description="D17 PHI opt-in (decision_* assignments only; explicit).",
+        description="D17 PHI opt-in (PHI-class assignments only; explicit).",
     )
 
     model_config = ConfigDict(from_attributes=True)

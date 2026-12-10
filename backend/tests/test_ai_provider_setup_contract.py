@@ -43,7 +43,8 @@ Plan 26 / ADR-0032 additions (decision capability + slots, scope-aware D17):
 22. preset catalog decision data shape (docs-verified decision presets
     ride ``presetOrder``; no provisional markers remain);
 23. PHI scope guard (D17): assignments are PHI-excluded by default; the
-    explicit ``phi_allowed`` opt-in exists on decision_* task types only.
+    explicit ``phi_allowed`` opt-in exists on PHI-class task types only
+    (decision_* plus chat/extraction).
 
 §15 embeddings wave (the preset's docs-verified embeddings default):
 
@@ -1522,7 +1523,8 @@ def test_case_22_preset_catalog_decision_data_shape() -> None:
 
 async def test_case_23_phi_scope_guard_explicit_opt_in_only(async_client, user_ctx) -> None:
     """D17: assignments are PHI-excluded by default; the opt-in exists on
-    decision_* task types only, and only via the explicit assignment API."""
+    PHI-class task types only (decision_* plus chat/extraction), and only via
+    the explicit assignment API."""
     tenant_id, user_id = user_ctx["tenant_id"], user_ctx["user_id"]
     decision_provider = await _seed_provider(
         tenant_id,
@@ -1532,19 +1534,6 @@ async def test_case_23_phi_scope_guard_explicit_opt_in_only(async_client, user_c
         api_base="https://api.typesafe.ai",
     )
     model = await _seed_model(decision_provider.id, "jev-latest", ["decision"])
-
-    rejected = await async_client.post(
-        "/api/v1/ai-config/task-assignments",
-        json={
-            "task_type": "chat",
-            "scope": "USER",
-            "provider_id": str(decision_provider.id),
-            "model_id": str(model.id),
-            "phi_allowed": True,
-        },
-        headers=user_ctx["headers"],
-    )
-    assert rejected.status_code == 422
 
     created = await async_client.post(
         "/api/v1/ai-config/task-assignments",
@@ -1581,23 +1570,37 @@ async def test_case_23_phi_scope_guard_explicit_opt_in_only(async_client, user_c
     assert revoked.status_code == 200, revoked.text
     assert revoked.json()["phi_allowed"] is False
 
-    # Smuggling the opt-in onto a NON-decision task type is a 422 — the
-    # guard is decision-specific by contract.
+    # A PHI-class chat assignment can carry the opt-in (the W2.0.12 gate reads
+    # it); a NON-PHI task has nothing to gate, so smuggling it there is a 422.
     chat_provider = await _seed_provider(tenant_id, user_id, name="Chat")
     chat_model = await _seed_model(chat_provider.id, "gpt-x", ["text"])
     chat_assignment = await async_client.post(
         "/api/v1/ai-config/task-assignments",
         json={
-            "task_type": "default",
+            "task_type": "chat",
+            "scope": "USER",
+            "provider_id": str(chat_provider.id),
+            "model_id": str(chat_model.id),
+            "phi_allowed": True,
+        },
+        headers=user_ctx["headers"],
+    )
+    assert chat_assignment.status_code == 201, chat_assignment.text
+    assert chat_assignment.json()["phi_allowed"] is True
+
+    icon_assignment = await async_client.post(
+        "/api/v1/ai-config/task-assignments",
+        json={
+            "task_type": "suggest_category_icon",
             "scope": "USER",
             "provider_id": str(chat_provider.id),
             "model_id": str(chat_model.id),
         },
         headers=user_ctx["headers"],
     )
-    assert chat_assignment.status_code == 201, chat_assignment.text
+    assert icon_assignment.status_code == 201, icon_assignment.text
     smuggled = await async_client.put(
-        f"/api/v1/ai-config/task-assignments/{chat_assignment.json()['id']}",
+        f"/api/v1/ai-config/task-assignments/{icon_assignment.json()['id']}",
         json={"phi_allowed": True},
         headers=user_ctx["headers"],
     )

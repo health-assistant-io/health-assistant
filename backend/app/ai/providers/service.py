@@ -14,7 +14,7 @@ from app.ai.providers.enums import ProviderType, TaskType
 from app.ai.providers.registry import ensure_wired_provider_type, get_llm_builder
 from app.ai.providers.resolution import resolve_task
 from app.ai.providers.task_defs import ensure_task_def, task_def_id
-from app.ai.providers.task_registry import get_task_def
+from app.ai.providers.task_registry import TaskPhiClass, get_task_def
 from app.ai.providers.workflows import build_workflows
 from app.ai.schemas.config import (
     AIConfigSummary,
@@ -40,6 +40,19 @@ from app.models.system_setting import SystemSetting
 from app.models.tenant_model import TenantModel
 
 logger = logging.getLogger(__name__)
+
+
+class PHIProviderNotAllowedError(ValueError):
+    """D17 provider gate: a PHI-class task has no PHI-approved assignment.
+
+    Raised by :meth:`AIProviderService.get_llm` (chat and every extraction
+    task whose registry ``phi_class`` is ``PHI``) when the resolved
+    assignment — or the environment fallback — was not explicitly opted in
+    with ``phi_allowed``. It is a ``ValueError`` so the streaming guard path
+    already surfaces it as a typed ``guard`` failure.
+    """
+
+    code = "phi-excluded"
 
 
 def guard_api_base(api_base: str, *, allow_private: bool = False) -> None:
@@ -583,7 +596,32 @@ class AIProviderService:
                 f"task '{task_type}' is a decision slot — it resolves through "
                 "the decide funnel, never an LLM builder (D4/D13)"
             )
-        resolved = await resolve_task(self.db, str(task_type), tenant_id, user_id)
+
+        task_definition = get_task_def(str(task_type))
+        phi_task = task_definition is not None and task_definition.phi_class == TaskPhiClass.PHI
+
+        def accept_phi_provider(candidate) -> str | None:
+            if not candidate.assignment.phi_allowed:
+                return (
+                    f"The '{candidate.task_id}' assignment is not opted in for "
+                    "PHI-class prompts (phi_allowed)."
+                )
+            return None
+
+        resolved = await resolve_task(
+            self.db,
+            str(task_type),
+            tenant_id,
+            user_id,
+            accept=accept_phi_provider if phi_task else None,
+        )
+
+        if phi_task and resolved is None:
+            raise PHIProviderNotAllowedError(
+                f"AI task '{task_type}' may carry PHI and no assigned provider is "
+                "approved for it. Opt in explicitly with phi_allowed on the task "
+                "assignment (D17)."
+            )
 
         provider = resolved.provider if resolved is not None else None
         model = resolved.model if resolved is not None else None

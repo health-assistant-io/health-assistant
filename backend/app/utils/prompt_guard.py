@@ -114,7 +114,9 @@ def scan_prompt_injection(text: str) -> dict:
       - ``safe`` (bool): True when no patterns matched.
       - ``risk`` (str): ``"low"`` | ``"medium"`` | ``"high"``.
       - ``matches`` (list[str]): the names of matched patterns.
-      - ``snippets`` (list[str]): short excerpts for audit logging.
+      - ``snippets`` (list[str]): short excerpts for callers that explicitly
+        need context. The guard's own log line never includes them (BRG-014:
+        logs carry the rule/category only, never clinical text).
 
     The function never raises — a malformed input simply scans as low-risk.
     """
@@ -203,11 +205,10 @@ def check_user_input_safety(text: str, *, context: str = "") -> dict:
     result = scan_prompt_injection(text)
     if not result["safe"]:
         logger.warning(
-            "Prompt-injection signal (%s) in %r input — risk=%s patterns=%s",
+            "Prompt-injection signal (%s) in %r input — risk=%s",
             ", ".join(result["matches"]),
             context or "unknown",
             result["risk"],
-            result["snippets"],
         )
         if result["risk"] == "high" and should_block_high_risk():
             result["blocked"] = True
