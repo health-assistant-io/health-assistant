@@ -259,15 +259,19 @@ async def emit(
         resolved = await resolve_targets(s, tenant_uuid, targets)
 
         # Apply per-user per-source/channel preferences (USER > TENANT >
-        # SYSTEM > default). Users who opted out of the source entirely are
+        # SYSTEM > default) and the per-user quiet-hours window (W2.0c:
+        # PUSH/EMAIL suppressed, IN_APP always kept; the suppression is
+        # audited below). Users who opted out of the source entirely are
         # dropped; users who opted out of a channel drop just that channel.
-        user_channels = await _resolve_user_channel_preferences(
+        user_channels, quiet_suppressed = await _resolve_user_channel_preferences(
             s,
             resolved,
             source,
             channels,
             ignore_source_mute=is_immutable_type(type),
         )
+        if quiet_suppressed:
+            await _audit_quiet_hours(s, tenant_uuid, notification.id, quiet_suppressed)
 
         to_queue: list[tuple[UUID, UUID, NotificationChannel]] = []
         for user_id in resolved:
@@ -389,8 +393,8 @@ async def _resolve_user_channel_preferences(
     channels: Sequence[NotificationChannel],
     *,
     ignore_source_mute: bool = False,
-) -> dict[UUID, list[NotificationChannel]]:
-    """For each user, return the channels they actually want for ``source``.
+) -> tuple[dict[UUID, list[NotificationChannel]], dict[UUID, list[NotificationChannel]]]:
+    """Resolve each user's channels, then apply that user's quiet hours.
 
     Reads the tiered settings store (USER > TENANT > SYSTEM > default) and
     filters out:
@@ -399,19 +403,26 @@ async def _resolve_user_channel_preferences(
       ``ignore_source_mute`` is set (safety-critical types cannot be
       silenced by muting the whole source; channel choices still apply)
     * channels disabled per-user (``notifications.channels.<CHANNEL> = false``)
+    * PUSH/EMAIL inside a configured quiet-hours window (W2.0c). The window
+      never removes IN_APP: the in-app record always exists, and the
+      caller audits the suppression.
 
-    Returns ``{user_id: [channels they should receive on]}``. Users who
+    Returns ``(channels_by_user, quiet_suppressed_by_user)``. Users who
     opted out of the source entirely map to an empty list.
 
     Channel defaults: IN_APP=True, PUSH=True, EMAIL=False (no SMTP wired).
     Source defaults: True for all sources.
     """
     if not user_ids:
-        return {}
+        return {}, {}
 
     from app.models.system_setting import SystemSetting
     from app.models.tenant_model import TenantModel
     from app.models.user_model import UserModel
+    from app.services.notifications.quiet_hours import (
+        suppress_channels,
+        window_from_user_settings,
+    )
 
     source_key = f"notifications.sources.{source.value}"
     channel_keys = {f"notifications.channels.{c.value}" for c in channels}
@@ -467,6 +478,8 @@ async def _resolve_user_channel_preferences(
         return default
 
     out: dict[UUID, list[NotificationChannel]] = {}
+    quiet: dict[UUID, list[NotificationChannel]] = {}
+    now = _now()
     for uid, user_settings_raw, tenant_id in user_rows:
         user_settings = user_settings_raw or {}
 
@@ -484,8 +497,45 @@ async def _resolve_user_channel_preferences(
                 tenant_id,
             )
         ]
+        kept, suppressed = suppress_channels(
+            kept, window_from_user_settings(user_settings), now
+        )
         out[uid] = kept
-    return out
+        if suppressed:
+            quiet[uid] = suppressed
+    return out, quiet
+
+
+async def _audit_quiet_hours(
+    session: AsyncSession,
+    tenant_id: UUID | None,
+    notification_id: UUID,
+    suppressed: dict[UUID, list[NotificationChannel]],
+) -> None:
+    """Record that quiet hours removed non-in-app channels (W2.0c / H37).
+
+    Ids and channel names only — never notification content. Best-effort:
+    the in-app record is the safety floor, so a failed audit write must not
+    turn a suppressed push into an emission failure.
+    """
+    from app.services.audit.audit_service import log_audit_action
+
+    await log_audit_action(
+        tenant_id=tenant_id,
+        user_id=None,
+        action="notification.quiet_hours.suppressed",
+        resource_type="notification",
+        resource_id=notification_id,
+        outcome="ok",
+        new_value={
+            "recipients": len(suppressed),
+            "channels": sorted(
+                {channel.value for channel_list in suppressed.values() for channel in channel_list}
+            ),
+        },
+        required=False,
+        session=session,
+    )
 
 
 async def _create_communication(

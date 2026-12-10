@@ -2,6 +2,7 @@ import logging
 import os
 
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import worker_process_init
 
 from app.core.config import settings
@@ -57,6 +58,16 @@ celery_app.conf.update(
         "check-notification-triggers-every-minute": {
             "task": "app.workers.tasks.check_notification_triggers",
             "schedule": 60.0,  # 1 minute
+        },
+        "check-missed-dose-escalations-every-5-minutes": {
+            "task": "app.workers.tasks.check_missed_dose_escalations",
+            "schedule": 300.0,  # 5 minutes — 60-min grace, one row per dose
+        },
+        "weekly-digest-sundays": {
+            "task": "app.workers.tasks.run_weekly_digest",
+            # Sunday 09:00 UTC — one digest per linked patient per ISO week;
+            # the dedup key makes a manual re-run idempotent.
+            "schedule": crontab(hour=9, minute=0, day_of_week="sun"),
         },
         "sync-active-integrations-every-minute": {
             "task": "app.workers.tasks.sync_active_integrations",

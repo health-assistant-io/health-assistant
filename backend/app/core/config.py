@@ -995,6 +995,13 @@ class Settings(BaseSettings):
     # [60s, 7d] at read time by notification_service.
     NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS: int = 21600
 
+    # W2.0.10 — server kill-switch for the two new scheduled surfaces. OFF
+    # means the worker pass sends nothing (no escalation row, no digest
+    # row, no push/email); already-written dose events stay valid. This is
+    # the second, independent gate next to the app flag (plan §8).
+    NOTIFICATION_ESCALATION_ENABLED: bool = True
+    NOTIFICATION_DIGEST_ENABLED: bool = True
+
     @model_validator(mode="after")
     def _validate_vapid_keys(self) -> "Settings":
         """VAPID keys are required in production for Web Push delivery.
