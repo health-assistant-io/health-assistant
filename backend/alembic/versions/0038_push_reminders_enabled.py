@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0037_push_reminders_enabled"
-down_revision = "0036_medication_dose_events"
+revision = "0038_push_reminders_enabled"
+down_revision = "0037_notification_dedup_claims"
 branch_labels = None
 depends_on = None
 
