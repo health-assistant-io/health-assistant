@@ -18,12 +18,34 @@ found three readers disagreeing about where the flag and the times live.
 
 from __future__ import annotations
 
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 #: Keys that may carry the PRN flag, in precedence order. ``as_needed`` is the
 #: shape this app writes; the boolean spellings are accepted so a row written
 #: by another surface (or an integration) is still recognised as PRN.
 _AS_NEEDED_KEYS = ("as_needed", "asNeededBoolean", "as_needed_boolean")
+
+#: FHIR period units this app's reminder scheduler understands. Everything
+#: else (hour, month, year) has no safe cadence and yields no trigger.
+_DAY_UNITS = frozenset({"d", "day", "days"})
+_WEEK_UNITS = frozenset({"w", "wk", "wks", "week", "weeks"})
+
+
+@dataclass(frozen=True)
+class Cadence:
+    """The prescription cadence a stored timing expresses.
+
+    ``kind`` is ``"daily"`` (every day), ``"every_days"`` (one dose every
+    ``every_days`` days) or ``"weekly_days"`` (the explicit ``dayOfWeek``
+    list). An unsupported period is returned with a ``reason`` and must create
+    no trigger — a wrong frequency is worse than none.
+    """
+
+    kind: Literal["daily", "every_days", "weekly_days", "unsupported"]
+    every_days: int = 1
+    days: tuple[str, ...] = ()
+    reason: str = ""
 
 
 def is_as_needed(timing: dict[str, Any] | None) -> bool:
@@ -66,3 +88,54 @@ def days_of_week(timing: dict[str, Any] | None) -> list[str]:
     if source is None and isinstance(timing, dict):
         source = timing.get("days_of_week")
     return [str(value).lower()[:3] for value in (source or []) if isinstance(value, str)]
+
+
+def _positive_int(value: Any, default: int = 1) -> int:
+    """Coerce a JSON number to a positive int, falling back to ``default``."""
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return number if number > 0 else default
+
+
+def schedule_of(timing: dict[str, Any] | None) -> Cadence:
+    """The cadence the FHIR ``repeat`` expresses (W2.0c review fix).
+
+    Rules, from the prescription itself:
+
+    * an explicit ``dayOfWeek`` list is the schedule (weekly on those days);
+    * ``count<=1`` over a **day** period: daily when ``period==1``, otherwise
+      one dose every ``period`` days;
+    * ``count<=1`` over a **week** period: one dose every ``period*7`` days;
+    * ``count>1 per week`` **without** ``dayOfWeek``: no cadence — the real
+      days are unknown, so no trigger is created;
+    * hour / minute / month / year periods: no cadence.
+    """
+    repeat = repeat_of(timing)
+    if not repeat:
+        return Cadence(kind="unsupported", reason="no repeat block")
+
+    days = tuple(days_of_week(timing))
+    if days:
+        return Cadence(kind="weekly_days", days=days)
+
+    count = _positive_int(repeat.get("frequency"), 1)
+    period = _positive_int(repeat.get("period"), 1)
+    unit = str(repeat.get("periodUnit") or "d").strip().lower()
+
+    if unit in _DAY_UNITS:
+        # More than one dose per day is expressed by extra ``timeOfDay``
+        # entries; the day interval is the period itself.
+        return Cadence(kind="every_days", every_days=period)
+
+    if unit in _WEEK_UNITS:
+        if count > 1:
+            return Cadence(
+                kind="unsupported",
+                reason="more than one dose per week without dayOfWeek",
+            )
+        return Cadence(kind="every_days", every_days=7 * period)
+
+    return Cadence(kind="unsupported", reason=f"unsupported period unit {unit!r}")
+

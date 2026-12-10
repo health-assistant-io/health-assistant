@@ -310,6 +310,13 @@ UI: `NotificationRules` component (searchable biomarker picker with normal-range
 
 ### Triggers (scheduled reminders — retained, simplified)
 
+Medication reminders are derived from the prescription's stored FHIR timing
+(`repeat.period` / `periodUnit` / `dayOfWeek`), not from `timeOfDay` alone: a
+`1 per N days` or `1 per week` prescription fires at that interval, an explicit
+`dayOfWeek` list is the schedule, and a cadence the scheduler cannot express
+(`2 per week` without days, hourly/monthly periods) creates **no** reminder.
+PRN (`as_needed`) medications never get a reminder trigger.
+
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/notifications/triggers` | Create TIME/RECURRING trigger. Optional `patient_id` (access-checked). |
