@@ -746,7 +746,7 @@ published schema's `errors.codes` is extracted from the live
 
 | Code | HTTP | Raised when |
 |---|---|---|
-| `not_found` | 404 | A foreign or missing session / examination / document / clinical event / medication / allergy / vaccine / doctor / notification / device row — patient-scoped isolation means "someone else's" and "doesn't exist" are indistinguishable by design. |
+| `not_found` | 404 | A foreign or missing session / examination / document / clinical event / medication / allergy / vaccine / doctor / notification / device row, or a HITL proposal not visible to the session/tenant/user — patient-scoped isolation means "someone else's" and "doesn't exist" are indistinguishable by design. |
 | `turn_conflict` | 409 | The session's single-flight turn lock is held — another chat/resume turn is already streaming (retry after it finishes; a new turn, not a replay). |
 | `hitl_conflict` | 409 | The HITL proposal was already resolved (a repeat `resolve` call). |
 | `validation` | 400 | Malformed input or a failed guard: blank/oversized `message`/`title`, malformed ids, invalid base64, the upload size cap, unknown `/changes` types, bad enum values, and the `/ai/transcribe` input guards (empty audio, a MIME outside the shared audio allowlist, audio beyond `AI_STT_MAX_AUDIO_BYTES`, an unresolvable STT target). |
@@ -754,7 +754,7 @@ published schema's `errors.codes` is extracted from the live
 | `payload_too_large` | 413 | `POST /sync` carried more than 1000 records (flat + nested examination records). Split the batch. |
 | `push_registration_forbidden` | — | _Retired:_ registration is now challenge-gated; see `challenge_invalid`. |
 | `challenge_invalid` | 409 | `POST /notifications/confirm-device` with an unknown, already-used, or another integration's endpoint challenge (single-use, integration-scoped). |
-| `hitl_write_forbidden` | 403 | `POST /ai/sessions/{id}/tasks/{proposal_id}/resolve` on a write-kind proposal over the bridge credential — only read-only (`ask_user`) cards may be answered. |
+| `hitl_write_forbidden` | 403 | `POST /ai/sessions/{id}/tasks/{proposal_id}/resolve` on a proposal whose kind resolver is not the read-only `record_only` (`ask_user`) — a write-kind or unknown-resolver row may only be resolved in the app. The guard denies by default. |
 | `replay` | 401 | An identical signed request (same `X-Api-Signature` + `X-Api-Timestamp`) replayed inside the 10-minute window. Retry with a fresh timestamp. |
 
 **Service-layer refusals.** The proxy also maps the host's domain errors (the

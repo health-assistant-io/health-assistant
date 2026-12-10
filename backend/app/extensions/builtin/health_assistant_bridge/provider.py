@@ -30,11 +30,12 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 #: transaction under the 40 MiB body cap.
 MAX_SYNC_RECORDS = 1000
 
-#: BRG-012: resolvers whose kind performs no record write. HITL resolution
-#: over the bridge credential is refused for every other kind (a leaked bridge
-#: secret must not self-approve a write); read-only ``ask_user`` cards may
-#: still be answered.
-HITL_BRIDGE_READ_ONLY_RESOLVERS = frozenset({"record_only"})
+#: BRG-012: the only proposal-kind resolver the bridge credential may
+#: resolve. ``record_only`` is the resolver of the read-only ``ask_user`` card
+#: (``app/extensions/hitl-proposal-kinds.json``): resolution records the answer
+#: and writes no record. Every other resolver names a write path, so a leaked
+#: bridge secret must not resolve it — the guard denies by default.
+HITL_BRIDGE_READ_ONLY_PROPOSAL_RESOLVERS = frozenset({"record_only"})
 
 # The closed feature-flag vocabulary the signed status handshake serves as
 # ``bridge_features`` (flags, not semver math, drive client gating). Single
@@ -2163,28 +2164,40 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             # write through REST first), but only read-only cards (`ask_user`,
             # resolver `record_only`) may be resolved over the machine
             # credential; every write-kind card must be resolved in the app.
+            # The guard denies by default: a malformed id, a proposal that is
+            # not visible to this session/tenant/user, and a row with an
+            # unknown resolver are all refusals, never a fall-through.
             from app.services.proposals import proposal_service
 
             try:
                 proposal_uuid = UUID(str(proposal_id))
-            except (TypeError, ValueError):
-                proposal_uuid = None
-            if proposal_uuid is not None:
-                row, _message = await proposal_service.get_chat_proposal(
-                    db,
-                    proposal_id=proposal_uuid,
-                    session_id=UUID(session_id),
-                    tenant_id=integration.tenant_id,
-                    user_id=actor.user_id,
+            except (TypeError, ValueError) as exc:
+                raise BridgeError(
+                    400,
+                    "validation",
+                    "proposal_id must be a UUID",
+                ) from exc
+            row, _message = await proposal_service.get_chat_proposal(
+                db,
+                proposal_id=proposal_uuid,
+                session_id=UUID(session_id),
+                tenant_id=integration.tenant_id,
+                user_id=actor.user_id,
+            )
+            if row is None:
+                raise BridgeError(
+                    404,
+                    "not_found",
+                    "Task proposal not found for this session.",
                 )
-                resolver = getattr(getattr(row, "kind", None), "resolver", None)
-                if resolver is not None and resolver not in HITL_BRIDGE_READ_ONLY_RESOLVERS:
-                    raise BridgeError(
-                        403,
-                        "hitl_write_forbidden",
-                        "Write proposals must be resolved in the app; the bridge "
-                        "credential may only answer read-only cards.",
-                    )
+            resolver = row.kind.resolver if row.kind is not None else None
+            if resolver not in HITL_BRIDGE_READ_ONLY_PROPOSAL_RESOLVERS:
+                raise BridgeError(
+                    403,
+                    "hitl_write_forbidden",
+                    "Write proposals must be resolved in the app; the bridge "
+                    "credential may only answer read-only cards.",
+                )
 
             try:
                 task = await resolve_chat_task(
