@@ -318,9 +318,13 @@ join_args() {
 }
 
 # version_cmp A B -> prints -1 (A older), 0 (equal) or 1 (A newer).
-# Numeric components plus a stable/prerelease split (stable > prerelease
-# with the same main version); no `sort -V` because BSD/macOS sort lacks it.
+# Numeric components plus semver prerelease precedence: a stable release
+# beats any prerelease of the same core, and prerelease identifiers compare
+# field by field (numeric before alphanumeric; a shorter identifier list is
+# older when it is a prefix of the longer one) — rc.4 > rc.1, rc.10 > rc.9.
+# No `sort -V` because BSD/macOS sort lacks it.
 version_cmp() {
+  local LC_COLLATE=C
   local a="${1#v}" b="${2#v}" i x y a_pre="" b_pre=""
   case "$a" in *-*) a_pre="${a#*-}"; a="${a%%-*}" ;; esac
   case "$b" in *-*) b_pre="${b#*-}"; b="${b%%-*}" ;; esac
@@ -337,7 +341,28 @@ version_cmp() {
   [ -n "$a_pre" ] || { printf '%s' '1'; return 0; }
   [ -n "$b_pre" ] || { printf '%s' '-1'; return 0; }
   [ "$a_pre" = "$b_pre" ] && { printf '%s' '0'; return 0; }
-  case "$a_pre" in "$b_pre"*) printf '%s' '1' ;; *) printf '%s' '-1' ;; esac
+  # shellcheck disable=SC2206
+  local PA=($a_pre) PB=($b_pre)
+  local n=${#PA[@]}
+  [ "${#PB[@]}" -gt "$n" ] && n="${#PB[@]}"
+  local p q pnum qnum
+  for ((i = 0; i < n; i++)); do
+    p="${PA[$i]:-}"; q="${PB[$i]:-}"
+    [ -z "$p" ] && { printf '%s' '-1'; return 0; }
+    [ -z "$q" ] && { printf '%s' '1'; return 0; }
+    [ "$p" = "$q" ] && continue
+    case "$p" in *[!0-9]*) pnum=0 ;; *) pnum=1 ;; esac
+    case "$q" in *[!0-9]*) qnum=0 ;; *) qnum=1 ;; esac
+    if [ "$pnum" -eq 1 ] && [ "$qnum" -eq 0 ]; then printf '%s' '-1'; return 0; fi
+    if [ "$pnum" -eq 0 ] && [ "$qnum" -eq 1 ]; then printf '%s' '1'; return 0; fi
+    if [ "$pnum" -eq 1 ]; then
+      if [ "$((10#$p))" -lt "$((10#$q))" ]; then printf '%s' '-1'; else printf '%s' '1'; fi
+      return 0
+    fi
+    if [ "$p" \< "$q" ]; then printf '%s' '-1'; else printf '%s' '1'; fi
+    return 0
+  done
+  printf '%s' '0'
 }
 
 # has_terminal -> an interactive terminal exists even when stdin is the
@@ -738,7 +763,11 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       UPGRADE_MODE=1
     fi
   elif [ "$behind" -eq 1 ]; then
-    info "Existing install found in $DIR — v${installed_version} (latest stable: v${candidate_version})."
+    if [ -n "$REF_FLAG" ] || [ -n "$REF_DEFAULT" ]; then
+      info "Existing install found in $DIR — v${installed_version} (requested release: v${candidate_version})."
+    else
+      info "Existing install found in $DIR — v${installed_version} (latest stable: v${candidate_version})."
+    fi
     if [ "$DRY_RUN" -eq 1 ]; then
       info "Dry run — the upgrade would download v${candidate_version}, take a backup, then run the new release's update.sh."
       UPGRADE_MODE=1
@@ -762,7 +791,11 @@ if [ -d "$DIR" ] && [ -f "$DIR/scripts/install.sh" ]; then
       fi
     fi
   elif [ "$ahead" -eq 1 ]; then
-    info "Existing install found in $DIR — v${installed_version} is ahead of the latest stable (v${candidate_version}); nothing to upgrade."
+    if [ -n "$REF_FLAG" ] || [ -n "$REF_DEFAULT" ]; then
+      info "Existing install found in $DIR — v${installed_version} is newer than the requested release v${candidate_version}; nothing to upgrade. Re-run with --upgrade --allow-downgrade for an intentional rollback."
+    else
+      info "Existing install found in $DIR — v${installed_version} is ahead of the latest stable (v${candidate_version}); nothing to upgrade."
+    fi
   else
     info "Existing install found in $DIR — re-running its own installer (nothing downloaded, .env untouched)."
   fi
