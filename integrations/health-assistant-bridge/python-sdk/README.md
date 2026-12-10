@@ -76,32 +76,45 @@ print(resp.success, resp.metrics_synced)  # real: True, 1
 Group lab reports as `examinations=[ClientExaminationRecord(...)]` — the
 upstream's stable `id` is the dedup key, so a re-push is a no-op.
 
-## One streaming chat call
+## Full surface — discovery, reads, writes, AI, notifications, devices
 
-The Python SDK ships sync/async **push** helpers only — the chat/stream
-surface is covered by the typed helpers in the TypeScript SDK. You can
-still stream with the exported `sign_request` helper (the identical
-canonical form every SDK signs):
+Both clients implement every route in `bridge-api.schema.json` (67 methods,
+writes included). List routes return `ReadEnvelope[T]`; single reads return
+their typed component. The groups:
+
+- **Discovery/ingest** — `get_status`, `sync_data`, `request_mapping`,
+  `get_changes`.
+- **Observations/clinical reads** — `read_observations*`, `read_biomarkers`,
+  `read_medications/allergies/vaccines/clinical_events/doctors`, with
+  `read_clinical_event(id)`.
+- **Clinical writes** — `create/update/delete_*` for medications, allergies,
+  vaccines, clinical events and doctors, plus
+  `add_clinical_event_occurrence`.
+- **Examinations/documents** — `list/create/read/delete_examination`,
+  `upload/list_examination_documents`, `list_examination_logs`,
+  `get_examination_status`, `list_documents`, `read_document`,
+  `get_document_content/preview/text`, `get_extraction_status`,
+  `trigger_extraction`, `delete_document`.
+- **AI** — `list_sessions`, `get_messages`, `rename_session`,
+  `delete_session`, `chat`, `chat_stream`, `transcribe`, `resolve_task`,
+  `resume_stream`.
+- **Notifications/devices** — `get_inbox`, `get_unread_count`,
+  `mark_all_read`, `mark_notification`, `get_preferences`, `set_preference`,
+  `list/create/delete_trigger`, `list_devices`, `register/confirm/unregister_device`.
+
+Binary payloads return `bytes` (`get_document_content/preview`,
+`transcribe(audio: bytes, mime)`). AI turns go through the same signed
+transport as every other method — they are simply **single-attempt**
+(`chat`), so a transient failure never replays a turn:
 
 ```python
-import json, httpx
-from health_assistant_bridge import sign_request
-
-body = json.dumps({"message": "Summarize my latest lab results."}).encode()
-headers = {"Content-Type": "application/json",
-           **sign_request(client.api_secret, "POST", "/ai/chat/stream", body)}
-
-with httpx.Client(timeout=None) as sse:
-    with sse.stream("POST", f"{client.api_url}/ai/chat/stream",
-                    headers=headers, content=body) as response:
-        for line in response.iter_lines():
-            if line.startswith("data: "):
-                frame = json.loads(line[6:])
-                if frame.get("event") == "delta":
-                    print(frame.get("text", ""), end="")
+result = client.chat("Summarize my latest lab results.", session_id="s1")
+for line in client.chat_stream("And my LDL trend?"):
+    if line.startswith("data: "):
+        print(line[6:])
 ```
 
-Never replay a failed turn — start a new one (or `POST /ai/sessions/{id}/resume`
+Never replay a failed turn — start a new one (or `resume_stream(session_id)`
 for a HITL continuation).
 
 ## Error handling

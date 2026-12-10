@@ -1,0 +1,274 @@
+{
+  "generatedFrom": "bridge-api.schema.json",
+  "routeCount": 67,
+  "routes": {
+    "DELETE ai/sessions/{session_id}": {
+      "python": "delete_session",
+      "ts": "deleteSession"
+    },
+    "DELETE allergies/{allergy_id}": {
+      "python": "delete_allergy",
+      "ts": "deleteAllergy"
+    },
+    "DELETE clinical-events/{event_id}": {
+      "python": "delete_clinical_event",
+      "ts": "deleteClinicalEvent"
+    },
+    "DELETE doctors/{doctor_id}": {
+      "python": "delete_doctor",
+      "ts": "deleteDoctor"
+    },
+    "DELETE documents/{doc_id}": {
+      "python": "delete_document",
+      "ts": "deleteDocument"
+    },
+    "DELETE examinations/{exam_id}": {
+      "python": "delete_examination",
+      "ts": "deleteExamination"
+    },
+    "DELETE medications/{medication_id}": {
+      "python": "delete_medication",
+      "ts": "deleteMedication"
+    },
+    "DELETE notifications/register-device/{device_id}": {
+      "python": "unregister_device",
+      "ts": "unregisterDevice"
+    },
+    "DELETE notifications/triggers/{trigger_id}": {
+      "python": "delete_trigger",
+      "ts": "deleteTrigger"
+    },
+    "DELETE vaccines/{vaccine_id}": {
+      "python": "delete_vaccine",
+      "ts": "deleteVaccine"
+    },
+    "GET ai/sessions": {
+      "python": "list_sessions",
+      "ts": "listSessions"
+    },
+    "GET ai/sessions/{session_id}/messages": {
+      "python": "get_messages",
+      "ts": "getMessages"
+    },
+    "GET allergies": {
+      "python": "read_allergies",
+      "ts": "readAllergies"
+    },
+    "GET biomarkers": {
+      "python": "read_biomarkers",
+      "ts": "readBiomarkers"
+    },
+    "GET changes": {
+      "python": "get_changes",
+      "ts": "getChanges"
+    },
+    "GET clinical-events": {
+      "python": "read_clinical_events",
+      "ts": "readClinicalEvents"
+    },
+    "GET clinical-events/{event_id}": {
+      "python": "read_clinical_event",
+      "ts": "readClinicalEvent"
+    },
+    "GET devices": {
+      "python": "list_devices",
+      "ts": "listDevices"
+    },
+    "GET doctors": {
+      "python": "read_doctors",
+      "ts": "readDoctors"
+    },
+    "GET documents": {
+      "python": "list_documents",
+      "ts": "listDocuments"
+    },
+    "GET documents/{doc_id}": {
+      "python": "read_document",
+      "ts": "readDocument"
+    },
+    "GET documents/{doc_id}/content": {
+      "python": "get_document_content",
+      "ts": "getDocumentContent"
+    },
+    "GET documents/{doc_id}/extract/status": {
+      "python": "get_extraction_status",
+      "ts": "getExtractionStatus"
+    },
+    "GET documents/{doc_id}/preview": {
+      "python": "get_document_preview",
+      "ts": "getDocumentPreview"
+    },
+    "GET documents/{doc_id}/text": {
+      "python": "get_document_text",
+      "ts": "getDocumentText"
+    },
+    "GET examinations": {
+      "python": "list_examinations",
+      "ts": "listExaminations"
+    },
+    "GET examinations/{exam_id}": {
+      "python": "read_examination",
+      "ts": "readExamination"
+    },
+    "GET examinations/{exam_id}/documents": {
+      "python": "list_examination_documents",
+      "ts": "listExaminationDocuments"
+    },
+    "GET examinations/{exam_id}/logs": {
+      "python": "list_examination_logs",
+      "ts": "listExaminationLogs"
+    },
+    "GET examinations/{exam_id}/status": {
+      "python": "get_examination_status",
+      "ts": "getExaminationStatus"
+    },
+    "GET medications": {
+      "python": "read_medications",
+      "ts": "readMedications"
+    },
+    "GET notifications/inbox": {
+      "python": "get_inbox",
+      "ts": "getInbox"
+    },
+    "GET notifications/preferences": {
+      "python": "get_preferences",
+      "ts": "getPreferences"
+    },
+    "GET notifications/triggers": {
+      "python": "list_triggers",
+      "ts": "listTriggers"
+    },
+    "GET notifications/unread-count": {
+      "python": "get_unread_count",
+      "ts": "getUnreadCount"
+    },
+    "GET observations": {
+      "python": "read_observations",
+      "ts": "readObservations"
+    },
+    "GET observations/latest": {
+      "python": "read_observations_latest",
+      "ts": "readObservationsLatest"
+    },
+    "GET status": {
+      "python": "get_status",
+      "ts": "getStatus"
+    },
+    "GET vaccines": {
+      "python": "read_vaccines",
+      "ts": "readVaccines"
+    },
+    "PATCH ai/sessions/{session_id}": {
+      "python": "rename_session",
+      "ts": "renameSession"
+    },
+    "PATCH notifications/{recipient_id}/{action}": {
+      "python": "mark_notification",
+      "ts": "markNotification"
+    },
+    "POST ai/chat": {
+      "python": "chat",
+      "ts": "chat"
+    },
+    "POST ai/chat/stream": {
+      "python": "chat_stream",
+      "ts": "chatStream"
+    },
+    "POST ai/sessions/{session_id}/resume": {
+      "python": "resume_stream",
+      "ts": "resumeStream"
+    },
+    "POST ai/sessions/{session_id}/tasks/{proposal_id}/resolve": {
+      "python": "resolve_task",
+      "ts": "resolveTask"
+    },
+    "POST ai/transcribe": {
+      "python": "transcribe",
+      "ts": "transcribe"
+    },
+    "POST allergies": {
+      "python": "create_allergy",
+      "ts": "createAllergy"
+    },
+    "POST clinical-events": {
+      "python": "create_clinical_event",
+      "ts": "createClinicalEvent"
+    },
+    "POST clinical-events/{event_id}/occurrences": {
+      "python": "add_clinical_event_occurrence",
+      "ts": "addClinicalEventOccurrence"
+    },
+    "POST doctors": {
+      "python": "create_doctor",
+      "ts": "createDoctor"
+    },
+    "POST documents/{doc_id}/extract": {
+      "python": "trigger_extraction",
+      "ts": "triggerExtraction"
+    },
+    "POST examinations": {
+      "python": "create_examination",
+      "ts": "createExamination"
+    },
+    "POST examinations/{exam_id}/documents": {
+      "python": "upload_examination_document",
+      "ts": "uploadExaminationDocument"
+    },
+    "POST map": {
+      "python": "request_mapping",
+      "ts": "requestMapping"
+    },
+    "POST medications": {
+      "python": "create_medication",
+      "ts": "createMedication"
+    },
+    "POST notifications/confirm-device": {
+      "python": "confirm_device",
+      "ts": "confirmDevice"
+    },
+    "POST notifications/read-all": {
+      "python": "mark_all_read",
+      "ts": "markAllRead"
+    },
+    "POST notifications/register-device": {
+      "python": "register_device",
+      "ts": "registerDevice"
+    },
+    "POST notifications/triggers": {
+      "python": "create_trigger",
+      "ts": "createTrigger"
+    },
+    "POST sync": {
+      "python": "sync_data",
+      "ts": "syncData"
+    },
+    "POST vaccines": {
+      "python": "create_vaccine",
+      "ts": "createVaccine"
+    },
+    "PUT allergies/{allergy_id}": {
+      "python": "update_allergy",
+      "ts": "updateAllergy"
+    },
+    "PUT clinical-events/{event_id}": {
+      "python": "update_clinical_event",
+      "ts": "updateClinicalEvent"
+    },
+    "PUT doctors/{doctor_id}": {
+      "python": "update_doctor",
+      "ts": "updateDoctor"
+    },
+    "PUT medications/{medication_id}": {
+      "python": "update_medication",
+      "ts": "updateMedication"
+    },
+    "PUT notifications/preferences/{kind_id}": {
+      "python": "set_preference",
+      "ts": "setPreference"
+    },
+    "PUT vaccines/{vaccine_id}": {
+      "python": "update_vaccine",
+      "ts": "updateVaccine"
+    }
+  }
+}

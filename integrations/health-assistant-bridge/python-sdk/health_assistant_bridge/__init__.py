@@ -1,32 +1,60 @@
 __version__ = "1.4.0"
 
-from .client import HealthAssistantBridgeClient
 from .async_client import AsyncHealthAssistantBridgeClient
-from .signing import sign_request
-from .models import (
+from .client import HealthAssistantBridgeClient
+from .generated_models import (
+    Allergy,
     BridgeStatus,
-    MetricMappingRequest,
-    MappedMetric,
+    ChatMessage,
+    ChatTurnResult,
+    ClientExaminationRecord,
+    ClientRecord,
+    ClinicalEventDetail,
+    ClinicalEventSummary,
+    DeviceRegistrationRequest,
+    Doctor,
+    DocumentSummary,
+    ExaminationDetail,
+    ExaminationSummary,
     MapRequestPayload,
     MapResponsePayload,
-    ClientRecord,
-    ClientExaminationRecord,
+    MappedMetric,
+    Medication,
+    MetricMappingRequest,
+    ObservationPoint,
+    ReadEnvelope,
     SyncPayload,
-    SyncResponse
+    SyncResponse,
+    Vaccine,
 )
+from .signing import sign_request
 
 __all__ = [
-    "HealthAssistantBridgeClient",
+    "Allergy",
     "AsyncHealthAssistantBridgeClient",
-    "sign_request",
     "BridgeStatus",
-    "MetricMappingRequest",
-    "MappedMetric",
+    "ChatMessage",
+    "ChatTurnResult",
+    "ClientExaminationRecord",
+    "ClientRecord",
+    "ClinicalEventDetail",
+    "ClinicalEventSummary",
+    "DeviceRegistrationRequest",
+    "Doctor",
+    "DocumentSummary",
+    "ExaminationDetail",
+    "ExaminationSummary",
+    "HealthAssistantBridgeClient",
     "MapRequestPayload",
     "MapResponsePayload",
-    "ClientRecord",
-    "ClientExaminationRecord",
+    "MappedMetric",
+    "Medication",
+    "MetricMappingRequest",
+    "ObservationPoint",
+    "ReadEnvelope",
     "SyncPayload",
     "SyncResponse",
+    "Vaccine",
     "__version__",
+    "sign_request",
 ]
