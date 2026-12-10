@@ -5,11 +5,11 @@ on:
     tags:
       - 'v*.*.*'
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag to create release from (e.g. v0.3.0-rc.2)'
-        required: true
-        type: string
+    # Manual re-trigger for a failed or missed tag run: dispatch with
+    # --ref vX.Y.Z. The tag is read from github.ref_name (the family
+    # tag-release workflow calls plain `gh workflow run release.yml --ref
+    # <tag>`); a required input is not portable across the product repos and
+    # broke that dispatch for this repo.
 
 # One release pipeline at a time: two tags must never race the latest alias.
 concurrency:
