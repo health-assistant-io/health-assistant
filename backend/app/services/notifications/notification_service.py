@@ -124,7 +124,7 @@ async def emit(
     session: AsyncSession | None = None,
     dedup_key: str | None = None,
     dedup_ttl_seconds: int | None = None,
-    app_bound_suppressible: bool = True,
+    app_bound_suppressible: bool = False,
 ) -> Notification | None:
     """Create a notification event and fan it out to its recipients.
 
@@ -153,10 +153,12 @@ async def emit(
       Defaults to ``settings.NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS``
       (6h), capped at 7d.
 
-    Channel ownership (W2.0.7): a ``MEDICATION_REMINDER`` for an app-bound
-    patient is suppressed unless the caller marks the emission
-    ``app_bound_suppressible=False`` (the missed-dose escalation path does
-    so — the device never produces that signal).
+    Channel ownership (W2.0.7): silence is opt-in. Only a caller that sets
+    ``app_bound_suppressible=True`` allows a ``MEDICATION_REMINDER`` for an
+    app-bound patient to be suppressed — the scheduled reminder path does;
+    every other emitter (escalation, future kinds) defaults to emitting. If
+    the ownership check itself fails, the fence fails open and the
+    notification is emitted (a DB error must not drop a reminder).
 
     Returns the created ``Notification`` (or the existing one on a
     digest hit, or ``None`` when the DB is unavailable, the emission is
@@ -173,13 +175,35 @@ async def emit(
 
     from app.services.notifications.notification_manager import NotificationManager
 
-    if await NotificationManager.should_suppress_medication_reminder(
-        notification_type=type,
-        patient_id=patient_uuid,
-        tenant_id=tenant_uuid,
-        app_bound_suppressible=app_bound_suppressible,
-        session=session,
-    ):
+    try:
+        if session is None:
+            suppressed = await NotificationManager.should_suppress_medication_reminder(
+                notification_type=type,
+                patient_id=patient_uuid,
+                tenant_id=tenant_uuid,
+                app_bound_suppressible=app_bound_suppressible,
+                session=None,
+            )
+        else:
+            # A failed check must not poison the caller's shared worker
+            # session: run it inside a savepoint so the emission can continue.
+            async with session.begin_nested():
+                suppressed = await NotificationManager.should_suppress_medication_reminder(
+                    notification_type=type,
+                    patient_id=patient_uuid,
+                    tenant_id=tenant_uuid,
+                    app_bound_suppressible=app_bound_suppressible,
+                    session=session,
+                )
+    except Exception as exc:
+        # Fail open: never drop a notification because the ownership check
+        # failed. Class name only — no exception text (may carry SQL/ids).
+        logger.error(
+            "Channel-ownership check failed (%s); emitting notification",
+            exc.__class__.__name__,
+        )
+        suppressed = False
+    if suppressed:
         return None
 
     owns_session = session is None

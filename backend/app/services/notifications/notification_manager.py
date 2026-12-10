@@ -632,7 +632,7 @@ class NotificationManager:
         notification_type: NotificationType,
         patient_id: str | UUID | None,
         tenant_id: str | UUID | None,
-        app_bound_suppressible: bool = True,
+        app_bound_suppressible: bool = False,
         session: AsyncSession | None = None,
     ) -> bool:
         """Whether the device, not the server, should deliver this reminder.
@@ -641,8 +641,10 @@ class NotificationManager:
         patient is skipped at the emission decision point. The trigger row is
         left untouched (the schedule still advances), so turning the app off
         restores server reminders on the next pass. ``app_bound_suppressible``
-        is the caller's explicit opt-out: escalation and other device-neutral
-        signals pass ``False``. The operator flag
+        is the caller's explicit opt-in and defaults to ``False``: only the
+        scheduled medication-reminder path passes ``True``; escalation and
+        every future emitter must inherit the safe default of emitting. The
+        operator flag
         ``NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS`` disables the
         rule; only ``MEDICATION_REMINDER`` is affected — result, security and
         system kinds always emit.
@@ -750,4 +752,7 @@ class NotificationManager:
             source_ref={"trigger_id": str(trigger.id)},
             trigger_id=trigger.id,
             session=session,
+            app_bound_suppressible=(
+                trigger.notification_type == NotificationType.MEDICATION_REMINDER
+            ),
         )

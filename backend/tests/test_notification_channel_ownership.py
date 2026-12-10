@@ -594,15 +594,17 @@ async def test_app_binding_is_scoped_to_the_integrations_patient(frozen_clock):
 @pytest.mark.asyncio
 async def test_app_bound_suppressible_false_passes_for_the_same_patient(frozen_clock):
     scene = await _make_scene(with_endpoint=True)
+    targets = [{"kind": "PATIENT", "id": str(scene["patient_id"])}]
 
     suppressed = await notification_service.emit(
         source=NotificationSource.SCHEDULED,
         type=NotificationType.MEDICATION_REMINDER,
         category=NotificationCategory.REMINDER,
-        title="Suppressible reminder",
+        title="Scheduled reminder (opt-in)",
         patient_id=scene["patient_id"],
         tenant_id=scene["tenant_id"],
-        targets=[{"kind": "PATIENT", "id": str(scene["patient_id"])}],
+        targets=targets,
+        app_bound_suppressible=True,
     )
     assert suppressed is None
 
@@ -613,11 +615,62 @@ async def test_app_bound_suppressible_false_passes_for_the_same_patient(frozen_c
         title="Missed-dose escalation",
         patient_id=scene["patient_id"],
         tenant_id=scene["tenant_id"],
-        targets=[{"kind": "PATIENT", "id": str(scene["patient_id"])}],
+        targets=targets,
         app_bound_suppressible=False,
     )
     assert escalation is not None
     assert escalation.type == NotificationType.MEDICATION_REMINDER
+
+
+@pytest.mark.asyncio
+async def test_new_emitter_without_flag_is_not_suppressed(frozen_clock):
+    """Silence is opt-in: a future emitter inherits the emit default."""
+    scene = await _make_scene(with_endpoint=True)
+
+    notification = await notification_service.emit(
+        source=NotificationSource.SCHEDULED,
+        type=NotificationType.MEDICATION_REMINDER,
+        category=NotificationCategory.REMINDER,
+        title="New emitter, no flag",
+        patient_id=scene["patient_id"],
+        tenant_id=scene["tenant_id"],
+        targets=[{"kind": "PATIENT", "id": str(scene["patient_id"])}],
+    )
+
+    assert notification is not None
+    assert notification.type == NotificationType.MEDICATION_REMINDER
+    assert await _suppression_audits(scene["patient_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_app_bound_check_failure_fails_open(frozen_clock, monkeypatch):
+    """A DB/ownership-check error must not drop the reminder."""
+    scene = await _make_scene(with_endpoint=True)
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("db down; SELECT secret FROM mobile_push_targets")
+
+    monkeypatch.setattr(
+        nm.NotificationManager,
+        "should_suppress_medication_reminder",
+        boom,
+    )
+
+    async with AsyncSessionLocal() as session:
+        notification = await notification_service.emit(
+            source=NotificationSource.SCHEDULED,
+            type=NotificationType.MEDICATION_REMINDER,
+            category=NotificationCategory.REMINDER,
+            title="Scheduled reminder despite check failure",
+            patient_id=scene["patient_id"],
+            tenant_id=scene["tenant_id"],
+            targets=[{"kind": "PATIENT", "id": str(scene["patient_id"])}],
+            app_bound_suppressible=True,
+            session=session,
+        )
+
+    assert notification is not None
+    assert notification.type == NotificationType.MEDICATION_REMINDER
 
 
 @pytest.mark.asyncio

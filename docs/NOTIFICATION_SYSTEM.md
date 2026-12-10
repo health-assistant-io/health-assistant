@@ -343,13 +343,17 @@ scheduled trigger still fires and advances its schedule, but the server
 skips the `MEDICATION_REMINDER` fan-out and writes one PHI-free
 `audit_events` row (`action = notification.suppress_medication_reminder`,
 kind + patient id + reason code only). Result, security and system
-notification kinds are never suppressed. `emit(..., app_bound_suppressible=False)`
-opts a caller out (the missed-dose escalation does this — the device never
-produces that signal). Because ownership is re-read on every pass, signing
-the app out, turning its reminders off, deactivating its endpoint, or letting
-it age past the window restores server reminders on the next pass. The
-operator flag `NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS`
-(default `true`) disables the rule.
+notification kinds are never suppressed. Suppression is opt-in per emitter:
+`emit(..., app_bound_suppressible=True)` is passed only by the scheduled
+medication-reminder path. Every other emitter (the missed-dose escalation,
+future signals) inherits the safe default of emitting. If the ownership
+check itself fails, the fence fails open: the exception class is logged (no
+exception text) and the notification is emitted. Because ownership is
+re-read on every pass, signing the app out, turning its reminders off,
+deactivating its endpoint, or letting it age past the window restores server
+reminders on the next pass. The operator flag
+`NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS` (default `true`)
+disables the rule.
 
 **Accepted risk:** before the freshness window expires, an uninstalled app
 can still suppress the patient's server reminders; the window bounds that
