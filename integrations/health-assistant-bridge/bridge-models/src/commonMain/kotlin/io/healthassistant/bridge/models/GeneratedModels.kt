@@ -34,7 +34,7 @@ data class AllergyCreateRequest(
     @SerialName("verification_status") val verificationStatus: String = "confirmed",
     val category: AllergyCategory? = null,
     val criticality: AllergyCriticality? = null,
-    val code: JsonObject = JsonObject(emptyMap()),
+    val code: JsonObject,
     @SerialName("onset_date") val onsetDate: String? = null,
     @SerialName("resolved_date") val resolvedDate: String? = null,
     @SerialName("last_occurrence") val lastOccurrence: String? = null,
@@ -51,7 +51,7 @@ data class AllergyIntoleranceCreate(
     @SerialName("verification_status") val verificationStatus: String = "confirmed",
     val category: AllergyCategory? = null,
     val criticality: AllergyCriticality? = null,
-    val code: JsonObject = JsonObject(emptyMap()),
+    val code: JsonObject,
     @SerialName("onset_date") val onsetDate: String? = null,
     @SerialName("resolved_date") val resolvedDate: String? = null,
     @SerialName("last_occurrence") val lastOccurrence: String? = null,
@@ -118,11 +118,11 @@ data class BridgeStatus(
 
 @Serializable
 data class ChangesResponse(
-    val data: JsonObject = JsonObject(emptyMap()),
+    val data: JsonObject,
     val cursor: String? = null,
     @SerialName("cached_at") val cachedAt: String,
     val since: String,
-    val truncated: JsonObject = JsonObject(emptyMap()),
+    val truncated: JsonObject,
 )
 
 @Serializable
@@ -155,8 +155,8 @@ data class ChatTurnResult(
     @SerialName("session_id") val sessionId: String? = null,
     val success: Boolean = true,
     @SerialName("message_id") val messageId: String? = null,
-    val tasks: List<JsonObject> = emptyList(),
-    val citations: List<JsonObject> = emptyList(),
+    val tasks: List<JsonObject>,
+    val citations: List<JsonObject>,
 )
 
 @Serializable
@@ -670,7 +670,7 @@ data class FlowStartedFrame(
 
 @Serializable
 data class InboxResponse(
-    val data: List<NotificationItem> = emptyList(),
+    val data: List<NotificationItem>,
     val cursor: String? = null,
     @SerialName("cached_at") val cachedAt: String,
     val total: Int,
@@ -683,22 +683,22 @@ data class InterruptFrame(
 
 @Serializable
 data class MapRequest(
-    @SerialName("unmapped_metrics") val unmappedMetrics: List<MetricMappingRequest> = emptyList(),
+    @SerialName("unmapped_metrics") val unmappedMetrics: List<MetricMappingRequest>,
 )
 
 @Serializable
 data class MapRequestPayload(
-    @SerialName("unmapped_metrics") val unmappedMetrics: List<MetricMappingRequest> = emptyList(),
+    @SerialName("unmapped_metrics") val unmappedMetrics: List<MetricMappingRequest>,
 )
 
 @Serializable
 data class MapResponse(
-    val mappings: List<MappedMetric> = emptyList(),
+    val mappings: List<MappedMetric>,
 )
 
 @Serializable
 data class MapResponsePayload(
-    val mappings: List<MappedMetric> = emptyList(),
+    val mappings: List<MappedMetric>,
 )
 
 @Serializable
@@ -733,7 +733,7 @@ data class Medication(
 @Serializable
 data class MedicationCreateRequest(
     val status: MedicationStatus? = null,
-    val code: JsonObject = JsonObject(emptyMap()),
+    val code: JsonObject,
     @SerialName("examination_id") val examinationId: String? = null,
     val intent: MedicationIntent? = null,
     @SerialName("start_date") val startDate: String? = null,
@@ -750,7 +750,7 @@ data class MedicationCreateRequest(
 @Serializable
 data class MedicationRecordCreate(
     val status: MedicationStatus? = null,
-    val code: JsonObject = JsonObject(emptyMap()),
+    val code: JsonObject,
     @SerialName("patient_id") val patientId: String? = null,
     @SerialName("examination_id") val examinationId: String? = null,
     val intent: MedicationIntent? = null,
@@ -767,7 +767,7 @@ data class MedicationRecordCreate(
 @Serializable
 data class MedicationRecordResponse(
     val status: MedicationStatus? = null,
-    val code: JsonObject = JsonObject(emptyMap()),
+    val code: JsonObject,
     @SerialName("patient_id") val patientId: String,
     @SerialName("examination_id") val examinationId: String? = null,
     val intent: MedicationIntent? = null,
@@ -825,7 +825,7 @@ data class MedicationUpdateRequest(
 
 @Serializable
 data class MessagesResponse(
-    val data: List<ChatMessage> = emptyList(),
+    val data: List<ChatMessage>,
 )
 
 @Serializable
@@ -956,7 +956,7 @@ data class ObservationPoint(
 data class ObservationResponse(
     val status: String,
     val category: List<JsonObject>? = null,
-    val code: JsonObject = JsonObject(emptyMap()),
+    val code: JsonObject,
     @SerialName("effective_datetime") val effectiveDatetime: String? = null,
     @SerialName("value_quantity") val valueQuantity: JsonObject? = null,
     @SerialName("value_string") val valueString: String? = null,
@@ -1063,7 +1063,7 @@ data class ResolveTaskRequest(
 @Serializable
 data class ResolveTaskResult(
     val success: Boolean,
-    val task: JsonObject = JsonObject(emptyMap()),
+    val task: JsonObject,
 )
 
 @Serializable
@@ -1079,7 +1079,7 @@ data class SessionFrame(
 
 @Serializable
 data class SessionListResponse(
-    val data: List<ChatSessionSummary> = emptyList(),
+    val data: List<ChatSessionSummary>,
 )
 
 @Serializable
@@ -1142,7 +1142,7 @@ data class SyncResponse(
 @Serializable
 data class TaskFrame(
     val event: String,
-    val task: JsonObject = JsonObject(emptyMap()),
+    val task: JsonObject,
 )
 
 @Serializable

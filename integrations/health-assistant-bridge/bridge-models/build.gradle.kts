@@ -71,6 +71,7 @@ tasks.register("verifyGeneratedModels") {
         val committed = projectDir.resolve("src")
         val generated = outDir.walkTopDown().filter { it.isFile }.toList()
         check(generated.isNotEmpty()) { "generate_kotlin_models.py produced no files" }
+        val expectedPaths = generated.map { it.relativeTo(outDir).path }.toSet()
         val drift = generated.filter { file ->
             val expected = committed.resolve(file.relativeTo(outDir))
             !expected.isFile || expected.readText() != file.readText()
@@ -80,6 +81,22 @@ tasks.register("verifyGeneratedModels") {
                 "generated Kotlin models drifted: " +
                     drift.joinToString { it.relativeTo(outDir).path } +
                     " — run `python3 scripts/generate_kotlin_models.py` and commit",
+            )
+        }
+        // The generated package must contain only generated files: an extra
+        // hand-written model there is a second wire copy that bypasses the wall.
+        val watchedDirs = expectedPaths
+            .map { committed.resolve(it).parentFile }
+            .distinct()
+        val extra = watchedDirs
+            .flatMap { dir -> dir.listFiles()?.filter { it.isFile }.orEmpty() }
+            .map { it.relativeTo(committed).path }
+            .filter { it !in expectedPaths }
+        if (extra.isNotEmpty()) {
+            throw GradleException(
+                "unexpected files in the generated Kotlin package: " +
+                    extra.joinToString() +
+                    " — delete them or move them out of the generated package",
             )
         }
         println("verifyGeneratedModels OK (${generated.size} generated files)")

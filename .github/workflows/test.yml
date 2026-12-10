@@ -171,6 +171,29 @@ jobs:
           export PYTHONPATH="$(cd .. && pwd):$(pwd)"
           uv run pytest -m contract
 
+  test-kotlin-sdk:
+    name: Run Kotlin SDK Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Generated Kotlin models + SDK tests
+        # B1.2: `verifyGeneratedModels` is the regeneration gate; the jvmTest
+        # carries the 43-name compatibility wall (a dropped alias must fail).
+        run: |
+          cd integrations/health-assistant-bridge/kotlin-sdk
+          ./gradlew :bridge-models:verifyGeneratedModels :bridge-models:jvmTest :kotlin-sdk:test
+
   test-frontend:
     name: Run Frontend Lint & Build Test
     runs-on: ubuntu-latest

@@ -13,9 +13,11 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class LegacyNamesTest {
@@ -249,6 +251,7 @@ class LegacyNamesTest {
                 sessionId = "s1",
                 success = true,
                 tasks = listOf(buildJsonObject { put("id", JsonPrimitive("task-1")) }),
+                citations = emptyList(),
             ),
             ChatMessage.serializer() to ChatMessage(
                 id = "msg1",
@@ -264,8 +267,51 @@ class LegacyNamesTest {
         for ((serializer, value) in values) {
             @Suppress("UNCHECKED_CAST")
             val parsed = roundTrip(serializer as KSerializer<Any>, value)
-            assertNotNull(parsed)
+            // Structural equality covers every nullable/optional field; a lost
+            // default or dropped field changes the decoded value.
+            assertEquals(value, parsed)
         }
+    }
+
+    @Test
+    fun `nullable and optional fields decode from their snake_case wire keys`() {
+        // Decoding hand-written app payloads (not our own encoder) is what
+        // catches a wrong @SerialName on an optional field.
+        val allergy = json.decodeFromString(
+            Allergy.serializer(),
+            """{"id":"a1","clinical_status":"ACTIVE","onset_date":"2026-01-01","last_occurrence":null}""",
+        )
+        assertEquals("ACTIVE", allergy.clinicalStatus)
+        assertEquals("2026-01-01", allergy.onsetDate)
+        assertNull(allergy.lastOccurrence)
+
+        val vaccine = json.decodeFromString(
+            Vaccine.serializer(),
+            """{"id":"v1","vaccine_code":{"text":"Flu"},"administered_at":"2026-07-15"}""",
+        )
+        assertEquals("Flu", vaccine.vaccineCode["text"]?.jsonPrimitive?.content)
+        assertEquals("2026-07-15", vaccine.administeredAt)
+
+        val medication = json.decodeFromString(
+            Medication.serializer(),
+            """{"id":"m1","start_date":"2026-10-01","examination_id":"e1"}""",
+        )
+        assertEquals("2026-10-01", medication.startDate)
+        assertEquals("e1", medication.examinationId)
+
+        val target = json.decodeFromString(
+            MobilePushTarget.serializer(),
+            """{"id":"t1","user_id":"u1","device_id":"d1","platform":"fcm","endpoint_url":"https://x","is_active":true}""",
+        )
+        assertEquals("https://x", target.endpointUrlMasked)
+        assertTrue(target.isActive)
+
+        val registration = json.decodeFromString(
+            DeviceRegistration.serializer(),
+            """{"device_id":"d1","platform":"fcm","endpoint_url":"token","app_version":null}""",
+        )
+        assertEquals("token", registration.endpointUrl)
+        assertNull(registration.appVersion)
     }
 
     @Test

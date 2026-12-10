@@ -282,14 +282,18 @@ def _default_for(
         return f" = {DEFAULT_OVERRIDES[key]}"
     if nullable:
         return " = null"
-    if kt_type.startswith("List<"):
-        return " = emptyList()"
-    if kt_type.startswith("Map<") or kt_type == "JsonObject":
-        return " = emptyMap()" if kt_type.startswith("Map<") else " = JsonObject(emptyMap())"
+    # Required first: a required collection must be encoded even when empty.
+    # `encodeDefaults = false` drops a defaulted empty list from the wire, so
+    # `MapRequestPayload()` would serialise to `{}` and the handler's required
+    # `unmapped_metrics` field would 400.
     if required:
         schema_default = prop.get("default")
         rendered = _render_schema_default(prop, schema_default)
         return f" = {rendered}" if rendered is not None else ""
+    if kt_type.startswith("List<"):
+        return " = emptyList()"
+    if kt_type.startswith("Map<") or kt_type == "JsonObject":
+        return " = emptyMap()" if kt_type.startswith("Map<") else " = JsonObject(emptyMap())"
     if "default" in prop and prop["default"] is not None:
         rendered = _render_schema_default(prop, prop["default"])
         if rendered is not None:
