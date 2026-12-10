@@ -10,6 +10,7 @@ import requests
 from . import __version__
 from .generated_models import (
     Allergy,
+    DoseEventCreateRequest,
     AllergyCreateRequest,
     AllergyUpdateRequest,
     BiomarkerSummary,
@@ -47,6 +48,7 @@ from .generated_models import (
     MapRequest,
     MapResponse,
     Medication,
+    MedicationDoseEvent,
     MedicationCreateRequest,
     MedicationUpdateRequest,
     MessagesResponse,
@@ -306,6 +308,40 @@ class HealthAssistantBridgeClient:
         )
 
     # --- clinical writes ---------------------------------------------------
+
+    def read_doses(
+        self,
+        patient_id: Optional[str] = None,
+        since: Optional[str] = None,
+        until: Optional[str] = None,
+        limit: Optional[int] = None,
+        **kwargs,
+    ) -> ReadEnvelope[MedicationDoseEvent]:
+        """List medication dose events."""
+        return self._envelope(
+            MedicationDoseEvent,
+            self._json_request(
+                "GET",
+                "/doses",
+                params={
+                    "patient_id": patient_id,
+                    "since": since,
+                    "until": until,
+                    "limit": limit,
+                },
+                **kwargs,
+            ),
+        )
+
+    def create_dose_event(
+        self, request: DoseEventCreateRequest, **kwargs
+    ) -> MedicationDoseEvent:
+        """Record a dose. A duplicate client_uuid returns the existing row."""
+        return MedicationDoseEvent.model_validate(
+            self._json_request(
+                "POST", "/dose-events", body=self._body(request), **kwargs
+            )
+        )
 
     def create_medication(
         self, request: MedicationCreateRequest, **kwargs

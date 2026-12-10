@@ -137,6 +137,9 @@ ROUTE_METHODS = {
         "triggerExtraction",
     ),
     ("DELETE", "documents/{doc_id}"): ("delete_document", "deleteDocument"),
+    # Doses (W2.0)
+    ("GET", "doses"): ("read_doses", "readDoses"),
+    ("POST", "dose-events"): ("create_dose_event", "createDoseEvent"),
     # AI
     ("GET", "ai/sessions"): ("list_sessions", "listSessions"),
     ("GET", "ai/sessions/{session_id}/messages"): ("get_messages", "getMessages"),

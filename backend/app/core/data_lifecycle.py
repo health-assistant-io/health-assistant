@@ -81,6 +81,7 @@ _CLASSES: dict[str, LifecycleClass] = {
     "fhir_patients": LifecycleClass.RECORD,
     "fhir_observations": LifecycleClass.RECORD,
     "fhir_medications": LifecycleClass.RECORD,
+    "medication_dose_events": LifecycleClass.RECORD,
     "fhir_allergy_intolerances": LifecycleClass.RECORD,
     "fhir_diagnostic_reports": LifecycleClass.RECORD,
     "fhir_communications": LifecycleClass.RECORD,

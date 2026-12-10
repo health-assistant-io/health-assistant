@@ -2,6 +2,7 @@ import * as crypto from "crypto";
 
 import type {
   Allergy,
+  DoseEventCreateRequest,
   AllergyCreateRequest,
   AllergyUpdateRequest,
   BiomarkerSummary,
@@ -39,6 +40,7 @@ import type {
   MapRequest,
   MapResponse,
   Medication,
+  MedicationDoseEvent,
   MedicationCreateRequest,
   MedicationUpdateRequest,
   MessagesResponse,
@@ -446,6 +448,25 @@ export class HealthAssistantBridgeClient {
   }
 
   // --- clinical writes ---------------------------------------------------
+
+  /** List medication dose events. */
+  async readDoses(limit?: number): Promise<ReadEnvelope<MedicationDoseEvent>> {
+    return this.json<ReadEnvelope<MedicationDoseEvent>>(
+      "GET",
+      this.query("/doses", { limit }),
+    );
+  }
+
+  /** Record a dose. A duplicate client_uuid returns the existing row. */
+  async createDoseEvent(
+    request: DoseEventCreateRequest,
+  ): Promise<MedicationDoseEvent> {
+    return this.json<MedicationDoseEvent>(
+      "POST",
+      "/dose-events",
+      this.body(request),
+    );
+  }
 
   /** Create a medication. */
   async createMedication(request: MedicationCreateRequest): Promise<Medication> {

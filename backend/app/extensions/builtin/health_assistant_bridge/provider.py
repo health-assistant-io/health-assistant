@@ -119,6 +119,48 @@ def _sync_outcome(report: Any) -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def _sync_debug_summary(sync_payload: Any) -> dict[str, Any]:
+    """Counts/codes only — never values, notes or record bodies.
+
+    ``/sync`` carries PHI (blood pressure, glucose, clinical notes). The debug
+    sink may record the shape of the batch (how many records of each type, how
+    many carried an id or a coded value), but a log line must never be a copy
+    of the patient's data (W1 exit evaluation; BRG-014).
+    """
+    flat = list(sync_payload.records or [])
+    exams = list(sync_payload.examinations or [])
+    nested = [record for exam in exams for record in (exam.records or [])]
+    all_records = flat + nested
+    record_types: dict[str, int] = {}
+    for record in all_records:
+        record_types[record.type] = record_types.get(record.type, 0) + 1
+    return {
+        "client_version": sync_payload.client_version,
+        "source_system": sync_payload.source_system,
+        "records": len(all_records),
+        "examinations": len(exams),
+        "record_types": record_types,
+        "with_external_id": sum(1 for record in all_records if record.external_id),
+        "with_coded_value": sum(1 for record in all_records if record.value_codeable_concept),
+    }
+
+
+def _sync_failure_detail(exc: BaseException) -> dict[str, str]:
+    """Machine-only failure identity — never the raw exception text.
+
+    SQLAlchemy/asyncpg exceptions embed the SQL statement and its bound
+    parameters (values, notes, ids). A server log, the debug sink and
+    ``integration_sync_logs.error_message`` therefore get only the exception
+    class and the stable charter code.
+    """
+    from app.extensions.errors import machine_error_detail
+
+    return {
+        "code": machine_error_detail(exc)["code"],
+        "error_type": type(exc).__name__,
+    }
+
+
 def _active_rows(rows: Any) -> list[Any]:
     """The non-soft-deleted members of a loaded relationship collection.
 
@@ -390,6 +432,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ),
     # --- Phase 3: clinical-record read paths (patient-scoped) ---
     ("GET", "medications", "_read_medications"),
+    ("GET", "doses", "_read_doses"),
     ("GET", "allergies", "_read_allergies"),
     ("GET", "vaccines", "_read_vaccines"),
     ("GET", "clinical-events", "_read_clinical_events"),
@@ -402,6 +445,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ("GET", "changes", "_changes_since"),
     # --- Phase 6: clinical-record mutations (patient-scoped to the bound instance) ---
     ("POST", "medications", "_create_medication"),
+    ("POST", "dose-events", "_create_dose_event"),
     (
         "PUT",
         re.compile(r"^medications/(?P<medication_id>[^/]+)$"),
@@ -669,11 +713,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 f"(received {total_records}). Split the batch.",
             )
 
-        await self.log_debug_payload(
-            integration,
-            f"Sync Payload ({sync_payload.source_system})",
-            payload_data,
-        )
+        debug_summary = _sync_debug_summary(sync_payload)
 
         # Use universal parsing logic
         builder = self.create_observation_builder(integration)
@@ -690,11 +730,30 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             if sync_payload.cursor:
                 self.set_cursor(integration, IntegrationSyncStream.TELEMETRY, sync_payload.cursor)
 
+            outcome = _sync_outcome(ingest_report)
+            debug_summary.update(
+                {
+                    "inserted": inserted_count,
+                    "rejected": sum(bucket["count"] for bucket in outcome["rejected"]),
+                    "mapping_gaps": sum(
+                        bucket["count"] for bucket in outcome["mapping_gaps"]
+                    ),
+                    "possible_duplicates": sum(
+                        bucket["count"] for bucket in outcome["possible_duplicates"]
+                    ),
+                }
+            )
+            await self.log_debug_payload(
+                integration,
+                f"Sync Outcome ({sync_payload.source_system})",
+                debug_summary,
+            )
+
             return {
                 "success": True,
                 "metrics_synced": inserted_count,
                 "message": "Data synchronized successfully",
-                **_sync_outcome(ingest_report),
+                **outcome,
             }
         except (BridgeError, DomainError, ValueError):
             # Typed client errors keep their own status/code — BridgeError and
@@ -702,13 +761,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             raise
         except Exception as e:
             # Machine surface: typed code + capped, authored detail — never
-            # the raw exception string (audit 2026-10-18 F22). The full
-            # traceback is in the log line above. A failed ingest is a 500,
-            # not a 200 (BRG-001).
+            # the raw exception string (audit 2026-10-18 F22). The exception
+            # text (and a traceback's final line) can carry SQL bind values,
+            # so even the log line carries only the class + stable code. A
+            # failed ingest is a 500, not a 200 (BRG-001).
             from app.extensions.errors import machine_error_detail
 
-            logger.exception("[%s] Sync failed", self.domain)
             failure = machine_error_detail(e)
+            logger.error(
+                "[%s] Sync failed (type=%s code=%s)",
+                self.domain,
+                type(e).__name__,
+                failure["code"],
+            )
             raise BridgeError(500, failure["code"], failure["detail"]) from e
 
     def _bound_patient_id(self, integration: UserIntegration):
@@ -1358,6 +1423,40 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 for m in res.scalars().all()
             ]
         return self._read_envelope(items)
+
+    async def _read_doses(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``GET /doses`` — the bound patient's reported dose actions.
+
+        Optional ``?from=``/``?to=`` bound ``scheduled_at`` (ISO 8601, inclusive)
+        and ``?limit=`` caps the page. Oldest scheduled first so the app's
+        daily view and adherence math read one consistent order.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.services.clinical.dose_event_service import list_dose_events
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        def _parse(raw: str | None) -> datetime.datetime | None:
+            if not raw:
+                return None
+            try:
+                value = datetime.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            except (TypeError, ValueError) as exc:
+                raise BridgeError(400, "validation", "Invalid dose timestamp.") from exc
+            return value if value.tzinfo is not None else value.replace(tzinfo=datetime.UTC)
+
+        patient_id = self._bound_patient_id(integration)
+        try:
+            limit = max(1, min(int(request.query_params.get("limit", "500")), 1000))
+        except (TypeError, ValueError):
+            limit = 500
+        start = _parse(request.query_params.get("from"))
+        end = _parse(request.query_params.get("to"))
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            rows = await list_dose_events(
+                db, actor, patient_id, start=start, end=end, limit=limit
+            )
+        return self._read_envelope([row.to_dict() for row in rows])
 
     async def _read_allergies(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """`GET /allergies` — the bound patient's allergy-intolerance instances.
@@ -3061,14 +3160,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 await db.commit()
             except Exception as e:
                 await db.rollback()
-                logger.error("Error saving data from bridge: %s", e)
+                failure = _sync_failure_detail(e)
+                logger.error(
+                    "Error saving data from bridge (type=%s code=%s)",
+                    failure["error_type"],
+                    failure["code"],
+                )
 
                 if integration.is_debug_enabled:
                     try:
                         await self.log_debug_payload(
                             integration,
                             "Bridge Save Error",
-                            {"error": str(e)},
+                            failure,
                             level="error",
                         )
                     except Exception as log_err:
@@ -3082,7 +3186,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     started_at=start_time,
                     completed_at=datetime.datetime.now(datetime.UTC),
                     error_class="io",
-                    error_message=str(e),
+                    error_message=f"{failure['error_type']}: {failure['code']}",
                 )
                 db.add(sync_log)
                 await db.commit()
@@ -3367,6 +3471,33 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 external_id=client_id,
             )
         return self._medication_to_dict(m)
+
+    async def _create_dose_event(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """``POST /dose-events`` — record a taken/skipped/snoozed dose.
+
+        Idempotent on ``client_uuid``: a replay returns the row the outbox
+        already wrote (200), never a 409. The patient is the instance's bound
+        patient — a payload ``patient_id`` cannot widen it. A patient outside
+        the principal's reach answers 404 (no existence leak).
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.schemas.dose_event import DoseEventCreate
+        from app.services.clinical.dose_event_service import create_dose_event
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        patient_id = self._bound_patient_id(integration)
+        payload["patient_id"] = str(patient_id)
+        try:
+            data = DoseEventCreate(**payload)
+        except (TypeError, ValueError) as e:
+            raise BridgeError(400, "validation", "Invalid dose-event payload.") from e
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            row, _created = await create_dose_event(db, actor, data, source="app")
+        return row.to_dict()
 
     async def _update_medication(
         self, integration: UserIntegration, medication_id: str, request: Any

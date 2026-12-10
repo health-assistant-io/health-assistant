@@ -2381,12 +2381,19 @@ async def integration_api_proxy(
             detail.update(success=False, error_code="validation")
         raise HTTPException(status_code=400, detail=detail)
     except Exception as e:
+        # Machine-only detail: SQLAlchemy/asyncpg exceptions embed the SQL
+        # statement and bound parameters (patient values/notes). Even the
+        # traceback's final line carries them, so this sink logs the stable
+        # code and exception class only (W2.0a security review).
+        failure = machine_error_detail(e)
         logger.error(
-            f"API request failed for {domain} (Integration: {integration_id}): {e}",
-            exc_info=True,
+            "API request failed for %s (Integration: %s): code=%s type=%s",
+            domain,
+            integration_id,
+            failure["code"],
+            type(e).__name__,
         )
         await _audit_bridge_call(None, integration, request.method, provider, path, "error")
-        failure = machine_error_detail(e)
         detail = {"code": failure["code"], "message": failure["detail"]}
         if path == "sync":
             detail.update(success=False, error_code=failure["code"])
