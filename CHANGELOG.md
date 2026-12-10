@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.1] - 2026-12-10
+
 ### Fixed
 
 - **Bridge / SDK B0 blockers.** A failed `POST /sync` now returns a real 4xx/5xx with the typed error envelope instead of HTTP 200 `{success:false}` (the legacy `success`/`error_code` keys stay in the body), so SDK retry logic fires. A batch beyond **1000 records** (flat plus nested examination records) is refused with `413 payload_too_large`. The signed API gains replay defence: an identical signature+timestamp replayed within 10 minutes answers `401 replay`, while a retry of a different body or a fresh timestamp passes. The bridge credential can no longer read a sibling patient's notification inbox (`?patient_id=` is ignored and the inbox is pinned to the bound patient), and push registration is now challenge-gated: `POST /notifications/register-device` stores the endpoint **pending** and pushes a one-time challenge to it (`202`), `POST /notifications/confirm-device` activates it (`409 challenge_invalid` on an unknown/used/foreign challenge), and only confirmed endpoints receive notifications — re-registering resets to pending. `POST /ai/sessions/{id}/tasks/{proposal_id}/resolve` refuses write-kind proposals over the bridge (`403 hitl_write_forbidden`); read-only `ask_user` cards may still be answered. `GET /changes` never advances its cursor past undelivered rows: it reports per-type `truncated` and hands back a keyset cursor that resumes without skipping. Every bridge call now writes one redacted audit event (integration id, method, templated route, outcome — no PHI).
