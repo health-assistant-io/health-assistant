@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import secrets as _py_secrets
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -397,6 +398,24 @@ def _load_published_schema(path: str) -> dict[str, Any]:
         document = json.load(f)
     _PUBLISHED_SCHEMA_CACHE[path] = (stat.st_mtime_ns, stat.st_size, document)
     return document
+
+
+#: Byte-exact schema cache for the signed ``/schema`` route (BRG-028). The
+#: checksum is over the bytes actually served, so this loader never
+#: re-serialises the document: the committed artifact bytes are the body.
+_PUBLISHED_SCHEMA_BYTES_CACHE: dict[str, tuple[int, int, bytes, str]] = {}
+
+
+def _load_published_schema_bytes(path: str) -> tuple[bytes, str]:
+    """Return ``(raw_bytes, sha256_hex)`` for the committed artifact."""
+    stat = os.stat(path)
+    cached = _PUBLISHED_SCHEMA_BYTES_CACHE.get(path)
+    if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+        return cached[2], cached[3]
+    raw = Path(path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    _PUBLISHED_SCHEMA_BYTES_CACHE[path] = (stat.st_mtime_ns, stat.st_size, raw, digest)
+    return raw, digest
 
 
 @router.get("/{domain}/schema")
@@ -2098,6 +2117,42 @@ async def integration_webhook(
         )
 
 
+async def _serve_signed_schema(
+    request: Request, integration: Any, provider: Any, domain: str
+) -> Response:
+    """Serve the committed bridge schema on the signed API base path (BRG-028).
+
+    Intercepted inside the proxy *after* signature + replay verification and
+    *before* provider dispatch, so it inherits both rate limiters and the one
+    HMAC implementation. The body is the committed byte sequence (never a
+    re-serialised dict) so ``sha256(body)`` is the advertised checksum.
+    """
+    schema_path = os.path.join(
+        integration_registry.base_dir(domain), "schema", "bridge-api.schema.json"
+    )
+    try:
+        raw, digest = _load_published_schema_bytes(schema_path)
+    except OSError as e:
+        logger.error("Published bridge schema unreadable for %s: %s", domain, e)
+        raise HTTPException(status_code=404, detail="No API schema published for this integration") from e
+
+    etag = f'"sha256:{digest}"'
+    headers = {
+        "ETag": etag,
+        "X-Schema-Checksum": digest,
+        "Cache-Control": "private, max-age=0, must-revalidate",
+    }
+    # One audit event per request (BRG-030), including the 304 path: the
+    # normal post-dispatch audit never runs for this intercept.
+    await _audit_bridge_call(None, integration, request.method, provider, "schema", "ok")
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and any(
+        token.strip().removeprefix("W/") == etag for token in if_none_match.split(",")
+    ):
+        return Response(status_code=304, headers=headers)
+    return Response(content=raw, media_type="application/json", headers=headers)
+
+
 @router.api_route(
     "/{domain}/api/{integration_id}/{path:path}",
     methods=["GET", "POST", "PUT", "DELETE"],
@@ -2215,6 +2270,12 @@ async def integration_api_proxy(
     # The secret is proven — the rest of the proxy runs under the
     # integration's tenant (ADR 0054 Phase 5).
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
+
+    # BRG-028: the signed schema artifact shares the HMAC base path. It is a
+    # virtual route (not a ``_ROUTES`` row), so intercept it here — after
+    # signature + replay verification, before dispatch — and audit explicitly.
+    if request.method == "GET" and path == "schema":
+        return await _serve_signed_schema(request, integration, provider, domain)
 
     # AI budget: every ``ai/*`` path plus the provider-declared AI paths that
     # lack the prefix (the bridge's ``/map`` — audit 2026-10-18 F19) draws

@@ -8,6 +8,7 @@
       "apiVersion": "extension/v1",
       "kindVersion": 1
     },
+    "synthetic": true,
     "note": "The cross-SDK fixture wall (D23: implementations may differ, outputs may not) — one set, consumed by the python/ts/kotlin conformance suites. Generated from the schema; request/response examples are the component examples these entries reference."
   },
   "routes": {
@@ -710,6 +711,1727 @@
       "requestComponent": "DoctorCreateRequest"
     }
   ],
+  "conformance": {
+    "levels": {
+      "L0": "absent",
+      "L1": "fixture decodes into a generated type",
+      "L2": "L1 plus a client method returns the typed component or ReadEnvelope<T>",
+      "L3": "L2 plus request round-trip (encode → schema-valid)"
+    },
+    "components": {
+      "Allergy": {
+        "decode": {
+          "id": "ad1e2f30-4152-4364-87c8-d9e0f1a2b3c4",
+          "clinical_status": "ACTIVE",
+          "verification_status": "confirmed",
+          "category": "medication",
+          "criticality": "low",
+          "code": {
+            "text": "Penicillin"
+          },
+          "onset_date": "2019-03-02T00:00:00+00:00",
+          "resolved_date": null,
+          "last_occurrence": null,
+          "note": null,
+          "reactions": [],
+          "source_integration_id": null,
+          "external_id": null,
+          "created_at": "2026-10-01T10:00:00+00:00",
+          "updated_at": "2026-10-01T10:00:00+00:00"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "AllergyCategory": {
+        "decode": "FOOD",
+        "request": null,
+        "level": "L1"
+      },
+      "AllergyClinicalStatus": {
+        "decode": "ACTIVE",
+        "request": null,
+        "level": "L1"
+      },
+      "AllergyCreateRequest": {
+        "decode": {
+          "code": {
+            "text": "Penicillin"
+          },
+          "clinical_status": "ACTIVE",
+          "criticality": "LOW"
+        },
+        "request": {
+          "id": "allergy-9",
+          "code": {
+            "text": "Penicillin"
+          },
+          "clinical_status": "ACTIVE",
+          "category": "medication",
+          "criticality": "low",
+          "onset_date": "2019-03-02T00:00:00+00:00"
+        },
+        "level": "L3"
+      },
+      "AllergyCriticality": {
+        "decode": "LOW",
+        "request": null,
+        "level": "L1"
+      },
+      "AllergyIntoleranceCreate": {
+        "decode": {
+          "code": {
+            "text": "Penicillin"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "AllergyIntoleranceUpdate": {
+        "decode": {
+          "clinical_status": "RESOLVED"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "AllergyUpdateRequest": {
+        "decode": {
+          "clinical_status": "RESOLVED"
+        },
+        "request": {
+          "clinical_status": "RESOLVED"
+        },
+        "level": "L3"
+      },
+      "BiomarkerSummary": {
+        "decode": {
+          "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "name": "Serum Iron",
+          "slug": "serum_iron",
+          "code": "2711-0",
+          "coding_system": "loinc",
+          "unit": "ug/dL",
+          "is_telemetry": false,
+          "reference_range_min": 60.0,
+          "reference_range_max": 170.0,
+          "value_type": "quantitative",
+          "info": "Serum iron reflects …"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "BridgeStatus": {
+        "decode": {
+          "status": "active",
+          "integration_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+          "last_synced_at": "2026-10-16T09:24:00+00:00",
+          "cursor": "2026-10-16T09:24:00+00:00",
+          "latest_sdks": {
+            "python": "1.4.0",
+            "ts": "1.4.0",
+            "kotlin": "0.6.0"
+          },
+          "frontend_base_url": "http://localhost:3000",
+          "server_version": "1.7.0",
+          "bridge_features": [
+            "exam_enrichment",
+            "ai_assistant",
+            "ai_streaming"
+          ]
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ChangesResponse": {
+        "decode": {
+          "data": {
+            "medications": [
+              {
+                "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+                "updated_at": "2026-10-01T10:00:00+00:00",
+                "status": "active",
+                "code_text": "Ferrous sulfate",
+                "start_date": "2026-10-01T00:00:00+00:00"
+              }
+            ]
+          },
+          "cursor": "2026-10-01T10:00:00+00:00",
+          "cached_at": "2026-10-01T10:05:00+00:00",
+          "since": "2026-09-24T10:05:00+00:00",
+          "truncated": {
+            "medications": false,
+            "allergies": false,
+            "vaccines": false,
+            "clinical_events": false,
+            "documents": false,
+            "examinations": false
+          }
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ChatMessage": {
+        "decode": {
+          "id": "b0a1b2c3-4d5e-4f60-8273-9a5b6c7d8e9f",
+          "role": "assistant",
+          "content": {
+            "text": "Your average sleep moved from 6.9h to 7.4h."
+          },
+          "tasks": [],
+          "citations": [],
+          "created_at": "2026-10-16T09:30:00+00:00"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ChatSessionSummary": {
+        "decode": {
+          "id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+          "title": "Sleep",
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "updated_at": "2026-10-16T09:30:00+00:00"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ChatTurnRequest": {
+        "decode": {
+          "message": "How did my sleep change this week?",
+          "session_id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9"
+        },
+        "request": {
+          "message": "How did my sleep change this week?",
+          "session_id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9"
+        },
+        "level": "L3"
+      },
+      "ChatTurnResult": {
+        "decode": {
+          "message": "Your average sleep moved from 6.9h to 7.4h.",
+          "session_id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+          "success": true,
+          "message_id": "b0a1b2c3-4d5e-4f60-8273-9a5b6c7d8e9f",
+          "tasks": [],
+          "citations": []
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "CitationFrame": {
+        "decode": {
+          "event": "citation",
+          "source": "search_observations"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ClientExaminationRecord": {
+        "decode": {
+          "id": "report-8841",
+          "date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test",
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "records": [
+            {
+              "type": "quantitative",
+              "code": "2711-0",
+              "coding_system": "loinc",
+              "name": "Serum Iron",
+              "value": 62.0,
+              "unit": "ug/dL",
+              "timestamp": "2026-09-30T08:15:00+00:00",
+              "reference_range": {
+                "low": 60.0,
+                "high": 170.0
+              }
+            }
+          ]
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ClientRecord": {
+        "decode": {
+          "type": "quantitative",
+          "code": "2711-0",
+          "coding_system": "loinc",
+          "name": "Serum Iron",
+          "value": 62.0,
+          "unit": "ug/dL",
+          "timestamp": "2026-09-30T08:15:00+00:00",
+          "reference_range": {
+            "low": 60.0,
+            "high": 170.0
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ClinicalEventCreate": {
+        "decode": {
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "title": "Iron-deficiency workup"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ClinicalEventCreateRequest": {
+        "decode": {
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE",
+          "onset_date": "2026-09-30T00:00:00+00:00"
+        },
+        "request": {
+          "id": "journey-11",
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE",
+          "onset_date": "2026-09-30T00:00:00+00:00"
+        },
+        "level": "L3"
+      },
+      "ClinicalEventDetail": {
+        "decode": {
+          "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "ClinicalEventOccurrenceCreate": {
+        "decode": {
+          "occurred_at": "2026-10-05T12:00:00+00:00"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ClinicalEventOccurrenceRequest": {
+        "decode": {
+          "occurred_at": "2026-10-05T12:00:00+00:00",
+          "title": "Follow-up draw",
+          "severity": "mild"
+        },
+        "request": {
+          "occurred_at": "2026-10-05T12:00:00+00:00",
+          "title": "Follow-up draw",
+          "severity": "mild"
+        },
+        "level": "L3"
+      },
+      "ClinicalEventStatus": {
+        "decode": "ACTIVE",
+        "request": null,
+        "level": "L1"
+      },
+      "ClinicalEventSummary": {
+        "decode": {
+          "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+          "type_id": "cf314253-6475-4686-97e8-fa0122c3d4e5",
+          "type_name": "Condition",
+          "type_slug": "condition",
+          "type_icon": "stethoscope",
+          "type_color": "#2563eb",
+          "status": "active",
+          "title": "Iron-deficiency workup",
+          "description": null,
+          "onset_date": "2026-09-30T00:00:00+00:00",
+          "resolved_date": null,
+          "coding_system": "custom",
+          "code": null,
+          "created_at": "2026-09-30T08:20:00+00:00",
+          "updated_at": "2026-09-30T08:20:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ClinicalEventUpdate": {
+        "decode": {
+          "status": "RESOLVED"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ClinicalEventUpdateRequest": {
+        "decode": {
+          "status": "RESOLVED"
+        },
+        "request": {
+          "status": "RESOLVED",
+          "resolved_date": "2026-10-10T00:00:00+00:00"
+        },
+        "level": "L3"
+      },
+      "CodeableConcept": {
+        "decode": {
+          "coding": [
+            {
+              "system": "http://loinc.org",
+              "code": "2711-0"
+            }
+          ],
+          "text": "Serum Iron"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "DeleteResult": {
+        "decode": {
+          "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "deleted": true,
+          "message": "Medication deleted."
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "DeltaFrame": {
+        "decode": {
+          "event": "delta",
+          "text": "Your average"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "DeviceConfirmRequest": {
+        "decode": {
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        },
+        "request": {
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        },
+        "level": "L3"
+      },
+      "DeviceConfirmResult": {
+        "decode": {
+          "confirmed": true,
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "DeviceDeleteResult": {
+        "decode": {
+          "device_id": "install-7f2a",
+          "deleted": true,
+          "message": "Device unregistered."
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "DeviceRegistrationPending": {
+        "decode": {
+          "pending": true,
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "DeviceRegistrationRequest": {
+        "decode": {
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush",
+          "endpoint_url": "https://push.example/endpoint/abc",
+          "app_version": "2.1.0",
+          "user_agent": "HealthAssistant-Android/2.1.0"
+        },
+        "request": {
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush",
+          "endpoint_url": "https://push.example/endpoint/abc",
+          "app_version": "2.1.0",
+          "user_agent": "HealthAssistant-Android/2.1.0"
+        },
+        "level": "L3"
+      },
+      "Doctor": {
+        "decode": {
+          "id": "d0415263-7485-4986-a9e9-fb0123c4d5e6",
+          "name": "Dr. Amara Osei",
+          "specialty_concept_id": null,
+          "specialty": "Hematology",
+          "license_number": "H-88421",
+          "email": "a.osei@meridian.example",
+          "phone": "+1-555-0142",
+          "telecom": [],
+          "address": [],
+          "office_number": "3B",
+          "office_details": "Meridian Clinics, floor 3"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "DoctorCreateRequest": {
+        "decode": {
+          "name": "Dr. Amara Osei",
+          "specialty": "Hematology",
+          "email": "a.osei@meridian.example"
+        },
+        "request": {
+          "name": "Dr. Amara Osei",
+          "specialty": "Hematology",
+          "email": "a.osei@meridian.example"
+        },
+        "level": "L3"
+      },
+      "DoctorUpdateRequest": {
+        "decode": {
+          "name": "Dr. Amara Osei",
+          "specialty": "Hematology",
+          "email": "a.osei@meridian.example"
+        },
+        "request": {
+          "office_number": "3C"
+        },
+        "level": "L3"
+      },
+      "DocumentExtractionStatus": {
+        "decode": {
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "status": "completed",
+          "progress": 100,
+          "error_message": null
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "DocumentSummary": {
+        "decode": {
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "filename": "panel-2026-09-30.pdf",
+          "status": "completed",
+          "progress": 100,
+          "external_id": "report-8841",
+          "created_at": "2026-09-30T08:16:00+00:00",
+          "content_type": "application/pdf",
+          "file_size": 482133,
+          "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "DocumentText": {
+        "decode": {
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "extracted_text": "# Hematology\n\nWBC 6.2 …",
+          "status": "completed",
+          "truncated": false
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "DocumentUploadRequest": {
+        "decode": {
+          "id": "report-8841",
+          "filename": "panel-2026-09-30.pdf",
+          "data": "JVBERi0xLjQK",
+          "content_type": "application/pdf",
+          "include_in_extraction": true
+        },
+        "request": {
+          "id": "report-8841",
+          "filename": "panel-2026-09-30.pdf",
+          "data": "JVBERi0xLjQK",
+          "content_type": "application/pdf",
+          "include_in_extraction": true
+        },
+        "level": "L3"
+      },
+      "DocumentUploadResult": {
+        "decode": {
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "external_id": "report-8841",
+          "filename": "panel-2026-09-30.pdf",
+          "status": "pending",
+          "progress": 0
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "EventExaminationLinkBase": {
+        "decode": {
+          "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "EventObservationLinkBase": {
+        "decode": {
+          "observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ExamDocumentStatus": {
+        "decode": {
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "filename": "panel-2026-09-30.pdf",
+          "status": "completed",
+          "progress": 100,
+          "include_in_extraction": true
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ExamExtractionStatus": {
+        "decode": {
+          "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
+          "extraction_status": "completed",
+          "extraction_progress": 100,
+          "error_message": null,
+          "documents": []
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ExaminationClinicalEvent": {
+        "decode": {
+          "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+          "title": "Iron-deficiency workup",
+          "status": "active",
+          "reason": "Low serum iron"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ExaminationCreate": {
+        "decode": {
+          "examination_date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test"
+        },
+        "request": {
+          "id": "report-8841",
+          "date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test",
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "notes": "Fasting panel"
+        },
+        "level": "L3"
+      },
+      "ExaminationCreateRequest": {
+        "decode": {
+          "id": "report-8841",
+          "date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test",
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "notes": "Fasting panel"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ExaminationCreated": {
+        "decode": {
+          "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
+          "external_id": "report-8841"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "ExaminationDetail": {
+        "decode": {
+          "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
+          "examination_date": "2026-09-30T00:00:00+00:00",
+          "notes": "Fasting panel",
+          "patient_notes": null,
+          "extraction_status": "completed",
+          "extraction_progress": 100,
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "category": "Blood Test",
+          "lab_name": "Meridian Labs",
+          "observation_count": 4,
+          "medication_count": 0,
+          "document_count": 1,
+          "created_at": "2026-09-30T08:16:00+00:00",
+          "updated_at": "2026-09-30T08:20:00+00:00",
+          "impressions": "Iron-deficiency pattern without acute findings.",
+          "error_message": null,
+          "external_id": "report-8841",
+          "observations": [
+            {
+              "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+              "effective_datetime": "2026-09-30T08:15:00+00:00",
+              "code": {
+                "coding": [
+                  {
+                    "system": "http://loinc.org",
+                    "code": "2711-0"
+                  }
+                ],
+                "text": "Serum Iron"
+              },
+              "raw_value": 62.0,
+              "normalized_value": 62.0,
+              "normalized_unit": "ug/dL",
+              "value_string": null,
+              "reference_range": {
+                "low": 60.0,
+                "high": 170.0
+              },
+              "interpretation": null,
+              "relative_score": 0.018181818181818184,
+              "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+              "biomarker_slug": "serum_iron",
+              "biomarker_value_type": "quantitative",
+              "biomarker_reference_range_min": 60.0,
+              "biomarker_reference_range_max": 170.0,
+              "document_id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3"
+            }
+          ],
+          "doctors": [
+            {
+              "id": "d0415263-7485-4986-a9e9-fb0123c4d5e6",
+              "name": "Dr. Amara Osei",
+              "specialty_concept_id": null,
+              "specialty": "Hematology",
+              "license_number": "H-88421",
+              "email": "a.osei@meridian.example",
+              "phone": "+1-555-0142",
+              "telecom": [],
+              "address": [],
+              "office_number": "3B",
+              "office_details": "Meridian Clinics, floor 3"
+            }
+          ],
+          "medications": [
+            {
+              "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+              "status": "active",
+              "intent": "order",
+              "code": {
+                "text": "Ferrous sulfate"
+              },
+              "start_date": "2026-10-01T00:00:00+00:00",
+              "end_date": null,
+              "dosage": "1 tablet daily",
+              "frequency": {
+                "repeat": {
+                  "per": 1,
+                  "unit": "d"
+                }
+              },
+              "reason": "Iron deficiency",
+              "note": null,
+              "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
+              "source_integration_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+              "external_id": "med-21",
+              "created_at": "2026-10-01T10:00:00+00:00",
+              "updated_at": "2026-10-01T10:00:00+00:00"
+            }
+          ],
+          "clinical_events": [
+            {
+              "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+              "title": "Iron-deficiency workup",
+              "status": "active",
+              "reason": "Low serum iron"
+            }
+          ]
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ExaminationObservation": {
+        "decode": {
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+          "effective_datetime": "2026-09-30T08:15:00+00:00",
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "2711-0"
+              }
+            ],
+            "text": "Serum Iron"
+          },
+          "raw_value": 62.0,
+          "normalized_value": 62.0,
+          "normalized_unit": "ug/dL",
+          "value_string": null,
+          "reference_range": {
+            "low": 60.0,
+            "high": 170.0
+          },
+          "interpretation": null,
+          "relative_score": 0.018181818181818184,
+          "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "biomarker_slug": "serum_iron",
+          "biomarker_value_type": "quantitative",
+          "biomarker_reference_range_min": 60.0,
+          "biomarker_reference_range_max": 170.0,
+          "document_id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ExaminationSummary": {
+        "decode": {
+          "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
+          "examination_date": "2026-09-30T00:00:00+00:00",
+          "notes": "Fasting panel",
+          "patient_notes": null,
+          "extraction_status": "completed",
+          "extraction_progress": 100,
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "category": "Blood Test",
+          "lab_name": "Meridian Labs",
+          "observation_count": 4,
+          "medication_count": 0,
+          "document_count": 1,
+          "created_at": "2026-09-30T08:16:00+00:00",
+          "updated_at": "2026-09-30T08:20:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ExtractionJob": {
+        "decode": {
+          "job_id": "7a8b9c0d-1e2f-4031-8273-84a5b6c7d8e1",
+          "message": "Extraction started."
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ExtractionLogEntry": {
+        "decode": {
+          "id": "8b9c0d1e-2f30-4142-93a4-b5c6d7e8f9a1",
+          "task_name": "extract_document",
+          "task_id": "8b9c0d1e-2f30-4142-93a4-b5c6d7e8f9a1",
+          "resource_id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "level": "INFO",
+          "stage": "ocr",
+          "message": "page 1/2",
+          "data": {},
+          "created_at": "2026-09-30T08:17:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "FlowFailedFrame": {
+        "decode": {
+          "event": "flow_failed",
+          "retryable": false,
+          "code": "guard",
+          "message": "message is too long (8000 char cap)"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "FlowFinishedFrame": {
+        "decode": {
+          "event": "flow_finished",
+          "run_id": "r-1",
+          "model": "local",
+          "total_ms": 2310,
+          "tool_count": 1
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "FlowStartedFrame": {
+        "decode": {
+          "event": "flow_started",
+          "flow": "chat",
+          "run_id": "r-1"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ImmunizationStatus": {
+        "decode": "completed",
+        "request": null,
+        "level": "L1"
+      },
+      "InboxResponse": {
+        "decode": {
+          "data": [
+            {
+              "recipient_id": "f2637485-9607-4b18-8ab2-4356d7e8f9a7",
+              "status": "unread",
+              "read_at": null,
+              "dismissed_at": null,
+              "notification": {
+                "id": "e1526374-8596-4a07-bfa1-3245c6d7e8f6",
+                "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+                "trigger_id": null,
+                "communication_id": null,
+                "source": "rule",
+                "type": "biomarker_threshold",
+                "category": "clinical",
+                "severity": "info",
+                "title": "Serum iron recovered",
+                "body": "Your latest value is back in range.",
+                "payload": {},
+                "source_ref": null,
+                "created_at": "2026-10-16T09:00:00+00:00"
+              }
+            }
+          ],
+          "cursor": null,
+          "cached_at": "2026-10-16T09:05:00+00:00",
+          "total": 1
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "InterruptFrame": {
+        "decode": {
+          "event": "interrupt"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MapRequest": {
+        "decode": {
+          "unmapped_metrics": [
+            {
+              "name": "Serum iron",
+              "code": null
+            }
+          ]
+        },
+        "request": {
+          "unmapped_metrics": [
+            {
+              "name": "Serum iron",
+              "code": null
+            }
+          ]
+        },
+        "level": "L3"
+      },
+      "MapRequestPayload": {
+        "decode": {
+          "unmapped_metrics": [
+            {
+              "name": "Serum iron",
+              "code": null
+            }
+          ]
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MapResponse": {
+        "decode": {
+          "mappings": [
+            {
+              "original_name": "Serum iron",
+              "action": "map_to_existing",
+              "existing_biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2"
+            },
+            {
+              "original_name": "Ferritin panel",
+              "action": "create_new",
+              "new_biomarker_name": "Ferritin",
+              "new_biomarker_code": "2276-4",
+              "new_biomarker_coding_system": "loinc"
+            }
+          ]
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "MapResponsePayload": {
+        "decode": {
+          "mappings": [
+            {
+              "original_name": "Serum iron",
+              "action": "map_to_existing"
+            }
+          ]
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MappedMetric": {
+        "decode": {
+          "original_name": "Serum iron",
+          "action": "map_to_existing",
+          "existing_biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "Medication": {
+        "decode": {
+          "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "status": "active",
+          "intent": "order",
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "start_date": "2026-10-01T00:00:00+00:00",
+          "end_date": null,
+          "dosage": "1 tablet daily",
+          "frequency": {
+            "repeat": {
+              "per": 1,
+              "unit": "d"
+            }
+          },
+          "reason": "Iron deficiency",
+          "note": null,
+          "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
+          "source_integration_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+          "external_id": "med-21",
+          "created_at": "2026-10-01T10:00:00+00:00",
+          "updated_at": "2026-10-01T10:00:00+00:00"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "MedicationCreateRequest": {
+        "decode": {
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "status": "ACTIVE",
+          "intent": "order",
+          "dosage": "1 tablet daily"
+        },
+        "request": {
+          "id": "med-21",
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "status": "ACTIVE",
+          "intent": "order",
+          "dosage": "1 tablet daily",
+          "frequency": {
+            "repeat": {
+              "per": 1,
+              "unit": "d"
+            }
+          },
+          "reason": "Iron deficiency",
+          "start_date": "2026-10-01T00:00:00+00:00"
+        },
+        "level": "L3"
+      },
+      "MedicationIntent": {
+        "decode": "statement",
+        "request": null,
+        "level": "L1"
+      },
+      "MedicationRecordCreate": {
+        "decode": {
+          "code": {
+            "text": "Ferrous sulfate"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MedicationRecordResponse": {
+        "decode": {
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MedicationRecordUpdate": {
+        "decode": {
+          "dosage": "2 tablets daily"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MedicationStatus": {
+        "decode": "ACTIVE",
+        "request": null,
+        "level": "L1"
+      },
+      "MedicationTiming": {
+        "decode": {
+          "type": "daily"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MedicationUpdateRequest": {
+        "decode": {
+          "dosage": "2 tablets daily"
+        },
+        "request": {
+          "dosage": "2 tablets daily"
+        },
+        "level": "L3"
+      },
+      "MessagesResponse": {
+        "decode": {
+          "data": [
+            {
+              "id": "b0a1b2c3-4d5e-4f60-8273-9a5b6c7d8e9f",
+              "role": "assistant",
+              "content": {
+                "text": "Your average sleep moved from 6.9h to 7.4h."
+              },
+              "tasks": [],
+              "citations": [],
+              "created_at": "2026-10-16T09:30:00+00:00"
+            }
+          ]
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "MetricMappingRequest": {
+        "decode": {
+          "name": "Serum iron",
+          "code": null
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "MobilePushTarget": {
+        "decode": {
+          "id": "148596a7-b829-4d3a-9cd4-6578f9a0b1c9",
+          "user_id": "2596a7b8-c93a-4e4b-8de5-7689a0b1c2da",
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush",
+          "endpoint_url": "https://push…",
+          "encryption_pubkey": null,
+          "app_version": "2.1.0",
+          "user_agent": "HealthAssistant-Android/2.1.0",
+          "is_active": true,
+          "last_seen_at": "2026-10-16T09:00:00+00:00",
+          "created_at": "2026-10-01T10:00:00+00:00",
+          "updated_at": "2026-10-16T09:00:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "NodeFinishedFrame": {
+        "decode": {
+          "event": "node_finished",
+          "node": "agent",
+          "outcome": "ok"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "NodeStartedFrame": {
+        "decode": {
+          "event": "node_started",
+          "node": "agent"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "NotificationEnvelope": {
+        "decode": {
+          "id": "e1526374-8596-4a07-bfa1-3245c6d7e8f6",
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "trigger_id": null,
+          "communication_id": null,
+          "source": "rule",
+          "type": "biomarker_threshold",
+          "category": "clinical",
+          "severity": "info",
+          "title": "Serum iron recovered",
+          "body": "Your latest value is back in range.",
+          "payload": {},
+          "source_ref": null,
+          "created_at": "2026-10-16T09:00:00+00:00"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "NotificationItem": {
+        "decode": {
+          "recipient_id": "f2637485-9607-4b18-8ab2-4356d7e8f9a7",
+          "status": "unread",
+          "read_at": null,
+          "dismissed_at": null,
+          "notification": {
+            "id": "e1526374-8596-4a07-bfa1-3245c6d7e8f6",
+            "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "trigger_id": null,
+            "communication_id": null,
+            "source": "rule",
+            "type": "biomarker_threshold",
+            "category": "clinical",
+            "severity": "info",
+            "title": "Serum iron recovered",
+            "body": "Your latest value is back in range.",
+            "payload": {},
+            "source_ref": null,
+            "created_at": "2026-10-16T09:00:00+00:00"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "NotificationKind": {
+        "decode": {
+          "kind_id": "source:rule",
+          "label": "Threshold alerts",
+          "group": "rules",
+          "manage_url": "/settings/notifications",
+          "mutable": true,
+          "default_enabled": true,
+          "enabled": true
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "NotificationTrigger": {
+        "decode": {
+          "id": "03748596-a718-4c29-8bc3-5467e8f9a0b8",
+          "rule_type": "biomarker_threshold",
+          "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "operator": "lt",
+          "value": 60.0,
+          "severity": "warning",
+          "enabled": true,
+          "cooldown_minutes": 720,
+          "title_template": "Serum iron low",
+          "body_template": "Latest value {value}",
+          "created_at": "2026-10-01T10:00:00+00:00",
+          "updated_at": "2026-10-01T10:00:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ObservationPoint": {
+        "decode": {
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+          "status": "final",
+          "category": null,
+          "code": {
+            "coding": [
+              {
+                "system": "http://loinc.org",
+                "code": "2711-0"
+              }
+            ],
+            "text": "Serum Iron"
+          },
+          "subject": {
+            "reference": "Patient/1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9"
+          },
+          "effective_datetime": "2026-09-30T08:15:00+00:00",
+          "value_quantity": {
+            "value": 62.0,
+            "unit": "ug/dL"
+          },
+          "value_string": null,
+          "value_codeable_concept": null,
+          "reference_range": {
+            "low": 60.0,
+            "high": 170.0
+          },
+          "interpretation": null,
+          "component": null,
+          "comment": null,
+          "performer": [
+            {
+              "type": "Integration",
+              "display": "Phone bridge",
+              "reference": "Integration/6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4"
+            }
+          ],
+          "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "biomarker_slug": "serum_iron",
+          "biomarker_info": null,
+          "biomarker_aliases": [],
+          "biomarker_value_type": "quantitative",
+          "biomarker_supports_multi_state": false,
+          "biomarker_reference_range_min": 60.0,
+          "biomarker_reference_range_max": 170.0,
+          "raw_value": 62.0,
+          "normalized_value": 62.0,
+          "lab_reference_range": null,
+          "normalized_unit": "ug/dL",
+          "relative_score": 0.018181818181818184,
+          "method": null,
+          "examination_id": null,
+          "document_id": null,
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ObservationResponse": {
+        "decode": {
+          "status": "final",
+          "code": {
+            "text": "Serum Iron"
+          },
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "PatientImmunizationCreate": {
+        "decode": {
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "PatientImmunizationUpdate": {
+        "decode": {
+          "note": "Booster due 2026-10"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "PreferenceToggleRequest": {
+        "decode": {
+          "enabled": false
+        },
+        "request": {
+          "enabled": false
+        },
+        "level": "L3"
+      },
+      "PreferenceToggleResult": {
+        "decode": {
+          "status": "success",
+          "kind_id": "source:rule",
+          "enabled": false,
+          "label": "Threshold alerts",
+          "mutable": true
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "Quantity": {
+        "decode": {
+          "value": 62.0,
+          "unit": "ug/dL"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ReadAllResult": {
+        "decode": {
+          "status": "success",
+          "marked_read": 3
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ReadEnvelope": {
+        "decode": {
+          "data": [],
+          "cursor": null,
+          "cached_at": "2026-10-16T09:24:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "ReferenceRange": {
+        "decode": {
+          "low": 60.0,
+          "high": 100.0
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ResolveTaskRequest": {
+        "decode": {
+          "status": "confirmed",
+          "result": {
+            "dose": "500mg"
+          }
+        },
+        "request": {
+          "status": "confirmed",
+          "result": {
+            "dose": "500mg"
+          }
+        },
+        "level": "L3"
+      },
+      "ResolveTaskResult": {
+        "decode": {
+          "success": true,
+          "task": {
+            "id": "t1a2b3c4-5d6e-4071-8293-b4c5d6e7f8a9",
+            "status": "confirmed"
+          }
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "ResumeRequest": {
+        "decode": {
+          "message_id": "b0a1b2c3-4d5e-4f60-8273-9a5b6c7d8e9f"
+        },
+        "request": {
+          "message_id": "b0a1b2c3-4d5e-4f60-8273-9a5b6c7d8e9f"
+        },
+        "level": "L1"
+      },
+      "SessionFrame": {
+        "decode": {
+          "event": "session",
+          "session_id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SessionListResponse": {
+        "decode": {
+          "data": [
+            {
+              "id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+              "title": "Sleep",
+              "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+              "updated_at": "2026-10-16T09:30:00+00:00"
+            }
+          ]
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "SessionRenameRequest": {
+        "decode": {
+          "title": "Sleep follow-up"
+        },
+        "request": {
+          "title": "Sleep follow-up"
+        },
+        "level": "L3"
+      },
+      "SessionRenameResult": {
+        "decode": {
+          "id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+          "title": "Sleep follow-up",
+          "updated_at": "2026-10-16T09:31:00+00:00"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "StatusAck": {
+        "decode": {
+          "status": "success"
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "StreamFrame": {
+        "decode": {
+          "event": "example"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SuccessAck": {
+        "decode": {
+          "success": true
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "SyncOutcomeCount": {
+        "decode": {
+          "code": "8867-4",
+          "count": 1
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SyncPayload": {
+        "decode": {
+          "client_version": "2.1.0",
+          "source_system": "myhealth"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SyncRequest": {
+        "decode": {
+          "client_version": "2.1.0",
+          "source_system": "myhealth",
+          "cursor": "2026-09-30T08:15:00+00:00",
+          "records": [
+            {
+              "type": "quantitative",
+              "code": "2711-0",
+              "coding_system": "loinc",
+              "name": "Serum Iron",
+              "value": 62.0,
+              "unit": "ug/dL",
+              "timestamp": "2026-09-30T08:15:00+00:00",
+              "reference_range": {
+                "low": 60.0,
+                "high": 170.0
+              }
+            }
+          ],
+          "examinations": [
+            {
+              "id": "report-8841",
+              "date": "2026-09-30T08:15:00+00:00",
+              "lab_name": "Meridian Labs",
+              "category": "Blood Test",
+              "diagnoses": [
+                "Iron deficiency"
+              ],
+              "records": [
+                {
+                  "type": "quantitative",
+                  "code": "2711-0",
+                  "coding_system": "loinc",
+                  "name": "Serum Iron",
+                  "value": 62.0,
+                  "unit": "ug/dL",
+                  "timestamp": "2026-09-30T08:15:00+00:00",
+                  "reference_range": {
+                    "low": 60.0,
+                    "high": 170.0
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "request": {
+          "client_version": "2.1.0",
+          "source_system": "myhealth",
+          "cursor": "2026-09-30T08:15:00+00:00",
+          "records": [
+            {
+              "type": "quantitative",
+              "code": "2711-0",
+              "coding_system": "loinc",
+              "name": "Serum Iron",
+              "value": 62.0,
+              "unit": "ug/dL",
+              "timestamp": "2026-09-30T08:15:00+00:00",
+              "reference_range": {
+                "low": 60.0,
+                "high": 170.0
+              },
+              "external_id": "health-connect:serum-iron:2026-09-30T08:15:00Z"
+            },
+            {
+              "type": "categorical",
+              "code": "94500-6",
+              "coding_system": "loinc",
+              "name": "SARS-CoV-2 PCR",
+              "value_codeable_concept": {
+                "coding": [
+                  {
+                    "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                    "code": "POS",
+                    "display": "Positive"
+                  }
+                ]
+              },
+              "timestamp": "2026-09-30T08:15:00+00:00",
+              "external_id": "health-connect:sars-cov-2:2026-09-30T08:15:00Z"
+            }
+          ],
+          "examinations": [
+            {
+              "id": "report-8841",
+              "date": "2026-09-30T08:15:00+00:00",
+              "lab_name": "Meridian Labs",
+              "category": "Blood Test",
+              "diagnoses": [
+                "Iron deficiency"
+              ],
+              "records": [
+                {
+                  "type": "quantitative",
+                  "code": "2711-0",
+                  "coding_system": "loinc",
+                  "name": "Serum Iron",
+                  "value": 62.0,
+                  "unit": "ug/dL",
+                  "timestamp": "2026-09-30T08:15:00+00:00"
+                }
+              ]
+            }
+          ]
+        },
+        "level": "L3"
+      },
+      "SyncResponse": {
+        "decode": {
+          "success": true,
+          "metrics_synced": 3,
+          "message": "Data synchronized successfully",
+          "rejected": [],
+          "mapping_gaps": [],
+          "possible_duplicates": []
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "TaskFrame": {
+        "decode": {
+          "event": "task",
+          "task": {
+            "id": "t1a2b3c4-5d6e-4071-8293-b4c5d6e7f8a9",
+            "kind": "confirmation",
+            "title": "Log 500mg ferrous sulfate?"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "ToolCallFrame": {
+        "decode": {
+          "event": "tool_call",
+          "id": "t1",
+          "name": "search_observations",
+          "status": "completed",
+          "duration_ms": 412
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "TranscribeRequest": {
+        "decode": {
+          "data": "T2N0ZXRlU3RyZWFt",
+          "mime": "audio/webm;codecs=opus"
+        },
+        "request": {
+          "data": "T2N0ZXRlU3RyZWFt",
+          "mime": "audio/webm;codecs=opus"
+        },
+        "level": "L3"
+      },
+      "TranscriptionResult": {
+        "decode": {
+          "text": "What was my blood pressure yesterday?",
+          "success": true
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "TriggerCreateRequest": {
+        "decode": {
+          "rule_type": "biomarker_threshold",
+          "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "operator": "lt",
+          "value": 60.0,
+          "severity": "warning",
+          "cooldown_minutes": 720
+        },
+        "request": {
+          "rule_type": "biomarker_threshold",
+          "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "operator": "lt",
+          "value": 60.0,
+          "severity": "warning",
+          "cooldown_minutes": 720
+        },
+        "level": "L3"
+      },
+      "TriggerCreateResult": {
+        "decode": {
+          "id": "03748596-a718-4c29-8bc3-5467e8f9a0b8",
+          "rule_type": "biomarker_threshold",
+          "biomarker_id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "operator": "lt",
+          "value": 60.0,
+          "enabled": true
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "UnreadCount": {
+        "decode": {
+          "unread_count": 3
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "UnsignedStatus": {
+        "decode": {
+          "status": "active",
+          "server_time": 1794936000
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "Vaccine": {
+        "decode": {
+          "id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+          "status": "completed",
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          },
+          "administered_at": "2025-10-05T00:00:00+00:00",
+          "dose_number": "1",
+          "lot_number": "FLU2025-7",
+          "manufacturer": "Generic Bio",
+          "location": "Left arm",
+          "note": null,
+          "examination_id": null,
+          "source_integration_id": null,
+          "external_id": null,
+          "created_at": "2025-10-05T09:00:00+00:00",
+          "updated_at": "2025-10-05T09:00:00+00:00"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "VaccineCodeableConcept": {
+        "decode": {
+          "text": "Influenza vaccine"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "VaccineCreateRequest": {
+        "decode": {
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          },
+          "status": "completed"
+        },
+        "request": {
+          "id": "vax-3",
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          },
+          "status": "completed",
+          "administered_at": "2025-10-05T00:00:00+00:00",
+          "dose_number": "1",
+          "manufacturer": "Generic Bio"
+        },
+        "level": "L3"
+      },
+      "VaccineUpdateRequest": {
+        "decode": {
+          "note": "Booster due 2026-10"
+        },
+        "request": {
+          "note": "Booster due 2026-10"
+        },
+        "level": "L3"
+      }
+    }
+  },
   "errors": [
     {
       "status": 404,

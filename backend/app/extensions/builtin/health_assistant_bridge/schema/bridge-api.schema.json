@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "schemaVersionNote": "Derived from versions.schemaRevision; monotone, bumped only when a breaking shape change would otherwise be invisible to a client.",
   "id": "health-assistant-bridge",
   "title": "Health Assistant Bridge sub-API schema",
   "bridge": {
@@ -9,11 +10,24 @@
     "apiVersion": "extension/v1",
     "kindVersion": 1
   },
+  "versions": {
+    "bridge": "2.0.0",
+    "schema": "2.0.0",
+    "schemaRevision": 1,
+    "sdk": {
+      "kotlin": "0.6.0",
+      "python": "1.4.0",
+      "ts": "1.4.0"
+    }
+  },
+  "deprecations": [],
   "generatedFrom": "backend/app/extensions/builtin/health_assistant_bridge/provider.py::_ROUTES",
   "generator": "backend/scripts/export_bridge_schema.py",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "basePath": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}",
   "publishRoute": "/api/v1/integrations/health_assistant_bridge/schema",
+  "signedRoute": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}/schema",
+  "openapiRoute": "schema/openapi.json",
   "auth": {
     "scheme": "hmac-sha256",
     "canonical": "METHOD\\n<path>[?query]\\n<timestamp>\\n<raw_body>",
@@ -264,14 +278,19 @@
           "status": "active",
           "server_time": 1794936000
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ReadEnvelope": {
       "type": "object",
       "properties": {
         "data": {
           "type": "array",
-          "items": {}
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "One row of the route's responseItem component"
+          }
         },
         "cursor": {
           "type": [
@@ -289,7 +308,15 @@
         "data",
         "cached_at"
       ],
-      "description": "The universal read-path envelope; data items are the route's responseItem shape"
+      "description": "The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+      "examples": [
+        {
+          "data": [],
+          "cursor": null,
+          "cached_at": "2026-10-16T09:24:00+00:00"
+        }
+      ],
+      "x-sdk": true
     },
     "ReferenceRange": {
       "type": "object",
@@ -575,7 +602,8 @@
           "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
           "updated_at": "2026-10-16T09:30:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "SessionRenameRequest": {
       "type": "object",
@@ -828,7 +856,8 @@
           ],
           "notes": "Fasting panel"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationCreated": {
       "type": "object",
@@ -851,7 +880,8 @@
           "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
           "external_id": "report-8841"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationSummary": {
       "type": "object",
@@ -951,7 +981,8 @@
           "created_at": "2026-09-30T08:16:00+00:00",
           "updated_at": "2026-09-30T08:20:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationObservation": {
       "type": "object",
@@ -1086,7 +1117,8 @@
           "biomarker_reference_range_max": 170.0,
           "document_id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationClinicalEvent": {
       "type": "object",
@@ -1123,7 +1155,8 @@
           "status": "active",
           "reason": "Low serum iron"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationDetail": {
       "type": "object",
@@ -1247,6 +1280,7 @@
         "id"
       ],
       "description": "The summary card fields plus the results/doctors/medications/journeys sections (sections and counts both exclude soft-deleted rows)",
+      "x-sdk": true,
       "examples": [
         {
           "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
@@ -1423,7 +1457,8 @@
           "file_size": 482133,
           "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentUploadRequest": {
       "type": "object",
@@ -1462,7 +1497,8 @@
           "content_type": "application/pdf",
           "include_in_extraction": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentUploadResult": {
       "type": "object",
@@ -1506,7 +1542,8 @@
           "status": "pending",
           "progress": 0
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentText": {
       "type": "object",
@@ -1542,7 +1579,8 @@
           "status": "completed",
           "truncated": false
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExtractionJob": {
       "type": "object",
@@ -1563,7 +1601,8 @@
           "job_id": "7a8b9c0d-1e2f-4031-8273-84a5b6c7d8e1",
           "message": "Extraction started."
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentExtractionStatus": {
       "type": "object",
@@ -1600,7 +1639,8 @@
           "progress": 100,
           "error_message": null
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExamDocumentStatus": {
       "type": "object",
@@ -1641,7 +1681,8 @@
           "progress": 100,
           "include_in_extraction": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExamExtractionStatus": {
       "type": "object",
@@ -1685,7 +1726,8 @@
           "error_message": null,
           "documents": []
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExtractionLogEntry": {
       "type": "object",
@@ -1754,7 +1796,8 @@
           "data": {},
           "created_at": "2026-09-30T08:17:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "CodeableConcept": {
       "type": "object",
@@ -1793,7 +1836,8 @@
           ],
           "text": "Serum Iron"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Quantity": {
       "type": "object",
@@ -1828,7 +1872,8 @@
           "value": 62.0,
           "unit": "ug/dL"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ObservationPoint": {
       "type": "object",
@@ -2108,7 +2153,8 @@
           "document_id": null,
           "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "BiomarkerSummary": {
       "type": "object",
@@ -2191,7 +2237,8 @@
           "value_type": "quantitative",
           "info": "Serum iron reflects …"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Medication": {
       "type": "object",
@@ -2307,7 +2354,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-01T10:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Allergy": {
       "type": "object",
@@ -2422,7 +2470,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-01T10:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Vaccine": {
       "type": "object",
@@ -2529,7 +2578,8 @@
           "created_at": "2025-10-05T09:00:00+00:00",
           "updated_at": "2025-10-05T09:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ClinicalEventSummary": {
       "type": "object",
@@ -2657,7 +2707,8 @@
           "created_at": "2026-09-30T08:20:00+00:00",
           "updated_at": "2026-09-30T08:20:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ClinicalEventDetail": {
       "type": "object",
@@ -2846,7 +2897,15 @@
       "required": [
         "id"
       ],
-      "description": "The model's full to_dict() — type_details/occurrences/examinations/observations/anatomy_links included"
+      "description": "The model's full to_dict() — type_details/occurrences/examinations/observations/anatomy_links included",
+      "x-sdk": true,
+      "examples": [
+        {
+          "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE"
+        }
+      ]
     },
     "Doctor": {
       "type": "object",
@@ -2932,7 +2991,8 @@
           "office_number": "3B",
           "office_details": "Meridian Clinics, floor 3"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DoctorCreateRequest": {
       "type": "object",
@@ -2981,7 +3041,8 @@
           "specialty": "Hematology",
           "email": "a.osei@meridian.example"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DoctorUpdateRequest": {
       "type": "object",
@@ -3029,7 +3090,8 @@
           "email": "a.osei@meridian.example"
         }
       ],
-      "description": "At least one updatable field; others are ignored"
+      "description": "At least one updatable field; others are ignored",
+      "x-sdk": true
     },
     "DeleteResult": {
       "type": "object",
@@ -3056,7 +3118,8 @@
           "deleted": true,
           "message": "Medication deleted."
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ChangesResponse": {
       "type": "object",
@@ -3312,7 +3375,8 @@
             "examinations": false
           }
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationEnvelope": {
       "type": "object",
@@ -3396,7 +3460,8 @@
           "source_ref": null,
           "created_at": "2026-10-16T09:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationItem": {
       "type": "object",
@@ -3449,7 +3514,8 @@
             "created_at": "2026-10-16T09:00:00+00:00"
           }
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "InboxResponse": {
       "type": "object",
@@ -3508,7 +3574,8 @@
           "cached_at": "2026-10-16T09:05:00+00:00",
           "total": 1
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "UnreadCount": {
       "type": "object",
@@ -3524,7 +3591,8 @@
         {
           "unread_count": 3
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ReadAllResult": {
       "type": "object",
@@ -3545,7 +3613,8 @@
           "status": "success",
           "marked_read": 3
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "StatusAck": {
       "type": "object",
@@ -3561,7 +3630,8 @@
         {
           "status": "success"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationKind": {
       "type": "object",
@@ -3603,7 +3673,8 @@
           "default_enabled": true,
           "enabled": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "PreferenceToggleRequest": {
       "type": "object",
@@ -3620,7 +3691,8 @@
         {
           "enabled": false
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "PreferenceToggleResult": {
       "type": "object",
@@ -3660,7 +3732,8 @@
           "label": "Threshold alerts",
           "mutable": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationTrigger": {
       "type": "object",
@@ -3748,7 +3821,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-01T10:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "TriggerCreateRequest": {
       "type": "object",
@@ -3794,7 +3868,8 @@
           "severity": "warning",
           "cooldown_minutes": 720
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "TriggerCreateResult": {
       "type": "object",
@@ -3840,7 +3915,8 @@
           "value": 60.0,
           "enabled": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceRegistrationRequest": {
       "type": "object",
@@ -3884,7 +3960,8 @@
           "app_version": "2.1.0",
           "user_agent": "HealthAssistant-Android/2.1.0"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceRegistrationPending": {
       "type": "object",
@@ -3907,7 +3984,8 @@
           "pending": true,
           "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceConfirmRequest": {
       "type": "object",
@@ -3924,7 +4002,8 @@
         {
           "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceConfirmResult": {
       "type": "object",
@@ -3950,7 +4029,8 @@
           "device_id": "install-7f2a",
           "platform": "unifiedpush"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "MobilePushTarget": {
       "type": "object",
@@ -4033,7 +4113,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-16T09:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceDeleteResult": {
       "type": "object",
@@ -4057,7 +4138,8 @@
           "deleted": true,
           "message": "Device unregistered."
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "SessionListResponse": {
       "type": "object",
@@ -4083,7 +4165,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "MessagesResponse": {
       "type": "object",
@@ -4113,7 +4196,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "StreamFrame": {
       "type": "object",
@@ -4126,7 +4210,13 @@
       "required": [
         "event"
       ],
-      "description": "Union discriminator: every stream frame is one JSON object carried as `data: <json>`, keyed by `event`"
+      "description": "Union discriminator: every stream frame is one JSON object carried as `data: <json>`, keyed by `event`",
+      "x-sdk-opaque": true,
+      "examples": [
+        {
+          "event": "example"
+        }
+      ]
     },
     "FlowStartedFrame": {
       "type": "object",
@@ -4617,7 +4707,18 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "MedicationRecordCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "MedicationRecordCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "status": "ACTIVE",
+          "intent": "order",
+          "dosage": "1 tablet daily"
+        }
+      ]
     },
     "AllergyCreateRequest": {
       "properties": {
@@ -4730,7 +4831,17 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "AllergyIntoleranceCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "AllergyIntoleranceCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Penicillin"
+          },
+          "clinical_status": "ACTIVE",
+          "criticality": "LOW"
+        }
+      ]
     },
     "VaccineCreateRequest": {
       "properties": {
@@ -4855,7 +4966,16 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "PatientImmunizationCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "PatientImmunizationCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          },
+          "status": "completed"
+        }
+      ]
     },
     "ClinicalEventCreateRequest": {
       "properties": {
@@ -4997,7 +5117,15 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "ClinicalEventCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "ClinicalEventCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE",
+          "onset_date": "2026-09-30T00:00:00+00:00"
+        }
+      ]
     },
     "MedicationUpdateRequest": {
       "properties": {
@@ -5114,7 +5242,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model MedicationRecordUpdate"
+      "description": "Extracted from the live payload model MedicationRecordUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "dosage": "2 tablets daily"
+        }
+      ]
     },
     "AllergyUpdateRequest": {
       "properties": {
@@ -5246,7 +5380,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model AllergyIntoleranceUpdate"
+      "description": "Extracted from the live payload model AllergyIntoleranceUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "clinical_status": "RESOLVED"
+        }
+      ]
     },
     "VaccineUpdateRequest": {
       "properties": {
@@ -5361,7 +5501,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model PatientImmunizationUpdate"
+      "description": "Extracted from the live payload model PatientImmunizationUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "note": "Booster due 2026-10"
+        }
+      ]
     },
     "ClinicalEventUpdateRequest": {
       "properties": {
@@ -5525,7 +5671,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model ClinicalEventUpdate"
+      "description": "Extracted from the live payload model ClinicalEventUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "status": "RESOLVED"
+        }
+      ]
     },
     "ClinicalEventOccurrenceRequest": {
       "description": "Payload for ``POST /clinical-events/{id}/occurrences``.\n\n``occurred_at`` is required (an occurrence without a timestamp is meaningless\nand the column is NOT NULL). ``intensity`` is an optional 1..10 scale for\npain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/\n'severe'); ``anatomy_id`` optionally ties the episode to a body site.",
@@ -5616,7 +5768,15 @@
         "occurred_at"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "occurred_at": "2026-10-05T12:00:00+00:00",
+          "title": "Follow-up draw",
+          "severity": "mild"
+        }
+      ]
     },
     "MapRequest": {
       "properties": {
@@ -6362,7 +6522,15 @@
         "code"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Penicillin"
+          }
+        }
+      ]
     },
     "AllergyIntoleranceUpdate": {
       "properties": {
@@ -6493,7 +6661,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "clinical_status": "RESOLVED"
+        }
+      ]
     },
     "ClinicalEventCreate": {
       "properties": {
@@ -6644,7 +6818,14 @@
         "title"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "title": "Iron-deficiency workup"
+        }
+      ]
     },
     "ClinicalEventOccurrenceCreate": {
       "description": "Payload for ``POST /clinical-events/{id}/occurrences``.\n\n``occurred_at`` is required (an occurrence without a timestamp is meaningless\nand the column is NOT NULL). ``intensity`` is an optional 1..10 scale for\npain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/\n'severe'); ``anatomy_id`` optionally ties the episode to a body site.",
@@ -6735,7 +6916,13 @@
         "occurred_at"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "occurred_at": "2026-10-05T12:00:00+00:00"
+        }
+      ]
     },
     "ClinicalEventUpdate": {
       "properties": {
@@ -6898,7 +7085,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "status": "RESOLVED"
+        }
+      ]
     },
     "ExaminationCreate": {
       "properties": {
@@ -7139,7 +7332,15 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "examination_date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test"
+        }
+      ]
     },
     "MapRequestPayload": {
       "properties": {
@@ -7155,7 +7356,18 @@
         "unmapped_metrics"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "unmapped_metrics": [
+            {
+              "name": "Serum iron",
+              "code": null
+            }
+          ]
+        }
+      ]
     },
     "MapResponsePayload": {
       "properties": {
@@ -7171,7 +7383,18 @@
         "mappings"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "mappings": [
+            {
+              "original_name": "Serum iron",
+              "action": "map_to_existing"
+            }
+          ]
+        }
+      ]
     },
     "MedicationRecordCreate": {
       "properties": {
@@ -7324,7 +7547,15 @@
         "code"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Ferrous sulfate"
+          }
+        }
+      ]
     },
     "MedicationRecordUpdate": {
       "properties": {
@@ -7440,7 +7671,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "dosage": "2 tablets daily"
+        }
+      ]
     },
     "PatientImmunizationCreate": {
       "properties": {
@@ -7581,7 +7818,15 @@
         "vaccine_code"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          }
+        }
+      ]
     },
     "PatientImmunizationUpdate": {
       "properties": {
@@ -7695,7 +7940,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "note": "Booster due 2026-10"
+        }
+      ]
     },
     "SyncPayload": {
       "properties": {
@@ -7755,7 +8006,14 @@
         "source_system"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "client_version": "2.1.0",
+          "source_system": "myhealth"
+        }
+      ]
     },
     "ImmunizationStatus": {
       "description": "FHIR R4 Immunization.status (closed value set).",
@@ -7764,7 +8022,11 @@
         "entered-in-error",
         "not-done"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "completed"
+      ]
     },
     "VaccineCodeableConcept": {
       "description": "Carried on the patient-instance ``vaccine_code`` JSONB.",
@@ -7806,7 +8068,13 @@
       "required": [
         "text"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "text": "Influenza vaccine"
+        }
+      ]
     },
     "MedicationStatus": {
       "enum": [
@@ -7820,7 +8088,11 @@
         "ON_HOLD",
         "UNKNOWN"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "ACTIVE"
+      ]
     },
     "MedicationTiming": {
       "properties": {
@@ -7897,7 +8169,13 @@
           "title": "Display"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "type": "daily"
+        }
+      ]
     },
     "MedicationIntent": {
       "description": "Discriminator for whether a Medication row is a MedicationStatement\n(what the patient is taking) or a MedicationRequest (what was prescribed).\n\nUsed by the R4 facade to route a single ``fhir_medications`` row to either\n``/fhir/R4/MedicationStatement`` or ``/fhir/R4/MedicationRequest``. Audit\nitems C11 + C12: one table serves both FHIR resources.",
@@ -7907,7 +8185,11 @@
         "plan",
         "proposal"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "statement"
+      ]
     },
     "MedicationRecordResponse": {
       "properties": {
@@ -8090,7 +8372,18 @@
         "id",
         "tenant_id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877"
+        }
+      ]
     },
     "ObservationResponse": {
       "properties": {
@@ -8396,7 +8689,17 @@
         "code",
         "id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "status": "final",
+          "code": {
+            "text": "Serum Iron"
+          },
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
+        }
+      ]
     },
     "ClinicalEventStatus": {
       "enum": [
@@ -8405,7 +8708,11 @@
         "ON_HOLD",
         "UNKNOWN"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "ACTIVE"
+      ]
     },
     "EventExaminationLinkBase": {
       "properties": {
@@ -8430,7 +8737,13 @@
       "required": [
         "examination_id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
+        }
+      ]
     },
     "EventObservationLinkBase": {
       "properties": {
@@ -8455,7 +8768,13 @@
       "required": [
         "observation_id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
+        }
+      ]
     },
     "AllergyCategory": {
       "enum": [
@@ -8465,7 +8784,11 @@
         "BIOLOGIC",
         "OTHER"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "FOOD"
+      ]
     },
     "AllergyClinicalStatus": {
       "enum": [
@@ -8473,7 +8796,11 @@
         "INACTIVE",
         "RESOLVED"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "ACTIVE"
+      ]
     },
     "AllergyCriticality": {
       "enum": [
@@ -8481,7 +8808,11 @@
         "HIGH",
         "UNABLE_TO_ASSESS"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "LOW"
+      ]
     }
   },
   "routes": [
@@ -8680,7 +9011,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Allergy"
     },
     {
@@ -8695,7 +9026,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "BiomarkerSummary"
     },
     {
@@ -8736,7 +9067,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ClinicalEventSummary"
     },
     {
@@ -8760,7 +9091,7 @@
       "pattern": "devices",
       "handler": "_list_push_devices",
       "auth": "hmac",
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "MobilePushTarget"
     },
     {
@@ -8775,7 +9106,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Doctor"
     },
     {
@@ -8794,7 +9125,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "DocumentSummary"
     },
     {
@@ -8892,7 +9223,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ExaminationSummary"
     },
     {
@@ -8923,7 +9254,7 @@
           "description": "Segment captured by the dispatch regex"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "DocumentSummary"
     },
     {
@@ -8968,7 +9299,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Medication"
     },
     {
@@ -9007,7 +9338,7 @@
       "pattern": "notifications/preferences",
       "handler": "_notification_preferences",
       "auth": "hmac",
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "NotificationKind"
     },
     {
@@ -9026,7 +9357,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "NotificationTrigger"
     },
     {
@@ -9061,7 +9392,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ObservationPoint"
     },
     {
@@ -9076,7 +9407,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ObservationPoint"
     },
     {
@@ -9103,7 +9434,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Vaccine"
     },
     {

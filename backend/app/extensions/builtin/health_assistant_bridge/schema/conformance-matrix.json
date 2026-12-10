@@ -1,0 +1,617 @@
+{
+  "schemaVersion": 1,
+  "componentCount": 121,
+  "levels": {
+    "L0": "absent",
+    "L1": "fixture decodes into a generated type",
+    "L2": "L1 plus a client method returns the typed component or ReadEnvelope<T>",
+    "L3": "L2 plus request round-trip (encode → schema-valid)"
+  },
+  "components": {
+    "Allergy": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "AllergyCategory": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "AllergyClinicalStatus": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "AllergyCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "AllergyCriticality": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "AllergyIntoleranceCreate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "AllergyIntoleranceUpdate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "AllergyUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "BiomarkerSummary": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "BridgeStatus": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ChangesResponse": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ChatMessage": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ChatSessionSummary": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ChatTurnRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ChatTurnResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "CitationFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClientExaminationRecord": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClientRecord": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClinicalEventCreate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClinicalEventCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ClinicalEventDetail": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ClinicalEventOccurrenceCreate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClinicalEventOccurrenceRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ClinicalEventStatus": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClinicalEventSummary": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ClinicalEventUpdate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ClinicalEventUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "CodeableConcept": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "DeleteResult": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "DeltaFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "DeviceConfirmRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DeviceConfirmResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DeviceDeleteResult": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "DeviceRegistrationPending": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DeviceRegistrationRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "Doctor": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DoctorCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DoctorUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DocumentExtractionStatus": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "DocumentSummary": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "DocumentText": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "DocumentUploadRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "DocumentUploadResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "EventExaminationLinkBase": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "EventObservationLinkBase": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ExamDocumentStatus": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ExamExtractionStatus": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ExaminationClinicalEvent": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ExaminationCreate": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ExaminationCreateRequest": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ExaminationCreated": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ExaminationDetail": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ExaminationObservation": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ExaminationSummary": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ExtractionJob": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ExtractionLogEntry": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "FlowFailedFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "FlowFinishedFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "FlowStartedFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ImmunizationStatus": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "InboxResponse": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "InterruptFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MapRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "MapRequestPayload": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MapResponse": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "MapResponsePayload": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MappedMetric": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "Medication": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "MedicationCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "MedicationIntent": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MedicationRecordCreate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MedicationRecordResponse": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MedicationRecordUpdate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MedicationStatus": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MedicationTiming": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MedicationUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "MessagesResponse": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "MetricMappingRequest": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "MobilePushTarget": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "NodeFinishedFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "NodeStartedFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "NotificationEnvelope": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "NotificationItem": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "NotificationKind": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "NotificationTrigger": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ObservationPoint": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ObservationResponse": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "PatientImmunizationCreate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "PatientImmunizationUpdate": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "PreferenceToggleRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "PreferenceToggleResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "Quantity": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ReadAllResult": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ReadEnvelope": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "ReferenceRange": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ResolveTaskRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ResolveTaskResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ResumeRequest": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SessionFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SessionListResponse": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "SessionRenameRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "SessionRenameResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "StatusAck": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "StreamFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SuccessAck": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "SyncOutcomeCount": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SyncPayload": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SyncRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "SyncResponse": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "TaskFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "ToolCallFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "TranscribeRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "TranscriptionResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "TriggerCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "TriggerCreateResult": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "UnreadCount": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "UnsignedStatus": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "Vaccine": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "VaccineCodeableConcept": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "VaccineCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "VaccineUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    }
+  }
+}

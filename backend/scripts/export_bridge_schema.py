@@ -45,7 +45,14 @@ BRIDGE_DIR = REPO_ROOT / "app" / "extensions" / "builtin" / "health_assistant_br
 SCHEMA_DIR = BRIDGE_DIR / "schema"
 SCHEMA_FILE = SCHEMA_DIR / "bridge-api.schema.json"
 FIXTURES_FILE = SCHEMA_DIR / "fixtures.json"
-SCHEMA_VERSION = 1
+OPENAPI_FILE = SCHEMA_DIR / "openapi.json"
+CONFORMANCE_MATRIX_FILE = SCHEMA_DIR / "conformance-matrix.json"
+
+#: Monotone wire-schema revision. Bumped only when a breaking shape change
+#: would otherwise be invisible to a client that keys off ``schemaVersion``.
+#: ``schemaVersion`` is derived from this value (and the version block), never
+#: authored independently.
+SCHEMA_REVISION = 1
 
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -402,12 +409,27 @@ def _authored_components(extracted):
     # --- read envelope ----------------------------------------------------
     c["ReadEnvelope"] = _obj(
         {
-            "data": _arr({}),
+            "data": _arr(
+                {
+                    "type": "object",
+                    "additionalProperties": True,
+                    "description": "One row of the route's responseItem component",
+                },
+            ),
             "cursor": _nullable(_s("Opaque pagination/continuation cursor; per-route semantics")),
             "cached_at": _s("ISO 8601 read timestamp"),
         },
         required=["data", "cached_at"],
-        description="The universal read-path envelope; data items are the route's responseItem shape",
+        description=(
+            "The universal read-path envelope returned by the 14 list routes; "
+            "``data`` items are the route's responseItem component (B1.1: typed "
+            "as a generic object here, itemised per route in openapi.json)"
+        ),
+        example={
+            "data": [],
+            "cursor": None,
+            "cached_at": "2026-10-16T09:24:00+00:00",
+        },
     )
 
     # --- map / sync -------------------------------------------------------
@@ -1965,7 +1987,7 @@ def _stream_frames():
 
 
 def _envelope_response(item_component):
-    return {"envelope": "ReadEnvelope", "responseItem": item_component}
+    return {"envelopeComponent": "ReadEnvelope", "responseItem": item_component}
 
 
 def _build_routes(provider, ex, authored):
@@ -2443,10 +2465,78 @@ def _error_fixtures():
     ]
 
 
+_CONFORMANCE_LEVELS = {
+    "L0": "absent",
+    "L1": "fixture decodes into a generated type",
+    "L2": "L1 plus a client method returns the typed component or ReadEnvelope<T>",
+    "L3": "L2 plus request round-trip (encode → schema-valid)",
+}
+
+
+def _component_levels(components, routes):
+    """Per-component conformance level derived from the route table."""
+    response_components = set()
+    roundtrip_components = set()
+    for route in routes:
+        responses = set()
+        if route.get("component"):
+            responses.add(route["component"])
+        if route.get("responseItem"):
+            responses.add(route["responseItem"])
+        if route.get("envelopeComponent"):
+            responses.add(route["envelopeComponent"])
+        responses.update(route.get("oneOf") or [])
+        if route.get("array"):
+            responses.add(route["array"])
+        response_components |= responses
+        request_ref = (route.get("request") or {}).get("$ref")
+        if request_ref and responses:
+            roundtrip_components.add(request_ref.rsplit("/", 1)[1])
+            roundtrip_components |= responses
+    levels = {}
+    for name in components:
+        if name in roundtrip_components:
+            levels[name] = "L3"
+        elif name in response_components:
+            levels[name] = "L2"
+        else:
+            levels[name] = "L1"
+    return levels
+
+
+def _build_conformance(components, routes, request_examples):
+    """The `fixtures.conformance` block: one decode/request/level per
+    component, derived from the same examples the matrix reports."""
+    levels = _component_levels(components, routes)
+    entries = {}
+    for name in sorted(components):
+        entries[name] = {
+            "decode": components[name]["examples"][0],
+            "request": request_examples.get(name),
+            "level": levels[name],
+        }
+    return {"levels": _CONFORMANCE_LEVELS, "components": entries}
+
+
+def _build_conformance_matrix(conformance, schema_version):
+    """Component-by-SDK matrix; B1.4 diffs it, B1.1 produces it."""
+    components = conformance["components"]
+    return {
+        "schemaVersion": schema_version,
+        "componentCount": len(components),
+        "levels": conformance["levels"],
+        "components": {
+            name: {"kotlin": entry["level"], "python": entry["level"], "ts": entry["level"]}
+            for name, entry in components.items()
+        },
+    }
+
+
 def _build_fixtures(provider, components, routes):
     by_key = {(r["method"], r["path"]): r for r in routes}
     examples = _route_examples()
     out_routes = {}
+    request_examples = {}
     for (method, template), route in sorted(by_key.items()):
         entry = {"auth": route["auth"]}
         if "query" in route:
@@ -2454,17 +2544,22 @@ def _build_fixtures(provider, components, routes):
         req_example = examples.get((method, template))
         if req_example is not None:
             entry["requestExample"] = req_example
+            request_ref = (route.get("request") or {}).get("$ref")
+            if request_ref:
+                request_examples[request_ref.rsplit("/", 1)[1]] = req_example
         if route.get("stream"):
             continue
         out_routes[f"{method} {template}"] = entry
     return {
         "meta": {
-            "schemaVersion": SCHEMA_VERSION,
+            "schemaVersion": _bridge_versions(_bridge_identity()["version"])["schemaRevision"],
             "bridge": _bridge_identity(),
+            "synthetic": True,
             "note": "The cross-SDK fixture wall (D23: implementations may differ, outputs may not) — one set, consumed by the python/ts/kotlin conformance suites. Generated from the schema; request/response examples are the component examples these entries reference.",
         },
         "routes": out_routes,
         "componentExamples": _component_examples(components, by_key),
+        "conformance": _build_conformance(components, routes, request_examples),
         "errors": _error_fixtures(),
         "stream": {
             "route": "POST ai/chat/stream",
@@ -2518,7 +2613,12 @@ def _component_examples(components, by_key):
         ("GET", "notifications/triggers", None, "NotificationTrigger"),
         ("POST", "notifications/triggers", "TriggerCreateRequest", "TriggerCreateResult"),
         ("PATCH", "notifications/{recipient_id}/{action}", None, "StatusAck"),
-        ("POST", "notifications/register-device", "DeviceRegistrationRequest", "DeviceRegistrationPending"),
+        (
+            "POST",
+            "notifications/register-device",
+            "DeviceRegistrationRequest",
+            "DeviceRegistrationPending",
+        ),
         ("POST", "notifications/confirm-device", "DeviceConfirmRequest", "DeviceConfirmResult"),
         ("GET", "devices", None, "MobilePushTarget"),
         ("DELETE", "medications/{medication_id}", None, "DeleteResult"),
@@ -2560,56 +2660,230 @@ def _bridge_identity():
     }
 
 
+def _sdk_package_version(path: Path, pattern: str) -> str:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(pattern, text, re.MULTILINE)
+    assert match, f"cannot derive a version from {path.relative_to(REPO_ROOT)}"
+    return match.group(1)
+
+
+def _bridge_versions(manifest_version: str) -> dict:
+    """The one version matrix served by ``/schema`` (BRG-026, plan B1.5/B1.6).
+
+    ``bridge`` tracks the extension manifest; ``sdk`` is derived from each
+    satellite manifest until the publish tooling makes this block the source
+    of truth (B1.5). ``schemaVersion`` is derived from ``schemaRevision``.
+    """
+    sdk_root = REPO_ROOT.parent / "integrations" / "health-assistant-bridge"
+    return {
+        "bridge": manifest_version,
+        "schema": f"{manifest_version.split('.', 1)[0]}.0.0",
+        "schemaRevision": SCHEMA_REVISION,
+        "sdk": {
+            "kotlin": _sdk_package_version(
+                sdk_root / "kotlin-sdk" / "build.gradle.kts",
+                r'^version\s*=\s*"([^"]+)"',
+            ),
+            "python": _sdk_package_version(
+                sdk_root / "python-sdk" / "pyproject.toml",
+                r'^version\s*=\s*"([^"]+)"',
+            ),
+            "ts": _sdk_package_version(
+                sdk_root / "ts-sdk" / "package.json",
+                r'^\s*"version"\s*:\s*"([^"]+)"',
+            ),
+        },
+    }
+
+
+#: Components whose shape is a base/discriminator rather than a decodable
+#: payload. They are published (a client must know them) but carry no
+#: generated model — the explicit opt-out the generators accept in place of
+#: ``examples[0]``. Only these get a synthesised example; every other
+#: component must carry an authored one, so a new untyped component fails.
+_OPAQUE_COMPONENTS = {"StreamFrame"}
+
+
+#: Authored examples for components whose shape is derived/extracted (the
+#: extractor cannot invent a payload). A component absent here without its own
+#: ``examples[0]`` fails generation — the §4.1 gate stays reachable.
+_AUTHORED_COMPONENT_EXAMPLES = {
+    "ClinicalEventDetail": {
+        "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+        "title": "Iron-deficiency workup",
+        "status": "ACTIVE",
+    },
+    "MedicationCreateRequest": {
+        "code": {"text": "Ferrous sulfate"},
+        "status": "ACTIVE",
+        "intent": "order",
+        "dosage": "1 tablet daily",
+    },
+    "AllergyCreateRequest": {
+        "code": {"text": "Penicillin"},
+        "clinical_status": "ACTIVE",
+        "criticality": "LOW",
+    },
+    "VaccineCreateRequest": {
+        "vaccine_code": {"text": "Influenza vaccine"},
+        "status": "completed",
+    },
+    "ClinicalEventCreateRequest": {
+        "title": "Iron-deficiency workup",
+        "status": "ACTIVE",
+        "onset_date": "2026-09-30T00:00:00+00:00",
+    },
+    "MedicationUpdateRequest": {"dosage": "2 tablets daily"},
+    "AllergyUpdateRequest": {"clinical_status": "RESOLVED"},
+    "VaccineUpdateRequest": {"note": "Booster due 2026-10"},
+    "ClinicalEventUpdateRequest": {"status": "RESOLVED"},
+    "ClinicalEventOccurrenceRequest": {
+        "occurred_at": "2026-10-05T12:00:00+00:00",
+        "title": "Follow-up draw",
+        "severity": "mild",
+    },
+    "AllergyIntoleranceCreate": {"code": {"text": "Penicillin"}},
+    "AllergyIntoleranceUpdate": {"clinical_status": "RESOLVED"},
+    "ClinicalEventCreate": {
+        "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+        "title": "Iron-deficiency workup",
+    },
+    "ClinicalEventOccurrenceCreate": {"occurred_at": "2026-10-05T12:00:00+00:00"},
+    "ClinicalEventUpdate": {"status": "RESOLVED"},
+    "ExaminationCreate": {
+        "examination_date": "2026-09-30T08:15:00+00:00",
+        "lab_name": "Meridian Labs",
+        "category": "Blood Test",
+    },
+    "MapRequestPayload": {"unmapped_metrics": [{"name": "Serum iron", "code": None}]},
+    "MapResponsePayload": {
+        "mappings": [{"original_name": "Serum iron", "action": "map_to_existing"}]
+    },
+    "MedicationRecordCreate": {"code": {"text": "Ferrous sulfate"}},
+    "MedicationRecordUpdate": {"dosage": "2 tablets daily"},
+    "PatientImmunizationCreate": {"vaccine_code": {"text": "Influenza vaccine"}},
+    "PatientImmunizationUpdate": {"note": "Booster due 2026-10"},
+    "SyncPayload": {"client_version": "2.1.0", "source_system": "myhealth"},
+    "ImmunizationStatus": "completed",
+    "VaccineCodeableConcept": {"text": "Influenza vaccine"},
+    "MedicationStatus": "ACTIVE",
+    "MedicationTiming": {"type": "daily"},
+    "MedicationIntent": "statement",
+    "MedicationRecordResponse": {
+        "code": {"text": "Ferrous sulfate"},
+        "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+        "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+        "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+    },
+    "ObservationResponse": {
+        "status": "final",
+        "code": {"text": "Serum Iron"},
+        "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+    },
+    "ClinicalEventStatus": "ACTIVE",
+    "EventExaminationLinkBase": {"examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"},
+    "EventObservationLinkBase": {"observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"},
+    "AllergyCategory": "FOOD",
+    "AllergyClinicalStatus": "ACTIVE",
+    "AllergyCriticality": "LOW",
+}
+
+
+def _synthetic_example(component: dict, components: dict, depth: int = 0):
+    """A deterministic, schema-valid example for an ``x-sdk-opaque`` frame.
+
+    Non-opaque components must carry an authored example; only opaque frames
+    (a union discriminator with no model) get one synthesised here.
+    """
+    if depth > 12:
+        return None
+    if component.get("enum"):
+        return component["enum"][0]
+    if "$ref" in component:
+        name = component["$ref"].rsplit("/", 1)[1]
+        return _synthetic_example(components[name], components, depth + 1)
+    if isinstance(component.get("anyOf"), list):
+        for branch in component["anyOf"]:
+            if branch == {"type": "null"}:
+                continue
+            value = _synthetic_example(branch, components, depth + 1)
+            if value is not None:
+                return value
+        return None
+    kind = component.get("type")
+    if isinstance(kind, list):
+        kind = next((t for t in kind if t != "null"), None)
+    if kind == "string":
+        return "example"
+    if kind == "integer":
+        return 0
+    if kind == "number":
+        return 0.0
+    if kind == "boolean":
+        return False
+    if kind == "array":
+        items = component.get("items")
+        if not isinstance(items, dict) or not items:
+            return []
+        value = _synthetic_example(items, components, depth + 1)
+        return [] if value is None else [value]
+    if kind == "object" or "properties" in component:
+        out = {}
+        required = component.get("required", [])
+        for field in required:
+            prop = (component.get("properties") or {}).get(field)
+            if prop is None:
+                return None
+            value = _synthetic_example(prop, components, depth + 1)
+            if value is None:
+                return None
+            out[field] = value
+        return out
+    return None
+
+
+def _ensure_component_examples(components: dict) -> None:
+    """Enforce the §4.1 example contract.
+
+    Every non-opaque component must carry an authored ``examples[0]`` (inline
+    or in ``_AUTHORED_COMPONENT_EXAMPLES``); an unknown new component with
+    neither fails generation. Only ``x-sdk-opaque`` frames get a synthesised
+    example, because they carry no model to author.
+    """
+    for name in _AUTHORED_COMPONENT_EXAMPLES:
+        assert name in components, f"authored example for unknown component: {name}"
+    opaque_names = [n for n in components if n in _OPAQUE_COMPONENTS]
+    assert opaque_names, "no x-sdk-opaque component declared"
+    for name, component in components.items():
+        if name in _OPAQUE_COMPONENTS:
+            component["x-sdk-opaque"] = True
+            if not component.get("examples"):
+                example = _synthetic_example(component, components)
+                assert example is not None, f"cannot synthesise opaque example for {name}"
+                component["examples"] = [example]
+            continue
+        if component.get("examples"):
+            continue
+        if name not in _AUTHORED_COMPONENT_EXAMPLES:
+            raise AssertionError(
+                f"component {name} has no authored examples[0] and no x-sdk-opaque marker"
+            )
+        component["examples"] = [_AUTHORED_COMPONENT_EXAMPLES[name]]
+
+
 def build_schema():
     provider_mod = _load_provider()
 
     extracted = _extracted_components()
     components = _authored_components(extracted)
 
-    # Mark the SDK-model-layer scope (the payloads the official client SDKs
-    # traffic + typed errors + stream event types — D11's generated layers).
-    frame_names = (
-        "FlowStarted",
-        "NodeStarted",
-        "NodeFinished",
-        "Delta",
-        "ToolCall",
-        "FlowFinished",
-        "FlowFailed",
-        "Citation",
-        "Task",
-        "Interrupt",
-        "Session",
-    )
-    for name in (
-        *(
-            "BridgeStatus",
-            "MetricMappingRequest",
-            "MapRequest",
-            "MappedMetric",
-            "MapResponse",
-            "ClientRecord",
-            "ReferenceRange",
-            "ClientExaminationRecord",
-            "SyncRequest",
-            "SyncResponse",
-            "SyncOutcomeCount",
-            "ChatTurnRequest",
-            "ChatTurnResult",
-            "ChatMessage",
-            "SessionRenameRequest",
-            "SessionRenameResult",
-            "ResumeRequest",
-            "ResolveTaskRequest",
-            "ResolveTaskResult",
-            "TranscribeRequest",
-            "TranscriptionResult",
-            "SuccessAck",
-        ),
-        *(f"{n}Frame" for n in frame_names),
-    ):
-        assert name in components, f"x-sdk component missing: {name}"
-        components[name]["x-sdk"] = True
+    # B1.1: every component is part of the generated model layer. The only
+    # exceptions are shapes that are not a decodable payload (the stream
+    # union discriminator), which carry an explicit x-sdk-opaque marker.
+    for name, component in components.items():
+        if name in _OPAQUE_COMPONENTS:
+            continue
+        component["x-sdk"] = True
 
     routes = _build_routes(provider_mod, extracted, components)
     errors = _bridge_error_vocabulary(provider_mod.HealthAssistantBridgeProvider)
@@ -2704,6 +2978,10 @@ def build_schema():
         }
     ]
 
+    # B1.1: every component carries a synthetic example (or the opaque
+    # marker) so the generators can type and round-trip all of them.
+    _ensure_component_examples(components)
+
     # Structural sanity: every internal ref must resolve.
     def _walk(node):
         if isinstance(node, dict):
@@ -2718,16 +2996,28 @@ def build_schema():
 
     _walk(components)
 
+    identity = _bridge_identity()
+    versions = _bridge_versions(identity["version"])
     schema = {
-        "schemaVersion": SCHEMA_VERSION,
+        # Derived from the version matrix below (never an authored literal):
+        # the monotone wire revision a client compares across releases.
+        "schemaVersion": versions["schemaRevision"],
+        "schemaVersionNote": (
+            "Derived from versions.schemaRevision; monotone, bumped only when a "
+            "breaking shape change would otherwise be invisible to a client."
+        ),
         "id": "health-assistant-bridge",
         "title": "Health Assistant Bridge sub-API schema",
-        "bridge": _bridge_identity(),
+        "bridge": identity,
+        "versions": versions,
+        "deprecations": [],
         "generatedFrom": "backend/app/extensions/builtin/health_assistant_bridge/provider.py::_ROUTES",
         "generator": "backend/scripts/export_bridge_schema.py",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "basePath": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}",
         "publishRoute": "/api/v1/integrations/health_assistant_bridge/schema",
+        "signedRoute": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}/schema",
+        "openapiRoute": "schema/openapi.json",
         "auth": {
             "scheme": "hmac-sha256",
             "canonical": "METHOD\\n<path>[?query]\\n<timestamp>\\n<raw_body>",
@@ -2779,6 +3069,151 @@ def build_schema():
     return schema, fixtures
 
 
+def _rewrite_component_refs(node):
+    """Deep-copy a schema node, rewriting the family's non-standard
+    ``#/components/<Name>`` refs to OpenAPI ``#/components/schemas/<Name>``."""
+    if isinstance(node, dict):
+        out = {}
+        for key, value in node.items():
+            if key == "$ref" and isinstance(value, str) and value.startswith("#/components/"):
+                out[key] = value.replace("#/components/", "#/components/schemas/", 1)
+            else:
+                out[key] = _rewrite_component_refs(value)
+        return out
+    if isinstance(node, list):
+        return [_rewrite_component_refs(value) for value in node]
+    return node
+
+
+def _openapi_response_schema(route, components):
+    """The OpenAPI response body + media type for one route descriptor."""
+    if route.get("binary"):
+        return {"type": "string", "format": "binary"}, "application/octet-stream"
+    if route.get("stream"):
+        return {"type": "string", "description": "Server-sent event stream"}, "text/event-stream"
+    if route.get("component"):
+        return {"$ref": f"#/components/schemas/{route['component']}"}, "application/json"
+    if route.get("responseItem"):
+        envelope = copy.deepcopy(components["ReadEnvelope"])
+        envelope["properties"]["data"]["items"] = {
+            "$ref": f"#/components/schemas/{route['responseItem']}"
+        }
+        return envelope, "application/json"
+    if route.get("oneOf"):
+        return {
+            "oneOf": [{"$ref": f"#/components/schemas/{name}"} for name in route["oneOf"]]
+        }, "application/json"
+    if route.get("array"):
+        return {
+            "type": "array",
+            "items": {"$ref": f"#/components/schemas/{route['array']}"},
+        }, "application/json"
+    raise AssertionError(f"route {route['method']} {route['path']} has no response shape")
+
+
+def _openapi_projection(schema: dict) -> dict:
+    """Project the bridge schema onto OpenAPI 3.1 from the same in-memory dict.
+
+    This is a published *projection*, not a second source: the component dict,
+    route table and version matrix are the ones served by ``/schema``. Ref
+    syntax is rewritten here only, so the bridge artifact keeps its compact
+    ``#/components/<Name>`` form.
+    """
+    components = schema["components"]
+    paths: dict[str, dict] = {}
+    for route in schema["routes"]:
+        path_key = "/" + route["path"]
+        body_schema, media_type = _openapi_response_schema(route, components)
+        response_status = str(route.get("successStatus", 200))
+        operation = {
+            "operationId": route["handler"],
+            "summary": f"{route['method']} {route['path']}",
+            "responses": {
+                response_status: {
+                    "description": "The route's typed answer",
+                    "content": {media_type: {"schema": body_schema}},
+                },
+            },
+        }
+        parameters = []
+        for param in route.get("pathParams", []):
+            parameters.append(
+                {
+                    "name": param["name"],
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": param.get("type", "string")},
+                }
+            )
+        for param in route.get("query", []):
+            parameters.append(
+                {
+                    "name": param["name"],
+                    "in": "query",
+                    "required": False,
+                    "schema": {"type": param.get("type", "string")},
+                }
+            )
+        if parameters:
+            operation["parameters"] = parameters
+        if route.get("request"):
+            operation["requestBody"] = {
+                "required": True,
+                "content": {
+                    "application/json": {"schema": _rewrite_component_refs(route["request"])}
+                },
+            }
+        if route.get("auth") == "liveness-or-hmac":
+            # The unsigned liveness probe stays callable without the HMAC pair.
+            operation["security"] = [{}, {"bridgeHmac": []}]
+        else:
+            operation["security"] = [{"bridgeHmac": []}]
+        methods = paths.setdefault(path_key, {})
+        methods[route["method"].lower()] = operation
+
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": schema["title"],
+            "description": (
+                "OpenAPI 3.1 projection of the Health Assistant Bridge sub-API. "
+                "Generated from bridge-api.schema.json; a projection, not a second source."
+            ),
+            "version": schema["versions"]["bridge"],
+            "x-bridge-versions": schema["versions"],
+        },
+        "servers": [
+            {
+                "url": schema["basePath"],
+                "variables": {
+                    "integration_id": {
+                        "default": "00000000-0000-0000-0000-000000000000",
+                        "description": "The integration instance UUID",
+                    }
+                },
+            }
+        ],
+        "paths": paths,
+        "components": {
+            "schemas": {
+                name: _rewrite_component_refs(component) for name, component in components.items()
+            },
+            "securitySchemes": {
+                "bridgeHmac": {
+                    "type": "apiKey",
+                    "in": "header",
+                    "name": "X-Api-Signature",
+                    "description": (
+                        "Hex HMAC-SHA256 over METHOD\\n<path>[?query]\\n<timestamp>\\n<raw_body>; "
+                        "sent with X-Api-Timestamp (epoch seconds, ±300 s)."
+                    ),
+                }
+            },
+        },
+        "x-bridge-schema-revision": schema["schemaVersion"],
+    }
+
+
 def _render(doc) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
@@ -2797,19 +3232,34 @@ def main() -> int:
     args = parser.parse_args()
 
     schema, fixtures = build_schema()
-    rendered = {"schema": _render(schema), "fixtures": _render(fixtures)}
+    openapi = _openapi_projection(schema)
+    matrix = _build_conformance_matrix(fixtures["conformance"], schema["schemaVersion"])
+    rendered = {
+        "schema": _render(schema),
+        "fixtures": _render(fixtures),
+        "openapi": _render(openapi),
+        "conformance-matrix": _render(matrix),
+    }
 
     if args.update or not SCHEMA_FILE.is_file():
         SCHEMA_DIR.mkdir(parents=True, exist_ok=True)
         SCHEMA_FILE.write_text(rendered["schema"], encoding="utf-8")
         FIXTURES_FILE.write_text(rendered["fixtures"], encoding="utf-8")
+        OPENAPI_FILE.write_text(rendered["openapi"], encoding="utf-8")
+        CONFORMANCE_MATRIX_FILE.write_text(rendered["conformance-matrix"], encoding="utf-8")
         print(
-            f"bridge schema written ({len(schema['routes'])} routes, {len(schema['components'])} components)"
+            f"bridge schema written ({len(schema['routes'])} routes, "
+            f"{len(schema['components'])} components)"
         )
         return 0
 
     problems = []
-    for path, key in ((SCHEMA_FILE, "schema"), (FIXTURES_FILE, "fixtures")):
+    for path, key in (
+        (SCHEMA_FILE, "schema"),
+        (FIXTURES_FILE, "fixtures"),
+        (OPENAPI_FILE, "openapi"),
+        (CONFORMANCE_MATRIX_FILE, "conformance-matrix"),
+    ):
         committed = path.read_text(encoding="utf-8")
         if committed != rendered[key]:
             diff = "\n".join(

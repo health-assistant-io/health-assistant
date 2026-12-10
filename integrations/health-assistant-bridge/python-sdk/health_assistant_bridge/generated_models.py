@@ -10,6 +10,96 @@ BridgeErrorCode = Literal["challenge_invalid", "hitl_conflict", "hitl_write_forb
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
 BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming"]
 
+class Allergy(BaseModel):
+    id: str
+    clinical_status: Optional[str] = None
+    verification_status: Optional[str] = None
+    category: Optional[str] = None
+    criticality: Optional[str] = None
+    code: Optional[Dict[str, Any]] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    last_occurrence: Optional[str] = None
+    note: Optional[str] = None
+    reactions: List[Dict[str, Any]] = Field(default_factory=list)
+    source_integration_id: Optional[str] = None
+    external_id: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+AllergyCategory = Literal["FOOD", "MEDICATION", "ENVIRONMENT", "BIOLOGIC", "OTHER"]
+
+AllergyClinicalStatus = Literal["ACTIVE", "INACTIVE", "RESOLVED"]
+
+class AllergyCreateRequest(BaseModel):
+    """AllergyIntoleranceCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"""
+    clinical_status: 'AllergyClinicalStatus' = 'ACTIVE'
+    verification_status: str = 'confirmed'
+    category: Optional['AllergyCategory'] = None
+    criticality: Optional['AllergyCriticality'] = None
+    code: Dict[str, Any]
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    last_occurrence: Optional[str] = None
+    note: Optional[str] = None
+    reactions: List[Dict[str, Any]] = Field(default_factory=list)
+    id: Optional[str] = None
+    client_request_id: Optional[str] = None
+
+AllergyCriticality = Literal["LOW", "HIGH", "UNABLE_TO_ASSESS"]
+
+class AllergyIntoleranceCreate(BaseModel):
+    patient_id: Optional[str] = None
+    clinical_status: 'AllergyClinicalStatus' = 'ACTIVE'
+    verification_status: str = 'confirmed'
+    category: Optional['AllergyCategory'] = None
+    criticality: Optional['AllergyCriticality'] = None
+    code: Dict[str, Any]
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    last_occurrence: Optional[str] = None
+    note: Optional[str] = None
+    reactions: List[Dict[str, Any]] = Field(default_factory=list)
+    external_id: Optional[str] = None
+
+class AllergyIntoleranceUpdate(BaseModel):
+    clinical_status: Optional['AllergyClinicalStatus'] = None
+    verification_status: Optional[str] = None
+    category: Optional['AllergyCategory'] = None
+    criticality: Optional['AllergyCriticality'] = None
+    code: Optional[Dict[str, Any]] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    last_occurrence: Optional[str] = None
+    note: Optional[str] = None
+    reactions: Optional[List[Dict[str, Any]]] = None
+
+class AllergyUpdateRequest(BaseModel):
+    """Extracted from the live payload model AllergyIntoleranceUpdate"""
+    clinical_status: Optional['AllergyClinicalStatus'] = None
+    verification_status: Optional[str] = None
+    category: Optional['AllergyCategory'] = None
+    criticality: Optional['AllergyCriticality'] = None
+    code: Optional[Dict[str, Any]] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    last_occurrence: Optional[str] = None
+    note: Optional[str] = None
+    reactions: Optional[List[Dict[str, Any]]] = None
+
+class BiomarkerSummary(BaseModel):
+    id: str
+    name: str
+    slug: Optional[str] = None
+    code: Optional[str] = None
+    coding_system: Optional[str] = None
+    unit: Optional[str] = None
+    is_telemetry: Optional[bool] = None
+    reference_range_min: Optional[float] = None
+    reference_range_max: Optional[float] = None
+    value_type: Optional[str] = None
+    info: Optional[str] = None
+
 class BridgeStatus(BaseModel):
     status: str
     server_time: Optional[int] = None
@@ -21,6 +111,14 @@ class BridgeStatus(BaseModel):
     server_version: Optional[str] = None
     bridge_features: List[str] = Field(default_factory=list)
 
+class ChangesResponse(BaseModel):
+    """Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically"""
+    data: Dict[str, Any]
+    cursor: Optional[str] = None
+    cached_at: str
+    since: str
+    truncated: Dict[str, Any]
+
 class ChatMessage(BaseModel):
     id: str
     role: Optional[str] = None
@@ -28,6 +126,12 @@ class ChatMessage(BaseModel):
     tasks: List[Dict[str, Any]] = Field(default_factory=list)
     citations: List[Dict[str, Any]] = Field(default_factory=list)
     created_at: Optional[str] = None
+
+class ChatSessionSummary(BaseModel):
+    id: str
+    title: Optional[str] = None
+    patient_id: Optional[str] = None
+    updated_at: Optional[str] = None
 
 class ChatTurnRequest(BaseModel):
     message: str
@@ -63,7 +167,7 @@ class ClientRecord(BaseModel):
     type: str
     biomarker_id: Optional[str] = None
     code: Optional[str] = None
-    coding_system: str = "custom"
+    coding_system: str = 'custom'
     name: str
     value: Optional[float] = None
     value_string: Optional[str] = None
@@ -75,11 +179,398 @@ class ClientRecord(BaseModel):
     performer: Optional[str] = None
     external_id: Optional[str] = None
 
+class ClinicalEventCreate(BaseModel):
+    patient_id: str
+    type_id: Optional[str] = None
+    status: 'ClinicalEventStatus' = 'ACTIVE'
+    title: str
+    description: Optional[str] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    occurrences: List[Dict[str, Any]] = Field(default_factory=list)
+    event_metadata: Optional[Dict[str, Any]] = None
+    coding_system: Optional[str] = None
+    code: Optional[str] = None
+    examinations: Optional[List['EventExaminationLinkBase']] = None
+    observations: Optional[List['EventObservationLinkBase']] = None
+    external_id: Optional[str] = None
+
+class ClinicalEventCreateRequest(BaseModel):
+    """ClinicalEventCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"""
+    type_id: Optional[str] = None
+    status: 'ClinicalEventStatus' = 'ACTIVE'
+    title: str
+    description: Optional[str] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    occurrences: List[Dict[str, Any]] = Field(default_factory=list)
+    event_metadata: Optional[Dict[str, Any]] = None
+    coding_system: Optional[str] = None
+    code: Optional[str] = None
+    examinations: Optional[List['EventExaminationLinkBase']] = None
+    observations: Optional[List['EventObservationLinkBase']] = None
+    id: Optional[str] = None
+    client_request_id: Optional[str] = None
+
+class ClinicalEventDetail(BaseModel):
+    """The model's full to_dict() — type_details/occurrences/examinations/observations/anatomy_links included"""
+    id: str
+    patient_id: Optional[str] = None
+    tenant_id: Optional[str] = None
+    type_id: Optional[str] = None
+    type_name: Optional[str] = None
+    type_slug: Optional[str] = None
+    type_icon: Optional[str] = None
+    type_color: Optional[str] = None
+    status: Optional[str] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    coding_system: Optional[str] = None
+    code: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    type_details: Optional[Dict[str, Any]] = None
+    occurrences: List[Dict[str, Any]] = Field(default_factory=list)
+    event_metadata: Optional[Dict[str, Any]] = None
+    schedule_kind: Optional[str] = None
+    source_integration_id: Optional[str] = None
+    external_id: Optional[str] = None
+    examinations: List[Dict[str, Any]] = Field(default_factory=list)
+    observations: List[Dict[str, Any]] = Field(default_factory=list)
+    anatomy_links: List[Dict[str, Any]] = Field(default_factory=list)
+
+class ClinicalEventOccurrenceCreate(BaseModel):
+    """Payload for ``POST /clinical-events/{id}/occurrences``.
+
+``occurred_at`` is required (an occurrence without a timestamp is meaningless
+and the column is NOT NULL). ``intensity`` is an optional 1..10 scale for
+pain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/
+'severe'); ``anatomy_id`` optionally ties the episode to a body site."""
+    occurred_at: str
+    title: Optional[str] = None
+    severity: Optional[str] = None
+    intensity: Optional[int] = None
+    notes: Optional[str] = None
+    anatomy_id: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+class ClinicalEventOccurrenceRequest(BaseModel):
+    """Payload for ``POST /clinical-events/{id}/occurrences``.
+
+``occurred_at`` is required (an occurrence without a timestamp is meaningless
+and the column is NOT NULL). ``intensity`` is an optional 1..10 scale for
+pain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/
+'severe'); ``anatomy_id`` optionally ties the episode to a body site."""
+    occurred_at: str
+    title: Optional[str] = None
+    severity: Optional[str] = None
+    intensity: Optional[int] = None
+    notes: Optional[str] = None
+    anatomy_id: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+ClinicalEventStatus = Literal["ACTIVE", "RESOLVED", "ON_HOLD", "UNKNOWN"]
+
+class ClinicalEventSummary(BaseModel):
+    id: str
+    patient_id: Optional[str] = None
+    tenant_id: Optional[str] = None
+    type_id: Optional[str] = None
+    type_name: Optional[str] = None
+    type_slug: Optional[str] = None
+    type_icon: Optional[str] = None
+    type_color: Optional[str] = None
+    status: Optional[str] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    coding_system: Optional[str] = None
+    code: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+class ClinicalEventUpdate(BaseModel):
+    type_id: Optional[str] = None
+    status: Optional['ClinicalEventStatus'] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    occurrences: Optional[List[Dict[str, Any]]] = None
+    event_metadata: Optional[Dict[str, Any]] = None
+    coding_system: Optional[str] = None
+    code: Optional[str] = None
+    examinations: Optional[List['EventExaminationLinkBase']] = None
+    observations: Optional[List['EventObservationLinkBase']] = None
+
+class ClinicalEventUpdateRequest(BaseModel):
+    """Extracted from the live payload model ClinicalEventUpdate"""
+    type_id: Optional[str] = None
+    status: Optional['ClinicalEventStatus'] = None
+    title: Optional[str] = None
+    description: Optional[str] = None
+    onset_date: Optional[str] = None
+    resolved_date: Optional[str] = None
+    occurrences: Optional[List[Dict[str, Any]]] = None
+    event_metadata: Optional[Dict[str, Any]] = None
+    coding_system: Optional[str] = None
+    code: Optional[str] = None
+    examinations: Optional[List['EventExaminationLinkBase']] = None
+    observations: Optional[List['EventObservationLinkBase']] = None
+
+class CodeableConcept(BaseModel):
+    coding: List[Dict[str, Any]] = Field(default_factory=list)
+    text: Optional[str] = None
+
+class DeleteResult(BaseModel):
+    id: Optional[str] = None
+    deleted: Optional[bool] = None
+    message: Optional[str] = None
+
 class DeltaFrame(BaseModel):
     """Family core — one assistant text delta"""
     event: Literal["delta"]
     text: str
     kind: Optional[str] = None
+
+class DeviceConfirmRequest(BaseModel):
+    challenge_id: str
+
+class DeviceConfirmResult(BaseModel):
+    confirmed: bool
+    device_id: str
+    platform: str
+
+class DeviceDeleteResult(BaseModel):
+    device_id: Optional[str] = None
+    deleted: Optional[bool] = None
+    message: Optional[str] = None
+
+class DeviceRegistrationPending(BaseModel):
+    """202: the endpoint was stored pending and the server pushed a one-time challenge to it; call POST /notifications/confirm-device to activate"""
+    pending: bool
+    challenge_id: str
+
+class DeviceRegistrationRequest(BaseModel):
+    device_id: str
+    platform: Literal["unifiedpush", "fcm"]
+    endpoint_url: str
+    encryption_pubkey: Optional[str] = None
+    app_version: Optional[str] = None
+    user_agent: Optional[str] = None
+
+class Doctor(BaseModel):
+    id: str
+    name: str
+    specialty_concept_id: Optional[str] = None
+    specialty: Optional[str] = None
+    license_number: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    telecom: List[Dict[str, Any]] = Field(default_factory=list)
+    address: List[Dict[str, Any]] = Field(default_factory=list)
+    office_number: Optional[str] = None
+    office_details: Optional[str] = None
+
+class DoctorCreateRequest(BaseModel):
+    name: str
+    specialty: Optional[str] = None
+    license_number: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    telecom: List[Dict[str, Any]] = Field(default_factory=list)
+    address: List[Dict[str, Any]] = Field(default_factory=list)
+    office_number: Optional[str] = None
+    office_details: Optional[str] = None
+
+class DoctorUpdateRequest(BaseModel):
+    """At least one updatable field; others are ignored"""
+    name: Optional[str] = None
+    specialty: Optional[str] = None
+    license_number: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    telecom: List[Dict[str, Any]] = Field(default_factory=list)
+    address: List[Dict[str, Any]] = Field(default_factory=list)
+    office_number: Optional[str] = None
+    office_details: Optional[str] = None
+
+class DocumentExtractionStatus(BaseModel):
+    id: str
+    status: Optional[str] = None
+    progress: Optional[int] = None
+    error_message: Optional[str] = None
+
+class DocumentSummary(BaseModel):
+    id: str
+    filename: Optional[str] = None
+    status: Optional[str] = None
+    progress: Optional[int] = None
+    external_id: Optional[str] = None
+    created_at: Optional[str] = None
+    content_type: Optional[str] = None
+    file_size: Optional[int] = None
+    examination_id: Optional[str] = None
+
+class DocumentText(BaseModel):
+    id: str
+    extracted_text: Optional[str] = None
+    status: Optional[str] = None
+    truncated: bool
+
+class DocumentUploadRequest(BaseModel):
+    id: Optional[str] = None
+    client_request_id: Optional[str] = None
+    filename: Optional[str] = None
+    data: str
+    content_type: Optional[str] = None
+    include_in_extraction: Optional[bool] = None
+
+class DocumentUploadResult(BaseModel):
+    id: str
+    external_id: Optional[str] = None
+    filename: Optional[str] = None
+    status: Optional[str] = None
+    progress: Optional[int] = None
+
+class EventExaminationLinkBase(BaseModel):
+    examination_id: str
+    reason: Optional[str] = None
+
+class EventObservationLinkBase(BaseModel):
+    observation_id: str
+    notes: Optional[str] = None
+
+class ExamDocumentStatus(BaseModel):
+    id: str
+    filename: Optional[str] = None
+    status: Optional[str] = None
+    progress: Optional[int] = None
+    include_in_extraction: Optional[bool] = None
+
+class ExamExtractionStatus(BaseModel):
+    id: str
+    extraction_status: Optional[str] = None
+    extraction_progress: Optional[int] = None
+    error_message: Optional[str] = None
+    documents: List['ExamDocumentStatus'] = Field(default_factory=list)
+
+class ExaminationClinicalEvent(BaseModel):
+    id: Optional[str] = None
+    title: Optional[str] = None
+    status: Optional[str] = None
+    reason: Optional[str] = None
+
+class ExaminationCreate(BaseModel):
+    patient_id: Optional[str] = None
+    examination_date: Optional[str] = None
+    notes: Optional[str] = None
+    patient_notes: Optional[str] = None
+    category: Optional[str] = None
+    category_concept_id: Optional[str] = None
+    organization_id: Optional[str] = None
+    source_integration_id: Optional[str] = None
+    external_id: Optional[str] = None
+    auto_extract_metadata: Optional[bool] = False
+    doctor_ids: Optional[List[str]] = None
+    diagnoses: Optional[List[str]] = None
+    impressions: Optional[str] = None
+    extraction_status: Optional[str] = None
+    extraction_progress: Optional[int] = 0
+    error_message: Optional[str] = None
+    medications: Optional[List['MedicationRecordResponse']] = None
+    observations: Optional[List['ObservationResponse']] = None
+
+class ExaminationCreateRequest(BaseModel):
+    id: Optional[str] = None
+    client_request_id: Optional[str] = None
+    date: Optional[str] = None
+    lab_name: Optional[str] = None
+    notes: Optional[str] = None
+    patient_notes: Optional[str] = None
+    category: Optional[str] = None
+    diagnoses: List[str] = Field(default_factory=list)
+    impressions: Optional[str] = None
+
+class ExaminationCreated(BaseModel):
+    id: str
+    external_id: Optional[str] = None
+
+class ExaminationDetail(BaseModel):
+    """The summary card fields plus the results/doctors/medications/journeys sections (sections and counts both exclude soft-deleted rows)"""
+    id: str
+    examination_date: Optional[str] = None
+    notes: Optional[str] = None
+    patient_notes: Optional[str] = None
+    extraction_status: Optional[str] = None
+    extraction_progress: Optional[int] = None
+    diagnoses: List[str] = Field(default_factory=list)
+    category: Optional[str] = None
+    lab_name: Optional[str] = None
+    observation_count: Optional[int] = None
+    medication_count: Optional[int] = None
+    document_count: Optional[int] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+    impressions: Optional[str] = None
+    error_message: Optional[str] = None
+    external_id: Optional[str] = None
+    observations: List['ExaminationObservation'] = Field(default_factory=list)
+    doctors: List['Doctor'] = Field(default_factory=list)
+    medications: List['Medication'] = Field(default_factory=list)
+    clinical_events: List['ExaminationClinicalEvent'] = Field(default_factory=list)
+
+class ExaminationObservation(BaseModel):
+    id: Optional[str] = None
+    effective_datetime: Optional[str] = None
+    code: Optional[Dict[str, Any]] = None
+    raw_value: Optional[float] = None
+    normalized_value: Optional[float] = None
+    normalized_unit: Optional[str] = None
+    value_string: Optional[str] = None
+    reference_range: Optional['ReferenceRange'] = None
+    interpretation: Optional[str] = None
+    relative_score: Optional[float] = None
+    biomarker_id: Optional[str] = None
+    biomarker_slug: Optional[str] = None
+    biomarker_value_type: Optional[str] = None
+    biomarker_reference_range_min: Optional[float] = None
+    biomarker_reference_range_max: Optional[float] = None
+    document_id: Optional[str] = None
+
+class ExaminationSummary(BaseModel):
+    id: str
+    examination_date: Optional[str] = None
+    notes: Optional[str] = None
+    patient_notes: Optional[str] = None
+    extraction_status: Optional[str] = None
+    extraction_progress: Optional[int] = None
+    diagnoses: List[str] = Field(default_factory=list)
+    category: Optional[str] = None
+    lab_name: Optional[str] = None
+    observation_count: Optional[int] = None
+    medication_count: Optional[int] = None
+    document_count: Optional[int] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+class ExtractionJob(BaseModel):
+    job_id: str
+    message: str
+
+class ExtractionLogEntry(BaseModel):
+    id: str
+    task_name: Optional[str] = None
+    task_id: Optional[str] = None
+    resource_id: Optional[str] = None
+    level: Optional[str] = None
+    stage: Optional[str] = None
+    message: Optional[str] = None
+    data: Optional[Dict[str, Any]] = None
+    created_at: Optional[str] = None
 
 class FlowFailedFrame(BaseModel):
     """Family core — terminal guard"""
@@ -104,6 +595,14 @@ class FlowStartedFrame(BaseModel):
     run_id: Optional[str] = None
     steps: List[Dict[str, Any]] = Field(default_factory=list)
 
+ImmunizationStatus = Literal["completed", "entered-in-error", "not-done"]
+
+class InboxResponse(BaseModel):
+    data: List['NotificationItem']
+    cursor: Optional[str] = None
+    cached_at: str
+    total: int
+
 class InterruptFrame(BaseModel):
     """Health payload — the run paused at an ask_user interrupt (resumable via POST /ai/sessions/{id}/resume); deliberately NOT the family flow_interrupted broadcast stop"""
     event: Literal["interrupt"]
@@ -112,8 +611,14 @@ class MapRequest(BaseModel):
     """Extracted from the live payload model MapRequestPayload"""
     unmapped_metrics: List['MetricMappingRequest']
 
+class MapRequestPayload(BaseModel):
+    unmapped_metrics: List['MetricMappingRequest']
+
 class MapResponse(BaseModel):
     """Extracted from the live payload model MapResponsePayload"""
+    mappings: List['MappedMetric']
+
+class MapResponsePayload(BaseModel):
     mappings: List['MappedMetric']
 
 class MappedMetric(BaseModel):
@@ -123,12 +628,133 @@ class MappedMetric(BaseModel):
     existing_biomarker_id: Optional[str] = None
     new_biomarker_name: Optional[str] = None
     new_biomarker_code: Optional[str] = None
-    new_biomarker_coding_system: Optional[str] = "loinc"
+    new_biomarker_coding_system: Optional[str] = 'loinc'
+
+class Medication(BaseModel):
+    id: str
+    status: Optional[str] = None
+    intent: Optional[str] = None
+    code: Optional[Dict[str, Any]] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    dosage: Optional[str] = None
+    frequency: Optional[Dict[str, Any]] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+    examination_id: Optional[str] = None
+    source_integration_id: Optional[str] = None
+    external_id: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+class MedicationCreateRequest(BaseModel):
+    """MedicationRecordCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"""
+    status: 'MedicationStatus' = 'ACTIVE'
+    code: Dict[str, Any]
+    examination_id: Optional[str] = None
+    intent: Optional['MedicationIntent'] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    dosage: Optional[str] = None
+    frequency: Optional['MedicationTiming'] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+    timing: Optional[Dict[str, Any]] = None
+    id: Optional[str] = None
+    client_request_id: Optional[str] = None
+
+MedicationIntent = Literal["statement", "order", "plan", "proposal"]
+
+class MedicationRecordCreate(BaseModel):
+    status: 'MedicationStatus' = 'ACTIVE'
+    code: Dict[str, Any]
+    patient_id: Optional[str] = None
+    examination_id: Optional[str] = None
+    intent: Optional['MedicationIntent'] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    dosage: Optional[str] = None
+    frequency: Optional['MedicationTiming'] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+    timing: Optional[Dict[str, Any]] = None
+    external_id: Optional[str] = None
+
+class MedicationRecordResponse(BaseModel):
+    status: 'MedicationStatus' = 'ACTIVE'
+    code: Dict[str, Any]
+    patient_id: str
+    examination_id: Optional[str] = None
+    intent: Optional['MedicationIntent'] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    dosage: Optional[str] = None
+    frequency: Optional['MedicationTiming'] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+    id: str
+    tenant_id: str
+    source_integration_id: Optional[str] = None
+    external_id: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+class MedicationRecordUpdate(BaseModel):
+    status: Optional['MedicationStatus'] = None
+    code: Optional[Dict[str, Any]] = None
+    examination_id: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    dosage: Optional[str] = None
+    frequency: Optional['MedicationTiming'] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+
+MedicationStatus = Literal["ACTIVE", "INACTIVE", "COMPLETED", "CANCELLED", "ENTERED_IN_ERROR", "INTENDED", "STOPPED", "ON_HOLD", "UNKNOWN"]
+
+class MedicationTiming(BaseModel):
+    type: str = 'daily'
+    frequency: Optional[int] = 1
+    period: Optional[int] = 1
+    period_unit: Optional[str] = 'day'
+    days_of_week: List[str] = Field(default_factory=list)
+    time_of_day: List[str] = Field(default_factory=list)
+    as_needed: bool = False
+    display: Optional[str] = None
+
+class MedicationUpdateRequest(BaseModel):
+    """Extracted from the live payload model MedicationRecordUpdate"""
+    status: Optional['MedicationStatus'] = None
+    code: Optional[Dict[str, Any]] = None
+    examination_id: Optional[str] = None
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    dosage: Optional[str] = None
+    frequency: Optional['MedicationTiming'] = None
+    reason: Optional[str] = None
+    note: Optional[str] = None
+
+class MessagesResponse(BaseModel):
+    data: List['ChatMessage']
 
 class MetricMappingRequest(BaseModel):
     """Extracted from the live payload model MetricMappingRequest"""
     name: str
     code: Optional[str] = None
+
+class MobilePushTarget(BaseModel):
+    id: str
+    user_id: Optional[str] = None
+    device_id: str
+    platform: str
+    endpoint_url: str
+    encryption_pubkey: Optional[str] = None
+    app_version: Optional[str] = None
+    user_agent: Optional[str] = None
+    is_active: Optional[bool] = None
+    last_seen_at: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
 
 class NodeFinishedFrame(BaseModel):
     """Family core"""
@@ -140,6 +766,165 @@ class NodeStartedFrame(BaseModel):
     """Family core"""
     event: Literal["node_started"]
     node: str
+
+class NotificationEnvelope(BaseModel):
+    """The immutable notification event (model to_dict; open to additional fields)"""
+    id: str
+    patient_id: Optional[str] = None
+    trigger_id: Optional[str] = None
+    communication_id: Optional[str] = None
+    source: Optional[str] = None
+    type: Optional[str] = None
+    category: Optional[str] = None
+    severity: Optional[str] = None
+    title: str
+    body: Optional[str] = None
+    payload: Optional[Dict[str, Any]] = None
+    source_ref: Optional[str] = None
+    created_at: Optional[str] = None
+
+class NotificationItem(BaseModel):
+    recipient_id: str
+    status: Optional[str] = None
+    read_at: Optional[str] = None
+    dismissed_at: Optional[str] = None
+    notification: Optional['NotificationEnvelope'] = None
+
+class NotificationKind(BaseModel):
+    kind_id: str
+    label: str
+    group: Optional[str] = None
+    manage_url: Optional[str] = None
+    mutable: Optional[bool] = None
+    default_enabled: Optional[bool] = None
+    enabled: Optional[bool] = None
+
+class NotificationTrigger(BaseModel):
+    id: str
+    rule_type: str
+    biomarker_id: Optional[str] = None
+    operator: Optional[str] = None
+    value: Optional[float] = None
+    severity: Optional[str] = None
+    enabled: Optional[bool] = None
+    cooldown_minutes: Optional[int] = None
+    title_template: Optional[str] = None
+    body_template: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+class ObservationPoint(BaseModel):
+    """One merged read row — FHIR and telemetry normalize to this same shape (field-for-field Observation.to_dict projection)"""
+    id: Optional[str] = None
+    tenant_id: Optional[str] = None
+    status: Optional[str] = None
+    category: Optional[str] = None
+    code: Optional['CodeableConcept'] = None
+    subject: Optional[Dict[str, Any]] = None
+    effective_datetime: Optional[str] = None
+    value_quantity: Optional['Quantity'] = None
+    value_string: Optional[str] = None
+    value_codeable_concept: Optional['CodeableConcept'] = None
+    reference_range: Optional['ReferenceRange'] = None
+    interpretation: Optional[str] = None
+    component: Optional[List[Dict[str, Any]]] = None
+    comment: Optional[str] = None
+    performer: Optional[List[Dict[str, Any]]] = None
+    biomarker_id: Optional[str] = None
+    biomarker_slug: Optional[str] = None
+    biomarker_info: Optional[str] = None
+    biomarker_aliases: List[str] = Field(default_factory=list)
+    biomarker_value_type: Optional[str] = None
+    biomarker_supports_multi_state: Optional[bool] = None
+    biomarker_reference_range_min: Optional[float] = None
+    biomarker_reference_range_max: Optional[float] = None
+    raw_value: Optional[float] = None
+    normalized_value: Optional[float] = None
+    lab_reference_range: Optional[str] = None
+    normalized_unit: Optional[str] = None
+    relative_score: Optional[float] = None
+    method: Optional[str] = None
+    examination_id: Optional[str] = None
+    document_id: Optional[str] = None
+    patient_id: Optional[str] = None
+
+class ObservationResponse(BaseModel):
+    status: str
+    category: Optional[List[Dict[str, Any]]] = None
+    code: Dict[str, Any]
+    effective_datetime: Optional[str] = None
+    value_quantity: Optional[Dict[str, Any]] = None
+    value_string: Optional[str] = None
+    reference_range: Optional[List[Dict[str, Any]]] = None
+    interpretation: Optional[str] = None
+    biomarker_id: Optional[str] = None
+    biomarker_slug: Optional[str] = None
+    biomarker_info: Optional[str] = None
+    biomarker_aliases: Optional[List[str]] = None
+    biomarker_reference_range_min: Optional[float] = None
+    biomarker_reference_range_max: Optional[float] = None
+    raw_value: Optional[float] = None
+    normalized_value: Optional[float] = None
+    normalized_unit: Optional[str] = None
+    lab_reference_range: Optional[Dict[str, Any]] = None
+    resolved_reference_range: Optional[Dict[str, Any]] = None
+    reference_range_source: Optional[str] = None
+    relative_score: Optional[float] = None
+    method: Optional[str] = None
+    document_id: Optional[str] = None
+    examination_id: Optional[str] = None
+    id: str
+
+class PatientImmunizationCreate(BaseModel):
+    patient_id: Optional[str] = None
+    vaccine_catalog_id: Optional[str] = None
+    examination_id: Optional[str] = None
+    status: 'ImmunizationStatus' = 'completed'
+    vaccine_code: 'VaccineCodeableConcept'
+    administered_at: Optional[str] = None
+    dose_number: Optional[str] = None
+    lot_number: Optional[str] = None
+    manufacturer: Optional[str] = None
+    location: Optional[str] = None
+    note: Optional[str] = None
+    external_id: Optional[str] = None
+
+class PatientImmunizationUpdate(BaseModel):
+    examination_id: Optional[str] = None
+    status: Optional['ImmunizationStatus'] = None
+    vaccine_code: Optional['VaccineCodeableConcept'] = None
+    administered_at: Optional[str] = None
+    dose_number: Optional[str] = None
+    lot_number: Optional[str] = None
+    manufacturer: Optional[str] = None
+    location: Optional[str] = None
+    note: Optional[str] = None
+
+class PreferenceToggleRequest(BaseModel):
+    enabled: bool
+
+class PreferenceToggleResult(BaseModel):
+    status: str
+    kind_id: str
+    enabled: bool
+    label: Optional[str] = None
+    mutable: Optional[bool] = None
+
+class Quantity(BaseModel):
+    value: Optional[float] = None
+    unit: Optional[str] = None
+    system: Optional[str] = None
+    code: Optional[str] = None
+
+class ReadAllResult(BaseModel):
+    status: str
+    marked_read: int
+
+class ReadEnvelope(BaseModel):
+    """The universal read-path envelope returned by the 14 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)"""
+    data: List[Dict[str, Any]]
+    cursor: Optional[str] = None
+    cached_at: str
 
 class ReferenceRange(BaseModel):
     """Flat {low, high} reference range (the bridge flattens the FHIR list shape on every read)"""
@@ -164,6 +949,9 @@ class SessionFrame(BaseModel):
     event: Literal["session"]
     session_id: str
 
+class SessionListResponse(BaseModel):
+    data: List['ChatSessionSummary']
+
 class SessionRenameRequest(BaseModel):
     title: str
 
@@ -172,6 +960,9 @@ class SessionRenameResult(BaseModel):
     title: Optional[str] = None
     updated_at: Optional[str] = None
 
+class StatusAck(BaseModel):
+    status: str
+
 class SuccessAck(BaseModel):
     success: bool
 
@@ -179,6 +970,13 @@ class SyncOutcomeCount(BaseModel):
     """One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id."""
     code: Optional[str]
     count: int
+
+class SyncPayload(BaseModel):
+    client_version: str
+    source_system: str
+    cursor: Optional[str] = None
+    records: Optional[List['ClientRecord']] = None
+    examinations: Optional[List['ClientExaminationRecord']] = None
 
 class SyncRequest(BaseModel):
     """Extracted from the live payload model SyncPayload"""
@@ -220,3 +1018,79 @@ class TranscribeRequest(BaseModel):
 class TranscriptionResult(BaseModel):
     text: Optional[str]
     success: bool
+
+class TriggerCreateRequest(BaseModel):
+    rule_type: str
+    biomarker_id: Optional[str] = None
+    operator: Optional[str] = None
+    value: Optional[float] = None
+    severity: Optional[str] = None
+    enabled: Optional[bool] = None
+    cooldown_minutes: Optional[int] = None
+    title_template: Optional[str] = None
+    body_template: Optional[str] = None
+
+class TriggerCreateResult(BaseModel):
+    id: str
+    rule_type: str
+    biomarker_id: Optional[str] = None
+    operator: Optional[str] = None
+    value: Optional[float] = None
+    enabled: Optional[bool] = None
+
+class UnreadCount(BaseModel):
+    unread_count: int
+
+class UnsignedStatus(BaseModel):
+    """The tokenless liveness probe answer (pre-pairing; leaks nothing else)"""
+    status: str
+    server_time: int
+
+class Vaccine(BaseModel):
+    id: str
+    status: Optional[str] = None
+    vaccine_code: Optional[Dict[str, Any]] = None
+    administered_at: Optional[str] = None
+    dose_number: Optional[str] = None
+    lot_number: Optional[str] = None
+    manufacturer: Optional[str] = None
+    location: Optional[str] = None
+    note: Optional[str] = None
+    examination_id: Optional[str] = None
+    source_integration_id: Optional[str] = None
+    external_id: Optional[str] = None
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+class VaccineCodeableConcept(BaseModel):
+    """Carried on the patient-instance ``vaccine_code`` JSONB."""
+    text: str
+    coding: Optional[List[Dict[str, Any]]] = None
+    catalog_id: Optional[str] = None
+
+class VaccineCreateRequest(BaseModel):
+    """PatientImmunizationCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"""
+    vaccine_catalog_id: Optional[str] = None
+    examination_id: Optional[str] = None
+    status: 'ImmunizationStatus' = 'completed'
+    vaccine_code: 'VaccineCodeableConcept'
+    administered_at: Optional[str] = None
+    dose_number: Optional[str] = None
+    lot_number: Optional[str] = None
+    manufacturer: Optional[str] = None
+    location: Optional[str] = None
+    note: Optional[str] = None
+    id: Optional[str] = None
+    client_request_id: Optional[str] = None
+
+class VaccineUpdateRequest(BaseModel):
+    """Extracted from the live payload model PatientImmunizationUpdate"""
+    examination_id: Optional[str] = None
+    status: Optional['ImmunizationStatus'] = None
+    vaccine_code: Optional['VaccineCodeableConcept'] = None
+    administered_at: Optional[str] = None
+    dose_number: Optional[str] = None
+    lot_number: Optional[str] = None
+    manufacturer: Optional[str] = None
+    location: Optional[str] = None
+    note: Optional[str] = None

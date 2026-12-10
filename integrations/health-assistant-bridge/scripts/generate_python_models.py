@@ -86,7 +86,7 @@ def _py_type(prop, components, quotes=False, wrap_optional=False):
 def _default(prop, required):
     _, nullable = _unwrap_nullable(prop)
     if "default" in prop and prop["default"] is not None:
-        return f" = {json.dumps(prop['default'])}", False
+        return f" = {prop['default']!r}", False
     if required:
         return "", False
     if nullable:
@@ -97,6 +97,11 @@ def _default(prop, required):
 
 
 def _emit_component(name, comp, components, lines):
+    if "enum" in comp and not comp.get("properties"):
+        values = ", ".join(json.dumps(v) for v in comp["enum"])
+        lines.append(f"{name} = Literal[{values}]")
+        lines.append("")
+        return
     lines.append(f"class {name}(BaseModel):")
     desc = comp.get("description")
     if desc:
@@ -109,8 +114,22 @@ def _emit_component(name, comp, components, lines):
         return
     for field, prop in props.items():
         default, wrap_optional = _default(prop, field in required)
-        lines.append(f"    {field}: {_py_type(prop, components, wrap_optional=wrap_optional)}{default}")
+        lines.append(
+            f"    {field}: {_py_type(prop, components, quotes=True, wrap_optional=wrap_optional)}{default}"
+        )
     lines.append("")
+
+
+def _assert_components_typed(components):
+    """Every modelled component carries an example or the explicit opaque
+    marker; a silent untyped component would drift past the conformance wall."""
+    for name, comp in components.items():
+        if comp.get("x-sdk-opaque"):
+            continue
+        if comp.get("x-sdk") and not comp.get("examples"):
+            raise AssertionError(
+                f"{name} is x-sdk but carries neither examples[0] nor x-sdk-opaque"
+            )
 
 
 def main() -> int:
@@ -122,6 +141,7 @@ def main() -> int:
 
     schema = json.loads(SCHEMA.read_text())
     components = schema["components"]
+    _assert_components_typed(components)
     sdk_components = {n: c for n, c in components.items() if c.get("x-sdk")}
     assert sdk_components, "no x-sdk components declared"
 
