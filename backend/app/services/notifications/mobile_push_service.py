@@ -66,8 +66,8 @@ async def register_device(
 
     ``challenge_id`` marks the endpoint **pending**: the row is inactive until
     the caller that received that one-time challenge confirms it. Passing no
-    challenge registers an already-active endpoint (the user-session / legacy
-    path). ``integration_id`` binds the (pending) endpoint to the instance that
+    challenge registers an already-active endpoint (the user-session /
+    pre-handshake path). ``integration_id`` binds the (pending) endpoint to the instance that
     registered it.
     """
     platform_norm = (platform or "").lower().strip()

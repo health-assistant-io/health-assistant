@@ -365,8 +365,8 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     # The integration instance that registered this endpoint. Delivery is by
     # owner (a user may have several integrations), but the challenge handshake
     # scopes a pending endpoint to exactly this instance so another leaked
-    # bridge credential cannot confirm it. NULL for legacy rows registered
-    # before the challenge handshake existed.
+    # bridge credential cannot confirm it. NULL for rows registered before
+    # the challenge handshake existed.
     integration_id = Column(
         UUID(as_uuid=True),
         ForeignKey("user_integrations.id", ondelete="CASCADE"),
