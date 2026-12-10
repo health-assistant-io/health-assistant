@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckCircle2, Info } from 'lucide-react';
 import type { SetupStep } from '../../../types/setup';
 
@@ -17,6 +18,7 @@ interface DerivedStepProps {
  * (e.g. "system catalog seeded").
  */
 export const DerivedStep: React.FC<DerivedStepProps> = ({ step, title, description }) => {
+  const { t } = useTranslation();
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-3">
@@ -29,7 +31,7 @@ export const DerivedStep: React.FC<DerivedStepProps> = ({ step, title, descripti
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text">{title}</h3>
           {step.optional && (
             <span className="inline-block mt-1 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-dark-muted">
-              optional
+              {t('setup.optional')}
             </span>
           )}
         </div>
@@ -45,8 +47,8 @@ export const DerivedStep: React.FC<DerivedStepProps> = ({ step, title, descripti
         }`}
       >
         {step.completed
-          ? 'This step is complete.'
-          : 'This step is checked automatically — no action needed here.'}
+          ? t('setup.step_complete')
+          : t('setup.step_auto_checked')}
       </div>
     </div>
   );

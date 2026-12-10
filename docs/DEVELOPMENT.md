@@ -152,7 +152,14 @@ The `pytest` suite tests the FastAPI backend endpoints asynchronously.
 
 # With coverage
 ./backend/run-tests.sh --coverage
+
+# One file (plain or tests/-prefixed form both work)
+./backend/run-tests.sh test_x.py
 ```
+
+`run-tests.sh` also accepts `tests/test_x.py` and a directory
+(`tests/` or a subdirectory such as `fixtures`); both file forms resolve to
+the same file.
 
 ### Frontend
 

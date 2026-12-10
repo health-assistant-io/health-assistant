@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -25,6 +26,13 @@ from app.core.cookies import CsrfMiddleware, LegacyCookieClearingMiddleware
 from app.core.csp import DOCUMENT_CSP
 from app.core.errors import DomainError
 from app.core.logging_setup import setup_logging
+from app.core.metrics import (
+    CONTENT_TYPE_LATEST,
+    error_rate_stats,
+    observe_http_request,
+    render_metrics,
+)
+from app.core.metrics_auth import metrics_access_allowed
 from app.services.biomarkers.observation_value_validator import InvalidObservationValue
 from app.services.fhir.fhir_helpers import FhirSerializationError
 
@@ -228,6 +236,65 @@ app = FastAPI(
     # Request parameters; the two WS handlers run the same policy check.
     dependencies=[Depends(enforce_route_policy)],
 )
+
+
+def _metrics_route_label(request: Request) -> str:
+    """The templated route path for the metric label (never the raw path)."""
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return path or "unmatched"
+
+
+_BACKGROUND_TASKS: set[asyncio.Task] = set()
+
+
+async def _emit_5xx_rate_alert(rate: float) -> None:
+    """The one ops alert channel, used for a fresh 5xx threshold crossing."""
+    try:
+        from app.models.enums import NotificationSeverity
+        from app.services.ops.alerts import alert_ops
+
+        await alert_ops(
+            title="Health Assistant HTTP 5xx rate threshold crossed",
+            body=(
+                "The API's 5xx rate crossed the configured threshold.\n\n"
+                f"Current rate: {rate:.1%}\n"
+                "Sign in to the admin status surface for details.\n\n"
+                "This message contains no patient data."
+            ),
+            severity=NotificationSeverity.WARNING,
+            source_ref={"event": "http_5xx_rate", "rate": round(rate, 4)},
+            email=True,
+        )
+    except Exception:
+        logger.exception("Failed to emit the 5xx rate alert")
+
+
+@app.middleware("http")
+async def prometheus_metrics_middleware(request: Request, call_next):
+    """Record every response with templated route/method/status labels only."""
+    response = await call_next(request)
+    crossed = observe_http_request(
+        _metrics_route_label(request), request.method, response.status_code
+    )
+    if crossed:
+        rate, _ = error_rate_stats()
+        task = asyncio.create_task(_emit_5xx_rate_alert(rate))
+        _BACKGROUND_TASKS.add(task)
+        task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return response
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(request: Request):
+    """Prometheus scrape surface: loopback-only unless HA_METRICS_TOKEN is set."""
+    if not metrics_access_allowed(request):
+        return Response(
+            status_code=401,
+            content="Unauthorized",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return Response(content=render_metrics(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.exception_handler(Exception)

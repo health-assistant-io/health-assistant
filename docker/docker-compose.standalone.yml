@@ -80,6 +80,8 @@ x-backend-env: &backend-env
   HA_RATELIMIT_AI: ${HA_RATELIMIT_AI:-}
   HA_RATELIMIT_MCP: ${HA_RATELIMIT_MCP:-}
   HA_RATELIMIT_DEFAULT: ${HA_RATELIMIT_DEFAULT:-}
+  # Ops baseline C4.6: remote /metrics scrapes require this bearer token.
+  HA_METRICS_TOKEN: ${HA_METRICS_TOKEN:-}
   HA_TRUSTED_PROXY_COUNT: ${HA_TRUSTED_PROXY_COUNT:-1}
   # Cookie Secure is DERIVED, never static (plan 64 §1.6): HA_COOKIE_SECURE
   # left empty means the app derives it from the public scheme (APP_URL https)
@@ -92,6 +94,8 @@ x-backend-env: &backend-env
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   SMTP_FROM: ${SMTP_FROM:-noreply@healthassistant.local}
+  SMTP_TLS_MODE: ${SMTP_TLS_MODE:-starttls}
+  SMTP_CA_FILE: ${SMTP_CA_FILE:-}
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   VAPID_ADMIN_EMAIL: ${VAPID_ADMIN_EMAIL:-admin@healthassistant.local}

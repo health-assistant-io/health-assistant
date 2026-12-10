@@ -10,7 +10,7 @@ from typing import Any
 from uuid import UUID
 
 import anyio
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,7 @@ from app.models.fhir.allergy import AllergyCatalog, AllergyIntolerance
 from app.models.fhir.medication import Medication, MedicationCatalog
 from app.models.fhir.organization import OrganizationModel
 from app.models.fhir.patient import DiagnosticReport, Observation, Patient
+from app.models.fhir.vaccine import PatientImmunization
 from app.models.notification import NotificationTrigger
 from app.models.telemetry_model import TelemetryDataModel
 from app.models.user_integration import UserIntegration
@@ -234,6 +235,34 @@ class ExportService:
             q = q.where(cond)
         res = await self.db.execute(q)
         return list(res.scalars().all())
+
+    async def gather_immunizations(
+        self, tenant_id: UUID, patient_ids: list[str] | None
+    ) -> list[PatientImmunization]:
+        q = select(PatientImmunization).where(PatientImmunization.tenant_id == tenant_id)
+        cond = _patient_filter_conditions(PatientImmunization, patient_ids or [])
+        if cond is not None:
+            q = q.where(cond)
+        res = await self.db.execute(q)
+        rows = list(res.scalars().all())
+        # Fail-loud: if a scoped request comes back empty, verify against the
+        # raw table (an independent tenant/patient predicate). A wrongly-built
+        # filter must not silently export zero vaccinations while rows exist.
+        if not rows and patient_ids:
+            ids = [p for p in (_uuid(pid) for pid in patient_ids) if p]
+            if ids:
+                count = await self.db.scalar(
+                    select(func.count(PatientImmunization.id)).where(
+                        PatientImmunization.tenant_id == tenant_id,
+                        PatientImmunization.patient_id.in_(ids),
+                    )
+                )
+                if count:
+                    raise ExportError(
+                        f"Immunization gather returned no rows for {count} existing "
+                        f"row(s) in tenant {tenant_id} — refusing a silent empty export"
+                    )
+        return rows
 
     async def gather_diagnostic_reports(
         self, tenant_id: UUID, patient_ids: list[str] | None
@@ -573,6 +602,7 @@ class ExportService:
         organizations: list[OrganizationModel],
         practitioners: list[Any],
         documents: list[DocumentModel] | None = None,
+        immunizations: list[PatientImmunization] | None = None,
     ) -> tuple[dict[str, Any], dict[str, int]]:
         counts: dict[str, int] = {}
         entries: list[tuple[str, dict[str, Any], str]] = []
@@ -587,6 +617,7 @@ class ExportService:
             ("Observation", observations),
             ("MedicationStatement", medications),
             ("AllergyIntolerance", allergies),
+            ("Immunization", immunizations or []),
             ("DiagnosticReport", diagnostic_reports),
             ("Organization", organizations),
             ("Practitioner", practitioners),
@@ -966,6 +997,7 @@ class ExportService:
             observations = await self.gather_observations(tenant_id, patient_ids)
             medications = await self.gather_medications(tenant_id, patient_ids)
             allergies = await self.gather_allergies(tenant_id, patient_ids)
+            immunizations = await self.gather_immunizations(tenant_id, patient_ids)
             diag_reports = await self.gather_diagnostic_reports(tenant_id, patient_ids)
             organizations = await self.gather_organizations(tenant_id)
             practitioners = await self.gather_practitioners(tenant_id)
@@ -986,6 +1018,7 @@ class ExportService:
                 organizations,
                 practitioners,
                 documents=documents,
+                immunizations=immunizations,
             )
             ok, errs = validate_bundle(bundle)
             if not ok:

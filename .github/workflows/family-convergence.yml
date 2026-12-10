@@ -42,6 +42,9 @@ on:
       - '.github/workflows/family-convergence.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   converge:
     runs-on: ubuntu-latest

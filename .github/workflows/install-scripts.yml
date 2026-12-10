@@ -21,6 +21,9 @@ on:
       - '.github/workflows/install-scripts.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   selftest:
     runs-on: ubuntu-latest

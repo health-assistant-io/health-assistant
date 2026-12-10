@@ -532,6 +532,8 @@ jobs:
             SMTP_USER=${{ secrets.SMTP_USER }}
             SMTP_PASSWORD=${{ secrets.SMTP_PASSWORD }}
             SMTP_FROM=${{ secrets.SMTP_FROM || 'noreply@health-assistant.local' }}
+            SMTP_TLS_MODE=${{ secrets.SMTP_TLS_MODE || 'starttls' }}
+            SMTP_CA_FILE=${{ secrets.SMTP_CA_FILE }}
 
             # Web Push (VAPID) — required in production or the app refuses to boot
             VAPID_PUBLIC_KEY=${{ secrets.VAPID_PUBLIC_KEY }}

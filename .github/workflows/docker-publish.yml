@@ -22,6 +22,9 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Run Test Suite
@@ -44,6 +47,16 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The published image is a single multi-arch manifest (linux/amd64 +
+      # linux/arm64). The runner is amd64, so binfmt emulation runs the arm64
+      # build stages; Buildx's container driver is what can emit a manifest
+      # list at all (the default docker driver cannot).
+      - name: Set up QEMU (linux/arm64 emulation)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to the Container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -70,9 +83,22 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      # Smoke pull of what was just published: fail closed unless the pushed
+      # index actually advertises both platforms (a silent single-arch push
+      # would otherwise only surface on an arm64 host at install time).
+      - name: Verify the published backend manifest covers both platforms
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/health-assistant-backend@${{ steps.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect "$IMAGE" | tee /tmp/backend-manifest.txt
+          grep -Eq 'Platform:[[:space:]]+linux/amd64' /tmp/backend-manifest.txt
+          grep -Eq 'Platform:[[:space:]]+linux/arm64' /tmp/backend-manifest.txt
 
   build-and-push-frontend:
     name: Build & Push Frontend Docker Image
@@ -91,6 +117,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Multi-arch (linux/amd64 + linux/arm64), same builder setup as the
+      # backend job: QEMU for the arm64 stages, Buildx for the manifest list.
+      - name: Set up QEMU (linux/arm64 emulation)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to the Container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
@@ -117,9 +151,19 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile.frontend
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Verify the published frontend manifest covers both platforms
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/health-assistant-frontend@${{ steps.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect "$IMAGE" | tee /tmp/frontend-manifest.txt
+          grep -Eq 'Platform:[[:space:]]+linux/amd64' /tmp/frontend-manifest.txt
+          grep -Eq 'Platform:[[:space:]]+linux/arm64' /tmp/frontend-manifest.txt
 
   # The two publish jobs run separately, so their digests must be collected
   # somewhere the release workflow can read: one tiny artifact per run.

@@ -307,10 +307,10 @@
     "load_more": "Cargar más",
     "events": "eventos",
     "current_page": "Página actual",
-    "global_search": "Búsqueda global",
+    "global_search": "Buscar registros",
     "search_current_page": "Buscar en la página actual...",
-    "search_everything": "Buscar en todos los registros...",
-    "type_to_search": "Escriba al menos 2 caracteres para buscar en todo",
+    "search_everything": "Buscar pacientes, exámenes, documentos y eventos...",
+    "type_to_search": "Escriba al menos 2 caracteres para buscar",
     "search_shortcuts": "Navegación y búsqueda",
     "to_close": "para cerrar",
     "total": "total",
@@ -339,7 +339,7 @@
     "loading_examination_details": "Cargando detalles del examen...",
     "no_events": "No hay eventos",
     "no_upcoming_events": "No hay próximos eventos",
-    "no_past_events": "No hay eventos anteriores",
+    "no_past_events": "No hay eventos anteriores este mes",
     "remove_named": "Quitar {{name}}",
     "reconnecting": "Reconectando",
     "unsubscribe": "Cancelar suscripción",
@@ -360,7 +360,8 @@
     "disabled": "Desactivado",
     "update_now": "Actualizar ahora",
     "checking_access": "Comprobando el acceso…",
-    "no_options": "No hay opciones"
+    "no_options": "No hay opciones",
+    "all_day": "Todo el día"
   },
   "ai_chat": {
     "hitl": {
@@ -1056,6 +1057,12 @@
     "no_results": "No hay resultados para \"{{term}}\". Pruebe con otra búsqueda.",
     "start_adding": "Empiece por añadir al primer paciente al directorio de la clínica.",
     "add_first": "Añadir primer paciente",
+    "link_title": "Vincular un expediente de paciente existente",
+    "link_hint": "Elija el expediente que le pertenece. Si no aparece, créelo en lugar de añadir un duplicado.",
+    "link_empty_title": "No hay ningún expediente para vincular",
+    "link_empty": "Si su expediente ya existe, pida al administrador del hogar que lo comparta con usted. De lo contrario, puede crearlo ahora.",
+    "link_record": "Vincular este expediente",
+    "failed_link": "No se pudo vincular este expediente a su cuenta.",
     "edit_profile": "Editar perfil del paciente",
     "add_new": "Añadir paciente",
     "first_name": "Nombre",
@@ -1127,6 +1134,14 @@
       "take_photo_desc": "Haga una foto con la cámara",
       "edit_details_desc": "Edite la fecha, la categoría, los médicos y las notas",
       "category": "Categoría"
+    },
+    "extraction": {
+      "blocked_title": "Extracción bloqueada",
+      "blocked_body": "El documento subido contenía texto que intentaba dirigir la IA. No se escribieron observaciones ni medicamentos. Revise el documento y vuelva a ejecutar la extracción.",
+      "blocked_badge": "Bloqueado: texto de documento hostil",
+      "blocked_short": "No se escribieron observaciones.",
+      "blocked_link": "Ver limitaciones conocidas",
+      "how_it_works": "Cómo funciona la extracción y limitaciones conocidas"
     },
     "ai_actions": {
       "summarize": {
@@ -1739,6 +1754,17 @@
     "start_date": "Fecha de inicio",
     "indication": "Indicación",
     "no_active_reminders": "No hay recordatorios personalizados para este medicamento",
+    "add_reminder": "Añadir recordatorio",
+    "delete_reminder": "Eliminar recordatorio",
+    "reminder_every_day": "Todos los días",
+    "reminder_load_failed": "No se pudieron cargar los recordatorios.",
+    "reminder_create_failed": "No se pudo guardar el recordatorio.",
+    "reminder_delete_failed": "No se pudo eliminar el recordatorio.",
+    "reminder_delete_confirm": "¿Eliminar este recordatorio?",
+    "reminder_no_patient": "Seleccione un paciente antes de añadir un recordatorio.",
+    "reminder_pick_day": "Elija al menos un día.",
+    "reminder_notification_title": "Recordatorio de medicación: {{name}}",
+    "reminder_notification_body": "Es hora de tomar {{name}}.",
     "loading_details": "Cargando los detalles del medicamento..."
   },
   "vaccinations": {
@@ -2761,7 +2787,9 @@
     "sso_popup_blocked": "Permita las ventanas emergentes de este sitio para iniciar sesión con SSO.",
     "sso_timeout": "Se ha agotado el tiempo de espera de la ventana de inicio de sesión único. Inténtelo de nuevo.",
     "mainSite": "Sitio web de Health Assistant",
-    "footerNote": "Un producto de Neuronection"
+    "footerNote": "Un producto de Neuronection",
+    "setup_failed_generic": "La configuración falló. Revise sus datos e inténtelo de nuevo.",
+    "setup_invalid_value": "valor no válido"
   },
   "mfa": {
     "copy": "Copiar",
@@ -2973,6 +3001,9 @@
     "loading": "Cargando…",
     "empty": "Todavía no hay nada aquí.",
     "triggers_empty": "No hay recordatorios programados activos.",
+    "triggers_create": "Nuevo recordatorio",
+    "triggers_create_hint": "Los recordatorios están vinculados a un medicamento. Abra un medicamento para añadir uno sin editar su prescripción.",
+    "triggers_delete_confirm": "¿Eliminar este recordatorio?",
     "next_run": "Próxima ejecución",
     "settings_subtitle": "Elige cómo y cuándo te notifica Health Assistant."
   },
@@ -3215,9 +3246,9 @@
         "linked_self_patient": "Vincule su expediente de paciente"
       },
       "tenant": {
-        "first_org": "Cree una organización",
-        "first_patient": "Cree un paciente",
-        "first_doctor": "Añada un médico",
+        "first_org": "Su hogar",
+        "first_patient": "¿Quién vive aquí?",
+        "first_doctor": "Su médico de familia",
         "ai_config": "Configure la IA",
         "member_invited": "Invite a un miembro"
       },
@@ -3248,10 +3279,10 @@
       "patient__current_medications": "Añada los medicamentos que toma actualmente.",
       "patient__current_events": "Haga un seguimiento de los eventos clínicos y las afecciones en curso.",
       "user__preferences_language": "Elija el idioma que prefiere para la interfaz.",
-      "user__linked_self_patient": "Cree su historia clínica personal para consultar su propio panel.",
-      "tenant__first_org": "Cree una organización (hogar, clínica o departamento) para agrupar sus datos.",
-      "tenant__first_patient": "Cree la ficha de su primer paciente para empezar a hacer un seguimiento de sus datos de salud.",
-      "tenant__first_doctor": "Añada un médico que pueda vincularse a los exámenes.",
+      "user__linked_self_patient": "Vincule un expediente existente a su cuenta (o cree uno si aún no existe).",
+      "tenant__first_org": "Opcional: revise o cree la organización que agrupa su hogar. Puede que ya exista un hogar predeterminado.",
+      "tenant__first_patient": "Cree a la primera persona cuya salud va a seguir: usted mismo o alguien a quien cuida.",
+      "tenant__first_doctor": "Opcional: añada a su médico de familia para poder vincularlo a los exámenes.",
       "tenant__ai_config": "Configure un proveedor de IA, añada un modelo y asígnelo a tareas. Tres pasos guiados.",
       "tenant__member_invited": "Invite a otro miembro a su organización.",
       "system__first_tenant": "El espacio de trabajo inicial se creó automáticamente durante la configuración. Gestione o cree más aquí.",
@@ -3277,6 +3308,33 @@
         "done": "Listo",
         "open_hint": "Abra la página de configuración para configurar esto."
       }
+    },
+    "progress_complete": "{{percent}}% completado",
+    "required_steps": "pasos obligatorios",
+    "step_done": "{{done}}/{{total}} completados",
+    "completed": "completado",
+    "to_do": "pendiente",
+    "step_complete": "Este paso está completo.",
+    "step_auto_checked": "Este paso se comprueba automáticamente: no se requiere ninguna acción aquí.",
+    "manual_toggle_failed": "No se pudo actualizar el paso.",
+    "form": {
+      "demographics_title": "Datos demográficos",
+      "demographics_description": "Fecha de nacimiento, sexo y número de historia clínica.",
+      "date_of_birth": "Fecha de nacimiento",
+      "sex": "Sexo",
+      "mrn": "Número de historia clínica (MRN)",
+      "mrn_hint": "Opcional. Identificador de paciente usado por su clínica.",
+      "mrn_placeholder": "p. ej. PAT-123456",
+      "extensions_description": "Raza, etnia, idioma preferido y seguro: todo opcional. Se guarda como extensiones FHIR R4.",
+      "loading_options": "Cargando opciones…",
+      "race_free_text": "Raza en texto libre",
+      "insurance_placeholder": "p. ej. Acme Health Insurance"
+    },
+    "gender": {
+      "male": "Hombre",
+      "female": "Mujer",
+      "other": "Otro",
+      "unknown": "Desconocido"
     }
   },
   "patient_form": {
@@ -3704,7 +3762,25 @@
     "cloud_detail_published": "Detalles publicados",
     "cloud_bind": "Vincular un calendario",
     "cloud_reconnect": "Volver a conectar la cuenta",
-    "cloud_none_bound": "Todavía no hay ningún calendario en la nube vinculado."
+    "cloud_none_bound": "Todavía no hay ningún calendario en la nube vinculado.",
+    "views": {
+      "timeline": "Cronología",
+      "classic": "Calendario",
+      "list": "Agenda",
+      "history": "Este mes"
+    },
+    "include_categories": "Incluir categorías",
+    "examination_types": "Tipos de examen",
+    "event_types": {
+      "medication": "Medicación",
+      "examination": "Examen",
+      "allergy": "Alergia",
+      "clinical-event": "Evento clínico"
+    },
+    "clinical_details": "Detalles clínicos",
+    "no_clinical_details": "No hay detalles clínicos adicionales para este registro.",
+    "indication_reason": "Indicación / Motivo",
+    "go_to_record": "Ir al registro"
   },
   "task_monitor": {
     "title": "Monitor de tareas",

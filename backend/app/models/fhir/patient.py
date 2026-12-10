@@ -57,7 +57,11 @@ class Patient(
     )
     # FHIR Patient resource fields
     name = Column(JSONB, nullable=False)
+    # ``gender`` is the administrative FHIR gender. ``sex_at_birth`` is the
+    # clinical sex the reference-range resolver stratifies on; when it is unset
+    # the resolver falls back to ``gender`` (documented in reference_ranges.py).
     gender = Column(Enum(Gender), nullable=False)
+    sex_at_birth = Column(Enum(Gender), nullable=True)
     birth_date = Column(Date, nullable=True)
     deceased_boolean = Column(Boolean, nullable=True)
     deceased_datetime = Column(DateTime(timezone=True), nullable=True)
@@ -108,6 +112,7 @@ class Patient(
             "user_id": str(self.user_id) if self.user_id else None,
             "name": _primary_human_name(self.name),
             "gender": self.gender.value if self.gender else None,
+            "sex_at_birth": self.sex_at_birth.value if self.sex_at_birth else None,
             "birth_date": self.birth_date.isoformat() if self.birth_date else None,
             "birthDate": self.birth_date.isoformat() if self.birth_date else None,
             "age": self.age,
@@ -238,6 +243,29 @@ class Observation(
     normalized_value = Column(Float, nullable=True)
     relative_score = Column(Float, nullable=True)
     lab_reference_range = Column(JSONB, nullable=True)
+    # Write-path flags that are not FHIR resource data: today the unit
+    # chokepoint's ``unit_unconverted`` marker (BUG-008). Kept out of the FHIR
+    # projection on purpose.
+    meta_data = Column(JSONB, nullable=True)
+    # Groups the rows that make up ONE clinical reading (BUG-013). Blood
+    # pressure can arrive as one FHIR panel row (``85354-9`` with
+    # ``component[]``) or as separate systolic/diastolic observations; the
+    # latter share a ``reading_id`` and one ``effective_datetime`` so charts and
+    # status treat them as a single reading. The rows themselves are never
+    # merged or deleted. Not part of the FHIR projection.
+    reading_id = Column(PG_UUID(as_uuid=True), nullable=True)
+    # Stable source identity (BUG-014). The partial unique index
+    # ``uq_observation_integration_dedup`` keeps one row per
+    # ``(tenant, patient, integration, external_id)`` so a corrected result
+    # updates its row; rows without ``external_id`` (UI entry, pre-fix data)
+    # bypass it.
+    source_integration_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("user_integrations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    external_id = Column(String(255), nullable=True, index=True)
 
     # Relationships
     biomarker = relationship("BiomarkerDefinition", lazy="selectin")
@@ -265,6 +293,7 @@ class Observation(
             "component": self.component,
             "comment": self.comment,
             "performer": self.performer,
+            "reading_id": str(self.reading_id) if self.reading_id else None,
             "biomarker_id": str(self.biomarker_id) if self.biomarker_id else None,
             "biomarker_slug": self.biomarker.slug if self.biomarker else None,
             "biomarker_info": self.biomarker.info if self.biomarker else None,
@@ -327,6 +356,17 @@ class Observation(
         Index("ix_observation_tenant_patient", "tenant_id", "subject"),
         Index("ix_observation_tenant_code", "tenant_id", "code"),
         Index("ix_observation_tenant_date", "tenant_id", "effective_datetime"),
+        Index("ix_observation_reading_id", "reading_id"),
+        Index(
+            "uq_observation_integration_dedup",
+            "tenant_id",
+            "patient_id",
+            "source_integration_id",
+            "external_id",
+            unique=True,
+            postgresql_where=text("external_id IS NOT NULL"),
+            sqlite_where=text("external_id IS NOT NULL"),
+        ),
         # Expression index on the extracted JSONB path — the most-used query
         # pattern in the codebase (12+ call sites do
         # ``subject["reference"].astext == "Patient/<uuid>"``). Without this

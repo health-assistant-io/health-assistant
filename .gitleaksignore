@@ -1,0 +1,5 @@
+# Reviewed false positives that predate the current baseline. Fingerprints are
+# commit:file:rule:line, so a new finding (a new commit or line) still fails.
+# Synthetic sentinel in the C2.6 email-channel test (INVITE_TOKEN constant);
+# the value is a fixture name, not a credential.
+897ceaaf1938dbdd23d69e7604fb34659a6340e8:backend/tests/test_email_channel.py:generic-api-key:21

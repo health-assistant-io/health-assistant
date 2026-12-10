@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.timezones import valid_timezone
+
 
 def validate_password_bytes(value: str) -> str:
     """bcrypt only consumes the first 72 bytes; reject longer input (§7)."""
@@ -84,6 +86,33 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
     role: str | None = None
     settings: dict[str, Any] | None = None
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        zone = valid_timezone(value)
+        if zone is None:
+            raise ValueError("timezone must be a valid IANA timezone name")
+        return zone
+
+
+class TimezoneUpdate(BaseModel):
+    """Self-service body for ``PATCH /api/v1/me/timezone``."""
+
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        zone = valid_timezone(value)
+        if zone is None:
+            raise ValueError("timezone must be a valid IANA timezone name")
+        return zone
 
 
 class UserResponse(PublicUser):
@@ -99,6 +128,9 @@ class UserResponse(PublicUser):
     role: str = Field(default="user", description="User role: admin, manager, or user")
     tenant_id: UUID
     settings: dict[str, Any] = Field(default_factory=dict)
+    timezone: str | None = Field(
+        default=None, description="IANA zone for reminder wall-clock times."
+    )
     mfa_enabled: bool = Field(
         default=False, description="MFA is active (TOTP or at least one passkey)."
     )

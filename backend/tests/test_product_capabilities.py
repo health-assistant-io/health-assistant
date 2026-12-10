@@ -93,6 +93,48 @@ def test_semantics_hold_for_the_real_manifest() -> None:
     assert not problems, f"{SAME_CHANGE}: " + "; ".join(problems)
 
 
+# --------------------------------------------------- code-matched claims (C2.8)
+
+
+def _capability(doc: dict, cap_id: str) -> dict:
+    matches = [cap for cap in doc.get("capabilities", []) if cap.get("id") == cap_id]
+    assert len(matches) == 1, f"{SAME_CHANGE}: expected exactly one {cap_id!r} capability"
+    return matches[0]
+
+
+OLD_CARE_TEAM_SUMMARY = (
+    "Grant your doctor or a family caregiver access to specific records with a "
+    "chosen permission level and optional expiry - you decide who sees what, and "
+    "you can revoke in one click."
+)
+OLD_REMINDER_PROOF = "Medication and follow-up reminders fire on Celery beat schedules"
+
+
+def test_care_team_claim_matches_the_code() -> None:
+    raw = MANIFEST_PATH.read_text(encoding="utf-8")
+    share = _capability(_load_manifest(), "share-your-care-team")
+    assert share["summary"] == (
+        "Grant staff in your organization access to a patient's record with a "
+        "chosen permission level and optional expiry; patient-initiated shares are "
+        "request-based and audited."
+    )
+    assert OLD_CARE_TEAM_SUMMARY not in raw
+    for false_claim in ("family caregiver", "specific records", "you decide who sees what"):
+        assert false_claim not in share["summary"], (
+            f"{SAME_CHANGE}: care-team summary must not claim {false_claim!r}"
+        )
+
+
+def test_reminder_claim_matches_the_code() -> None:
+    raw = MANIFEST_PATH.read_text(encoding="utf-8")
+    reminder = _capability(_load_manifest(), "never-miss-follow-up")
+    assert "Medication reminders fire on Celery beat schedules" in reminder["proofs"]
+    assert OLD_REMINDER_PROOF not in raw
+    assert not any("follow-up" in proof.lower() for proof in reminder["proofs"]), (
+        f"{SAME_CHANGE}: no follow-up reminder writer exists"
+    )
+
+
 def test_contract_fixtures_stay_honest() -> None:
     fixtures_path = (
         REPO_ROOT.parent.parent / "dev" / "contracts" / "product-capabilities.fixtures.json"

@@ -628,6 +628,13 @@ class BaseHealthProvider(_CoreBaseHealthProvider, ABC):
         no-op. Polling providers override it to return real observations;
         the engine calls it unconditionally and treats ``[]`` as "nothing
         new this cycle".
+
+        Set ``external_id`` on each ``ObservationCreate`` to the upstream
+        system's stable result id so a corrected result updates its row and a
+        replayed pull writes nothing (the engine stamps
+        ``source_integration_id``; providers can't fake it). Without it the
+        funnel falls back to the value-shaped natural key and reports a
+        same-time/same-code row with another value as a possible duplicate.
         """
         return []
 

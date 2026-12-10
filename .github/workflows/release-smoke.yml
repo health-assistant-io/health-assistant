@@ -36,6 +36,9 @@ concurrency:
   group: release-smoke-${{ github.event.release.tag_name || github.event.inputs.tag }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   smoke:
     runs-on: ubuntu-latest

@@ -234,7 +234,7 @@ export default function NotificationManagement() {
     }
   };
   const handleDeleteTrigger = async (id: string) => {
-    if (!confirm('Delete this reminder trigger?')) return;
+    if (!confirm(t('notifications.triggers_delete_confirm'))) return;
     try {
       await notificationService.deleteTrigger(id);
       setTriggers((prev) => prev.filter((t) => t.id !== id));
@@ -432,6 +432,7 @@ export default function NotificationManagement() {
           loading={loading}
           onTest={handleTestTrigger}
           onDelete={handleDeleteTrigger}
+          onCreate={() => navigate('/medications')}
         />
       ) : activeTab === 'rules' ? (
         <NotificationRules />
@@ -551,11 +552,13 @@ function TriggersTab({
   loading,
   onTest,
   onDelete,
+  onCreate,
 }: {
   triggers: NotificationTrigger[];
   loading: boolean;
   onTest: (id: string) => void;
   onDelete: (id: string) => void;
+  onCreate: () => void;
 }) {
   const { t } = useTranslation();
   if (loading && triggers.length === 0) {
@@ -570,12 +573,33 @@ function TriggersTab({
     return (
       <div className="py-20 text-center bg-white dark:bg-dark-surface rounded-2xl border-2 border-dashed border-gray-100 dark:border-dark-border">
         <Clock className="w-12 h-12 text-gray-200 mx-auto mb-4" />
-        <p className="text-gray-400">{t('notifications.triggers_empty')}</p>
+        <p className="text-gray-400 mb-2">{t('notifications.triggers_empty')}</p>
+        <p className="text-xs text-gray-400 mb-4 max-w-md mx-auto">{t('notifications.triggers_create_hint')}</p>
+        <button
+          type="button"
+          onClick={onCreate}
+          className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
+        >
+          <Bell className="w-4 h-4 mr-1.5" />
+          {t('notifications.triggers_create')}
+        </button>
       </div>
     );
   }
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-gray-500 dark:text-dark-muted">{t('notifications.triggers_create_hint')}</p>
+        <button
+          type="button"
+          onClick={onCreate}
+          className="inline-flex items-center px-3 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition-colors"
+        >
+          <Bell className="w-3.5 h-3.5 mr-1.5" />
+          {t('notifications.triggers_create')}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {triggers.map((trig) => (
         <div
           key={trig.id}
@@ -630,6 +654,7 @@ function TriggersTab({
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }

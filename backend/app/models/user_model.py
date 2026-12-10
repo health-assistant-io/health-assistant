@@ -52,6 +52,9 @@ class UserModel(Base, UUIDMixin, AuditMixin, VersionedMixin, TimestampMixin):
         server_default="true",
         index=True,
     )
+    # IANA zone used to interpret reminder wall-clock times (BUG-004).
+    # NULL falls through to the tenant zone, then UTC.
+    timezone = Column(String(64), nullable=True)
     # §7 lockout: 5 consecutive failures ⇒ locked_until = now + 15 min ⇒ 423.
     failed_login_attempts = Column(Integer, nullable=False, default=0, server_default="0")
     locked_until = Column(DateTime(timezone=True), nullable=True)
@@ -106,6 +109,7 @@ class UserModel(Base, UUIDMixin, AuditMixin, VersionedMixin, TimestampMixin):
             "is_admin": self.is_admin,
             "mfa_enabled": self.mfa_enabled,
             "mfa_enforced": bool(self.mfa_enforced),
+            "timezone": self.timezone,
             "settings": self.settings,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

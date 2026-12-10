@@ -146,6 +146,27 @@ def scan_prompt_injection(text: str) -> dict:
     }
 
 
+def classify_for_documents(text: str) -> dict:
+    """Classify extracted document text without capturing its content.
+
+    Document text is untrusted *and* may contain PHI, so unlike
+    :func:`scan_prompt_injection` this seam never returns the match
+    ``snippets``. Callers get only the safety signal needed to gate
+    extraction, and are expected to log ``risk`` plus ``matches_count`` —
+    never the text, a snippet, or the raw match context.
+
+    Returns:
+        dict: ``{"safe": bool, "risk": "low" | "medium" | "high",
+        "matches_count": int}``.
+    """
+    result = scan_prompt_injection(text)
+    return {
+        "safe": result["safe"],
+        "risk": result["risk"],
+        "matches_count": len(result["matches"]),
+    }
+
+
 def should_block_high_risk() -> bool:
     """True when high-risk inputs must be rejected at the boundary (audit A8).
 

@@ -12,6 +12,10 @@ from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
 from app.models.enums import BiomarkerValueType, CatalogScope, ExtractionOrigin
 from app.models.fhir import DiagnosticReport, Medication, Observation, Patient
 from app.services.biomarkers.observation_value_validator import validate_observation_value
+from app.services.biomarkers.reference_ranges import (
+    active_condition_tags,
+    resolve_for_observation,
+)
 from app.services.fhir.fhir_extensions import validate_patient_extensions
 from app.services.fhir.fhir_helpers import (
     _extract_patient_id,
@@ -97,6 +101,12 @@ async def create_patient(patient_data: dict, tenant_id: str | UUID) -> Patient |
         gender_enum = getattr(Gender, gender_str)
     except AttributeError:
         gender_enum = Gender.UNKNOWN
+    sex_at_birth_enum = None
+    if patient_data.get("sex_at_birth"):
+        try:
+            sex_at_birth_enum = getattr(Gender, str(patient_data["sex_at_birth"]).upper())
+        except AttributeError:
+            sex_at_birth_enum = Gender.UNKNOWN
 
     mrn = (patient_data.get("mrn") or "").strip() or None
 
@@ -111,6 +121,7 @@ async def create_patient(patient_data: dict, tenant_id: str | UUID) -> Patient |
         user_id=patient_data.get("user_id"),
         name=patient_data.get("name") or {},
         gender=gender_enum,
+        sex_at_birth=sex_at_birth_enum,
         birth_date=_parse_date(patient_data.get("birth_date")),
         mrn=mrn,
         address=patient_data.get("address"),
@@ -207,6 +218,16 @@ async def update_patient(patient_id: str | UUID, patient_data: dict) -> Patient 
                     patient.gender = getattr(Gender, gender_str)
                 except AttributeError:
                     patient.gender = Gender.UNKNOWN
+
+            if "sex_at_birth" in patient_data:
+                raw_sex = patient_data.get("sex_at_birth")
+                if not raw_sex:
+                    patient.sex_at_birth = None
+                else:
+                    try:
+                        patient.sex_at_birth = getattr(Gender, str(raw_sex).upper())
+                    except AttributeError:
+                        patient.sex_at_birth = Gender.UNKNOWN
 
             if "birth_date" in patient_data:
                 patient.birth_date = _parse_date(patient_data["birth_date"])
@@ -420,6 +441,14 @@ async def create_observation(observation_data: dict, tenant_id: str | UUID) -> O
     assert_valid_fhir(new_obs)
 
     async with AsyncSessionLocal() as session:
+        if _biomarker is not None:
+            # BUG-008: manual entry and accepted proposals normalize through the
+            # same chokepoint as connector and OCR writes.
+            from app.services.biomarkers.observation_normalizer import (
+                normalize_observation_units,
+            )
+
+            await normalize_observation_units(session, new_obs, _biomarker)
         session.add(new_obs)
         await session.commit()
         await session.refresh(new_obs)
@@ -619,6 +648,95 @@ async def delete_observation(
         return False
 
 
+async def _serialize_observations_with_ranges(session, items) -> list[dict]:
+    """Serialize observation rows and attach the resolved range + provenance."""
+    patient_ids = {item.patient_id for item in items if getattr(item, "patient_id", None)}
+    tenant_ids = {item.tenant_id for item in items if getattr(item, "tenant_id", None)}
+    patients: dict[Any, Any] = {}
+    conditions: dict[Any, set[str]] = {}
+    if patient_ids:
+        patient_rows = await session.execute(
+            select(Patient).where(
+                Patient.id.in_(patient_ids), Patient.tenant_id.in_(tenant_ids)
+            )
+        )
+        patients = {patient.id: patient for patient in patient_rows.scalars().all()}
+        conditions = await active_condition_tags(
+            session,
+            patient_ids,
+            tenant_id=next(iter(tenant_ids)) if len(tenant_ids) == 1 else None,
+        )
+
+    obs_list: list[dict] = []
+    for item in items:
+        try:
+            if not hasattr(item, "to_dict"):
+                obs_list.append(str(item))
+                continue
+            payload = item.to_dict()
+            resolved = resolve_for_observation(
+                item,
+                getattr(item, "biomarker", None),
+                patient=patients.get(getattr(item, "patient_id", None)),
+                conditions=conditions.get(getattr(item, "patient_id", None)),
+            )
+            payload["resolved_reference_range"] = (
+                resolved.to_dict() if resolved is not None else None
+            )
+            payload["reference_range_source"] = resolved.source if resolved is not None else None
+            obs_list.append(payload)
+        except Exception as e:
+            logger.error(f"Error serializing observation {getattr(item, 'id', 'unknown')}: {e}")
+            obs_list.append(
+                {
+                    "id": str(getattr(item, "id", "")),
+                    "error": "Serialization failed",
+                }
+            )
+    return obs_list
+
+
+async def enrich_observation_payload(db, observation):
+    """Attach the resolved range + provenance to one serialized observation.
+
+    A dict payload (already serialized by a caller) is returned untouched, so
+    the endpoint can keep using the plain ``get_observation`` loader.
+    """
+    if isinstance(observation, dict) or not hasattr(observation, "to_dict"):
+        return observation
+
+    payload = observation.to_dict()
+    biomarker = None
+    if getattr(observation, "biomarker_id", None):
+        from app.models.biomarker_model import BiomarkerDefinition
+
+        biomarker = await db.get(BiomarkerDefinition, observation.biomarker_id)
+    patient = None
+    conditions: set[str] = set()
+    if getattr(observation, "patient_id", None):
+        patient = (
+            await db.execute(
+                select(Patient).where(
+                    Patient.id == observation.patient_id,
+                    Patient.tenant_id == observation.tenant_id,
+                )
+            )
+        ).scalar_one_or_none()
+        condition_map = await active_condition_tags(
+            db, {observation.patient_id}, tenant_id=observation.tenant_id
+        )
+        conditions = condition_map.get(observation.patient_id, set())
+    resolved = resolve_for_observation(
+        observation,
+        biomarker,
+        patient=patient,
+        conditions=conditions,
+    )
+    payload["resolved_reference_range"] = resolved.to_dict() if resolved is not None else None
+    payload["reference_range_source"] = resolved.source if resolved is not None else None
+    return payload
+
+
 async def list_observations(
     tenant_id: str | UUID,
     patient_id: str | UUID | None = None,
@@ -690,21 +808,7 @@ async def list_observations(
         result = await session.execute(query)
         items = result.scalars().all()
 
-        obs_list = []
-        for item in items:
-            try:
-                if hasattr(item, "to_dict"):
-                    obs_list.append(item.to_dict())
-                else:
-                    obs_list.append(str(item))
-            except Exception as e:
-                logger.error(f"Error serializing observation {getattr(item, 'id', 'unknown')}: {e}")
-                obs_list.append(
-                    {
-                        "id": str(getattr(item, "id", "")),
-                        "error": "Serialization failed",
-                    }
-                )
+        obs_list = await _serialize_observations_with_ranges(session, items)
 
         return {
             "items": obs_list,
@@ -801,21 +905,7 @@ async def list_observations_latest(
         result = await session.execute(query)
         items = result.scalars().all()
 
-        obs_list = []
-        for item in items:
-            try:
-                if hasattr(item, "to_dict"):
-                    obs_list.append(item.to_dict())
-                else:
-                    obs_list.append(str(item))
-            except Exception as e:
-                logger.error(f"Error serializing observation {getattr(item, 'id', 'unknown')}: {e}")
-                obs_list.append(
-                    {
-                        "id": str(getattr(item, "id", "")),
-                        "error": "Serialization failed",
-                    }
-                )
+        obs_list = await _serialize_observations_with_ranges(session, items)
 
         return {
             "items": obs_list,
@@ -1120,6 +1210,128 @@ async def list_medications(
 # (app/shared/.../HealthConnectMapper.kt).
 _AUTO_CREATE_TELEMETRY_CODES = {"8867-4", "55423-8", "59408-5"}
 
+#: ``meta_data`` key recording that an Observation's code could not be mapped
+#: to the catalog (BUG-016). Kept out of the FHIR projection — it is a
+#: write-path flag, like ``unit_unconverted``.
+OBSERVATION_MAPPING_GAP_KEY = "mapping_gap"
+
+
+def _observation_loinc_code(obs: Any) -> str | None:
+    """Return the observation's LOINC code (first ``loinc.org`` coding), if any."""
+    code = getattr(obs, "code", None) or {}
+    if not isinstance(code, dict):
+        return None
+    for coding in code.get("coding") or []:
+        if isinstance(coding, dict) and "loinc.org" in (coding.get("system") or ""):
+            return coding.get("code")
+    return None
+
+
+def _observation_code_text(obs: Any) -> str | None:
+    """Return the observation's ``code.text`` label, if any."""
+    code = getattr(obs, "code", None) or {}
+    if not isinstance(code, dict):
+        return None
+    return code.get("text") or None
+
+
+def _alias_matches(text: str):
+    """Case-insensitive exact match against a JSONB string-list alias column.
+
+    ``aliases`` is a JSONB array, so ``cast(... AS TEXT)`` yields a value like
+    ``["WBC", "Leukocytes"]``. Wrapping the lower-cased term in quotes keeps
+    the match exact (a substring inside an alias does not match).
+    """
+    from app.models.biomarker_model import BiomarkerDefinition
+
+    escaped = text.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return func.lower(cast(BiomarkerDefinition.aliases, String)).like(f'%"{escaped}"%', escape="\\")
+
+
+async def _match_biomarker_definition(
+    db: Any,
+    tenant_id: Any,
+    loinc_code: str | None,
+    text: str | None,
+):
+    """Resolve a catalog definition: LOINC exact first, then name, then alias.
+
+    Each tier is resolved tenant-first, then against the global (NULL-tenant)
+    catalog. Another tenant's rows are never considered, so a mapping in
+    tenant B can never win for tenant A (BUG-016 / BUG-003).
+    """
+    from app.models.biomarker_model import BiomarkerDefinition
+
+    scopes = []
+    if tenant_id is not None:
+        scopes.append(BiomarkerDefinition.tenant_id == tenant_id)
+    scopes.append(BiomarkerDefinition.tenant_id.is_(None))
+
+    async def _first(condition) -> Any | None:
+        for scope in scopes:
+            res = await db.execute(
+                select(BiomarkerDefinition).where(condition, scope).order_by(BiomarkerDefinition.id)
+            )
+            bdef = res.scalars().first()
+            if bdef is not None:
+                return bdef
+        return None
+
+    if loinc_code:
+        bdef = await _first(BiomarkerDefinition.code == loinc_code)
+        if bdef is not None:
+            return bdef
+
+    if text:
+        bdef = await _first(func.lower(BiomarkerDefinition.name) == text.lower())
+        if bdef is not None:
+            return bdef
+
+        bdef = await _first(_alias_matches(text))
+        if bdef is not None:
+            return bdef
+
+    return None
+
+
+def _flag_mapping_gap(obs: Any) -> None:
+    """Mark an unmapped facade Observation in ``meta_data`` (never drop it)."""
+    code = _observation_loinc_code(obs)
+    display = _observation_code_text(obs)
+    meta = dict(getattr(obs, "meta_data", None) or {})
+    meta[OBSERVATION_MAPPING_GAP_KEY] = {"code": code, "display": display}
+    obs.meta_data = meta
+    logger.warning(
+        "Observation code=%r text=%r could not be mapped to a catalog biomarker; "
+        "stored raw with mapping_gap recorded (BUG-016)",
+        code,
+        display,
+    )
+
+
+def _clear_mapping_gap(obs: Any) -> None:
+    """Remove a stale mapping-gap flag once the code resolves to a biomarker."""
+    meta = getattr(obs, "meta_data", None)
+    if isinstance(meta, dict) and OBSERVATION_MAPPING_GAP_KEY in meta:
+        meta = {k: v for k, v in meta.items() if k != OBSERVATION_MAPPING_GAP_KEY}
+        obs.meta_data = meta or None
+
+
+async def map_observation_for_facade(db: Any, obs: Any) -> bool:
+    """Map one facade-written Observation, recording a gap when it cannot map.
+
+    Reuses :func:`map_observations_to_biomarkers` (the same lookup the
+    integration funnel uses) but never auto-creates a definition: a facade
+    write whose code the catalog does not know is stored raw and flagged, so
+    the trends surface never silently buckets it as "Unknown" (BUG-016).
+    """
+    await map_observations_to_biomarkers(db, [obs], auto_create_missing=False)
+    if obs.biomarker_id is None:
+        _flag_mapping_gap(obs)
+        return False
+    _clear_mapping_gap(obs)
+    return True
+
 
 async def map_observations_to_biomarkers(
     db, observations, auto_create_missing: bool = True
@@ -1148,45 +1360,28 @@ async def map_observations_to_biomarkers(
     if dropped:
         logger.info("Dropped %d invalid observation(s) before biomarker mapping", dropped)
 
-    for obs in observations:
-        if not obs.biomarker_id and obs.code:
-            loinc_code = next(
-                (
-                    c.get("code")
-                    for c in obs.code.get("coding", [])
-                    if "loinc.org" in c.get("system", "")
-                ),
-                None,
-            )
-            text = obs.code.get("text")
+    from app.models.biomarker_model import Unit
+    from app.services.biomarkers.observation_normalizer import normalize_observation_units
 
-            bdef = None
-            # Tenant scope: match the observation's own tenant OR a global
-            # (NULL-tenant) definition — NEVER another tenant's biomarker. Without
-            # this, a sync in tenant B would link to tenant A's biomarker for the
-            # same LOINC code, and the tenant-scoped catalog/details lookup 404s
-            # ("biomarker not found") even though the row exists. (audit: the
-            # cross-tenant link discovered via the mobile-app HR sync.)
+    # Shared per-call cache of raw-unit rows (symbol lower-cased -> Unit|None).
+    units_by_symbol: dict[str, Unit | None] = {}
+
+    for obs in observations:
+        bdef: BiomarkerDefinition | None = None
+        if not obs.biomarker_id and obs.code:
+            loinc_code = _observation_loinc_code(obs)
+            text = _observation_code_text(obs)
+
+            # Tenant scope: resolve the observation's own tenant first, then the
+            # global (NULL-tenant) catalog — NEVER another tenant's biomarker.
+            # Without this, a sync in tenant B would link to tenant A's biomarker
+            # for the same LOINC code, and the tenant-scoped catalog/details
+            # lookup 404s ("biomarker not found") even though the row exists.
+            # (audit: the cross-tenant link discovered via the mobile-app HR sync.)
+            bdef = await _match_biomarker_definition(db, obs.tenant_id, loinc_code, text)
             tenant_scope = BiomarkerDefinition.tenant_id.is_(None) | (
                 BiomarkerDefinition.tenant_id == obs.tenant_id
             )
-            if loinc_code:
-                res = await db.execute(
-                    select(BiomarkerDefinition).where(
-                        BiomarkerDefinition.code == loinc_code,
-                        tenant_scope,
-                    )
-                )
-                bdef = res.scalars().first()
-
-            if not bdef and text:
-                res = await db.execute(
-                    select(BiomarkerDefinition).where(
-                        BiomarkerDefinition.name.ilike(text),
-                        tenant_scope,
-                    )
-                )
-                bdef = res.scalars().first()
 
             if not bdef and text and auto_create_missing:
                 slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
@@ -1263,5 +1458,18 @@ async def map_observations_to_biomarkers(
                         bdef.slug,
                         exc,
                     )
+
+        # BUG-008: one unit-normalization chokepoint for every inbound
+        # observation (sync, webhook, bridge, FHIR pull). Runs after mapping so
+        # the catalog's preferred unit — not the connector's guess — is the
+        # conversion target. Never rewrites an existing ``normalized_value``.
+        if obs.biomarker_id is not None:
+            target_def = bdef
+            if target_def is None or target_def.id != obs.biomarker_id:
+                target_def = await db.get(BiomarkerDefinition, obs.biomarker_id)
+            if target_def is not None:
+                await normalize_observation_units(
+                    db, obs, target_def, units_by_symbol=units_by_symbol
+                )
 
     return {"mapped": len(observations), "dropped_invalid": dropped}

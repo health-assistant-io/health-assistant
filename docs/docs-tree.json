@@ -134,6 +134,12 @@
     "file": "EXTRACTION_PIPELINE.md",
     "title": "Document Extraction Pipeline",
     "description": "The document extraction pipeline of Health Assistant, a self-hosted health records platform. Every extraction trigger, the OCR and two-pass NLP stages, reference-range and unit rules, catalog auto-creation for unknown biomarkers, state versus numeric results, and the behaviour and recovery for each failure case."
+   },
+   {
+    "id": "extraction-gaps",
+    "file": "EXTRACTION_GAPS.md",
+    "title": "Extraction Limitations & Known Gaps",
+    "description": "The known limitations of document extraction in Health Assistant, a self-hosted health records platform: state/numeric contracts, de-duplication, provenance, tenant catalog scope, prompt size, prompt-injection handling, and stuck-task recovery, each with an owner and a status."
    }
   ]
  },

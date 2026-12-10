@@ -32,6 +32,7 @@ from app.models.enums import CodingSystem, ExtractionOrigin, QuantityType
 from app.models.fhir.medication import Medication, MedicationCatalog, MedicationStatus
 from app.models.fhir.patient import Observation
 from app.services.biomarkers.reference_ranges import correct_one_sided_range
+from app.services.biomarkers.unit_conversion import UNIT_UNCONVERTED
 from app.services.fhir.fhir_helpers import (
     FhirSerializationError,
     _normalize_interpretation,
@@ -272,6 +273,21 @@ def _medication_merge_key(code: dict[str, Any] | None) -> str:
     return f"text:{((code or {}).get('text') or '').strip().lower()}"
 
 
+def _preferred_unit_symbol(target_bio, units_by_symbol: dict[str, Unit]) -> str | None:
+    """Preferred unit symbol for one biomarker, via the relationship or the cache."""
+    unit = getattr(target_bio, "preferred_unit", None)
+    symbol = getattr(unit, "symbol", None)
+    if isinstance(symbol, str) and symbol:
+        return symbol
+    preferred_unit_id = getattr(target_bio, "preferred_unit_id", None)
+    if not preferred_unit_id:
+        return None
+    for candidate in units_by_symbol.values():
+        if str(candidate.id) == str(preferred_unit_id):
+            return candidate.symbol
+    return None
+
+
 def find_source_doc(text_to_find: str, docs: list[DocumentModel]) -> UUID | None:
     if not docs:
         return None
@@ -379,14 +395,22 @@ async def save_observation(
         return
 
     # --- QUANTITY biomarker branch (the numeric path) ----------------------
-    raw_unit_id = None
-    # Default normalized_value to the raw value; refined below if we have
-    # enough unit information to convert. The previous code only normalized
-    # when the biomarker had a preferred unit *different* from the matched
-    # unit, leaving auto-created biomarkers (no preferred unit) with mixed-
-    # unit trends across labs. Now we always normalize at least to the
-    # base SI unit so trends are consistent.
-    normalized_val = val_float
+    # BUG-008: one unit chokepoint. Convert the value AND the printed reference
+    # range to the biomarker's preferred unit with the same factor; keep the raw
+    # pair as provenance. No conversion declared -> keep the printed unit and
+    # mark the row ``unit_unconverted`` instead of guessing.
+    from app.services.biomarkers.unit_conversion import normalize_measurement
+
+    preferred_symbol = _preferred_unit_symbol(target_bio, units_by_symbol)
+    measurement = normalize_measurement(
+        value=val_float,
+        unit=unit_symbol,
+        preferred_unit=preferred_symbol,
+        analyte=(target_bio.slug if target_bio else b.matched_slug),
+        low=b.reference_range_min,
+        high=b.reference_range_max,
+    )
+    normalized_val = measurement.value if measurement.reason is None else None
 
     # --- relative_score ---------------------------------------------------
     # Mirror ObservationBuilder.build() (integrations path): the value's
@@ -401,53 +425,37 @@ async def save_observation(
     # corroborate the inversion. Two-sided ranges pass through untouched.
     relative_score: float | None = None
     ref_min, ref_max = correct_one_sided_range(
-        b.reference_range_min, b.reference_range_max, val_float, b.interpretation_flag
+        measurement.low, measurement.high, measurement.value, b.interpretation_flag
     )
-    if (ref_min, ref_max) != (b.reference_range_min, b.reference_range_max):
+    if (ref_min, ref_max) != (measurement.low, measurement.high):
         logger.warning(
             "Corrected inverted one-sided reference range for %s: "
             "min=%s/max=%s -> min=%s/max=%s (interpretation=%s, value=%s)",
             b.matched_slug,
-            b.reference_range_min,
-            b.reference_range_max,
+            measurement.low,
+            measurement.high,
             ref_min,
             ref_max,
             b.interpretation_flag,
-            val_float,
+            measurement.value,
         )
-    if val_float is not None and ref_min is not None and ref_max is not None and ref_max > ref_min:
-        relative_score = (val_float - ref_min) / (ref_max - ref_min)
+    if (
+        measurement.value is not None
+        and ref_min is not None
+        and ref_max is not None
+        and ref_max > ref_min
+    ):
+        relative_score = (measurement.value - ref_min) / (ref_max - ref_min)
         relative_score = max(0.0, min(1.0, relative_score))
     elif ref_min is not None or ref_max is not None:
         # Incomplete range — middle score, matches ObservationBuilder.
         relative_score = 0.5
 
+    raw_unit_id = None
     if unit_symbol:
         unit_lower = unit_symbol.lower()
         if unit_lower in units_by_symbol:
-            matched_unit = units_by_symbol[unit_lower]
-            raw_unit_id = matched_unit.id
-            # Convert raw value -> base SI unit. matched_unit.conversion_multiplier
-            # is "multiply this unit's value by this number to get the base unit".
-            base_value = val_float * matched_unit.conversion_multiplier
-            # Express normalized_value in the biomarker's preferred unit
-            # (fall back to base SI when no preferred unit is set, so trends
-            # are at least consistent across labs reporting in different raw
-            # units). The previous code skipped normalization entirely when
-            # no preferred_unit_id was set, AND used the wrong direction
-            # (raw * raw_mult = base, then labeled it as-preferred).
-            preferred_unit: Unit | None = None
-            if target_bio and target_bio.preferred_unit_id:
-                # Look up the preferred Unit object. units_by_symbol is the
-                # only Unit collection passed in; scan it once (small set).
-                for u in units_by_symbol.values():
-                    if str(u.id) == str(target_bio.preferred_unit_id):
-                        preferred_unit = u
-                        break
-            if preferred_unit is not None and preferred_unit.conversion_multiplier:
-                normalized_val = base_value / preferred_unit.conversion_multiplier
-            else:
-                normalized_val = base_value
+            raw_unit_id = units_by_symbol[unit_lower].id
         else:
             new_unit = Unit(
                 symbol=unit_symbol,
@@ -463,6 +471,18 @@ async def save_observation(
     lab_ref_range = (
         {"min": ref_min, "max": ref_max} if ref_min is not None or ref_max is not None else None
     )
+    meta_data = None
+    if measurement.reason is not None:
+        # An unconvertible unit is never scored: the printed range may not even
+        # share the value's unit, so a score would be a guess.
+        relative_score = None
+        meta_data = {
+            UNIT_UNCONVERTED: True,
+            "unit_unconverted_reason": measurement.reason,
+            "unit_unconverted_source_unit": measurement.unit,
+        }
+    stored_value = measurement.value if measurement.reason is None else val_float
+    stored_unit = measurement.unit or unit_symbol
     coding = []
     if target_bio:
         coding.append(
@@ -485,7 +505,7 @@ async def save_observation(
         code={"coding": coding, "text": b.name},
         subject={"reference": patient_ref},
         effective_datetime=effective_date,
-        value_quantity={"value": val_float, "unit": unit_symbol},
+        value_quantity={"value": stored_value, "unit": stored_unit},
         biomarker_id=biomarker_id,
         raw_value=val_float,
         raw_unit_id=raw_unit_id,
@@ -495,6 +515,7 @@ async def save_observation(
         method=b.method,
         interpretation=_normalize_interpretation(b.interpretation_flag),
         category=_fhir_observation_category(target_bio.class_concept if target_bio else None),
+        meta_data=meta_data,
     )
     # Write-time FHIR gate: never persist an Observation that cannot be
     # projected to valid FHIR. Skip-and-log so one bad row can't abort the

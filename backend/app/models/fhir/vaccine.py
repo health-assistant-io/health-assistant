@@ -252,13 +252,21 @@ class PatientImmunization(
             "encounter": {"reference": f"Encounter/{self.examination_id}"}
             if self.examination_id
             else None,
-            "occurrenceDateTime": fhir_isoformat(self.administered_at),
             "lotNumber": self.lot_number,
             "manufacturer": {"display": self.manufacturer} if self.manufacturer else None,
             "location": {"display": self.location} if self.location else None,
             "note": [{"text": self.note}] if self.note else None,
             "meta": build_meta(str(self.id)),
         }
+        # FHIR R4 Immunization.occurrence[x] is 1..1, so an undated row is
+        # not a valid resource; fhir.resources also treats the occurrence
+        # fields as a one-of, and a present-but-None ``occurrenceDateTime``
+        # fails validation. Only emit it when the record has a date — the
+        # write service refuses to create an undated record, and the export
+        # then fails loudly for any such stored row instead of dropping it.
+        administered_at = fhir_isoformat(self.administered_at)
+        if administered_at:
+            data["occurrenceDateTime"] = administered_at
         # FHIR R4 Immunization.protocolApplied.doseNumber is a PositiveInt;
         # only emit it when dose_number parses as one (e.g. "1", "2").
         if self.dose_number and self.dose_number.isdigit():

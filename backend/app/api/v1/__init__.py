@@ -11,6 +11,7 @@ from app.api.v1.endpoints.admin_elevations import router as admin_elevations_rou
 from app.api.v1.endpoints.admin_integrations import router as admin_integrations_router
 from app.api.v1.endpoints.admin_seed_sources import router as admin_seed_sources_router
 from app.api.v1.endpoints.admin_sso import router as admin_sso_router
+from app.api.v1.endpoints.admin_status import router as admin_status_router
 from app.api.v1.endpoints.admin_storage import router as admin_storage_router
 from app.api.v1.endpoints.admin_tenants import router as admin_tenants_router
 from app.api.v1.endpoints.ai_assistance import router as ai_assistance_router
@@ -144,6 +145,7 @@ session_gated_router.include_router(admin_tenants_router)
 session_gated_router.include_router(admin_elevations_router)
 session_gated_router.include_router(admin_sso_router)
 session_gated_router.include_router(admin_storage_router)
+session_gated_router.include_router(admin_status_router)
 session_gated_router.include_router(auth_sso_router)
 session_gated_router.include_router(
     integrations_router, prefix="/integrations", tags=["Integrations"]

@@ -2,6 +2,7 @@
 """Biomarker trends (slug resolution, OHLC buckets, series assembly)."""
 
 import logging
+from types import SimpleNamespace
 
 from app.services.analytics.status import (
     _get_observation_status,
@@ -21,10 +22,139 @@ from app.services.analytics.types import (
     re,
     select,
     selectinload,
-    units_are_compatible,
 )
+from app.services.biomarkers.blood_pressure import (
+    BP_DIASTOLIC_CODE,
+    BP_PANEL_CODE,
+    BP_SYSTOLIC_CODE,
+)
+from app.services.biomarkers.observation_normalizer import is_unit_unconverted
+from app.services.biomarkers.reference_ranges import (
+    active_condition_tags,
+    compute_relative_score,
+    lab_range_from_observation,
+    pick_reference_range,
+    range_status,
+)
+from app.services.fhir.fhir_helpers import _flatten_interpretation
 
 logger = logging.getLogger(__name__)
+
+_BP_MARKER_CODES = frozenset({BP_SYSTOLIC_CODE, BP_DIASTOLIC_CODE})
+
+
+def _interpretation_status(interpretation) -> str:
+    """Status from a FHIR interpretation, for a range with no numeric bounds.
+
+    ``range_status`` can only compare against numbers. A resolved range that
+    carries text but no parseable bounds (e.g. ``referenceRange: [{text: ...}]``)
+    must not silently read as Normal: the UI's ``computeStatus`` falls back to
+    the recorded interpretation, so the backend does the same.
+    """
+    text = (_flatten_interpretation(interpretation) or "").lower().strip()
+    if text == "h" or "high" in text:
+        return "High"
+    if text == "l" or "low" in text:
+        return "Low"
+    if "warning" in text:
+        return "Warning"
+    if text == "a" or "abnormal" in text:
+        return "Abnormal"
+    return "Normal"
+
+
+def _coding_codes(concept) -> list[str]:
+    if not isinstance(concept, dict):
+        return []
+    return [
+        coding["code"]
+        for coding in concept.get("coding") or []
+        if isinstance(coding, dict) and isinstance(coding.get("code"), str)
+    ]
+
+
+def _blood_pressure_marker_code(concept) -> str | None:
+    for code in _coding_codes(concept):
+        if code in _BP_MARKER_CODES:
+            return code
+    return None
+
+
+def _component_views(obs, bio_by_code: dict):
+    """One trend view per numeric ``component[]`` of a blood-pressure panel.
+
+    A blood-pressure panel (``85354-9``) has no top-level value, so the
+    numeric reader used to skip it entirely. Each component is projected as a
+    standalone view: both markers then appear at the panel's single timestamp.
+    Non-BP panels keep their existing behaviour (not expanded here).
+    """
+    component_codes = {
+        code
+        for component in getattr(obs, "component", None) or []
+        if isinstance(component, dict)
+        for code in _coding_codes(component.get("code"))
+    }
+    if (
+        BP_PANEL_CODE not in _coding_codes(getattr(obs, "code", None))
+        and not (component_codes & _BP_MARKER_CODES)
+    ):
+        return []
+    views = []
+    for component in getattr(obs, "component", None) or []:
+        if not isinstance(component, dict):
+            continue
+        code = component.get("code")
+        value_quantity = component.get("valueQuantity")
+        if (
+            not isinstance(code, dict)
+            or not isinstance(value_quantity, dict)
+            or value_quantity.get("value") is None
+        ):
+            continue
+        b_def = next(
+            (bio_by_code[c] for c in _coding_codes(code) if c in bio_by_code),
+            None,
+        )
+        views.append(
+            SimpleNamespace(
+                id=obs.id,
+                reading_id=getattr(obs, "reading_id", None),
+                patient_id=getattr(obs, "patient_id", None),
+                code=code,
+                biomarker_id=b_def.id if b_def else None,
+                biomarker=b_def,
+                effective_datetime=obs.effective_datetime,
+                value_quantity=value_quantity,
+                value_string=None,
+                value_codeable_concept=None,
+                normalized_value=None,
+                raw_value=None,
+                relative_score=None,
+                reference_range=component.get("referenceRange") or obs.reference_range,
+                interpretation=component.get("interpretation") or obs.interpretation,
+                performer=obs.performer,
+                examination_id=obs.examination_id,
+                document_id=obs.document_id,
+                raw_unit_id=None,
+                meta_data=getattr(obs, "meta_data", None),
+                status=getattr(obs, "status", "final"),
+                component=None,
+                lab_reference_range=None,
+            )
+        )
+    return views
+
+
+def _expand_components(observations, bio_by_code: dict):
+    """Replace a panel row with one view per marker component it carries."""
+    expanded = []
+    for obs in observations:
+        views = _component_views(obs, bio_by_code)
+        if views:
+            expanded.extend(views)
+        else:
+            expanded.append(obs)
+    return expanded
 
 
 def _class_label(b_def) -> str | None:
@@ -80,6 +210,7 @@ async def get_biomarker_trends(
 
         expanded_terms = list(text_codes)
         matched_def_ids = []
+        matched_def_codes = set()
 
         def_filters = []
         if text_codes:
@@ -95,9 +226,19 @@ async def get_biomarker_trends(
 
         if def_filters:
             def_filter = or_(*def_filters)
-            def_res = await db.execute(select(BiomarkerDefinition).where(def_filter))
+            # Tenant isolation (BUG-003): only this tenant's overrides and the
+            # global catalog may resolve a requested code/slug/name.
+            def_res = await db.execute(
+                select(BiomarkerDefinition).where(
+                    def_filter,
+                    (BiomarkerDefinition.tenant_id == tenant_id)
+                    | BiomarkerDefinition.tenant_id.is_(None),
+                )
+            )
             for b in def_res.scalars().all():
                 matched_def_ids.append(b.id)
+                if b.code:
+                    matched_def_codes.add(b.code)
                 if b.name:
                     expanded_terms.append(b.name)
                 if b.aliases:
@@ -121,6 +262,22 @@ async def get_biomarker_trends(
         # Match by slug via the join (mapped observations)
         for code in text_codes:
             filter_clauses.append(BiomarkerDefinition.slug.ilike(f"%{code}%"))
+        # BUG-013: a blood-pressure panel row carries its markers in
+        # ``component[]`` and its top-level code is the panel LOINC code, so a
+        # request filtered to the systolic/diastolic marker must still include
+        # the panel row for the component expansion to run.
+        requested_marker_codes = {
+            code
+            for code in (matched_def_codes | set(text_codes))
+            if code in _BP_MARKER_CODES
+        }
+        if requested_marker_codes:
+            from sqlalchemy import Text, cast
+
+            for marker_code in requested_marker_codes:
+                filter_clauses.append(
+                    cast(Observation.component, Text).ilike(f'%"{marker_code}"%')
+                )
         # Match by biomarker_id directly (mapped observations)
         if matched_def_ids:
             filter_clauses.append(Observation.biomarker_id.in_(matched_def_ids))
@@ -140,9 +297,28 @@ async def get_biomarker_trends(
     observations = result.scalars().all()
 
     # Fetch Biomarker Definitions and their Groups
+    #
+    # Tenant scope (BUG-003): a tenant may override a global definition while
+    # sharing its LOINC code/slug/name. Reading every tenant's rows let a
+    # foreign definition win the code/slug map and leak its slug, name and
+    # ranges into this tenant's chart. Read only this tenant's rows plus the
+    # global (NULL-tenant) catalog, tenant rows first so the override wins.
     bio_defs_query = (
         select(BiomarkerDefinition, Unit.symbol.label("unit_symbol"))
         .outerjoin(Unit, BiomarkerDefinition.preferred_unit_id == Unit.id)
+        .where(
+            (BiomarkerDefinition.tenant_id == tenant_id)
+            | BiomarkerDefinition.tenant_id.is_(None)
+        )
+        # Tenant rows first (the override wins the first-wins maps below),
+        # then a stable tiebreak: without it a catalog that holds two rows
+        # for one code/slug resolves by physical row order, so the same
+        # chart can flip series between requests.
+        .order_by(
+            BiomarkerDefinition.tenant_id.is_(None),
+            BiomarkerDefinition.created_at,
+            BiomarkerDefinition.id,
+        )
         .options(selectinload(BiomarkerDefinition.reference_ranges))
         # allowed_states is needed to (a) detect STATE biomarkers and (b)
         # resolve display + is_normal for the trends response. Without this
@@ -162,14 +338,33 @@ async def get_biomarker_trends(
         b.preferred_unit_symbol = symbol
         bio_map_def[b.id] = b
 
-    bio_slug_map = {b.slug: b for b in bio_map_def.values()}
-    bio_name_map = {b.name.lower(): b for b in bio_map_def.values()}
-    # Also include aliases in the name map for better matching
+    # First-wins maps: the query returns the tenant row before the global row,
+    # so a shared code/slug/name keeps the tenant override. Global rows still
+    # fill names/aliases the tenant override does not declare.
+    bio_slug_map = {}
+    bio_name_map = {}
     for b in bio_map_def.values():
-        if b.aliases:
-            for alias in b.aliases:
-                if alias.lower() not in bio_name_map:
-                    bio_name_map[alias.lower()] = b
+        slug = getattr(b, "slug", None)
+        if slug and slug not in bio_slug_map:
+            bio_slug_map[slug] = b
+        name = (getattr(b, "name", "") or "").lower()
+        if name and name not in bio_name_map:
+            bio_name_map[name] = b
+        for alias in getattr(b, "aliases", None) or []:
+            alias_key = (alias or "").lower()
+            if alias_key and alias_key not in bio_name_map:
+                bio_name_map[alias_key] = b
+
+    # BUG-013: a blood-pressure panel row stores its markers in ``component[]``
+    # and has no top-level value. Expand it into one view per marker (resolved
+    # by the component's LOINC code) so both the systolic and the diastolic
+    # series render from the panel's single timestamp.
+    bio_code_map = {}
+    for b in bio_map_def.values():
+        code = getattr(b, "code", None)
+        if code and code not in bio_code_map:
+            bio_code_map[code] = b
+    observations = _expand_components(observations, bio_code_map)
 
     # Stratified reference ranges (audit B9/F3): load the patient once so the
     # fallback range below can be resolved by sex/age instead of using the
@@ -187,8 +382,21 @@ async def get_biomarker_trends(
             _pid = None
         if _pid is not None:
             _patient_ctx = (
-                await db.execute(select(Patient).where(Patient.id == _pid))
+                await db.execute(
+                    select(Patient).where(
+                        Patient.id == _pid, Patient.tenant_id == tenant_id
+                    )
+                )
             ).scalar_one_or_none()
+
+    # ``applies_to`` (pregnancy/…) is honoured from the patient's active
+    # clinical journeys, resolved once for the whole trends loop.
+    _patient_conditions: set[str] = set()
+    if _patient_ctx is not None:
+        _condition_map = await active_condition_tags(
+            db, {_patient_ctx.id}, tenant_id=tenant_id
+        )
+        _patient_conditions = _condition_map.get(_patient_ctx.id, set())
 
     # Fetch clinical groups via concept_edges (MEMBER_OF) — replaces the old
     # BiomarkerGroup/BiomarkerGroupMember tables. A biomarker may belong to one
@@ -279,6 +487,11 @@ async def get_biomarker_trends(
                 }
 
     trends = {}
+    # BUG-013: one reading must not be counted twice when a source sends both a
+    # panel row and its separate component rows. The key is
+    # (patient, marker, timestamp) — the grouped rows and the panel share the
+    # same single timestamp after ``group_blood_pressure_readings``.
+    bp_reading_seen: set[tuple] = set()
     from datetime import datetime
 
     for obs in observations:
@@ -393,62 +606,63 @@ async def get_biomarker_trends(
             exam_id = None
             exam_name = None
 
-            # Get reference range
-            ref_range_min = None
-            ref_range_max = None
-            ref_range_text = "--"
+            # A row the unit chokepoint could not convert (BUG-008) keeps its
+            # printed unit. Its value must never be compared against a
+            # catalog range expressed in the preferred unit.
+            unit_unconverted = is_unit_unconverted(obs)
 
-            # Current observation unit
-            obs_unit_symbol = obs.value_quantity.get("unit", "") if obs.value_quantity else ""
+            # One resolver for both surfaces (BUG-015): printed lab range →
+            # stratified catalog row (sex/age/unit/applies_to) → default.
+            # A row the unit chokepoint could not convert (BUG-008) keeps its
+            # printed unit, so its catalog range is not comparable — only its
+            # own printed range may be used.
+            rows = getattr(b_def, "reference_ranges", None) or [] if b_def else []
+            # The compared value is the normalized value when present, which
+            # the chokepoint converted to the catalog's preferred unit — so a
+            # unit-scoped row must be matched against that unit, exactly as
+            # ``resolve_for_observation`` does. Using the raw unit here made
+            # trends and the observations API resolve different rows (BUG-015).
+            resolved_unit_id = getattr(obs, "raw_unit_id", None)
+            if getattr(obs, "normalized_value", None) is not None and b_def is not None:
+                resolved_unit_id = getattr(b_def, "preferred_unit_id", None) or resolved_unit_id
+            resolved = pick_reference_range(
+                None if unit_unconverted else b_def,
+                [] if unit_unconverted else rows,
+                sex=getattr(_patient_ctx, "sex_at_birth", None)
+                or getattr(_patient_ctx, "gender", None),
+                age=getattr(_patient_ctx, "age", None),
+                unit_id=resolved_unit_id,
+                lab_range=lab_range_from_observation(obs),
+                conditions=_patient_conditions,
+            )
+            ref_range_min = resolved.low if resolved is not None else None
+            ref_range_max = resolved.high if resolved is not None else None
+            ref_range_source = resolved.source if resolved is not None else None
+            ref_range_unit = None
+            if resolved is not None:
+                ref_range_unit = resolved.unit_symbol or (
+                    obs.value_quantity.get("unit") if obs.value_quantity else None
+                )
+            ref_range_id = resolved.reference_range_id if resolved is not None else None
 
-            if (
-                obs.reference_range
-                and isinstance(obs.reference_range, list)
-                and len(obs.reference_range) > 0
-            ):
-                low = obs.reference_range[0].get("low", {}).get("value")
-                high = obs.reference_range[0].get("high", {}).get("value")
-                ref_range_min = low
-                ref_range_max = high
-            elif b_def:
-                # Fallback to global definition
-                # Use smarter unit compatibility check
-                pref_unit = getattr(b_def, "preferred_unit_symbol", None)
-                units_match = False
-                if pref_unit and obs_unit_symbol:
-                    units_match = units_are_compatible(obs_unit_symbol, pref_unit)
-                elif not pref_unit and not obs_unit_symbol:
-                    # Both missing units
-                    units_match = True
-
-                # Leniency: If we matched the biomarker and the definition has a range,
-                # we show it even if units don't perfectly match (best effort),
-                # unless they are obviously different (e.g. mass vs molar).
-                # For now, we allow it if the observation itself has no range.
-                if units_match or (ref_range_min is None and ref_range_max is None):
-                    # Stratified resolution (audit B9/F3): pick the most-specific
-                    # reference range for this patient's sex/age/unit instead of
-                    # the single global definition range. Falls back to the global
-                    # range when no stratified row matches (resolver contract).
-                    from app.services.biomarkers.reference_ranges import pick_reference_range
-
-                    resolved = pick_reference_range(
-                        b_def,
-                        getattr(b_def, "reference_ranges", None) or [],
-                        sex=getattr(_patient_ctx, "gender", None),
-                        age=getattr(_patient_ctx, "age", None),
-                        unit_id=getattr(obs, "raw_unit_id", None),
-                    )
-                    if resolved is not None:
-                        ref_range_min = resolved.low
-                        ref_range_max = resolved.high
-
-            if ref_range_min is not None and ref_range_max is not None:
+            if resolved is not None and resolved.text:
+                ref_range_text = resolved.text
+            elif ref_range_min is not None and ref_range_max is not None:
                 ref_range_text = f"{ref_range_min} - {ref_range_max}"
             elif ref_range_min is not None:
                 ref_range_text = f"> {ref_range_min}"
             elif ref_range_max is not None:
                 ref_range_text = f"< {ref_range_max}"
+            else:
+                ref_range_text = "--"
+
+            # Score against the same resolved range the status uses, so the
+            # stored/returned relative score and the badge agree.
+            relative_score = (
+                compute_relative_score(val, ref_range_min, ref_range_max)
+                if not is_state_biomarker and isinstance(val, (int, float))
+                else None
+            )
 
             # Priority 1: Use direct examination_id if present
             exam_id = str(obs.examination_id) if obs.examination_id else None
@@ -505,8 +719,38 @@ async def get_biomarker_trends(
                     if state_is_normal is False
                     else "Unknown"
                 )
+            elif resolved is not None and isinstance(val, (int, float)):
+                if ref_range_min is None and ref_range_max is None:
+                    # Text-only range: nothing to compare against, so use the
+                    # recorded interpretation the UI also falls back to.
+                    status = _interpretation_status(getattr(obs, "interpretation", None))
+                else:
+                    # Compare against exactly the resolved bounds the response
+                    # exposes — the same algorithm the UI badge runs.
+                    status = range_status(val, ref_range_min, ref_range_max)
             else:
-                status = await _get_observation_status(name, val, obs, ref_range_min, ref_range_max)
+                status = (
+                    "Unknown"
+                    if unit_unconverted and ref_range_min is None and ref_range_max is None
+                    else await _get_observation_status(name, val, obs, ref_range_min, ref_range_max)
+                )
+
+            marker_code = _blood_pressure_marker_code(obs.code)
+            if marker_code is not None:
+                # Key on the reading, not the timestamp: one reading's panel
+                # and its marker row share a reading_id and must collapse,
+                # while two separate readings of the same marker (minutes
+                # apart, same canonical time after grouping) must both
+                # survive.
+                bp_key = (
+                    str(getattr(obs, "patient_id", None)),
+                    marker_code,
+                    str(getattr(obs, "reading_id", None))
+                    or (obs_date.isoformat() if obs_date else None),
+                )
+                if bp_key in bp_reading_seen:
+                    continue
+                bp_reading_seen.add(bp_key)
 
             trends[key].append(
                 {
@@ -522,6 +766,12 @@ async def get_biomarker_trends(
                     "reference_range_min": ref_range_min,
                     "reference_range_max": ref_range_max,
                     "reference_range_text": ref_range_text,
+                    # Resolved-range provenance (BUG-015): lab / stratified /
+                    # default, the stratified row and the unit it is scoped to.
+                    "reference_range_source": ref_range_source,
+                    "reference_range_unit": ref_range_unit,
+                    "reference_range_id": ref_range_id,
+                    "relative_score": relative_score,
                     "source_type": source_type,
                     "source_name": source_name,
                     "source_id": source_id,
@@ -742,6 +992,10 @@ async def get_biomarker_trends(
                             "reference_range_text": f"{b_def.reference_range_min} - {b_def.reference_range_max}"
                             if b_def and b_def.reference_range_min
                             else "--",
+                            "reference_range_source": "default" if b_def else None,
+                            "reference_range_unit": getattr(b_def, "preferred_unit_symbol", None),
+                            "reference_range_id": None,
+                            "relative_score": None,
                             "source_type": "telemetry",
                             "source_name": device_id or "IoT Device",
                             "source_id": None,

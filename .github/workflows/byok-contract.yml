@@ -24,6 +24,9 @@ on:
       - '.github/workflows/byok-contract.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   byok:
     runs-on: ubuntu-latest

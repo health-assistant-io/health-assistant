@@ -27,6 +27,7 @@ import psycopg2
 import pytest
 
 from app.core.config import settings
+from tests.alembic_head import current_head
 
 BACKEND = Path(__file__).resolve().parents[1]
 TARGET = "0014_audit_chain"
@@ -136,7 +137,7 @@ def test_0015_creates_lane_with_constraints_and_downgrade_removes_it(scratch_db,
     try:
         cur = conn.cursor()
         cur.execute("SELECT version_num FROM alembic_version")
-        assert cur.fetchone()[0] == "0029_extraction_origin"
+        assert cur.fetchone()[0] == current_head()
         for table in TABLES:
             cur.execute("SELECT to_regclass(%s) IS NOT NULL", (f"public.{table}",))
             assert cur.fetchone()[0], f"{table} missing after 0015"

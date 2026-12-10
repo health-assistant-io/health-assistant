@@ -303,6 +303,11 @@
       "owner": "admin"
     },
     {
+      "route": "GET /api/v1/admin/system/status",
+      "route_class": "session",
+      "owner": "admin_status"
+    },
+    {
       "route": "GET /api/v1/admin/system/storage",
       "route_class": "session",
       "owner": "admin_storage"
@@ -1193,6 +1198,11 @@
       "owner": "main"
     },
     {
+      "route": "GET /metrics",
+      "route_class": "public",
+      "owner": "main"
+    },
+    {
       "route": "GET /ready",
       "route_class": "public",
       "owner": "main"
@@ -1249,6 +1259,11 @@
     },
     {
       "route": "PATCH /api/v1/me/password",
+      "route_class": "session",
+      "owner": "me"
+    },
+    {
+      "route": "PATCH /api/v1/me/timezone",
       "route_class": "session",
       "owner": "me"
     },
