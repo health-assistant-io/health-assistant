@@ -8122,6 +8122,31 @@
           "default": null,
           "title": "Lab Reference Range"
         },
+        "resolved_reference_range": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Reference Range"
+        },
+        "reference_range_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Range Source"
+        },
         "relative_score": {
           "anyOf": [
             {
