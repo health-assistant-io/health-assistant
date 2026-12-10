@@ -4,6 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
+  merge_group:
   schedule:
     # Weekly (Monday 06:00 UTC) — catches newly-published advisories in
     # pinned dependencies even when the code hasn't changed.
@@ -103,7 +104,7 @@ jobs:
           pin=.github/gitleaks-pin.json
           config=.gitleaks.toml
           baseline=.gitleaks-baseline.json
-          if [ "$event" = "pull_request" ]; then
+          if [ "$event" = "pull_request" ] || [ "$event" = "merge_group" ]; then
             pin=/tmp/gitleaks-pin.json
             config=/tmp/gitleaks.toml
             baseline=/tmp/gitleaks-baseline.json

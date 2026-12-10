@@ -9,6 +9,7 @@ on:
   # push/tag events below, so PR runs build nothing and push nothing.
   pull_request:
     branches: [ "main" ]
+  merge_group:
   # Allow manual trigger from the GitHub Actions UI
   workflow_dispatch:
 
