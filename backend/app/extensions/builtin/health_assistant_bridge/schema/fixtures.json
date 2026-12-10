@@ -8,6 +8,7 @@
       "apiVersion": "extension/v1",
       "kindVersion": 1
     },
+    "synthetic": true,
     "note": "The cross-SDK fixture wall (D23: implementations may differ, outputs may not) — one set, consumed by the python/ts/kotlin conformance suites. Generated from the schema; request/response examples are the component examples these entries reference."
   },
   "routes": {

@@ -561,6 +561,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         route pattern (``ai/sessions/{session_id}/messages``) without logging
         any path parameter.
         """
+        # The signed schema artifact is a documented virtual route (BRG-028):
+        # served by the proxy, deliberately absent from ``_ROUTES``.
+        if method == "GET" and path == "schema":
+            return "schema"
         for route_method, pattern, _handler in _ROUTES:
             if route_method != method:
                 continue

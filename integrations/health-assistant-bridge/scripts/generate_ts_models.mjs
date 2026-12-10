@@ -70,7 +70,32 @@ function tsType(prop, components) {
   return nullable ? `${inner} | null` : inner;
 }
 
+function assertComponentsTyped(components) {
+  for (const [name, comp] of Object.entries(components)) {
+    if (comp["x-sdk-opaque"]) continue;
+    if (comp["x-sdk"] && !(comp.examples?.length)) {
+      throw new Error(`${name} is x-sdk but carries neither examples[0] nor x-sdk-opaque`);
+    }
+  }
+}
+
 function emitComponent(name, comp, components, lines) {
+  if (name === "ReadEnvelope") {
+    lines.push(`export interface ReadEnvelope<T = Record<string, unknown>> {`);
+    lines.push(`  data: T[];`);
+    lines.push(`  cursor: string | null;`);
+    lines.push(`  cached_at: string;`);
+    lines.push(`}`);
+    lines.push(``);
+    return;
+  }
+  if (Array.isArray(comp.enum) && !comp.properties) {
+    lines.push(
+      `export type ${name} = ${comp.enum.map((v) => JSON.stringify(v)).join(" | ")};`,
+    );
+    lines.push(``);
+    return;
+  }
   lines.push(`export interface ${name} {`);
   if (comp.description) {
     for (const line of comp.description.split("\n")) lines.push(`/** ${line.trim()} */`);
@@ -88,6 +113,7 @@ function main() {
   const check = process.argv.includes("--check");
   const schema = JSON.parse(readFileSync(SCHEMA, "utf8"));
   const components = schema.components;
+  assertComponentsTyped(components);
   const sdkComponents = Object.fromEntries(
     Object.entries(components).filter(([, c]) => c["x-sdk"]),
   );
