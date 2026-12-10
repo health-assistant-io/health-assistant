@@ -32,6 +32,7 @@ from app.models.medication_dose_event import MedicationDoseEvent
 from app.models.patient_access_grant import GrantPermission
 from app.schemas.dose_event import DoseEventCreate
 from app.schemas.user import TokenData
+from app.services.audit.audit_service import log_audit_action
 from app.services.auth.access import (
     check_patient_access,
     require_principal_permission,
@@ -133,6 +134,25 @@ async def create_dose_event(
             return existing, False
         raise
 
+    # Fail-closed audit: the row and its audit entry commit together, so a
+    # dose can never exist unrecorded. The diff is id/code-only — never the
+    # note, the measured values or the client payload.
+    await log_audit_action(
+        tenant_id=actor.tenant_id,
+        user_id=actor.user_id,
+        action="dose_event.create",
+        resource_type="medication_dose_event",
+        resource_id=row.id,
+        outcome="ok",
+        new_value={
+            "patient_id": str(patient_id),
+            "medication_id": str(data.medication_id),
+            "status": data.status.value,
+            "source": source,
+        },
+        required=True,
+        session=db,
+    )
     await db.commit()
     await db.refresh(row)
     return row, True
@@ -159,8 +179,26 @@ async def list_dose_events(
         stmt = stmt.where(MedicationDoseEvent.scheduled_at >= start)
     if end is not None:
         stmt = stmt.where(MedicationDoseEvent.scheduled_at <= end)
+    limit = max(1, min(int(limit), 1000))
     stmt = stmt.order_by(
         MedicationDoseEvent.scheduled_at.asc(), MedicationDoseEvent.id.asc()
     ).limit(limit)
     result = await db.execute(stmt)
-    return list(result.scalars().all())
+    rows = list(result.scalars().all())
+    for row in rows:
+        # Per-record read audit, ids/codes only; best-effort (a read already
+        # happened, so a failed audit must not turn it into an error).
+        await log_audit_action(
+            tenant_id=actor.tenant_id,
+            user_id=actor.user_id,
+            action="dose_event.read",
+            resource_type="medication_dose_event",
+            resource_id=row.id,
+            outcome="ok",
+            new_value={
+                "patient_id": str(row.patient_id),
+                "medication_id": str(row.medication_id),
+                "status": row.status.value,
+            },
+        )
+    return rows

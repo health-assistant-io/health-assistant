@@ -8,6 +8,7 @@ leak), the synced snooze window, and the reversible migration.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 import sys
@@ -27,6 +28,7 @@ from app.core.errors import NotFoundError
 from app.extensions.builtin.health_assistant_bridge.provider import (
     HealthAssistantBridgeProvider,
 )
+from app.models.audit_model import AuditEvent
 from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Patient
 from app.models.medication_dose_event import DoseEventStatus, MedicationDoseEvent
@@ -35,6 +37,8 @@ from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
 from app.schemas.dose_event import DoseEventCreate
 from app.schemas.user import TokenData
+from app.services.audit.audit_service import AuditWriteError
+from app.services.clinical import dose_event_service
 from app.services.clinical.dose_event_service import (
     create_dose_event,
     list_dose_events,
@@ -200,6 +204,29 @@ async def test_duplicate_client_uuid_returns_same_row_and_no_second_row(dose_ctx
     assert count == 1
 
 
+async def test_concurrent_duplicate_client_uuid_race(dose_ctx):
+    """Two simultaneous replays resolve to one row; exactly one created it."""
+    data = _dose(dose_ctx)
+
+    async def _once():
+        async with AsyncSessionLocal() as db:
+            return await create_dose_event(db, _actor(dose_ctx), data)
+
+    first, second = await asyncio.gather(_once(), _once())
+
+    assert first[0].id == second[0].id
+    assert [first[1], second[1]].count(True) == 1
+    async with AsyncSessionLocal() as db:
+        count = (
+            await db.execute(
+                select(func.count())
+                .select_from(MedicationDoseEvent)
+                .where(MedicationDoseEvent.client_uuid == data.client_uuid)
+            )
+        ).scalar_one()
+    assert count == 1
+
+
 # ---------------------------------------------------------------------------
 # Service: patient + tenant boundary
 # ---------------------------------------------------------------------------
@@ -226,6 +253,106 @@ async def test_missing_patient_scope_is_404(dose_ctx):
     async with AsyncSessionLocal() as db:
         with pytest.raises(NotFoundError):
             await create_dose_event(db, scoped, _dose(dose_ctx))
+
+
+async def test_cross_patient_client_uuid_is_404(dose_ctx):
+    """An outbox id owned by patient A cannot be replayed against patient B."""
+    admin = TokenData(
+        user_id=dose_ctx["owner"],
+        tenant_id=dose_ctx["tenant_a"],
+        role="ADMIN",
+        sub=str(dose_ctx["owner"]),
+    )
+    shared = f"outbox-{uuid.uuid4()}"
+    async with AsyncSessionLocal() as db:
+        first, _ = await create_dose_event(
+            db, _actor(dose_ctx), _dose(dose_ctx, client_uuid=shared)
+        )
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(NotFoundError):
+            await create_dose_event(
+                db,
+                admin,
+                _dose(
+                    dose_ctx,
+                    patient_id=dose_ctx["patient_b"],
+                    medication_id=dose_ctx["med_b"],
+                    client_uuid=shared,
+                ),
+            )
+    assert first.patient_id == dose_ctx["patient_a"]
+
+
+# ---------------------------------------------------------------------------
+# Service: audit
+# ---------------------------------------------------------------------------
+
+
+async def test_create_dose_event_writes_redacted_audit(dose_ctx):
+    note = f"UNIQUE_AUDIT_NOTE_{uuid.uuid4()}"
+    data = _dose(dose_ctx, note=note)
+    async with AsyncSessionLocal() as db:
+        row, _ = await create_dose_event(db, _actor(dose_ctx), data)
+
+    async with AsyncSessionLocal() as db:
+        event = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "dose_event.create",
+                    AuditEvent.resource_id == row.id,
+                )
+            )
+        ).scalars().first()
+
+    assert event is not None
+    assert event.resource_type == "medication_dose_event"
+    assert event.new_value["patient_id"] == str(dose_ctx["patient_a"])
+    assert event.new_value["status"] == "taken"
+    assert note not in str(event.new_value)
+
+
+async def test_create_dose_event_audit_failure_rolls_back(dose_ctx, monkeypatch):
+    """Fail-closed: no audit means no dose row."""
+
+    async def _audit_down(**kwargs):
+        raise AuditWriteError("audit storage unavailable")
+
+    monkeypatch.setattr(dose_event_service, "log_audit_action", _audit_down)
+    data = _dose(dose_ctx)
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(AuditWriteError):
+            await create_dose_event(db, _actor(dose_ctx), data)
+
+    async with AsyncSessionLocal() as db:
+        count = (
+            await db.execute(
+                select(func.count())
+                .select_from(MedicationDoseEvent)
+                .where(MedicationDoseEvent.client_uuid == data.client_uuid)
+            )
+        ).scalar_one()
+    assert count == 0
+
+
+async def test_list_dose_events_writes_read_audit(dose_ctx):
+    async with AsyncSessionLocal() as db:
+        row, _ = await create_dose_event(db, _actor(dose_ctx), _dose(dose_ctx))
+
+    async with AsyncSessionLocal() as db:
+        rows = await list_dose_events(db, _actor(dose_ctx), dose_ctx["patient_a"])
+
+    assert [r.id for r in rows] == [row.id]
+    async with AsyncSessionLocal() as db:
+        event = (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "dose_event.read",
+                    AuditEvent.resource_id == row.id,
+                )
+            )
+        ).scalars().first()
+    assert event is not None
+    assert event.new_value["patient_id"] == str(dose_ctx["patient_a"])
 
 
 # ---------------------------------------------------------------------------
@@ -446,6 +573,15 @@ async def test_bridge_post_dose_event_then_read_doses(bridge_ctx):
         request=_get_request({"from": "2026-12-10T00:00:00+00:00"}),
     )
     assert [row["id"] for row in listing["data"]] == [created["id"]]
+
+    # A negative limit must clamp, not reach SQL as ``LIMIT -5``.
+    clamped = await provider.handle_api_request(
+        integration=integration,
+        path="doses",
+        method="GET",
+        request=_get_request({"limit": "-5"}),
+    )
+    assert [row["id"] for row in clamped["data"]] == [created["id"]]
 
     async with AsyncSessionLocal() as db:
         count = (

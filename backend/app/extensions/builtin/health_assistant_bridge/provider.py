@@ -145,6 +145,22 @@ def _sync_debug_summary(sync_payload: Any) -> dict[str, Any]:
     }
 
 
+def _sync_failure_detail(exc: BaseException) -> dict[str, str]:
+    """Machine-only failure identity — never the raw exception text.
+
+    SQLAlchemy/asyncpg exceptions embed the SQL statement and its bound
+    parameters (values, notes, ids). A server log, the debug sink and
+    ``integration_sync_logs.error_message`` therefore get only the exception
+    class and the stable charter code.
+    """
+    from app.extensions.errors import machine_error_detail
+
+    return {
+        "code": machine_error_detail(exc)["code"],
+        "error_type": type(exc).__name__,
+    }
+
+
 def _active_rows(rows: Any) -> list[Any]:
     """The non-soft-deleted members of a loaded relationship collection.
 
@@ -745,13 +761,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             raise
         except Exception as e:
             # Machine surface: typed code + capped, authored detail — never
-            # the raw exception string (audit 2026-10-18 F22). The full
-            # traceback is in the log line above. A failed ingest is a 500,
-            # not a 200 (BRG-001).
+            # the raw exception string (audit 2026-10-18 F22). The exception
+            # text (and a traceback's final line) can carry SQL bind values,
+            # so even the log line carries only the class + stable code. A
+            # failed ingest is a 500, not a 200 (BRG-001).
             from app.extensions.errors import machine_error_detail
 
-            logger.exception("[%s] Sync failed", self.domain)
             failure = machine_error_detail(e)
+            logger.error(
+                "[%s] Sync failed (type=%s code=%s)",
+                self.domain,
+                type(e).__name__,
+                failure["code"],
+            )
             raise BridgeError(500, failure["code"], failure["detail"]) from e
 
     def _bound_patient_id(self, integration: UserIntegration):
@@ -1424,7 +1446,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
         patient_id = self._bound_patient_id(integration)
         try:
-            limit = min(int(request.query_params.get("limit", "500")), 1000)
+            limit = max(1, min(int(request.query_params.get("limit", "500")), 1000))
         except (TypeError, ValueError):
             limit = 500
         start = _parse(request.query_params.get("from"))
@@ -3138,14 +3160,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 await db.commit()
             except Exception as e:
                 await db.rollback()
-                logger.error("Error saving data from bridge: %s", e)
+                failure = _sync_failure_detail(e)
+                logger.error(
+                    "Error saving data from bridge (type=%s code=%s)",
+                    failure["error_type"],
+                    failure["code"],
+                )
 
                 if integration.is_debug_enabled:
                     try:
                         await self.log_debug_payload(
                             integration,
                             "Bridge Save Error",
-                            {"error": str(e)},
+                            failure,
                             level="error",
                         )
                     except Exception as log_err:
@@ -3159,7 +3186,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     started_at=start_time,
                     completed_at=datetime.datetime.now(datetime.UTC),
                     error_class="io",
-                    error_message=str(e),
+                    error_message=f"{failure['error_type']}: {failure['code']}",
                 )
                 db.add(sync_log)
                 await db.commit()
