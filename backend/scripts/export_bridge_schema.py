@@ -409,6 +409,18 @@ def _authored_components(extracted):
         description="Flat {low, high} reference range (the bridge flattens the FHIR list shape on every read)",
         example={"low": 60.0, "high": 100.0},
     )
+    c["SyncOutcomeCount"] = _obj(
+        {
+            "code": _nullable(_s()),
+            "count": {"type": "integer"},
+        },
+        required=["code", "count"],
+        description=(
+            "One outcome bucket: the metric code (null when the row carried none) "
+            "and how many rows it covers. Never a display text, timestamp or patient id."
+        ),
+        example={"code": "8867-4", "count": 1},
+    )
     c["SyncResponse"] = _obj(
         {
             "success": {"type": "boolean"},
@@ -417,9 +429,28 @@ def _authored_components(extracted):
             "error": _nullable(
                 _s("Present on the success:false failure answer (the sync handler never raises)")
             ),
+            "rejected": _arr(
+                {"$ref": "#/components/SyncOutcomeCount"},
+                "Rows dropped before they could be stored, grouped by metric code",
+            ),
+            "mapping_gaps": _arr(
+                {"$ref": "#/components/SyncOutcomeCount"},
+                "Rows stored raw because no catalog mapping applied, grouped by metric code",
+            ),
+            "possible_duplicates": _arr(
+                {"$ref": "#/components/SyncOutcomeCount"},
+                "Rows kept alongside a same-time/same-code reading with another value, grouped by metric code",
+            ),
         },
         required=["success"],
-        example={"success": True, "metrics_synced": 3, "message": "Data synchronized successfully"},
+        example={
+            "success": True,
+            "metrics_synced": 3,
+            "message": "Data synchronized successfully",
+            "rejected": [],
+            "mapping_gaps": [],
+            "possible_duplicates": [],
+        },
     )
 
     # --- AI ---------------------------------------------------------------
@@ -2095,7 +2126,25 @@ def _route_examples():
                     "unit": "ug/dL",
                     "timestamp": "2026-09-30T08:15:00+00:00",
                     "reference_range": {"low": 60.0, "high": 170.0},
-                }
+                    "external_id": "health-connect:serum-iron:2026-09-30T08:15:00Z",
+                },
+                {
+                    "type": "categorical",
+                    "code": "94500-6",
+                    "coding_system": "loinc",
+                    "name": "SARS-CoV-2 PCR",
+                    "value_codeable_concept": {
+                        "coding": [
+                            {
+                                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                                "code": "POS",
+                                "display": "Positive",
+                            }
+                        ]
+                    },
+                    "timestamp": "2026-09-30T08:15:00+00:00",
+                    "external_id": "health-connect:sars-cov-2:2026-09-30T08:15:00Z",
+                },
             ],
             "examinations": [
                 {
@@ -2429,6 +2478,7 @@ def build_schema():
             "ClientExaminationRecord",
             "SyncRequest",
             "SyncResponse",
+            "SyncOutcomeCount",
             "ChatTurnRequest",
             "ChatTurnResult",
             "ChatMessage",

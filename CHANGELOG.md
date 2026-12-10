@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`POST /sync` carries per-row identity and a coded-value field, and reports the ingest outcome.** A client record may now send `external_id` (the app computes a per-emitted-row `UUIDv5`) so replays dedupe and corrections update the matching row instead of appending, and `value_codeable_concept` so a STATE biomarker receives a coding pair instead of `value_string`. The response adds `rejected`, `mapping_gaps` and `possible_duplicates` as `[{code, count}]` buckets — never a display text, timestamp or patient id. Both new request fields are optional, so an older app behaves exactly as before.
+
 ## [v0.14.0-rc.6] - 2026-12-10
 
 ### Fixed

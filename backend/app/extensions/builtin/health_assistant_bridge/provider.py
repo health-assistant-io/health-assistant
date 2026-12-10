@@ -76,6 +76,33 @@ def _relative_score(value: float | None, low: float | None, high: float | None) 
     return max(0.0, min(1.0, score))
 
 
+def _outcome_buckets(items: Any) -> list[dict[str, Any]]:
+    """Group ingest-report entries into ``[{code, count}]`` buckets.
+
+    The sync response is a machine surface: the engine's structs carry a
+    display string, a patient id and (for duplicates) a timestamp — none of
+    which may cross the wire. Only the metric code and its count do.
+    """
+    counts: dict[str | None, int] = {}
+    for item in items:
+        code = item.get("code") if isinstance(item, dict) else getattr(item, "code", None)
+        counts[code] = counts.get(code, 0) + 1
+    return [{"code": code, "count": count} for code, count in counts.items()]
+
+
+def _sync_outcome(report: Any) -> dict[str, list[dict[str, Any]]]:
+    """The three outcome buckets a ``/sync`` answer carries."""
+    rejected = _outcome_buckets(report.rejections)
+    uncovered = report.rejected - len(report.rejections)
+    if uncovered > 0:
+        rejected.append({"code": None, "count": uncovered})
+    return {
+        "rejected": rejected,
+        "mapping_gaps": _outcome_buckets(report.mapping_gaps),
+        "possible_duplicates": _outcome_buckets(report.possible_duplicates),
+    }
+
+
 def _active_rows(rows: Any) -> list[Any]:
     """The non-soft-deleted members of a loaded relationship collection.
 
@@ -198,11 +225,17 @@ class ClientRecord(BaseModel):
     name: str
     value: float | None = None
     value_string: str | None = None
+    value_codeable_concept: dict[str, Any] | None = Field(
+        None, description="FHIR valueCodeableConcept for STATE biomarkers"
+    )
     unit: str | None = None
     timestamp: str | None = None
     reference_range: dict[str, float] | None = None
     interpretation: str | None = None
     performer: str | None = None
+    external_id: str | None = Field(
+        None, description="Per-emitted-row stable id (the client computes it)"
+    )
 
 
 class ClientExaminationRecord(BaseModel):
@@ -588,8 +621,11 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         builder = self.create_observation_builder(integration)
 
         try:
+            from app.services.integration.integration_ingest import IngestReport
+
+            ingest_report = IngestReport()
             inserted_count = await self._process_and_save_sync_data(
-                integration, sync_payload, builder
+                integration, sync_payload, builder, report=ingest_report
             )
 
             # Update the cursor if provided by the client
@@ -600,6 +636,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 "success": True,
                 "metrics_synced": inserted_count,
                 "message": "Data synchronized successfully",
+                **_sync_outcome(ingest_report),
             }
         except Exception as e:
             # Machine surface: typed code + capped, authored detail — never
@@ -2671,7 +2708,16 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 biomarker_id=biomarker_id,
             ).set_effective_date(dt)
 
-            if record.type == "quantitative" and record.value is not None:
+            codeable = record.value_codeable_concept or {}
+            codings = codeable.get("coding") or []
+            first_coding = codings[0] if codings and isinstance(codings[0], dict) else {}
+            if first_coding.get("code") and first_coding.get("system"):
+                obs_builder.set_value_codeable_concept(
+                    first_coding["code"],
+                    first_coding["system"],
+                    first_coding.get("display"),
+                )
+            elif record.type == "quantitative" and record.value is not None:
                 obs_builder.set_value(record.value, record.unit or "", record.unit or "")
             elif record.type == "categorical" and record.value_string:
                 obs_builder.set_value_string(record.value_string)
@@ -2686,6 +2732,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 obs_builder.set_interpretation(record.interpretation)
 
             obs = obs_builder.build()
+
+            if record.external_id:
+                obs.external_id = record.external_id
 
             # Ensure the performer explicitly links to this integration instance so it appears in the UI
             obs.performer = [
@@ -2776,8 +2825,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         integration: UserIntegration,
         sync_payload: SyncPayload,
         builder: ObservationBuilder,
+        report: Any | None = None,
     ) -> int:
-        """Helper to process and save observations and examinations to DB."""
+        """Helper to process and save observations and examinations to DB.
+
+        ``report`` is an optional ``IngestReport`` out-param: when given, the
+        funnel's outcome (written/updated/deduped/rejected/gaps/duplicates) is
+        merged into it so ``/sync`` can return the per-code outcome buckets.
+        """
         if not sync_payload.records and not sync_payload.examinations:
             return 0
 
@@ -2928,6 +2983,8 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                         instance_name=integration.instance_name,
                     )
                     count += ingest_report.written
+                    if report is not None:
+                        report.merge(ingest_report)
                     if ingest_report.deduped:
                         logger.info(
                             "bridge sync: %d duplicate observation(s) skipped for %s",

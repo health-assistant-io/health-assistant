@@ -81,6 +81,44 @@ def assert_valid_fhir(obj: Any) -> dict[str, Any]:
     return obj.to_fhir_dict()
 
 
+def _observation_code(obs: Any) -> str | None:
+    """The first FHIR coding code on an observation, or ``None``."""
+    code = getattr(obs, "code", None)
+    if isinstance(code, dict):
+        codings = code.get("coding") or []
+        if codings and isinstance(codings[0], dict):
+            value = codings[0].get("code")
+            return str(value) if value is not None else None
+    return None
+
+
+def validate_and_filter_observations_with_reasons(
+    observations: list, logger=None
+) -> tuple[list[Any], list[dict[str, Any]]]:
+    """Drop invalid observations and report one reason entry per dropped row.
+
+    Returns ``(valid, rejections)`` where each rejection is
+    ``{"code": <observation code or None>, "reason": <exception class>}``.
+    The reason is the exception class, never invented: the row's own code is
+    the grouping key the sync response exposes as ``{code, count}``.
+    """
+    valid: list[Any] = []
+    rejections: list[dict[str, Any]] = []
+    for obs in observations:
+        try:
+            assert_valid_fhir(obs)
+            valid.append(obs)
+        except FhirSerializationError as e:
+            rejections.append({"code": _observation_code(obs), "reason": type(e).__name__})
+            if logger is not None:
+                logger.warning(
+                    "Skipping invalid Observation %s: %s",
+                    getattr(obs, "id", "?"),
+                    e,
+                )
+    return valid, rejections
+
+
 def validate_and_filter_observations(observations: list, logger=None) -> tuple[list[Any], int]:
     """Drop observations that cannot be projected to valid FHIR (skip-and-log).
 
@@ -95,21 +133,8 @@ def validate_and_filter_observations(observations: list, logger=None) -> tuple[l
     valid``, which was a fragile contract — callers holding a reference saw a
     shorter list with no signal that items were removed).
     """
-    valid: list[Any] = []
-    dropped = 0
-    for obs in observations:
-        try:
-            assert_valid_fhir(obs)
-            valid.append(obs)
-        except FhirSerializationError as e:
-            dropped += 1
-            if logger is not None:
-                logger.warning(
-                    "Skipping invalid Observation %s: %s",
-                    getattr(obs, "id", "?"),
-                    e,
-                )
-    return valid, dropped
+    valid, rejections = validate_and_filter_observations_with_reasons(observations, logger)
+    return valid, len(rejections)
 
 
 def _enum_value(v: Any, default: str | None = None) -> str | None:

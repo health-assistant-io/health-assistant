@@ -304,6 +304,32 @@
       ],
       "x-sdk": true
     },
+    "SyncOutcomeCount": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "count"
+      ],
+      "description": "One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id.",
+      "examples": [
+        {
+          "code": "8867-4",
+          "count": 1
+        }
+      ],
+      "x-sdk": true
+    },
     "SyncResponse": {
       "type": "object",
       "properties": {
@@ -328,6 +354,27 @@
             "null"
           ],
           "description": "Present on the success:false failure answer (the sync handler never raises)"
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SyncOutcomeCount"
+          },
+          "description": "Rows dropped before they could be stored, grouped by metric code"
+        },
+        "mapping_gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SyncOutcomeCount"
+          },
+          "description": "Rows stored raw because no catalog mapping applied, grouped by metric code"
+        },
+        "possible_duplicates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SyncOutcomeCount"
+          },
+          "description": "Rows kept alongside a same-time/same-code reading with another value, grouped by metric code"
         }
       },
       "required": [
@@ -337,7 +384,10 @@
         {
           "success": true,
           "metrics_synced": 3,
-          "message": "Data synchronized successfully"
+          "message": "Data synchronized successfully",
+          "rejected": [],
+          "mapping_gaps": [],
+          "possible_duplicates": []
         }
       ],
       "x-sdk": true
@@ -5812,6 +5862,20 @@
           "default": null,
           "title": "Value String"
         },
+        "value_codeable_concept": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "FHIR valueCodeableConcept for STATE biomarkers",
+          "title": "Value Codeable Concept"
+        },
         "unit": {
           "anyOf": [
             {
@@ -5874,6 +5938,19 @@
           ],
           "default": null,
           "title": "Performer"
+        },
+        "external_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-emitted-row stable id (the client computes it)",
+          "title": "External Id"
         }
       },
       "required": [
