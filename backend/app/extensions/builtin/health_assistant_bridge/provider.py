@@ -382,7 +382,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
         "_update_examination",
     ),
     ("POST", "search", "_search"),
-    ("GET", "timeline", "_read_timeline"),
+    ("POST", "timeline", "_read_timeline"),
     ("GET", "grants", "_list_grants"),
     (
         "DELETE",
@@ -610,9 +610,11 @@ PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
     # Merged timeline: CLINICAL_READ gates the route; the handler additionally
     # checks DOCUMENT_READ and omits document items when it is absent.
     "_read_timeline": Permission.CLINICAL_READ,
-    # Outbound grants (owner share management). Revoke is a write and carries
-    # its own permission + audit check in the handler, so it is not in this map.
-    "_list_grants": Permission.PATIENT_READ,
+    # Outbound grants (owner share management). Listing requires the grant
+    # permission; the handler additionally requires ADMIN-level patient reach.
+    # Revoke is a write and carries its own permission + ADMIN + grantor check
+    # in the handler, so it is not in this map.
+    "_list_grants": Permission.PATIENT_GRANT,
     # Documents attached to the bound patient.
     "_list_documents": Permission.DOCUMENT_READ,
     "_list_documents_all": Permission.DOCUMENT_READ,
@@ -3155,7 +3157,11 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         return {"results": hits}
 
     async def _read_timeline(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
-        """`GET /timeline` — merged, cursor-paginated patient timeline (W3.0.6).
+        """`POST /timeline` — merged, cursor-paginated patient timeline (W3.0.6).
+
+        Filters travel in the signed JSON body — ``{cursor, type, from, to,
+        limit}`` — never the URL, so uvicorn's access log cannot record care
+        dates or the cursor's embedded record id.
 
         The route maps to ``CLINICAL_READ``. Documents are a second permission
         layer: the handler re-authorises ``DOCUMENT_READ`` before merging and
@@ -3173,7 +3179,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         )
 
         patient_id = self._bound_patient_id(integration)
-        qp = request.query_params
+        payload = await request.json()
 
         # The map already enforced CLINICAL_READ. Document items are a second
         # permission layer: a credential without DOCUMENT_READ still gets the
@@ -3185,7 +3191,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             include_documents = False
 
         try:
-            limit = max(1, min(int(qp.get("limit", DEFAULT_LIMIT)), MAX_LIMIT))
+            limit = max(1, min(int(payload.get("limit", DEFAULT_LIMIT)), MAX_LIMIT))
         except (TypeError, ValueError):
             limit = DEFAULT_LIMIT
         try:
@@ -3194,10 +3200,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     db,
                     tenant_id=integration.tenant_id,
                     patient_id=patient_id,
-                    cursor=qp.get("cursor"),
-                    types=qp.get("type") or qp.get("types"),
-                    from_=qp.get("from"),
-                    to=qp.get("to"),
+                    cursor=payload.get("cursor"),
+                    types=payload.get("type") or payload.get("types"),
+                    from_=payload.get("from"),
+                    to=payload.get("to"),
                     limit=limit,
                     include_documents=include_documents,
                 )
@@ -3253,12 +3259,26 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
         Patient-scoped via ``list_patient_grants(tenant_id, patient_id)``; a
         grant for any other patient — same tenant included — never appears.
+        Grant management is a privileged surface: the credential must hold
+        ``PATIENT_GRANT`` (a read-only credential does not) and ADMIN-level
+        reach on the bound patient, matching the web owner/ADMIN surface.
         """
         from app.core.database import AsyncSessionLocal
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.auth.access import (
+            check_patient_access,
+            require_principal_permission,
+        )
         from app.services.auth.patient_grants import list_patient_grants
+        from app.services.integration.integration_actor import resolve_integration_actor
 
         patient_id = self._bound_patient_id(integration)
         async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.PATIENT_GRANT)
+            await check_patient_access(
+                patient_id, actor, db, required=GrantPermission.ADMIN
+            )
             grants = await list_patient_grants(db, integration.tenant_id, patient_id)
             labels = await self._grantee_labels(db, grants)
             items = [
@@ -3275,6 +3295,11 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
     ) -> dict[str, Any]:
         """`DELETE /grants/{id}` — revoke one of the bound patient's grants.
 
+        A destructive write needs the grant-management permission (a
+        ``patient:read`` credential cannot perform it) and ADMIN-level reach on
+        the bound patient. The move itself goes through ``revoke_grant`` so the
+        grantor rules from the web path apply too.
+
         Idempotent: a grant already settled (revoked/expired/declined) is
         returned unchanged. Tenant- and patient-scoped: another patient's grant
         (same tenant included) is a hidden 404. Newly settled grants write an
@@ -3288,11 +3313,11 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             GrantStatus,
             PatientAccessGrant,
         )
-        from app.services.audit.audit_service import log_audit_action
         from app.services.auth.access import (
             check_patient_access,
             require_principal_permission,
         )
+        from app.services.auth.patient_grants import revoke_grant
         from app.services.integration.integration_actor import resolve_integration_actor
 
         patient_id = self._bound_patient_id(integration)
@@ -3303,9 +3328,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
         async with AsyncSessionLocal() as db:
             actor = await resolve_integration_actor(db, integration)
-            require_principal_permission(actor, Permission.PATIENT_READ)
+            require_principal_permission(actor, Permission.PATIENT_GRANT)
             await check_patient_access(
-                patient_id, actor, db, required=GrantPermission.WRITE
+                patient_id, actor, db, required=GrantPermission.ADMIN
             )
             grant = (
                 await db.execute(
@@ -3320,28 +3345,8 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 raise BridgeError(404, "not_found", "Access grant not found.")
             settled = {GrantStatus.REVOKED, GrantStatus.EXPIRED, GrantStatus.DECLINED}
             if grant.status not in settled:
-                grant.status = GrantStatus.REVOKED
-                db.add(grant)
-                await db.commit()
-                await log_audit_action(
-                    required=True,
-                    tenant_id=integration.tenant_id,
-                    user_id=integration.user_id,
-                    action="grant_revoke",
-                    resource_type="PatientAccessGrant",
-                    resource_id=grant.id,
-                    new_value={
-                        "id": str(grant.id),
-                        "patient_id": str(grant.patient_id),
-                        "permission": grant.permission.value
-                        if hasattr(grant.permission, "value")
-                        else grant.permission,
-                        "status": grant.status.value
-                        if hasattr(grant.status, "value")
-                        else grant.status,
-                        "source": "bridge",
-                    },
-                )
+                # The service owns the transition, audit row and notification.
+                grant = await revoke_grant(db, grant.id, actor)
             labels = await self._grantee_labels(db, [grant])
             summary = self._grant_summary(
                 grant,

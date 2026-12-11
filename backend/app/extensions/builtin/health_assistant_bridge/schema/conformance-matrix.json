@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 132,
+  "componentCount": 133,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -509,9 +509,9 @@
       "ts": "L2"
     },
     "ReadEnvelope": {
-      "kotlin": "L2",
-      "python": "L2",
-      "ts": "L2"
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "ReferenceRange": {
       "kotlin": "L1",
@@ -609,9 +609,14 @@
       "ts": "L1"
     },
     "TimelineItem": {
-      "kotlin": "L2",
-      "python": "L2",
-      "ts": "L2"
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "TimelineRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "ToolCallFrame": {
       "kotlin": "L1",

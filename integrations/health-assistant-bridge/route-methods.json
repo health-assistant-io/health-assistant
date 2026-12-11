@@ -166,10 +166,6 @@
       "python": "get_status",
       "ts": "getStatus"
     },
-    "GET timeline": {
-      "python": "read_timeline",
-      "ts": "readTimeline"
-    },
     "GET vaccines": {
       "python": "read_vaccines",
       "ts": "readVaccines"
@@ -273,6 +269,10 @@
     "POST sync": {
       "python": "sync_data",
       "ts": "syncData"
+    },
+    "POST timeline": {
+      "python": "read_timeline",
+      "ts": "readTimeline"
     },
     "POST vaccines": {
       "python": "create_vaccine",

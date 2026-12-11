@@ -2529,111 +2529,6 @@
         ]
       }
     },
-    "/timeline": {
-      "get": {
-        "operationId": "_read_timeline",
-        "summary": "GET timeline",
-        "responses": {
-          "200": {
-            "description": "The route's typed answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/TimelineItem"
-                      }
-                    },
-                    "cursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Opaque pagination/continuation cursor; per-route semantics"
-                    },
-                    "cached_at": {
-                      "type": "string",
-                      "description": "ISO 8601 read timestamp"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "cached_at"
-                  ],
-                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
-                  "examples": [
-                    {
-                      "data": [],
-                      "cursor": null,
-                      "cached_at": "2026-10-16T09:24:00+00:00"
-                    }
-                  ],
-                  "x-sdk": true
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "from",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "to",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "types",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bridgeHmac": []
-          }
-        ]
-      }
-    },
     "/vaccines": {
       "get": {
         "operationId": "_read_vaccines",
@@ -3252,6 +3147,71 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
+    "/timeline": {
+      "post": {
+        "operationId": "_read_timeline",
+        "summary": "POST timeline",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimelineItem"
+                      }
+                    },
+                    "cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Opaque pagination/continuation cursor; per-route semantics"
+                    },
+                    "cached_at": {
+                      "type": "string",
+                      "description": "ISO 8601 read timestamp"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "cached_at"
+                  ],
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "examples": [
+                    {
+                      "data": [],
+                      "cursor": null,
+                      "cached_at": "2026-10-16T09:24:00+00:00"
+                    }
+                  ],
+                  "x-sdk": true
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelineRequest"
               }
             }
           }
@@ -4964,6 +4924,57 @@
             "q": "ferritin",
             "types": "document,medication",
             "limit": 5
+          }
+        ],
+        "x-sdk": true
+      },
+      "TimelineRequest": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque continuation cursor from the previous page"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Comma-separated entity types; omit to merge every kind"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 lower bound (inclusive)"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 upper bound (inclusive)"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Page size (1-100; default 50)"
+          }
+        },
+        "description": "Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id.",
+        "examples": [
+          {
+            "cursor": null,
+            "type": "observation,document",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-12-31T23:59:59+00:00",
+            "limit": 20
           }
         ],
         "x-sdk": true

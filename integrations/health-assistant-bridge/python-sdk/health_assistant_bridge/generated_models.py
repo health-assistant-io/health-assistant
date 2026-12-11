@@ -3,7 +3,7 @@
 # schema; hand-edits are overwritten by regeneration (plan 32 ADR-0040 D11).
 from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar("T")
 
@@ -1095,6 +1095,15 @@ class TimelineItem(BaseModel):
     title: Optional[str] = None
     subtitle: Optional[str] = None
     date: Optional[str]
+
+class TimelineRequest(BaseModel):
+    """Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id."""
+    model_config = ConfigDict(populate_by_name=True)
+    cursor: Optional[str] = None
+    type: Optional[str] = None
+    from_: Optional[str] = Field(None, alias="from")
+    to: Optional[str] = None
+    limit: Optional[int] = None
 
 class ToolCallFrame(BaseModel):
     """Family core"""

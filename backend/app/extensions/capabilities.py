@@ -125,6 +125,10 @@ CAPABILITY_PERMISSIONS: dict[str, frozenset[Permission]] = {
             # re-intersects with the owner's live role, and a credential
             # without ``ai:use`` is refused at the AI seams.
             Permission.PATIENT_READ,
+            # Grant management is an owner/ADMIN surface (the route handler
+            # additionally requires ADMIN-level patient reach); without this
+            # scope the bridge principal can never list or revoke a grant.
+            Permission.PATIENT_GRANT,
             Permission.CLINICAL_READ,
             Permission.CLINICAL_WRITE,
             Permission.DOCUMENT_READ,

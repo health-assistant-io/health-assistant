@@ -936,6 +936,31 @@ def _authored_components(extracted):
         ),
         example={"q": "ferritin", "types": "document,medication", "limit": 5},
     )
+    c["TimelineRequest"] = _obj(
+        {
+            "cursor": _nullable(_s("Opaque continuation cursor from the previous page")),
+            "type": _nullable(
+                _s("Comma-separated entity types; omit to merge every kind")
+            ),
+            "from": _nullable(_s("ISO 8601 lower bound (inclusive)")),
+            "to": _nullable(_s("ISO 8601 upper bound (inclusive)")),
+            "limit": _nullable(
+                {"type": "integer", "description": "Page size (1-100; default 50)"}
+            ),
+        },
+        description=(
+            "Bridge timeline request (W3.0.6). Filters travel in the signed "
+            "body, never the URL, so uvicorn's access log cannot record care "
+            "dates or the cursor's embedded record id."
+        ),
+        example={
+            "cursor": None,
+            "type": "observation,document",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-12-31T23:59:59+00:00",
+            "limit": 20,
+        },
+    )
     c["SearchHit"] = _obj(
         {
             "type": _s(
@@ -2308,6 +2333,7 @@ def _handler_request_overrides():
         "_update_examination": "ExaminationUpdateRequest",
         "_update_document": "DocumentUpdateRequest",
         "_search": "SearchRequest",
+        "_read_timeline": "TimelineRequest",
         "_create_doctor": "DoctorCreateRequest",
         "_update_doctor": "DoctorUpdateRequest",
         "_notification_set_preference": "PreferenceToggleRequest",
@@ -2353,7 +2379,7 @@ def _response_table(authored):
         ("PATCH", "documents/{doc_id}"): comp("DocumentSummary"),
         ("PUT", "examinations/{exam_id}"): comp("ExaminationDetail"),
         ("POST", "search"): comp("SearchResponse"),
-        ("GET", "timeline"): env("TimelineItem"),
+        ("POST", "timeline"): env("TimelineItem"),
         ("GET", "grants"): env("GrantSummary"),
         ("DELETE", "grants/{grant_id}"): comp("GrantSummary"),
         ("GET", "ai/sessions"): comp("SessionListResponse"),
@@ -2439,6 +2465,13 @@ def _route_examples():
     the conformance tests."""
     return {
         ("POST", "map"): {"unmapped_metrics": [{"name": "Serum iron", "code": None}]},
+        ("POST", "timeline"): {
+            "cursor": None,
+            "type": "observation,document",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-12-31T23:59:59+00:00",
+            "limit": 20,
+        },
         ("POST", "sync"): {
             "client_version": "2.1.0",
             "source_system": "myhealth",
@@ -2876,7 +2909,7 @@ def _component_examples(components, by_key):
         ("PATCH", "documents/{doc_id}", "DocumentUpdateRequest", "DocumentSummary"),
         ("PUT", "examinations/{exam_id}", "ExaminationUpdateRequest", "ExaminationDetail"),
         ("POST", "search", "SearchRequest", "SearchResponse"),
-        ("GET", "timeline", None, "TimelineItem"),
+        ("POST", "timeline", "TimelineRequest", "TimelineItem"),
         ("GET", "grants", None, "GrantSummary"),
         ("DELETE", "grants/{grant_id}", None, "GrantSummary"),
         ("GET", "documents/{doc_id}/text", None, "DocumentText"),

@@ -1249,6 +1249,15 @@ data class TimelineItem(
 )
 
 @Serializable
+data class TimelineRequest(
+    val cursor: String? = null,
+    val type: String? = null,
+    @SerialName("from") val fromDate: String? = null,
+    val to: String? = null,
+    val limit: Int? = null,
+)
+
+@Serializable
 data class ToolCallFrame(
     val event: String,
     val id: String,

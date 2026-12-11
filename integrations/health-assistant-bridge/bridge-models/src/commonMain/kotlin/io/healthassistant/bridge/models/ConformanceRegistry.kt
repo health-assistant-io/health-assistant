@@ -136,6 +136,7 @@ object ConformanceRegistry {
         "SyncResponse" to SyncResponse.serializer(),
         "TaskFrame" to TaskFrame.serializer(),
         "TimelineItem" to TimelineItem.serializer(),
+        "TimelineRequest" to TimelineRequest.serializer(),
         "ToolCallFrame" to ToolCallFrame.serializer(),
         "TranscribeRequest" to TranscribeRequest.serializer(),
         "TranscriptionResult" to TranscriptionResult.serializer(),

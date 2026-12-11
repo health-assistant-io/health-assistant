@@ -1,9 +1,11 @@
 """W3.0.7 — patient-scoped outbound grants over the bridge.
 
 ``GET /grants`` returns only the bound patient's ledger; ``DELETE
-/grants/{id}`` is tenant- and patient-scoped, idempotent and audited. A grant
-belonging to another patient (same tenant included) is a hidden 404, and the
-whole surface is behind ``BRIDGE_GRANTS_ENABLED`` (off → 404).
+/grants/{id}`` is tenant- and patient-scoped, idempotent and audited. Both
+require ``patient:grant`` and ADMIN-level reach: a READ/WRITE grant (or a
+credential narrowed to ``patient:read``) is refused. A grant belonging to
+another patient (same tenant included) is a hidden 404, and the whole surface
+is behind ``BRIDGE_GRANTS_ENABLED`` (off → 404).
 """
 
 import logging
@@ -15,6 +17,7 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
+from app.core.errors import AuthorizationError, NotFoundError
 from app.extensions.builtin.health_assistant_bridge.provider import (
     HealthAssistantBridgeProvider,
 )
@@ -120,20 +123,50 @@ async def bridge_ctx():
     }
 
 
-async def _seed_grant(ctx, *, patient_id, status=GrantStatus.ACTIVE) -> PatientAccessGrant:
+async def _seed_grant(
+    ctx,
+    *,
+    patient_id,
+    status=GrantStatus.ACTIVE,
+    permission=GrantPermission.READ,
+) -> PatientAccessGrant:
     async with AsyncSessionLocal() as db:
         grant = PatientAccessGrant(
             tenant_id=ctx["tenant_id"],
             patient_id=patient_id,
             grantee_user_id=ctx["grantee_id"],
-            permission=GrantPermission.READ,
-            source=GrantSource.PATIENT,
+            permission=permission,
+            source=GrantSource.ADMIN,
             status=status,
         )
         db.add(grant)
         await db.commit()
         await db.refresh(grant)
     return grant
+
+
+async def _grantee_integration(ctx):
+    """A second bridge instance owned by the grantee, bound to patient A."""
+    integration_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserIntegration(
+                id=integration_id,
+                tenant_id=ctx["tenant_id"],
+                user_id=ctx["grantee_id"],
+                patient_id=ctx["patient_a"],
+                provider="health_assistant_bridge",
+                status="ACTIVE",
+                user_config={},
+            )
+        )
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        return (
+            await db.execute(
+                select(UserIntegration).where(UserIntegration.id == integration_id)
+            )
+        ).scalar_one()
 
 
 async def _list(ctx):
@@ -169,6 +202,130 @@ async def test_list_is_patient_scoped(bridge_ctx):
     assert result["data"][0]["grantee_label"] == "Dr Ada Lovelace"
     assert result["data"][0]["permission"] == "read"
     assert result["data"][0]["status"] == "active"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("permission", [GrantPermission.READ, GrantPermission.WRITE])
+async def test_list_requires_admin_reach(bridge_ctx, permission):
+    """A READ/WRITE care-team grant cannot enumerate the patient's ledger."""
+    await _seed_grant(
+        bridge_ctx,
+        patient_id=bridge_ctx["patient_a"],
+        permission=permission,
+    )
+    integration = await _grantee_integration(bridge_ctx)
+    provider = HealthAssistantBridgeProvider()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path="grants",
+            method="GET",
+            request=_get_request(),
+        )
+
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_list_refused_without_grant_permission(bridge_ctx):
+    """A credential narrowed to ``patient:read`` cannot list grants."""
+    from app.services.integration.integration_actor import resolve_integration_actor
+    from app.services.integration.integration_principals import (
+        active_principal_for_integration,
+    )
+
+    await _seed_grant(bridge_ctx, patient_id=bridge_ctx["patient_a"])
+    integration = await _grantee_integration(bridge_ctx)
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        principal = await active_principal_for_integration(db, integration)
+        principal.scopes = ["patient:read"]
+        db.add(principal)
+        await db.commit()
+    provider = HealthAssistantBridgeProvider()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path="grants",
+            method="GET",
+            request=_get_request(),
+        )
+
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_revoke_write_only_refused(bridge_ctx):
+    """A WRITE grant is not grant-management authority: revoke is refused."""
+    grant = await _seed_grant(
+        bridge_ctx, patient_id=bridge_ctx["patient_a"], permission=GrantPermission.WRITE
+    )
+    integration = await _grantee_integration(bridge_ctx)
+    provider = HealthAssistantBridgeProvider()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"grants/{grant.id}",
+            method="DELETE",
+            request=_get_request(),
+        )
+
+    assert exc.value.status_code == 403
+    async with AsyncSessionLocal() as db:
+        stored = await db.get(PatientAccessGrant, grant.id)
+        assert stored.status == GrantStatus.ACTIVE
+
+
+@pytest.mark.asyncio
+async def test_admin_grant_holder_can_list(bridge_ctx):
+    """An ADMIN-level grant confers grant-management reach (list succeeds)."""
+    grant = await _seed_grant(
+        bridge_ctx, patient_id=bridge_ctx["patient_a"], permission=GrantPermission.ADMIN
+    )
+    integration = await _grantee_integration(bridge_ctx)
+    provider = HealthAssistantBridgeProvider()
+
+    result = await provider.handle_api_request(
+        integration=integration,
+        path="grants",
+        method="GET",
+        request=_get_request(),
+    )
+
+    assert [item["id"] for item in result["data"]] == [str(grant.id)]
+
+
+@pytest.mark.asyncio
+async def test_owner_revoke_ends_grantee_access(bridge_ctx):
+    """The owner revokes the grant; the grantee's next read is a hidden 404."""
+    grant = await _seed_grant(
+        bridge_ctx, patient_id=bridge_ctx["patient_a"], permission=GrantPermission.ADMIN
+    )
+    grantee_integration = await _grantee_integration(bridge_ctx)
+    provider = HealthAssistantBridgeProvider()
+
+    before = await provider.handle_api_request(
+        integration=grantee_integration,
+        path="medications",
+        method="GET",
+        request=_get_request(),
+    )
+    assert "data" in before
+
+    revoked = await _revoke(bridge_ctx, grant.id)
+    assert revoked["status"] == "revoked"
+
+    with pytest.raises(NotFoundError) as exc:
+        await provider.handle_api_request(
+            integration=grantee_integration,
+            path="medications",
+            method="GET",
+            request=_get_request(),
+        )
+    assert exc.value.status_code == 404
 
 
 @pytest.mark.asyncio

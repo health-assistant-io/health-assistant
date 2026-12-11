@@ -285,35 +285,6 @@
     "GET status": {
       "auth": "liveness-or-hmac"
     },
-    "GET timeline": {
-      "auth": "hmac",
-      "query": [
-        {
-          "name": "cursor",
-          "type": "string"
-        },
-        {
-          "name": "from",
-          "type": "string"
-        },
-        {
-          "name": "limit",
-          "type": "string"
-        },
-        {
-          "name": "to",
-          "type": "string"
-        },
-        {
-          "name": "type",
-          "type": "string"
-        },
-        {
-          "name": "types",
-          "type": "string"
-        }
-      ]
-    },
     "GET vaccines": {
       "auth": "hmac",
       "query": [
@@ -579,6 +550,16 @@
         ]
       }
     },
+    "POST timeline": {
+      "auth": "hmac",
+      "requestExample": {
+        "cursor": null,
+        "type": "observation,document",
+        "from": "2026-01-01T00:00:00+00:00",
+        "to": "2026-12-31T23:59:59+00:00",
+        "limit": 20
+      }
+    },
     "POST vaccines": {
       "auth": "hmac",
       "requestExample": {
@@ -731,8 +712,9 @@
       "requestComponent": "SearchRequest"
     },
     {
-      "route": "GET timeline",
-      "responseComponent": "TimelineItem"
+      "route": "POST timeline",
+      "responseComponent": "TimelineItem",
+      "requestComponent": "TimelineRequest"
     },
     {
       "route": "GET grants",
@@ -2273,7 +2255,7 @@
           "cached_at": "2026-10-16T09:24:00+00:00"
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "ReferenceRange": {
         "decode": {
@@ -2576,7 +2558,24 @@
           "date": "2026-09-30T08:15:00+00:00"
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
+      },
+      "TimelineRequest": {
+        "decode": {
+          "cursor": null,
+          "type": "observation,document",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-12-31T23:59:59+00:00",
+          "limit": 20
+        },
+        "request": {
+          "cursor": null,
+          "type": "observation,document",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-12-31T23:59:59+00:00",
+          "limit": 20
+        },
+        "level": "L3"
       },
       "ToolCallFrame": {
         "decode": {

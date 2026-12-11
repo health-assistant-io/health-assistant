@@ -190,7 +190,7 @@ PATIENT_READ_ROUTES: list[tuple[str, str]] = [
     ("GET", "changes"),
     ("GET", "biomarkers"),
     ("POST", "search"),
-    ("GET", "timeline"),
+    ("POST", "timeline"),
 ]
 
 
@@ -211,12 +211,13 @@ async def test_narrowed_principal_is_refused_on_every_patient_read():
         integration = await _load_integration(ctx["integration_id"])
         provider = HealthAssistantBridgeProvider()
         for method, path in PATIENT_READ_ROUTES:
+            request = _post_request({}) if method == "POST" else _get_request()
             with pytest.raises(AuthorizationError) as excinfo:
                 await provider.handle_api_request(
                     integration=integration,
                     path=path,
                     method=method,
-                    request=_get_request(),
+                    request=request,
                 )
             assert excinfo.value.status_code == 403, (
                 f"{method} /{path} did not refuse the narrowed principal: {excinfo.value!r}"
@@ -354,8 +355,8 @@ async def test_timeline_clinical_read_only_omits_documents():
         result = await provider.handle_api_request(
             integration=integration,
             path="timeline",
-            method="GET",
-            request=_get_request(),
+            method="POST",
+            request=_post_request({}),
         )
         assert "data" in result
         assert not [item for item in result["data"] if item["type"] == "document"]
@@ -374,8 +375,8 @@ async def test_timeline_document_read_only_403():
             await provider.handle_api_request(
                 integration=integration,
                 path="timeline",
-                method="GET",
-                request=_get_request(),
+                method="POST",
+                request=_post_request({}),
             )
         assert excinfo.value.status_code == 403
     finally:

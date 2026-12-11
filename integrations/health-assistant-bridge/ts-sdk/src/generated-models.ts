@@ -1257,6 +1257,15 @@ export interface TimelineItem {
   date: string | null;
 }
 
+export interface TimelineRequest {
+/** Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id. */
+  cursor?: string | null;
+  type?: string | null;
+  from?: string | null;
+  to?: string | null;
+  limit?: number | null;
+}
+
 export interface ToolCallFrame {
 /** Family core */
   event: "tool_call";

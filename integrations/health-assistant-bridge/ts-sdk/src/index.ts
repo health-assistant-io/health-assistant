@@ -761,7 +761,9 @@ export class HealthAssistantBridgeClient {
     );
   }
 
-  /** Read the merged, newest-first patient timeline (opaque cursor). */
+  /** Read the merged, newest-first patient timeline (opaque cursor). The
+   *  filters travel in the signed body so access logs never record care
+   *  dates or the cursor's embedded record id. */
   async readTimeline(params: {
     cursor?: string;
     type?: string;
@@ -770,14 +772,9 @@ export class HealthAssistantBridgeClient {
     limit?: number;
   } = {}): Promise<ReadEnvelope<TimelineItem>> {
     return this.json<ReadEnvelope<TimelineItem>>(
-      "GET",
-      this.query("/timeline", {
-        cursor: params.cursor,
-        type: params.type,
-        from: params.from,
-        to: params.to,
-        limit: params.limit,
-      }),
+      "POST",
+      "/timeline",
+      this.body(params),
     );
   }
 

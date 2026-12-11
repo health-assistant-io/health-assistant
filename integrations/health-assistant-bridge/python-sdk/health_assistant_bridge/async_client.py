@@ -76,6 +76,7 @@ from .generated_models import (
     SyncRequest,
     SyncResponse,
     TimelineItem,
+    TimelineRequest,
     TranscribeRequest,
     TranscriptionResult,
     TriggerCreateRequest,
@@ -621,19 +622,18 @@ class AsyncHealthAssistantBridgeClient:
         to: Optional[str] = None,
         limit: Optional[int] = None,
     ) -> ReadEnvelope[TimelineItem]:
-        """Read the merged, newest-first patient timeline (opaque cursor)."""
+        """Read the merged, newest-first patient timeline (opaque cursor).
+
+        The filters travel in the signed body so access logs never record care
+        dates or the cursor's embedded record id.
+        """
+        body = TimelineRequest(
+            cursor=cursor, type=type, from_=from_, to=to, limit=limit
+        )
         return self._envelope(
             TimelineItem,
             await self._json_request(
-                "GET",
-                "/timeline",
-                params={
-                    "cursor": cursor,
-                    "type": type,
-                    "from": from_,
-                    "to": to,
-                    "limit": limit,
-                },
+                "POST", "/timeline", body=self._body(body)
             ),
         )
 
@@ -944,7 +944,7 @@ class AsyncHealthAssistantBridgeClient:
     @staticmethod
     def _body(model) -> bytes:
         """Serialise a generated request model to the bytes that get signed."""
-        return model.model_dump_json(exclude_unset=True).encode()
+        return model.model_dump_json(exclude_unset=True, by_alias=True).encode()
 
     @staticmethod
     def _envelope(item, payload) -> ReadEnvelope:

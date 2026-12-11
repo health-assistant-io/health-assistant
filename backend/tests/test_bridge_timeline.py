@@ -10,7 +10,7 @@ observation value never reach ``caplog``).
 import datetime
 import logging
 import uuid
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -43,9 +43,10 @@ def _enable_timeline(monkeypatch):
     monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", True)
 
 
-def _get_request(params: dict | None = None) -> MagicMock:
-    req = MagicMock()
-    req.query_params = params or {}
+def _post_request(payload: dict | None = None) -> AsyncMock:
+    req = AsyncMock()
+    req.json = AsyncMock(return_value=payload or {})
+    req.query_params = {}
     return req
 
 
@@ -193,13 +194,13 @@ async def _seed_dose(ctx, *, when):
         await db.commit()
 
 
-async def _timeline(ctx, params=None):
+async def _timeline(ctx, payload=None):
     provider = HealthAssistantBridgeProvider()
     return await provider.handle_api_request(
         integration=ctx["integration"],
         path="timeline",
-        method="GET",
-        request=_get_request(params),
+        method="POST",
+        request=_post_request(payload),
     )
 
 
@@ -289,8 +290,8 @@ async def test_timeline_unknown_cursor_is_400(bridge_ctx):
         await provider.handle_api_request(
             integration=bridge_ctx["integration"],
             path="timeline",
-            method="GET",
-            request=_get_request({"cursor": "not-a-cursor"}),
+            method="POST",
+            request=_post_request({"cursor": "not-a-cursor"}),
         )
     assert (exc.value.status_code, exc.value.code) == (400, "validation")
 
@@ -316,8 +317,8 @@ async def test_timeline_foreign_patient_is_404(bridge_ctx):
         await provider.handle_api_request(
             integration=integration,
             path="timeline",
-            method="GET",
-            request=_get_request(),
+            method="POST",
+            request=_post_request(),
         )
     assert exc.value.status_code == 404
 
@@ -332,8 +333,8 @@ async def test_timeline_flag_off_404(bridge_ctx, monkeypatch):
         await provider.handle_api_request(
             integration=bridge_ctx["integration"],
             path="timeline",
-            method="GET",
-            request=_get_request(),
+            method="POST",
+            request=_post_request(),
         )
     assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
 

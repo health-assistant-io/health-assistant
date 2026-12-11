@@ -29,10 +29,17 @@ HEADER = """\
 # schema; hand-edits are overwritten by regeneration (plan 32 ADR-0040 D11).
 from typing import Any, Dict, Generic, List, Literal, Optional, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar("T")
 """
+
+#: Wire fields that are Python keywords/reserved → generated attribute name.
+#: ``Field(alias=...)`` keeps the wire name; ``populate_by_name`` lets callers
+#: construct with the attribute name and the clients serialize by alias.
+FIELD_NAME_OVERRIDES = {
+    ("TimelineRequest", "from"): "from_",
+}
 
 
 def _unwrap_nullable(prop):
@@ -117,14 +124,35 @@ def _emit_component(name, comp, components, lines):
         lines.append("    pass")
         lines.append("")
         return
+    field_lines = []
+    aliased = False
     for field, prop in props.items():
         if generic and field == "data":
-            lines.append("    data: List[T]")
+            field_lines.append("    data: List[T]")
+            continue
+        field_name = FIELD_NAME_OVERRIDES.get((name, field), field)
+        if field_name != field:
+            aliased = True
+            _, wrap_optional = _default(prop, field in required)
+            type_expr = _py_type(prop, components, quotes=True, wrap_optional=wrap_optional)
+            if field in required:
+                field_lines.append(
+                    f"    {field_name}: {type_expr} = Field(alias={json.dumps(field)})"
+                )
+            else:
+                default_value = prop.get("default", None)
+                field_lines.append(
+                    f"    {field_name}: {type_expr} = "
+                    f"Field({default_value!r}, alias={json.dumps(field)})"
+                )
             continue
         default, wrap_optional = _default(prop, field in required)
-        lines.append(
-            f"    {field}: {_py_type(prop, components, quotes=True, wrap_optional=wrap_optional)}{default}"
+        field_lines.append(
+            f"    {field_name}: {_py_type(prop, components, quotes=True, wrap_optional=wrap_optional)}{default}"
         )
+    if aliased:
+        lines.append("    model_config = ConfigDict(populate_by_name=True)")
+    lines.extend(field_lines)
     lines.append("")
 
 

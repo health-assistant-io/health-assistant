@@ -1,5 +1,7 @@
 package io.healthassistant.bridge
 
+import io.healthassistant.bridge.models.GrantSummary
+import io.healthassistant.bridge.models.TimelineItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -349,6 +351,34 @@ class BridgeClient(
         val qs = if (params.isEmpty()) "" else "?" + params.joinToString("&")
         return requestText("GET", "/changes$qs")
     }
+
+    /** `POST /timeline` — the merged, newest-first patient timeline. Filters
+     *  travel in the signed body (never the URL), so access logs cannot record
+     *  care dates or the cursor's embedded record id. */
+    suspend fun readTimeline(
+        cursor: String? = null,
+        type: String? = null,
+        from: String? = null,
+        to: String? = null,
+        limit: Int? = null,
+    ): ReadEnvelope<TimelineItem> {
+        val payload = buildJsonObject {
+            cursor?.let { put("cursor", it) }
+            type?.let { put("type", it) }
+            from?.let { put("from", it) }
+            to?.let { put("to", it) }
+            limit?.let { put("limit", it) }
+        }
+        val body = json.encodeToString(JsonObject.serializer(), payload).encodeToByteArray()
+        return decode(
+            requestText("POST", "/timeline", body),
+            ReadEnvelope.serializer(TimelineItem.serializer()),
+        )
+    }
+
+    /** `GET /grants` — the bound patient's outbound access grants. */
+    suspend fun listGrants(): ReadEnvelope<GrantSummary> =
+        readEnvelope("/grants", GrantSummary.serializer())
 
     // --- Phase 6: clinical-record mutations ---------------------------
     //

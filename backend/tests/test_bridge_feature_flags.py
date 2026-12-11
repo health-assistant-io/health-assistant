@@ -175,8 +175,8 @@ async def test_timeline_flag_off_404(bridge_ctx, monkeypatch):
         await provider.handle_api_request(
             integration=bridge_ctx["integration"],
             path="timeline",
-            method="GET",
-            request=_get_request(),
+            method="POST",
+            request=_post_request({}),
         )
     assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
 

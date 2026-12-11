@@ -1825,6 +1825,57 @@
       ],
       "x-sdk": true
     },
+    "TimelineRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Opaque continuation cursor from the previous page"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Comma-separated entity types; omit to merge every kind"
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 lower bound (inclusive)"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 upper bound (inclusive)"
+        },
+        "limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Page size (1-100; default 50)"
+        }
+      },
+      "description": "Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id.",
+      "examples": [
+        {
+          "cursor": null,
+          "type": "observation,document",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-12-31T23:59:59+00:00",
+          "limit": 20
+        }
+      ],
+      "x-sdk": true
+    },
     "SearchHit": {
       "type": "object",
       "properties": {
@@ -10115,41 +10166,6 @@
     },
     {
       "method": "GET",
-      "path": "timeline",
-      "pattern": "timeline",
-      "handler": "_read_timeline",
-      "auth": "hmac",
-      "query": [
-        {
-          "name": "cursor",
-          "type": "string"
-        },
-        {
-          "name": "from",
-          "type": "string"
-        },
-        {
-          "name": "limit",
-          "type": "string"
-        },
-        {
-          "name": "to",
-          "type": "string"
-        },
-        {
-          "name": "type",
-          "type": "string"
-        },
-        {
-          "name": "types",
-          "type": "string"
-        }
-      ],
-      "envelopeComponent": "ReadEnvelope",
-      "responseItem": "TimelineItem"
-    },
-    {
-      "method": "GET",
       "path": "vaccines",
       "pattern": "vaccines",
       "handler": "_read_vaccines",
@@ -10495,6 +10511,18 @@
         "$ref": "#/components/SyncRequest"
       },
       "component": "SyncResponse"
+    },
+    {
+      "method": "POST",
+      "path": "timeline",
+      "pattern": "timeline",
+      "handler": "_read_timeline",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/TimelineRequest"
+      },
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "TimelineItem"
     },
     {
       "method": "POST",
