@@ -2729,6 +2729,28 @@
       "typed": true,
       "body": {
         "detail": {
+          "code": "integration_revoked",
+          "message": "This integration no longer exists."
+        }
+      },
+      "note": "W3 — the integration instance was deleted; the app may purge local data"
+    },
+    {
+      "status": 403,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "integration_revoked",
+          "message": "This integration is disabled."
+        }
+      },
+      "note": "W3 — the integration instance exists but is not ACTIVE; same stable code, 403"
+    },
+    {
+      "status": 404,
+      "typed": true,
+      "body": {
+        "detail": {
           "code": "not_found",
           "message": "Examination not found for this patient."
         }

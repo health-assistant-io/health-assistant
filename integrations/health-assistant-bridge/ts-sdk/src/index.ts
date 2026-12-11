@@ -189,8 +189,9 @@ const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
  * from the typed detail envelope `{detail: {code, message}}`; undefined for
  * older servers that answer with a plain-string detail (the raw body stays
  * available as `body`). The closed vocabulary (`not_found`/404,
- * `turn_conflict`/409, `hitl_conflict`/409, `validation`/400) is documented
- * in the bridge docs' Errors table — switch on `err.code`.
+ * `integration_revoked`/404|403, `turn_conflict`/409, `hitl_conflict`/409,
+ * `validation`/400) is documented in the bridge docs' Errors table — switch
+ * on `err.code` (a revoked connection is `integration_revoked`).
  */
 export class BridgeException extends Error {
   /** The HTTP status code. */

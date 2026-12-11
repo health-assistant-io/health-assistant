@@ -145,6 +145,11 @@ class BridgeError(ValueError):
     * ``hitl_conflict`` (409) — the HITL proposal was already resolved
     * ``validation``    (400) — malformed input / failed guard; also the
       default for a bare :class:`ValueError` reaching the proxy
+
+    :func:`app.api.v1.endpoints.integrations._revoked` answers the
+    proxy-enforced ``integration_revoked`` (404 deleted / 403 disabled)
+    without a :class:`BridgeError` site — the app uses it to purge a
+    connection, distinct from the generic auth 401s.
     """
 
     def __init__(self, status_code: int, code: str, message: str) -> None:

@@ -761,6 +761,7 @@ published schema's `errors.codes` is extracted from the live
 | Code | HTTP | Raised when |
 |---|---|---|
 | `not_found` | 404 | A foreign or missing session / examination / document / clinical event / medication / allergy / vaccine / doctor / notification / device row, or a HITL proposal not visible to the session/tenant/user — patient-scoped isolation means "someone else's" and "doesn't exist" are indistinguishable by design. |
+| `integration_revoked` | 404 / 403 | The **connection itself** is gone or off: `404` when the integration instance was deleted, `403` when it exists but is not `ACTIVE` (disabled / expired / errored) or its whole domain was disabled by an admin. Every route — including the unsigned `GET /status` probe — answers it, so the app can tell a genuine revocation apart from a generic `401` (HMAC / timestamp / replay) and purge local state. |
 | `turn_conflict` | 409 | The session's single-flight turn lock is held — another chat/resume turn is already streaming (retry after it finishes; a new turn, not a replay). |
 | `hitl_conflict` | 409 | The HITL proposal was already resolved (a repeat `resolve` call). |
 | `validation` | 400 | Malformed input or a failed guard: blank/oversized `message`/`title`, malformed ids, invalid base64, the upload size cap, unknown `/changes` types, bad enum values, and the `/ai/transcribe` input guards (empty audio, a MIME outside the shared audio allowlist, audio beyond `AI_STT_MAX_AUDIO_BYTES`, an unresolvable STT target). |
@@ -805,9 +806,12 @@ The status is still 400; SDKs decode both shapes — `code` is
 **SDK surfaces.** Kotlin: `BridgeException.code` plus the typed subclasses
 `NotFoundException` (404), `TurnConflictException` (409/`turn_conflict`),
 `HitlConflictException` (409/`hitl_conflict`), thrown from
-`requestText` / `requestBytes` / `requestLines` / `chat`. TypeScript:
+`requestText` / `requestBytes` / `requestLines` / `chat`. A 404
+`integration_revoked` arrives as `NotFoundException` with
+`.code == "integration_revoked"`; branch on `code`, not the subclass. TypeScript:
 `BridgeException.code` (switch on it — there are no subclasses), thrown
-from `request` / `requestLines`.
+from `request` / `requestLines`. The generated `BridgeErrorCode` union /
+`Literal` (Python) and `BRIDGE_ERROR_CODES` include the new code.
 
 **Relationship to SSE `flow_failed` frames.** Errors raised *before* a
 stream starts (isolation, lock, payload guards) are the HTTP errors above.

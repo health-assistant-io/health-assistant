@@ -715,11 +715,13 @@ class BridgeClient(
  * the stable error code decoded from the typed detail envelope
  * `{detail: {code, message}}` — null for older servers that answer with a
  * plain-string detail (the raw body stays available as [body]). The closed
- * vocabulary (`not_found`/404, `turn_conflict`/409, `hitl_conflict`/409,
- * `validation`/400) is documented in the bridge docs' Errors table; typed
- * surfaces: [NotFoundException], [TurnConflictException],
- * [HitlConflictException] — otherwise a plain [BridgeException] (check
- * [code] to discriminate).
+ * vocabulary (`not_found`/404, `integration_revoked`/404|403,
+ * `turn_conflict`/409, `hitl_conflict`/409, `validation`/400) is documented
+ * in the bridge docs' Errors table; typed surfaces: [NotFoundException],
+ * [TurnConflictException], [HitlConflictException] — otherwise a plain
+ * [BridgeException] (check [code] to discriminate). A revoked connection
+ * arrives as a 404 [NotFoundException] or 403 [BridgeException] whose [code]
+ * is `integration_revoked`; branch on [code], not the status, to purge.
  */
 open class BridgeException(val statusCode: Int, val body: String, val code: String? = null) :
     Exception("HTTP $statusCode: $body") {

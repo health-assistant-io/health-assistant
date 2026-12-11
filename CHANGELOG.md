@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A revoked connection now says so.** A bridge request against a deleted integration answers `404` and a disabled (non-`ACTIVE`) one `403`, both with the stable typed code `integration_revoked` - including the unsigned `GET /status` probe. The app can finally tell a genuine revocation apart from the generic `401` (HMAC/timestamp/replay) it must not purge on. The code is in the published schema's error vocabulary, so the generated Python/TS/Kotlin model layers and `BridgeException.code` surface it.
+
 ## [v0.15.0-rc.5] - 2026-12-11
 
 ### Added
