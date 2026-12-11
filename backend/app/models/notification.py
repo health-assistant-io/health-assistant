@@ -397,10 +397,12 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     # owner (a user may have several integrations), but the challenge handshake
     # scopes a pending endpoint to exactly this instance so another leaked
     # bridge credential cannot confirm it. NULL for rows registered before
-    # the challenge handshake existed.
+    # the challenge handshake existed — and after their integration is deleted:
+    # SET NULL (not CASCADE) keeps the device reachable for the revocation
+    # notice that must still be delivered to it.
     integration_id = Column(
         UUID(as_uuid=True),
-        ForeignKey("user_integrations.id", ondelete="CASCADE"),
+        ForeignKey("user_integrations.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )

@@ -488,6 +488,95 @@ class TestTypedErrorsThroughTheProxy:
             assert probe.value.status_code == 403
             assert probe.value.detail["code"] == "integration_revoked"
 
+    async def test_admin_disabled_domain_is_403_even_with_a_live_provider(
+        self, typed_err_ctx
+    ):
+        """W3 BLOCKER: the admin reload never unregisters the old provider, so
+        the proxy used to keep serving a SYSTEM_ADMIN-disabled domain. The
+        disable evicts the provider before the reload: a signed route and the
+        unsigned probe both answer the typed 403, and a re-enable restores
+        service."""
+        from sqlalchemy import delete
+
+        from app.api.v1.endpoints import integrations as ep
+        from app.api.v1.endpoints.admin_integrations import (
+            disable_system_integration,
+            enable_system_integration,
+        )
+        from app.core.database import AsyncSessionLocal
+        from app.core.security import TokenData
+        from app.extensions.builtin.health_assistant_bridge.provider import (
+            HealthAssistantBridgeProvider,
+        )
+        from app.extensions.registry import integration_registry
+        from app.models.system_integration import SystemIntegration
+
+        ctx = typed_err_ctx
+        domain = "health_assistant_bridge"
+        admin = TokenData(user_id=uuid.uuid4(), tenant_id=uuid.uuid4(), role="SYSTEM_ADMIN")
+
+        previous_provider = integration_registry._providers.get(domain)
+        previous_flow = integration_registry._config_flows.get(domain)
+        # A live provider is registered (the startup state the bug failed to
+        # clear on disable).
+        integration_registry._providers[domain] = HealthAssistantBridgeProvider()
+        try:
+            async with AsyncSessionLocal() as db:
+                await disable_system_integration(domain=domain, current_user=admin, db=db)
+
+            assert integration_registry.get_provider(domain) is None
+
+            async with AsyncSessionLocal() as db:
+                with pytest.raises(HTTPException) as exc:
+                    await ep.integration_api_proxy(
+                        domain=domain,
+                        integration_id=str(ctx["integration_id"]),
+                        path="observations",
+                        request=_signed_request(ctx["api_secret"], "GET", "observations"),
+                        db=db,
+                    )
+                assert exc.value.status_code == 403
+                assert exc.value.detail == {
+                    "code": "integration_revoked",
+                    "message": "This integration is disabled.",
+                }
+                with pytest.raises(HTTPException) as probe:
+                    await ep.integration_api_proxy(
+                        domain=domain,
+                        integration_id=str(ctx["integration_id"]),
+                        path="status",
+                        request=_unsigned_request(),
+                        db=db,
+                    )
+                assert probe.value.status_code == 403
+                assert probe.value.detail["code"] == "integration_revoked"
+
+            # Re-enable reloads the provider and restores service.
+            async with AsyncSessionLocal() as db:
+                await enable_system_integration(domain=domain, current_user=admin, db=db)
+            assert integration_registry.get_provider(domain) is not None
+
+            async with AsyncSessionLocal() as db:
+                liveness = await ep.integration_api_proxy(
+                    domain=domain,
+                    integration_id=str(ctx["integration_id"]),
+                    path="status",
+                    request=_signed_request(ctx["api_secret"], "GET", "status"),
+                    db=db,
+                )
+            assert liveness["status"] == "active"
+        finally:
+            async with AsyncSessionLocal() as db:
+                await db.execute(
+                    delete(SystemIntegration).where(SystemIntegration.domain == domain)
+                )
+                await db.commit()
+            integration_registry.unload(domain)
+            if previous_provider is not None:
+                integration_registry._providers[domain] = previous_provider
+            if previous_flow is not None:
+                integration_registry._config_flows[domain] = previous_flow
+
     async def test_bad_hmac_still_401_plain_detail(self, typed_err_ctx, ai_rate_redis):
         """An existing integration with a wrong signature keeps the generic
         401; it must never masquerade as a revocation (no purge)."""

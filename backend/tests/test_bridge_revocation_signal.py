@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -204,12 +203,103 @@ async def test_integration_delete_emits_access_revoked(world):
 
 
 @pytest.mark.asyncio
+async def test_integration_delete_delivers_access_revoked_to_the_device(world, monkeypatch):
+    """W3 BLOCKER: deleting the integration used to cascade the device's push
+    target away before the notice could be delivered, so a lost phone kept
+    cached PHI until the app was opened by hand. The target survives (FK
+    ``SET NULL``) and the ``access_revoked`` push reaches it with ``purge`` and
+    the connection id."""
+    from app.api.v1.endpoints.integrations import remove_integration
+    from app.models.notification import (
+        MobilePushTarget,
+        NotificationChannel,
+        NotificationDelivery,
+        NotificationStatus,
+    )
+    from app.services.notifications.mobile_push_service import register_device
+
+    async with AsyncSessionLocal() as db:
+        await register_device(
+            db,
+            user_id=world["owner_id"],
+            tenant_id=world["tenant_id"],
+            integration_id=world["integration_id"],
+            device_id="lost-phone",
+            platform="unifiedpush",
+            endpoint_url="https://ntfy.example.test/lost-phone",
+            challenge_id=None,
+        )
+
+    sent: list[tuple[str, dict]] = []
+
+    async def _record(target, payload):
+        sent.append((target.device_id, payload))
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush", _record
+    )
+    monkeypatch.setattr("app.workers.tasks.deliver_notification.delay", lambda *a, **k: None)
+
+    async with AsyncSessionLocal() as db:
+        await remove_integration(
+            integration_id=str(world["integration_id"]),
+            patient_id=str(world["patient_id"]),
+            current_user=_token(world["owner_id"], world["tenant_id"], role="USER"),
+            db=db,
+        )
+
+    [note] = await _security_events(world["patient_id"])
+
+    # The real delivery task the emit enqueued (delay is stubbed above). It
+    # runs its own event loop, so hand it to a worker thread.
+    import asyncio
+
+    from app.workers.tasks import deliver_notification
+
+    await asyncio.to_thread(deliver_notification, str(note.id))
+
+    assert len(sent) == 1
+    device_id, pushed = sent[0]
+    assert device_id == "lost-phone"
+    assert pushed["payload"]["code"] == ACCESS_REVOKED_CODE
+    assert pushed["payload"]["subject"] == "connection"
+    assert pushed["payload"]["purge"] is True
+    assert pushed["payload"]["connection_id"] == str(world["integration_id"])
+
+    async with AsyncSessionLocal() as db:
+        delivery = (
+            await db.execute(
+                select(NotificationDelivery).where(
+                    NotificationDelivery.notification_id == note.id,
+                    NotificationDelivery.channel == NotificationChannel.PUSH,
+                )
+            )
+        ).scalar_one()
+        target = (
+            await db.execute(
+                select(MobilePushTarget).where(MobilePushTarget.device_id == "lost-phone")
+            )
+        ).scalar_one()
+
+    assert delivery.status == NotificationStatus.DELIVERED
+    # Not an orphan of the deleted connector: the binding is cleared while the
+    # owner's device registration survives (delivery resolves by owner).
+    assert target.integration_id is None
+    assert target.is_active is True
+
+
+@pytest.mark.asyncio
 async def test_admin_disable_emits_access_revoked(world, monkeypatch):
     from app.api.v1.endpoints.admin_integrations import disable_system_integration
 
-    # The registry reload is irrelevant to the signal and would mutate global
-    # Extension state between tests.
-    monkeypatch.setattr(integration_registry, "initialize", AsyncMock())
+    # The revocation signal must be produced BEFORE the registry drops the
+    # provider: record whether the notice exists at reload time.
+    emitted_at_reload: list[bool] = []
+
+    async def _reload_after_emit(_db):
+        emitted_at_reload.append(bool(await _security_events(world["patient_id"])))
+
+    monkeypatch.setattr(integration_registry, "initialize", _reload_after_emit)
 
     inactive_patient = uuid.uuid4()
     async with AsyncSessionLocal() as db:
@@ -255,6 +345,8 @@ async def test_admin_disable_emits_access_revoked(world, monkeypatch):
     await _assert_owner_only(notes[0], world)
     # An already-inactive connector must not signal a purge.
     assert await _security_events(inactive_patient) == []
+    # The notice existed before the reload dropped the provider.
+    assert emitted_at_reload == [True]
 
 
 @pytest.mark.asyncio

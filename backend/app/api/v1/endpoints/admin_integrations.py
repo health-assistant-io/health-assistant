@@ -159,13 +159,11 @@ async def disable_system_integration(
 
     await db.commit()
 
-    # Trigger a registry reload so the provider is unloaded immediately.
-    from app.extensions.registry import integration_registry
-
-    await integration_registry.initialize(db)
-
     # W3.0.14: every patient whose app depends on the disabled connector gets
     # the fixed revocation signal (one per connection, deduped by subject).
+    # Emitted BEFORE the provider is dropped from the registry: the notice is
+    # produced while the connector still exists, so no reload ordering can
+    # swallow it.
     from app.services.notifications.revocation_signal import emit_access_revoked
 
     for tenant_id, patient_id, integration_id in affected:
@@ -174,5 +172,14 @@ async def disable_system_integration(
             patient_id=patient_id,
             connection_id=integration_id,
         )
+
+    # Trigger a registry reload so the provider is unloaded immediately. The
+    # eviction must come first: ``initialize`` only loads enabled domains and
+    # never clears a stale provider, so without it the disabled domain kept
+    # serving through the provider registered at startup.
+    from app.extensions.registry import integration_registry
+
+    integration_registry.unload(domain)
+    await integration_registry.initialize(db)
 
     return {"message": f"Integration {domain} disabled successfully."}

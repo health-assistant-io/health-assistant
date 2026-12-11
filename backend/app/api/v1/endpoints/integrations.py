@@ -1205,12 +1205,13 @@ async def remove_integration(
     revoked_patient_id = existing.patient_id
     revoked_tenant_id = existing.tenant_id
     revoked_integration_id = existing.id
-    await db.delete(existing)
-    await db.commit()
 
     # W3.0.14: tell the patient's owner the app's connection stopped working so
-    # the companion can purge the reported connector. After the commit — a
-    # rolled-back delete must never look like a revocation.
+    # the companion can purge the reported connector. Emitted BEFORE the row is
+    # deleted: the notice's delivery (Celery) resolves the owner's push targets
+    # afterwards, and a device that was bound to this integration must still be
+    # there to receive it. The FK is ON DELETE SET NULL (migration 0042), so the
+    # device row survives the delete — only the binding is cleared.
     from app.services.notifications.revocation_signal import emit_access_revoked
 
     await emit_access_revoked(
@@ -1218,6 +1219,9 @@ async def remove_integration(
         patient_id=revoked_patient_id,
         connection_id=revoked_integration_id,
     )
+
+    await db.delete(existing)
+    await db.commit()
     return {"message": "Integration removed successfully."}
 
 

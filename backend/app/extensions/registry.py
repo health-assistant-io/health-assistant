@@ -237,6 +237,18 @@ class IntegrationRegistry:
     def get_provider(self, domain: str) -> BaseHealthProvider | None:
         return self._providers.get(self._canon(domain))
 
+    def unload(self, domain: str) -> None:
+        """Evict a loaded extension so it stops serving (admin disable).
+
+        ``initialize`` only *adds* enabled domains — it never clears a stale
+        provider — so an eviction must happen before the reload. Without it a
+        domain disabled by a SYSTEM_ADMIN kept answering through the provider
+        registered at startup.
+        """
+        canon = self._canon(domain)
+        self._providers.pop(canon, None)
+        self._config_flows.pop(canon, None)
+
     def get_all_providers(self) -> list[BaseHealthProvider]:
         """All loaded provider instances (for generic shutdown / iteration)."""
         return list(self._providers.values())
