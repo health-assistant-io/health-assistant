@@ -17,11 +17,12 @@ from uuid import UUID
 
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from app.ai.providers.service import guard_api_base
 from app.core.database import AsyncSessionLocal
+from app.main import app
 from app.models.audit_model import AuditEvent
 from app.models.enums import Role
 from app.models.user_model import UserModel
@@ -57,12 +58,14 @@ async def test_user_create_rolls_back_when_audit_fails(
         raise AuditWriteError("injected")
 
     monkeypatch.setattr("app.api.v1.endpoints.users.log_audit_action", _boom)
-    email = "rollback-create@test.local"
-    response = await async_client.post(
-        "/api/v1/users",
-        json={"email": email, "password": "a-long-password-123", "role": "USER"},
-        headers=system_admin_headers,
-    )
+    email = "rollback-create@example.com"
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/users",
+            json={"email": email, "password": "a-long-password-123", "role": "USER"},
+            headers=system_admin_headers,
+        )
     assert response.status_code == 500, response.text
 
     async with AsyncSessionLocal() as session:
@@ -79,16 +82,18 @@ async def test_provider_create_rolls_back_when_audit_fails(
 
     monkeypatch.setattr("app.ai.providers.service.log_audit_action", _boom)
     name = "rollback-provider-88b"
-    response = await async_client.post(
-        "/api/v1/ai-config/providers",
-        json={
-            "name": name,
-            "provider_type": "openai",
-            "api_base": "https://api.example.com/v1",
-            "api_key": SECRET,
-        },
-        headers=system_admin_headers,
-    )
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/ai-config/providers",
+            json={
+                "name": name,
+                "provider_type": "openai",
+                "api_base": "https://api.example.com/v1",
+                "api_key": SECRET,
+            },
+            headers=system_admin_headers,
+        )
     assert response.status_code == 500, response.text
 
     from app.models.ai_provider_model import AIProviderModel
@@ -172,7 +177,7 @@ async def test_provider_responses_and_export_never_carry_the_key(
 async def test_settings_update_writes_audit(async_client: AsyncClient, system_admin_headers):
     response = await async_client.put(
         "/api/v1/ai-config/settings",
-        params={"scope": "system"},
+        params={"scope": "SYSTEM"},
         json={"ai_agent_max_iterations": 7},
         headers=system_admin_headers,
     )

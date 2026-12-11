@@ -263,6 +263,7 @@ async def test_viewer_filters(async_client: AsyncClient, world):
         "/api/v1/admin/audit",
         headers=headers,
         params=_viewer_params(
+            resource_type="viewer_test",
             date_from=(datetime.now(UTC) - timedelta(days=1)).isoformat(),
             date_to=(datetime.now(UTC) + timedelta(days=1)).isoformat(),
         ),
@@ -284,14 +285,16 @@ async def test_viewer_filters(async_client: AsyncClient, world):
 async def test_viewer_pagination(async_client: AsyncClient, world):
     headers = await auth_headers(world["admin_a"], step_up=True)
     page1 = await async_client.get(
-        "/api/v1/admin/audit", headers=headers, params=_viewer_params(limit=2)
+        "/api/v1/admin/audit",
+        headers=headers,
+        params=_viewer_params(limit=2, resource_type="viewer_test"),
     )
     assert page1.json()["total"] == 3
     assert len(page1.json()["items"]) == 2
     page2 = await async_client.get(
         "/api/v1/admin/audit",
         headers=headers,
-        params=_viewer_params(limit=2, offset=2),
+        params=_viewer_params(limit=2, offset=2, resource_type="viewer_test"),
     )
     assert len(page2.json()["items"]) == 1
     # No overlap between the pages (newest-first both times).

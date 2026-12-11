@@ -352,6 +352,8 @@ class AIProviderService:
             return await self.get_provider(provider_id)
 
         before = await self.get_provider(provider_id)
+        before_snapshot = _provider_snapshot(before)
+        before_tenant = before.tenant_id if before else None
         await self.db.execute(
             update(AIProviderModel).where(AIProviderModel.id == provider_id).values(**update_dict)
         )
@@ -360,8 +362,8 @@ class AIProviderService:
             "ai.provider.update",
             "ai_provider",
             provider_id,
-            tenant_id=after.tenant_id if after else None,
-            old_value=_provider_snapshot(before),  # gate-allow: *, audit diff
+            tenant_id=after.tenant_id if after else before_tenant,
+            old_value=before_snapshot,  # gate-allow: *, audit diff
             new_value=_provider_snapshot(after),
         )
         await self.db.commit()
@@ -370,13 +372,15 @@ class AIProviderService:
     async def delete_provider(self, provider_id: UUID) -> bool:
         """Delete a provider"""
         before = await self.get_provider(provider_id)
+        before_snapshot = _provider_snapshot(before)
+        before_tenant = before.tenant_id if before else None
         await self.db.execute(delete(AIProviderModel).where(AIProviderModel.id == provider_id))
         await self._audit(
             "ai.provider.delete",
             "ai_provider",
             provider_id,
-            tenant_id=before.tenant_id if before else None,
-            old_value=_provider_snapshot(before),  # gate-allow: *, audit diff
+            tenant_id=before_tenant,
+            old_value=before_snapshot,  # gate-allow: *, audit diff
         )
         await self.db.commit()
         return True
@@ -477,6 +481,7 @@ class AIProviderService:
             if provider is not None:
                 ensure_wired_provider_type(provider.provider_type)
 
+        before_snapshot = _model_snapshot(before)
         await self.db.execute(update(AIModel).where(AIModel.id == model_id).values(**update_dict))
         after = await self.get_model(model_id)
         await self._audit(
@@ -484,7 +489,7 @@ class AIProviderService:
             "ai_model",
             model_id,
             tenant_id=provider.tenant_id if provider else None,
-            old_value=_model_snapshot(before),  # gate-allow: *, audit diff
+            old_value=before_snapshot,  # gate-allow: *, audit diff
             new_value=_model_snapshot(after),
         )
         await self.db.commit()
@@ -494,13 +499,14 @@ class AIProviderService:
         """Delete a model"""
         before = await self.get_model(model_id)
         provider = await self.get_provider(before.provider_id) if before else None
+        before_snapshot = _model_snapshot(before)
         await self.db.execute(delete(AIModel).where(AIModel.id == model_id))
         await self._audit(
             "ai.model.delete",
             "ai_model",
             model_id,
             tenant_id=provider.tenant_id if provider else None,
-            old_value=_model_snapshot(before),  # gate-allow: *, audit diff
+            old_value=before_snapshot,  # gate-allow: *, audit diff
         )
         await self.db.commit()
         return True
@@ -603,6 +609,7 @@ class AIProviderService:
             return await self.get_task_assignment(assignment_id)
 
         before = await self.get_task_assignment(assignment_id)
+        before_snapshot = _assignment_snapshot(before)
         await self.db.execute(
             update(AITaskAssignment)
             .where(AITaskAssignment.id == assignment_id)
@@ -614,7 +621,7 @@ class AIProviderService:
             "ai_task_assignment",
             assignment_id,
             tenant_id=after.tenant_id if after else None,
-            old_value=_assignment_snapshot(before),  # gate-allow: *, audit diff
+            old_value=before_snapshot,  # gate-allow: *, audit diff
             new_value=_assignment_snapshot(after),
         )
         await self.db.commit()
@@ -623,6 +630,8 @@ class AIProviderService:
     async def revoke_task_assignment(self, assignment_id: UUID) -> bool:
         """Revoke an assignment — rows are revoked, never deleted."""
         before = await self.get_task_assignment(assignment_id)
+        before_snapshot = _assignment_snapshot(before)
+        before_tenant = before.tenant_id if before else None
         await self.db.execute(
             update(AITaskAssignment)
             .where(AITaskAssignment.id == assignment_id, AITaskAssignment.revoked_at.is_(None))
@@ -632,8 +641,8 @@ class AIProviderService:
             "ai.task.revoke",
             "ai_task_assignment",
             assignment_id,
-            tenant_id=before.tenant_id if before else None,
-            old_value=_assignment_snapshot(before),  # gate-allow: *, audit diff
+            tenant_id=before_tenant,
+            old_value=before_snapshot,  # gate-allow: *, audit diff
         )
         await self.db.commit()
         return True
