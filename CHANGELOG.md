@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.5] - 2026-12-11
+
+### Added
+
+- **A revocation is announced.** Nothing told a device that access had changed, so a removed caregiver's app kept working from its cache. A security notification with the fixed body "Access to your record changed" is now emitted when an integration is deleted or disabled, when a grant is revoked, and when the expiry sweep revokes one. The payload carries only a code and an id, and states its intent explicitly: an integration-level revocation asks the device to re-check and purge, while a grant notice does **not** - an expiring grant must never make the owner's own device wipe itself.
+- **The timeline carries the whole record.** Vaccines, medication start and stop, and clinical-event occurrences join the merged feed, with the same tenant and patient scoping and a stable tie-break across a page boundary.
+
+### Fixed
+
+- The revocation signal resolves its recipient through the tenant (a cross-tenant owner id yields no recipient), skips integrations that are already inactive, and refuses to emit without a connection or grant id rather than collapsing to a patient-wide dedupe key.
+
 ### Added
 
 - **A revocation now reaches the app.** Disabling/deleting an integration, revoking a share grant, or a grant reaching its expiry emits one `SECURITY_EVENT` (`code: access_revoked`) to the affected patient's owner with the fixed, PHI-free body "Access to your record changed" and the id the companion uses to purge local state. Emissions are deduped per revoked subject.
