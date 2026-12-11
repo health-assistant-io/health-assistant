@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.2] - 2026-12-11
+
 ### Added
 
 - **Missed doses escalate once, and the weekly digest is opt-in.** A scheduled dose with no recorded event after a 60-minute grace emits one escalation to the patient's own account; the escalation is keyed from the **scheduled occurrence** `medication:<id>:<scheduled_at>` and recorded in a durable claim row, so a second or concurrent scheduler pass can never duplicate it. A synced `snoozed_until` restarts the grace window, a taken/skipped row (even one recorded late) answers it, and an as-needed (PRN) medication never escalates — the `as_needed` flag now survives the web write path and creates no reminder trigger at all. **Reminders follow the prescription's cadence**: `1 per N days` and `1 per week` fire at that interval (never daily), an explicit day-of-week list is the schedule, and a cadence the scheduler cannot express (`2 per week` without days, hourly or monthly periods) creates no reminder rather than a wrong one. A new Sunday beat entry builds a weekly digest — new results, out-of-range items, upcoming doses/appointments, expiring grants — as an in-app record with counts only (no PHI in the push-visible title/body/payload) plus an opt-in, sign-in-only email notice. Per-user quiet hours (off by default, `notifications.quiet_hours` in user settings) suppress push and email inside the window while the in-app record always exists; security/system alerts are never quieted, a per-kind `allow` list exempts specific kinds, and every suppression is audited with the notification kind. `NOTIFICATION_ESCALATION_ENABLED` / `NOTIFICATION_DIGEST_ENABLED` are server kill-switches: off sends nothing.
