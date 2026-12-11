@@ -11,6 +11,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.3] - 2026-12-11
+
+### Fixed
+
+- **A finished prescription stops escalating.** Trigger sync stored no end date and status or end-date edits never resynced, so a completed course kept escalating every day. Escalation and trigger creation now honour the prescription window, and editing the status or end date removes or re-arms the trigger immediately.
+- **The server resolves the patient's real zone.** The app derives reminders in the device zone while the server resolved user, then tenant, then UTC, so a non-UTC patient's taken dose did not answer its occurrence and the 60-minute grace was measured in the wrong zone. `register-device` now accepts an IANA `timezone` (validated; unknown is a 400) and the resolution order becomes trigger zone, the patient's confirmed device, user, tenant, UTC.
+- **Every bridge read is scoped to the credential's principal.** Only `/doses` enforced the narrowed principal; medications, allergies, observations and documents still used the plain bound-patient lookup, so a credential narrowed to one patient or one permission could read more. Reads now require their route permission (`clinical:read`, `document:read`, `patient:read`) and patient reach: a missing scope is a 403, an out-of-reach patient a 404 with no existence leak.
+- **The notification log no longer carries PHI.** The no-recipient and exception paths logged the notification title, and a medication reminder title is the medication name; only the type, id and recipient count are logged now.
+- **Re-registering a confirmed device no longer forces a new handshake.** A capability heartbeat would have left the endpoint permanently pending; the same device id and endpoint now refresh in place, while a changed endpoint still requires the challenge.
+- **Every out-of-range result alerts the owner out of the box, once.** A default out-of-normal-range rule is created idempotently on first observation ingest (migration `0039`), so an alert no longer depends on someone creating a rule first.
+
+### Changed
+
+- **The weekly digest is its own kind and opt-in.** It was sent as a generic custom notification, which the app maps to the security channel, and shared the scheduled source with medication reminders, so muting one muted the other. It now has a dedicated type and kind (`digest:weekly`), its own preference defaulting to off, and no shared mute state.
+
 ### Fixed
 
 - **Finished prescriptions no longer escalate forever, and the server resolves the same timezone as the app.** Trigger sync and the missed-dose escalation pass honour the prescription window: a non-ACTIVE medication or one whose `end_date` is past creates no trigger, an occurrence outside `[start_date, end_date]` never fires or escalates, and editing a medication's status or dates resyncs its triggers immediately. `POST /notifications/register-device` now accepts an optional IANA `timezone` (validated; unknown → `400 validation`), stored on the device target and used first when resolving that patient's reminder/escalation occurrences (falling back to user → tenant → UTC), so a local 09:00 dose answers the 09:00 occurrence and the 60-minute grace is measured from it.
