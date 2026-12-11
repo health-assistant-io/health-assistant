@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A revoked connection now says so.** A bridge request against a deleted integration answers `404` and a disabled (non-`ACTIVE`) one `403`, both with the stable typed code `integration_revoked` - including the unsigned `GET /status` probe. The app can finally tell a genuine revocation apart from the generic `401` (HMAC/timestamp/replay) it must not purge on. The code is in the published schema's error vocabulary, so the generated Python/TS/Kotlin model layers and `BridgeException.code` surface it.
 
+### Fixed
+
+- **A disabled domain stops serving.** A SYSTEM_ADMIN disabling a whole integration domain now evicts its provider before the registry reload. The reload only loads enabled domains and never cleared the provider registered at startup, so a disabled domain kept answering - and the app's probe still got a `2xx` instead of the typed `403 integration_revoked`.
+- **A deleted connection can still reach its device.** Deleting an integration now emits the `access_revoked` notice before the row is removed, and a device's push target outlives the integration (`ON DELETE SET NULL`, migration `0042`, reversible) instead of being cascaded away. A lost phone receives the `purge: true` notice with the connection id and can wipe its cached record; previously the target was gone before delivery, so it kept cached PHI until the app was opened by hand.
+
 ## [v0.15.0-rc.5] - 2026-12-11
 
 ### Added
