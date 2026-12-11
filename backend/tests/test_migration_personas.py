@@ -256,8 +256,9 @@ def test_personas_round_trip_and_rls(scratch_db):
         BUILTIN_PERSONAS
     )
 
-    # 0046 downgrade drops the tables and the additive columns.
-    _alembic("downgrade", "-1", _db_url(scratch_db))
+    # 0047 + 0046 downgrade (head -> BEFORE) drops the seed rows and then the
+    # tables/additive columns.
+    _alembic("downgrade", BEFORE, _db_url(scratch_db))
     for table in PERSONA_TABLES:
         assert (
             _scalar(
@@ -283,20 +284,21 @@ def test_personas_round_trip_and_rls(scratch_db):
 def test_partial_uniques_and_seed_idempotency(scratch_db):
     _upgrade_head(scratch_db)
     tenant_id, user_id = _seed_tenant_user(scratch_db)
-    persona_id = _insert_persona(scratch_db, scope="system", key="unique-anchor")
-    tenant_persona = _insert_persona(
-        scratch_db, scope="tenant", key="unique-tenant", tenant_id=tenant_id
-    )
-    user_persona = _insert_persona(
-        scratch_db,
-        scope="user",
-        key="unique-user",
-        tenant_id=tenant_id,
-        user_id=user_id,
-    )
 
     conn = _connect(scratch_db)
     try:
+        persona_id = _insert_persona(conn, scope="system", key="unique-anchor")
+        tenant_persona = _insert_persona(
+            conn, scope="tenant", key="unique-tenant", tenant_id=tenant_id
+        )
+        user_persona = _insert_persona(
+            conn,
+            scope="user",
+            key="unique-user",
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+
         # One key per scope (partial unique on deleted_at IS NULL).
         _expect_unique_violation(
             conn,

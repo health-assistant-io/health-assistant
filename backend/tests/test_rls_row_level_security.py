@@ -359,17 +359,13 @@ async def test_user_guc_is_transaction_local(app_session):
     tenant_id = uuid.uuid4()
     with user_scope(tenant_id, user_id):
         async with app_session.begin():
-            value = await app_session.execute(
-                text("SELECT current_setting('app.user_id', true)")
-            ).scalar_one()
-            assert value == str(user_id)
+            result = await app_session.execute(text("SELECT current_setting('app.user_id', true)"))
+            assert result.scalar_one() == str(user_id)
 
     tenant_context.clear()
     async with app_session.begin():
-        value = await app_session.execute(
-            text("SELECT current_setting('app.user_id', true)")
-        ).scalar_one()
-        assert value in ("", None)
+        result = await app_session.execute(text("SELECT current_setting('app.user_id', true)"))
+        assert result.scalar_one() in ("", None)
 
 
 # ---------------------------------------------------------------------------
