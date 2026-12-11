@@ -564,6 +564,39 @@
         ]
       }
     },
+    "/grants/{grant_id}": {
+      "delete": {
+        "operationId": "_revoke_grant",
+        "summary": "DELETE grants/{grant_id}",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantSummary"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/medications/{medication_id}": {
       "delete": {
         "operationId": "_delete_medication",
@@ -1913,6 +1946,61 @@
         ]
       }
     },
+    "/grants": {
+      "get": {
+        "operationId": "_list_grants",
+        "summary": "GET grants",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GrantSummary"
+                      }
+                    },
+                    "cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Opaque pagination/continuation cursor; per-route semantics"
+                    },
+                    "cached_at": {
+                      "type": "string",
+                      "description": "ISO 8601 read timestamp"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "cached_at"
+                  ],
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "examples": [
+                    {
+                      "data": [],
+                      "cursor": null,
+                      "cached_at": "2026-10-16T09:24:00+00:00"
+                    }
+                  ],
+                  "x-sdk": true
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/medications": {
       "get": {
         "operationId": "_read_medications",
@@ -3059,6 +3147,71 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
+    "/timeline": {
+      "post": {
+        "operationId": "_read_timeline",
+        "summary": "POST timeline",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TimelineItem"
+                      }
+                    },
+                    "cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Opaque pagination/continuation cursor; per-route semantics"
+                    },
+                    "cached_at": {
+                      "type": "string",
+                      "description": "ISO 8601 read timestamp"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "cached_at"
+                  ],
+                  "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+                  "examples": [
+                    {
+                      "data": [],
+                      "cursor": null,
+                      "cached_at": "2026-10-16T09:24:00+00:00"
+                    }
+                  ],
+                  "x-sdk": true
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimelineRequest"
               }
             }
           }
@@ -4775,6 +4928,57 @@
         ],
         "x-sdk": true
       },
+      "TimelineRequest": {
+        "type": "object",
+        "properties": {
+          "cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Opaque continuation cursor from the previous page"
+          },
+          "type": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Comma-separated entity types; omit to merge every kind"
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 lower bound (inclusive)"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 upper bound (inclusive)"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Page size (1-100; default 50)"
+          }
+        },
+        "description": "Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id.",
+        "examples": [
+          {
+            "cursor": null,
+            "type": "observation,document",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-12-31T23:59:59+00:00",
+            "limit": 20
+          }
+        ],
+        "x-sdk": true
+      },
       "SearchHit": {
         "type": "object",
         "properties": {
@@ -4845,6 +5049,127 @@
                 "date": null
               }
             ]
+          }
+        ],
+        "x-sdk": true
+      },
+      "TimelineItem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "observation | examination | document | clinical_event | dose"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 sort key — newest first"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "date"
+        ],
+        "description": "One merged timeline row (W3.0.6). Newest first, ordered on (date, type, id) so equal timestamps stay stable across page requests. Document rows are omitted unless the credential holds document:read.",
+        "examples": [
+          {
+            "type": "observation",
+            "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+            "title": "Serum Iron",
+            "subtitle": "62.0 ug/dL",
+            "date": "2026-09-30T08:15:00+00:00"
+          }
+        ],
+        "x-sdk": true
+      },
+      "GrantSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "grantee_label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Owner-visible display label"
+          },
+          "grantee_user_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grantee_doctor_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "permission": {
+            "type": "string",
+            "description": "read | write | admin"
+          },
+          "source": {
+            "type": "string",
+            "description": "admin | care_team | patient | guardian"
+          },
+          "status": {
+            "type": "string",
+            "description": "pending | active | revoked | expired | declined"
+          },
+          "granted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601"
+          }
+        },
+        "required": [
+          "id",
+          "permission",
+          "source",
+          "status"
+        ],
+        "description": "One outbound patient access grant (W3.0.7), patient-scoped and id-shaped — the same fields the owner sees in the web Access tab, with no grantee PHI beyond the display label.",
+        "examples": [
+          {
+            "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+            "grantee_label": "Dr Ada Lovelace",
+            "grantee_user_id": null,
+            "grantee_doctor_id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+            "permission": "read",
+            "source": "patient",
+            "status": "active",
+            "granted_at": "2026-10-01T10:00:00+00:00",
+            "expires_at": "2026-11-01T10:00:00+00:00"
           }
         ],
         "x-sdk": true

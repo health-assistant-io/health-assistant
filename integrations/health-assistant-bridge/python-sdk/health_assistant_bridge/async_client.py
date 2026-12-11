@@ -45,6 +45,7 @@ from .generated_models import (
     ExaminationUpdateRequest,
     ExtractionJob,
     ExtractionLogEntry,
+    GrantSummary,
     InboxResponse,
     MapRequest,
     MapResponse,
@@ -74,6 +75,8 @@ from .generated_models import (
     SuccessAck,
     SyncRequest,
     SyncResponse,
+    TimelineItem,
+    TimelineRequest,
     TranscribeRequest,
     TranscriptionResult,
     TriggerCreateRequest,
@@ -611,6 +614,42 @@ class AsyncHealthAssistantBridgeClient:
             )
         )
 
+    async def read_timeline(
+        self,
+        cursor: Optional[str] = None,
+        type: Optional[str] = None,
+        from_: Optional[str] = None,
+        to: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> ReadEnvelope[TimelineItem]:
+        """Read the merged, newest-first patient timeline (opaque cursor).
+
+        The filters travel in the signed body so access logs never record care
+        dates or the cursor's embedded record id.
+        """
+        body = TimelineRequest(
+            cursor=cursor, type=type, from_=from_, to=to, limit=limit
+        )
+        return self._envelope(
+            TimelineItem,
+            await self._json_request(
+                "POST", "/timeline", body=self._body(body)
+            ),
+        )
+
+    async def list_grants(self) -> ReadEnvelope[GrantSummary]:
+        """List the bound patient's outbound access grants."""
+        return self._envelope(
+            GrantSummary,
+            await self._json_request("GET", "/grants"),
+        )
+
+    async def revoke_grant(self, grant_id: str) -> GrantSummary:
+        """Revoke one of the bound patient's access grants (idempotent)."""
+        return GrantSummary.model_validate(
+            await self._json_request("DELETE", f"/grants/{grant_id}", body=b"")
+        )
+
     async def get_document_content(self, doc_id: str) -> bytes:
         """Download the stored file bytes."""
         return await self._request_bytes("GET", f"/documents/{doc_id}/content")
@@ -905,7 +944,7 @@ class AsyncHealthAssistantBridgeClient:
     @staticmethod
     def _body(model) -> bytes:
         """Serialise a generated request model to the bytes that get signed."""
-        return model.model_dump_json(exclude_unset=True).encode()
+        return model.model_dump_json(exclude_unset=True, by_alias=True).encode()
 
     @staticmethod
     def _envelope(item, payload) -> ReadEnvelope:

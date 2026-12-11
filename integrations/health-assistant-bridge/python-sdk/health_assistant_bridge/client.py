@@ -46,6 +46,7 @@ from .generated_models import (
     ExaminationUpdateRequest,
     ExtractionJob,
     ExtractionLogEntry,
+    GrantSummary,
     InboxResponse,
     MapRequest,
     MapResponse,
@@ -75,6 +76,8 @@ from .generated_models import (
     SuccessAck,
     SyncRequest,
     SyncResponse,
+    TimelineItem,
+    TimelineRequest,
     TranscribeRequest,
     TranscriptionResult,
     TriggerCreateRequest,
@@ -630,6 +633,41 @@ class HealthAssistantBridgeClient:
             self._json_request("POST", "/search", body=self._body(body), **kwargs)
         )
 
+    def read_timeline(
+        self,
+        cursor: Optional[str] = None,
+        type: Optional[str] = None,
+        from_: Optional[str] = None,
+        to: Optional[str] = None,
+        limit: Optional[int] = None,
+        **kwargs,
+    ) -> ReadEnvelope[TimelineItem]:
+        """Read the merged, newest-first patient timeline (opaque cursor).
+
+        The filters travel in the signed body so access logs never record care
+        dates or the cursor's embedded record id.
+        """
+        body = TimelineRequest(
+            cursor=cursor, type=type, from_=from_, to=to, limit=limit
+        )
+        return self._envelope(
+            TimelineItem,
+            self._json_request("POST", "/timeline", body=self._body(body), **kwargs),
+        )
+
+    def list_grants(self, **kwargs) -> ReadEnvelope[GrantSummary]:
+        """List the bound patient's outbound access grants."""
+        return self._envelope(
+            GrantSummary,
+            self._json_request("GET", "/grants", **kwargs),
+        )
+
+    def revoke_grant(self, grant_id: str, **kwargs) -> GrantSummary:
+        """Revoke one of the bound patient's access grants (idempotent)."""
+        return GrantSummary.model_validate(
+            self._json_request("DELETE", f"/grants/{grant_id}", body=b"", **kwargs)
+        )
+
     def get_document_content(self, doc_id: str, **kwargs) -> bytes:
         """Download the stored file bytes."""
         return self._request_bytes("GET", f"/documents/{doc_id}/content", **kwargs)
@@ -944,7 +982,7 @@ class HealthAssistantBridgeClient:
     @staticmethod
     def _body(model) -> bytes:
         """Serialise a generated request model to the bytes that get signed."""
-        return model.model_dump_json(exclude_unset=True).encode()
+        return model.model_dump_json(exclude_unset=True, by_alias=True).encode()
 
     @staticmethod
     def _envelope(item, payload) -> ReadEnvelope:

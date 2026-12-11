@@ -53,6 +53,8 @@ def _enable_search(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "BRIDGE_SEARCH_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_GRANTS_ENABLED", True)
 
 
 async def _make_world(*, scopes: list[str], bind_foreign: bool = False) -> dict:
@@ -188,6 +190,7 @@ PATIENT_READ_ROUTES: list[tuple[str, str]] = [
     ("GET", "changes"),
     ("GET", "biomarkers"),
     ("POST", "search"),
+    ("POST", "timeline"),
 ]
 
 
@@ -208,12 +211,13 @@ async def test_narrowed_principal_is_refused_on_every_patient_read():
         integration = await _load_integration(ctx["integration_id"])
         provider = HealthAssistantBridgeProvider()
         for method, path in PATIENT_READ_ROUTES:
+            request = _post_request({}) if method == "POST" else _get_request()
             with pytest.raises(AuthorizationError) as excinfo:
                 await provider.handle_api_request(
                     integration=integration,
                     path=path,
                     method=method,
-                    request=_get_request(),
+                    request=request,
                 )
             assert excinfo.value.status_code == 403, (
                 f"{method} /{path} did not refuse the narrowed principal: {excinfo.value!r}"
@@ -324,6 +328,57 @@ async def test_search_clinical_read_only_omits_documents():
             request=_post_request({"q": "scope-search"}),
         )
         assert not [h for h in result["results"] if h["type"] == "document"]
+    finally:
+        await _purge(ctx)
+
+
+@pytest.mark.asyncio
+async def test_timeline_clinical_read_only_omits_documents():
+    """W3.0.6/W3.0.9: clinical:read gets the timeline, document items omitted."""
+    from app.models.document_model import DocumentModel
+
+    ctx = await _make_world(scopes=["clinical:read"])
+    try:
+        async with AsyncSessionLocal() as db:
+            db.add(
+                DocumentModel(
+                    tenant_id=ctx["tenant_id"],
+                    patient_id=ctx["patient_a"],
+                    owner_id=ctx["owner_id"],
+                    filename="scope-timeline.pdf",
+                    file_path="/tmp/scope-timeline.pdf",
+                )
+            )
+            await db.commit()
+        integration = await _load_integration(ctx["integration_id"])
+        provider = HealthAssistantBridgeProvider()
+        result = await provider.handle_api_request(
+            integration=integration,
+            path="timeline",
+            method="POST",
+            request=_post_request({}),
+        )
+        assert "data" in result
+        assert not [item for item in result["data"] if item["type"] == "document"]
+    finally:
+        await _purge(ctx)
+
+
+@pytest.mark.asyncio
+async def test_timeline_document_read_only_403():
+    """W3.0.9: the map's CLINICAL_READ refuses a document-read-only credential."""
+    ctx = await _make_world(scopes=["document:read"])
+    try:
+        integration = await _load_integration(ctx["integration_id"])
+        provider = HealthAssistantBridgeProvider()
+        with pytest.raises(AuthorizationError) as excinfo:
+            await provider.handle_api_request(
+                integration=integration,
+                path="timeline",
+                method="POST",
+                request=_post_request({}),
+            )
+        assert excinfo.value.status_code == 403
     finally:
         await _purge(ctx)
 

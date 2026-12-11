@@ -30,6 +30,9 @@
     "DELETE examinations/{exam_id}": {
       "auth": "hmac"
     },
+    "DELETE grants/{grant_id}": {
+      "auth": "hmac"
+    },
     "DELETE medications/{medication_id}": {
       "auth": "hmac"
     },
@@ -191,6 +194,9 @@
       "auth": "hmac"
     },
     "GET examinations/{exam_id}/status": {
+      "auth": "hmac"
+    },
+    "GET grants": {
       "auth": "hmac"
     },
     "GET medications": {
@@ -544,6 +550,16 @@
         ]
       }
     },
+    "POST timeline": {
+      "auth": "hmac",
+      "requestExample": {
+        "cursor": null,
+        "type": "observation,document",
+        "from": "2026-01-01T00:00:00+00:00",
+        "to": "2026-12-31T23:59:59+00:00",
+        "limit": 20
+      }
+    },
     "POST vaccines": {
       "auth": "hmac",
       "requestExample": {
@@ -694,6 +710,19 @@
       "route": "POST search",
       "responseComponent": "SearchResponse",
       "requestComponent": "SearchRequest"
+    },
+    {
+      "route": "POST timeline",
+      "responseComponent": "TimelineItem",
+      "requestComponent": "TimelineRequest"
+    },
+    {
+      "route": "GET grants",
+      "responseComponent": "GrantSummary"
+    },
+    {
+      "route": "DELETE grants/{grant_id}",
+      "responseComponent": "GrantSummary"
     },
     {
       "route": "GET documents/{doc_id}/text",
@@ -1697,6 +1726,21 @@
         "request": null,
         "level": "L1"
       },
+      "GrantSummary": {
+        "decode": {
+          "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "grantee_label": "Dr Ada Lovelace",
+          "grantee_user_id": null,
+          "grantee_doctor_id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+          "permission": "read",
+          "source": "patient",
+          "status": "active",
+          "granted_at": "2026-10-01T10:00:00+00:00",
+          "expires_at": "2026-11-01T10:00:00+00:00"
+        },
+        "request": null,
+        "level": "L2"
+      },
       "ImmunizationStatus": {
         "decode": "completed",
         "request": null,
@@ -2211,7 +2255,7 @@
           "cached_at": "2026-10-16T09:24:00+00:00"
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "ReferenceRange": {
         "decode": {
@@ -2504,6 +2548,34 @@
         },
         "request": null,
         "level": "L1"
+      },
+      "TimelineItem": {
+        "decode": {
+          "type": "observation",
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+          "title": "Serum Iron",
+          "subtitle": "62.0 ug/dL",
+          "date": "2026-09-30T08:15:00+00:00"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "TimelineRequest": {
+        "decode": {
+          "cursor": null,
+          "type": "observation,document",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-12-31T23:59:59+00:00",
+          "limit": 20
+        },
+        "request": {
+          "cursor": null,
+          "type": "observation,document",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-12-31T23:59:59+00:00",
+          "limit": 20
+        },
+        "level": "L3"
       },
       "ToolCallFrame": {
         "decode": {

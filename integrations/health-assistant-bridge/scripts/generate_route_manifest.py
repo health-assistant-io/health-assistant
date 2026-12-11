@@ -49,6 +49,10 @@ ROUTE_METHODS = {
     ("GET", "biomarkers"): ("read_biomarkers", "readBiomarkers"),
     # Cross-entity search (W3.0.4) — POST body, never a URL query
     ("POST", "search"): ("search_records", "searchRecords"),
+    # Timeline + outbound grants (W3.0.6 / W3.0.7)
+    ("POST", "timeline"): ("read_timeline", "readTimeline"),
+    ("GET", "grants"): ("list_grants", "listGrants"),
+    ("DELETE", "grants/{grant_id}"): ("revoke_grant", "revokeGrant"),
     # Clinical reads
     ("GET", "medications"): ("read_medications", "readMedications"),
     ("GET", "allergies"): ("read_allergies", "readAllergies"),

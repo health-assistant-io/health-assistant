@@ -166,6 +166,8 @@ TYPE_OVERRIDES = {
 # renamed the masked endpoint; the wire key is unchanged.
 FIELD_NAME_OVERRIDES = {
     ("MobilePushTarget", "endpoint_url"): "endpointUrlMasked",
+    # ``from`` is a Kotlin soft keyword; keep the wire key via @SerialName.
+    ("TimelineRequest", "from"): "fromDate",
 }
 
 # (component, wire field) → constructor default. The schema does not carry
