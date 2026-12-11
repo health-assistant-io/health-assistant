@@ -24,9 +24,18 @@ access_elevations.metadata :: keep-open   operator context attached to the reque
 
 # --- ai ---
 ai_call_logs.meta :: keep-open   per-call audit payload (no prompts/completions; meta_schema_version guards shape)
+ai_call_logs.skill_version_ids :: typed-out   frozen skill version ids (list[uuid], attribution only)
+ai_call_logs.bound_tool_keys :: typed-out   frozen bound tool-key list (list[str], attribution only)
 ai_models.capabilities :: keep-open   provider capability flags
 ai_models.settings :: keep-open   provider-specific model options
 ai_providers.settings :: keep-open   provider-specific connection options
+# --- personas (plan 87c) ---
+ai_persona_versions.variables_schema :: typed-out   server-projected variable allowlist (additionalProperties false per version)
+ai_persona_versions.generation_config :: typed-out   bounded generation object (stored/validated only in v1)
+ai_persona_skill_defaults.variables :: typed-out   bounded skill-variable map
+ai_skill_pack_versions.variables_schema :: typed-out   server-projected variable allowlist
+ai_skill_pack_versions.tool_keys :: typed-out   authored tool-key list (list[str], intersect-only)
+ai_skill_pack_versions.capabilities :: keep-open   family skill capability list (contract-open payload)
 
 # --- catalog ---
 allergy_catalog.typical_reactions :: keep-open   catalog payload
@@ -60,6 +69,7 @@ patient_immunizations.vaccine_code :: keep-open   FHIR CodeableConcept
 # --- chat ---
 chat_messages.citations :: keep-open   retrieval citations
 chat_messages.content :: keep-open   LLM content blocks
+chat_messages.metadata_json :: typed-out   per-turn persona attribution + frozen snapshot (ids/hashes/variable snapshot)
 chat_messages.tool_calls :: keep-open   LLM tool-call blocks
 chat_sessions.metadata_json :: keep-open   free-form session meta
 

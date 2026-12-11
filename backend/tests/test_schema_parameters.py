@@ -66,6 +66,7 @@ def test_model_constraints_render_family_prefixes():
 #: by contract, which is stronger than a tombstone.
 TOMBSTONE_TABLES = frozenset(
     {
+        "ai_personas",
         "clinical_events",
         "concepts",
         "documents",

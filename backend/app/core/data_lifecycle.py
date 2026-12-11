@@ -120,6 +120,20 @@ _CLASSES: dict[str, LifecycleClass] = {
     "anatomy_figures": LifecycleClass.RECORD,
     "chat_sessions": LifecycleClass.RECORD,
     "chat_messages": LifecycleClass.RECORD,
+    # --- personas (plan 87c) ------------------------------------------------
+    # Content and defaults are record rows: erased with their user/tenant
+    # (FK cascade) and tombstoned rather than hard-deleted while pinned.
+    "ai_personas": LifecycleClass.RECORD,
+    "ai_persona_versions": LifecycleClass.RECORD,
+    "ai_persona_locales": LifecycleClass.RECORD,
+    "ai_persona_tool_rules": LifecycleClass.RECORD,
+    "ai_persona_skill_defaults": LifecycleClass.RECORD,
+    "ai_persona_defaults": LifecycleClass.RECORD,
+    "ai_skill_packs": LifecycleClass.RECORD,
+    "ai_skill_pack_versions": LifecycleClass.RECORD,
+    "ai_skill_pack_locales": LifecycleClass.RECORD,
+    "ai_tool_policy_sets": LifecycleClass.RECORD,
+    "ai_tool_policies": LifecycleClass.RECORD,
     "notification_rules": LifecycleClass.RECORD,
     "notification_triggers": LifecycleClass.RECORD,
     # --- user-owned configuration -------------------------------------------

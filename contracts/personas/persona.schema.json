@@ -1,0 +1,478 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuronection.com/contracts/personas/persona.schema.json",
+  "title": "Family persona pack (schema_version 1)",
+  "description": "A vendorable persona pack: persona identity + scope + one immutable version (prompt template, variables projection, response language, generation bounds, tool rules, skill defaults, locale variants). The product base prompt is code-owned and is never part of this document. Tool rules are intent only; policy.py intersects them with the scope policy and caller entitlement. Additive evolution: a breaking or new required field bumps schema_version; validators reject a newer value they do not know. Closed where it must be: root, persona, version and every nested object reject unknown keys.",
+  "$comment": "Plan 87 / ADR-0083. The restricted dialect and the renderer contract live in render.py + render.ts + corpus.json. The template size limits are expressed in characters here; the renderer enforces the byte caps (8 KiB template, 16 KiB rendered, 100 substitutions). template_engine is server-assigned: only the seed/system path may write jinja_sandboxed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "persona", "version"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Contract version. A newer minor addition that changes required fields must bump this value."
+    },
+    "kind": {
+      "const": "persona-pack"
+    },
+    "persona": {
+      "$ref": "#/$defs/persona"
+    },
+    "version": {
+      "$ref": "#/$defs/version"
+    }
+  },
+  "oneOf": [
+    {
+      "description": "User/tenant packs are client-writable and must use the restricted engine.",
+      "properties": {
+        "persona": {
+          "properties": {
+            "scope": {"enum": ["user", "tenant"]}
+          },
+          "required": ["scope"]
+        },
+        "version": {
+          "properties": {
+            "template_engine": {"const": "restricted"}
+          },
+          "required": ["template_engine"]
+        }
+      }
+    },
+    {
+      "description": "System/built-in packs may be engineer-authored seed packs; only this branch may carry jinja_sandboxed.",
+      "properties": {
+        "persona": {
+          "properties": {
+            "scope": {"enum": ["system", "built-in"]}
+          },
+          "required": ["scope"]
+        },
+        "version": {
+          "properties": {
+            "template_engine": {"enum": ["restricted", "jinja_sandboxed"]}
+          },
+          "required": ["template_engine"]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$"
+    },
+    "toolKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"
+    },
+    "locale": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 35,
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullableString": {
+      "type": ["string", "null"]
+    },
+    "nullableSha256": {
+      "anyOf": [
+        {"$ref": "#/$defs/sha256"},
+        {"type": "null"}
+      ]
+    },
+    "nullableTimestamp": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?Z$"
+    },
+    "persona": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "name",
+        "description",
+        "icon",
+        "accent",
+        "scope",
+        "tenant_ref",
+        "user_ref",
+        "scope_ref",
+        "forked_from",
+        "copyable",
+        "status",
+        "created_by",
+        "archived_at",
+        "deleted_at"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/slug",
+          "description": "Immutable server-generated slug. A rename changes name, never key."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "icon": {
+          "type": "string",
+          "enum": [
+            "sparkles",
+            "compass",
+            "briefcase",
+            "graduation-cap",
+            "heart-pulse",
+            "search",
+            "focus",
+            "book-open",
+            "message-circle",
+            "wand"
+          ]
+        },
+        "accent": {
+          "type": "string",
+          "enum": ["primary", "ai", "success", "warning", "neutral"]
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["system", "tenant", "user", "built-in"]
+        },
+        "tenant_ref": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "user_ref": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "scope_ref": {
+          "const": null,
+          "description": "Reserved product context. Server-assigned; client packs must send null."
+        },
+        "forked_from": {
+          "const": null,
+          "description": "Server-resolved visible persona id. Client packs must send null; the server stamps it after a visibility/authorization check."
+        },
+        "copyable": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"]
+        },
+        "created_by": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "archived_at": {
+          "$ref": "#/$defs/nullableTimestamp"
+        },
+        "deleted_at": {
+          "$ref": "#/$defs/nullableTimestamp"
+        }
+      },
+      "allOf": [
+        {
+          "description": "Cross-scope ownership: system/built-in rows carry no tenant/user refs; tenant rows carry tenant_ref and no user_ref/scope_ref; user rows carry user_ref (tenant_ref is allowed for health tenant membership).",
+          "oneOf": [
+            {
+              "properties": {
+                "scope": {"const": "system"},
+                "tenant_ref": {"type": "null"},
+                "user_ref": {"type": "null"},
+                "scope_ref": {"type": "null"}
+              }
+            },
+            {
+              "properties": {
+                "scope": {"const": "built-in"},
+                "tenant_ref": {"type": "null"},
+                "user_ref": {"type": "null"},
+                "scope_ref": {"type": "null"}
+              }
+            },
+            {
+              "properties": {
+                "scope": {"const": "tenant"},
+                "tenant_ref": {"type": "string", "minLength": 1},
+                "user_ref": {"type": "null"},
+                "scope_ref": {"type": "null"}
+              }
+            },
+            {
+              "properties": {
+                "scope": {"const": "user"},
+                "user_ref": {"type": "string", "minLength": 1},
+                "tenant_ref": {"type": "null"},
+                "scope_ref": {"type": "null"},
+                "forked_from": {"type": "null"}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "variableSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "required", "description"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["string", "number", "boolean"]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["temperature", "top_p", "max_tokens", "stop"],
+      "properties": {
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "top_p": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "max_tokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65536
+        },
+        "stop": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "toolRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_key", "mode"],
+      "properties": {
+        "tool_key": {
+          "$ref": "#/$defs/toolKey"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["inherit", "allow", "deny"]
+        }
+      }
+    },
+    "skillDefault": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "skill_key",
+        "skill_version_id",
+        "activation",
+        "variables",
+        "priority"
+      ],
+      "properties": {
+        "skill_key": {
+          "$ref": "#/$defs/toolKey"
+        },
+        "skill_version_id": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "activation": {
+          "type": "string",
+          "enum": ["always", "available", "manual", "off"]
+        },
+        "variables": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "#/$defs/toolKey"
+          },
+          "additionalProperties": {
+            "type": ["string", "number", "boolean"]
+          }
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      }
+    },
+    "localeVariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "revision",
+        "name",
+        "description",
+        "language_notes",
+        "status",
+        "source",
+        "source_hash",
+        "reviewed_by",
+        "reviewed_at"
+      ],
+      "properties": {
+        "locale": {
+          "$ref": "#/$defs/locale"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "language_notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "superseded"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["authored", "machine"]
+        },
+        "source_hash": {
+          "$ref": "#/$defs/nullableSha256"
+        },
+        "reviewed_by": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "reviewed_at": {
+          "$ref": "#/$defs/nullableTimestamp"
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "default_locale",
+        "prompt_template",
+        "template_engine",
+        "variables_schema",
+        "response_language",
+        "language_notes",
+        "generation",
+        "tool_rules",
+        "skill_defaults",
+        "locale_variants",
+        "content_hash",
+        "published_at",
+        "change_note"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "default_locale": {
+          "$ref": "#/$defs/locale"
+        },
+        "prompt_template": {
+          "type": "string",
+          "maxLength": 8192,
+          "description": "Restricted {{variable}} dialect only. maxLength is a character ceiling; render.py/render.ts enforce the stricter 8192 UTF-8 byte cap, the 100-substitution limit and unsupported syntax. The gate validates every pack through the real renderer."
+        },
+        "template_engine": {
+          "type": "string",
+          "enum": ["restricted", "jinja_sandboxed"],
+          "description": "Server-assigned. restricted is the only engine a user/tenant request may supply; jinja_sandboxed is reserved for immutable engineer seed rows."
+        },
+        "variables_schema": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/variableSpec"
+          },
+          "description": "Projection of the product's code-owned allowlist. Every key must validate against that allowlist; a per-version schema can never add env, patient.* or an arbitrary dot path."
+        },
+        "response_language": {
+          "anyOf": [
+            {"const": "auto"},
+            {"$ref": "#/$defs/locale"}
+          ]
+        },
+        "language_notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "generation": {
+          "$ref": "#/$defs/generation"
+        },
+        "tool_rules": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/toolRule"
+          }
+        },
+        "skill_defaults": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "$ref": "#/$defs/skillDefault"
+          }
+        },
+        "locale_variants": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/localeVariant"
+          }
+        },
+        "content_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "published_at": {
+          "$ref": "#/$defs/nullableTimestamp"
+        },
+        "change_note": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    }
+  }
+}

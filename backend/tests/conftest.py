@@ -189,6 +189,19 @@ def run_migrations():
     finally:
         conn.close()
 
+    # Persona built-ins are migration data too; the truncate above wipes them,
+    # so re-seed through the same idempotent function before any test runs.
+    from sqlalchemy import create_engine
+
+    from app.ai.personas.builtins import seed_builtins
+
+    seed_engine = create_engine(settings.HA_DATABASE_URL.replace("+asyncpg", "+psycopg2"))
+    try:
+        with seed_engine.begin() as seed_conn:
+            seed_builtins(seed_conn)
+    finally:
+        seed_engine.dispose()
+
     # LangGraph's checkpoint tables are runtime-managed (not in the migration
     # lane): ``AsyncPostgresSaver.setup()`` creates them with
     # ``CREATE INDEX CONCURRENTLY``, which waits for every open transaction to

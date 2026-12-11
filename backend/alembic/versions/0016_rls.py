@@ -182,7 +182,18 @@ NO_POLICY_TABLES = frozenset({"telemetry_data"})
 POST_0016_TABLES = frozenset(
     {
         "access_elevations",
+        "ai_persona_defaults",
+        "ai_persona_locales",
+        "ai_persona_skill_defaults",
+        "ai_persona_tool_rules",
+        "ai_persona_versions",
+        "ai_personas",
         "ai_price_overrides",
+        "ai_skill_pack_locales",
+        "ai_skill_pack_versions",
+        "ai_skill_packs",
+        "ai_tool_policies",
+        "ai_tool_policy_sets",
         "api_tokens",
         "integration_principals",
         "medication_dose_events",

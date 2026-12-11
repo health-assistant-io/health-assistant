@@ -23,6 +23,15 @@ class ChatSession(Base, UUIDMixin, TenantMixin, TimestampMixin):
     )
     title = Column(String(255), nullable=True)
     metadata_json = Column(JSONB, nullable=True, default=dict)
+    # Persona pin (plan 87c §4.2): the conversation keeps resolving this
+    # persona's published version. SET NULL so deleting a persona never
+    # deletes chat history; the tombstone path is the normal delete.
+    persona_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ai_personas.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    persona_locale = Column(String(20), nullable=True)
     # Branch tree (family contract, plan 11 §6): the root of the visible
     # conversation. Service-enforced pointer — plain UUID, no FK, so the
     # session-delete cascade never fights dangling tree edges.
@@ -50,6 +59,10 @@ class ChatMessage(Base, UUIDMixin, TimestampMixin):
     content = Column(JSONB, nullable=False)  # Supports text and future image blocks
     tool_calls = Column(JSONB, nullable=True)
     citations = Column(JSONB, nullable=True)
+    # Per-turn persona attribution + frozen snapshot (plan 87c §4.2/§4.5.3):
+    # ids, locale, prompt hash, skill version ids, bound tool keys,
+    # tool-policy hash and the frozen variable snapshot. Never prompt text.
+    metadata_json = Column(JSONB, nullable=True)
     # HITL cards are NOT stored here: they are rows in ``proposals``
     # (source='chat', source_ref = this message id, ordered by ordinal — plan 5).
     # The ADR-0015 wire ``tasks`` array is an in-memory projection attached by

@@ -1,0 +1,464 @@
+"""Migration round-trip, partial uniques, seeds and persona erasure (plan 87c).
+
+Runs the real chain against a scratch database, like
+``test_migration_0016_rls``: upgrade to head, assert the eleven persona
+tables carry RLS + named policies, exercise the partial uniques and the
+idempotent seed, then downgrade/upgrade the two new revisions.
+
+The RLS *behavior* matrix (tenant/user/system reads, child-insert denial) is
+in ``test_rls_row_level_security.py`` — this file owns the DDL, uniqueness,
+seed and cascade shapes.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import psycopg2
+import pytest
+from sqlalchemy import create_engine, text
+
+from app.ai.personas.builtins import (
+    BUILTIN_PERSONAS,
+    PROPOSE_TOOL_KEYS,
+    seed_builtins,
+)
+from app.core.config import settings
+
+BACKEND = Path(__file__).resolve().parents[1]
+BEFORE = "0041_document_search_trgm"
+
+PERSONA_TABLES = (
+    "ai_personas",
+    "ai_persona_versions",
+    "ai_persona_locales",
+    "ai_persona_tool_rules",
+    "ai_persona_skill_defaults",
+    "ai_persona_defaults",
+    "ai_skill_packs",
+    "ai_skill_pack_versions",
+    "ai_skill_pack_locales",
+    "ai_tool_policy_sets",
+    "ai_tool_policies",
+)
+
+
+def _admin_dsn() -> dict:
+    return {
+        "host": settings.POSTGRES_HOST,
+        "port": settings.POSTGRES_PORT,
+        "user": settings.POSTGRES_USER,
+        "password": settings.POSTGRES_PASSWORD,
+        "dbname": "postgres",
+    }
+
+
+def _db_url(name: str, driver: str = "psycopg2") -> str:
+    from tests._db_roles import db_url
+
+    return db_url(name, driver=driver)
+
+
+def _alembic(action: str, revision: str, url: str) -> None:
+    env = {
+        **os.environ,
+        "HA_DATABASE_URL": url,
+        "HA_APP_ENV": "test",
+        "PYTHONPATH": str(BACKEND),
+    }
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", action, revision],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, f"alembic {action} {revision} failed:\n{result.stderr}"
+
+
+@pytest.fixture(scope="module")
+def scratch_db():
+    name = f"neuronection_health_personas_{uuid.uuid4().hex[:8]}"
+    admin = psycopg2.connect(**_admin_dsn())
+    admin.autocommit = True
+    try:
+        with admin.cursor() as cur:
+            cur.execute("SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user")
+            if not cur.fetchone()[0]:
+                pytest.skip("the database role cannot CREATE DATABASE")
+            cur.execute(f'CREATE DATABASE "{name}"')
+        yield name
+    finally:
+        with admin.cursor() as cur:
+            cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        admin.close()
+
+
+def _connect(name: str):
+    return psycopg2.connect(
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        user=settings.POSTGRES_USER,
+        password=settings.POSTGRES_PASSWORD,
+        dbname=name,
+    )
+
+
+def _upgrade_head(name: str) -> None:
+    _alembic("upgrade", "head", _db_url(name))
+
+
+def _scalar(name: str, sql: str, params: tuple | None = None):
+    conn = _connect(name)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+            return cur.fetchone()[0]
+    finally:
+        conn.close()
+
+
+def _table_rls(name: str, table: str) -> tuple[bool, int]:
+    conn = _connect(name)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.relrowsecurity, count(p.polname) "
+                "FROM pg_class c LEFT JOIN pg_policy p ON p.polrelid = c.oid "
+                "WHERE c.relname = %s AND c.relnamespace = 'public'::regnamespace "
+                "GROUP BY c.relrowsecurity",
+                (table,),
+            )
+            row = cur.fetchone()
+            return (bool(row[0]), int(row[1])) if row else (False, 0)
+    finally:
+        conn.close()
+
+
+def _seed_tenant_user(name: str) -> tuple[str, str]:
+    tenant_id = str(uuid.uuid4())
+    user_id = str(uuid.uuid4())
+    conn = _connect(name)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO tenants (id, name, slug) VALUES (%s, %s, %s)",
+                (tenant_id, f"persona-{tenant_id}", f"persona-{tenant_id}"),
+            )
+            cur.execute(
+                "INSERT INTO users (id, email, tenant_id, role, is_active) "
+                "VALUES (%s, %s, %s, 'USER', true)",
+                (user_id, f"persona-{uuid.uuid4()}@test.local", tenant_id),
+            )
+        conn.commit()
+    finally:
+        conn.close()
+    return tenant_id, user_id
+
+
+def _insert_persona(
+    conn,
+    *,
+    scope: str,
+    key: str,
+    tenant_id: str | None = None,
+    user_id: str | None = None,
+    name: str | None = None,
+    created_by: str | None = None,
+) -> str:
+    persona_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO ai_personas (id, key, scope, tenant_id, user_id, name, "
+            "name_normalized, description, copyable, created_by) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, '', true, %s)",
+            (
+                persona_id,
+                key,
+                scope,
+                tenant_id,
+                user_id,
+                name or key,
+                (name or key).casefold(),
+                created_by,
+            ),
+        )
+    conn.commit()
+    return persona_id
+
+
+def _expect_unique_violation(conn, sql: str, params: tuple) -> None:
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql, params)
+        conn.commit()
+    except psycopg2.errors.UniqueViolation:
+        conn.rollback()
+        return
+    except Exception:
+        conn.rollback()
+        raise
+    raise AssertionError("expected a unique violation, insert succeeded")
+
+
+def test_personas_round_trip_and_rls(scratch_db):
+    _alembic("upgrade", BEFORE, _db_url(scratch_db))
+    _alembic("upgrade", "head", _db_url(scratch_db))
+
+    for table in PERSONA_TABLES:
+        has_rls, policy_count = _table_rls(scratch_db, table)
+        assert has_rls, f"{table} does not have RLS enabled"
+        assert policy_count >= 4, f"{table} has {policy_count} policies, expected 4"
+
+    # Additive columns exist.
+    for table, column in (
+        ("chat_sessions", "persona_id"),
+        ("chat_sessions", "persona_locale"),
+        ("chat_messages", "metadata_json"),
+        ("ai_call_logs", "persona_id"),
+        ("ai_call_logs", "bound_tool_keys"),
+    ):
+        exists = _scalar(
+            scratch_db,
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = %s AND column_name = %s",
+            (table, column),
+        )
+        assert exists == 1, f"{table}.{column} missing"
+
+    # Seeds: three system personas and one system default.
+    assert _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE scope = 'system'") == len(
+        BUILTIN_PERSONAS
+    )
+    assert (
+        _scalar(scratch_db, "SELECT count(*) FROM ai_persona_defaults WHERE scope = 'system'") == 1
+    )
+    assert _scalar(
+        scratch_db,
+        "SELECT count(*) FROM ai_persona_tool_rules r "
+        "JOIN ai_persona_versions v ON v.id = r.version_id "
+        "JOIN ai_personas p ON p.id = v.persona_id "
+        "WHERE p.seed_key = 'health-ward-handoff' AND r.mode = 'deny'",
+    ) == len(PROPOSE_TOOL_KEYS)
+
+    # 0047 downgrade removes the seed rows; the tables remain.
+    _alembic("downgrade", "-1", _db_url(scratch_db))
+    assert _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE seed_key IS NOT NULL") == 0
+    assert (
+        _scalar(scratch_db, "SELECT count(*) FROM ai_persona_defaults WHERE scope = 'system'") == 0
+    )
+    _alembic("upgrade", "head", _db_url(scratch_db))
+    assert _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE scope = 'system'") == len(
+        BUILTIN_PERSONAS
+    )
+
+    # 0046 downgrade drops the tables and the additive columns.
+    _alembic("downgrade", "-1", _db_url(scratch_db))
+    for table in PERSONA_TABLES:
+        assert (
+            _scalar(
+                scratch_db,
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema = 'public' AND table_name = %s",
+                (table,),
+            )
+            == 0
+        ), f"{table} survived the downgrade"
+    assert (
+        _scalar(
+            scratch_db,
+            "SELECT count(*) FROM information_schema.columns "
+            "WHERE table_schema = 'public' AND table_name = 'chat_sessions' "
+            "AND column_name = 'persona_id'",
+        )
+        == 0
+    )
+    _alembic("upgrade", "head", _db_url(scratch_db))
+
+
+def test_partial_uniques_and_seed_idempotency(scratch_db):
+    _upgrade_head(scratch_db)
+    tenant_id, user_id = _seed_tenant_user(scratch_db)
+    persona_id = _insert_persona(scratch_db, scope="system", key="unique-anchor")
+    tenant_persona = _insert_persona(
+        scratch_db, scope="tenant", key="unique-tenant", tenant_id=tenant_id
+    )
+    user_persona = _insert_persona(
+        scratch_db,
+        scope="user",
+        key="unique-user",
+        tenant_id=tenant_id,
+        user_id=user_id,
+    )
+
+    conn = _connect(scratch_db)
+    try:
+        # One key per scope (partial unique on deleted_at IS NULL).
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_personas (id, key, scope, name, name_normalized, copyable) "
+            "VALUES (%s, 'unique-anchor', 'system', 'Other', 'other', true)",
+            (str(uuid.uuid4()),),
+        )
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_personas (id, key, scope, tenant_id, name, name_normalized, "
+            "copyable) VALUES (%s, 'unique-tenant', 'tenant', %s, 'Other', 'other', true)",
+            (str(uuid.uuid4()), tenant_id),
+        )
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_personas (id, key, scope, tenant_id, user_id, name, "
+            "name_normalized, copyable) VALUES (%s, 'unique-user', 'user', %s, %s, "
+            "'Other', 'other', true)",
+            (str(uuid.uuid4()), tenant_id, user_id),
+        )
+        # One name per scope (case-folded normalized name).
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_personas (id, key, scope, name, name_normalized, copyable) "
+            "VALUES (%s, 'another-key', 'system', 'UNIQUE-ANCHOR', 'unique-anchor', true)",
+            (str(uuid.uuid4()),),
+        )
+        # One default per scope. The system default is seeded; create the
+        # tenant and user defaults first, then prove a second one fails.
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO ai_persona_defaults (id, scope, tenant_id, persona_id) "
+                "VALUES (%s, 'tenant', %s, %s)",
+                (str(uuid.uuid4()), tenant_id, tenant_persona),
+            )
+            cur.execute(
+                "INSERT INTO ai_persona_defaults (id, scope, tenant_id, user_id, persona_id) "
+                "VALUES (%s, 'user', %s, %s, %s)",
+                (str(uuid.uuid4()), tenant_id, user_id, user_persona),
+            )
+        conn.commit()
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_persona_defaults (id, scope, persona_id) VALUES (%s, 'system', %s)",
+            (str(uuid.uuid4()), persona_id),
+        )
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_persona_defaults (id, scope, tenant_id, persona_id) "
+            "VALUES (%s, 'tenant', %s, %s)",
+            (str(uuid.uuid4()), tenant_id, tenant_persona),
+        )
+        _expect_unique_violation(
+            conn,
+            "INSERT INTO ai_persona_defaults (id, scope, tenant_id, user_id, persona_id) "
+            "VALUES (%s, 'user', %s, %s, %s)",
+            (str(uuid.uuid4()), tenant_id, user_id, user_persona),
+        )
+    finally:
+        conn.close()
+
+    # The seed is idempotent and never overwrites an edited row.
+    engine = create_engine(_db_url(scratch_db))
+    try:
+        with engine.begin() as bind:
+            result = seed_builtins(bind)
+        assert result["inserted"] == []
+        assert set(result["skipped"]) == {spec["seed_key"] for spec in BUILTIN_PERSONAS}
+
+        with engine.begin() as bind:
+            bind.execute(
+                text(
+                    "UPDATE ai_personas SET name = 'Edited by admin', "
+                    "updated_by = NULL WHERE seed_key = 'health-general'"
+                )
+            )
+            seed_builtins(bind)
+        assert (
+            _scalar(
+                scratch_db,
+                "SELECT name FROM ai_personas WHERE seed_key = 'health-general'",
+            )
+            == "Edited by admin"
+        )
+    finally:
+        engine.dispose()
+
+
+def test_persona_cascade_erasure(scratch_db):
+    _upgrade_head(scratch_db)
+    tenant_id, user_id = _seed_tenant_user(scratch_db)
+    session_owner = str(uuid.uuid4())
+    conn = _connect(scratch_db)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO users (id, email, tenant_id, role, is_active) "
+                "VALUES (%s, %s, %s, 'USER', true)",
+                (session_owner, f"persona-session-{uuid.uuid4()}@test.local", tenant_id),
+            )
+        conn.commit()
+
+        user_persona = _insert_persona(
+            conn,
+            scope="user",
+            key="erase-private",
+            tenant_id=tenant_id,
+            user_id=user_id,
+            created_by=user_id,
+        )
+        tenant_persona = _insert_persona(
+            conn,
+            scope="tenant",
+            key="erase-tenant",
+            tenant_id=tenant_id,
+            created_by=user_id,
+        )
+        # A chat session pinned to the tenant persona and owned by a *different*
+        # user so the user-erasure cascade does not take it with it. Deleting
+        # the persona must keep the session and null the pointer.
+        session_id = str(uuid.uuid4())
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO chat_sessions (id, tenant_id, user_id, title, persona_id) "
+                "VALUES (%s, %s, %s, 'pinned', %s)",
+                (session_id, tenant_id, session_owner, tenant_persona),
+            )
+        conn.commit()
+
+        # User erasure: the private persona cascades; the tenant row survives
+        # with its creator anonymized (ON DELETE SET NULL).
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM users WHERE id = %s", (user_id,))
+        conn.commit()
+        assert (
+            _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE id = %s", (user_persona,))
+            == 0
+        )
+        assert (
+            _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE id = %s", (tenant_persona,))
+            == 1
+        )
+        assert (
+            _scalar(
+                scratch_db,
+                "SELECT created_by FROM ai_personas WHERE id = %s",
+                (tenant_persona,),
+            )
+            is None
+        )
+
+        # Deleting the tenant persona keeps the chat session, pointer null.
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM ai_personas WHERE id = %s", (tenant_persona,))
+        conn.commit()
+        assert (
+            _scalar(
+                scratch_db,
+                "SELECT count(*) FROM chat_sessions WHERE id = %s AND persona_id IS NULL",
+                (session_id,),
+            )
+            == 1
+        )
+    finally:
+        conn.close()
