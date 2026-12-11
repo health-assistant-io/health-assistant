@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.ai.schemas.nlp import MetricMappingRequest
+from app.core.authz.permissions import Permission
 from app.core.errors import DomainError
 from app.extensions.sdk import BaseHealthProvider, BridgeError
 from app.extensions.sdk.observation_builder import ObservationBuilder
@@ -544,6 +545,44 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
 ]
 
 
+#: BRG-013: every route that reads a patient's record must resolve the
+#: integration's scoped principal and require the matching read permission.
+#: Keyed by handler so the dispatch table above stays the single source of
+#: route truth. A handler absent from this map is either a write, an
+#: owner-scoped surface (notifications/inbox/devices), a catalog address book
+#: (`_read_biomarkers`/`_read_doctors` are gated too — see below), or the
+#: liveness probe. The 403/404 distinction is owned by
+#: :meth:`HealthAssistantBridgeProvider._authorize_patient_read`.
+PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
+    # Clinical record (the bound patient's data).
+    "_read_observations_latest": Permission.CLINICAL_READ,
+    "_read_observations": Permission.CLINICAL_READ,
+    "_read_examinations": Permission.CLINICAL_READ,
+    "_read_examination_detail": Permission.CLINICAL_READ,
+    "_examination_extraction_status": Permission.CLINICAL_READ,
+    "_extraction_logs": Permission.CLINICAL_READ,
+    "_read_medications": Permission.CLINICAL_READ,
+    "_read_doses": Permission.CLINICAL_READ,
+    "_read_allergies": Permission.CLINICAL_READ,
+    "_read_vaccines": Permission.CLINICAL_READ,
+    "_read_clinical_events": Permission.CLINICAL_READ,
+    "_read_clinical_event_detail": Permission.CLINICAL_READ,
+    "_changes_since": Permission.CLINICAL_READ,
+    # Documents attached to the bound patient.
+    "_list_documents": Permission.DOCUMENT_READ,
+    "_list_documents_all": Permission.DOCUMENT_READ,
+    "_read_document_detail": Permission.DOCUMENT_READ,
+    "_read_document_text": Permission.DOCUMENT_READ,
+    "_send_document_content": Permission.DOCUMENT_READ,
+    "_send_document_preview": Permission.DOCUMENT_READ,
+    "_document_extraction_status": Permission.DOCUMENT_READ,
+    # Read-only catalogs the bridge exposes. Not patient-scoped rows, but a
+    # narrowed credential must still hold a read permission to enumerate them.
+    "_read_biomarkers": Permission.CLINICAL_READ,
+    "_read_doctors": Permission.PATIENT_READ,
+}
+
+
 class HealthAssistantBridgeProvider(BaseHealthProvider):
     domain = "health_assistant_bridge"
 
@@ -586,10 +625,12 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 continue
             if isinstance(pattern, str):
                 if path == pattern:
+                    await self._guard_patient_read(handler_name, integration)
                     return await getattr(self, handler_name)(integration, request=request)
                 continue
             match = pattern.match(path)
             if match is not None:
+                await self._guard_patient_read(handler_name, integration)
                 return await getattr(self, handler_name)(
                     integration, request=request, **match.groupdict()
                 )
@@ -790,6 +831,44 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 400, "validation", "Bridge instance is not bound to a patient."
             ) from None
         return UUID(str(pid))
+
+    async def _guard_patient_read(self, handler_name: str, integration: UserIntegration) -> None:
+        """BRG-013: gate a patient-scoped read on the principal's own scope."""
+        permission = PATIENT_SCOPED_READ_PERMISSIONS.get(handler_name)
+        if permission is not None:
+            await self._authorize_patient_read(integration, permission)
+
+    async def _authorize_patient_read(
+        self, integration: UserIntegration, permission: Permission
+    ) -> None:
+        """Resolve the principal once and enforce both layers of the read scope.
+
+        The HMAC secret authenticates the *instance*; it must not outlive a
+        narrowed or revoked principal. This resolves the integration's scoped
+        principal (never the owner's whole role), requires the handler's read
+        permission (a missing scope is a 403), and verifies the bound patient
+        is still inside the credential's reach (a patient outside it answers
+        404 — the same as a missing row, so existence does not leak). Reads
+        that pass through a service (``/doses``) re-check at that seam; this
+        guard is the uniform first gate for every route in
+        :data:`PATIENT_SCOPED_READ_PERMISSIONS`.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError, NotFoundError
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.auth.access import check_patient_access, require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, permission)
+            try:
+                await check_patient_access(
+                    patient_id, actor, db, required=GrantPermission.READ
+                )
+            except AuthorizationError as exc:
+                raise NotFoundError("Patient not found") from exc
 
     @staticmethod
     def _read_envelope(data: Any, cursor: str | None = None) -> dict[str, Any]:

@@ -281,7 +281,8 @@ Stats endpoint **serializes enum values via `.value`** (e.g. `"DELIVERED"`, `"PU
 Replaces the dead `AlertModel`/`get_alert_history` APIs. Event-driven, not polled.
 
 - A `NotificationRule` defines: `biomarker_id`, `operator` (`>`/`<`/`>=`/etc.) + `value` (or "out of normal range"), `severity`, `cooldown_minutes`, multi-recipient `targets`, optional title/body template.
-- `evaluate_and_fire(observation, ...)` is called from `fhir_service.create_observation` on every new observation.
+- **Seeded default (W2.0.6):** a patient with a linked owner gets exactly one wildcard `OUT_OF_NORMAL_RANGE` rule — `biomarker_id` null (applies to every biomarker with a reference range), targets the owner (`USER`), cooldown `0`, enabled — seeded lazily the first time an observation is evaluated. Disabling it is the supported opt-out; deleting it is not permanent (the next ingest re-seeds it). The partial unique index `uq_notification_rule_default_out_of_range` makes the seed idempotent under a concurrent first ingest.
+- `evaluate_and_fire(observation, ...)` is called from `fhir_service.create_observation` on every new observation; it ensures the default rule first, then evaluates every enabled rule (wildcard or biomarker-scoped).
 - Cooldown enforced: a rule won't re-fire for the same biomarker+patient within `cooldown_minutes`.
 - `POST /notification-rules/{id}/test` forces a fire for testing.
 
