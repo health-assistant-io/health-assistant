@@ -363,11 +363,10 @@
       "status": "shipped",
       "proofs": [
         "Medication reminders fire on Celery beat schedules",
-        "A scheduled dose with no record after 60 minutes escalates once — never for as-needed (PRN) medication",
-        "Threshold alerts evaluate on observation ingestion — a bad result alerts immediately",
+        "A missed scheduled dose escalates once after 60 minutes; as-needed medication never escalates",
+        "Threshold alerts evaluate on observation ingestion - a bad result alerts immediately",
         "Delivery is real-time in-app (WebSocket) and Web Push (VAPID)",
-        "Quiet hours drop push/email, never the in-app record or security alerts; digest collapsing and a weekly summary",
-        "The weekly digest is opt-in (default off), has its own notification type and preference kind, and never shares mute state with medication reminders; a finished prescription has no reminder or escalation"
+        "Quiet hours drop push/email but never the in-app record; the weekly digest is opt-in and separately mutable"
       ],
       "links": [
         {
