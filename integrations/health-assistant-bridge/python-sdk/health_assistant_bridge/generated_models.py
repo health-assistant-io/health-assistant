@@ -635,6 +635,18 @@ class FlowStartedFrame(BaseModel):
     run_id: Optional[str] = None
     steps: List[Dict[str, Any]] = Field(default_factory=list)
 
+class GrantSummary(BaseModel):
+    """One outbound patient access grant (W3.0.7), patient-scoped and id-shaped — the same fields the owner sees in the web Access tab, with no grantee PHI beyond the display label."""
+    id: str
+    grantee_label: Optional[str] = None
+    grantee_user_id: Optional[str] = None
+    grantee_doctor_id: Optional[str] = None
+    permission: str
+    source: str
+    status: str
+    granted_at: Optional[str] = None
+    expires_at: Optional[str] = None
+
 ImmunizationStatus = Literal["completed", "entered-in-error", "not-done"]
 
 class InboxResponse(BaseModel):
@@ -1075,6 +1087,14 @@ class TaskFrame(BaseModel):
     """Health payload"""
     event: Literal["task"]
     task: Dict[str, Any]
+
+class TimelineItem(BaseModel):
+    """One merged timeline row (W3.0.6). Newest first, ordered on (date, type, id) so equal timestamps stay stable across page requests. Document rows are omitted unless the credential holds document:read."""
+    type: str
+    id: str
+    title: Optional[str] = None
+    subtitle: Optional[str] = None
+    date: Optional[str]
 
 class ToolCallFrame(BaseModel):
     """Family core"""

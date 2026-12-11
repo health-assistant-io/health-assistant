@@ -976,6 +976,61 @@ def _authored_components(extracted):
             ]
         },
     )
+    c["TimelineItem"] = _obj(
+        {
+            "type": _s(
+                "observation | examination | document | clinical_event | dose"
+            ),
+            "id": _s(),
+            "title": _nullable(_s()),
+            "subtitle": _nullable(_s()),
+            "date": _nullable(_s("ISO 8601 sort key — newest first")),
+        },
+        required=["type", "id", "date"],
+        description=(
+            "One merged timeline row (W3.0.6). Newest first, ordered on "
+            "(date, type, id) so equal timestamps stay stable across page "
+            "requests. Document rows are omitted unless the credential holds "
+            "document:read."
+        ),
+        example={
+            "type": "observation",
+            "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+            "title": "Serum Iron",
+            "subtitle": "62.0 ug/dL",
+            "date": "2026-09-30T08:15:00+00:00",
+        },
+    )
+    c["GrantSummary"] = _obj(
+        {
+            "id": _s(),
+            "grantee_label": _nullable(_s("Owner-visible display label")),
+            "grantee_user_id": _nullable(_s()),
+            "grantee_doctor_id": _nullable(_s()),
+            "permission": _s("read | write | admin"),
+            "source": _s("admin | care_team | patient | guardian"),
+            "status": _s("pending | active | revoked | expired | declined"),
+            "granted_at": _nullable(_s("ISO 8601")),
+            "expires_at": _nullable(_s("ISO 8601")),
+        },
+        required=["id", "permission", "source", "status"],
+        description=(
+            "One outbound patient access grant (W3.0.7), patient-scoped and "
+            "id-shaped — the same fields the owner sees in the web Access tab, "
+            "with no grantee PHI beyond the display label."
+        ),
+        example={
+            "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+            "grantee_label": "Dr Ada Lovelace",
+            "grantee_user_id": None,
+            "grantee_doctor_id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+            "permission": "read",
+            "source": "patient",
+            "status": "active",
+            "granted_at": "2026-10-01T10:00:00+00:00",
+            "expires_at": "2026-11-01T10:00:00+00:00",
+        },
+    )
     c["ExtractionLogEntry"] = _obj(
         {
             "id": _s(),
@@ -2298,6 +2353,9 @@ def _response_table(authored):
         ("PATCH", "documents/{doc_id}"): comp("DocumentSummary"),
         ("PUT", "examinations/{exam_id}"): comp("ExaminationDetail"),
         ("POST", "search"): comp("SearchResponse"),
+        ("GET", "timeline"): env("TimelineItem"),
+        ("GET", "grants"): env("GrantSummary"),
+        ("DELETE", "grants/{grant_id}"): comp("GrantSummary"),
         ("GET", "ai/sessions"): comp("SessionListResponse"),
         ("POST", "ai/chat"): comp("ChatTurnResult"),
         ("POST", "ai/chat/stream"): {
@@ -2818,6 +2876,9 @@ def _component_examples(components, by_key):
         ("PATCH", "documents/{doc_id}", "DocumentUpdateRequest", "DocumentSummary"),
         ("PUT", "examinations/{exam_id}", "ExaminationUpdateRequest", "ExaminationDetail"),
         ("POST", "search", "SearchRequest", "SearchResponse"),
+        ("GET", "timeline", None, "TimelineItem"),
+        ("GET", "grants", None, "GrantSummary"),
+        ("DELETE", "grants/{grant_id}", None, "GrantSummary"),
         ("GET", "documents/{doc_id}/text", None, "DocumentText"),
         ("GET", "medications", None, "Medication"),
         ("GET", "doses", None, "MedicationDoseEvent"),

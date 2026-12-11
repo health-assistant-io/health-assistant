@@ -97,6 +97,8 @@ async def test_defaults_are_off():
     assert settings.BRIDGE_EXAM_UPDATE_ENABLED is False
     assert settings.BRIDGE_DOCUMENT_WRITES_ENABLED is False
     assert settings.BRIDGE_SEARCH_ENABLED is False
+    assert settings.BRIDGE_TIMELINE_ENABLED is False
+    assert settings.BRIDGE_GRANTS_ENABLED is False
 
 
 @pytest.mark.asyncio
@@ -166,11 +168,49 @@ async def test_exam_update_flag_off_404(bridge_ctx, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_timeline_flag_off_404(bridge_ctx, monkeypatch):
+    monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", False)
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=bridge_ctx["integration"],
+            path="timeline",
+            method="GET",
+            request=_get_request(),
+        )
+    assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
+
+
+@pytest.mark.asyncio
+async def test_grants_flag_off_404s_both_routes(bridge_ctx, monkeypatch):
+    monkeypatch.setattr(settings, "BRIDGE_GRANTS_ENABLED", False)
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=bridge_ctx["integration"],
+            path="grants",
+            method="GET",
+            request=_get_request(),
+        )
+    assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=bridge_ctx["integration"],
+            path=f"grants/{uuid.uuid4()}",
+            method="DELETE",
+            request=_get_request(),
+        )
+    assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
+
+
+@pytest.mark.asyncio
 async def test_existing_reads_stay_live_when_flags_off(bridge_ctx, monkeypatch):
     """Flags gate only the new surfaces, not the shipped document/exam reads."""
     monkeypatch.setattr(settings, "BRIDGE_EXAM_UPDATE_ENABLED", False)
     monkeypatch.setattr(settings, "BRIDGE_DOCUMENT_WRITES_ENABLED", False)
     monkeypatch.setattr(settings, "BRIDGE_SEARCH_ENABLED", False)
+    monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", False)
+    monkeypatch.setattr(settings, "BRIDGE_GRANTS_ENABLED", False)
     provider = HealthAssistantBridgeProvider()
     documents = await provider.handle_api_request(
         integration=bridge_ctx["integration"],

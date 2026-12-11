@@ -1010,6 +1010,8 @@ class Settings(BaseSettings):
     BRIDGE_EXAM_UPDATE_ENABLED: bool = False
     BRIDGE_DOCUMENT_WRITES_ENABLED: bool = False
     BRIDGE_SEARCH_ENABLED: bool = False
+    BRIDGE_TIMELINE_ENABLED: bool = False
+    BRIDGE_GRANTS_ENABLED: bool = False
 
     # Channel ownership (W2.0.7): when the companion app has a confirmed
     # push endpoint registered through a bridge integration, the device owns

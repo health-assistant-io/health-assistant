@@ -46,6 +46,7 @@ from .generated_models import (
     ExaminationUpdateRequest,
     ExtractionJob,
     ExtractionLogEntry,
+    GrantSummary,
     InboxResponse,
     MapRequest,
     MapResponse,
@@ -75,6 +76,7 @@ from .generated_models import (
     SuccessAck,
     SyncRequest,
     SyncResponse,
+    TimelineItem,
     TranscribeRequest,
     TranscriptionResult,
     TriggerCreateRequest,
@@ -628,6 +630,45 @@ class HealthAssistantBridgeClient:
         body = SearchRequest(q=q or "", types=types, limit=limit)
         return SearchResponse.model_validate(
             self._json_request("POST", "/search", body=self._body(body), **kwargs)
+        )
+
+    def read_timeline(
+        self,
+        cursor: Optional[str] = None,
+        type: Optional[str] = None,
+        from_: Optional[str] = None,
+        to: Optional[str] = None,
+        limit: Optional[int] = None,
+        **kwargs,
+    ) -> ReadEnvelope[TimelineItem]:
+        """Read the merged, newest-first patient timeline (opaque cursor)."""
+        return self._envelope(
+            TimelineItem,
+            self._json_request(
+                "GET",
+                "/timeline",
+                params={
+                    "cursor": cursor,
+                    "type": type,
+                    "from": from_,
+                    "to": to,
+                    "limit": limit,
+                },
+                **kwargs,
+            ),
+        )
+
+    def list_grants(self, **kwargs) -> ReadEnvelope[GrantSummary]:
+        """List the bound patient's outbound access grants."""
+        return self._envelope(
+            GrantSummary,
+            self._json_request("GET", "/grants", **kwargs),
+        )
+
+    def revoke_grant(self, grant_id: str, **kwargs) -> GrantSummary:
+        """Revoke one of the bound patient's access grants (idempotent)."""
+        return GrantSummary.model_validate(
+            self._json_request("DELETE", f"/grants/{grant_id}", body=b"", **kwargs)
         )
 
     def get_document_content(self, doc_id: str, **kwargs) -> bytes:

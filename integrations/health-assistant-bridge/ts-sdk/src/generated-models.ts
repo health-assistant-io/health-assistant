@@ -743,6 +743,19 @@ export interface FlowStartedFrame {
   steps?: Record<string, unknown>[];
 }
 
+export interface GrantSummary {
+/** One outbound patient access grant (W3.0.7), patient-scoped and id-shaped — the same fields the owner sees in the web Access tab, with no grantee PHI beyond the display label. */
+  id: string;
+  grantee_label?: string | null;
+  grantee_user_id?: string | null;
+  grantee_doctor_id?: string | null;
+  permission: string;
+  source: string;
+  status: string;
+  granted_at?: string | null;
+  expires_at?: string | null;
+}
+
 export type ImmunizationStatus = "completed" | "entered-in-error" | "not-done";
 
 export interface InboxResponse {
@@ -1233,6 +1246,15 @@ export interface TaskFrame {
 /** Health payload */
   event: "task";
   task: Record<string, unknown>;
+}
+
+export interface TimelineItem {
+/** One merged timeline row (W3.0.6). Newest first, ordered on (date, type, id) so equal timestamps stay stable across page requests. Document rows are omitted unless the credential holds document:read. */
+  type: string;
+  id: string;
+  title?: string | null;
+  subtitle?: string | null;
+  date: string | null;
 }
 
 export interface ToolCallFrame {

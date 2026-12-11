@@ -45,6 +45,7 @@ from .generated_models import (
     ExaminationUpdateRequest,
     ExtractionJob,
     ExtractionLogEntry,
+    GrantSummary,
     InboxResponse,
     MapRequest,
     MapResponse,
@@ -74,6 +75,7 @@ from .generated_models import (
     SuccessAck,
     SyncRequest,
     SyncResponse,
+    TimelineItem,
     TranscribeRequest,
     TranscriptionResult,
     TriggerCreateRequest,
@@ -609,6 +611,43 @@ class AsyncHealthAssistantBridgeClient:
             await self._json_request(
                 "POST", "/search", body=self._body(body)
             )
+        )
+
+    async def read_timeline(
+        self,
+        cursor: Optional[str] = None,
+        type: Optional[str] = None,
+        from_: Optional[str] = None,
+        to: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> ReadEnvelope[TimelineItem]:
+        """Read the merged, newest-first patient timeline (opaque cursor)."""
+        return self._envelope(
+            TimelineItem,
+            await self._json_request(
+                "GET",
+                "/timeline",
+                params={
+                    "cursor": cursor,
+                    "type": type,
+                    "from": from_,
+                    "to": to,
+                    "limit": limit,
+                },
+            ),
+        )
+
+    async def list_grants(self) -> ReadEnvelope[GrantSummary]:
+        """List the bound patient's outbound access grants."""
+        return self._envelope(
+            GrantSummary,
+            await self._json_request("GET", "/grants"),
+        )
+
+    async def revoke_grant(self, grant_id: str) -> GrantSummary:
+        """Revoke one of the bound patient's access grants (idempotent)."""
+        return GrantSummary.model_validate(
+            await self._json_request("DELETE", f"/grants/{grant_id}", body=b"")
         )
 
     async def get_document_content(self, doc_id: str) -> bytes:

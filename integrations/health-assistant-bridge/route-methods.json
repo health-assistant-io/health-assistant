@@ -1,6 +1,6 @@
 {
   "generatedFrom": "bridge-api.schema.json",
-  "routeCount": 73,
+  "routeCount": 76,
   "routes": {
     "DELETE ai/sessions/{session_id}": {
       "python": "delete_session",
@@ -25,6 +25,10 @@
     "DELETE examinations/{exam_id}": {
       "python": "delete_examination",
       "ts": "deleteExamination"
+    },
+    "DELETE grants/{grant_id}": {
+      "python": "revoke_grant",
+      "ts": "revokeGrant"
     },
     "DELETE medications/{medication_id}": {
       "python": "delete_medication",
@@ -126,6 +130,10 @@
       "python": "get_examination_status",
       "ts": "getExaminationStatus"
     },
+    "GET grants": {
+      "python": "list_grants",
+      "ts": "listGrants"
+    },
     "GET medications": {
       "python": "read_medications",
       "ts": "readMedications"
@@ -157,6 +165,10 @@
     "GET status": {
       "python": "get_status",
       "ts": "getStatus"
+    },
+    "GET timeline": {
+      "python": "read_timeline",
+      "ts": "readTimeline"
     },
     "GET vaccines": {
       "python": "read_vaccines",

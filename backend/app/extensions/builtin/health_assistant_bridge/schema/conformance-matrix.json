@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 130,
+  "componentCount": 132,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -328,6 +328,11 @@
       "python": "L1",
       "ts": "L1"
     },
+    "GrantSummary": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
     "ImmunizationStatus": {
       "kotlin": "L1",
       "python": "L1",
@@ -602,6 +607,11 @@
       "kotlin": "L1",
       "python": "L1",
       "ts": "L1"
+    },
+    "TimelineItem": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
     },
     "ToolCallFrame": {
       "kotlin": "L1",

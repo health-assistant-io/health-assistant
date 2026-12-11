@@ -1899,6 +1899,127 @@
       ],
       "x-sdk": true
     },
+    "TimelineItem": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "observation | examination | document | clinical_event | dose"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 sort key — newest first"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "date"
+      ],
+      "description": "One merged timeline row (W3.0.6). Newest first, ordered on (date, type, id) so equal timestamps stay stable across page requests. Document rows are omitted unless the credential holds document:read.",
+      "examples": [
+        {
+          "type": "observation",
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+          "title": "Serum Iron",
+          "subtitle": "62.0 ug/dL",
+          "date": "2026-09-30T08:15:00+00:00"
+        }
+      ],
+      "x-sdk": true
+    },
+    "GrantSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "grantee_label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Owner-visible display label"
+        },
+        "grantee_user_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "grantee_doctor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "permission": {
+          "type": "string",
+          "description": "read | write | admin"
+        },
+        "source": {
+          "type": "string",
+          "description": "admin | care_team | patient | guardian"
+        },
+        "status": {
+          "type": "string",
+          "description": "pending | active | revoked | expired | declined"
+        },
+        "granted_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        }
+      },
+      "required": [
+        "id",
+        "permission",
+        "source",
+        "status"
+      ],
+      "description": "One outbound patient access grant (W3.0.7), patient-scoped and id-shaped — the same fields the owner sees in the web Access tab, with no grantee PHI beyond the display label.",
+      "examples": [
+        {
+          "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "grantee_label": "Dr Ada Lovelace",
+          "grantee_user_id": null,
+          "grantee_doctor_id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+          "permission": "read",
+          "source": "patient",
+          "status": "active",
+          "granted_at": "2026-10-01T10:00:00+00:00",
+          "expires_at": "2026-11-01T10:00:00+00:00"
+        }
+      ],
+      "x-sdk": true
+    },
     "ExtractionLogEntry": {
       "type": "object",
       "properties": {
@@ -9431,6 +9552,21 @@
     },
     {
       "method": "DELETE",
+      "path": "grants/{grant_id}",
+      "pattern": "^grants/(?P<grant_id>[^/]+)$",
+      "handler": "_revoke_grant",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "grant_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "component": "GrantSummary"
+    },
+    {
+      "method": "DELETE",
       "path": "medications/{medication_id}",
       "pattern": "^medications/(?P<medication_id>[^/]+)$",
       "handler": "_delete_medication",
@@ -9835,6 +9971,15 @@
     },
     {
       "method": "GET",
+      "path": "grants",
+      "pattern": "grants",
+      "handler": "_list_grants",
+      "auth": "hmac",
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "GrantSummary"
+    },
+    {
+      "method": "GET",
       "path": "medications",
       "pattern": "medications",
       "handler": "_read_medications",
@@ -9967,6 +10112,41 @@
         "BridgeStatus"
       ],
       "description": "Unsigned probe → UnsignedStatus; signed → the full BridgeStatus discovery payload"
+    },
+    {
+      "method": "GET",
+      "path": "timeline",
+      "pattern": "timeline",
+      "handler": "_read_timeline",
+      "auth": "hmac",
+      "query": [
+        {
+          "name": "cursor",
+          "type": "string"
+        },
+        {
+          "name": "from",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "string"
+        },
+        {
+          "name": "to",
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "type": "string"
+        },
+        {
+          "name": "types",
+          "type": "string"
+        }
+      ],
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "TimelineItem"
     },
     {
       "method": "GET",

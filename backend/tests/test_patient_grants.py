@@ -52,6 +52,7 @@ from app.services.auth.patient_grants import (
     decline_grant,
     expire_due_grants,
     grants_for_grantee,
+    list_patient_grants,
     normalize_allow_patient_share,
     normalize_manager_scope,
     revoke_grant,
@@ -872,3 +873,33 @@ async def test_expire_due_grants_audits_and_notifies(world):
             .all()
         )
     assert {str(u) for u in notified} == {str(world["manager"].id), str(world["admin"].id)}
+
+
+@pytest.mark.asyncio
+async def test_list_patient_grants_is_patient_scoped(world):
+    """W3.0.7: the ledger query never crosses the patient boundary."""
+    other_patient = await _make_patient(world["tenant_id"], world["owner"].id)
+    admin_token = await _token(world["admin"])
+    async with AsyncSessionLocal() as db:
+        ours = await create_grant(
+            db,
+            patient=world["patient"],
+            actor=admin_token,
+            permission="read",
+            grantee_user_id=world["manager"].id,
+            source="admin",
+        )
+        theirs = await create_grant(
+            db,
+            patient=other_patient,
+            actor=admin_token,
+            permission="read",
+            grantee_user_id=world["manager"].id,
+            source="admin",
+        )
+        listed = await list_patient_grants(db, world["tenant_id"], world["patient"].id)
+
+    ids = {grant.id for grant in listed}
+    assert ours.id in ids
+    assert theirs.id not in ids
+    assert all(grant.patient_id == world["patient"].id for grant in listed)

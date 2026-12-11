@@ -709,6 +709,19 @@ data class FlowStartedFrame(
 )
 
 @Serializable
+data class GrantSummary(
+    val id: String,
+    @SerialName("grantee_label") val granteeLabel: String? = null,
+    @SerialName("grantee_user_id") val granteeUserId: String? = null,
+    @SerialName("grantee_doctor_id") val granteeDoctorId: String? = null,
+    val permission: String,
+    val source: String,
+    val status: String,
+    @SerialName("granted_at") val grantedAt: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+)
+
+@Serializable
 data class InboxResponse(
     val data: List<NotificationItem>,
     val cursor: String? = null,
@@ -1224,6 +1237,15 @@ data class SyncResponse(
 data class TaskFrame(
     val event: String,
     val task: JsonObject,
+)
+
+@Serializable
+data class TimelineItem(
+    val type: String,
+    val id: String,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val date: String? = null,
 )
 
 @Serializable

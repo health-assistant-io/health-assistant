@@ -382,6 +382,13 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
         "_update_examination",
     ),
     ("POST", "search", "_search"),
+    ("GET", "timeline", "_read_timeline"),
+    ("GET", "grants", "_list_grants"),
+    (
+        "DELETE",
+        re.compile(r"^grants/(?P<grant_id>[^/]+)$"),
+        "_revoke_grant",
+    ),
     ("GET", "ai/sessions", "_ai_list_sessions"),
     ("POST", "ai/chat", "_ai_chat"),
     ("POST", "ai/chat/stream", "_ai_chat_stream"),
@@ -568,6 +575,9 @@ _ROUTE_FEATURE_FLAGS: dict[str, str] = {
     "_update_document": "BRIDGE_DOCUMENT_WRITES_ENABLED",
     "_update_examination": "BRIDGE_EXAM_UPDATE_ENABLED",
     "_search": "BRIDGE_SEARCH_ENABLED",
+    "_read_timeline": "BRIDGE_TIMELINE_ENABLED",
+    "_list_grants": "BRIDGE_GRANTS_ENABLED",
+    "_revoke_grant": "BRIDGE_GRANTS_ENABLED",
 }
 
 
@@ -597,6 +607,12 @@ PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
     # Cross-entity search (document hits additionally require DOCUMENT_READ,
     # enforced in the handler).
     "_search": Permission.CLINICAL_READ,
+    # Merged timeline: CLINICAL_READ gates the route; the handler additionally
+    # checks DOCUMENT_READ and omits document items when it is absent.
+    "_read_timeline": Permission.CLINICAL_READ,
+    # Outbound grants (owner share management). Revoke is a write and carries
+    # its own permission + audit check in the handler, so it is not in this map.
+    "_list_grants": Permission.PATIENT_READ,
     # Documents attached to the bound patient.
     "_list_documents": Permission.DOCUMENT_READ,
     "_list_documents_all": Permission.DOCUMENT_READ,
@@ -3137,6 +3153,201 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 except AuthorizationError:
                     hits = [hit for hit in hits if hit.get("type") != "document"]
         return {"results": hits}
+
+    async def _read_timeline(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """`GET /timeline` — merged, cursor-paginated patient timeline (W3.0.6).
+
+        The route maps to ``CLINICAL_READ``. Documents are a second permission
+        layer: the handler re-authorises ``DOCUMENT_READ`` before merging and
+        omits document items when it is absent (a clinical-read-only credential
+        still gets the 200 clinical timeline; a document-read-only credential
+        fails the map's ``CLINICAL_READ`` with 403). ``cursor`` is opaque;
+        ``type`` / ``from`` / ``to`` are optional filters.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError, ValidationError
+        from app.services.clinical.timeline_service import (
+            DEFAULT_LIMIT,
+            MAX_LIMIT,
+            build_timeline,
+        )
+
+        patient_id = self._bound_patient_id(integration)
+        qp = request.query_params
+
+        # The map already enforced CLINICAL_READ. Document items are a second
+        # permission layer: a credential without DOCUMENT_READ still gets the
+        # clinical timeline, just without document rows.
+        include_documents = True
+        try:
+            await self._authorize_patient_read(integration, Permission.DOCUMENT_READ)
+        except AuthorizationError:
+            include_documents = False
+
+        try:
+            limit = max(1, min(int(qp.get("limit", DEFAULT_LIMIT)), MAX_LIMIT))
+        except (TypeError, ValueError):
+            limit = DEFAULT_LIMIT
+        try:
+            async with AsyncSessionLocal() as db:
+                page = await build_timeline(
+                    db,
+                    tenant_id=integration.tenant_id,
+                    patient_id=patient_id,
+                    cursor=qp.get("cursor"),
+                    types=qp.get("type") or qp.get("types"),
+                    from_=qp.get("from"),
+                    to=qp.get("to"),
+                    limit=limit,
+                    include_documents=include_documents,
+                )
+        except ValidationError as exc:
+            raise BridgeError(400, "validation", str(exc)) from exc
+        return self._read_envelope(page["items"], page["next_cursor"])
+
+    async def _grantee_labels(self, db: Any, grants: list[Any]) -> dict[Any, str]:
+        """Resolve display labels for the grant ledger (owner-visible only)."""
+        from sqlalchemy import select
+
+        from app.models.doctor_model import DoctorModel
+        from app.models.user_model import UserModel
+
+        labels: dict[Any, str] = {}
+        user_ids = {g.grantee_user_id for g in grants if g.grantee_user_id is not None}
+        doctor_ids = {g.grantee_doctor_id for g in grants if g.grantee_doctor_id is not None}
+        if user_ids:
+            rows = await db.execute(
+                select(UserModel.id, UserModel.full_name, UserModel.email).where(
+                    UserModel.id.in_(user_ids)
+                )
+            )
+            for user_id, full_name, email in rows.all():
+                labels[user_id] = full_name or email
+        if doctor_ids:
+            rows = await db.execute(
+                select(DoctorModel.id, DoctorModel.name).where(DoctorModel.id.in_(doctor_ids))
+            )
+            for doctor_id, name in rows.all():
+                labels[doctor_id] = name
+        return labels
+
+    @staticmethod
+    def _grant_summary(grant: Any, label: str | None) -> dict[str, Any]:
+        """One outbound grant as the owner sees it — no PHI beyond the web app."""
+        return {
+            "id": str(grant.id),
+            "grantee_label": label,
+            "grantee_user_id": str(grant.grantee_user_id) if grant.grantee_user_id else None,
+            "grantee_doctor_id": str(grant.grantee_doctor_id) if grant.grantee_doctor_id else None,
+            "permission": grant.permission.value
+            if hasattr(grant.permission, "value")
+            else grant.permission,
+            "source": grant.source.value if hasattr(grant.source, "value") else grant.source,
+            "status": grant.status.value if hasattr(grant.status, "value") else grant.status,
+            "granted_at": grant.granted_at.isoformat() if grant.granted_at else None,
+            "expires_at": grant.expires_at.isoformat() if grant.expires_at else None,
+        }
+
+    async def _list_grants(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """`GET /grants` — the bound patient's outbound grant ledger (W3.0.7).
+
+        Patient-scoped via ``list_patient_grants(tenant_id, patient_id)``; a
+        grant for any other patient — same tenant included — never appears.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.services.auth.patient_grants import list_patient_grants
+
+        patient_id = self._bound_patient_id(integration)
+        async with AsyncSessionLocal() as db:
+            grants = await list_patient_grants(db, integration.tenant_id, patient_id)
+            labels = await self._grantee_labels(db, grants)
+            items = [
+                self._grant_summary(
+                    grant,
+                    labels.get(grant.grantee_user_id) or labels.get(grant.grantee_doctor_id),
+                )
+                for grant in grants
+            ]
+        return self._read_envelope(items)
+
+    async def _revoke_grant(
+        self, integration: UserIntegration, request: Any, grant_id: str
+    ) -> dict[str, Any]:
+        """`DELETE /grants/{id}` — revoke one of the bound patient's grants.
+
+        Idempotent: a grant already settled (revoked/expired/declined) is
+        returned unchanged. Tenant- and patient-scoped: another patient's grant
+        (same tenant included) is a hidden 404. Newly settled grants write an
+        audit row whose payload is id-shaped (no free text, no PHI).
+        """
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.patient_access_grant import (
+            GrantPermission,
+            GrantStatus,
+            PatientAccessGrant,
+        )
+        from app.services.audit.audit_service import log_audit_action
+        from app.services.auth.access import (
+            check_patient_access,
+            require_principal_permission,
+        )
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        try:
+            resolved_id = UUID(str(grant_id))
+        except (TypeError, ValueError):
+            raise BridgeError(404, "not_found", "Access grant not found.") from None
+
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.PATIENT_READ)
+            await check_patient_access(
+                patient_id, actor, db, required=GrantPermission.WRITE
+            )
+            grant = (
+                await db.execute(
+                    select(PatientAccessGrant).where(
+                        PatientAccessGrant.id == resolved_id,
+                        PatientAccessGrant.tenant_id == integration.tenant_id,
+                        PatientAccessGrant.patient_id == patient_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if grant is None:
+                raise BridgeError(404, "not_found", "Access grant not found.")
+            settled = {GrantStatus.REVOKED, GrantStatus.EXPIRED, GrantStatus.DECLINED}
+            if grant.status not in settled:
+                grant.status = GrantStatus.REVOKED
+                db.add(grant)
+                await db.commit()
+                await log_audit_action(
+                    required=True,
+                    tenant_id=integration.tenant_id,
+                    user_id=integration.user_id,
+                    action="grant_revoke",
+                    resource_type="PatientAccessGrant",
+                    resource_id=grant.id,
+                    new_value={
+                        "id": str(grant.id),
+                        "patient_id": str(grant.patient_id),
+                        "permission": grant.permission.value
+                        if hasattr(grant.permission, "value")
+                        else grant.permission,
+                        "status": grant.status.value
+                        if hasattr(grant.status, "value")
+                        else grant.status,
+                        "source": "bridge",
+                    },
+                )
+            labels = await self._grantee_labels(db, [grant])
+            summary = self._grant_summary(
+                grant,
+                labels.get(grant.grantee_user_id) or labels.get(grant.grantee_doctor_id),
+            )
+        return summary
 
     async def _create_examination(
         self, integration: UserIntegration, request: Any

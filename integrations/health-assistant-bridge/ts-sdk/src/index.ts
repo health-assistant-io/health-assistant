@@ -38,6 +38,7 @@ import type {
   ExaminationUpdateRequest,
   ExtractionJob,
   ExtractionLogEntry,
+  GrantSummary,
   InboxResponse,
   MapRequest,
   MapResponse,
@@ -64,6 +65,7 @@ import type {
   SuccessAck,
   SyncRequest,
   SyncResponse,
+  TimelineItem,
   TranscriptionResult,
   TranscribeRequest,
   TriggerCreateRequest,
@@ -113,6 +115,7 @@ export type {
   ExaminationUpdateRequest,
   ExtractionJob,
   ExtractionLogEntry,
+  GrantSummary,
   InboxResponse,
   MapRequest,
   MapResponse,
@@ -138,6 +141,7 @@ export type {
   SuccessAck,
   SyncRequest,
   SyncResponse,
+  TimelineItem,
   TranscriptionResult,
   TranscribeRequest,
   TriggerCreateRequest,
@@ -755,6 +759,36 @@ export class HealthAssistantBridgeClient {
       "/search",
       this.body({ q, types, limit }),
     );
+  }
+
+  /** Read the merged, newest-first patient timeline (opaque cursor). */
+  async readTimeline(params: {
+    cursor?: string;
+    type?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+  } = {}): Promise<ReadEnvelope<TimelineItem>> {
+    return this.json<ReadEnvelope<TimelineItem>>(
+      "GET",
+      this.query("/timeline", {
+        cursor: params.cursor,
+        type: params.type,
+        from: params.from,
+        to: params.to,
+        limit: params.limit,
+      }),
+    );
+  }
+
+  /** List the bound patient's outbound access grants. */
+  async listGrants(): Promise<ReadEnvelope<GrantSummary>> {
+    return this.json<ReadEnvelope<GrantSummary>>("GET", "/grants");
+  }
+
+  /** Revoke one of the bound patient's access grants (idempotent). */
+  async revokeGrant(grantId: string): Promise<GrantSummary> {
+    return this.json<GrantSummary>("DELETE", `/grants/${grantId}`);
   }
 
   /** Download the stored file bytes. */
