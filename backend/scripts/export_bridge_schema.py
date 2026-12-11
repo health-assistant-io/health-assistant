@@ -2245,7 +2245,9 @@ def _handler_request_overrides():
         "_ai_rename_session": "SessionRenameRequest",
         "_ai_resolve_task": "ResolveTaskRequest",
         "_ai_transcribe": "TranscribeRequest",
-        "_create_examination": "ExaminationCreateRequest",
+        # `_create_examination` deliberately has no override: the published
+        # request model is `ExaminationCreate` and every generated SDK type
+        # carries that name. An override here silently renames it.
         "_upload_document": "DocumentUploadRequest",
         "_upload_document_standalone": "DocumentUploadRequest",
         "_update_examination": "ExaminationUpdateRequest",
@@ -2801,7 +2803,11 @@ def _component_examples(components, by_key):
         ),
         ("GET", "ai/sessions/{session_id}/messages", None, "MessagesResponse"),
         ("GET", "ai/sessions", None, "SessionListResponse"),
-        ("POST", "examinations", "ExaminationCreateRequest", "ExaminationCreated"),
+        # Keep the published request model: the committed contract and every
+        # generated SDK type name is `ExaminationCreate`. Pointing the route
+        # at a differently-named model silently drops typed coverage in
+        # Python, TS and Kotlin (the conformance matrix catches it).
+        ("POST", "examinations", "ExaminationCreate", "ExaminationCreated"),
         ("GET", "examinations", None, "ExaminationSummary"),
         ("GET", "examinations/{exam_id}", None, "ExaminationDetail"),
         ("GET", "observations", None, "ObservationPoint"),

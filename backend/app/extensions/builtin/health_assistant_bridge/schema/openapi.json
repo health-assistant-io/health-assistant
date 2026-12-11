@@ -1726,7 +1726,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ExaminationCreateRequest"
+                "$ref": "#/components/schemas/ExaminationCreate"
               }
             }
           }

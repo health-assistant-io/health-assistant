@@ -269,14 +269,14 @@
       "ts": "L1"
     },
     "ExaminationCreate": {
-      "kotlin": "L1",
-      "python": "L1",
-      "ts": "L1"
-    },
-    "ExaminationCreateRequest": {
       "kotlin": "L3",
       "python": "L3",
       "ts": "L3"
+    },
+    "ExaminationCreateRequest": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
     },
     "ExaminationCreated": {
       "kotlin": "L3",

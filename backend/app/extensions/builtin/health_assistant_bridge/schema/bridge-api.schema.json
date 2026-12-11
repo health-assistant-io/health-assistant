@@ -10208,7 +10208,7 @@
       "handler": "_create_examination",
       "auth": "hmac",
       "request": {
-        "$ref": "#/components/ExaminationCreateRequest"
+        "$ref": "#/components/ExaminationCreate"
       },
       "component": "ExaminationCreated"
     },

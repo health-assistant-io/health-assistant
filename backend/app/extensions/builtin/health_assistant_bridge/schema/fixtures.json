@@ -649,7 +649,7 @@
     {
       "route": "POST examinations",
       "responseComponent": "ExaminationCreated",
-      "requestComponent": "ExaminationCreateRequest"
+      "requestComponent": "ExaminationCreate"
     },
     {
       "route": "GET examinations",
@@ -1437,8 +1437,17 @@
           "lab_name": "Meridian Labs",
           "category": "Blood Test"
         },
-        "request": null,
-        "level": "L1"
+        "request": {
+          "id": "report-8841",
+          "date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test",
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "notes": "Fasting panel"
+        },
+        "level": "L3"
       },
       "ExaminationCreateRequest": {
         "decode": {
@@ -1451,17 +1460,8 @@
           ],
           "notes": "Fasting panel"
         },
-        "request": {
-          "id": "report-8841",
-          "date": "2026-09-30T08:15:00+00:00",
-          "lab_name": "Meridian Labs",
-          "category": "Blood Test",
-          "diagnoses": [
-            "Iron deficiency"
-          ],
-          "notes": "Fasting panel"
-        },
-        "level": "L3"
+        "request": null,
+        "level": "L1"
       },
       "ExaminationCreated": {
         "decode": {
