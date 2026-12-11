@@ -119,6 +119,22 @@ class DocumentModel(Base, UUIDMixin, AuditMixin, VersionedMixin, TimestampMixin,
             sa_text("entities"),
             postgresql_using="gin",
         ),
+        # Trigram indexes backing the `extracted_text` / `filename` search
+        # (migration 0041). Declared here so the model and the migrated
+        # database stay identical; without them autogenerate reports the
+        # indexes as removed on every drift check.
+        Index(
+            "ix_documents_filename_trgm",
+            "filename",
+            postgresql_using="gin",
+            postgresql_ops={"filename": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_documents_extracted_text_trgm",
+            "extracted_text",
+            postgresql_using="gin",
+            postgresql_ops={"extracted_text": "gin_trgm_ops"},
+        ),
         CheckConstraint("progress BETWEEN 0 AND 100", name="progress_bounds"),
     )
 
