@@ -1686,6 +1686,13 @@ def _authored_components(extracted):
                     "register/heartbeat. Absent = false (older app)."
                 ),
             },
+            "timezone": {
+                "type": "string",
+                "description": (
+                    "IANA zone the device schedules reminders in (for example "
+                    "Europe/Athens). Unknown zones are rejected with 400."
+                ),
+            },
         },
         required=["device_id", "platform", "endpoint_url"],
         example={
@@ -1695,6 +1702,7 @@ def _authored_components(extracted):
             "app_version": "2.1.0",
             "user_agent": "HealthAssistant-Android/2.1.0",
             "reminders_enabled": True,
+            "timezone": "Europe/Athens",
         },
     )
     c["DeviceRegistrationPending"] = _obj(

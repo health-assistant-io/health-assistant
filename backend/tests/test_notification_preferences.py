@@ -252,6 +252,34 @@ async def test_enumerate_for_user_includes_all_sources_and_channels():
 
 
 @pytest.mark.asyncio
+async def test_digest_kind_is_default_off_and_separate_from_scheduled():
+    tenant = await _make_tenant()
+    user = await _make_user(tenant)
+    async with AsyncSessionLocal() as db:
+        svc = NotificationPreferencesService(db)
+        rows = await svc.get_all(user.id, tenant)
+        by_kind = {r["kind_id"]: r for r in rows}
+        assert by_kind["digest:weekly"]["enabled"] is False
+        assert by_kind["digest:weekly"]["default_enabled"] is False
+        assert by_kind["source:SCHEDULED"]["enabled"] is True
+
+        # Muting the digest (already off) must not touch the scheduled source,
+        # and opting in must not either.
+        await svc.set(user.id, tenant, "digest:weekly", enabled=True)
+        rows = await svc.get_all(user.id, tenant)
+    by_kind = {r["kind_id"]: r for r in rows}
+    assert by_kind["digest:weekly"]["enabled"] is True
+    assert by_kind["source:SCHEDULED"]["enabled"] is True
+
+    async with AsyncSessionLocal() as db:
+        settings_row = (
+            await db.execute(select(UserModel.settings).where(UserModel.id == user.id))
+        ).scalar_one()
+    assert settings_row["notifications.kinds.DIGEST"] is True
+    assert "notifications.sources.SCHEDULED" not in settings_row
+
+
+@pytest.mark.asyncio
 async def test_emit_stamps_preferences_hint():
     tenant = await _make_tenant()
     user = await _make_user(tenant)

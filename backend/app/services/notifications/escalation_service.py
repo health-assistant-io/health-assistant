@@ -213,6 +213,13 @@ async def _find_due_candidates(
             continue
         if occurrence < now - LOOKBACK:
             continue
+        # The prescription window bounds every occurrence: a course that
+        # ended (or a status edit that completed it) has no dose to miss.
+        occurrence_local = occurrence.astimezone(zone_or_utc(zone)).date()
+        if medication.start_date is not None and occurrence_local < medication.start_date:
+            continue
+        if medication.end_date is not None and occurrence_local > medication.end_date:
+            continue
         due.append((trigger, medication, occurrence, occurrence + GRACE))
     return due
 

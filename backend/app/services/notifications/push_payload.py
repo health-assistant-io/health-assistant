@@ -85,6 +85,10 @@ PUSH_COPY: dict[NotificationType, tuple[str, str]] = {
         "Security notice",
         "Open the app to review it.",
     ),
+    NotificationType.DIGEST: (
+        "Weekly health summary",
+        "Open the app to see what changed.",
+    ),
     NotificationType.CUSTOM: (
         DEFAULT_PUSH_TITLE,
         DEFAULT_PUSH_BODY,

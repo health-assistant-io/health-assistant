@@ -1110,6 +1110,9 @@ async def create_medication(medication_data: dict, tenant_id: str | UUID) -> Med
             medication_name=new_med.code.get("text", "medication"),
             timing_data=timing,
             tenant_id=tenant_id,
+            start_date=new_med.start_date,
+            end_date=new_med.end_date,
+            status=new_med.status,
         )
 
     return new_med

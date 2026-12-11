@@ -439,6 +439,70 @@ async def test_register_device_refreshes_reminders_enabled(frozen_clock, monkeyp
     assert (await _load_target(scene["user_id"], device_id)).reminders_enabled is False
 
 
+@pytest.mark.asyncio
+async def test_register_device_stores_a_valid_iana_timezone(frozen_clock, monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = f"tz-{uuid.uuid4().hex[:8]}"
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+    payload = {
+        "device_id": device_id,
+        "platform": "unifiedpush",
+        "endpoint_url": "https://ntfy.example.test/timezone",
+        "timezone": "Europe/Athens",
+    }
+    response = await _register_via_bridge(scene["integration_id"], payload)
+    assert response.status_code == 202
+    assert (await _load_target(scene["user_id"], device_id)).timezone == "Europe/Athens"
+
+    # A later heartbeat without the field keeps the stored zone.
+    payload.pop("timezone")
+    await _register_via_bridge(scene["integration_id"], payload)
+    assert (await _load_target(scene["user_id"], device_id)).timezone == "Europe/Athens"
+
+
+@pytest.mark.asyncio
+async def test_register_device_rejects_an_unknown_timezone(frozen_clock, monkeypatch):
+    from app.extensions.sdk import BridgeError
+
+    scene = await _make_scene(with_endpoint=False)
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+    with pytest.raises(BridgeError) as exc:
+        await _register_via_bridge(
+            scene["integration_id"],
+            {
+                "device_id": "tz-bad",
+                "platform": "unifiedpush",
+                "endpoint_url": "https://ntfy.example.test/bad-zone",
+                "timezone": "Mars/Olympus_Mons",
+            },
+        )
+    assert exc.value.status_code == 400
+    async with AsyncSessionLocal() as db:
+        rows = (
+            await db.execute(
+                select(MobilePushTarget).where(
+                    MobilePushTarget.user_id == scene["user_id"],
+                    MobilePushTarget.device_id == "tz-bad",
+                )
+            )
+        ).scalars()
+        assert list(rows) == []
+
+
 # ---------------------------------------------------------------------------
 # Non-binding cases
 # ---------------------------------------------------------------------------

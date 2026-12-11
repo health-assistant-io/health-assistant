@@ -4202,6 +4202,20 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         if not isinstance(reminders_enabled, bool):
             raise BridgeError(400, "validation", "'reminders_enabled' must be a boolean.")
 
+        # Additive timezone contract: the app reports the IANA zone it
+        # schedules in, so the server resolves the same wall clock. An
+        # unknown zone is a typed 400, never stored as-is.
+        from app.core.timezones import valid_timezone
+
+        raw_timezone = payload.get("timezone")
+        timezone = None
+        if raw_timezone is not None:
+            if not isinstance(raw_timezone, str):
+                raise BridgeError(400, "validation", "'timezone' must be an IANA zone name.")
+            timezone = valid_timezone(raw_timezone)
+            if timezone is None:
+                raise BridgeError(400, "validation", "'timezone' is not a known IANA zone.")
+
         challenge = secrets.token_urlsafe(32)
         async with AsyncSessionLocal() as db:
             target = await register_device(
@@ -4217,6 +4231,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 app_version=(payload.get("app_version") or None),
                 user_agent=(payload.get("user_agent") or None),
                 reminders_enabled=reminders_enabled,
+                timezone=timezone,
             )
 
         # Deliver the one-time challenge to the endpoint (reuses the same

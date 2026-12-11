@@ -6980,6 +6980,10 @@
           "reminders_enabled": {
             "type": "boolean",
             "description": "The app's local medication reminders switch; re-sent on every register/heartbeat. Absent = false (older app)."
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA zone the device schedules reminders in (for example Europe/Athens). Unknown zones are rejected with 400."
           }
         },
         "required": [
@@ -6994,7 +6998,8 @@
             "endpoint_url": "https://push.example/endpoint/abc",
             "app_version": "2.1.0",
             "user_agent": "HealthAssistant-Android/2.1.0",
-            "reminders_enabled": true
+            "reminders_enabled": true,
+            "timezone": "Europe/Athens"
           }
         ],
         "x-sdk": true

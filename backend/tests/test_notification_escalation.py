@@ -17,13 +17,13 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
 
 from app.core.database import AsyncSessionLocal
-from app.models.enums import NotificationType, TriggerType
+from app.models.enums import MedicationStatus, NotificationType, TriggerType
 from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Patient
 from app.models.medication_dose_event import DoseEventStatus, MedicationDoseEvent
@@ -36,7 +36,11 @@ from app.models.notification import (
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
-from app.schemas.medication import MedicationRecordCreate, MedicationTiming
+from app.schemas.medication import (
+    MedicationRecordCreate,
+    MedicationRecordUpdate,
+    MedicationTiming,
+)
 from app.schemas.user import TokenData
 from app.services.clinical.medication_service import (
     add_patient_medication,
@@ -74,17 +78,23 @@ async def _seed(
     last_triggered: datetime | None = None,
     with_owner: bool = True,
     medication_tenant: uuid.UUID | None = None,
+    end_date: date | None = None,
+    at_time: str = "08:00",
+    device_timezone: str | None = None,
 ) -> dict:
     """Tenant + owner + patient + active medication + one reminder trigger.
 
     ``frequency`` is the stored column value (production shape). The trigger
     fires one minute after the wall-clock occurrence, as the beat does.
+    ``device_timezone`` registers a confirmed, patient-bound push target that
+    reports the app's IANA zone.
     """
     tenant_id = uuid.uuid4()
     owner_id = uuid.uuid4()
     patient_id = uuid.uuid4()
     medication_id = uuid.uuid4()
     trigger_id = uuid.uuid4()
+    integration_id = uuid.uuid4() if device_timezone else None
 
     async with AsyncSessionLocal() as db:
         db.add(TenantModel(id=tenant_id, name="Esc", slug=f"esc-{tenant_id.hex[:8]}"))
@@ -115,9 +125,39 @@ async def _seed(
                 patient_id=patient_id,
                 code={"text": "Lisinopril"},
                 frequency=frequency if frequency is not None else _scheduled_timing(),
+                end_date=end_date,
             )
         )
         await db.flush()
+        if integration_id is not None:
+            db.add(
+                UserIntegration(
+                    id=integration_id,
+                    tenant_id=tenant_id,
+                    user_id=owner_id,
+                    patient_id=patient_id,
+                    provider="health_assistant_bridge",
+                    status="ACTIVE",
+                    user_config={},
+                )
+            )
+            await db.flush()
+            db.add(
+                MobilePushTarget(
+                    tenant_id=tenant_id,
+                    user_id=owner_id,
+                    integration_id=integration_id,
+                    device_id=f"esc-zone-{uuid.uuid4().hex[:8]}",
+                    platform="unifiedpush",
+                    endpoint_url="https://ntfy.example.test/zone",
+                    is_active=True,
+                    challenge_id=None,
+                    reminders_enabled=True,
+                    timezone=device_timezone,
+                    last_seen_at=datetime.now(UTC),
+                )
+            )
+            await db.flush()
         db.add(
             NotificationTrigger(
                 id=trigger_id,
@@ -125,7 +165,7 @@ async def _seed(
                 patient_id=patient_id,
                 notification_type=NotificationType.MEDICATION_REMINDER,
                 trigger_type=TriggerType.RECURRING,
-                config={"at": "08:00"},
+                config={"at": at_time},
                 title="Time for your dose",
                 enabled=True,
                 reference_id=medication_id,
@@ -151,6 +191,17 @@ def _actor(ctx: dict) -> TokenData:
         role="USER",
         sub=str(ctx["owner_id"]),
     )
+
+
+async def _trigger_count(medication_id) -> int:
+    async with AsyncSessionLocal() as db:
+        return (
+            await db.execute(
+                select(func.count())
+                .select_from(NotificationTrigger)
+                .where(NotificationTrigger.reference_id == medication_id)
+            )
+        ).scalar_one()
 
 
 async def _notifications(tenant_id) -> list[Notification]:
@@ -379,6 +430,103 @@ async def test_missed_dose_escalates_once_after_grace():
             )
         ).scalar_one()
     assert recipients == 1
+
+
+@pytest.mark.asyncio
+async def test_prescription_ended_yesterday_never_escalates():
+    """A finished course (end_date before the occurrence) has no dose to miss."""
+    ctx = await _seed(end_date=CLOCK.date() - timedelta(days=1))
+    async with AsyncSessionLocal() as db:
+        assert await find_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"]) == []
+        assert await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"]) == []
+    assert await _notifications(ctx["tenant_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_prescription_ending_tomorrow_still_escalates():
+    ctx = await _seed(end_date=CLOCK.date() + timedelta(days=1))
+    async with AsyncSessionLocal() as db:
+        sent = await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"])
+    assert len(sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_ending_a_course_resyncs_and_removes_the_trigger_immediately():
+    ctx = await _seed()
+    assert await _trigger_count(ctx["medication_id"]) == 1
+
+    async with AsyncSessionLocal() as db:
+        await update_patient_medication(
+            db,
+            ctx["medication_id"],
+            _actor(ctx),
+            MedicationRecordUpdate(end_date=CLOCK.date() - timedelta(days=1)),
+        )
+    assert await _trigger_count(ctx["medication_id"]) == 0
+
+    async with AsyncSessionLocal() as db:
+        assert await check_missed_doses(db, now=CLOCK, tenant_id=ctx["tenant_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_completing_a_medication_resyncs_and_removes_the_trigger():
+    ctx = await _seed()
+    assert await _trigger_count(ctx["medication_id"]) == 1
+
+    async with AsyncSessionLocal() as db:
+        await update_patient_medication(
+            db,
+            ctx["medication_id"],
+            _actor(ctx),
+            MedicationRecordUpdate(status=MedicationStatus.COMPLETED),
+        )
+    assert await _trigger_count(ctx["medication_id"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_device_zone_resolves_the_local_occurrence_and_grace():
+    """An Athens patient's local 09:00 is 07:00 UTC in December.
+
+    A dose recorded at the local 09:00 answers that occurrence, and the
+    60-minute grace starts from the local occurrence — not from 09:00 UTC.
+    """
+    athens_occurrence = datetime(2026, 12, 10, 7, 0, tzinfo=UTC)  # 09:00 EET
+    ctx = await _seed(
+        at_time="09:00",
+        device_timezone="Europe/Athens",
+        last_triggered=athens_occurrence + timedelta(minutes=1),
+    )
+    await _add_dose(
+        ctx,
+        scheduled_at=athens_occurrence,
+        taken_at=athens_occurrence + timedelta(minutes=2),
+    )
+    async with AsyncSessionLocal() as db:
+        assert (
+            await check_missed_doses(
+                db,
+                now=athens_occurrence + timedelta(minutes=61),
+                tenant_id=ctx["tenant_id"],
+            )
+            == []
+        )
+    assert await _notifications(ctx["tenant_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_device_zone_escalates_after_the_local_grace():
+    athens_occurrence = datetime(2026, 12, 10, 7, 0, tzinfo=UTC)  # 09:00 EET
+    ctx = await _seed(
+        at_time="09:00",
+        device_timezone="Europe/Athens",
+        last_triggered=athens_occurrence + timedelta(minutes=1),
+    )
+    async with AsyncSessionLocal() as db:
+        missed = await find_missed_doses(
+            db, now=athens_occurrence + timedelta(minutes=61), tenant_id=ctx["tenant_id"]
+        )
+    assert [m.scheduled_at for m in missed] == [athens_occurrence]
+    assert missed[0].deadline == athens_occurrence + GRACE
 
 
 @pytest.mark.asyncio

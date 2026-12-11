@@ -28,7 +28,7 @@ from typing import Any
 from uuid import UUID
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,6 +67,7 @@ async def register_device(
     app_version: str | None = None,
     user_agent: str | None = None,
     reminders_enabled: bool = False,
+    timezone: str | None = None,
 ) -> MobilePushTarget:
     """Upsert a device registration.
 
@@ -82,7 +83,9 @@ async def register_device(
     pre-handshake path). ``integration_id`` binds the (pending) endpoint to the instance that
     registered it. ``reminders_enabled`` is the app's own medication-reminder
     switch (default false), refreshed on every register/heartbeat; the server
-    only lets a bound app own reminders while it is true.
+    only lets a bound app own reminders while it is true. ``timezone`` is the
+    device's IANA zone; an absent value on re-registration keeps the stored
+    zone so an older app cannot silently drop the timezone contract.
     """
     platform_norm = (platform or "").lower().strip()
     if platform_norm not in ("unifiedpush", "fcm"):
@@ -91,41 +94,43 @@ async def register_device(
         raise ValueError("endpoint_url is required.")
 
     now = datetime.datetime.now(datetime.UTC)
-    stmt = (
-        pg_insert(MobilePushTarget)
-        .values(
-            user_id=user_id,
-            tenant_id=tenant_id,
-            integration_id=integration_id,
-            device_id=device_id,
-            platform=platform_norm,
-            endpoint_url=endpoint_url,
-            challenge_id=challenge_id,
-            encryption_pubkey=encryption_pubkey,
-            app_version=app_version,
-            user_agent=user_agent,
-            reminders_enabled=reminders_enabled,
-            is_active=challenge_id is None,
-            last_seen_at=now,
-        )
-        .on_conflict_do_update(
-            index_elements=["user_id", "device_id"],
-            set_={
-                "integration_id": integration_id,
-                "platform": platform_norm,
-                "endpoint_url": endpoint_url,
-                "challenge_id": challenge_id,
-                "encryption_pubkey": encryption_pubkey,
-                "app_version": app_version,
-                "user_agent": user_agent,
-                "reminders_enabled": reminders_enabled,
-                "is_active": challenge_id is None,
-                "last_seen_at": now,
-                "updated_at": now,
-            },
-        )
-        .returning(MobilePushTarget)
+    insert_stmt = pg_insert(MobilePushTarget).values(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        integration_id=integration_id,
+        device_id=device_id,
+        platform=platform_norm,
+        endpoint_url=endpoint_url,
+        challenge_id=challenge_id,
+        encryption_pubkey=encryption_pubkey,
+        app_version=app_version,
+        user_agent=user_agent,
+        reminders_enabled=reminders_enabled,
+        timezone=timezone,
+        is_active=challenge_id is None,
+        last_seen_at=now,
     )
+    stmt = insert_stmt.on_conflict_do_update(
+        index_elements=["user_id", "device_id"],
+        set_={
+            "integration_id": integration_id,
+            "platform": platform_norm,
+            "endpoint_url": endpoint_url,
+            "challenge_id": challenge_id,
+            "encryption_pubkey": encryption_pubkey,
+            "app_version": app_version,
+            "user_agent": user_agent,
+            "reminders_enabled": reminders_enabled,
+            # Keep a zone the app reported earlier when this heartbeat
+            # omits the field (an older build, or a partial retry).
+            "timezone": func.coalesce(
+                insert_stmt.excluded.timezone, MobilePushTarget.timezone
+            ),
+            "is_active": challenge_id is None,
+            "last_seen_at": now,
+            "updated_at": now,
+        },
+    ).returning(MobilePushTarget)
     res = await db.execute(stmt)
     row = res.scalar_one()
     await db.commit()

@@ -431,6 +431,10 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     # App/client metadata for the "Where am I signed in" list.
     app_version = Column(String(64), nullable=True)
     user_agent = Column(String(512), nullable=True)
+    # IANA zone the device schedules its local reminders in (W2 timezone
+    # contract). The server uses it for this patient's reminder/escalation
+    # occurrences when present; absent falls back to user → tenant → UTC.
+    timezone = Column(String(64), nullable=True)
 
     is_active = Column(Boolean, default=True, nullable=False)
     # The app reports whether its local medication reminders are currently on.
@@ -461,6 +465,7 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
             "encryption_pubkey": ("set" if self.encryption_pubkey else None),
             "app_version": self.app_version,
             "user_agent": self.user_agent,
+            "timezone": self.timezone,
             "is_active": self.is_active,
             "reminders_enabled": self.reminders_enabled,
             "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,

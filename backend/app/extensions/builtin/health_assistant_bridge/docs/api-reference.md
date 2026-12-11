@@ -710,7 +710,13 @@ the new one is confirmed.
 
 **Register payload:** `device_id` (client-stable per-install id), `platform`
 (`unifiedpush` | `fcm`), `endpoint_url`, optional `encryption_pubkey`,
-`app_version`, `user_agent`. Re-registering the same `(user, device)` upserts.
+`app_version`, `user_agent`, `timezone`. `timezone` is an IANA zone name
+(for example `Europe/Athens`); the server validates it against the tz
+database and answers `400 validation` for an unknown zone. It is stored on
+the device target and used to resolve that patient's reminder/escalation
+occurrences; an absent field on re-registration keeps any stored zone, and a
+patient with no device zone keeps the user → tenant → UTC fallback.
+Re-registering the same `(user, device)` upserts.
 
 **List response:** endpoint URLs are masked (`https://ntfy.example…`);
 the bridge never echoes a reusable credential back. The dispatch task

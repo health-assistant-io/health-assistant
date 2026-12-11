@@ -197,28 +197,36 @@ async def test_explicit_trigger_zone_overrides_the_user():
 
 @pytest.mark.asyncio
 async def test_user_zone_wins_over_tenant():
-    session = _session("Europe/Athens", "America/New_York")
+    # device zone → user → tenant; the device has none here.
+    session = _session(None, "Europe/Athens", "America/New_York")
     zone = await NotificationManager.resolve_timezone(None, uuid4(), uuid4(), session)
     assert zone == "Europe/Athens"
 
 
 @pytest.mark.asyncio
 async def test_tenant_zone_is_the_fallback():
-    session = _session(None, "America/New_York")
+    session = _session(None, None, "America/New_York")
     zone = await NotificationManager.resolve_timezone(None, uuid4(), uuid4(), session)
     assert zone == "America/New_York"
 
 
 @pytest.mark.asyncio
 async def test_utc_is_the_last_resort():
-    session = _session(None, None)
+    session = _session(None, None, None)
     zone = await NotificationManager.resolve_timezone(None, uuid4(), uuid4(), session)
     assert zone == "UTC"
 
 
 @pytest.mark.asyncio
+async def test_a_device_zone_wins_over_the_user():
+    session = _session("Europe/Athens", "America/New_York", "UTC")
+    zone = await NotificationManager.resolve_timezone(None, uuid4(), uuid4(), session)
+    assert zone == "Europe/Athens"
+
+
+@pytest.mark.asyncio
 async def test_invalid_trigger_zone_falls_through_to_the_user():
-    session = _session("Europe/Athens", None)
+    session = _session(None, "Europe/Athens", None)
     zone = await NotificationManager.resolve_timezone("Mars/Olympus", uuid4(), uuid4(), session)
     assert zone == "Europe/Athens"
 

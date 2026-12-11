@@ -13,6 +13,7 @@ Pin the ``emit(dedup_key=..., dedup_ttl_seconds=...)`` contract:
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import timedelta
 
@@ -344,6 +345,55 @@ def test_notification_to_payload_does_not_leak_digest_key():
     spec = NotificationSpec(title="x", digest_key="some:key")
     payload = spec.to_payload()
     assert "digest_key" not in payload
+
+
+@pytest.mark.asyncio
+async def test_emit_logs_never_include_the_title(tenant_and_user, caplog):
+    """W2 exit: the no-recipient and failure logs are PHI-free.
+
+    A medication reminder's title carries the medication name; neither
+    emission path may put it (or the body/payload) into the server log.
+    """
+    from app.services.notifications import notification_service
+
+    tenant_id, user_id = tenant_and_user
+    secret = "Zorblax XR 500 mg"
+
+    with caplog.at_level(logging.INFO):
+        no_recipient = await emit(
+            source=NotificationSource.SCHEDULED,
+            type=NotificationType.MEDICATION_REMINDER,
+            category=NotificationCategory.REMINDER,
+            title=secret,
+            body=secret,
+            tenant_id=tenant_id,
+            targets=[],
+        )
+    assert no_recipient is not None
+    assert str(no_recipient.id) in caplog.text
+    assert secret not in caplog.text
+
+    caplog.clear()
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError(f"announce failed: {secret}")
+
+    caplog.set_level(logging.ERROR)
+    import unittest.mock
+
+    with unittest.mock.patch.object(notification_service, "_announce", boom):
+        failed = await emit(
+            source=NotificationSource.SCHEDULED,
+            type=NotificationType.MEDICATION_REMINDER,
+            category=NotificationCategory.REMINDER,
+            title=secret,
+            body=secret,
+            tenant_id=tenant_id,
+            targets=[{"kind": RecipientKind.USER.value, "id": str(user_id)}],
+        )
+    assert failed is None
+    assert secret not in caplog.text
+    assert NotificationType.MEDICATION_REMINDER.value in caplog.text
 
 
 def test_digest_ttl_reads_settings_default():
