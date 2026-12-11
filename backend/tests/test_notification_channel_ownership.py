@@ -11,6 +11,7 @@ result/security/system kinds are never suppressed.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
@@ -437,6 +438,224 @@ async def test_register_device_refreshes_reminders_enabled(frozen_clock, monkeyp
     payload["reminders_enabled"] = False
     await _register_via_bridge(scene["integration_id"], payload)
     assert (await _load_target(scene["user_id"], device_id)).reminders_enabled is False
+
+
+@pytest.mark.asyncio
+async def test_register_device_stores_a_valid_iana_timezone(frozen_clock, monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = f"tz-{uuid.uuid4().hex[:8]}"
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+    payload = {
+        "device_id": device_id,
+        "platform": "unifiedpush",
+        "endpoint_url": "https://ntfy.example.test/timezone",
+        "timezone": "Europe/Athens",
+    }
+    response = await _register_via_bridge(scene["integration_id"], payload)
+    assert response.status_code == 202
+    assert (await _load_target(scene["user_id"], device_id)).timezone == "Europe/Athens"
+
+    # A later heartbeat without the field keeps the stored zone.
+    payload.pop("timezone")
+    await _register_via_bridge(scene["integration_id"], payload)
+    assert (await _load_target(scene["user_id"], device_id)).timezone == "Europe/Athens"
+
+
+@pytest.mark.asyncio
+async def test_register_device_rejects_an_unknown_timezone(frozen_clock, monkeypatch):
+    from app.extensions.sdk import BridgeError
+
+    scene = await _make_scene(with_endpoint=False)
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+    with pytest.raises(BridgeError) as exc:
+        await _register_via_bridge(
+            scene["integration_id"],
+            {
+                "device_id": "tz-bad",
+                "platform": "unifiedpush",
+                "endpoint_url": "https://ntfy.example.test/bad-zone",
+                "timezone": "Mars/Olympus_Mons",
+            },
+        )
+    assert exc.value.status_code == 400
+    async with AsyncSessionLocal() as db:
+        rows = (
+            await db.execute(
+                select(MobilePushTarget).where(
+                    MobilePushTarget.user_id == scene["user_id"],
+                    MobilePushTarget.device_id == "tz-bad",
+                )
+            )
+        ).scalars()
+        assert list(rows) == []
+
+
+async def _add_device_target(
+    scene: dict,
+    *,
+    device_id: str,
+    endpoint_url: str,
+    is_active: bool = True,
+    challenge_id: str | None = None,
+    reminders_enabled: bool = False,
+    timezone: str | None = None,
+    last_seen_at: datetime | None = None,
+) -> uuid.UUID:
+    target_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            MobilePushTarget(
+                id=target_id,
+                tenant_id=scene["tenant_id"],
+                user_id=scene["user_id"],
+                integration_id=scene["integration_id"],
+                device_id=device_id,
+                platform="unifiedpush",
+                endpoint_url=endpoint_url,
+                is_active=is_active,
+                challenge_id=challenge_id,
+                reminders_enabled=reminders_enabled,
+                timezone=timezone,
+                last_seen_at=last_seen_at or datetime.now(UTC) - timedelta(days=2),
+            )
+        )
+        await db.commit()
+    return target_id
+
+
+@pytest.mark.asyncio
+async def test_confirmed_endpoint_heartbeat_refreshes_without_a_challenge(monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = "heartbeat-device"
+    endpoint = "https://ntfy.example.test/heartbeat"
+    target_id = await _add_device_target(
+        scene,
+        device_id=device_id,
+        endpoint_url=endpoint,
+        reminders_enabled=False,
+        timezone="UTC",
+    )
+
+    async def must_not_send(target, challenge_payload):
+        raise AssertionError("a confirmed heartbeat must not push a challenge")
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        must_not_send,
+    )
+    response = await _register_via_bridge(
+        scene["integration_id"],
+        {
+            "device_id": device_id,
+            "platform": "unifiedpush",
+            "endpoint_url": endpoint,
+            "reminders_enabled": True,
+            "timezone": "Europe/Athens",
+        },
+    )
+
+    assert response.status_code == 200
+    body = json.loads(response.body)
+    assert body["confirmed"] is True
+    assert "challenge_id" not in body
+
+    async with AsyncSessionLocal() as db:
+        target = await db.get(MobilePushTarget, target_id)
+    assert target.is_active is True
+    assert target.challenge_id is None
+    assert target.reminders_enabled is True
+    assert target.timezone == "Europe/Athens"
+    assert target.last_seen_at > datetime.now(UTC) - timedelta(minutes=1)
+
+
+@pytest.mark.asyncio
+async def test_changed_endpoint_url_still_requires_a_challenge(monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = "changed-url-device"
+    target_id = await _add_device_target(
+        scene,
+        device_id=device_id,
+        endpoint_url="https://ntfy.example.test/old",
+    )
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+    response = await _register_via_bridge(
+        scene["integration_id"],
+        {
+            "device_id": device_id,
+            "platform": "unifiedpush",
+            "endpoint_url": "https://ntfy.example.test/new",
+        },
+    )
+
+    assert response.status_code == 202
+    assert json.loads(response.body)["pending"] is True
+
+    async with AsyncSessionLocal() as db:
+        target = await db.get(MobilePushTarget, target_id)
+    assert target.endpoint_url == "https://ntfy.example.test/new"
+    assert target.is_active is False
+    assert target.challenge_id is not None
+
+
+@pytest.mark.asyncio
+async def test_pending_endpoint_still_requires_a_challenge(monkeypatch):
+    scene = await _make_scene(with_endpoint=False)
+    device_id = "pending-device"
+    endpoint = "https://ntfy.example.test/pending"
+    target_id = await _add_device_target(
+        scene,
+        device_id=device_id,
+        endpoint_url=endpoint,
+        is_active=False,
+        challenge_id="old-challenge",
+    )
+
+    async def fake_send(target, challenge_payload):
+        return None
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush",
+        fake_send,
+    )
+    response = await _register_via_bridge(
+        scene["integration_id"],
+        {
+            "device_id": device_id,
+            "platform": "unifiedpush",
+            "endpoint_url": endpoint,
+            "reminders_enabled": True,
+        },
+    )
+
+    assert response.status_code == 202
+    new_challenge = json.loads(response.body)["challenge_id"]
+    assert new_challenge != "old-challenge"
+
+    async with AsyncSessionLocal() as db:
+        target = await db.get(MobilePushTarget, target_id)
+    assert target.is_active is False
+    assert target.challenge_id == new_challenge
 
 
 # ---------------------------------------------------------------------------

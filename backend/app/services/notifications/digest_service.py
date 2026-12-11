@@ -45,6 +45,7 @@ from app.models.examination_model import ExaminationModel
 from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Observation, Patient
 from app.models.notification import Notification, NotificationDelivery
+from app.models.user_model import UserModel
 from app.services.notifications.medication_timing import (
     days_of_week,
     is_as_needed,
@@ -288,6 +289,7 @@ async def run_weekly_digest(
     if not (settings.NOTIFICATION_DIGEST_ENABLED if enabled is None else enabled):
         return []
 
+    from app.services.notifications.notification_kind_registry import DIGEST_PREFERENCE_KEY
     from app.services.notifications.notification_service import emit
 
     reference = _utcnow(now)
@@ -301,12 +303,21 @@ async def run_weekly_digest(
     patients = (await session.execute(stmt)).scalars()
 
     for patient in patients:
+        # The digest is opt-in. Absent means off; only an explicit True in
+        # the owner's settings lets the weekly pass build and send one.
+        owner_settings = (
+            await session.execute(
+                select(UserModel.settings).where(UserModel.id == patient.user_id)
+            )
+        ).scalar_one_or_none() or {}
+        if not owner_settings.get(DIGEST_PREFERENCE_KEY, False):
+            continue
         summary = await build_digest(session, patient.tenant_id, patient.id, reference)
         if _is_empty(summary):
             continue
         notification = await emit(
             source=NotificationSource.SCHEDULED,
-            type=NotificationType.CUSTOM,
+            type=NotificationType.DIGEST,
             category=NotificationCategory.SYSTEM,
             severity=NotificationSeverity.INFO,
             title=DIGEST_TITLE,

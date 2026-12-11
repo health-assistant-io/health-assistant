@@ -31,6 +31,8 @@ from app.core.errors import NotFoundError, ValidationError
 from app.models.user_model import UserModel
 from app.schemas.settings import SettingLevel
 from app.services.notifications.notification_kind_registry import (
+    DIGEST_KIND_ID,
+    DIGEST_PREFERENCE_KEY,
     NotificationKindMeta,
     enumerate_for_user,
 )
@@ -105,7 +107,9 @@ class NotificationPreferencesService:
         if not enabled and not meta.mutable:
             raise ValidationError(f"Notification kind '{kind_id}' cannot be disabled")
 
-        if kind_id.startswith("source:"):
+        if kind_id == DIGEST_KIND_ID:
+            await self._set_digest_key(user_id, enabled)
+        elif kind_id.startswith("source:"):
             await self._set_tiered(
                 user_id,
                 tenant_id,
@@ -137,6 +141,10 @@ class NotificationPreferencesService:
         user_settings: dict[str, Any],
     ) -> bool:
         """Compute the effective enabled state for one kind."""
+        if meta.kind_id == DIGEST_KIND_ID:
+            # The digest is opt-in: absent means off (not the source default).
+            stored = user_settings.get(DIGEST_PREFERENCE_KEY)
+            return bool(stored) if stored is not None else bool(meta.default_enabled)
         if meta.group == "integration":
             # Per-instance keys live in user JSONB; absent = provider default.
             parts = meta.kind_id.split(":", 2)
@@ -179,6 +187,22 @@ class NotificationPreferencesService:
             user_id,
             tenant_id,
         )
+
+    async def _set_digest_key(self, user_id: UUID, enabled: bool) -> None:
+        """Opt the user in/out of the weekly digest (default off).
+
+        The digest is the one kind whose default is *disabled*, so enabling
+        stores ``True`` and disabling removes the override (back to off).
+        """
+        user = await self._load_user_row(user_id)
+        settings = dict(user.settings or {})
+        if enabled:
+            settings[DIGEST_PREFERENCE_KEY] = True
+        else:
+            settings.pop(DIGEST_PREFERENCE_KEY, None)
+        user.settings = settings
+        flag_modified(user, "settings")
+        await self.db.commit()
 
     async def _set_integration_key(self, user_id: UUID, kind_id: str, enabled: bool) -> None:
         """Mutate an ad-hoc per-instance key in ``UserModel.settings``.

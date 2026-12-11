@@ -192,6 +192,9 @@ async def add_patient_medication(
             medication_name=new_record.code.get("text", "medication"),
             timing_data=timing_data,
             tenant_id=current_user.tenant_id,
+            start_date=new_record.start_date,
+            end_date=new_record.end_date,
+            status=new_record.status,
         )
 
     return new_record
@@ -246,6 +249,7 @@ async def update_patient_medication(
         return None
 
     update_data = data.model_dump(exclude_unset=True)
+    provided = set(update_data)
 
     # Handle the 'code' field specifically if it's updated
     if update_data.get("code"):
@@ -287,14 +291,20 @@ async def update_patient_medication(
     await db.commit()
     await db.refresh(record)
 
-    # Sync triggers if timing or name changed
-    if timing_data or "code" in data.model_dump(exclude_unset=True):
+    # Resync the triggers on every field the schedule depends on — including
+    # status and the prescription window, so completing a course (or moving
+    # its end date) removes the reminder immediately rather than at the next
+    # escalation pass.
+    if timing_data or provided & {"code", "status", "start_date", "end_date"}:
         await NotificationManager.sync_medication_triggers(
             patient_id=record.patient_id,
             medication_id=record.id,
             medication_name=record.code.get("text", "medication"),
             timing_data=record.frequency,
             tenant_id=tenant_id,
+            start_date=record.start_date,
+            end_date=record.end_date,
+            status=record.status,
         )
 
     return record

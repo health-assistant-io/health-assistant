@@ -58,6 +58,26 @@ SETTINGS_URL = "/notifications/settings"
 RULES_URL = "/notifications/rules"
 _INTEGRATION_TAB_URL = "/settings/integrations/{iid}?tab=notifications"
 
+#: The weekly digest is its own addressable kind, default **off**. It is a
+#: synthetic source-group kind: the notification row still originates from
+#: ``SCHEDULED`` for provenance, but its preference key must not be shared
+#: with medication reminders (muting the digest cannot mute reminders, or
+#: vice versa). Stored as ``notifications.kinds.DIGEST`` in user settings.
+DIGEST_KIND_ID = "digest:weekly"
+DIGEST_KIND_LABEL = "Weekly health summary"
+DIGEST_PREFERENCE_KEY = "notifications.kinds.DIGEST"
+
+
+def _digest_kind() -> NotificationKindMeta:
+    return NotificationKindMeta(
+        kind_id=DIGEST_KIND_ID,
+        label=DIGEST_KIND_LABEL,
+        group="source",
+        manage_url=SETTINGS_URL,
+        mutable=True,
+        default_enabled=False,
+    )
+
 
 # ---------------------------------------------------------------------------
 # Source kind metadata (label + canonical manage URL).
@@ -194,6 +214,12 @@ async def resolve_kind(
     """
     sr = source_ref or {}
 
+    # The weekly digest has its own preference, default off. Emitted with
+    # ``source=SCHEDULED`` for provenance, but never resolves to
+    # ``source:SCHEDULED`` — sharing that kind would couple it to reminders.
+    if type_ == NotificationType.DIGEST:
+        return _digest_kind()
+
     # Integration per-instance kind: needs both integration_id + type_id in
     # source_ref. Set by ``_emit_provider_notifications`` for provider-authored
     # notifications whose spec carried a ``type_id``.
@@ -250,6 +276,9 @@ async def enumerate_for_user(session: AsyncSession, user_id: UUID) -> list[Notif
                 mutable=_is_source_mutable(source, None, None),
             )
         )
+
+    # The weekly digest kind (default off; own preference).
+    out.append(_digest_kind())
 
     # Channels (only those with a registered tiered setting — SMS has no
     # transport and no settings key, so it's never surfaced as manageable).
@@ -327,6 +356,8 @@ async def _enumerate_integration_kinds(
 
 
 __all__ = [
+    "DIGEST_KIND_ID",
+    "DIGEST_PREFERENCE_KEY",
     "RULES_URL",
     "SETTINGS_URL",
     "NotificationKindMeta",

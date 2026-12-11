@@ -17,6 +17,7 @@ from app.core.database import AsyncSessionLocal
 from app.models.enums import (
     NotificationChannel,
     NotificationStatus,
+    NotificationType,
 )
 from app.models.examination_model import ExaminationModel
 from app.models.fhir.medication import Medication
@@ -48,7 +49,12 @@ def _scheduled_timing(times: list[str] | None = None) -> dict:
     return {"repeat": {"timeOfDay": times or ["08:00"], "dayOfWeek": []}}
 
 
-async def _seed(*, email_opt_in: bool = False, quiet_hours: dict | None = None) -> dict:
+async def _seed(
+    *,
+    email_opt_in: bool = False,
+    quiet_hours: dict | None = None,
+    digest_opt_in: bool = True,
+) -> dict:
     tenant_id = uuid.uuid4()
     owner_id = uuid.uuid4()
     grantee_id = uuid.uuid4()
@@ -58,6 +64,8 @@ async def _seed(*, email_opt_in: bool = False, quiet_hours: dict | None = None) 
 
     async with AsyncSessionLocal() as db:
         settings_json: dict = {}
+        if digest_opt_in:
+            settings_json["notifications.kinds.DIGEST"] = True
         if email_opt_in:
             settings_json["notifications.channels.EMAIL"] = True
         if quiet_hours is not None:
@@ -199,6 +207,7 @@ async def test_digest_emits_one_in_app_record_with_counts_only():
 
     assert len(sent) == 1
     row = sent[0]
+    assert row.type == NotificationType.DIGEST
     summary = row.payload["summary"]
     assert summary["new_results"] >= 1
     assert summary["out_of_range"] >= 1
@@ -274,6 +283,35 @@ async def test_digest_is_idempotent_within_the_week():
 
 
 @pytest.mark.asyncio
+async def test_digest_is_opt_in_and_off_by_default():
+    """No preference means no digest row at all — not just no delivery."""
+    ctx = await _seed(digest_opt_in=False)
+    async with AsyncSessionLocal() as db:
+        sent = await run_weekly_digest(db, now=ctx["now"], tenant_id=ctx["tenant_id"])
+    assert sent == []
+    assert await _digest_rows(ctx["tenant_id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_digest_has_a_dedicated_type_and_kind_not_the_scheduled_source():
+    from app.models.enums import NotificationSeverity, NotificationSource
+    from app.services.notifications.notification_kind_registry import resolve_kind
+
+    async with AsyncSessionLocal() as db:
+        meta = await resolve_kind(
+            db,
+            NotificationSource.SCHEDULED,
+            NotificationType.DIGEST,
+            {"digest": "weekly"},
+            NotificationSeverity.INFO,
+        )
+    assert meta is not None
+    assert meta.kind_id == "digest:weekly"
+    assert meta.kind_id != "source:SCHEDULED"
+    assert meta.default_enabled is False
+
+
+@pytest.mark.asyncio
 async def test_digest_skips_a_patient_with_nothing_to_report():
     tenant_id = uuid.uuid4()
     owner_id = uuid.uuid4()
@@ -286,6 +324,7 @@ async def test_digest_skips_a_patient_with_nothing_to_report():
                 email=f"qui-{owner_id.hex[:6]}@test.local",
                 tenant_id=tenant_id,
                 role="USER",
+                settings={"notifications.kinds.DIGEST": True},
             )
         )
         await db.flush()

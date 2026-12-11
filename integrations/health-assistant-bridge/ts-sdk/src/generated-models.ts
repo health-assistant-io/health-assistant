@@ -441,6 +441,7 @@ export interface DeviceRegistrationRequest {
   app_version?: string;
   user_agent?: string;
   reminders_enabled?: boolean;
+  timezone?: string;
 }
 
 export interface Doctor {

@@ -391,6 +391,7 @@ data class DeviceRegistrationRequest(
     @SerialName("app_version") val appVersion: String? = null,
     @SerialName("user_agent") val userAgent: String? = null,
     @SerialName("reminders_enabled") val remindersEnabled: Boolean = false,
+    val timezone: String = "",
 )
 
 @Serializable

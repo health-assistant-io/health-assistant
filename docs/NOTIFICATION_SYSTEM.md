@@ -93,10 +93,11 @@ Set `digest_key` on any spec that may fire repeatedly inside a TTL window — mo
 
 ### Missed-dose escalation, weekly digest and quiet hours (W2.0c)
 
-- **Escalation.** A recurring `MEDICATION_REMINDER` trigger that fired for a scheduled occurrence with no dose event after **60 minutes** emits one escalation to the patient's own account. The scheduled occurrence is recomputed from the trigger's wall clock (`config.at` + days + resolved zone), so a late fire stamp neither moves the deadline nor the key. The dedupe key is `medication:<medication_id>:<YYYYMMDDTHHMMSSZ>` (<= 64 chars, `notifications.dedup_key` width). A synced `snoozed_until` restarts the window; a taken or skipped row answers the dose (matched on `scheduled_at` **or** the action timestamps, so a row recorded late still counts). **PRN** (`as_needed`) is stored beside the FHIR `repeat` block, creates **no trigger**, and never escalates.
-- **Weekly digest.** `app.workers.tasks.run_weekly_digest` runs Sundays 09:00 UTC. One digest per linked patient per ISO week (`digest:<patient_id>:YYYY-Www`), carrying **counts only** — new results, out-of-range items, upcoming doses/appointments, expiring grants. Title/body/payload are non-identifying because the push task copies them verbatim; the detail stays in the app. Email is opt-in (`notifications.channels.EMAIL`, default off) and notice-only.
+- **Escalation.** A recurring `MEDICATION_REMINDER` trigger that fired for a scheduled occurrence with no dose event after **60 minutes** emits one escalation to the patient's own account. The scheduled occurrence is recomputed from the trigger's wall clock (`config.at` + days + resolved zone), so a late fire stamp neither moves the deadline nor the key. The dedupe key is `medication:<medication_id>:<YYYYMMDDTHHMMSSZ>` (<= 64 chars, `notifications.dedup_key` width). A synced `snoozed_until` restarts the window; a taken or skipped row answers the dose (matched on `scheduled_at` **or** the action timestamps, so a row recorded late still counts). **PRN** (`as_needed`) is stored beside the FHIR `repeat` block, creates **no trigger**, and never escalates. The **prescription window** bounds every occurrence: a trigger is not created for a non-ACTIVE medication or one whose `end_date` is already past, the window is stored on the trigger config, and both the fire loop and the escalation pass skip any occurrence outside `[start_date, end_date]`; editing `status`, `start_date` or `end_date` resyncs the triggers immediately.
+- **Weekly digest.** `app.workers.tasks.run_weekly_digest` runs Sundays 09:00 UTC. It is **opt-in, default off**: only a user whose settings contain `notifications.kinds.DIGEST = true` gets one, and the kind (`digest:weekly`, label "Weekly health summary") is separate from `source:SCHEDULED`, so muting the digest never mutates medication reminders (or the reverse). One digest per linked patient per ISO week (`digest:<patient_id>:YYYY-Www`), carrying **counts only** — new results, out-of-range items, upcoming doses/appointments, expiring grants. The notification type is the dedicated `DIGEST` (the app maps it to its own channel, not security). Title/body/payload are non-identifying because the push task copies them verbatim; the detail stays in the app. Email is separately opt-in (`notifications.channels.EMAIL`, default off) and notice-only.
 - **Quiet hours.** `users.settings["notifications.quiet_hours"] = {"start": "22:00", "end": "07:00", "timezone": "Europe/Athens", "allow": ["source:SCHEDULED"]}`. Off by default; malformed or `start == end` means off. Inside the window PUSH and EMAIL are dropped, the **in-app record always exists**, and the suppression is audited (`notification.quiet_hours.suppressed`, with the kind). `SYSTEM`/`CLINICAL` alerts are **never** suppressed; `allow` is the per-kind override (H37).
 - **Kill-switch.** `NOTIFICATION_ESCALATION_ENABLED` / `NOTIFICATION_DIGEST_ENABLED` (default `true`) make their scheduled pass a no-op when false — the second, independent gate next to the app flag.
+- **PHI-free logs.** The emission path logs the notification type, id and recipient count only — never the title, body, payload or exception text (which may name a medication or carry a clinical value) — on both the no-recipient and failure paths.
 
 ### Three-layer preference filter
 
@@ -115,6 +116,7 @@ A notification fires only if it passes **all three** layers. All enforced server
 All three layers are exposed through one abstraction — the **notification kind** — owned by `backend/app/services/notifications/notification_kind_registry.py`. Every kind carries `kind_id` / `label` / `manage_url` / `mutable` / `default_enabled`:
 
 - `source:{SOURCE}` — the 6 per-source toggles.
+- `digest:weekly` — the weekly digest, a dedicated preference default **off** (stored as `notifications.kinds.DIGEST` in user settings).
 - `channel:{CHANNEL}` — the per-channel toggles (EMAIL is `mutable=false` until SMTP lands).
 - `integration:{integration_id}:{type_id}` — one per declared type per enabled integration instance.
 
@@ -339,6 +341,17 @@ must be `ACTIVE` and its `patient_id` must equal the patient. Matching only
 the user would over-suppress when one account owns two patients. The app
 sends `reminders_enabled` on every `POST /notifications/register-device`
 (heartbeat); absent means `false`, so an older app keeps server reminders.
+The same registration is the app's heartbeat: re-registering an
+**already-confirmed** device with the same device id and the same
+`endpoint_url` refreshes `last_seen_at` / `reminders_enabled` / `timezone` and
+answers `200 {confirmed: true}` without a new challenge; a changed endpoint
+URL or a pending target is still challenged. It also accepts an optional
+**`timezone`** (IANA name, validated against the tz database; unknown →
+`400 validation`) stored on the target.
+Occurrence and escalation resolution reads that device zone first for a
+patient with a confirmed, patient-bound target, then falls back to the user →
+tenant → UTC chain; this keeps the server's 09:00 occurrence (and the
+60-minute grace measured from it) identical to the device's local schedule.
 For an app-bound patient the companion app owns medication reminders: the
 scheduled trigger still fires and advances its schedule, but the server
 skips the `MEDICATION_REMINDER` fan-out and writes one PHI-free

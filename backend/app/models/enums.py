@@ -72,6 +72,7 @@ class NotificationType(enum.StrEnum):
     SYSTEM_ERROR = "SYSTEM_ERROR"
     CLINICAL_EVENT = "CLINICAL_EVENT"
     SECURITY_EVENT = "SECURITY_EVENT"
+    DIGEST = "DIGEST"
     CUSTOM = "CUSTOM"
 
 

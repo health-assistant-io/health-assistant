@@ -364,6 +364,7 @@ class DeviceRegistrationRequest(BaseModel):
     app_version: Optional[str] = None
     user_agent: Optional[str] = None
     reminders_enabled: Optional[bool] = None
+    timezone: Optional[str] = None
 
 class Doctor(BaseModel):
     id: str

@@ -13,7 +13,7 @@ checks now live in :mod:`app.services.notifications.notification_rule_service`.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -42,6 +42,25 @@ from app.services.notifications.medication_timing import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _as_date(value: Any) -> date | None:
+    """Coerce a date/datetime/ISO string to a date, or ``None``."""
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value[:10])
+        except ValueError:
+            return None
+    return None
+
+
+def _config_date(config: dict[str, Any], key: str) -> date | None:
+    """Read a prescription-window bound stored on a trigger config."""
+    return _as_date((config or {}).get(key))
 
 
 class NotificationManager:
@@ -131,19 +150,53 @@ class NotificationManager:
         tenant_id: str | UUID | None,
         session: AsyncSession | None,
     ) -> str:
-        """Resolve the zone for a reminder: trigger → user → tenant → UTC.
+        """Resolve the zone for a reminder: trigger → device → user → tenant → UTC.
 
         ``explicit`` is the trigger's configured zone; an invalid or
-        missing value falls through instead of failing the reminder.
+        missing value falls through instead of failing the reminder. A
+        registered device bound to this patient contributes its reported
+        IANA zone next (the app schedules in that zone; the server must
+        resolve the same occurrence), then the user, tenant and UTC.
         """
         zone = valid_timezone(explicit)
         if zone:
             return zone
         if session is not None and patient_id:
+            from app.models.enums import IntegrationStatus
             from app.models.fhir.patient import Patient
+            from app.models.notification import MobilePushTarget
+            from app.models.user_integration import UserIntegration
             from app.models.user_model import UserModel
 
             patient_uuid = UUID(str(patient_id))
+            device_stmt = (
+                select(MobilePushTarget.timezone)
+                .join(Patient, Patient.user_id == MobilePushTarget.user_id)
+                .join(UserIntegration, UserIntegration.id == MobilePushTarget.integration_id)
+                .where(
+                    Patient.id == patient_uuid,
+                    UserIntegration.patient_id == Patient.id,
+                    UserIntegration.status == IntegrationStatus.ACTIVE,
+                    MobilePushTarget.is_active.is_(True),
+                    MobilePushTarget.challenge_id.is_(None),
+                    MobilePushTarget.timezone.is_not(None),
+                )
+                .order_by(MobilePushTarget.last_seen_at.desc().nullslast())
+                .limit(1)
+            )
+            if tenant_id:
+                tenant_uuid = UUID(str(tenant_id))
+                device_stmt = device_stmt.where(
+                    Patient.tenant_id == tenant_uuid,
+                    MobilePushTarget.tenant_id == tenant_uuid,
+                    UserIntegration.tenant_id == tenant_uuid,
+                )
+            zone = valid_timezone(
+                (await session.execute(device_stmt)).scalar_one_or_none()
+            )
+            if zone:
+                return zone
+
             stmt = (
                 select(UserModel.timezone)
                 .select_from(UserModel)
@@ -409,6 +462,10 @@ class NotificationManager:
         medication_name: str,
         timing_data: dict[str, Any],
         tenant_id: str | UUID,
+        *,
+        start_date: Any = None,
+        end_date: Any = None,
+        status: Any = None,
     ):
         """Synchronizes notification triggers with the latest medication timing.
 
@@ -417,16 +474,35 @@ class NotificationManager:
         ``repeat.period``/``periodUnit`` decide the interval, an explicit
         ``dayOfWeek`` list is the schedule, and a cadence that cannot be
         expressed safely creates no trigger at all.
+
+        The prescription window is honoured too (W2 exit): a non-ACTIVE
+        medication, or one whose ``end_date`` is before today, gets **no**
+        trigger. A still-open window is stored on the trigger config so the
+        fire loop and the escalation pass never emit an occurrence outside
+        ``[start_date, end_date]``.
         """
         await cls.delete_triggers_by_reference(medication_id)
         if not timing_data:
             return
+
+        if status is not None and getattr(status, "value", status) != "ACTIVE":
+            return
+        end = _as_date(end_date)
+        if end is not None and end < datetime.now(UTC).date():
+            return
+        start = _as_date(start_date)
 
         # PRN (``as_needed``) has no scheduled dose: creating a daily trigger
         # would both remind the patient wrongly and hand the escalation pass a
         # candidate it must then exclude (W2.0c review). No trigger at all.
         if is_as_needed(timing_data):
             return
+
+        window_config: dict[str, Any] = {}
+        if start is not None:
+            window_config["start_date"] = start.isoformat()
+        if end is not None:
+            window_config["end_date"] = end.isoformat()
 
         if repeat_of(timing_data):
             cadence = schedule_of(timing_data)
@@ -450,6 +526,7 @@ class NotificationManager:
                     "at": clean_time,
                     "days": list(cadence.days),
                     "medication_name": medication_name,
+                    **window_config,
                 }
                 if cadence.kind == "every_days" and cadence.every_days > 1:
                     config["every_days"] = cadence.every_days
@@ -487,6 +564,7 @@ class NotificationManager:
                         "at": clean_time,
                         "days": flat_days,
                         "medication_name": medication_name,
+                        **window_config,
                     },
                     title=f"Time to take your {medication_name}",
                     body=f"Please take your scheduled dose of {medication_name}.",
@@ -501,6 +579,7 @@ class NotificationManager:
                 config={
                     "interval_minutes": int(1440 / frequency),
                     "medication_name": medication_name,
+                    **window_config,
                 },
                 title=f"Time to take your {medication_name}",
                 body=f"Please take your scheduled dose of {medication_name}.",
@@ -536,6 +615,44 @@ class NotificationManager:
 
         for trigger in due_triggers:
             try:
+                window_start = _config_date(trigger.config, "start_date")
+                window_end = _config_date(trigger.config, "end_date")
+                if window_start is not None or window_end is not None:
+                    # The prescription window can stop or delay this firing;
+                    # a trigger without one keeps the original call shape.
+                    zone = await cls.resolve_timezone(
+                        trigger.config.get("timezone"),
+                        trigger.patient_id,
+                        trigger.tenant_id,
+                        session,
+                    )
+                    zone_obj = zone_or_utc(zone)
+                    due_at = trigger.next_trigger
+                    if due_at.tzinfo is None:
+                        due_at = due_at.replace(tzinfo=UTC)
+                    due_local: date = due_at.astimezone(zone_obj).date()
+                    if window_end is not None and due_local > window_end:
+                        # The prescription finished; this trigger has no future
+                        # occurrence and must stop firing (and escalating).
+                        trigger.enabled = False
+                        trigger.next_trigger = None
+                        continue
+                    if window_start is not None and due_local < window_start:
+                        at_str = trigger.config.get("at")
+                        if at_str:
+                            trigger.next_trigger = cls.calculate_next_occurrence(
+                                at_str,
+                                trigger.config.get("days"),
+                                timezone=zone,
+                                now=wall_clock_utc(window_start, 0, 0, zone_obj)
+                                - timedelta(seconds=1),
+                            )
+                        else:
+                            local_due = due_at.astimezone(zone_obj)
+                            trigger.next_trigger = wall_clock_utc(
+                                window_start, local_due.hour, local_due.minute, zone_obj
+                            )
+                        continue
                 await cls.fire_notification(trigger, session=session)
                 trigger.last_triggered = now
                 if trigger.trigger_type == TriggerType.RECURRING:

@@ -4171,10 +4171,17 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         PHI) to that endpoint and answers ``202 {pending, challenge_id}``. The
         endpoint becomes a delivery target only after the caller proves it
         received the challenge via ``POST /notifications/confirm-device``.
-        Re-registering resets any active endpoint to pending + a fresh
-        challenge. See ``mobile_push_service.register_device``.
+        Re-registering an **already-confirmed** endpoint with the same device
+        id and the same endpoint URL is a capability heartbeat: it refreshes
+        ``last_seen_at`` / ``reminders_enabled`` / ``timezone`` and returns
+        ``200 {confirmed: true}`` without a challenge. A changed endpoint URL
+        (a new endpoint) and a pending target still take the challenge path.
+        See ``mobile_push_service.register_device``.
         """
+        from sqlalchemy import select
+
         from app.core.database import AsyncSessionLocal
+        from app.models.notification import MobilePushTarget
         from app.services.notifications.mobile_push_service import (
             register_device,
             send_fcm,
@@ -4202,8 +4209,41 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         if not isinstance(reminders_enabled, bool):
             raise BridgeError(400, "validation", "'reminders_enabled' must be a boolean.")
 
+        # Additive timezone contract: the app reports the IANA zone it
+        # schedules in, so the server resolves the same wall clock. An
+        # unknown zone is a typed 400, never stored as-is.
+        from app.core.timezones import valid_timezone
+
+        raw_timezone = payload.get("timezone")
+        timezone = None
+        if raw_timezone is not None:
+            if not isinstance(raw_timezone, str):
+                raise BridgeError(400, "validation", "'timezone' must be an IANA zone name.")
+            timezone = valid_timezone(raw_timezone)
+            if timezone is None:
+                raise BridgeError(400, "validation", "'timezone' is not a known IANA zone.")
+
         challenge = secrets.token_urlsafe(32)
         async with AsyncSessionLocal() as db:
+            existing = (
+                await db.execute(
+                    select(MobilePushTarget).where(
+                        MobilePushTarget.user_id == integration.user_id,
+                        MobilePushTarget.device_id == device_id,
+                        MobilePushTarget.tenant_id == integration.tenant_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            # Heartbeat: a confirmed target re-registering the exact same
+            # endpoint refreshes its capabilities without a new challenge.
+            # Any endpoint change (or a pending row) stays challenge-gated —
+            # a leaked credential must never make a new URL trusted.
+            is_heartbeat = (
+                existing is not None
+                and existing.is_active is True
+                and existing.challenge_id is None
+                and existing.endpoint_url == endpoint_url
+            )
             target = await register_device(
                 db,
                 user_id=integration.user_id,
@@ -4212,11 +4252,23 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 device_id=device_id,
                 platform=platform,
                 endpoint_url=endpoint_url,
-                challenge_id=challenge,
+                challenge_id=None if is_heartbeat else challenge,
                 encryption_pubkey=payload.get("encryption_pubkey"),
                 app_version=(payload.get("app_version") or None),
                 user_agent=(payload.get("user_agent") or None),
                 reminders_enabled=reminders_enabled,
+                timezone=timezone,
+            )
+
+        if is_heartbeat:
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "confirmed": True,
+                    "pending": False,
+                    "device_id": target.device_id,
+                    "platform": target.platform,
+                },
             )
 
         # Deliver the one-time challenge to the endpoint (reuses the same

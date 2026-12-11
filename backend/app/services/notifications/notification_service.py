@@ -50,7 +50,11 @@ from app.models.notification import (
     NotificationSubscription,
 )
 from app.models.user_model import UserModel
-from app.services.notifications.notification_kind_registry import is_immutable_type, resolve_kind
+from app.services.notifications.notification_kind_registry import (
+    DIGEST_PREFERENCE_KEY,
+    is_immutable_type,
+    resolve_kind,
+)
 from app.services.notifications.notification_targets import resolve_targets
 
 logger = logging.getLogger(__name__)
@@ -373,6 +377,7 @@ async def emit(
             channels,
             ignore_source_mute=is_immutable_type(type),
             kind_id=kind_id,
+            type_=type,
         )
         if quiet_suppressed:
             await _audit_quiet_hours(
@@ -421,6 +426,8 @@ async def emit(
         # logged for admin visibility — but they get no inbox row + no delivery.
         return notification, resolved, to_queue
 
+    notification: Notification | None = None
+    user_ids: set[UUID] = set()
     try:
         if owns_session:
             async with AsyncSessionLocal() as session:
@@ -440,7 +447,15 @@ async def emit(
             return None
 
         if not user_ids:
-            logger.info("Notification emitted with no resolved recipients: %s", title)
+            # PHI-free log contract: type, notification id and recipient
+            # count only. The title/body/payload may name a medication or
+            # carry a clinical value.
+            logger.info(
+                "Notification emitted with no resolved recipients: type=%s id=%s recipients=%d",
+                type.value,
+                notification.id,
+                len(user_ids),
+            )
 
         # Real-time fan-out + push dispatch happen AFTER commit so we never
         # announce a row that failed to persist.
@@ -449,7 +464,16 @@ async def emit(
 
         return notification
     except Exception as exc:
-        logger.exception("Failed to emit notification %r: %s", title, exc)
+        # Same PHI-free contract: never interpolate the title/body/payload
+        # (or the exception text, which may echo a bound value). The class
+        # name is the diagnostic; the type and ids locate the event.
+        logger.error(
+            "Failed to emit notification: type=%s id=%s recipients=%d error=%s",
+            type.value,
+            notification.id if notification is not None else None,
+            len(user_ids),
+            exc.__class__.__name__,
+        )
         return None
 
 
@@ -523,6 +547,7 @@ async def _resolve_user_channel_preferences(
     *,
     ignore_source_mute: bool = False,
     kind_id: str | None = None,
+    type_: NotificationType | None = None,
 ) -> tuple[dict[UUID, list[NotificationChannel]], dict[UUID, list[NotificationChannel]]]:
     """Resolve each user's channels, then apply that user's quiet hours.
 
@@ -556,7 +581,14 @@ async def _resolve_user_channel_preferences(
         window_from_user_settings,
     )
 
-    source_key = f"notifications.sources.{source.value}"
+    if type_ == NotificationType.DIGEST:
+        # The digest has its own opt-in preference, default off. It must not
+        # read (or be muted by) the SCHEDULED source its row originates from.
+        source_key = DIGEST_PREFERENCE_KEY
+        source_default = False
+    else:
+        source_key = f"notifications.sources.{source.value}"
+        source_default = True
     channel_keys = {f"notifications.channels.{c.value}" for c in channels}
     relevant_keys = {source_key} | channel_keys
 
@@ -615,7 +647,9 @@ async def _resolve_user_channel_preferences(
     for uid, user_settings_raw, tenant_id in user_rows:
         user_settings = user_settings_raw or {}
 
-        if not ignore_source_mute and not resolve(source_key, True, user_settings, tenant_id):
+        if not ignore_source_mute and not resolve(
+            source_key, source_default, user_settings, tenant_id
+        ):
             out[uid] = []
             continue
 
