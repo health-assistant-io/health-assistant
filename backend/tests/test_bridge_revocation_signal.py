@@ -283,9 +283,147 @@ async def test_integration_delete_delivers_access_revoked_to_the_device(world, m
 
     assert delivery.status == NotificationStatus.DELIVERED
     # Not an orphan of the deleted connector: the binding is cleared while the
-    # owner's device registration survives (delivery resolves by owner).
+    # owner's device registration survives (delivery resolves by owner). It is
+    # retired after this one notice, so the lost phone cannot keep receiving
+    # for the retention window.
     assert target.integration_id is None
-    assert target.is_active is True
+    assert target.is_active is False
+
+
+@pytest.mark.asyncio
+async def test_delete_retires_only_the_deleted_integrations_target(world, monkeypatch):
+    """A second live integration keeps its target active; only the deleted
+    connector's registration is retired."""
+    from app.api.v1.endpoints.integrations import remove_integration
+    from app.models.notification import MobilePushTarget
+    from app.services.notifications.mobile_push_service import register_device
+
+    live_integration_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserIntegration(
+                id=live_integration_id,
+                tenant_id=world["tenant_id"],
+                user_id=world["owner_id"],
+                patient_id=world["patient_id"],
+                provider=BRIDGE_DOMAIN,
+                status="ACTIVE",
+                user_config={},
+            )
+        )
+        await db.flush()
+        for device_id, integration_id, endpoint in (
+            ("lost-phone", world["integration_id"], "https://ntfy.example.test/lost"),
+            ("live-tablet", live_integration_id, "https://ntfy.example.test/tablet"),
+        ):
+            await register_device(
+                db,
+                user_id=world["owner_id"],
+                tenant_id=world["tenant_id"],
+                integration_id=integration_id,
+                device_id=device_id,
+                platform="unifiedpush",
+                endpoint_url=endpoint,
+                challenge_id=None,
+            )
+
+    sent: list[str] = []
+
+    async def _record(target, payload):
+        sent.append(target.device_id)
+
+    monkeypatch.setattr(
+        "app.services.notifications.mobile_push_service.send_unifiedpush", _record
+    )
+    monkeypatch.setattr("app.workers.tasks.deliver_notification.delay", lambda *a, **k: None)
+
+    async with AsyncSessionLocal() as db:
+        await remove_integration(
+            integration_id=str(world["integration_id"]),
+            patient_id=str(world["patient_id"]),
+            current_user=_token(world["owner_id"], world["tenant_id"], role="USER"),
+            db=db,
+        )
+
+    [note] = await _security_events(world["patient_id"])
+
+    import asyncio
+
+    from app.workers.tasks import deliver_notification
+
+    await asyncio.to_thread(deliver_notification, str(note.id))
+
+    async with AsyncSessionLocal() as db:
+        rows = {
+            row.device_id: row
+            for row in (
+                await db.execute(
+                    select(MobilePushTarget).where(MobilePushTarget.user_id == world["owner_id"])
+                )
+            )
+            .scalars()
+            .all()
+        }
+
+    assert rows["lost-phone"].is_active is False
+    assert rows["lost-phone"].integration_id is None
+    assert rows["live-tablet"].is_active is True
+    assert rows["live-tablet"].integration_id == live_integration_id
+    # The single notice fans out to every device the owner still has.
+    assert "lost-phone" in sent and "live-tablet" in sent
+
+
+@pytest.mark.asyncio
+async def test_auth_error_transition_emits_access_revoked_once(world):
+    """An integration that flips to ERROR (terminal auth failure) notifies the
+    owner with the same integration_revoked intent, only on the transition."""
+    from unittest.mock import AsyncMock, patch
+
+    from app.extensions.errors import ExtensionError
+    from app.models.user_integration import IntegrationStatus
+    from app.services import integration_sync_service as svc
+    from app.services.integration import integration_credentials as creds
+
+    async def _revoked(_db, _integration):
+        raise ExtensionError("auth", "upstream revoked the token")
+
+    async def _run_once():
+        async with AsyncSessionLocal() as db:
+            row = (
+                await db.execute(
+                    select(UserIntegration).where(
+                        UserIntegration.id == world["integration_id"]
+                    )
+                )
+            ).scalar_one()
+            with (
+                patch.object(
+                    svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))
+                ),
+                patch.object(svc, "_release_lock", AsyncMock()),
+                patch.object(creds, "require_credentials", _revoked),
+            ):
+                return await svc.run_sync(db, row, object(), source="test")
+
+    first = await _run_once()
+    assert first.status == "failed" and first.error_type == "auth"
+    second = await _run_once()
+    assert second.status == "failed" and second.error_type == "auth"
+
+    notes = await _security_events(world["patient_id"])
+    assert len(notes) == 1
+    _assert_fixed_phi_free(notes[0], world, connection_id=world["integration_id"])
+    assert notes[0].payload["subject"] == "connection"
+    assert notes[0].payload["purge"] is True
+    assert notes[0].payload["connection_id"] == str(world["integration_id"])
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(UserIntegration).where(UserIntegration.id == world["integration_id"])
+            )
+        ).scalar_one()
+    assert row.status == IntegrationStatus.ERROR
 
 
 @pytest.mark.asyncio

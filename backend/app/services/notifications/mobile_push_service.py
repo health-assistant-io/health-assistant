@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import datetime
 import logging
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
@@ -198,9 +199,21 @@ async def active_targets_for_user(db: AsyncSession, *, user_id: UUID) -> list[Mo
 
 
 async def dispatch(
-    db: AsyncSession, *, user_id: UUID, payload: dict[str, Any]
+    db: AsyncSession,
+    *,
+    user_id: UUID,
+    payload: dict[str, Any],
+    include_target_ids: Sequence[UUID] | None = None,
 ) -> list[dict[str, Any]]:
     """Push ``payload`` to every active device owned by ``user_id``.
+
+    ``include_target_ids`` names registrations to deliver to even though they
+    are no longer active. The integration-delete path deactivates a revoked
+    connection's targets immediately (so a lost phone cannot keep receiving
+    for the whole retention window) but still wants the one ``access_revoked``
+    notice to reach them; it carries those ids on the notification. After the
+    send, each still-unbound target is kept inactive. A target that re-bound to
+    a new integration in the meantime is left alone.
 
     Returns a list of per-device result dicts (``{device_id, platform,
     status, detail}``) for the delivery log. Never raises — a single
@@ -208,6 +221,19 @@ async def dispatch(
     task captures all exceptions and records them in the result.
     """
     targets = await active_targets_for_user(db, user_id=user_id)
+    present = {target.id for target in targets}
+    retire_ids = [tid for tid in (include_target_ids or []) if tid not in present]
+    if retire_ids:
+        # The revoked connection's registrations: reachable for this one
+        # notice, but deliberately excluded from ordinary dispatch above.
+        res = await db.execute(
+            select(MobilePushTarget).where(
+                MobilePushTarget.id.in_(retire_ids),
+                MobilePushTarget.user_id == user_id,
+                MobilePushTarget.challenge_id.is_(None),
+            )
+        )
+        targets.extend(res.scalars().all())
     results: list[dict[str, Any]] = []
     for target in targets:
         try:
@@ -261,6 +287,22 @@ async def dispatch(
                     "detail": str(exc),
                 }
             )
+    if retire_ids:
+        # Security-first: retire even if this send failed — the endpoint
+        # belonged to a connector the user just deleted, so it must not keep
+        # receiving for the rest of the retention window. Only while still
+        # unbound: a re-registration onto a new integration keeps its target.
+        await db.execute(
+            update(MobilePushTarget)
+            .where(
+                MobilePushTarget.id.in_(retire_ids),
+                MobilePushTarget.integration_id.is_(None),
+            )
+            .values(
+                is_active=False,
+                updated_at=datetime.datetime.now(datetime.UTC),
+            )
+        )
     return results
 
 

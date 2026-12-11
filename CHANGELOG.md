@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A deleted connection's device is retired, not left live for a year.** The revoked connection's mobile push target is deactivated with the delete, but its id still rides the `access_revoked` notice so the one purge reaches the phone; a target that has meanwhile re-bound to a live integration is untouched. An integration that flips to a terminal `ERROR` state now also emits the same typed `integration_revoked` intent, once per transition.
+- **Docs: a plain `401` never wipes a connection.** `NOTIFICATION_SYSTEM.md` now names the typed `integration_revoked` answer (404 deleted / 403 disabled) as the wipe trigger, treats `401` as a visible reconnect, and records that `registry.unload` is per-process (a second uvicorn replica keeps serving until it reloads).
+
 ## [v0.15.0-rc.7] - 2026-12-11
 
 ### Fixed

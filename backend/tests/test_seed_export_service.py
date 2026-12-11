@@ -496,7 +496,7 @@ async def test_fresh_install_from_export_reuses_exported_unit_ids(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_unit_import_conflicting_explicit_id_is_a_typed_error(db):
+async def test_unit_import_conflicting_explicit_id_is_a_typed_error(db, seeded_db):
     """A unit item claiming an id already owned by another unit is a typed
     per-item conflict (``SeedIdentityConflict`` → ``errors``), never a raw
     PK ``IntegrityError``, and the clashing unit is not written."""

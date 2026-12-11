@@ -191,6 +191,17 @@ async def deliver_notification(notification_id: str):
 
             push_payload = build_push_payload(notif)
 
+            # A revocation notice names the push targets that belonged to the
+            # deleted integration (server-only ``source_ref``). They were
+            # deactivated with the delete; passing the ids lets this one
+            # notice still reach them.
+            retire_target_ids: list[UUID] = []
+            for raw_id in (notif.source_ref or {}).get("retire_push_target_ids") or []:
+                try:
+                    retire_target_ids.append(UUID(str(raw_id)))
+                except (TypeError, ValueError):
+                    logger.warning("Ignoring malformed retire_push_target_ids entry")
+
             # Pending PUSH deliveries only (IN_APP already delivered at emit).
             deliveries_res = await db.execute(
                 select(NotificationDelivery).where(
@@ -260,7 +271,10 @@ async def deliver_notification(notification_id: str):
                 #    an active mobile device must still get the delivery.
                 try:
                     mobile_results = await dispatch_mobile(
-                        db, user_id=delivery.user_id, payload=push_payload
+                        db,
+                        user_id=delivery.user_id,
+                        payload=push_payload,
+                        include_target_ids=retire_target_ids,
                     )
                     if any(r.get("status") == "sent" for r in mobile_results):
                         any_success = True

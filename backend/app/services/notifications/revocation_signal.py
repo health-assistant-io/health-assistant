@@ -24,6 +24,7 @@ or a disable that reaches the same connector twice collapses into one event.
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -76,6 +77,7 @@ async def emit_access_revoked(
     patient_id: UUID,
     connection_id: UUID | str | None = None,
     grant_id: UUID | str | None = None,
+    retire_push_target_ids: Sequence[UUID] | None = None,
 ) -> None:
     """Emit the deduped ``access_revoked`` signal to the patient's owner.
 
@@ -84,6 +86,12 @@ async def emit_access_revoked(
     dedupe subject, so the call logs and skips rather than risk collapsing a
     real revocation into another one. Best-effort: a failed lookup or emission
     must never break the revocation that triggered it.
+
+    ``retire_push_target_ids`` names the mobile registrations that were bound
+    to the revoked connection. They ride the notification's server-only
+    ``source_ref`` so the push worker still reaches a target that the delete
+    deactivated, then keeps it retired — see ``emit_access_revoked`` callers
+    and ``mobile_push_service.dispatch``.
     """
     if connection_id is not None:
         subject = f"connection:{connection_id}"
@@ -93,7 +101,11 @@ async def emit_access_revoked(
             "purge": True,
             "connection_id": str(connection_id),
         }
-        source_ref = {"code": ACCESS_REVOKED_CODE, "subject": "connection"}
+        source_ref: dict = {"code": ACCESS_REVOKED_CODE, "subject": "connection"}
+        if retire_push_target_ids:
+            source_ref["retire_push_target_ids"] = [
+                str(target_id) for target_id in retire_push_target_ids
+            ]
     elif grant_id is not None:
         subject = f"grant:{grant_id}"
         payload = {

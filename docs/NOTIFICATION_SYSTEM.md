@@ -154,9 +154,31 @@ changed`. The payload contract is intent-explicit and event-class specific:
 A grant-scoped event **never** carries `connection_id`: a share for someone
 else changing must not make the owner's own app wipe itself. The companion
 destroys local state only when `purge == true` **and** a signed probe of the
-named connection returns 401; otherwise it refreshes and keeps the credential.
-An emission with neither id is rejected, because the dedupe key would
-otherwise collapse two different revocations.
+named connection is answered with the typed `integration_revoked` refusal
+(HTTP 404 for a deleted instance, 403 for a disabled one). A plain `401
+Unauthorized` is **non-destructive**: HMAC/timestamp/replay failures mean the
+probe itself was rejected, not that the connection was revoked. The app keeps
+the credential and shows a visible reconnect instead. An emission with neither
+id is rejected, because the dedupe key would otherwise collapse two different
+revocations.
+
+**Retiring the device registration.** Deleting an integration clears the
+device's `integration_id` (migration `0042`, `ON DELETE SET NULL`) so the
+`access_revoked` notice can still reach the phone. The target is not left live
+for the 365-day retention window: the delete passes the bound target ids on
+the notice's server-only `source_ref`, deactivates the rows with the delete,
+and the push worker still delivers the one notice to those ids. Retirement is
+skipped when the row has meanwhile re-bound to a new integration (a reconnect),
+so a live connection keeps its target.
+
+**Operational note — multi-replica disable.** `integration_registry.unload`
+is in-process. Disabling a connector evicts it from the replica that served
+the admin call and reloads that replica's registry; another uvicorn worker
+keeps answering that domain until it reloads (a restart, or its own next
+`initialize`). The typed `integration_revoked` refusal is still authoritative
+where the provider is absent, but a stale replica can serve the connector
+briefly. A per-request `is_domain_disabled` check on the machine surfaces is
+the follow-up if that window is unacceptable.
 
 **Unified endpoints** (`backend/app/api/v1/endpoints/notifications.py`):
 - `GET /notifications/preferences[?integration_id=X]` — all addressable kinds + their current `enabled` state. Optional `integration_id` scopes to one instance (the per-instance tab).
