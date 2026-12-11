@@ -11,6 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.4] - 2026-12-11
+
+### Added
+
+- **The bridge speaks records.** Standalone document upload (`POST /documents`) with the same 25 MiB ceiling and type allowlist as the examination path; examination edits (`PUT /examinations/{id}`); document metadata and examination linking (`PATCH /documents/{id}`, limited to the fields that cannot trigger extraction); and one global `POST /search` over instances, patient-scoped, soft-deleted excluded, with the query in the signed body rather than a URL the access log records.
+- **Document text is searchable.** Document search matched the filename only; it now matches `extracted_text` too, with concurrent GIN `pg_trgm` indexes (migration `0041`, reversible).
+- **One timeline, one feed.** `POST /timeline` merges observations, examinations, documents, clinical events and their occurrences, medication start/stop, vaccines and dose events, cursor-paginated with a stable tie-break. It requires `clinical:read`, and document items additionally require `document:read` - when the credential lacks it the feed is returned **without** the documents rather than failing.
+- **The owner can see and revoke shares.** `GET /grants` and `DELETE /grants/{id}` are patient-scoped and gated on the grant-management permission plus ADMIN reach, so a read-only or write-only credential can neither list nor revoke another principal's access; revoke goes through the existing grant service so the grantor rules apply.
+
+### Fixed
+
+- **A typed 404 keeps its code in the Kotlin SDK.** `NotFoundException` hardcoded `not_found`, so a disabled route (`feature_disabled`) decoded as a bare 404 and callers could not tell "off" from "missing".
+
+### Security
+
+- **New surfaces cannot silently go live.** Every route added here is behind a named switch that defaults **off**, and a missing setting means off.
+- **No PHI in URLs or logs.** Search queries, timeline filters and cursors travel in signed bodies; search terms, filenames and extracted snippets are asserted absent from logs and error envelopes.
+
 ### Added
 
 - **Bridge write and search surfaces (W3.0).** `POST /documents` adds a patient-pinned standalone upload (25 MiB cap → 413), `PUT /examinations/{id}` edits notes/date, `PATCH /documents/{id}` corrects metadata, and `GET /search?q=&types=&limit=` searches the bound patient's records with a 3-character minimum. Document search now matches `extracted_text` as well as `filename`, backed by a `pg_trgm` GIN index (migration `0041`). New kill-switches: `BRIDGE_EXAM_UPDATE_ENABLED`, `BRIDGE_DOCUMENT_WRITES_ENABLED`, `BRIDGE_SEARCH_ENABLED` (off → 404 `feature_disabled`); existing document/exam reads stay live.
