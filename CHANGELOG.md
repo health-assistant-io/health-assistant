@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.8] - 2026-12-12
+
+### Fixed
+
+- **A revoked device stops receiving.** Deleting an integration left its push target alive, and delivery resolves targets by user - so a lost phone kept receiving for the full retention window. The delete now delivers the revocation notice to that integration's confirmed targets and then retires them; a target re-bound to a live integration is untouched.
+- **An integration that breaks says so.** A transition to a terminal error state emits the same typed intent once, after the commit, instead of leaving the device to find out by failing to sync.
+
 ### Fixed
 
 - **A deleted connection's device is retired, not left live for a year.** The revoked connection's mobile push target is deactivated with the delete, but its id still rides the `access_revoked` notice so the one purge reaches the phone; a target that has meanwhile re-bound to a live integration is untouched. An integration that flips to a terminal `ERROR` state now also emits the same typed `integration_revoked` intent, once per transition.

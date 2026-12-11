@@ -1,6 +1,6 @@
 {
   "name": "health-assistant",
-  "version": "0.15.0-rc.7",
+  "version": "0.15.0-rc.8",
   "description": "Universal Health Data Platform",
   "scripts": {
     "dev": "vite",
