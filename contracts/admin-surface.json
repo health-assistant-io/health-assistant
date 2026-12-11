@@ -212,7 +212,7 @@
               "role",
               "is_active"
             ],
-            "transactional": false
+            "transactional": true
           },
           "safety": {
             "destructive": [
