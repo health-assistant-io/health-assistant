@@ -341,8 +341,13 @@ must be `ACTIVE` and its `patient_id` must equal the patient. Matching only
 the user would over-suppress when one account owns two patients. The app
 sends `reminders_enabled` on every `POST /notifications/register-device`
 (heartbeat); absent means `false`, so an older app keeps server reminders.
-The same registration accepts an optional **`timezone`** (IANA name, validated
-against the tz database; unknown → `400 validation`) stored on the target.
+The same registration is the app's heartbeat: re-registering an
+**already-confirmed** device with the same device id and the same
+`endpoint_url` refreshes `last_seen_at` / `reminders_enabled` / `timezone` and
+answers `200 {confirmed: true}` without a new challenge; a changed endpoint
+URL or a pending target is still challenged. It also accepts an optional
+**`timezone`** (IANA name, validated against the tz database; unknown →
+`400 validation`) stored on the target.
 Occurrence and escalation resolution reads that device zone first for a
 patient with a confirmed, patient-bound target, then falls back to the user →
 tenant → UTC chain; this keeps the server's 09:00 occurrence (and the

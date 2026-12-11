@@ -689,7 +689,13 @@ So `POST /notifications/register-device` stores the endpoint **pending**, bound
 to the calling integration, and the server pushes a one-time
 `{"type":"endpoint_challenge","challenge":"<id>"}` to it (no PHI). It answers
 **202** `{pending: true, challenge_id}`. The endpoint becomes a delivery target
-only after the caller proves it received the challenge:
+only after the caller proves it received the challenge. A **daily capability
+heartbeat** — re-registering an already-confirmed device with the same device
+id and the same `endpoint_url` — refreshes `last_seen_at`,
+`reminders_enabled` and `timezone` and answers **200** `{confirmed: true,
+pending: false, device_id, platform}` without a new challenge. A changed
+`endpoint_url` or a pending target still takes the challenge path, so a new
+endpoint is never trusted without proof:
 
 ```
 POST    /notifications/register-device       → 202 {pending, challenge_id}
