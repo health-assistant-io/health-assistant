@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.6] - 2026-12-11
+
+### Fixed
+
+- **A revocation can no longer be confused with a bad signature.** The app purged a connection on a plain 401, but the server's 401s are HMAC, timestamp and replay failures - a rotated secret or a drifting clock deleted unsent writes and staged uploads. A request against an integration that is gone now answers `404` with the code `integration_revoked`; a disabled or administrator-disabled integration answers `403` with the same code; and `GET /status` returns the same envelope so a cheap probe is unambiguous. A bad or stale HMAC stays a plain `401` (a replay keeps `replay`), and a kill-switched route stays `feature_disabled`.
+
 ### Added
 
 - **A revoked connection now says so.** A bridge request against a deleted integration answers `404` and a disabled (non-`ACTIVE`) one `403`, both with the stable typed code `integration_revoked` - including the unsigned `GET /status` probe. The app can finally tell a genuine revocation apart from the generic `401` (HMAC/timestamp/replay) it must not purge on. The code is in the published schema's error vocabulary, so the generated Python/TS/Kotlin model layers and `BridgeException.code` surface it.
