@@ -1181,8 +1181,22 @@ async def remove_integration(
     # record; the row itself goes with the connector.
     await delete_for_integration(db, tenant_id=existing.tenant_id, integration_id=existing.id)
 
+    revoked_patient_id = existing.patient_id
+    revoked_tenant_id = existing.tenant_id
+    revoked_integration_id = existing.id
     await db.delete(existing)
     await db.commit()
+
+    # W3.0.14: tell the patient's owner the app's connection stopped working so
+    # the companion can purge the reported connector. After the commit — a
+    # rolled-back delete must never look like a revocation.
+    from app.services.notifications.revocation_signal import emit_access_revoked
+
+    await emit_access_revoked(
+        tenant_id=revoked_tenant_id,
+        patient_id=revoked_patient_id,
+        connection_id=revoked_integration_id,
+    )
     return {"message": "Integration removed successfully."}
 
 

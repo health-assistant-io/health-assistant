@@ -107,6 +107,7 @@ _SAFE_ID_KEYS: tuple[str, ...] = (
     "biomarker_id",
     "proposal_id",
     "grant_id",
+    "connection_id",
     "elevation_id",
 )
 _SAFE_STATUS_KEYS: tuple[str, ...] = (
@@ -114,6 +115,7 @@ _SAFE_STATUS_KEYS: tuple[str, ...] = (
     "grant_status",
     "status",
     "task_type",
+    "code",
 )
 _ACTION_KEYS: tuple[str, ...] = ("id", "type", "url", "endpoint", "method", "style")
 

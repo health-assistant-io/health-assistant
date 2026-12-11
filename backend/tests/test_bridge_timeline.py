@@ -21,11 +21,13 @@ from app.extensions.builtin.health_assistant_bridge.provider import (
     HealthAssistantBridgeProvider,
 )
 from app.extensions.sdk import BridgeError
-from app.models.clinical_event import ClinicalEvent
+from app.models.clinical_event import ClinicalEvent, ClinicalEventOccurrence
 from app.models.document_model import DocumentModel
+from app.models.enums import ImmunizationStatus
 from app.models.examination_model import ExaminationModel
 from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Observation, Patient
+from app.models.fhir.vaccine import PatientImmunization
 from app.models.medication_dose_event import DoseEventStatus, MedicationDoseEvent
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
@@ -194,6 +196,56 @@ async def _seed_dose(ctx, *, when):
         await db.commit()
 
 
+async def _seed_vaccine(ctx, *, when, text="Influenza"):
+    async with AsyncSessionLocal() as db:
+        db.add(
+            PatientImmunization(
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_a"],
+                status=ImmunizationStatus.COMPLETED,
+                vaccine_code={"text": text},
+                administered_at=when,
+            )
+        )
+        await db.commit()
+
+
+async def _seed_medication(ctx, *, start, end, text="Ferrous sulfate"):
+    async with AsyncSessionLocal() as db:
+        db.add(
+            Medication(
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_a"],
+                code={"text": text},
+                start_date=start,
+                end_date=end,
+            )
+        )
+        await db.commit()
+
+
+async def _seed_occurrence(ctx, *, when, title="Migraine episode"):
+    async with AsyncSessionLocal() as db:
+        event = ClinicalEvent(
+            tenant_id=ctx["tenant_id"],
+            patient_id=ctx["patient_a"],
+            title="Migraine",
+            status="ACTIVE",
+            onset_date=_ts(10),
+        )
+        db.add(event)
+        await db.flush()
+        db.add(
+            ClinicalEventOccurrence(
+                event_id=event.id,
+                occurred_at=when,
+                title=title,
+                severity="moderate",
+            )
+        )
+        await db.commit()
+
+
 async def _timeline(ctx, payload=None):
     provider = HealthAssistantBridgeProvider()
     return await provider.handle_api_request(
@@ -204,20 +256,53 @@ async def _timeline(ctx, payload=None):
     )
 
 
+_ALL_KINDS = {
+    "observation",
+    "examination",
+    "document",
+    "clinical_event",
+    "clinical_event_occurrence",
+    "medication_start",
+    "medication_stop",
+    "vaccine",
+    "dose",
+}
+
+
 @pytest.mark.asyncio
-async def test_timeline_merges_all_five_kinds_newest_first(bridge_ctx):
+async def test_timeline_merges_every_kind_newest_first_across_a_page(bridge_ctx):
+    """One feed carries every source, correctly ordered and pageable.
+
+    Seeds one of each kind on a distinct day, then pages across the middle of
+    the feed: no row repeats or disappears at the cursor boundary.
+    """
     await _seed_observation(bridge_ctx, when=_ts(1))
     await _seed_examination(bridge_ctx, when=_ts(2))
     await _seed_document(bridge_ctx, when=_ts(3))
     await _seed_clinical_event(bridge_ctx, when=_ts(4))
     await _seed_dose(bridge_ctx, when=_ts(5))
+    await _seed_vaccine(bridge_ctx, when=_ts(6))
+    await _seed_medication(
+        bridge_ctx,
+        start=_ts(7).date(),
+        end=_ts(8).date(),
+    )
+    await _seed_occurrence(bridge_ctx, when=_ts(9))
 
-    result = await _timeline(bridge_ctx)
+    first = await _timeline(bridge_ctx, {"limit": "4"})
+    second = await _timeline(bridge_ctx, {"limit": "6", "cursor": first["cursor"]})
 
-    types = [item["type"] for item in result["data"]]
-    assert set(types) == {"observation", "examination", "document", "clinical_event", "dose"}
-    dates = [item["date"] for item in result["data"]]
+    items = first["data"] + second["data"]
+    assert len(first["data"]) == 4
+    assert len(second["data"]) == 6
+    assert {item["type"] for item in items} == _ALL_KINDS
+    # The occurrence's parent event is a real clinical event, so it is in the
+    # feed too: 9 seeded kinds + that parent = 10 items.
+    assert len(items) == 10
+
+    dates = [item["date"] for item in items]
     assert dates == sorted(dates, reverse=True)
+    assert len(dates) == len(set(dates))
 
 
 @pytest.mark.asyncio
@@ -263,6 +348,22 @@ async def test_timeline_type_filter(bridge_ctx):
     result = await _timeline(bridge_ctx, {"type": "document"})
 
     assert [item["type"] for item in result["data"]] == ["document"]
+
+
+@pytest.mark.asyncio
+async def test_timeline_medication_filter_covers_start_and_stop(bridge_ctx):
+    await _seed_medication(
+        bridge_ctx,
+        start=_ts(2).date(),
+        end=_ts(3).date(),
+    )
+
+    result = await _timeline(bridge_ctx, {"type": "medication"})
+
+    assert {item["type"] for item in result["data"]} == {
+        "medication_start",
+        "medication_stop",
+    }
 
 
 @pytest.mark.asyncio

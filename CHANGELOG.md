@@ -11,11 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A revocation now reaches the app.** Disabling/deleting an integration, revoking a share grant, or a grant reaching its expiry emits one `SECURITY_EVENT` (`code: access_revoked`) to the affected patient's owner with the fixed, PHI-free body "Access to your record changed" and the id the companion uses to purge local state. Emissions are deduped per revoked subject.
+
+### Fixed
+
+- **The timeline is the whole record.** `POST /timeline` now merges vaccines, medication start/stop entries and clinical-event occurrences alongside observations, examinations, documents, clinical events and doses, with the same tenant/patient scoping and stable cursor tie-break.
+
 ## [v0.15.0-rc.4] - 2026-12-11
 
 ### Added
 
-- **The bridge speaks records.** Standalone document upload (`POST /documents`) with the same 25 MiB ceiling and type allowlist as the examination path; examination edits (`PUT /examinations/{id}`); document metadata and examination linking (`PATCH /documents/{id}`, limited to the fields that cannot trigger extraction); and one global `POST /search` over instances, patient-scoped, soft-deleted excluded, with the query in the signed body rather than a URL the access log records.
+- **The bridge speaks records.** Standalone document upload (`POST /documents`) with the same 25 MiB ceiling and type allowlist as the examination path; examination edits (`PUT /examinations/{id}`); document metadata linking (`PATCH /documents/{id}`, limited to examination linking and extraction inclusion); and one global `POST /search` over instances, patient-scoped, soft-deleted excluded, with the query in the signed body rather than a URL the access log records. Filename/date/type correction (W3.0.15) is descoped to a follow-up and is **not** in this release.
 - **Document text is searchable.** Document search matched the filename only; it now matches `extracted_text` too, with concurrent GIN `pg_trgm` indexes (migration `0041`, reversible).
 - **One timeline, one feed.** `POST /timeline` merges observations, examinations, documents, clinical events and their occurrences, medication start/stop, vaccines and dose events, cursor-paginated with a stable tie-break. It requires `clinical:read`, and document items additionally require `document:read` - when the credential lacks it the feed is returned **without** the documents rather than failing.
 - **The owner can see and revoke shares.** `GET /grants` and `DELETE /grants/{id}` are patient-scoped and gated on the grant-management permission plus ADMIN reach, so a read-only or write-only credential can neither list nor revoke another principal's access; revoke goes through the existing grant service so the grantor rules apply.
@@ -31,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Bridge write and search surfaces (W3.0).** `POST /documents` adds a patient-pinned standalone upload (25 MiB cap → 413), `PUT /examinations/{id}` edits notes/date, `PATCH /documents/{id}` corrects metadata, and `GET /search?q=&types=&limit=` searches the bound patient's records with a 3-character minimum. Document search now matches `extracted_text` as well as `filename`, backed by a `pg_trgm` GIN index (migration `0041`). New kill-switches: `BRIDGE_EXAM_UPDATE_ENABLED`, `BRIDGE_DOCUMENT_WRITES_ENABLED`, `BRIDGE_SEARCH_ENABLED` (off → 404 `feature_disabled`); existing document/exam reads stay live.
+- **Bridge write and search surfaces (W3.0).** `POST /documents` adds a patient-pinned standalone upload (25 MiB cap → 413), `PUT /examinations/{id}` edits notes/date, `PATCH /documents/{id}` corrects metadata, and `POST /search` takes the signed body `{q, types, limit}` (the query never travels in a URL the access log records) and searches the bound patient's records with a 3-character minimum. Document search now matches `extracted_text` as well as `filename`, backed by a `pg_trgm` GIN index (migration `0041`). New kill-switches: `BRIDGE_EXAM_UPDATE_ENABLED`, `BRIDGE_DOCUMENT_WRITES_ENABLED`, `BRIDGE_SEARCH_ENABLED` (off → 404 `feature_disabled`); existing document/exam reads stay live.
 - **Bridge timeline and outbound grants (W3.0.6/W3.0.7).** `POST /timeline` takes the signed body `{cursor, type, from, to, limit}` (care dates and the cursor never travel in a URL the access log records) and returns a merged, cursor-paginated feed of observations, examinations, documents, clinical events and medication doses, newest first with a stable tie-break; it requires `clinical:read` and omits document rows without `document:read`. `GET /grants` and `DELETE /grants/{id}` list and revoke the bound patient's outbound access grants. Grant management requires `patient:grant` plus ADMIN-level reach on the patient, and revoke goes through the web grantor state machine (patient-scoped; idempotent and audited). New kill-switches `BRIDGE_TIMELINE_ENABLED` and `BRIDGE_GRANTS_ENABLED` default off (off → 404 `feature_disabled`).
 
 ## [v0.15.0-rc.3] - 2026-12-11
