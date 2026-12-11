@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Every health admin route is now declared and gated.** `contracts/admin-routes.source.json` extracts the real admin router and admin nav; `contracts/admin-routes.json` is generated from it. The manifest maps `app.users`, `ai.tasks`, `app.audit`, `app.storage`, `app.data`, `tools.agent` and `app.anatomy_atlas` routes and records the remaining tenant/seed/SSO/integration/AI-config debt as owned, expiring `manual_review` rows. `frontend/src/tests/adminSurface.test.ts` is the conformance wall (route ↔ resource, home coverage, no permission/scope downgrade, no source drift) with negative cases that prove it can fail. The vendored `contracts/admin-surface.json` now matches `dev` including the pending `tools.personas` declaration.
+
 ## [v0.15.0-rc.10] - 2026-12-12
 
 ### Fixed

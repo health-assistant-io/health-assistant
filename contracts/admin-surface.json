@@ -1,0 +1,1968 @@
+{
+  "schema": 1,
+  "contract": "admin-surface",
+  "purpose": "Canonical family admin-surface contract (ADR-0082, plan 88): resources, scopes, actions, permissions, audit, lifecycle, safety, per-product placement and route manifests. Products vendor this file byte-identically; dev owns the canonical and the gates, products own their declarations and tests.",
+  "scopes": [
+    "system",
+    "tenant",
+    "user"
+  ],
+  "actions": [
+    "read",
+    "create",
+    "update",
+    "archive",
+    "delete",
+    "publish",
+    "assign",
+    "export",
+    "verify",
+    "lock",
+    "default",
+    "deactivate",
+    "reset_credential",
+    "force_logout",
+    "mfa",
+    "bulk"
+  ],
+  "action_policy": "open-per-resource",
+  "permission_sources": [
+    "permission_catalog",
+    "role_flag",
+    "n/a"
+  ],
+  "resources": [
+    {
+      "id": "app.users",
+      "title": "Users",
+      "baseline": {
+        "actions": [
+          "read",
+          "create",
+          "update",
+          "deactivate",
+          "delete",
+          "reset_credential",
+          "force_logout",
+          "mfa",
+          "bulk"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "user:read",
+            "create": "user:invite",
+            "update": "user:role_assign",
+            "deactivate": "user:deactivate",
+            "delete": "user:deactivate",
+            "reset_credential": "user:deactivate",
+            "force_logout": "user:deactivate",
+            "mfa": "user:deactivate",
+            "bulk": "user:role_assign"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "create": "is_admin",
+            "update": "is_admin",
+            "deactivate": "is_admin",
+            "delete": "is_admin",
+            "reset_credential": "is_admin",
+            "force_logout": "is_admin",
+            "mfa": "is_admin",
+            "bulk": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.user_update",
+              "admin.password_reset",
+              "admin.force_logout"
+            ],
+            "health-assistant/core": [
+              "user.create",
+              "user.role_change",
+              "user.delete",
+              "user.force_logout",
+              "user.mfa_enforce"
+            ],
+            "study-assistant": [
+              "admin.user_update",
+              "admin.password_reset",
+              "admin.force_logout"
+            ]
+          },
+          "fields": [
+            "email",
+            "role",
+            "is_active"
+          ],
+          "required": true
+        },
+        "secret_fields": [
+          "password",
+          "password_hash",
+          "token",
+          "api_key"
+        ],
+        "display_fields": [
+          "email",
+          "full_name",
+          "role",
+          "is_active",
+          "created_at",
+          "mfa_enforced",
+          "activity_count"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "users"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/users"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "actions": [
+            "read",
+            "update",
+            "deactivate",
+            "reset_credential",
+            "force_logout"
+          ],
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_user_list_scope"
+          },
+          "delete_semantics": "none",
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update",
+              "reset_credential",
+              "force_logout"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            }
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/users"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "audit": {
+            "transactional": true
+          }
+        },
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Users"
+          },
+          "ui_routes": {
+            "tenant": "/admin/tenant/users",
+            "system": "/admin/system/users"
+          },
+          "scopes": [
+            "tenant",
+            "system"
+          ],
+          "route_floor": {
+            "tenant": "tenant",
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "tenant_id = actor.tenant OR actor.system",
+            "read_scope": "system/tenant",
+            "write_scope": "system/tenant",
+            "list_test": "tests/test_admin_surface.py::test_user_list_scope"
+          },
+          "delete_semantics": "erasure",
+          "audit": {
+            "fields": [
+              "role",
+              "is_active"
+            ],
+            "transactional": false
+          },
+          "safety": {
+            "destructive": [
+              "delete"
+            ],
+            "confirmation": "server_typed_echo",
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "delete",
+              "update",
+              "bulk",
+              "reset_credential",
+              "force_logout",
+              "mfa"
+            ],
+            "step_up": {
+              "mode": "mechanism"
+            }
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/tenant/users",
+              "/admin/system/users"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        },
+        "study-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "users"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings?tab=users"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "actions": [
+            "read",
+            "update",
+            "deactivate",
+            "reset_credential",
+            "force_logout"
+          ],
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_user_list_scope"
+          },
+          "delete_semantics": "none",
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update",
+              "reset_credential",
+              "force_logout"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "study",
+              "expiry": "2027-02-01"
+            }
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "study",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings?tab=users"
+            ],
+            "conformance": "frontend/src/features/settings/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "audit": {
+            "transactional": true
+          }
+        }
+      }
+    },
+    {
+      "id": "ai.tasks",
+      "title": "AI task assignments",
+      "baseline": {
+        "actions": [
+          "read",
+          "update",
+          "default",
+          "lock"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "ai:config_read",
+            "update": "ai:config_write",
+            "default": "ai:config_write",
+            "lock": "ai:config_write"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "update": "is_admin",
+            "default": "is_admin",
+            "lock": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.ai.task.update",
+              "admin.ai.default.set"
+            ],
+            "health-assistant/core": [
+              "ai.task.update",
+              "ai.default.set"
+            ],
+            "study-assistant": [
+              "admin.ai.task.update",
+              "admin.ai.default.set"
+            ]
+          },
+          "fields": [
+            "task",
+            "model",
+            "scope"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "task",
+          "model",
+          "scope"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "ai-admin"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/ai-admin",
+            "user": "/settings/ai"
+          },
+          "scopes": [
+            "system",
+            "user"
+          ],
+          "route_floor": {
+            "system": "system",
+            "user": "user"
+          },
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "user_id = actor.id OR actor.system",
+            "read_scope": "system/user",
+            "write_scope": "system/user",
+            "list_test": "tests/test_admin_surface.py::test_ai_task_scope"
+          },
+          "defaulting": {
+            "chain": [
+              "user",
+              "system"
+            ],
+            "scope_field": "user_id",
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "system"
+            ],
+            "unlock_action": "lock"
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/ai-admin",
+              "/settings/ai"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "delete_semantics": "none",
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update",
+              "lock"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            }
+          }
+        },
+        "health-assistant/core": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "ai-config"
+            },
+            "admin_nav": "AI configuration"
+          },
+          "ui_routes": {
+            "tenant": "/admin/tenant/ai-config",
+            "system": "/admin/system/ai-config",
+            "user": "/settings/ai-config"
+          },
+          "scopes": [
+            "system",
+            "tenant",
+            "user"
+          ],
+          "route_floor": {
+            "system": "system",
+            "tenant": "tenant",
+            "user": "own"
+          },
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "user_id = actor.id OR tenant_id = actor.tenant OR actor.system",
+            "read_scope": "system/tenant/user",
+            "write_scope": "system/tenant/user",
+            "list_test": "tests/test_admin_surface.py::test_ai_task_scope"
+          },
+          "defaulting": {
+            "chain": [
+              "user",
+              "tenant",
+              "system"
+            ],
+            "scope_field": "tenant_id/user_id",
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "tenant",
+              "system"
+            ],
+            "unlock_action": "lock"
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/tenant/ai-config",
+              "/admin/system/ai-config",
+              "/settings/ai-config"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "delete_semantics": "none",
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update",
+              "lock"
+            ],
+            "step_up": {
+              "mode": "mechanism"
+            }
+          }
+        },
+        "study-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "ai"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings?tab=ai"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_ai_task_scope"
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "study",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings?tab=ai"
+            ],
+            "conformance": "frontend/src/features/settings/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "delete_semantics": "none",
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update",
+              "lock"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "study",
+              "expiry": "2027-02-01"
+            }
+          },
+          "defaulting": {
+            "chain": [
+              "system"
+            ],
+            "scope_field": null,
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "system"
+            ],
+            "unlock_action": "lock"
+          }
+        }
+      }
+    },
+    {
+      "id": "app.audit",
+      "title": "Audit",
+      "baseline": {
+        "actions": [
+          "read",
+          "export",
+          "verify"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "audit:read",
+            "export": "audit:read",
+            "verify": "audit:read"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "export": "is_admin",
+            "verify": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "audit.read",
+              "audit.export",
+              "audit.verify"
+            ],
+            "health-assistant/core": [
+              "audit.read",
+              "audit.export",
+              "audit.verify"
+            ]
+          },
+          "fields": [
+            "actor",
+            "action",
+            "resource",
+            "outcome"
+          ],
+          "required": true
+        },
+        "permission_scope": {
+          "verify": "system"
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "actor",
+          "action",
+          "resource",
+          "outcome",
+          "created_at"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "audit"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/audit"
+          },
+          "actions": [
+            "read",
+            "export"
+          ],
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_audit_scope"
+          },
+          "safety": {
+            "export_caps": {
+              "max_rows": 10000,
+              "headers": [
+                "X-Audit-Truncated",
+                "X-Audit-Total"
+              ],
+              "neutralize_csv": true
+            },
+            "requires_step_up": [
+              "export"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            },
+            "bulk_erase_forbidden": true
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/audit"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "delete_semantics": "none"
+        },
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Audit"
+          },
+          "ui_routes": {
+            "system": "/admin/audit"
+          },
+          "scope_actions": {
+            "tenant": [
+              "read",
+              "export"
+            ],
+            "system": [
+              "read",
+              "export",
+              "verify"
+            ]
+          },
+          "scopes": [
+            "tenant",
+            "system"
+          ],
+          "route_floor": {
+            "tenant": "tenant",
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "tenant_id = actor.tenant OR actor.system",
+            "read_scope": "system/tenant",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_audit_scope"
+          },
+          "safety": {
+            "export_caps": {
+              "max_rows": 10000,
+              "headers": [
+                "X-Audit-Export-Truncated",
+                "X-Audit-Export-Total"
+              ],
+              "neutralize_csv": true
+            },
+            "requires_step_up": [
+              "export"
+            ],
+            "step_up": {
+              "mode": "mechanism"
+            },
+            "bulk_erase_forbidden": true
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/audit"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "delete_semantics": "none"
+        },
+        "study-assistant": {
+          "adoption": {
+            "status": "n/a",
+            "owner": null,
+            "target_phase": null,
+            "expiry": null,
+            "allowlist": [],
+            "conformance": null,
+            "evidence": null
+          }
+        },
+        "desktop-assistant": {
+          "adoption": {
+            "status": "n/a",
+            "owner": null,
+            "target_phase": null,
+            "expiry": null,
+            "allowlist": [],
+            "conformance": null,
+            "evidence": null
+          }
+        }
+      }
+    },
+    {
+      "id": "tools.connectors",
+      "title": "Tool connectors",
+      "baseline": {
+        "actions": [
+          "read",
+          "update"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "tools:read",
+            "update": "tools:write"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "update": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.tools.connector.update"
+            ]
+          },
+          "fields": [
+            "connector",
+            "enabled",
+            "scope"
+          ],
+          "required": true
+        },
+        "secret_fields": [
+          "token",
+          "api_key"
+        ],
+        "display_fields": [
+          "connector",
+          "enabled",
+          "scope"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "tools"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/tools"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_tool_connector_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/tools"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "app.taxonomy",
+      "title": "Taxonomy",
+      "baseline": {
+        "actions": [
+          "read",
+          "update"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "taxonomy:read",
+            "update": "taxonomy:write"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "update": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.taxonomy.update"
+            ]
+          },
+          "fields": [
+            "entry",
+            "action"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "entry",
+          "action"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "taxonomy"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/taxonomy"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_taxonomy_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/taxonomy"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "app.companies",
+      "title": "Companies",
+      "baseline": {
+        "actions": [
+          "read",
+          "update"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "company:read",
+            "update": "company:write"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "update": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.company.update"
+            ]
+          },
+          "fields": [
+            "company",
+            "action"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "company",
+          "action"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "companies"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/companies"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_company_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/companies"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "app.storage",
+      "title": "Storage status",
+      "baseline": {
+        "actions": [
+          "read"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "storage:read"
+          },
+          "role_flag": {
+            "read": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.storage.read"
+            ],
+            "health-assistant/core": [
+              "storage.read"
+            ],
+            "study-assistant": [
+              "admin.storage.read"
+            ]
+          },
+          "fields": [
+            "backend",
+            "bucket"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "backend",
+          "bucket",
+          "region",
+          "sse",
+          "presign_ttl"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "storage"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/storage"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_storage_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/storage"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        },
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Storage"
+          },
+          "ui_routes": {
+            "system": "/admin/system/storage"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_storage_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/system/storage"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        },
+        "study-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "developer"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/developer"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_storage_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "study",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/developer"
+            ],
+            "conformance": "frontend/src/features/settings/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "app.data",
+      "title": "Data and cost",
+      "baseline": {
+        "actions": [
+          "read"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "data:read"
+          },
+          "role_flag": {
+            "read": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "health-assistant/core": [
+              "data.read"
+            ]
+          },
+          "fields": [
+            "dataset",
+            "scope"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "dataset",
+          "scope"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Data"
+          },
+          "ui_routes": {
+            "system": "/admin/system/data"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_data_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/system/data"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tools.agent",
+      "title": "Agent behavior",
+      "baseline": {
+        "actions": [
+          "read",
+          "update"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "ai:config_read",
+            "update": "ai:config_write"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "update": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "health-assistant/core": [
+              "ai.agent.update"
+            ]
+          },
+          "fields": [
+            "agent",
+            "scope"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "agent",
+          "scope"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Tools"
+          },
+          "ui_routes": {
+            "system": "/admin/system/tools"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "tests/test_admin_surface.py::test_agent_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/system/tools"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "health",
+              "expiry": "2027-01-15"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "app.anatomy_atlas",
+      "title": "Anatomy atlas",
+      "baseline": {
+        "actions": [
+          "read"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "atlas:read"
+          },
+          "role_flag": {
+            "read": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "health-assistant/core": [
+              "anatomy_atlas.read"
+            ]
+          },
+          "fields": [
+            "atlas",
+            "scope"
+          ],
+          "required": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "atlas",
+          "scope"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Anatomy atlas"
+          },
+          "ui_routes": {
+            "system": "/admin/anatomy-atlas"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "none",
+            "list_test": "tests/test_admin_surface.py::test_atlas_scope"
+          },
+          "delete_semantics": "none",
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/anatomy-atlas"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tools.personas",
+      "title": "Chat personas",
+      "baseline": {
+        "actions": [
+          "read",
+          "create",
+          "update",
+          "archive",
+          "delete",
+          "publish",
+          "default",
+          "lock",
+          "export"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "persona:read",
+            "create": "persona:write",
+            "update": "persona:write",
+            "archive": "persona:write",
+            "delete": "persona:write",
+            "publish": "persona:write",
+            "default": "persona:write",
+            "lock": "persona:write",
+            "export": "persona:write"
+          },
+          "role_flag": {
+            "read": "authenticated",
+            "create": "authenticated",
+            "update": "authenticated",
+            "archive": "authenticated",
+            "delete": "authenticated",
+            "publish": "is_admin",
+            "default": "is_admin",
+            "lock": "is_admin",
+            "export": "authenticated"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "persona.create",
+              "persona.update",
+              "persona.publish",
+              "persona.archive",
+              "persona.duplicate",
+              "persona.default.set",
+              "persona.default.lock"
+            ],
+            "health-assistant/core": [
+              "persona.create",
+              "persona.update",
+              "persona.publish",
+              "persona.archive",
+              "persona.default.set",
+              "persona.default.lock"
+            ],
+            "study-assistant": [
+              "persona.create",
+              "persona.update",
+              "persona.publish",
+              "persona.archive",
+              "persona.duplicate",
+              "persona.default.set",
+              "persona.default.lock"
+            ]
+          },
+          "fields": [
+            "persona",
+            "version",
+            "scope",
+            "default",
+            "tool_keys"
+          ],
+          "required": true,
+          "transactional": true
+        },
+        "secret_fields": [],
+        "display_fields": [
+          "name",
+          "scope",
+          "status",
+          "default",
+          "tool_keys"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "personas"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/personas-admin",
+            "user": "/settings/personas"
+          },
+          "scopes": [
+            "system",
+            "user"
+          ],
+          "route_floor": {
+            "system": "system",
+            "user": "user"
+          },
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "user_id = actor.id OR actor.system",
+            "read_scope": "system/user",
+            "write_scope": "system/user",
+            "list_test": "tests/test_admin_surface.py::test_persona_scope"
+          },
+          "defaulting": {
+            "chain": [
+              "user",
+              "system"
+            ],
+            "scope_field": "user_id",
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "system"
+            ],
+            "unlock_action": "lock"
+          },
+          "delete_semantics": "archive",
+          "safety": {
+            "destructive": [
+              "delete"
+            ],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "publish",
+              "default",
+              "lock",
+              "delete"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "career",
+              "expiry": "2027-02-01"
+            },
+            "export_caps": {
+              "max_rows": 500,
+              "headers": [
+                "persona",
+                "version",
+                "scope",
+                "status"
+              ],
+              "neutralize_csv": true
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings/personas-admin",
+              "/settings/personas"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        },
+        "study-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "tools"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings?tab=personas-admin",
+            "user": "/settings?tab=tools"
+          },
+          "scopes": [
+            "system",
+            "user"
+          ],
+          "route_floor": {
+            "system": "system",
+            "user": "user"
+          },
+          "visibility": {
+            "owner_field": "profile_id",
+            "scope_predicate": "profile_id = actor.profile OR actor.system",
+            "read_scope": "system/user",
+            "write_scope": "system/user",
+            "list_test": "tests/test_persona_authz.py::test_persona_scope"
+          },
+          "defaulting": {
+            "chain": [
+              "user",
+              "system"
+            ],
+            "scope_field": "profile_id",
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "system"
+            ],
+            "unlock_action": "lock"
+          },
+          "delete_semantics": "archive",
+          "safety": {
+            "destructive": [
+              "delete"
+            ],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "publish",
+              "default",
+              "lock",
+              "delete"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "study",
+              "expiry": "2027-02-01"
+            },
+            "export_caps": {
+              "max_rows": 500,
+              "headers": [
+                "persona",
+                "version",
+                "scope",
+                "status"
+              ],
+              "neutralize_csv": true
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "study",
+            "target_phase": "4",
+            "expiry": "2027-02-01",
+            "allowlist": [
+              "/settings?tab=personas-admin",
+              "/settings?tab=tools"
+            ],
+            "conformance": "frontend/src/features/settings/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        },
+        "health-assistant/core": {
+          "placement": {
+            "shell": "admin",
+            "admin_nav": "Personas"
+          },
+          "ui_routes": {
+            "system": "/admin/system/personas",
+            "tenant": "/admin/tenant/personas",
+            "user": "/settings/personas"
+          },
+          "scopes": [
+            "system",
+            "tenant",
+            "user"
+          ],
+          "route_floor": {
+            "system": "system",
+            "tenant": "tenant",
+            "user": "own"
+          },
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "(scope = 'user' AND user_id = actor.id) OR (scope = 'tenant' AND tenant_id = actor.tenant) OR actor.system",
+            "read_scope": "system/tenant/user",
+            "write_scope": "system/tenant/user",
+            "list_test": "tests/test_persona_authz.py::test_persona_scope"
+          },
+          "defaulting": {
+            "chain": [
+              "user",
+              "tenant",
+              "system"
+            ],
+            "scope_field": "user_id/tenant_id",
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "system",
+              "tenant"
+            ],
+            "unlock_action": "lock"
+          },
+          "delete_semantics": "archive",
+          "safety": {
+            "destructive": [
+              "delete"
+            ],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "publish",
+              "default",
+              "lock",
+              "delete"
+            ],
+            "step_up": {
+              "mode": "delta",
+              "owner": "health",
+              "expiry": "2027-01-15"
+            },
+            "export_caps": {
+              "max_rows": 500,
+              "headers": [
+                "persona",
+                "version",
+                "scope",
+                "status"
+              ],
+              "neutralize_csv": true
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "health",
+            "target_phase": "3",
+            "expiry": "2027-01-15",
+            "allowlist": [
+              "/admin/system/personas",
+              "/admin/tenant/personas",
+              "/settings/personas"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "ci/admin-surface",
+              "command": "pnpm test -- --run adminSurface",
+              "exit": 0,
+              "date": "2026-12-11"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "products": {
+    "career-assistant": {
+      "implemented_scopes": [
+        "system",
+        "user"
+      ],
+      "permission_source": "role_flag",
+      "admin_role": "is_admin",
+      "route_manifest": "contracts/admin-routes.json",
+      "conformance": "frontend/src/tests/adminSurface.test.ts"
+    },
+    "health-assistant/core": {
+      "implemented_scopes": [
+        "system",
+        "tenant",
+        "user"
+      ],
+      "permission_source": "permission_catalog",
+      "admin_nav": "Administration",
+      "route_manifest": "contracts/admin-routes.json",
+      "conformance": "frontend/src/tests/adminSurface.test.ts"
+    },
+    "study-assistant": {
+      "implemented_scopes": [
+        "system",
+        "user"
+      ],
+      "permission_source": "role_flag",
+      "admin_role": "is_admin",
+      "route_manifest": "contracts/admin-routes.json",
+      "conformance": "frontend/src/features/settings/adminSurface.test.ts"
+    },
+    "desktop-assistant": {
+      "status": "n/a",
+      "implemented_scopes": [],
+      "permission_source": "n/a",
+      "user_management": false,
+      "route_manifest": null,
+      "conformance": "tests/adminSurface.test.ts"
+    }
+  },
+  "manual_review": [],
+  "invariants": [
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8",
+    "A9",
+    "A10"
+  ],
+  "invariant_tests": {
+    "A1": "scripts/check-admin-surface.selftest.sh",
+    "A2": "scripts/check-admin-surface.selftest.sh",
+    "A3": "scripts/check-admin-surface.selftest.sh",
+    "A4": "scripts/check-admin-surface.selftest.sh",
+    "A5": "scripts/check-admin-surface.selftest.sh",
+    "A6": "scripts/check-admin-surface.selftest.sh",
+    "A7": "scripts/check-admin-surface.selftest.sh",
+    "A8": "scripts/check-admin-surface.selftest.sh",
+    "A9": "scripts/sync-admin-surface.sh",
+    "A10": "scripts/check-admin-surface.selftest.sh"
+  }
+}
