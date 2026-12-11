@@ -3,14 +3,22 @@
 When an integration a patient's app depends on is disabled or deleted, a share
 grant is revoked, or a time-limited grant expires, the patient's owner receives
 one ``SECURITY_EVENT`` notification. The body is a constant (no name, no id, no
-clinical value) and the payload carries only the stable code ``access_revoked``
-plus the connection/grant id the app uses to purge local state.
+clinical value) and the payload carries only the stable code ``access_revoked``,
+the event class and the id it names.
 
-Emission is patient-owner scoped: a patient without an owner account has no
-recipient, and the grantee/grantor inboxes are deliberately untouched (the
-existing grant notifications cover those parties). The dedupe key names the
-revoked subject, so a retried delete or a disable that reaches the same
-connector twice collapses into one event.
+The two classes are deliberately different intents:
+
+* ``subject="connection"`` + ``purge=true`` + ``connection_id`` — only an
+  integration-level revocation. The app may purge that one connection.
+* ``subject="grant"`` + ``purge=false`` + ``grant_id`` — a share for *someone
+  else* changed. The owner's own device must not wipe itself, so no
+  ``connection_id`` is ever sent here.
+
+Emission is patient-owner scoped: a patient without an owner account (or whose
+owner lives in another tenant) has no recipient, and the grantee/grantor
+inboxes are deliberately untouched (the existing grant notifications cover
+those parties). The dedupe key names the revoked subject, so a retried delete
+or a disable that reaches the same connector twice collapses into one event.
 """
 
 from __future__ import annotations
@@ -28,6 +36,7 @@ from app.models.enums import (
     NotificationType,
 )
 from app.models.fhir.patient import Patient
+from app.models.user_model import UserModel
 from app.services.notifications.notification_service import emit
 
 logger = logging.getLogger(__name__)
@@ -42,12 +51,20 @@ _ACCESS_REVOKED_DEDUP_TTL_SECONDS = 300
 
 
 async def _patient_owner_id(tenant_id: UUID, patient_id: UUID) -> UUID | None:
-    """The account that owns the patient record (never a grantee)."""
+    """The account that owns the patient record (never a grantee).
+
+    The owner row is joined on ``(id, tenant_id)``: a ``Patient.user_id`` that
+    points at another tenant's user must resolve to nobody, never to that
+    user's inbox.
+    """
     async with AsyncSessionLocal() as db:
         result = await db.execute(
-            select(Patient.user_id).where(
+            select(Patient.user_id)
+            .join(UserModel, UserModel.id == Patient.user_id)
+            .where(
                 Patient.id == patient_id,
                 Patient.tenant_id == tenant_id,
+                UserModel.tenant_id == tenant_id,
             )
         )
         return result.scalar_one_or_none()
@@ -62,21 +79,38 @@ async def emit_access_revoked(
 ) -> None:
     """Emit the deduped ``access_revoked`` signal to the patient's owner.
 
-    Best-effort: a failed lookup or emission must never break the revocation
-    that triggered it. ``connection_id`` and ``grant_id`` are both id-shaped,
-    never PHI, and one is required to keep the dedupe key meaningful.
+    Exactly one of ``connection_id`` (integration revoked) or ``grant_id``
+    (share revoked/expired) must be supplied; with neither there is no stable
+    dedupe subject, so the call logs and skips rather than risk collapsing a
+    real revocation into another one. Best-effort: a failed lookup or emission
+    must never break the revocation that triggered it.
     """
-    subject = connection_id or grant_id or patient_id
+    if connection_id is not None:
+        subject = f"connection:{connection_id}"
+        payload = {
+            "code": ACCESS_REVOKED_CODE,
+            "subject": "connection",
+            "purge": True,
+            "connection_id": str(connection_id),
+        }
+        source_ref = {"code": ACCESS_REVOKED_CODE, "subject": "connection"}
+    elif grant_id is not None:
+        subject = f"grant:{grant_id}"
+        payload = {
+            "code": ACCESS_REVOKED_CODE,
+            "subject": "grant",
+            "purge": False,
+            "grant_id": str(grant_id),
+        }
+        source_ref = {"code": ACCESS_REVOKED_CODE, "subject": "grant"}
+    else:
+        logger.warning("Revocation signal skipped: no connection_id or grant_id")
+        return
+
     try:
         owner_id = await _patient_owner_id(tenant_id, patient_id)
         if owner_id is None:
             return
-
-        payload = {"code": ACCESS_REVOKED_CODE}
-        if connection_id is not None:
-            payload["connection_id"] = str(connection_id)
-        if grant_id is not None:
-            payload["grant_id"] = str(grant_id)
 
         await emit(
             source=NotificationSource.SYSTEM,
@@ -89,7 +123,7 @@ async def emit_access_revoked(
             patient_id=patient_id,
             targets=[{"kind": "USER", "id": str(owner_id)}],
             payload=payload,
-            source_ref={"code": ACCESS_REVOKED_CODE},
+            source_ref=source_ref,
             dedup_key=f"access_revoked:{subject}",
             dedup_ttl_seconds=_ACCESS_REVOKED_DEDUP_TTL_SECONDS,
         )

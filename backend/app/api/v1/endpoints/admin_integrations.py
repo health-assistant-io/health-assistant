@@ -141,6 +141,7 @@ async def disable_system_integration(
 
     affected: list[tuple] = []
     if was_enabled:
+        from app.models.enums import IntegrationStatus
         from app.models.user_integration import UserIntegration
 
         affected = (
@@ -149,7 +150,10 @@ async def disable_system_integration(
                     UserIntegration.tenant_id,
                     UserIntegration.patient_id,
                     UserIntegration.id,
-                ).where(UserIntegration.provider == domain)
+                ).where(
+                    UserIntegration.provider == domain,
+                    UserIntegration.status == IntegrationStatus.ACTIVE,
+                )
             )
         ).all()
 

@@ -179,6 +179,7 @@ async def _assert_owner_only(note: Notification, world) -> None:
 @pytest.mark.asyncio
 async def test_integration_delete_emits_access_revoked(world):
     from app.api.v1.endpoints.integrations import remove_integration
+    from app.services.notifications.push_payload import build_push_payload
 
     async with AsyncSessionLocal() as db:
         await remove_integration(
@@ -190,9 +191,16 @@ async def test_integration_delete_emits_access_revoked(world):
 
     [note] = await _security_events(world["patient_id"])
     _assert_fixed_phi_free(note, world, connection_id=world["integration_id"])
+    assert note.payload["subject"] == "connection"
+    assert note.payload["purge"] is True
     assert note.payload["connection_id"] == str(world["integration_id"])
-    assert note.dedup_key == f"access_revoked:{world['integration_id']}"
+    assert note.dedup_key == f"access_revoked:connection:{world['integration_id']}"
     await _assert_owner_only(note, world)
+
+    pushed = build_push_payload(note)
+    assert pushed["payload"]["purge"] is True
+    assert pushed["payload"]["subject"] == "connection"
+    assert pushed["payload"]["connection_id"] == str(world["integration_id"])
 
 
 @pytest.mark.asyncio
@@ -202,6 +210,30 @@ async def test_admin_disable_emits_access_revoked(world, monkeypatch):
     # The registry reload is irrelevant to the signal and would mutate global
     # Extension state between tests.
     monkeypatch.setattr(integration_registry, "initialize", AsyncMock())
+
+    inactive_patient = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            Patient(
+                id=inactive_patient,
+                tenant_id=world["tenant_id"],
+                user_id=world["owner_id"],
+                name={"family": "Inactive", "given": ["Connector"]},
+                gender="UNKNOWN",
+            )
+        )
+        await db.flush()
+        db.add(
+            UserIntegration(
+                tenant_id=world["tenant_id"],
+                user_id=world["owner_id"],
+                patient_id=inactive_patient,
+                provider=BRIDGE_DOMAIN,
+                status="EXPIRED",
+                user_config={},
+            )
+        )
+        await db.commit()
 
     async with AsyncSessionLocal() as db:
         try:
@@ -219,11 +251,16 @@ async def test_admin_disable_emits_access_revoked(world, monkeypatch):
     notes = await _security_events(world["patient_id"])
     assert len(notes) == 1
     _assert_fixed_phi_free(notes[0], world, connection_id=world["integration_id"])
+    assert notes[0].payload["purge"] is True
     await _assert_owner_only(notes[0], world)
+    # An already-inactive connector must not signal a purge.
+    assert await _security_events(inactive_patient) == []
 
 
 @pytest.mark.asyncio
 async def test_grant_revoke_emits_access_revoked(world):
+    from app.services.notifications.push_payload import build_push_payload
+
     async with AsyncSessionLocal() as db:
         patient = (
             await db.execute(select(Patient).where(Patient.id == world["patient_id"]))
@@ -241,9 +278,17 @@ async def test_grant_revoke_emits_access_revoked(world):
     notes = await _security_events(world["patient_id"])
     assert len(notes) == 1
     _assert_fixed_phi_free(notes[0], world)
+    assert notes[0].payload["subject"] == "grant"
+    assert notes[0].payload["purge"] is False
     assert notes[0].payload["grant_id"] == str(grant.id)
-    assert notes[0].dedup_key == f"access_revoked:{grant.id}"
+    assert "connection_id" not in notes[0].payload
+    assert notes[0].dedup_key == f"access_revoked:grant:{grant.id}"
     await _assert_owner_only(notes[0], world)
+
+    pushed = build_push_payload(notes[0])
+    assert pushed["payload"]["purge"] is False
+    assert pushed["payload"]["subject"] == "grant"
+    assert "connection_id" not in pushed["payload"]
 
 
 @pytest.mark.asyncio
@@ -269,8 +314,64 @@ async def test_grant_expiry_sweep_emits_access_revoked(world):
     notes = await _security_events(world["patient_id"])
     assert len(notes) == 1
     _assert_fixed_phi_free(notes[0], world)
+    assert notes[0].payload["subject"] == "grant"
+    assert notes[0].payload["purge"] is False
     assert notes[0].payload["grant_id"] == str(grant.id)
+    assert "connection_id" not in notes[0].payload
     await _assert_owner_only(notes[0], world)
+
+
+@pytest.mark.asyncio
+async def test_cross_tenant_owner_yields_no_recipient(world):
+    other_tenant = uuid.uuid4()
+    foreign_owner = uuid.uuid4()
+    patient_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            TenantModel(
+                id=other_tenant,
+                name="Other tenant",
+                slug=f"other-{other_tenant.hex[:8]}",
+            )
+        )
+        await db.flush()
+        db.add(
+            UserModel(
+                id=foreign_owner,
+                email=f"foreign-{foreign_owner.hex[:6]}@test.local",
+                tenant_id=other_tenant,
+                role=Role.USER.value,
+            )
+        )
+        await db.flush()
+        db.add(
+            Patient(
+                id=patient_id,
+                tenant_id=world["tenant_id"],
+                user_id=foreign_owner,
+                name={"family": "Cross", "given": ["Tenant"]},
+                gender="UNKNOWN",
+            )
+        )
+        await db.commit()
+
+    await emit_access_revoked(
+        tenant_id=world["tenant_id"],
+        patient_id=patient_id,
+        connection_id=uuid.uuid4(),
+    )
+
+    assert await _security_events(patient_id) == []
+
+
+@pytest.mark.asyncio
+async def test_missing_subject_is_skipped(world):
+    await emit_access_revoked(
+        tenant_id=world["tenant_id"],
+        patient_id=world["patient_id"],
+    )
+
+    assert await _security_events(world["patient_id"]) == []
 
 
 @pytest.mark.asyncio
@@ -285,4 +386,4 @@ async def test_revocation_signal_is_deduped(world):
     notes = await _security_events(world["patient_id"])
     assert len(notes) == 1
     assert len(await _recipients(notes[0].id)) == 1
-    assert notes[0].dedup_key == f"access_revoked:{world['integration_id']}"
+    assert notes[0].dedup_key == f"access_revoked:connection:{world['integration_id']}"

@@ -116,6 +116,8 @@ _SAFE_STATUS_KEYS: tuple[str, ...] = (
     "status",
     "task_type",
     "code",
+    "subject",
+    "purge",
 )
 _ACTION_KEYS: tuple[str, ...] = ("id", "type", "url", "endpoint", "method", "style")
 
