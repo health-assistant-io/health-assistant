@@ -277,8 +277,10 @@ def _bridge_error_vocabulary(provider_cls):
             if status not in codes[code]:
                 codes[code].append(status)
     # Proxy-enforced codes (no provider BridgeError site): the BRG-011 replay
-    # guard in integration_api_proxy answers 401 `replay`.
-    for code, statuses in {"replay": [401]}.items():
+    # guard in integration_api_proxy answers 401 `replay`, and the instance
+    # resolution answers 404 (deleted) / 403 (disabled) `integration_revoked`
+    # so the client can tell a genuine revocation from a generic 401/404.
+    for code, statuses in {"replay": [401], "integration_revoked": [403, 404]}.items():
         codes.setdefault(code, [])
         for status in statuses:
             if status not in codes[code]:
@@ -2670,6 +2672,28 @@ def _error_fixtures():
                 }
             },
             "note": "W3.0.11 — the new surface's kill-switch is off; only that route 404s",
+        },
+        {
+            "status": 404,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "integration_revoked",
+                    "message": "This integration no longer exists.",
+                }
+            },
+            "note": "W3 — the integration instance was deleted; the app may purge local data",
+        },
+        {
+            "status": 403,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "integration_revoked",
+                    "message": "This integration is disabled.",
+                }
+            },
+            "note": "W3 — the integration instance exists but is not ACTIVE; same stable code, 403",
         },
         {
             "status": 404,

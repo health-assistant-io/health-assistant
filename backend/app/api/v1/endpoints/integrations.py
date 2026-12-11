@@ -53,6 +53,27 @@ _DOMAIN_ERROR_CODES = {
 _MACHINE_BODY_CAP_BYTES = 40 * 1024 * 1024
 
 
+def _revoked(disabled: bool) -> HTTPException:
+    """Typed ``integration_revoked`` refusal for a machine bridge request.
+
+    Deleted instance → 404, disabled (non-ACTIVE) instance → 403. Both carry
+    the same stable ``code`` so the client can tell a genuine revocation apart
+    from every other 401 (HMAC/timestamp/replay) and 404 (a missing row on a
+    live connection). The generic auth 401s stay untouched.
+    """
+    return HTTPException(
+        status_code=403 if disabled else 404,
+        detail={
+            "code": "integration_revoked",
+            "message": (
+                "This integration is disabled."
+                if disabled
+                else "This integration no longer exists."
+            ),
+        },
+    )
+
+
 def _declared_inbound(provider: Any, capability: str) -> bool:
     """Declared-capability gate for the machine surfaces: an instance gets
     webhook/API provisioning exactly when the manifest declares
@@ -2201,19 +2222,31 @@ async def integration_api_proxy(
     # Bootstrap lookup (ADR 0054 Phase 5): machine principal — see the
     # webhook route; the id resolves system-side, the signature proves it.
     with tenant_context.system_scope("integrations:api"):
+        # Resolve the live row *without* the status filter: a deleted row and
+        # a non-ACTIVE row must be distinguishable, so the revoked signal is
+        # not collapsed into one ambiguous 404 (W3 revocation code).
         stmt = select(UserIntegration).where(
             UserIntegration.id == integration_uuid,
             UserIntegration.provider == domain,
-            UserIntegration.status == IntegrationStatus.ACTIVE,
         )
         result = await db.execute(stmt)
         integration = result.scalar_one_or_none()
 
     if not integration:
-        raise HTTPException(status_code=404, detail="Active integration not found")
+        # Deleted instance (or an id that never existed for this domain) →
+        # the credential is gone for good.
+        raise _revoked(disabled=False)
+    if integration.status != IntegrationStatus.ACTIVE:
+        # Disabled / expired / errored instance → stopped serving.
+        raise _revoked(disabled=True)
 
     provider = integration_registry.get_provider(domain)
     if not provider:
+        if await is_domain_disabled(db, domain):
+            # A SYSTEM_ADMIN disabled the whole domain: its instances are
+            # revoked from the client's point of view even though the row
+            # still says ACTIVE.
+            raise _revoked(disabled=True)
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
 
     if not hasattr(provider, "handle_api_request"):

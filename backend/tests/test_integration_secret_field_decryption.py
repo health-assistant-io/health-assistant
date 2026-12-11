@@ -138,6 +138,7 @@ async def test_api_proxy_verifies_signature_against_decrypted_secret():
     integration = MagicMock()
     integration.id = integration_id
     integration.provider = "health_assistant_bridge"
+    integration.status = "ACTIVE"
     integration.tenant_id = uuid4()
     integration.user_config = {"api_secret": encrypted_wrapper, "instance_name": "ext"}
 

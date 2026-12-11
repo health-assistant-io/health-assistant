@@ -190,7 +190,15 @@ async def typed_err_ctx():
         }
 
 
-async def _proxy(db, ctx, path: str, method: str, payload: dict | None = None, body: bytes = b""):
+async def _proxy(
+    db,
+    ctx,
+    path: str,
+    method: str,
+    payload: dict | None = None,
+    body: bytes = b"",
+    secret: str | None = None,
+):
     from app.api.v1.endpoints import integrations as ep
     from app.extensions.builtin.health_assistant_bridge.provider import (
         HealthAssistantBridgeProvider,
@@ -203,7 +211,13 @@ async def _proxy(db, ctx, path: str, method: str, payload: dict | None = None, b
 
     with patch.object(ep.integration_registry, "get_provider") as gp:
         gp.return_value = HealthAssistantBridgeProvider()
-        req = _signed_request(ctx["api_secret"], method, path, body=body, json_payload=payload)
+        req = _signed_request(
+            secret if secret is not None else ctx["api_secret"],
+            method,
+            path,
+            body=body,
+            json_payload=payload,
+        )
         return await ep.integration_api_proxy(
             domain="health_assistant_bridge",
             integration_id=str(ctx["integration_id"]),
@@ -211,6 +225,67 @@ async def _proxy(db, ctx, path: str, method: str, payload: dict | None = None, b
             request=req,
             db=db,
         )
+
+
+def _unsigned_request(method: str = "GET"):
+    """The unsigned, pre-pairing ``GET /status`` liveness probe."""
+    req = MagicMock()
+    req.method = method
+    req.headers = {}
+    req.url = types.SimpleNamespace(query="")
+    req.query_params = {}
+    return req
+
+
+async def _status_probe(db, ctx, *, secret: str | None = None):
+    from app.api.v1.endpoints import integrations as ep
+    from app.extensions.builtin.health_assistant_bridge.provider import (
+        HealthAssistantBridgeProvider,
+    )
+
+    with patch.object(ep.integration_registry, "get_provider") as gp:
+        gp.return_value = HealthAssistantBridgeProvider()
+        req = (
+            _unsigned_request()
+            if secret is None
+            else _signed_request(secret, "GET", "status")
+        )
+        return await ep.integration_api_proxy(
+            domain="health_assistant_bridge",
+            integration_id=str(ctx["integration_id"]),
+            path="status",
+            request=req,
+            db=db,
+        )
+
+
+async def _delete_integration(ctx) -> None:
+    from sqlalchemy import delete
+
+    from app.core.database import AsyncSessionLocal
+    from app.models.user_integration import UserIntegration
+
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            delete(UserIntegration).where(UserIntegration.id == ctx["integration_id"])
+        )
+        await db.commit()
+
+
+async def _set_integration_status(ctx, status: str) -> None:
+    from sqlalchemy import select
+
+    from app.core.database import AsyncSessionLocal
+    from app.models.user_integration import UserIntegration
+
+    async with AsyncSessionLocal() as db:
+        integration = (
+            await db.execute(
+                select(UserIntegration).where(UserIntegration.id == ctx["integration_id"])
+            )
+        ).scalar_one()
+        integration.status = status
+        await db.commit()
 
 
 async def _fake_streaming_assist(self, **kwargs):
@@ -357,6 +432,91 @@ class TestTypedErrorsThroughTheProxy:
             "message": "Internal processing error.",
         }
         assert "super-secret" not in str(exc.value.detail)
+
+    async def test_deleted_integration_is_404_integration_revoked(
+        self, typed_err_ctx, ai_rate_redis
+    ):
+        """W3: a deleted integration is a *typed* revocation (404), not the
+        generic auth 401 (HMAC/timestamp/replay) the app must ignore."""
+        ctx = typed_err_ctx
+        await _delete_integration(ctx)
+        from app.core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as exc:
+                await _proxy(db, ctx, "observations", "GET")
+        assert exc.value.status_code == 404
+        assert exc.value.detail == {
+            "code": "integration_revoked",
+            "message": "This integration no longer exists.",
+        }
+
+    async def test_deleted_integration_status_probe_is_404_integration_revoked(
+        self, typed_err_ctx
+    ):
+        """The cheap unsigned /status probe cannot be ambiguous: a deleted
+        integration answers the same typed revocation."""
+        ctx = typed_err_ctx
+        await _delete_integration(ctx)
+        from app.core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as exc:
+                await _status_probe(db, ctx)
+        assert exc.value.status_code == 404
+        assert exc.value.detail["code"] == "integration_revoked"
+
+    async def test_disabled_integration_is_403_integration_revoked(
+        self, typed_err_ctx, ai_rate_redis
+    ):
+        """A non-ACTIVE (disabled/expired) instance answers 403 with the same
+        stable code, on a normal route and on the signed status probe."""
+        ctx = typed_err_ctx
+        await _set_integration_status(ctx, "EXPIRED")
+        from app.core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as exc:
+                await _proxy(db, ctx, "observations", "GET")
+            assert exc.value.status_code == 403
+            assert exc.value.detail == {
+                "code": "integration_revoked",
+                "message": "This integration is disabled.",
+            }
+            with pytest.raises(HTTPException) as probe:
+                await _status_probe(db, ctx, secret=ctx["api_secret"])
+            assert probe.value.status_code == 403
+            assert probe.value.detail["code"] == "integration_revoked"
+
+    async def test_bad_hmac_still_401_plain_detail(self, typed_err_ctx, ai_rate_redis):
+        """An existing integration with a wrong signature keeps the generic
+        401; it must never masquerade as a revocation (no purge)."""
+        ctx = typed_err_ctx
+        from app.core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as exc:
+                await _proxy(db, ctx, "observations", "GET", secret="not-the-secret")
+        assert exc.value.status_code == 401
+        assert exc.value.detail == "Invalid or missing X-Api-Signature."
+
+    async def test_feature_disabled_route_stays_feature_disabled(
+        self, typed_err_ctx, monkeypatch
+    ):
+        """A kill-switched route on a live integration keeps its own code; the
+        revocation signal never overrides a feature flag."""
+        from app.core.config import settings
+
+        monkeypatch.setattr(settings, "BRIDGE_SEARCH_ENABLED", False)
+        ctx = typed_err_ctx
+        from app.core.database import AsyncSessionLocal
+
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as exc:
+                await _proxy(db, ctx, "search", "POST", payload={"q": "abc"})
+        assert exc.value.status_code == 404
+        assert exc.value.detail["code"] == "feature_disabled"
+        assert exc.value.detail["code"] != "integration_revoked"
 
     async def test_bridge_error_subclasses_value_error(self):
         """Direct provider callers' `pytest.raises(ValueError)` keeps passing."""

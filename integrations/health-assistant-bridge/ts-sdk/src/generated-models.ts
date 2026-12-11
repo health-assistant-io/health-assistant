@@ -7,6 +7,7 @@ export type BridgeErrorCode =
   "feature_disabled" |
   "hitl_conflict" |
   "hitl_write_forbidden" |
+  "integration_revoked" |
   "not_found" |
   "payload_too_large" |
   "replay" |
@@ -37,6 +38,7 @@ export const BRIDGE_ERROR_CODES = [
   "feature_disabled",
   "hitl_conflict",
   "hitl_write_forbidden",
+  "integration_revoked",
   "not_found",
   "payload_too_large",
   "replay",

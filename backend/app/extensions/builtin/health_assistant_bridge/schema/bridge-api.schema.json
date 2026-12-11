@@ -72,6 +72,10 @@
       "hitl_write_forbidden": [
         403
       ],
+      "integration_revoked": [
+        403,
+        404
+      ],
       "not_found": [
         404
       ],
