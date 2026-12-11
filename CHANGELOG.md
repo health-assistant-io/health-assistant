@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.7] - 2026-12-11
+
+### Fixed
+
+- **A revoked device is actually told.** Deleting an integration bound the push target to it, cascaded on delete, and emitted the revocation notice afterwards - so the target was gone and nothing was delivered, leaving a lost phone with its cached record. The notice is now emitted before the delete, and the target survives it (migration `0042`, `SET NULL`, reversible) so delivery can happen; unbound targets age out under the existing retention.
+- **A disabled domain stops serving.** The registry kept a domain's provider loaded after an administrator disabled it, and the disabled guard only ran when no provider was found, so the domain answered normally and a revocation probe saw success. The provider is evicted before the reload, so a signed route and `GET /status` both answer `403 integration_revoked`.
+
 ## [v0.15.0-rc.6] - 2026-12-11
 
 ### Fixed
