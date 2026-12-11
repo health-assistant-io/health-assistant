@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import tenant_context
@@ -1212,15 +1212,52 @@ async def remove_integration(
     # afterwards, and a device that was bound to this integration must still be
     # there to receive it. The FK is ON DELETE SET NULL (migration 0042), so the
     # device row survives the delete — only the binding is cleared.
+    #
+    # A device bound to a *deleted* connector must not keep receiving for the
+    # 365-day retention window: its id rides the notice's server-only
+    # ``source_ref`` and the row is deactivated with this delete. The worker
+    # still reaches the deactivated row for this one notice via the id, and a
+    # different live integration's target is untouched.
+    from app.models.notification import MobilePushTarget
     from app.services.notifications.revocation_signal import emit_access_revoked
+
+    target_ids = list(
+        (
+            await db.execute(
+                select(MobilePushTarget.id).where(
+                    MobilePushTarget.integration_id == existing.id,
+                    MobilePushTarget.challenge_id.is_(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
 
     await emit_access_revoked(
         tenant_id=revoked_tenant_id,
         patient_id=revoked_patient_id,
         connection_id=revoked_integration_id,
+        retire_push_target_ids=target_ids,
     )
 
     await db.delete(existing)
+    # Flush so the FK's SET NULL has run before deciding which targets are
+    # still unbound; the ``integration_id IS NULL`` guard means a target that
+    # concurrently re-bound to a live integration is never retired.
+    await db.flush()
+    if target_ids:
+        await db.execute(
+            update(MobilePushTarget)
+            .where(
+                MobilePushTarget.id.in_(target_ids),
+                MobilePushTarget.integration_id.is_(None),
+            )
+            .values(
+                is_active=False,
+                updated_at=datetime.datetime.now(datetime.UTC),
+            )
+        )
     await db.commit()
     return {"message": "Integration removed successfully."}
 

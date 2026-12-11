@@ -429,6 +429,9 @@ async def run_sync(
             await _debug(
                 "Auth Error", {"code": e.code, "detail": e.detail, "source": source}, level="error"
             )
+            # Only the transition is a new revocation; a repeat failure while
+            # already ERROR is not a second one (and is deduped below too).
+            transitioning_to_error = integration.status != IntegrationStatus.ERROR
             integration.status = IntegrationStatus.ERROR
             await record_failure(db, integration, error_class)
             _write_failed_log(
@@ -440,6 +443,18 @@ async def run_sync(
                 error_class=error_class,
             )
             await db.commit()
+            if transitioning_to_error and integration.patient_id is not None:
+                # W3.0.14 residual: a terminal auth failure means the device's
+                # connector stopped working; tell the owner with the same typed
+                # integration_revoked intent a delete/disable emits so the app
+                # does not go stale silently. Deduped by connection subject.
+                from app.services.notifications.revocation_signal import emit_access_revoked
+
+                await emit_access_revoked(
+                    tenant_id=integration.tenant_id,
+                    patient_id=integration.patient_id,
+                    connection_id=integration.id,
+                )
             return SyncResult(
                 status="failed",
                 error=e.detail,
