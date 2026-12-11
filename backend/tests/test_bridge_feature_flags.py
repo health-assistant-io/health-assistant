@@ -93,10 +93,25 @@ def _post_request(payload: dict):
 
 
 @pytest.mark.asyncio
-async def test_defaults_are_on():
-    assert settings.BRIDGE_EXAM_UPDATE_ENABLED is True
-    assert settings.BRIDGE_DOCUMENT_WRITES_ENABLED is True
-    assert settings.BRIDGE_SEARCH_ENABLED is True
+async def test_defaults_are_off():
+    assert settings.BRIDGE_EXAM_UPDATE_ENABLED is False
+    assert settings.BRIDGE_DOCUMENT_WRITES_ENABLED is False
+    assert settings.BRIDGE_SEARCH_ENABLED is False
+
+
+@pytest.mark.asyncio
+async def test_missing_flag_attribute_is_off(bridge_ctx, monkeypatch):
+    """A renamed/removed setting must disable the surface, never open it."""
+    monkeypatch.delattr(settings, "BRIDGE_SEARCH_ENABLED", raising=False)
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=bridge_ctx["integration"],
+            path="search",
+            method="POST",
+            request=_post_request({"q": "abc"}),
+        )
+    assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
 
 
 @pytest.mark.asyncio
@@ -107,8 +122,8 @@ async def test_search_flag_off_404(bridge_ctx, monkeypatch):
         await provider.handle_api_request(
             integration=bridge_ctx["integration"],
             path="search",
-            method="GET",
-            request=_get_request({"q": "abc"}),
+            method="POST",
+            request=_post_request({"q": "abc"}),
         )
     assert exc.value.status_code == 404
     assert exc.value.code == "feature_disabled"

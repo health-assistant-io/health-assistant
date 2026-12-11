@@ -466,10 +466,6 @@ data class DocumentText(
 
 @Serializable
 data class DocumentUpdateRequest(
-    val status: String? = null,
-    val progress: Int? = null,
-    @SerialName("extracted_text") val extractedText: String? = null,
-    val entities: JsonObject? = null,
     @SerialName("examination_id") val examinationId: String? = null,
     @SerialName("include_in_extraction") val includeInExtraction: Boolean? = null,
 )
@@ -1142,6 +1138,13 @@ data class SearchHit(
     val label: String? = null,
     val subtitle: String? = null,
     val date: String? = null,
+)
+
+@Serializable
+data class SearchRequest(
+    val q: String,
+    val types: String? = null,
+    val limit: Int? = null,
 )
 
 @Serializable

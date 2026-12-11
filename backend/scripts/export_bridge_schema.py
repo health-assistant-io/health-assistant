@@ -836,19 +836,16 @@ def _authored_components(extracted):
     )
     c["DocumentUpdateRequest"] = _obj(
         {
-            "status": _nullable(_s()),
-            "progress": _nullable({"type": "integer"}),
-            "extracted_text": _nullable(_s()),
-            "entities": _nullable({"type": "object"}),
             "examination_id": _nullable(_s()),
             "include_in_extraction": _nullable({"type": "boolean"}),
         },
         description=(
-            "The bridge's document metadata correction (W3.0.3). patient_id "
-            "is not part of the shape; a supplied examination_id is checked "
-            "against the bound patient before the write."
+            "The bridge's document metadata correction (W3.0.3): link/unlink "
+            "an examination or toggle extraction inclusion only. Status, "
+            "progress, extracted_text and entities are rejected with 422; "
+            "patient_id is not part of the shape."
         ),
-        example={"extracted_text": "Corrected OCR text"},
+        example={"include_in_extraction": True},
     )
     c["DocumentText"] = _obj(
         {
@@ -921,6 +918,23 @@ def _authored_components(extracted):
             "error_message": None,
             "documents": [],
         },
+    )
+    c["SearchRequest"] = _obj(
+        {
+            "q": _s("Free-text query; the bridge requires at least 3 characters"),
+            "types": _nullable(
+                _s("Comma-separated entity types; omit to search all")
+            ),
+            "limit": _nullable(
+                {"type": "integer", "description": "Max hits per entity type (1-20)"}
+            ),
+        },
+        required=["q"],
+        description=(
+            "Bridge search request (W3.0.4). The query travels in the signed "
+            "body, never the URL, so uvicorn's access log cannot record it."
+        ),
+        example={"q": "ferritin", "types": "document,medication", "limit": 5},
     )
     c["SearchHit"] = _obj(
         {
@@ -2236,6 +2250,7 @@ def _handler_request_overrides():
         "_upload_document_standalone": "DocumentUploadRequest",
         "_update_examination": "ExaminationUpdateRequest",
         "_update_document": "DocumentUpdateRequest",
+        "_search": "SearchRequest",
         "_create_doctor": "DoctorCreateRequest",
         "_update_doctor": "DoctorUpdateRequest",
         "_notification_set_preference": "PreferenceToggleRequest",
@@ -2280,7 +2295,7 @@ def _response_table(authored):
         ("POST", "documents"): comp("DocumentUploadResult"),
         ("PATCH", "documents/{doc_id}"): comp("DocumentSummary"),
         ("PUT", "examinations/{exam_id}"): comp("ExaminationDetail"),
-        ("GET", "search"): comp("SearchResponse"),
+        ("POST", "search"): comp("SearchResponse"),
         ("GET", "ai/sessions"): comp("SessionListResponse"),
         ("POST", "ai/chat"): comp("ChatTurnResult"),
         ("POST", "ai/chat/stream"): {
@@ -2441,11 +2456,16 @@ def _route_examples():
             "content_type": "application/pdf",
             "include_in_extraction": False,
         },
-        ("PATCH", "documents/{doc_id}"): {"extracted_text": "Corrected OCR text"},
+        ("PATCH", "documents/{doc_id}"): {"include_in_extraction": True},
         ("PUT", "examinations/{exam_id}"): {
             "notes": "Corrected note",
             "patient_notes": "Patient wording",
             "examination_date": "2026-09-09",
+        },
+        ("POST", "search"): {
+            "q": "ferritin",
+            "types": "document,medication",
+            "limit": 5,
         },
         ("POST", "ai/chat"): {
             "message": "How did my sleep change this week?",
@@ -2791,7 +2811,7 @@ def _component_examples(components, by_key):
         ("POST", "documents", "DocumentUploadRequest", "DocumentUploadResult"),
         ("PATCH", "documents/{doc_id}", "DocumentUpdateRequest", "DocumentSummary"),
         ("PUT", "examinations/{exam_id}", "ExaminationUpdateRequest", "ExaminationDetail"),
-        ("GET", "search", None, "SearchResponse"),
+        ("POST", "search", "SearchRequest", "SearchResponse"),
         ("GET", "documents/{doc_id}/text", None, "DocumentText"),
         ("GET", "medications", None, "Medication"),
         ("GET", "doses", None, "MedicationDoseEvent"),

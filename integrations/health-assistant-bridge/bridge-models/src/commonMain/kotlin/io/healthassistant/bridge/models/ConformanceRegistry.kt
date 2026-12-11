@@ -120,6 +120,7 @@ object ConformanceRegistry {
         "ResolveTaskResult" to ResolveTaskResult.serializer(),
         "ResumeRequest" to ResumeRequest.serializer(),
         "SearchHit" to SearchHit.serializer(),
+        "SearchRequest" to SearchRequest.serializer(),
         "SearchResponse" to SearchResponse.serializer(),
         "SessionFrame" to SessionFrame.serializer(),
         "SessionListResponse" to SessionListResponse.serializer(),

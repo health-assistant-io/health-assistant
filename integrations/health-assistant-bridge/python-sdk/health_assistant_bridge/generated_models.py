@@ -426,11 +426,7 @@ class DocumentText(BaseModel):
     truncated: bool
 
 class DocumentUpdateRequest(BaseModel):
-    """The bridge's document metadata correction (W3.0.3). patient_id is not part of the shape; a supplied examination_id is checked against the bound patient before the write."""
-    status: Optional[str] = None
-    progress: Optional[int] = None
-    extracted_text: Optional[str] = None
-    entities: Optional[Dict[str, Any]] = None
+    """The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape."""
     examination_id: Optional[str] = None
     include_in_extraction: Optional[bool] = None
 
@@ -1013,6 +1009,12 @@ class SearchHit(BaseModel):
     label: Optional[str] = None
     subtitle: Optional[str] = None
     date: Optional[str] = None
+
+class SearchRequest(BaseModel):
+    """Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it."""
+    q: str
+    types: Optional[str] = None
+    limit: Optional[int] = None
 
 class SearchResponse(BaseModel):
     """Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits."""

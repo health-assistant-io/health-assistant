@@ -154,10 +154,6 @@
       "python": "read_observations_latest",
       "ts": "readObservationsLatest"
     },
-    "GET search": {
-      "python": "search_records",
-      "ts": "searchRecords"
-    },
     "GET status": {
       "python": "get_status",
       "ts": "getStatus"
@@ -257,6 +253,10 @@
     "POST notifications/triggers": {
       "python": "create_trigger",
       "ts": "createTrigger"
+    },
+    "POST search": {
+      "python": "search_records",
+      "ts": "searchRecords"
     },
     "POST sync": {
       "python": "sync_data",

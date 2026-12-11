@@ -512,11 +512,7 @@ export interface DocumentText {
 }
 
 export interface DocumentUpdateRequest {
-/** The bridge's document metadata correction (W3.0.3). patient_id is not part of the shape; a supplied examination_id is checked against the bound patient before the write. */
-  status?: string | null;
-  progress?: number | null;
-  extracted_text?: string | null;
-  entities?: Record<string, unknown> | null;
+/** The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape. */
   examination_id?: string | null;
   include_in_extraction?: boolean | null;
 }
@@ -1158,6 +1154,13 @@ export interface SearchHit {
   label?: string | null;
   subtitle?: string | null;
   date?: string | null;
+}
+
+export interface SearchRequest {
+/** Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it. */
+  q: string;
+  types?: string | null;
+  limit?: number | null;
 }
 
 export interface SearchResponse {

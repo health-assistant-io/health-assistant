@@ -25,6 +25,13 @@ from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
 
 
+@pytest.fixture(autouse=True)
+def _enable_document_writes(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_DOCUMENT_WRITES_ENABLED", True)
+
+
 @pytest_asyncio.fixture
 async def bridge_with_two_patients():
     """Tenant + ADMIN user + PatientA + PatientB + a bridge UserIntegration bound
@@ -638,9 +645,10 @@ async def test_update_document_metadata_is_patient_scoped(bridge_with_two_patien
         integration=integration,
         path=f"documents/{upload['id']}",
         method="PATCH",
-        request=_post_request({"extracted_text": "corrected text"}),
+        request=_post_request({"examination_id": str(ctx["exam_a"])}),
     )
     assert updated["id"] == upload["id"]
+    assert updated["examination_id"] == str(ctx["exam_a"])
 
     from sqlalchemy import update
 
@@ -658,7 +666,7 @@ async def test_update_document_metadata_is_patient_scoped(bridge_with_two_patien
             integration=integration,
             path=f"documents/{upload['id']}",
             method="PATCH",
-            request=_post_request({"extracted_text": "nope"}),
+            request=_post_request({"include_in_extraction": True}),
         )
 
 
@@ -688,3 +696,115 @@ async def test_update_document_cannot_move_to_foreign_exam(bridge_with_two_patie
             method="PATCH",
             request=_post_request({"examination_id": str(ctx["exam_b"])}),
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("extracted_text", "persisted clinical text"),
+        ("status", "completed"),
+        ("progress", 100),
+        ("entities", {"known_biomarkers": []}),
+    ],
+)
+async def test_update_document_rejects_non_metadata_fields(bridge_with_two_patients, field, value):
+    """W3.0.3 narrows PATCH to examination_id/include_in_extraction only."""
+    from app.extensions.sdk import BridgeError
+    from app.models.document_model import DocumentModel
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    upload = await provider.handle_api_request(
+        integration=integration,
+        path="documents",
+        method="POST",
+        request=_post_request(
+            {
+                "filename": "allowlist.pdf",
+                "content_type": "application/pdf",
+                "data": base64.b64encode(b"%PDF-1.4 allowlist").decode(),
+                "include_in_extraction": False,
+            }
+        ),
+    )
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"documents/{upload['id']}",
+            method="PATCH",
+            request=_post_request({field: value}),
+        )
+    assert exc.value.status_code == 422
+    assert exc.value.code == "validation"
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(DocumentModel).where(DocumentModel.id == uuid.UUID(upload["id"]))
+            )
+        ).scalar_one()
+        assert row.status == "uploaded"
+        assert row.progress == 0
+        assert row.extracted_text is None
+        assert row.entities is None
+
+
+@pytest.mark.asyncio
+async def test_standalone_upload_rejects_mismatched_magic_bytes(bridge_with_two_patients):
+    """An .pdf that is not a PDF is refused before storage."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path="documents",
+            method="POST",
+            request=_post_request(
+                {
+                    "filename": "not-a-pdf.pdf",
+                    "content_type": "application/pdf",
+                    "data": base64.b64encode(b"<html>not a pdf</html>").decode(),
+                }
+            ),
+        )
+    assert exc.value.status_code == 400
+    assert exc.value.code == "validation"
+
+
+@pytest.mark.asyncio
+async def test_standalone_upload_sanitizes_filename_and_header(bridge_with_two_patients):
+    """Path/control chars are stripped, length capped, and the Content-Disposition is encoded."""
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    upload = await provider.handle_api_request(
+        integration=integration,
+        path="documents",
+        method="POST",
+        request=_post_request(
+            {
+                "filename": "../../" + ("a" * 300) + "\r\nInjected.pdf",
+                "content_type": "application/pdf",
+                "data": base64.b64encode(b"%PDF-1.4 sanitize").decode(),
+                "include_in_extraction": False,
+            }
+        ),
+    )
+    assert "/" not in upload["filename"]
+    assert "\r" not in upload["filename"] and "\n" not in upload["filename"]
+    assert len(upload["filename"]) <= 180
+
+    response = await provider.handle_api_request(
+        integration=integration,
+        path=f"documents/{upload['id']}/content",
+        method="GET",
+        request=_get_request(),
+    )
+    header = response.headers["content-disposition"]
+    assert "\r" not in header and "\n" not in header
+    assert "filename*=UTF-8''" in header

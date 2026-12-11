@@ -12,7 +12,7 @@ manifest and then narrowed in place, exactly as an operator would rotate it.
 from __future__ import annotations
 
 import uuid
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy import delete, select
@@ -39,6 +39,20 @@ def _get_request(params: dict | None = None) -> MagicMock:
     req = MagicMock()
     req.query_params = params or {}
     return req
+
+
+def _post_request(payload: dict) -> MagicMock:
+    req = AsyncMock()
+    req.json = AsyncMock(return_value=payload)
+    req.query_params = {}
+    return req
+
+
+@pytest.fixture(autouse=True)
+def _enable_search(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_SEARCH_ENABLED", True)
 
 
 async def _make_world(*, scopes: list[str], bind_foreign: bool = False) -> dict:
@@ -173,7 +187,7 @@ PATIENT_READ_ROUTES: list[tuple[str, str]] = [
     ("GET", f"clinical-events/{uuid.uuid4()}"),
     ("GET", "changes"),
     ("GET", "biomarkers"),
-    ("GET", "search"),
+    ("POST", "search"),
 ]
 
 
@@ -275,8 +289,8 @@ async def test_search_document_read_only_403():
             await provider.handle_api_request(
                 integration=integration,
                 path="search",
-                method="GET",
-                request=_get_request({"q": "anything"}),
+                method="POST",
+                request=_post_request({"q": "anything"}),
             )
         assert excinfo.value.status_code == 403
     finally:
@@ -306,8 +320,8 @@ async def test_search_clinical_read_only_omits_documents():
         result = await provider.handle_api_request(
             integration=integration,
             path="search",
-            method="GET",
-            request=_get_request({"q": "scope-search"}),
+            method="POST",
+            request=_post_request({"q": "scope-search"}),
         )
         assert not [h for h in result["results"] if h["type"] == "document"]
     finally:

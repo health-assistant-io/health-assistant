@@ -47,8 +47,8 @@ ROUTE_METHODS = {
         "readObservationsLatest",
     ),
     ("GET", "biomarkers"): ("read_biomarkers", "readBiomarkers"),
-    # Cross-entity search (W3.0.4)
-    ("GET", "search"): ("search_records", "searchRecords"),
+    # Cross-entity search (W3.0.4) — POST body, never a URL query
+    ("POST", "search"): ("search_records", "searchRecords"),
     # Clinical reads
     ("GET", "medications"): ("read_medications", "readMedications"),
     ("GET", "allergies"): ("read_allergies", "readAllergies"),

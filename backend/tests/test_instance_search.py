@@ -197,6 +197,17 @@ async def test_dispatcher_hits_multiple_types():
 
 
 @pytest.mark.asyncio
+async def test_like_wildcards_are_literal():
+    """A user '%' is an escaped literal, not a full-table wildcard."""
+    tenant_id = await _tenant()
+    patient_id = await _seed_patient(tenant_id)
+    await _seed_medication(tenant_id, patient_id, "ordinary text")
+    async with AsyncSessionLocal() as db:
+        hits = await search_instances(db, tenant_id, patient_id, "%")
+    assert not [h for h in hits if h["type"] == "medication"]
+
+
+@pytest.mark.asyncio
 async def test_document_search_matches_extracted_text():
     """W3.0.5 — a unique token *inside* a letter hits via ``extracted_text``."""
     token = f"inside-{uuid.uuid4().hex[:8]}"

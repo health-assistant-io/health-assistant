@@ -276,23 +276,6 @@
         }
       ]
     },
-    "GET search": {
-      "auth": "hmac",
-      "query": [
-        {
-          "name": "limit",
-          "type": "string"
-        },
-        {
-          "name": "q",
-          "type": "string"
-        },
-        {
-          "name": "types",
-          "type": "string"
-        }
-      ]
-    },
     "GET status": {
       "auth": "liveness-or-hmac"
     },
@@ -314,7 +297,7 @@
     "PATCH documents/{doc_id}": {
       "auth": "hmac",
       "requestExample": {
-        "extracted_text": "Corrected OCR text"
+        "include_in_extraction": true
       }
     },
     "PATCH notifications/{recipient_id}/{action}": {
@@ -488,6 +471,14 @@
         "value": 60.0,
         "severity": "warning",
         "cooldown_minutes": 720
+      }
+    },
+    "POST search": {
+      "auth": "hmac",
+      "requestExample": {
+        "q": "ferritin",
+        "types": "document,medication",
+        "limit": 5
       }
     },
     "POST sync": {
@@ -700,8 +691,9 @@
       "requestComponent": "ExaminationUpdateRequest"
     },
     {
-      "route": "GET search",
-      "responseComponent": "SearchResponse"
+      "route": "POST search",
+      "responseComponent": "SearchResponse",
+      "requestComponent": "SearchRequest"
     },
     {
       "route": "GET documents/{doc_id}/text",
@@ -1324,10 +1316,10 @@
       },
       "DocumentUpdateRequest": {
         "decode": {
-          "extracted_text": "Corrected OCR text"
+          "include_in_extraction": true
         },
         "request": {
-          "extracted_text": "Corrected OCR text"
+          "include_in_extraction": true
         },
         "level": "L3"
       },
@@ -2275,6 +2267,19 @@
         "request": null,
         "level": "L1"
       },
+      "SearchRequest": {
+        "decode": {
+          "q": "ferritin",
+          "types": "document,medication",
+          "limit": 5
+        },
+        "request": {
+          "q": "ferritin",
+          "types": "document,medication",
+          "limit": 5
+        },
+        "level": "L3"
+      },
       "SearchResponse": {
         "decode": {
           "results": [
@@ -2288,7 +2293,7 @@
           ]
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "SessionFrame": {
         "decode": {

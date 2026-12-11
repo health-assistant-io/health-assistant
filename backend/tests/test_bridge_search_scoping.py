@@ -8,7 +8,7 @@ credential fails the map's CLINICAL_READ with 403.
 
 import datetime
 import uuid
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
@@ -29,6 +29,13 @@ from app.services.integration.integration_actor import resolve_integration_actor
 from app.services.integration.integration_principals import (
     active_principal_for_integration,
 )
+
+
+@pytest.fixture(autouse=True)
+def _enable_search(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_SEARCH_ENABLED", True)
 
 
 @pytest_asyncio.fixture
@@ -129,9 +136,10 @@ async def _narrow(ctx, scopes):
         await db.commit()
 
 
-def _request(query: dict):
-    req = MagicMock()
-    req.query_params = query
+def _request(payload: dict):
+    req = AsyncMock()
+    req.json = AsyncMock(return_value=payload)
+    req.query_params = {}
     return req
 
 
@@ -142,7 +150,7 @@ async def test_search_requires_three_chars(bridge_ctx):
         await provider.handle_api_request(
             integration=bridge_ctx["integration"],
             path="search",
-            method="GET",
+            method="POST",
             request=_request({"q": "ab"}),
         )
     assert exc.value.status_code == 422
@@ -157,7 +165,7 @@ async def test_search_matches_filename(bridge_ctx):
     result = await provider.handle_api_request(
         integration=bridge_ctx["integration"],
         path="search",
-        method="GET",
+        method="POST",
         request=_request({"q": token}),
     )
     assert any(h["type"] == "document" for h in result["results"])
@@ -176,7 +184,7 @@ async def test_search_matches_extracted_text(bridge_ctx):
     result = await provider.handle_api_request(
         integration=bridge_ctx["integration"],
         path="search",
-        method="GET",
+        method="POST",
         request=_request({"q": token}),
     )
     assert any(h["type"] == "document" for h in result["results"])
@@ -197,7 +205,7 @@ async def test_search_never_returns_another_patient_or_soft_deleted(bridge_ctx):
     result = await provider.handle_api_request(
         integration=bridge_ctx["integration"],
         path="search",
-        method="GET",
+        method="POST",
         # A client-supplied patient_id is ignored; the bound patient wins.
         request=_request({"q": token, "patient_id": str(bridge_ctx["patient_b"])}),
     )
@@ -214,7 +222,7 @@ async def test_search_types_filter(bridge_ctx):
     result = await provider.handle_api_request(
         integration=bridge_ctx["integration"],
         path="search",
-        method="GET",
+        method="POST",
         request=_request({"q": token, "types": "medication"}),
     )
     assert {h["type"] for h in result["results"]} == {"medication"}
@@ -230,7 +238,7 @@ async def test_clinical_read_only_omits_documents(bridge_ctx):
     result = await provider.handle_api_request(
         integration=bridge_ctx["integration"],
         path="search",
-        method="GET",
+        method="POST",
         request=_request({"q": token}),
     )
     types = {h["type"] for h in result["results"]}
@@ -248,7 +256,7 @@ async def test_document_read_only_403(bridge_ctx):
         await provider.handle_api_request(
             integration=bridge_ctx["integration"],
             path="search",
-            method="GET",
+            method="POST",
             request=_request({"q": "anything"}),
         )
     assert exc.value.status_code == 403

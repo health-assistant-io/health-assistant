@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 129,
+  "componentCount": 130,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -533,10 +533,15 @@
       "python": "L1",
       "ts": "L1"
     },
+    "SearchRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
     "SearchResponse": {
-      "kotlin": "L2",
-      "python": "L2",
-      "ts": "L2"
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "SessionFrame": {
       "kotlin": "L1",

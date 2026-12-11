@@ -47,6 +47,7 @@ def _render_document_edit(workdir: str, render, storage: DocumentStorage, origin
         render(source, dest)
         return dest.read_bytes()
 
+
 # Allowed upload extensions (audit A3). Deliberately EXCLUDES types that can
 # carry active content executable in the browser at the app origin — svg,
 # html/htm, xml, js — because the download endpoint serves files inline and a
@@ -96,6 +97,69 @@ def should_serve_inline(filename: str | None) -> bool:
     """True if the file may be served ``inline`` (not an active-content type)."""
     name = filename or ""
     return Path(name).suffix.lower() not in _INLINE_BLOCKED_EXTENSIONS
+
+
+def sanitize_upload_filename(value: Any, fallback: str = "upload.bin") -> str:
+    """Cap and strip a client-supplied filename before it reaches storage/headers.
+
+    Removes path separators and control characters (a filename can otherwise
+    inject a header line or a path traversal), then bounds the length while
+    keeping the extension. The returned name is safe for the DB column and for
+    a quoted ``Content-Disposition`` value; header encoding still uses
+    ``safe_download_filename`` at the response edge.
+    """
+    if not isinstance(value, str):
+        return fallback
+    name = value.replace("\\", "/").rsplit("/", 1)[-1]
+    name = "".join(ch for ch in name if ch.isprintable() and ch not in "\r\n").strip()
+    if not name:
+        return fallback
+    suffix = Path(name).suffix
+    max_len = 180
+    if len(name) > max_len:
+        stem = Path(name).stem
+        name = stem[: max(1, max_len - len(suffix))] + suffix
+    return name or fallback
+
+
+_MAGIC_CHECKS: dict[str, tuple[bytes, ...]] = {
+    ".png": (b"\x89PNG\r\n\x1a\n",),
+    ".jpg": (b"\xff\xd8\xff",),
+    ".jpeg": (b"\xff\xd8\xff",),
+    ".gif": (b"GIF87a", b"GIF89a"),
+    ".bmp": (b"BM",),
+    ".tif": (b"II*\x00", b"MM\x00*"),
+    ".tiff": (b"II*\x00", b"MM\x00*"),
+}
+
+
+def validate_upload_magic(filename: str | None, content: bytes) -> None:
+    """Reject bytes whose magic does not match an accepted extension.
+
+    The extension allowlist alone lets ``evil.pdf`` carry an executable; the
+    bridge checks the leading bytes for the accepted binary types and refuses
+    a NUL-bearing text file. Raises a 400 with no filename in the detail.
+    """
+    ext = Path(filename or "").suffix.lower()
+    if ext in {".txt", ".md"}:
+        if b"\x00" in content:
+            raise HTTPException(400, detail="File content does not match its extension.")
+        return
+    if ext == ".pdf":
+        if b"%PDF-" not in content[:1024]:
+            raise HTTPException(400, detail="File content does not match its extension.")
+        return
+    if ext == ".webp":
+        if len(content) < 12 or content[:4] != b"RIFF" or content[8:12] != b"WEBP":
+            raise HTTPException(400, detail="File content does not match its extension.")
+        return
+    if ext == ".dcm":
+        if not (content[:4] == b"DICM" or content[128:132] == b"DICM"):
+            raise HTTPException(400, detail="File content does not match its extension.")
+        return
+    prefixes = _MAGIC_CHECKS.get(ext)
+    if prefixes is not None and not content.startswith(prefixes):
+        raise HTTPException(400, detail="File content does not match its extension.")
 
 
 async def _read_capped(file, max_bytes: int) -> bytes:
@@ -259,6 +323,9 @@ async def ingest_document_bytes(
     from app.services.auth.access import require_principal_permission
 
     logger = logging.getLogger(__name__)
+
+    # A client filename is display metadata, never a path or header fragment.
+    filename = sanitize_upload_filename(filename)
 
     if principal is not None:
         require_principal_permission(principal, Permission.DOCUMENT_WRITE)

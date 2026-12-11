@@ -381,7 +381,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
         re.compile(r"^examinations/(?P<exam_id>[^/]+)$"),
         "_update_examination",
     ),
-    ("GET", "search", "_search"),
+    ("POST", "search", "_search"),
     ("GET", "ai/sessions", "_ai_list_sessions"),
     ("POST", "ai/chat", "_ai_chat"),
     ("POST", "ai/chat/stream", "_ai_chat_stream"),
@@ -873,7 +873,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
     def _enforce_route_flag(handler_name: str) -> None:
         """W3.0.11: a new surface's kill-switch is a 404, never a silent 200."""
         flag = _ROUTE_FEATURE_FLAGS.get(handler_name)
-        if flag and not getattr(settings, flag, True):
+        if flag and not getattr(settings, flag, False):
             raise BridgeError(404, "feature_disabled", "This endpoint is disabled on this server.")
 
     async def _authorize_patient_read(
@@ -1415,11 +1415,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         credential authenticates the call; the patient filter on
         ``_bound_document`` enforces isolation."""
         import mimetypes
+        from urllib.parse import quote
 
         from fastapi.responses import Response
 
         from app.core.database import AsyncSessionLocal
+        from app.services.documents.document_service import sanitize_upload_filename
         from app.storage.documents import DocumentStorage
+        from app.storage.object_storage import safe_download_filename
 
         async with AsyncSessionLocal() as db:
             d = await self._bound_document(db, integration, doc_id)
@@ -1429,10 +1432,17 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             content = await storage.aread(d)
         if content is None:
             raise BridgeError(404, "not_found", "Document file not found.")
+        safe_name = safe_download_filename(
+            sanitize_upload_filename(filename, fallback="document")
+        )
+        disposition = (
+            f'inline; filename="{safe_name}"; '
+            f"filename*=UTF-8''{quote(safe_name, safe='')}"
+        )
         return Response(
             content=content,
             media_type=content_type or "application/octet-stream",
-            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+            headers={"Content-Disposition": disposition},
         )
 
     async def _send_document_preview(
@@ -2825,8 +2835,13 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         returns the same row (no re-write, no OCR re-dispatch)."""
         import base64
 
+        from fastapi import HTTPException
+
         from app.core.database import AsyncSessionLocal
-        from app.services.documents.document_service import ingest_document_bytes
+        from app.services.documents.document_service import (
+            ingest_document_bytes,
+            validate_upload_magic,
+        )
 
         patient_id = self._bound_patient_id(integration)
         payload = await request.json()
@@ -2845,6 +2860,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 "validation",
                 f"Upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB cap.",
             )
+        try:
+            validate_upload_magic(filename, content)
+        except HTTPException as exc:
+            raise BridgeError(400, "validation", str(exc.detail)) from exc
         include_in_extraction = bool(payload.get("include_in_extraction", False))
         from app.services.integration.integration_actor import resolve_integration_actor
 
@@ -2890,17 +2909,20 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         from starlette.datastructures import Headers, UploadFile
 
         from app.core.database import AsyncSessionLocal
+        from app.models.patient_access_grant import GrantPermission
         from app.services.audit.audit_service import log_audit_action
-        from app.services.auth.access import require_principal_permission
-        from app.services.documents.document_service import upload_document
+        from app.services.auth.access import check_patient_access, require_principal_permission
+        from app.services.documents.document_service import (
+            sanitize_upload_filename,
+            upload_document,
+            validate_upload_magic,
+        )
         from app.services.integration.integration_actor import resolve_integration_actor
 
         patient_id = self._bound_patient_id(integration)
         payload = await request.json()
         client_id = payload.get("id") or payload.get("client_request_id")
-        filename = payload.get("filename") or "upload.bin"
-        if not isinstance(filename, str):
-            raise BridgeError(400, "validation", "Invalid filename.")
+        filename = sanitize_upload_filename(payload.get("filename"), fallback="upload.bin")
         data_b64 = payload.get("data")
         if not data_b64:
             raise BridgeError(400, "validation", "Missing base64 'data' field.")
@@ -2914,6 +2936,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 "payload_too_large",
                 f"Upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB cap.",
             )
+        try:
+            validate_upload_magic(filename, content)
+        except HTTPException as exc:
+            raise BridgeError(400, "validation", str(exc.detail)) from exc
         include_in_extraction = bool(payload.get("include_in_extraction", False))
         content_type = payload.get("content_type") or "application/octet-stream"
         upload = UploadFile(
@@ -2925,6 +2951,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         async with AsyncSessionLocal() as db:
             actor = await resolve_integration_actor(db, integration)
             require_principal_permission(actor, Permission.DOCUMENT_WRITE)
+            await check_patient_access(
+                patient_id, actor, db, required=GrantPermission.WRITE
+            )
             try:
                 doc = await upload_document(
                     upload,
@@ -2970,7 +2999,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
         Reuses the REST ``update_examination`` service path (audit included).
         The bridge payload is narrowed to the editable fields, so an
-        integration cannot move the examination to another patient.
+        integration cannot move the examination to another patient. The
+        response is the full examination detail, so ``CLINICAL_READ`` is
+        required as well; both permissions are checked before the write, so a
+        write-only credential never edits and then fails the read.
         """
         from app.core.database import AsyncSessionLocal
         from app.schemas.examination import ExaminationUpdate
@@ -2993,6 +3025,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             await self._bound_examination(db, integration, exam_id)
             actor = await resolve_integration_actor(db, integration)
             require_principal_permission(actor, Permission.CLINICAL_WRITE)
+            require_principal_permission(actor, Permission.CLINICAL_READ)
             from app.api.v1.endpoints.examinations import (
                 update_examination as update_examination_endpoint,
             )
@@ -3020,6 +3053,12 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         from app.services.integration.integration_actor import resolve_integration_actor
 
         payload = await request.json()
+        allowed_fields = {"examination_id", "include_in_extraction"}
+        unsupported = set(payload) - allowed_fields
+        if unsupported:
+            raise BridgeError(422, "validation", "Unsupported document field.")
+        if not payload:
+            raise BridgeError(400, "validation", "No updatable fields supplied.")
         try:
             data = DocumentUpdate(**payload)
         except (TypeError, ValueError) as e:
@@ -3048,13 +3087,15 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             return await self._document_summary(d)
 
     async def _search(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
-        """`GET /search?q=&types=&limit=` — cross-entity patient search (W3.0.4).
+        """`POST /search` — cross-entity patient search (W3.0.4).
 
-        Exposes the same ``search_instances`` dispatcher as the web endpoint,
-        always scoped to the bound patient + tenant. The bridge requires a
-        3-character query (a trigram index cannot serve 2); the web REST stays
-        at 2. Document hits additionally require ``DOCUMENT_READ``: a
-        clinical-read-only credential gets the clinical hits and no document
+        The query travels in the signed JSON body, never the URL: uvicorn's
+        access log records the request line, so a query string would leak
+        search terms to every log/proxy that sees it. Body: ``{q, types,
+        limit}``. Always scoped to the bound patient + tenant. The bridge
+        requires a 3-character query (a trigram index cannot serve 2); the web
+        REST stays at 2. Document hits additionally require ``DOCUMENT_READ``:
+        a clinical-read-only credential gets the clinical hits and no document
         rows rather than a failed search.
         """
         from app.core.database import AsyncSessionLocal
@@ -3063,14 +3104,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         from app.services.instances.instance_search_service import search_instances
         from app.services.integration.integration_actor import resolve_integration_actor
 
-        qp = request.query_params
-        q = (qp.get("q") or "").strip()
+        payload = await request.json()
+        q = str(payload.get("q") or "").strip()
         if len(q) < 3:
             raise BridgeError(422, "validation", "Search query must be at least 3 characters.")
-        types_raw = qp.get("types")
-        types = [t.strip() for t in types_raw.split(",") if t.strip()] if types_raw else None
+        types_raw = payload.get("types")
+        if isinstance(types_raw, list):
+            types = [str(t).strip() for t in types_raw if str(t).strip()]
+        elif isinstance(types_raw, str):
+            types = [t.strip() for t in types_raw.split(",") if t.strip()]
+        else:
+            types = None
         try:
-            limit = int(qp.get("limit", "5"))
+            limit = int(payload.get("limit", 5))
         except (TypeError, ValueError):
             limit = 5
         limit = max(1, min(limit, 20))

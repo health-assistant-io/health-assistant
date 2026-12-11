@@ -66,6 +66,7 @@ from .generated_models import (
     ResolveTaskRequest,
     ResumeRequest,
     ResolveTaskResult,
+    SearchRequest,
     SearchResponse,
     SessionListResponse,
     SessionRenameRequest,
@@ -624,10 +625,9 @@ class HealthAssistantBridgeClient:
         **kwargs,
     ) -> SearchResponse:
         """Cross-entity search over the bound patient's records (min 3 chars)."""
+        body = SearchRequest(q=q or "", types=types, limit=limit)
         return SearchResponse.model_validate(
-            self._json_request(
-                "GET", "/search", params={"q": q, "types": types, "limit": limit}, **kwargs
-            )
+            self._json_request("POST", "/search", body=self._body(body), **kwargs)
         )
 
     def get_document_content(self, doc_id: str, **kwargs) -> bytes:

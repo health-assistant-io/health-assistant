@@ -56,6 +56,7 @@ import type {
   ReadEnvelope,
   ResolveTaskRequest,
   ResolveTaskResult,
+  SearchRequest,
   SearchResponse,
   SessionListResponse,
   SessionRenameResult,
@@ -129,6 +130,7 @@ export type {
   ReadEnvelope,
   ResolveTaskRequest,
   ResolveTaskResult,
+  SearchRequest,
   SearchResponse,
   SessionListResponse,
   SessionRenameResult,
@@ -749,8 +751,9 @@ export class HealthAssistantBridgeClient {
     limit?: number,
   ): Promise<SearchResponse> {
     return this.json<SearchResponse>(
-      "GET",
-      this.query("/search", { q, types, limit }),
+      "POST",
+      "/search",
+      this.body({ q, types, limit }),
     );
   }
 

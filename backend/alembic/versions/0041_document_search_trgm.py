@@ -21,16 +21,21 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.execute(
-        "CREATE INDEX IF NOT EXISTS ix_documents_filename_trgm "
-        "ON documents USING GIN (filename gin_trgm_ops)"
-    )
-    op.execute(
-        "CREATE INDEX IF NOT EXISTS ix_documents_extracted_text_trgm "
-        "ON documents USING GIN (extracted_text gin_trgm_ops)"
-    )
+    # CONCURRENTLY keeps document writes live while the GIN indexes build.
+    # Postgres forbids it inside a transaction, so each build runs in
+    # Alembic's autocommit block.
+    with op.get_context().autocommit_block():
+        op.execute(
+            "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_documents_filename_trgm "
+            "ON documents USING GIN (filename gin_trgm_ops)"
+        )
+        op.execute(
+            "CREATE INDEX CONCURRENTLY IF NOT EXISTS ix_documents_extracted_text_trgm "
+            "ON documents USING GIN (extracted_text gin_trgm_ops)"
+        )
 
 
 def downgrade() -> None:
-    op.execute("DROP INDEX IF EXISTS ix_documents_extracted_text_trgm")
-    op.execute("DROP INDEX IF EXISTS ix_documents_filename_trgm")
+    with op.get_context().autocommit_block():
+        op.execute("DROP INDEX CONCURRENTLY IF EXISTS ix_documents_extracted_text_trgm")
+        op.execute("DROP INDEX CONCURRENTLY IF EXISTS ix_documents_filename_trgm")

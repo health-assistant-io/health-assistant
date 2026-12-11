@@ -2410,55 +2410,6 @@
         ]
       }
     },
-    "/search": {
-      "get": {
-        "operationId": "_search",
-        "summary": "GET search",
-        "responses": {
-          "200": {
-            "description": "The route's typed answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchResponse"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "types",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bridgeHmac": []
-          }
-        ]
-      }
-    },
     "/status": {
       "get": {
         "operationId": "_api_status",
@@ -3042,6 +2993,39 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DeviceRegistrationRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
+    "/search": {
+      "post": {
+        "operationId": "_search",
+        "summary": "POST search",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
               }
             }
           }
@@ -4551,30 +4535,6 @@
       "DocumentUpdateRequest": {
         "type": "object",
         "properties": {
-          "status": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "progress": {
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "extracted_text": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "entities": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
           "examination_id": {
             "type": [
               "string",
@@ -4588,10 +4548,10 @@
             ]
           }
         },
-        "description": "The bridge's document metadata correction (W3.0.3). patient_id is not part of the shape; a supplied examination_id is checked against the bound patient before the write.",
+        "description": "The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape.",
         "examples": [
           {
-            "extracted_text": "Corrected OCR text"
+            "include_in_extraction": true
           }
         ],
         "x-sdk": true
@@ -4776,6 +4736,41 @@
             "extraction_progress": 100,
             "error_message": null,
             "documents": []
+          }
+        ],
+        "x-sdk": true
+      },
+      "SearchRequest": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Free-text query; the bridge requires at least 3 characters"
+          },
+          "types": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Comma-separated entity types; omit to search all"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Max hits per entity type (1-20)"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "description": "Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it.",
+        "examples": [
+          {
+            "q": "ferritin",
+            "types": "document,medication",
+            "limit": 5
           }
         ],
         "x-sdk": true

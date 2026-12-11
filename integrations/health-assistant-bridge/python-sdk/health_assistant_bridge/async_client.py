@@ -65,6 +65,7 @@ from .generated_models import (
     ResolveTaskRequest,
     ResolveTaskResult,
     ResumeRequest,
+    SearchRequest,
     SearchResponse,
     SessionListResponse,
     SessionRenameRequest,
@@ -603,9 +604,10 @@ class AsyncHealthAssistantBridgeClient:
         self, q: Optional[str] = None, types: Optional[str] = None, limit: Optional[int] = None
     ) -> SearchResponse:
         """Cross-entity search over the bound patient's records (min 3 chars)."""
+        body = SearchRequest(q=q or "", types=types, limit=limit)
         return SearchResponse.model_validate(
             await self._json_request(
-                "GET", "/search", params={"q": q, "types": types, "limit": limit}
+                "POST", "/search", body=self._body(body)
             )
         )
 

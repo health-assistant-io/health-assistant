@@ -36,6 +36,13 @@ from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
 
 
+@pytest.fixture(autouse=True)
+def _enable_exam_update(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_EXAM_UPDATE_ENABLED", True)
+
+
 @pytest_asyncio.fixture
 async def bridge_with_two_patients():
     """Tenant + ADMIN owner + PatientA (bound) + PatientB (cross-patient probe)
@@ -788,3 +795,45 @@ async def test_update_examination_requires_clinical_write(bridge_with_two_patien
             request=_post_request({"notes": "denied"}),
         )
     assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_update_examination_write_only_403_and_unchanged(bridge_with_two_patients):
+    """The PUT response is a full read, so CLINICAL_READ is required too."""
+    from app.core.errors import AuthorizationError
+    from app.models.examination_model import ExaminationModel
+    from app.services.integration.integration_actor import resolve_integration_actor
+    from app.services.integration.integration_principals import (
+        active_principal_for_integration,
+    )
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    created = await provider.handle_api_request(
+        integration=integration,
+        path="examinations",
+        method="POST",
+        request=_post_request({"date": "2026-08-08", "notes": "original"}),
+    )
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        principal = await active_principal_for_integration(db, integration)
+        principal.scopes = ["clinical:write"]
+        await db.commit()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"examinations/{created['id']}",
+            method="PUT",
+            request=_post_request({"notes": "must not persist"}),
+        )
+    assert exc.value.status_code == 403
+    async with AsyncSessionLocal() as db:
+        exam = (
+            await db.execute(
+                select(ExaminationModel).where(ExaminationModel.id == uuid.UUID(created["id"]))
+            )
+        ).scalar_one()
+        assert exam.notes == "original"
