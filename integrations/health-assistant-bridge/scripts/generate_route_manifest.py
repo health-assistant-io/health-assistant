@@ -47,6 +47,8 @@ ROUTE_METHODS = {
         "readObservationsLatest",
     ),
     ("GET", "biomarkers"): ("read_biomarkers", "readBiomarkers"),
+    # Cross-entity search (W3.0.4) — POST body, never a URL query
+    ("POST", "search"): ("search_records", "searchRecords"),
     # Clinical reads
     ("GET", "medications"): ("read_medications", "readMedications"),
     ("GET", "allergies"): ("read_allergies", "readAllergies"),
@@ -96,6 +98,10 @@ ROUTE_METHODS = {
     ("GET", "examinations"): ("list_examinations", "listExaminations"),
     ("POST", "examinations"): ("create_examination", "createExamination"),
     ("GET", "examinations/{exam_id}"): ("read_examination", "readExamination"),
+    ("PUT", "examinations/{exam_id}"): (
+        "update_examination",
+        "updateExamination",
+    ),
     ("DELETE", "examinations/{exam_id}"): (
         "delete_examination",
         "deleteExamination",
@@ -118,6 +124,8 @@ ROUTE_METHODS = {
     ),
     # Documents
     ("GET", "documents"): ("list_documents", "listDocuments"),
+    ("POST", "documents"): ("create_document", "createDocument"),
+    ("PATCH", "documents/{doc_id}"): ("update_document", "updateDocument"),
     ("GET", "documents/{doc_id}"): ("read_document", "readDocument"),
     ("GET", "documents/{doc_id}/content"): (
         "get_document_content",

@@ -416,6 +416,47 @@
             "bridgeHmac": []
           }
         ]
+      },
+      "patch": {
+        "operationId": "_update_document",
+        "summary": "PATCH documents/{doc_id}",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSummary"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentUpdateRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
       }
     },
     "/examinations/{exam_id}": {
@@ -475,6 +516,47 @@
             }
           }
         ],
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      },
+      "put": {
+        "operationId": "_update_examination",
+        "summary": "PUT examinations/{exam_id}",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExaminationDetail"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "exam_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExaminationUpdateRequest"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bridgeHmac": []
@@ -1299,6 +1381,37 @@
             }
           }
         ],
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "_upload_document_standalone",
+        "summary": "POST documents",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentUploadResult"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentUploadRequest"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bridgeHmac": []
@@ -2891,6 +3004,39 @@
         ]
       }
     },
+    "/search": {
+      "post": {
+        "operationId": "_search",
+        "summary": "POST search",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/sync": {
       "post": {
         "operationId": "_api_sync",
@@ -4353,6 +4499,63 @@
         ],
         "x-sdk": true
       },
+      "ExaminationUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patient_notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "examination_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 date"
+          }
+        },
+        "description": "The bridge's narrowed examination edit (W3.0.2): notes, patient notes and date only. patient_id is not accepted, so an edit can never move the examination to another patient.",
+        "examples": [
+          {
+            "notes": "Corrected note",
+            "patient_notes": "Patient wording",
+            "examination_date": "2026-09-09"
+          }
+        ],
+        "x-sdk": true
+      },
+      "DocumentUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "examination_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "include_in_extraction": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "description": "The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape.",
+        "examples": [
+          {
+            "include_in_extraction": true
+          }
+        ],
+        "x-sdk": true
+      },
       "DocumentText": {
         "type": "object",
         "properties": {
@@ -4533,6 +4736,115 @@
             "extraction_progress": 100,
             "error_message": null,
             "documents": []
+          }
+        ],
+        "x-sdk": true
+      },
+      "SearchRequest": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Free-text query; the bridge requires at least 3 characters"
+          },
+          "types": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Comma-separated entity types; omit to search all"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Max hits per entity type (1-20)"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "description": "Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it.",
+        "examples": [
+          {
+            "q": "ferritin",
+            "types": "document,medication",
+            "limit": 5
+          }
+        ],
+        "x-sdk": true
+      },
+      "SearchHit": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "examination | medication | observation | document | event | allergy | vaccine"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "subtitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "examples": [
+          {
+            "type": "document",
+            "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+            "label": "panel-2026-09-30.pdf",
+            "subtitle": "completed",
+            "date": null
+          }
+        ],
+        "x-sdk": true
+      },
+      "SearchResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "description": "Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits.",
+        "examples": [
+          {
+            "results": [
+              {
+                "type": "medication",
+                "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+                "label": "Ferrous sulfate",
+                "subtitle": "ACTIVE",
+                "date": null
+              }
+            ]
           }
         ],
         "x-sdk": true

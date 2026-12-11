@@ -27,6 +27,7 @@ import type {
   DocumentExtractionStatus,
   DocumentSummary,
   DocumentText,
+  DocumentUpdateRequest,
   DocumentUploadRequest,
   DocumentUploadResult,
   ExamExtractionStatus,
@@ -34,6 +35,7 @@ import type {
   ExaminationCreated,
   ExaminationDetail,
   ExaminationSummary,
+  ExaminationUpdateRequest,
   ExtractionJob,
   ExtractionLogEntry,
   InboxResponse,
@@ -54,6 +56,8 @@ import type {
   ReadEnvelope,
   ResolveTaskRequest,
   ResolveTaskResult,
+  SearchRequest,
+  SearchResponse,
   SessionListResponse,
   SessionRenameResult,
   StatusAck,
@@ -98,6 +102,7 @@ export type {
   DocumentExtractionStatus,
   DocumentSummary,
   DocumentText,
+  DocumentUpdateRequest,
   DocumentUploadRequest,
   DocumentUploadResult,
   ExamExtractionStatus,
@@ -105,6 +110,7 @@ export type {
   ExaminationCreated,
   ExaminationDetail,
   ExaminationSummary,
+  ExaminationUpdateRequest,
   ExtractionJob,
   ExtractionLogEntry,
   InboxResponse,
@@ -124,6 +130,8 @@ export type {
   ReadEnvelope,
   ResolveTaskRequest,
   ResolveTaskResult,
+  SearchRequest,
+  SearchResponse,
   SessionListResponse,
   SessionRenameResult,
   StatusAck,
@@ -636,6 +644,18 @@ export class HealthAssistantBridgeClient {
     return this.json<ExaminationDetail>("GET", `/examinations/${examId}`);
   }
 
+  /** Edit an examination's notes or date. */
+  async updateExamination(
+    examId: string,
+    request: ExaminationUpdateRequest,
+  ): Promise<ExaminationDetail> {
+    return this.json<ExaminationDetail>(
+      "PUT",
+      `/examinations/${examId}`,
+      this.body(request),
+    );
+  }
+
   /** Delete an examination. */
   async deleteExamination(examId: string): Promise<DeleteResult> {
     return this.json<DeleteResult>(
@@ -699,6 +719,42 @@ export class HealthAssistantBridgeClient {
   /** Read one document summary. */
   async readDocument(docId: string): Promise<DocumentSummary> {
     return this.json<DocumentSummary>("GET", `/documents/${docId}`);
+  }
+
+  /** Upload a standalone document (not attached to an examination). */
+  async createDocument(
+    request: DocumentUploadRequest,
+  ): Promise<DocumentUploadResult> {
+    return this.json<DocumentUploadResult>(
+      "POST",
+      "/documents",
+      this.body(request),
+    );
+  }
+
+  /** Correct a document's metadata. */
+  async updateDocument(
+    docId: string,
+    request: DocumentUpdateRequest,
+  ): Promise<DocumentSummary> {
+    return this.json<DocumentSummary>(
+      "PATCH",
+      `/documents/${docId}`,
+      this.body(request),
+    );
+  }
+
+  /** Cross-entity search over the bound patient's records (min 3 chars). */
+  async searchRecords(
+    q: string,
+    types?: string,
+    limit?: number,
+  ): Promise<SearchResponse> {
+    return this.json<SearchResponse>(
+      "POST",
+      "/search",
+      this.body({ q, types, limit }),
+    );
   }
 
   /** Download the stored file bytes. */

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 T = TypeVar("T")
 
 
-BridgeErrorCode = Literal["challenge_invalid", "hitl_conflict", "hitl_write_forbidden", "not_found", "payload_too_large", "replay", "stt_failed", "turn_conflict", "validation"]
+BridgeErrorCode = Literal["challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "not_found", "payload_too_large", "replay", "stt_failed", "turn_conflict", "validation"]
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
 BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming"]
 
@@ -425,6 +425,11 @@ class DocumentText(BaseModel):
     status: Optional[str] = None
     truncated: bool
 
+class DocumentUpdateRequest(BaseModel):
+    """The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape."""
+    examination_id: Optional[str] = None
+    include_in_extraction: Optional[bool] = None
+
 class DocumentUploadRequest(BaseModel):
     id: Optional[str] = None
     client_request_id: Optional[str] = None
@@ -585,6 +590,12 @@ class ExaminationSummary(BaseModel):
     document_count: Optional[int] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
+
+class ExaminationUpdateRequest(BaseModel):
+    """The bridge's narrowed examination edit (W3.0.2): notes, patient notes and date only. patient_id is not accepted, so an edit can never move the examination to another patient."""
+    notes: Optional[str] = None
+    patient_notes: Optional[str] = None
+    examination_date: Optional[str] = None
 
 class ExtractionJob(BaseModel):
     job_id: str
@@ -991,6 +1002,23 @@ class ResolveTaskResult(BaseModel):
 
 class ResumeRequest(BaseModel):
     message_id: Optional[str] = None
+
+class SearchHit(BaseModel):
+    type: str
+    id: str
+    label: Optional[str] = None
+    subtitle: Optional[str] = None
+    date: Optional[str] = None
+
+class SearchRequest(BaseModel):
+    """Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it."""
+    q: str
+    types: Optional[str] = None
+    limit: Optional[int] = None
+
+class SearchResponse(BaseModel):
+    """Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits."""
+    results: List['SearchHit']
 
 class SessionFrame(BaseModel):
     """Health payload"""

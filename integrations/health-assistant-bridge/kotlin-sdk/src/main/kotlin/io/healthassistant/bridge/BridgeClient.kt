@@ -703,7 +703,8 @@ open class BridgeException(val statusCode: Int, val body: String, val code: Stri
             return when {
                 code == "turn_conflict" -> TurnConflictException(body)
                 code == "hitl_conflict" -> HitlConflictException(body)
-                code == "not_found" || statusCode == 404 -> NotFoundException(statusCode, body)
+                code == "not_found" || statusCode == 404 ->
+                    NotFoundException(statusCode, body, code ?: "not_found")
                 else -> BridgeException(statusCode, body, code)
             }
         }
@@ -719,8 +720,11 @@ open class BridgeException(val statusCode: Int, val body: String, val code: Stri
 
 /** 404 / `not_found` — the session/exam/document/… row is missing or owned
  *  by another patient. */
-class NotFoundException(statusCode: Int, body: String) :
-    BridgeException(statusCode, body, "not_found")
+class NotFoundException(
+    statusCode: Int,
+    body: String,
+    code: String = "not_found",
+) : BridgeException(statusCode, body, code)
 
 /** 409 / `turn_conflict` — another turn is already streaming on the session. */
 class TurnConflictException(body: String) : BridgeException(409, body, "turn_conflict")

@@ -294,6 +294,12 @@
         "title": "Sleep follow-up"
       }
     },
+    "PATCH documents/{doc_id}": {
+      "auth": "hmac",
+      "requestExample": {
+        "include_in_extraction": true
+      }
+    },
     "PATCH notifications/{recipient_id}/{action}": {
       "auth": "hmac"
     },
@@ -356,6 +362,16 @@
         "name": "Dr. Amara Osei",
         "specialty": "Hematology",
         "email": "a.osei@meridian.example"
+      }
+    },
+    "POST documents": {
+      "auth": "hmac",
+      "requestExample": {
+        "id": "standalone-8841",
+        "filename": "referral.pdf",
+        "data": "JVBERi0xLjQK",
+        "content_type": "application/pdf",
+        "include_in_extraction": false
       }
     },
     "POST documents/{doc_id}/extract": {
@@ -457,6 +473,14 @@
         "cooldown_minutes": 720
       }
     },
+    "POST search": {
+      "auth": "hmac",
+      "requestExample": {
+        "q": "ferritin",
+        "types": "document,medication",
+        "limit": 5
+      }
+    },
     "POST sync": {
       "auth": "hmac",
       "requestExample": {
@@ -552,6 +576,14 @@
         "office_number": "3C"
       }
     },
+    "PUT examinations/{exam_id}": {
+      "auth": "hmac",
+      "requestExample": {
+        "notes": "Corrected note",
+        "patient_notes": "Patient wording",
+        "examination_date": "2026-09-09"
+      }
+    },
     "PUT medications/{medication_id}": {
       "auth": "hmac",
       "requestExample": {
@@ -617,7 +649,7 @@
     {
       "route": "POST examinations",
       "responseComponent": "ExaminationCreated",
-      "requestComponent": "ExaminationCreateRequest"
+      "requestComponent": "ExaminationCreate"
     },
     {
       "route": "GET examinations",
@@ -642,6 +674,26 @@
     {
       "route": "GET documents",
       "responseComponent": "DocumentSummary"
+    },
+    {
+      "route": "POST documents",
+      "responseComponent": "DocumentUploadResult",
+      "requestComponent": "DocumentUploadRequest"
+    },
+    {
+      "route": "PATCH documents/{doc_id}",
+      "responseComponent": "DocumentSummary",
+      "requestComponent": "DocumentUpdateRequest"
+    },
+    {
+      "route": "PUT examinations/{exam_id}",
+      "responseComponent": "ExaminationDetail",
+      "requestComponent": "ExaminationUpdateRequest"
+    },
+    {
+      "route": "POST search",
+      "responseComponent": "SearchResponse",
+      "requestComponent": "SearchRequest"
     },
     {
       "route": "GET documents/{doc_id}/text",
@@ -1250,7 +1302,7 @@
           "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "DocumentText": {
         "decode": {
@@ -1261,6 +1313,15 @@
         },
         "request": null,
         "level": "L2"
+      },
+      "DocumentUpdateRequest": {
+        "decode": {
+          "include_in_extraction": true
+        },
+        "request": {
+          "include_in_extraction": true
+        },
+        "level": "L3"
       },
       "DocumentUploadRequest": {
         "decode": {
@@ -1513,7 +1574,7 @@
           ]
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "ExaminationObservation": {
         "decode": {
@@ -1569,6 +1630,19 @@
         },
         "request": null,
         "level": "L2"
+      },
+      "ExaminationUpdateRequest": {
+        "decode": {
+          "notes": "Corrected note",
+          "patient_notes": "Patient wording",
+          "examination_date": "2026-09-09"
+        },
+        "request": {
+          "notes": "Corrected note",
+          "patient_notes": "Patient wording",
+          "examination_date": "2026-09-09"
+        },
+        "level": "L3"
       },
       "ExtractionJob": {
         "decode": {
@@ -2182,6 +2256,45 @@
         },
         "level": "L1"
       },
+      "SearchHit": {
+        "decode": {
+          "type": "document",
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "label": "panel-2026-09-30.pdf",
+          "subtitle": "completed",
+          "date": null
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SearchRequest": {
+        "decode": {
+          "q": "ferritin",
+          "types": "document,medication",
+          "limit": 5
+        },
+        "request": {
+          "q": "ferritin",
+          "types": "document,medication",
+          "limit": 5
+        },
+        "level": "L3"
+      },
+      "SearchResponse": {
+        "decode": {
+          "results": [
+            {
+              "type": "medication",
+              "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+              "label": "Ferrous sulfate",
+              "subtitle": "ACTIVE",
+              "date": null
+            }
+          ]
+        },
+        "request": null,
+        "level": "L3"
+      },
       "SessionFrame": {
         "decode": {
           "event": "session",
@@ -2528,6 +2641,17 @@
     }
   },
   "errors": [
+    {
+      "status": 404,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "feature_disabled",
+          "message": "This endpoint is disabled on this server."
+        }
+      },
+      "note": "W3.0.11 — the new surface's kill-switch is off; only that route 404s"
+    },
     {
       "status": 404,
       "typed": true,

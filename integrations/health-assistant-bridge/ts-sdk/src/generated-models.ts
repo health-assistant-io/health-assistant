@@ -4,6 +4,7 @@
 
 export type BridgeErrorCode =
   "challenge_invalid" |
+  "feature_disabled" |
   "hitl_conflict" |
   "hitl_write_forbidden" |
   "not_found" |
@@ -33,6 +34,7 @@ export type StreamEventName =
 
 export const BRIDGE_ERROR_CODES = [
   "challenge_invalid",
+  "feature_disabled",
   "hitl_conflict",
   "hitl_write_forbidden",
   "not_found",
@@ -509,6 +511,12 @@ export interface DocumentText {
   truncated: boolean;
 }
 
+export interface DocumentUpdateRequest {
+/** The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape. */
+  examination_id?: string | null;
+  include_in_extraction?: boolean | null;
+}
+
 export interface DocumentUploadRequest {
   id?: string;
   client_request_id?: string;
@@ -683,6 +691,13 @@ export interface ExaminationSummary {
   document_count?: number;
   created_at?: string | null;
   updated_at?: string | null;
+}
+
+export interface ExaminationUpdateRequest {
+/** The bridge's narrowed examination edit (W3.0.2): notes, patient notes and date only. patient_id is not accepted, so an edit can never move the examination to another patient. */
+  notes?: string | null;
+  patient_notes?: string | null;
+  examination_date?: string | null;
 }
 
 export interface ExtractionJob {
@@ -1131,6 +1146,26 @@ export interface ResolveTaskResult {
 
 export interface ResumeRequest {
   message_id?: string;
+}
+
+export interface SearchHit {
+  type: string;
+  id: string;
+  label?: string | null;
+  subtitle?: string | null;
+  date?: string | null;
+}
+
+export interface SearchRequest {
+/** Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it. */
+  q: string;
+  types?: string | null;
+  limit?: number | null;
+}
+
+export interface SearchResponse {
+/** Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits. */
+  results: SearchHit[];
 }
 
 export interface SessionFrame {

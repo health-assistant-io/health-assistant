@@ -465,6 +465,12 @@ data class DocumentText(
 )
 
 @Serializable
+data class DocumentUpdateRequest(
+    @SerialName("examination_id") val examinationId: String? = null,
+    @SerialName("include_in_extraction") val includeInExtraction: Boolean? = null,
+)
+
+@Serializable
 data class DocumentUploadRequest(
     val id: String = "",
     @SerialName("client_request_id") val clientRequestId: String = "",
@@ -648,6 +654,13 @@ data class ExaminationSummary(
     @SerialName("document_count") val documentCount: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+@Serializable
+data class ExaminationUpdateRequest(
+    val notes: String? = null,
+    @SerialName("patient_notes") val patientNotes: String? = null,
+    @SerialName("examination_date") val examinationDate: String? = null,
 )
 
 @Serializable
@@ -1116,6 +1129,27 @@ data class ResolveTaskResult(
 @Serializable
 data class ResumeRequest(
     @SerialName("message_id") val messageId: String = "",
+)
+
+@Serializable
+data class SearchHit(
+    val type: String,
+    val id: String,
+    val label: String? = null,
+    val subtitle: String? = null,
+    val date: String? = null,
+)
+
+@Serializable
+data class SearchRequest(
+    val q: String,
+    val types: String? = null,
+    val limit: Int? = null,
+)
+
+@Serializable
+data class SearchResponse(
+    val results: List<SearchHit>,
 )
 
 @Serializable
