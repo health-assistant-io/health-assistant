@@ -1,4 +1,4 @@
-"""Migration 0039 — device timezone column and the DIGEST notification type.
+"""Migration 0040 — device timezone column and the DIGEST notification type.
 
 ``mobile_push_targets.timezone`` must be nullable and must disappear on the
 downgrade. ``notificationtype`` gains ``DIGEST``; Postgres cannot drop an
@@ -21,7 +21,7 @@ import pytest
 from app.core.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
-BEFORE = "0038_push_reminders_enabled"
+BEFORE = "0039_notification_default_rule"
 TABLE = "mobile_push_targets"
 COLUMN = "timezone"
 

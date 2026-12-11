@@ -11,8 +11,8 @@
   documented doctrine as ``0019_session_metadata``); the upgrade uses
   ``IF NOT EXISTS`` so a round-trip stays clean.
 
-Revision ID: 0039_w2_exit_escalation
-Revises: 0038_push_reminders_enabled
+Revision ID: 0040_w2_exit_escalation
+Revises: 0039_notification_default_rule
 Create Date: 2026-12-11
 """
 
@@ -22,8 +22,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0039_w2_exit_escalation"
-down_revision = "0038_push_reminders_enabled"
+revision = "0040_w2_exit_escalation"
+down_revision = "0039_notification_default_rule"
 branch_labels = None
 depends_on = None
 
