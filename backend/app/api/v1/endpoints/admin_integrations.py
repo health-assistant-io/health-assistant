@@ -131,10 +131,31 @@ async def disable_system_integration(
     result = await db.execute(stmt)
     existing = result.scalar_one_or_none()
 
+    # A repeat disable is not a new revocation: only notify when this call
+    # actually turns the domain off.
+    was_enabled = existing is None or existing.is_enabled
     if existing:
         existing.is_enabled = False
     else:
         db.add(SystemIntegration(domain=domain, is_enabled=False))
+
+    affected: list[tuple] = []
+    if was_enabled:
+        from app.models.enums import IntegrationStatus
+        from app.models.user_integration import UserIntegration
+
+        affected = (
+            await db.execute(
+                select(
+                    UserIntegration.tenant_id,
+                    UserIntegration.patient_id,
+                    UserIntegration.id,
+                ).where(
+                    UserIntegration.provider == domain,
+                    UserIntegration.status == IntegrationStatus.ACTIVE,
+                )
+            )
+        ).all()
 
     await db.commit()
 
@@ -142,5 +163,16 @@ async def disable_system_integration(
     from app.extensions.registry import integration_registry
 
     await integration_registry.initialize(db)
+
+    # W3.0.14: every patient whose app depends on the disabled connector gets
+    # the fixed revocation signal (one per connection, deduped by subject).
+    from app.services.notifications.revocation_signal import emit_access_revoked
+
+    for tenant_id, patient_id, integration_id in affected:
+        await emit_access_revoked(
+            tenant_id=tenant_id,
+            patient_id=patient_id,
+            connection_id=integration_id,
+        )
 
     return {"message": f"Integration {domain} disabled successfully."}

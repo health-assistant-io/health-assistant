@@ -139,6 +139,25 @@ authoritative family record, so a family stored before migration
 `0019_session_metadata` (NULL device facts) counts as unknown — re-alerting
 beats missing a compromise.
 
+**App revocation signals** (`SECURITY_EVENT`, category `security`, severity
+`warning`): the patient's **owner** — joined on `(UserModel.id,
+UserModel.tenant_id)` so a cross-tenant `Patient.user_id` resolves to nobody —
+receives one fixed, PHI-free event when an integration is disabled/deleted, a
+grant is revoked, or a grant expires. Body is always `Access to your record
+changed`. The payload contract is intent-explicit and event-class specific:
+
+| Event class | `subject` | `purge` | id field | dedupe key |
+|---|---|---|---|---|
+| Integration disabled/deleted | `connection` | `true` | `connection_id` | `access_revoked:connection:<id>` |
+| Grant revoked/expired | `grant` | `false` | `grant_id` | `access_revoked:grant:<id>` |
+
+A grant-scoped event **never** carries `connection_id`: a share for someone
+else changing must not make the owner's own app wipe itself. The companion
+destroys local state only when `purge == true` **and** a signed probe of the
+named connection returns 401; otherwise it refreshes and keeps the credential.
+An emission with neither id is rejected, because the dedupe key would
+otherwise collapse two different revocations.
+
 **Unified endpoints** (`backend/app/api/v1/endpoints/notifications.py`):
 - `GET /notifications/preferences[?integration_id=X]` — all addressable kinds + their current `enabled` state. Optional `integration_id` scopes to one instance (the per-instance tab).
 - `PUT /notifications/preferences/{kind_id}` — enable/disable any kind. Routes the write to the right store (tiered settings or per-instance JSONB). 404 unknown kind; 400 on disabling an immutable kind.

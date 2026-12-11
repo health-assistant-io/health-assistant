@@ -584,6 +584,15 @@ async def revoke_grant(db: AsyncSession, grant_id: UUID | str, actor: TokenData)
         body="The access grant was revoked; you no longer see this record.",
         grant=grant,
     )
+    # W3.0.14: the patient's owner (not the grantee) gets the fixed signal the
+    # companion app uses to purge the connection whose access just changed.
+    from app.services.notifications.revocation_signal import emit_access_revoked
+
+    await emit_access_revoked(
+        tenant_id=actor.tenant_id,
+        patient_id=grant.patient_id,
+        grant_id=grant.id,
+    )
     return grant
 
 
@@ -696,6 +705,15 @@ async def expire_due_grants(db: AsyncSession) -> int:
             title="Access to a patient record expired",
             body="A time-limited access grant reached its expiry; access has ended.",
             grant=grant,
+        )
+        # W3.0.14: the owner's app must purge the connection too (the expiry is
+        # a revocation from the app's point of view).
+        from app.services.notifications.revocation_signal import emit_access_revoked
+
+        await emit_access_revoked(
+            tenant_id=UUID(str(grant.tenant_id)),
+            patient_id=grant.patient_id,
+            grant_id=grant.id,
         )
     return len(expired)
 

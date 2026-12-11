@@ -1,8 +1,9 @@
 """Merged, cursor-paginated patient timeline (bridge W3.0.6).
 
 The timeline is a read-only projection of the bound patient's record across
-five sources: observations, examinations, documents, clinical-event
-occurrences and medication dose occurrences. Each row is normalised to one
+eight sources: observations, examinations, documents, clinical events,
+clinical-event occurrences, medication start and stop dates, vaccines and
+medication dose occurrences. Each row is normalised to one
 :class:`TimelineItem` wire shape and the sources are merged in a single newest
 -first order.
 
@@ -34,29 +35,77 @@ from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import contains_eager
 
 from app.core.errors import ValidationError
-from app.models.clinical_event import ClinicalEvent
+from app.models.clinical_event import ClinicalEvent, ClinicalEventOccurrence
 from app.models.document_model import DocumentModel
 from app.models.examination_model import ExaminationModel
+from app.models.fhir.medication import Medication
 from app.models.fhir.patient import Observation
+from app.models.fhir.vaccine import PatientImmunization
 from app.models.medication_dose_event import MedicationDoseEvent
 
 
 @dataclass(frozen=True)
 class _Source:
-    """One timeline source: model, fixed rank, sort expression and filters."""
+    """One timeline source: model, fixed rank, sort expression and filters.
+
+    Most sources own ``tenant_id``/``patient_id`` directly. A child table
+    (``clinical_event_occurrences``) carries neither, so ``tenant_column`` /
+    ``patient_column`` may name the parent's columns while ``joins`` supplies
+    the parent join; ``extra_clauses`` carries the source's own visibility and
+    null-date predicates.
+    """
 
     name: str
     rank: int
     model: Any
     date_expr: Any
     soft_deleted: bool = True
+    tenant_column: Any = None
+    patient_column: Any = None
+    joins: tuple[Any, ...] = ()
+    extra_clauses: tuple[Any, ...] = ()
+    load_options: tuple[Any, ...] = ()
 
 
 #: Fixed source order. A higher rank sorts *later* on an equal timestamp, which
 #: makes the global order total and keeps a cursor meaningful across sources.
 _SOURCES: tuple[_Source, ...] = (
+    _Source(
+        "clinical_event_occurrence",
+        9,
+        ClinicalEventOccurrence,
+        ClinicalEventOccurrence.occurred_at,
+        soft_deleted=False,
+        tenant_column=ClinicalEvent.tenant_id,
+        patient_column=ClinicalEvent.patient_id,
+        joins=(ClinicalEventOccurrence.event,),
+        extra_clauses=(ClinicalEvent.deleted_at.is_(None),),
+        load_options=(contains_eager(ClinicalEventOccurrence.event),),
+    ),
+    _Source(
+        "medication_stop",
+        8,
+        Medication,
+        Medication.end_date,
+        extra_clauses=(Medication.end_date.is_not(None),),
+    ),
+    _Source(
+        "medication_start",
+        7,
+        Medication,
+        Medication.start_date,
+        extra_clauses=(Medication.start_date.is_not(None),),
+    ),
+    _Source(
+        "vaccine",
+        6,
+        PatientImmunization,
+        PatientImmunization.administered_at,
+        extra_clauses=(PatientImmunization.administered_at.is_not(None),),
+    ),
     _Source(
         "clinical_event",
         5,
@@ -92,6 +141,22 @@ _TYPE_ALIASES: dict[str, str] = {
     "clinical-events": "clinical_event",
     "event": "clinical_event",
     "events": "clinical_event",
+    "clinical_event_occurrence": "clinical_event_occurrence",
+    "clinical_event_occurrences": "clinical_event_occurrence",
+    "clinical-event-occurrence": "clinical_event_occurrence",
+    "clinical-event-occurrences": "clinical_event_occurrence",
+    "occurrence": "clinical_event_occurrence",
+    "occurrences": "clinical_event_occurrence",
+    "medication_start": "medication_start",
+    "medication-start": "medication_start",
+    "medication_started": "medication_start",
+    "medication_stop": "medication_stop",
+    "medication-stop": "medication_stop",
+    "medication_stopped": "medication_stop",
+    "vaccine": "vaccine",
+    "vaccines": "vaccine",
+    "immunization": "vaccine",
+    "immunizations": "vaccine",
     "dose": "dose",
     "doses": "dose",
 }
@@ -153,7 +218,13 @@ def _normalize_types(types: Any) -> set[str] | None:
     for value in raw:
         if not value:
             continue
-        name = _TYPE_ALIASES.get(value.lower())
+        lowered = value.lower()
+        if lowered in {"medication", "medications"}:
+            # One user-facing "medication" filter selects both synthetic
+            # start/stop rows.
+            wanted.update({"medication_start", "medication_stop"})
+            continue
+        name = _TYPE_ALIASES.get(lowered)
         if name is None:
             raise ValidationError(f"Unknown timeline type: {value}")
         wanted.add(name)
@@ -234,23 +305,104 @@ def _dose_item(row: MedicationDoseEvent, when: datetime.datetime) -> dict[str, A
     }
 
 
+def _vaccine_item(row: PatientImmunization, when: datetime.datetime) -> dict[str, Any]:
+    status = row.status.value if hasattr(row.status, "value") else row.status
+    code = row.vaccine_code if isinstance(row.vaccine_code, dict) else None
+    return {
+        "type": "vaccine",
+        "id": str(row.id),
+        "title": _code_text(code) or "Vaccine",
+        "subtitle": status,
+        "date": when.isoformat(),
+    }
+
+
+def _medication_item(row: Medication, when: datetime.datetime, *, stopped: bool) -> dict[str, Any]:
+    label = _code_text(row.code) or "Medication"
+    return {
+        "type": "medication_stop" if stopped else "medication_start",
+        "id": str(row.id),
+        "title": label,
+        "subtitle": "Stopped" if stopped else "Started",
+        "date": when.isoformat(),
+    }
+
+
+def _medication_start_item(row: Medication, when: datetime.datetime) -> dict[str, Any]:
+    return _medication_item(row, when, stopped=False)
+
+
+def _medication_stop_item(row: Medication, when: datetime.datetime) -> dict[str, Any]:
+    return _medication_item(row, when, stopped=True)
+
+
+def _occurrence_item(row: ClinicalEventOccurrence, when: datetime.datetime) -> dict[str, Any]:
+    event = getattr(row, "event", None)
+    title = row.title or (getattr(event, "title", None) if event is not None else None)
+    subtitle = row.severity
+    if subtitle is None and row.intensity is not None:
+        subtitle = f"Intensity {row.intensity}"
+    return {
+        "type": "clinical_event_occurrence",
+        "id": str(row.id),
+        "title": title or "Clinical event",
+        "subtitle": subtitle,
+        "date": when.isoformat(),
+    }
+
+
 _ITEM_BUILDERS = {
     "observation": _observation_item,
     "examination": _examination_item,
     "document": _document_item,
     "clinical_event": _clinical_event_item,
     "dose": _dose_item,
+    "vaccine": _vaccine_item,
+    "medication_start": _medication_start_item,
+    "medication_stop": _medication_stop_item,
+    "clinical_event_occurrence": _occurrence_item,
 }
 
 
+def _as_datetime(value: Any) -> Any:
+    """Normalise a DATE column result to an aware datetime.
+
+    ``Medication.start_date``/``end_date`` are ``DATE``; every other source is
+    a timestamp. The merge key compares values, so a bare ``date`` must never
+    meet a ``datetime``.
+    """
+    if isinstance(value, datetime.datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=datetime.UTC)
+    if isinstance(value, datetime.date):
+        return datetime.datetime.combine(value, datetime.time.min, tzinfo=datetime.UTC)
+    return value
+
+
 def _source_predicate(source: _Source, patient_id: UUID, tenant_id: UUID):
+    tenant_column = (
+        source.tenant_column if source.tenant_column is not None else source.model.tenant_id
+    )
+    patient_column = (
+        source.patient_column if source.patient_column is not None else source.model.patient_id
+    )
     clauses = [
-        source.model.tenant_id == tenant_id,
-        source.model.patient_id == patient_id,
+        tenant_column == tenant_id,
+        patient_column == patient_id,
+        *source.extra_clauses,
     ]
     if source.soft_deleted:
         clauses.append(source.model.deleted_at.is_(None))
     return and_(*clauses)
+
+
+def _select_source(source: _Source, ts: Any, clauses: list[Any], limit: int):
+    """One source's page query, with the joins/options the source declares."""
+    stmt = select(source.model, ts.label("timeline_ts"))
+    if source.joins:
+        stmt = stmt.join(*source.joins)
+    if source.load_options:
+        stmt = stmt.options(*source.load_options)
+    return stmt.where(*clauses).order_by(ts.desc(), source.model.id.desc()).limit(limit)
 
 
 async def build_timeline(
@@ -265,7 +417,7 @@ async def build_timeline(
     limit: int = DEFAULT_LIMIT,
     include_documents: bool = True,
 ) -> dict[str, Any]:
-    """Merge the patient's five timeline sources into one cursor page."""
+    """Merge every timeline source into one cursor page."""
     limit = max(1, min(int(limit), MAX_LIMIT))
     wanted = _normalize_types(types)
     start = _parse_datetime(from_)
@@ -299,16 +451,10 @@ async def build_timeline(
             else:
                 clauses.append(ts < when)
 
-        rows = (
-            await db.execute(
-                select(source.model, ts.label("timeline_ts"))
-                .where(*clauses)
-                .order_by(ts.desc(), source.model.id.desc())
-                .limit(limit)
-            )
-        ).all()
+        rows = (await db.execute(_select_source(source, ts, clauses, limit))).all()
         builder = _ITEM_BUILDERS[source.name]
         for row, when in rows:
+            when = _as_datetime(when)
             item = builder(row, when)
             key = (when, source.rank, str(item["id"]))
             merged.append((key, item))
