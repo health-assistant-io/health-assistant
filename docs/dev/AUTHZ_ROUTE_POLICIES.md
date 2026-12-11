@@ -791,6 +791,7 @@ public docs tree.
 | `GET /api/v1/users/me` | `session` | — (auth/class mechanism) | — | `users-self-read` |
 | `GET /api/v1/users/{user_id}` | `session` | `user:read` | `tenant` | `users-item` |
 | `POST /api/v1/users` | `session` | `user:invite` | `tenant` | `users-collection` |
+| `POST /api/v1/users/bulk` | `session` | `user:role_assign` | `tenant` | `users-bulk` |
 | `POST /api/v1/users/{user_id}/force-logout` | `session` | `user:deactivate` | `tenant` | `users-item-security-action` |
 | `POST /api/v1/users/{user_id}/reset-password` | `session` | `user:deactivate` | `tenant` | `users-item-security-action` |
 | `PUT /api/v1/users/{user_id}` | `session` | `user:role_assign` | `tenant` | `users-item` |

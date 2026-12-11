@@ -1,9 +1,11 @@
 """Session-bound step-up re-authentication (ADR 0054 Phase 6, program 12C1).
 
-Five actions are sensitive enough that a live session is not sufficient
-proof of presence: a role change, a data export, a break-glass elevation,
-an admin-level patient grant and a passkey/MFA factor change. Each requires
-a **fresh** proof that the human at the keyboard is the account owner:
+A live session is not sufficient proof of presence for the sensitive admin
+actions: a role/account update, a credential reset, a force-logout, a
+destructive delete, a data export, a tenant switch, a bulk mutation, a
+break-glass elevation, an admin-level patient grant and a passkey/MFA
+factor change. Each requires a **fresh** proof that the human at the
+keyboard is the account owner:
 
 ``POST /auth/step-up`` verifies the factors available on the account —
 the local password (when one is set) and TOTP/recovery codes (when MFA is
@@ -51,10 +53,20 @@ from app.services.tenancy.user_service import get_user_by_id
 
 
 class StepUpAction(enum.StrEnum):
-    """The closed set of actions a step-up proof can authorize."""
+    """The closed set of actions a step-up proof can authorize.
+
+    The vocabulary is product-agnostic (plan 88b): role/account update,
+    credential reset, force-logout, destructive delete, export, tenant
+    switch, bulk mutation, break-glass, admin grant and MFA change.
+    """
 
     ROLE_CHANGE = "role_change"
+    RESET_CREDENTIAL = "reset_credential"
+    FORCE_LOGOUT = "force_logout"
+    DELETE = "delete"
     EXPORT = "export"
+    TENANT_SWITCH = "tenant_switch"
+    BULK = "bulk"
     BREAK_GLASS = "break_glass"
     GRANT_ADMIN = "grant_admin"
     MFA_CHANGE = "mfa_change"

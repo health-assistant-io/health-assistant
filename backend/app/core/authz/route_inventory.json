@@ -2044,6 +2044,11 @@
       "owner": "users"
     },
     {
+      "route": "POST /api/v1/users/bulk",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
       "route": "POST /api/v1/users/{user_id}/force-logout",
       "route_class": "session",
       "owner": "users"

@@ -45,6 +45,42 @@ python3 "$DEV/scripts/generate-admin-routes.py" --repo-root . \
 python3 "$DEV/scripts/check-admin-surface.py" --workspace "$WORKSPACE" --strict
 ```
 
+## Step-up, admin audit and secrets (plan 88b)
+
+- **Step-up is handler-enforced.** `app/services/auth/step_up.py` carries the
+  product-agnostic action vocabulary (`role_change`, `reset_credential`,
+  `force_logout`, `delete`, `export`, `tenant_switch`, `bulk`, `break_glass`,
+  `grant_admin`, `mfa_change`). The handlers for user update/reset/
+  force-logout/delete/bulk, tenant user update/MFA, tenant switch/hard-delete
+  and audit export call `step_up.enforce(...)` before mutating; a UI
+  confirmation alone is never authorization.
+- **Admin mutations are transactional with audit.** User create/update/reset
+  and the tenant-user update write the required `audit_events` row on the
+  request session before commit, so an audit failure rolls the change back.
+  Health erasure commits in several steps (durable `erasure_requests` + the
+  owned-record walk) and therefore writes a required **pre-write** audit row
+  first. The `/ai-config/*` service writes required rows inside its own
+  transaction (provider/model/task/default/settings/setup).
+- **Last-admin guard.** Demoting/deactivating the last active tenant `ADMIN`
+  (or the last `SYSTEM_ADMIN`) is refused; the guard locks the active admin
+  rows with `SELECT … FOR UPDATE` in the same transaction, so concurrent
+  mutual demotions still leave one admin. Self-role changes are refused.
+  `SYSTEM_ADMIN` lists all tenants and may narrow with `tenant_id`; a tenant
+  caller cannot widen the list and a foreign id is a hidden 404.
+- **Audit read/export.** `GET /admin/audit` writes one debounced
+  `admin.audit_view` row per actor/surface/tenant window (best-effort and
+  alarmed — an audit-lane outage must not lock operators out of the outage
+  surface). Export enforces step-up, streams newest-first, caps at 10 000 rows
+  and labels truncation with `X-Audit-Export-Truncated`/`X-Audit-Export-Total`.
+  CSV cells are formula-neutralized.
+- **Secrets.** The audit redaction map covers `api_key`, `apikey`, `token`,
+  `access_token`, `refresh_token`, `password`, `password_hash`, `secret`,
+  `client_secret`, `authorization`, `cookie`/`set-cookie`. Provider `api_base`
+  rejects `user:pass@` userinfo and credential-bearing query parameters;
+  provider DTOs keep the constant `***` mask + `has_api_key` and never return
+  plaintext/ciphertext key material. Provider create/update audit rows, list/
+  detail responses and exports are key-free.
+
 ## Route inventory
 
 The generated authorization artifacts remain

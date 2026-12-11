@@ -2506,6 +2506,16 @@
       "ui_route": "/admin/tenant/users"
     },
     {
+      "method": "POST",
+      "path": "/api/v1/users/bulk",
+      "name": "users-bulk",
+      "class": "session",
+      "permission": "user:role_assign",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users"
+    },
+    {
       "method": "DELETE",
       "path": "/api/v1/users/{user_id}",
       "name": "users-item",

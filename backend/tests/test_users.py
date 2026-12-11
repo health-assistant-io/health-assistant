@@ -258,7 +258,8 @@ async def test_delete_user_admin(
     mock_resolve.return_value = mock_target_user
     mock_run_erasure.return_value = SimpleNamespace(id=uuid.uuid4())
 
-    response = await async_client.delete(f"/api/v1/users/{mock_target_user.id}")
+    with patch("app.api.v1.endpoints.users.step_up.enforce", new=AsyncMock()):
+        response = await async_client.delete(f"/api/v1/users/{mock_target_user.id}")
 
     assert response.status_code == 200
     assert response.json()["message"] == "User deleted successfully"

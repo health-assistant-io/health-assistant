@@ -41,6 +41,11 @@ from app.models.ai_provider_model import AIModel, AIProviderModel, AIScope
 from app.models.ai_task_model import AICallLog, AITaskDef
 from app.models.enums import AICallStatus, AIModelCapability, Role
 from app.schemas.user import TokenData
+from app.services.audit.audit_service import (
+    OUTCOME_ERROR,
+    OUTCOME_OK,
+    log_audit_action,
+)
 
 router = APIRouter(prefix="/ai-config", tags=["AI Configuration"])
 
@@ -132,7 +137,7 @@ async def create_provider(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Create a new AI provider"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     check_scope_access(
         provider_data.scope,
@@ -147,7 +152,10 @@ async def create_provider(
     if provider_data.scope == AIScope.USER and not provider_data.user_id:
         provider_data.user_id = current_user.user_id
 
-    provider = await service.create_provider(provider_data)
+    try:
+        provider = await service.create_provider(provider_data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return AIProviderResponse.model_validate(provider)
 
 
@@ -162,7 +170,7 @@ async def get_providers(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get all AI providers with optional filtering"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     # Security: validate requested scope
     if scope:
@@ -208,7 +216,7 @@ async def get_provider(
     Tenant/user scoped via :func:`verify_provider_access` so cross-tenant
     reads are impossible (provider rows carry an api_key).
     """
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     provider = await service.get_provider(provider_id)
 
     if not provider:
@@ -225,7 +233,7 @@ async def get_provider_with_models(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get a specific AI provider with its models (scope-checked)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     provider = await service.get_provider(provider_id)
 
     if not provider:
@@ -249,7 +257,7 @@ async def update_provider(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Update an AI provider"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     # Security: Fetch existing to check scope
     existing = await service.get_provider(provider_id)
@@ -263,7 +271,10 @@ async def update_provider(
         user_id=existing.user_id,
     )
 
-    updated = await service.update_provider(provider_id, provider_data)
+    try:
+        updated = await service.update_provider(provider_id, provider_data)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return AIProviderResponse.model_validate(updated)
 
 
@@ -274,7 +285,7 @@ async def delete_provider(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Delete an AI provider"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     # Security: Check ownership
     existing = await service.get_provider(provider_id)
@@ -308,31 +319,49 @@ async def fetch_external_models(
     instead of a catalog fetch: success returns the persisted decision
     models, a failed probe maps to the same error surface (never an oracle).
     """
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     provider = await service.get_provider(provider_id)
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
 
     verify_provider_access(provider, current_user)
 
+    async def _log_probe(action: str, outcome: str, detail: str | None = None) -> None:
+        await log_audit_action(
+            required=True,
+            tenant_id=provider.tenant_id,
+            user_id=current_user.user_id,
+            action=action,
+            resource_type="ai_provider",
+            resource_id=provider.id,
+            outcome=outcome,
+            new_value={"detail": detail} if detail else None,
+        )
+
     if provider.provider_type == ProviderType.DECISION.value:
         try:
-            return await _probe_decision_provider_models(db, provider)
+            result = await _probe_decision_provider_models(db, provider)
         except Exception:
             logger = __import__("logging").getLogger(__name__)
             logger.exception("decision probe failed for provider %s", provider_id)
+            await _log_probe("ai.provider.probe", OUTCOME_ERROR)
             raise HTTPException(status_code=502, detail="Decision provider probe failed")
+        await _log_probe("ai.provider.probe", OUTCOME_OK)
+        return result
 
     try:
         models = await service.fetch_external_models(provider_id)
-        return models
     except ValueError as e:
         # guard_api_base's client-facing SSRF/config violation message.
+        await _log_probe("ai.provider.test", OUTCOME_ERROR, "invalid_api_base")
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
         logger = __import__("logging").getLogger(__name__)
         logger.exception("fetch_external_models failed for provider %s", provider_id)
+        await _log_probe("ai.provider.test", OUTCOME_ERROR)
         raise HTTPException(status_code=502, detail="Upstream provider request failed")
+    await _log_probe("ai.provider.test", OUTCOME_OK)
+    return models
 
 
 def _preset_derived_probe_model(provider: AIProviderModel) -> AIModel | None:
@@ -418,7 +447,7 @@ async def create_model(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Create a new AI model for a provider (scope-checked)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     provider = await service.get_provider(provider_id)
     if not provider:
@@ -438,7 +467,7 @@ async def get_models_for_provider(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get all models for a specific provider (scope-checked)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     provider = await service.get_provider(provider_id)
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
@@ -455,7 +484,7 @@ async def get_model(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get a specific AI model (scope-checked via owning provider)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     model = await service.get_model(model_id)
 
     if not model:
@@ -475,7 +504,7 @@ async def update_model(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Update an AI model (scope-checked via owning provider)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     model = await service.get_model(model_id)
     if not model:
@@ -495,7 +524,7 @@ async def delete_model(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Delete an AI model (scope-checked via owning provider)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     model = await service.get_model(model_id)
     if not model:
@@ -551,7 +580,7 @@ async def create_task_assignment(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Create a new task assignment (the DB enforces the single-slot law)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     _guard_phi_allowed(assignment_data.task_type, assignment_data.phi_allowed)
     _guard_fallback(assignment_data.task_type, assignment_data.fallback_model_id)
@@ -599,7 +628,7 @@ async def get_task_assignments(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get task assignments with optional filtering (active by default)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     # Security: validate requested scope
     if scope:
@@ -633,7 +662,7 @@ async def get_task_assignment(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get a specific task assignment"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     assignment = await service.get_task_assignment(assignment_id)
 
     if not assignment:
@@ -657,7 +686,7 @@ async def update_task_assignment(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Update a task assignment's binding (task identity is immutable)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     assignment = await service.get_task_assignment(assignment_id)
     if not assignment:
@@ -690,7 +719,7 @@ async def revoke_task_assignment(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Revoke a task assignment (rows are revoked, never deleted)."""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     assignment = await service.get_task_assignment(assignment_id)
     if not assignment:
@@ -721,7 +750,7 @@ async def get_active_task_assignment(
     select which configuration layer resolves — never a layer the caller
     cannot read.
     """
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     check_requested_scope(current_user, tenant_id=tenant_id, user_id=user_id)
 
@@ -749,7 +778,7 @@ async def get_config_summary(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Get a summary of AI configuration"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     # Security check if scope is specified
     if scope:
@@ -781,7 +810,7 @@ async def update_ai_settings(
     current_user: TokenData = Depends(get_current_user),
 ):
     """Update AI-specific settings"""
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     # Security check
     check_scope_access(scope, current_user, tenant_id=tenant_id, user_id=user_id)
@@ -817,7 +846,7 @@ async def get_default_for_task(
     the layers it may read, so another tenant's resolved provider/model
     configuration is unreachable.
     """
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
 
     check_requested_scope(current_user, tenant_id=tenant_id, user_id=user_id)
 
@@ -1029,6 +1058,7 @@ async def setup_provider(
                 bind_decision=body.options.bind_decision,
             ),
             **_scope_context(body.scope, current_user),
+            actor=current_user,
         )
     except byok_setup.UnknownPresetError:
         raise HTTPException(status_code=404, detail="Unknown provider preset")
@@ -1073,7 +1103,7 @@ async def set_provider_default(
     Capability-guarded (the model must advertise the task's required
     capability) and cross-provider-safe (another provider's model id → 409).
     """
-    service = AIProviderService(db)
+    service = AIProviderService(db, actor=current_user)
     provider = await service.get_provider(provider_id)
     if not provider:
         raise HTTPException(status_code=404, detail="Provider not found")
@@ -1081,7 +1111,9 @@ async def set_provider_default(
     verify_provider_access(provider, current_user)
 
     try:
-        model = await byok_setup.set_default_model(db, provider, body.model_name, body.task)
+        model = await byok_setup.set_default_model(
+            db, provider, body.model_name, body.task, actor=current_user
+        )
     except byok_setup.CrossProviderModelError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:

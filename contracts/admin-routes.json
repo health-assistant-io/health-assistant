@@ -2507,6 +2507,16 @@
     },
     {
       "class": "session",
+      "method": "POST",
+      "name": "users-bulk",
+      "path": "/api/v1/users/bulk",
+      "permission": "user:role_assign",
+      "resource": "app.users",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
       "method": "DELETE",
       "name": "users-item",
       "path": "/api/v1/users/{user_id}",

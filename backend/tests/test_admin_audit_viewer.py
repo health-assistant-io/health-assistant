@@ -113,7 +113,7 @@ async def _audit_rows(action: str, **filters) -> list[AuditEvent]:
 
 @pytest.mark.asyncio
 async def test_admin_viewer_is_tenant_scoped(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get("/api/v1/admin/audit", headers=headers, params=_viewer_params())
     assert resp.status_code == 200
     body = resp.json()
@@ -128,7 +128,7 @@ async def test_admin_viewer_is_tenant_scoped(async_client: AsyncClient, world):
 async def test_admin_viewer_cross_tenant_hidden_404_and_all_refused(
     async_client: AsyncClient, world
 ):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     foreign = await async_client.get(
         "/api/v1/admin/audit",
         headers=headers,
@@ -152,7 +152,7 @@ async def test_admin_viewer_cross_tenant_hidden_404_and_all_refused(
 
 @pytest.mark.asyncio
 async def test_system_admin_viewer_is_system_wide_and_narrowable(async_client: AsyncClient, world):
-    headers = await auth_headers(world["sysadmin"])
+    headers = await auth_headers(world["sysadmin"], step_up=True)
     everything = await async_client.get(
         "/api/v1/admin/audit", headers=headers, params=_viewer_params()
     )
@@ -197,14 +197,14 @@ async def test_viewer_gate_denies_non_auditors(async_client: AsyncClient, world)
 async def test_tenant_tab_stays_system_admin(async_client: AsyncClient, world):
     """``GET /admin/tenants/{id}/audit`` keeps its SYSTEM_ADMIN handler pin
     (defense in depth); tenant admins use ``GET /admin/audit``."""
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get(
         f"/api/v1/admin/tenants/{world['tenant_a']}/audit",
         headers=headers,
         params={"action": _ACTION},
     )
     assert resp.status_code == 403
-    sysadmin = await auth_headers(world["sysadmin"])
+    sysadmin = await auth_headers(world["sysadmin"], step_up=True)
     ok = await async_client.get(
         f"/api/v1/admin/tenants/{world['tenant_a']}/audit",
         headers=sysadmin,
@@ -220,7 +220,7 @@ async def test_tenant_tab_stays_system_admin(async_client: AsyncClient, world):
 
 @pytest.mark.asyncio
 async def test_viewer_filters(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     target = (await _audit_rows(f"{_ACTION}.0", tenant_id=world["tenant_a"]))[0]
 
     by_actor = await async_client.get(
@@ -282,7 +282,7 @@ async def test_viewer_filters(async_client: AsyncClient, world):
 
 @pytest.mark.asyncio
 async def test_viewer_pagination(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     page1 = await async_client.get(
         "/api/v1/admin/audit", headers=headers, params=_viewer_params(limit=2)
     )
@@ -302,7 +302,7 @@ async def test_viewer_pagination(async_client: AsyncClient, world):
 
 @pytest.mark.asyncio
 async def test_viewer_rows_carry_chain_metadata(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get("/api/v1/admin/audit", headers=headers, params=_viewer_params())
     row = resp.json()["items"][0]
     assert row["chain_key"] == f"t:{world['tenant_a']}"
@@ -318,7 +318,7 @@ async def test_viewer_rows_carry_chain_metadata(async_client: AsyncClient, world
 
 @pytest.mark.asyncio
 async def test_export_jsonl_streams_chain_metadata(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get(
         "/api/v1/admin/audit/export",
         headers=headers,
@@ -341,7 +341,7 @@ async def test_export_jsonl_streams_chain_metadata(async_client: AsyncClient, wo
 
 @pytest.mark.asyncio
 async def test_export_csv_streams_header_and_rows(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get(
         "/api/v1/admin/audit/export",
         headers=headers,
@@ -359,7 +359,7 @@ async def test_export_csv_streams_header_and_rows(async_client: AsyncClient, wor
 async def test_export_includes_its_own_audit_row(async_client: AsyncClient, world):
     """The export is audited into the caller's chain — the very row lands in
     the same tenant's stream (and in a second export)."""
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get(
         "/api/v1/admin/audit/export", headers=headers, params={"format": "json"}
     )
@@ -370,7 +370,7 @@ async def test_export_includes_its_own_audit_row(async_client: AsyncClient, worl
 
 @pytest.mark.asyncio
 async def test_export_is_audited(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     resp = await async_client.get(
         "/api/v1/admin/audit/export", headers=headers, params=_viewer_params(format="csv")
     )
@@ -383,7 +383,7 @@ async def test_export_is_audited(async_client: AsyncClient, world):
 
 @pytest.mark.asyncio
 async def test_export_denials_are_audited(async_client: AsyncClient, world):
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     foreign = await async_client.get(
         "/api/v1/admin/audit/export",
         headers=headers,
@@ -404,7 +404,7 @@ async def test_export_denials_are_audited(async_client: AsyncClient, world):
 
 @pytest.mark.asyncio
 async def test_export_respects_scoping_and_filters(async_client: AsyncClient, world):
-    sysadmin_headers = await auth_headers(world["sysadmin"])
+    sysadmin_headers = await auth_headers(world["sysadmin"], step_up=True)
     resp = await async_client.get(
         "/api/v1/admin/audit/export",
         headers=sysadmin_headers,
@@ -528,7 +528,7 @@ async def test_export_truncation_headers_and_audit_payload(
     from app.api.v1.endpoints import admin as admin_endpoint
 
     await _seed_tied_rows(world["tenant_a"], world["admin_a"].id, 3, resource_type="viewer_tie")
-    headers = await auth_headers(world["admin_a"])
+    headers = await auth_headers(world["admin_a"], step_up=True)
     params = {"format": "json", "resource_type": "viewer_tie"}
 
     resp = await async_client.get("/api/v1/admin/audit/export", headers=headers, params=params)
@@ -576,7 +576,7 @@ def test_cors_exposes_audit_export_truncation_headers():
 
 @pytest.mark.asyncio
 async def test_retention_view_system_admin_only(async_client: AsyncClient, world):
-    headers = await auth_headers(world["sysadmin"])
+    headers = await auth_headers(world["sysadmin"], step_up=True)
     resp = await async_client.get("/api/v1/admin/audit/retention", headers=headers)
     assert resp.status_code == 200
     body = resp.json()
@@ -587,7 +587,7 @@ async def test_retention_view_system_admin_only(async_client: AsyncClient, world
     assert body["legal_holds"] is None
     assert "no legal-hold registry" in body["notes"]
 
-    admin_headers = await auth_headers(world["admin_a"])
+    admin_headers = await auth_headers(world["admin_a"], step_up=True)
     denied = await async_client.get("/api/v1/admin/audit/retention", headers=admin_headers)
     assert denied.status_code == 403  # audit:read @ SYSTEM — ADMIN is 403 at the gate
 
@@ -599,7 +599,7 @@ async def test_retention_view_system_admin_only(async_client: AsyncClient, world
 
 @pytest.mark.asyncio
 async def test_chain_verifier_still_green_after_viewer_and_export(async_client: AsyncClient, world):
-    headers = await auth_headers(world["sysadmin"])
+    headers = await auth_headers(world["sysadmin"], step_up=True)
     resp = await async_client.get(
         "/api/v1/admin/audit/verify",
         headers=headers,

@@ -38,6 +38,7 @@ from app.models.ai_provider_model import (
 )
 from app.models.system_setting import SystemSetting
 from app.models.tenant_model import TenantModel
+from app.services.audit.audit_service import OUTCOME_OK, log_audit_action
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,24 @@ class PHIProviderNotAllowedError(ValueError):
     code = "phi-excluded"
 
 
+_SECRET_QUERY_KEYS = frozenset(
+    {
+        "api_key",
+        "apikey",
+        "key",
+        "token",
+        "access_token",
+        "refresh_token",
+        "password",
+        "secret",
+        "client_secret",
+        "authorization",
+        "sig",
+        "signature",
+    }
+)
+
+
 def guard_api_base(api_base: str, *, allow_private: bool = False) -> None:
     """Audit 2026-09-11 S-2: validate a provider ``api_base`` for SSRF safety.
 
@@ -67,13 +86,36 @@ def guard_api_base(api_base: str, *, allow_private: bool = False) -> None:
     (``INTEGRATION_ALLOWED_HOSTS`` / ``INTEGRATION_BLOCK_PRIVATE_RANGES``)
     and ``DEBUG`` keep working too.
 
+    Plan 88b §4.5: a base URL is also a secret path. ``user:pass@`` userinfo
+    and credential-bearing query parameters (``?api_key=…``, ``?token=…``,
+    ``?sig=…`` &c.) are refused — ``display_fields`` must never be able to
+    make a credential-bearing URL look safe.
+
     Raises ``ValueError`` with a client-facing message on violation.
     """
+    from urllib.parse import parse_qsl, urlsplit
+
     from app.extensions import polite_http
     from app.extensions.runtime.http import net_guard_config
 
     if not api_base:
         return
+
+    try:
+        parsed = urlsplit(api_base)
+    except ValueError as exc:
+        raise ValueError("api_base must be a valid URL.") from exc
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("api_base must not embed userinfo (user:password@host).")
+    for key, _value in parse_qsl(parsed.query, keep_blank_values=True):
+        normalized = key.strip().lower().replace("-", "_")
+        if (
+            normalized in _SECRET_QUERY_KEYS
+            or "secret" in normalized
+            or "token" in normalized
+            or "api_key" in normalized
+        ):
+            raise ValueError("api_base must not carry credentials or secrets in its query string.")
     try:
         polite_http.check_url(
             api_base,
@@ -98,11 +140,100 @@ def _model_reasoning_effort(model: AIModel | None) -> str | None:
     return str(value) if value else None
 
 
-class AIProviderService:
-    """Service for managing AI providers, models and task assignments"""
+def _provider_snapshot(provider: AIProviderModel | None) -> dict[str, Any] | None:
+    """Audit-safe provider view: presence, never key material (plan 88b §4.5)."""
+    if provider is None:
+        return None
+    scope = provider.scope.value if isinstance(provider.scope, AIScope) else provider.scope
+    return {
+        "name": provider.name,
+        "scope": scope,
+        "provider_type": provider.provider_type,
+        "api_base": provider.api_base,
+        "preset_key": provider.preset_key,
+        "is_active": provider.is_active,
+        "is_local": provider.is_local,
+        "has_api_key": bool(provider.api_key),
+        "tenant_id": str(provider.tenant_id) if provider.tenant_id else None,
+        "user_id": str(provider.user_id) if provider.user_id else None,
+    }
 
-    def __init__(self, db: AsyncSession):
+
+def _model_snapshot(model: AIModel | None) -> dict[str, Any] | None:
+    if model is None:
+        return None
+    return {
+        "provider_id": str(model.provider_id),
+        "name": model.name,
+        "model_name": model.model_name,
+        "capabilities": model.get_capabilities(),
+        "is_active": model.is_active,
+        "max_tokens": model.max_tokens,
+        "temperature": model.temperature,
+    }
+
+
+def _assignment_snapshot(assignment: AITaskAssignment | None) -> dict[str, Any] | None:
+    if assignment is None:
+        return None
+    scope = assignment.scope.value if isinstance(assignment.scope, AIScope) else assignment.scope
+    task_def = assignment.__dict__.get("task_def")
+    return {
+        "task_type": task_def.code if task_def is not None else str(assignment.task_type_id),
+        "scope": scope,
+        "provider_id": str(assignment.provider_id) if assignment.provider_id else None,
+        "model_id": str(assignment.model_id) if assignment.model_id else None,
+        "fallback_provider_id": (
+            str(assignment.fallback_provider_id) if assignment.fallback_provider_id else None
+        ),
+        "fallback_model_id": (
+            str(assignment.fallback_model_id) if assignment.fallback_model_id else None
+        ),
+        "phi_allowed": assignment.phi_allowed,
+        "revoked_at": assignment.revoked_at.isoformat() if assignment.revoked_at else None,
+    }
+
+
+class AIProviderService:
+    """Service for managing AI providers, models and task assignments.
+
+    ``actor`` (the requesting :class:`TokenData`) turns the mutation methods
+    into required, same-transaction admin audit writers: the audit row is
+    appended on ``self.db`` before the commit, so a failed write rolls the
+    configuration change back (plan 88b task 5). Read paths and internal
+    (worker) callers construct the service without an actor.
+    """
+
+    def __init__(self, db: AsyncSession, *, actor: Any = None):
         self.db = db
+        self.actor = actor
+
+    async def _audit(
+        self,
+        action: str,
+        resource_type: str,
+        resource_id: Any = None,
+        *,
+        tenant_id: Any = None,
+        old_value: dict[str, Any] | None = None,  # gate-allow: *, audit diff
+        new_value: dict[str, Any] | None = None,
+        outcome: str = OUTCOME_OK,
+    ) -> None:
+        """Append the required admin row on the caller's transaction."""
+        if self.actor is None:
+            return
+        await log_audit_action(
+            required=True,
+            session=self.db,
+            tenant_id=tenant_id,
+            user_id=getattr(self.actor, "user_id", None),
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            outcome=outcome,
+            old_value=old_value,  # gate-allow: *, audit diff
+            new_value=new_value,
+        )
 
     # Providers
     async def get_provider(self, provider_id: UUID) -> AIProviderModel | None:
@@ -164,6 +295,14 @@ class AIProviderService:
             payload["api_key"] = encrypt_secret(payload["api_key"])
         provider = AIProviderModel(**payload)
         self.db.add(provider)
+        await self.db.flush()
+        await self._audit(
+            "ai.provider.create",
+            "ai_provider",
+            provider.id,
+            tenant_id=provider.tenant_id,
+            new_value=_provider_snapshot(provider),
+        )
         await self.db.commit()
         await self.db.refresh(provider)
         return provider
@@ -212,15 +351,33 @@ class AIProviderService:
         if not update_dict:
             return await self.get_provider(provider_id)
 
+        before = await self.get_provider(provider_id)
         await self.db.execute(
             update(AIProviderModel).where(AIProviderModel.id == provider_id).values(**update_dict)
+        )
+        after = await self.get_provider(provider_id)
+        await self._audit(
+            "ai.provider.update",
+            "ai_provider",
+            provider_id,
+            tenant_id=after.tenant_id if after else None,
+            old_value=_provider_snapshot(before),  # gate-allow: *, audit diff
+            new_value=_provider_snapshot(after),
         )
         await self.db.commit()
         return await self.get_provider(provider_id)
 
     async def delete_provider(self, provider_id: UUID) -> bool:
         """Delete a provider"""
+        before = await self.get_provider(provider_id)
         await self.db.execute(delete(AIProviderModel).where(AIProviderModel.id == provider_id))
+        await self._audit(
+            "ai.provider.delete",
+            "ai_provider",
+            provider_id,
+            tenant_id=before.tenant_id if before else None,
+            old_value=_provider_snapshot(before),  # gate-allow: *, audit diff
+        )
         await self.db.commit()
         return True
 
@@ -295,6 +452,14 @@ class AIProviderService:
 
         model = AIModel(**model_data.model_dump())
         self.db.add(model)
+        await self.db.flush()
+        await self._audit(
+            "ai.model.create",
+            "ai_model",
+            model.id,
+            tenant_id=provider.tenant_id,
+            new_value=_model_snapshot(model),
+        )
         await self.db.commit()
         await self.db.refresh(model)
         return model
@@ -305,19 +470,38 @@ class AIProviderService:
         if not update_dict:
             return await self.get_model(model_id)
 
-        model = await self.get_model(model_id)
-        if model is not None:
-            provider = await self.get_provider(model.provider_id)
+        before = await self.get_model(model_id)
+        provider = None
+        if before is not None:
+            provider = await self.get_provider(before.provider_id)
             if provider is not None:
                 ensure_wired_provider_type(provider.provider_type)
 
         await self.db.execute(update(AIModel).where(AIModel.id == model_id).values(**update_dict))
+        after = await self.get_model(model_id)
+        await self._audit(
+            "ai.model.update",
+            "ai_model",
+            model_id,
+            tenant_id=provider.tenant_id if provider else None,
+            old_value=_model_snapshot(before),  # gate-allow: *, audit diff
+            new_value=_model_snapshot(after),
+        )
         await self.db.commit()
         return await self.get_model(model_id)
 
     async def delete_model(self, model_id: UUID) -> bool:
         """Delete a model"""
+        before = await self.get_model(model_id)
+        provider = await self.get_provider(before.provider_id) if before else None
         await self.db.execute(delete(AIModel).where(AIModel.id == model_id))
+        await self._audit(
+            "ai.model.delete",
+            "ai_model",
+            model_id,
+            tenant_id=provider.tenant_id if provider else None,
+            old_value=_model_snapshot(before),  # gate-allow: *, audit diff
+        )
         await self.db.commit()
         return True
 
@@ -325,7 +509,9 @@ class AIProviderService:
     async def get_task_assignment(self, assignment_id: UUID) -> AITaskAssignment | None:
         """Get a specific task assignment"""
         result = await self.db.execute(
-            select(AITaskAssignment).where(AITaskAssignment.id == assignment_id)
+            select(AITaskAssignment)
+            .where(AITaskAssignment.id == assignment_id)
+            .options(selectinload(AITaskAssignment.task_def))
         )
         return result.scalars().first()
 
@@ -396,6 +582,14 @@ class AIProviderService:
             revoked_at=None,
         )
         self.db.add(assignment)
+        await self.db.flush()
+        await self._audit(
+            "ai.task.update",
+            "ai_task_assignment",
+            assignment.id,
+            tenant_id=assignment.tenant_id,
+            new_value=_assignment_snapshot(assignment),
+        )
         await self.db.commit()
         await self.db.refresh(assignment)
         return assignment
@@ -408,20 +602,38 @@ class AIProviderService:
         if not update_dict:
             return await self.get_task_assignment(assignment_id)
 
+        before = await self.get_task_assignment(assignment_id)
         await self.db.execute(
             update(AITaskAssignment)
             .where(AITaskAssignment.id == assignment_id)
             .values(**update_dict)
+        )
+        after = await self.get_task_assignment(assignment_id)
+        await self._audit(
+            "ai.task.update",
+            "ai_task_assignment",
+            assignment_id,
+            tenant_id=after.tenant_id if after else None,
+            old_value=_assignment_snapshot(before),  # gate-allow: *, audit diff
+            new_value=_assignment_snapshot(after),
         )
         await self.db.commit()
         return await self.get_task_assignment(assignment_id)
 
     async def revoke_task_assignment(self, assignment_id: UUID) -> bool:
         """Revoke an assignment — rows are revoked, never deleted."""
+        before = await self.get_task_assignment(assignment_id)
         await self.db.execute(
             update(AITaskAssignment)
             .where(AITaskAssignment.id == assignment_id, AITaskAssignment.revoked_at.is_(None))
             .values(revoked_at=func.now())
+        )
+        await self._audit(
+            "ai.task.revoke",
+            "ai_task_assignment",
+            assignment_id,
+            tenant_id=before.tenant_id if before else None,
+            old_value=_assignment_snapshot(before),  # gate-allow: *, audit diff
         )
         await self.db.commit()
         return True
@@ -524,6 +736,17 @@ class AIProviderService:
         if not tenant_id and not user_id:
             # Update System-wide settings
             if config_data.ai_agent_max_iterations is not None:
+                await self._audit(
+                    "ai.budget.update",
+                    "ai_settings",
+                    tenant_id=None,
+                    new_value={
+                        "ai_agent_max_iterations": config_data.ai_agent_max_iterations,
+                        "scope": "system",
+                    },
+                )
+                # ``set_value`` commits this session, so the required audit row
+                # lands in the same transaction as the setting (plan 88b task 5).
                 await SystemSetting.set_value(
                     self.db,
                     "ai_agent_max_iterations",
@@ -550,6 +773,15 @@ class AIProviderService:
 
             flag_modified(tenant, "settings")
 
+            await self._audit(
+                "ai.budget.update",
+                "ai_settings",
+                tenant_id=tenant_id,
+                new_value={
+                    "ai_agent_max_iterations": config_data.ai_agent_max_iterations,
+                    "scope": "tenant",
+                },
+            )
             await self.db.commit()
             return True
 

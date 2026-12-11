@@ -62,6 +62,7 @@ from app.services.audit.audit_service import (
     OUTCOME_OK,
     log_audit_action,
 )
+from app.services.auth import step_up
 from app.services.catalog.catalog_import_service import CatalogImportService
 from app.services.seed.seed_export_service import SeedExportService
 from app.services.tenancy.tenant_admin_service import TenantAdminService
@@ -393,6 +394,16 @@ async def list_audit_events(
         limit=limit,
         offset=offset,
     )
+    await _record_audit_view(
+        current_user,
+        tenant_filter,
+        filters={
+            "action": action,
+            "outcome": outcome,
+            "resource_type": resource_type,
+            "all": all_events or is_unscoped_system_admin(current_user),
+        },
+    )
     return AuditListResponse(
         items=[AuditEntryResponse.model_validate(a) for a in items],
         total=total,
@@ -405,6 +416,59 @@ async def list_audit_events(
 #: says so via ``X-Audit-Export-Truncated`` / ``X-Audit-Export-Total``.
 AUDIT_EXPORT_MAX_ROWS = 10000
 _AUDIT_EXPORT_PAGE_SIZE = 500
+
+#: One debounced read row per (actor, surface, tenant) window (ADR-0044 A8).
+AUDIT_READ_DEBOUNCE_SECONDS = 60
+
+
+async def _record_audit_view(
+    current_user: TokenData,
+    tenant_filter: UUID | None,
+    *,
+    surface: str = "admin.audit",
+    filters: dict | None = None,
+) -> None:
+    """Best-effort + alarmed read row for an audit-surface open (ADR-0044).
+
+    Debounced on actor + surface + resolved tenant scope so a viewer that
+    refreshes/paginates does not flood the ledger. This is deliberately
+    **not** fail-closed: an audit-lane outage must not lock operators out of
+    the surface that reveals the outage (plan 88b §4.4). A failed write is
+    already alarmed at CRITICAL by ``log_audit_action``.
+    """
+    key = f"audit:read:{surface}:{current_user.user_id}:{tenant_filter or 'all'}"
+    should_write = True
+    try:
+        from app.core.redis import redis_client
+
+        should_write = bool(
+            await redis_client.set(key, "1", ex=AUDIT_READ_DEBOUNCE_SECONDS, nx=True)
+        )
+    except Exception as exc:  # Redis outage: fail open for the read marker only.
+        logger.warning("audit read debounce unavailable (%s); recording the open", exc)
+        should_write = True
+    if not should_write:
+        return
+    try:
+        await log_audit_action(
+            required=False,
+            tenant_id=tenant_filter,
+            user_id=current_user.user_id,
+            action="admin.audit_view",
+            resource_type="audit",
+            outcome=OUTCOME_OK,
+            new_value={"surface": surface, "view": "list", **(filters or {})},
+        )
+    except Exception:
+        logger.critical("audit_alarm: could not record audit-surface open", exc_info=True)
+
+
+def _neutralize_csv_cell(value: str) -> str:
+    """Disarm spreadsheet formula injection (OWASP CSV injection)."""
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
 
 _EXPORT_COLUMNS = (
     "id",
@@ -467,14 +531,13 @@ async def _csv_stream(rows) -> StreamingResponse:
             record = _export_row(row)
             buffer.seek(0)
             buffer.truncate(0)
-            writer.writerow(
-                [
-                    json.dumps(record[column], ensure_ascii=False)
-                    if isinstance(record[column], (dict, list))
-                    else ("" if record[column] is None else str(record[column]))
-                    for column in _EXPORT_COLUMNS
-                ]
-            )
+            cells = [
+                json.dumps(record[column], ensure_ascii=False)
+                if isinstance(record[column], (dict, list))
+                else ("" if record[column] is None else str(record[column]))
+                for column in _EXPORT_COLUMNS
+            ]
+            writer.writerow([_neutralize_csv_cell(cell) for cell in cells])
             yield buffer.getvalue()
 
     return StreamingResponse(
@@ -514,6 +577,7 @@ async def export_audit_events(
     warn the operator to narrow the filters (the full stream stays
     available through smaller filtered requests).
     """
+    await step_up.enforce(current_user, step_up.StepUpAction.EXPORT)
     tenant_filter = await _resolve_audit_tenant(
         current_user,
         tenant_id,

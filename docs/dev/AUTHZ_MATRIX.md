@@ -80,9 +80,9 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-478 routes across 9 principal classes.
+481 routes across 9 principal classes.
 
-### `public` — 9 routes
+### `public` — 10 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -94,6 +94,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 | `GET /api/v1/fhir/R4/metadata` | `—` | `—` | fhir_r4 |
 | `GET /api/v1/notifications/vapid-public-key` | `—` | `—` | notifications |
 | `GET /health` | `—` | `—` | main |
+| `GET /metrics` | `—` | `—` | main |
 | `GET /ready` | `—` | `—` | readiness |
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
@@ -118,7 +119,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 431 routes
+### `session` — 433 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -183,6 +184,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/seed-sources/{source_id}/runs/{run_id}` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seed-sources/{source_id}/versions` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seeds/export.zip` | `seed_source:read` | `system` | admin |
+| `GET /api/v1/admin/system/status` | `settings:read` | `system` | admin_status |
 | `GET /api/v1/admin/system/storage` | `settings:read` | `system` | admin_storage |
 | `GET /api/v1/admin/tenants` | `tenant:read` | `system` | admin_tenants |
 | `GET /api/v1/admin/tenants/{tenant_id}` | `tenant:read` | `tenant` | admin_tenants |
@@ -520,6 +522,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/task-monitor/examinations/retry/{examination_id}` | `clinical:write` | `grant` | task_monitor |
 | `POST /api/v1/telemetry/data` | `integration:connect` | `own` | telemetry |
 | `POST /api/v1/users` | `user:invite` | `tenant` | users |
+| `POST /api/v1/users/bulk` | `user:role_assign` | `tenant` | users |
 | `POST /api/v1/users/{user_id}/force-logout` | `user:deactivate` | `tenant` | users |
 | `POST /api/v1/users/{user_id}/reset-password` | `user:deactivate` | `tenant` | users |
 | `POST /api/v1/vaccines/catalog` | `catalog:create` | `grant` | vaccines |
@@ -625,7 +628,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 441 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 444 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

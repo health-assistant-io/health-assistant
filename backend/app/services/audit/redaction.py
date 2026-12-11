@@ -27,14 +27,28 @@ from typing import Any
 #: The marker stored in place of a redacted value.
 REDACTED = "[redacted]"
 
-#: Keys whose values are PHI/PII-bearing in this app's serializers —
-#: identity (FHIR ``HumanName`` shapes, user ``full_name``), dates of
-#: birth, contact points, free-text clinical fields, and document names
-#: (uploads often embed patient names). ``user_id``/``patient_id`` and the
-#: other id-shaped keys stay: the audit trail must keep saying *which*
-#: record changed, only not *who* the human payload was.
+#: Keys whose values are PHI/PII-bearing or credential-bearing in this app's
+#: serializers — identity (FHIR ``HumanName`` shapes, user ``full_name``),
+#: dates of birth, contact points, free-text clinical fields, document names
+#: (uploads often embed patient names), and every secret shape an admin
+#: surface or provider row can carry (plan 88b §4.5). ``user_id``/
+#: ``patient_id`` and the other id-shaped keys stay: the audit trail must keep
+#: saying *which* record changed, only not *who* the human payload was.
 REDACTED_FIELDS = frozenset(
     {
+        # Credentials / tokens (never in an audit row, list response or export).
+        "api_key",
+        "apikey",
+        "token",
+        "access_token",
+        "refresh_token",
+        "password",
+        "password_hash",
+        "secret",
+        "client_secret",
+        "authorization",
+        "cookie",
+        "set-cookie",
         "name",
         "full_name",
         "given",
