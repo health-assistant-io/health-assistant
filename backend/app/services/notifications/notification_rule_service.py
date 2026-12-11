@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.converters import to_uuid as _uuid
@@ -33,7 +34,7 @@ from app.models.enums import (
     NotificationType,
     RecipientKind,
 )
-from app.models.fhir.patient import Observation
+from app.models.fhir.patient import Observation, Patient
 from app.models.notification_rule import NotificationRule
 from app.services.notifications import notification_service
 
@@ -202,6 +203,102 @@ async def test_fire(rule_id: str | UUID, tenant_id: str | UUID) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Seeded default (W2.0.6)
+# ---------------------------------------------------------------------------
+
+DEFAULT_RULE_COOLDOWN_MINUTES = 0
+
+
+async def ensure_default_rule(
+    tenant_id: str | UUID, patient_id: str | UUID
+) -> NotificationRule | None:
+    """Idempotently ensure the patient's "any out-of-range → owner" rule.
+
+    One wildcard (``biomarker_id IS NULL``, ``OUT_OF_NORMAL_RANGE``) rule per
+    tenant/patient, seeded lazily on the first observation evaluation. The
+    partial unique index ``uq_notification_rule_default_out_of_range`` is the
+    concurrency arbiter: a racing second ensure loses the insert and returns
+    the winner's row instead of duplicating it.
+
+    Semantics:
+
+    * seeded **enabled**; disabling this rule (the normal UI/API update) is the
+      supported opt-out and re-enabling resumes out-of-range alerts;
+    * deleting it is not permanent — the next observation ingest re-seeds it;
+    * ``cooldown_minutes=0`` so each out-of-range result alerts, not one per
+      hour (the default is per result, not a storm limiter for an authored
+      threshold rule);
+    * a patient with no linked owner user gets no rule — there is no one to
+      notify, and a rule that resolves to nobody would only hide the gap.
+
+    Returns the existing/seeded row, or ``None`` when the patient has no owner
+    (or the database is unavailable).
+    """
+    if not DATABASE_AVAILABLE:
+        return None
+    tenant_uuid = _uuid(tenant_id)
+    patient_uuid = _uuid(patient_id)
+    if tenant_uuid is None or patient_uuid is None:
+        return None
+
+    async with AsyncSessionLocal() as session:
+        existing = await _find_default_rule(session, tenant_uuid, patient_uuid)
+        if existing is not None:
+            return existing
+
+        owner_id = (
+            await session.execute(
+                select(Patient.user_id).where(
+                    Patient.id == patient_uuid,
+                    Patient.tenant_id == tenant_uuid,
+                    Patient.user_id.is_not(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if owner_id is None:
+            return None
+
+        rule = NotificationRule(
+            tenant_id=tenant_uuid,
+            patient_id=patient_uuid,
+            rule_type=NotificationRuleType.OUT_OF_NORMAL_RANGE,
+            biomarker_id=None,
+            operator=None,
+            value=None,
+            severity=NotificationSeverity.WARNING,
+            enabled=True,
+            cooldown_minutes=DEFAULT_RULE_COOLDOWN_MINUTES,
+            targets=[{"kind": RecipientKind.USER.value, "id": str(owner_id)}],
+        )
+        session.add(rule)
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            existing = await _find_default_rule(session, tenant_uuid, patient_uuid)
+            if existing is None:
+                raise
+            return existing
+        await session.refresh(rule)
+        return rule
+
+
+async def _find_default_rule(
+    session: AsyncSession, tenant_id: UUID, patient_id: UUID
+) -> NotificationRule | None:
+    return (
+        await session.execute(
+            select(NotificationRule).where(
+                NotificationRule.tenant_id == tenant_id,
+                NotificationRule.patient_id == patient_id,
+                NotificationRule.rule_type == NotificationRuleType.OUT_OF_NORMAL_RANGE,
+                NotificationRule.biomarker_id.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+
+
+# ---------------------------------------------------------------------------
 # Evaluation (event-driven on observation create)
 # ---------------------------------------------------------------------------
 
@@ -217,7 +314,16 @@ async def evaluate_and_fire(
     :func:`app.services.fhir.fhir_service.create_observation` after the
     observation (and its biomarker link) is committed.
     """
-    if not DATABASE_AVAILABLE or observation.biomarker_id is None:
+    if not DATABASE_AVAILABLE:
+        return 0
+
+    # W2.0.6: the default out-of-range rule is part of the tenant's baseline,
+    # not a rule someone had to author first. Seeding here (before the value
+    # checks) means even an in-range first result leaves the default installed
+    # for the next out-of-range one.
+    await ensure_default_rule(tenant_id, patient_id)
+
+    if observation.biomarker_id is None:
         return 0
 
     value = _observation_value(observation)
@@ -248,12 +354,20 @@ async def _candidate_rules(
     patient_id: UUID,
     biomarker_id: UUID,
 ) -> list[NotificationRule]:
-    """Enabled biomarker rules for the patient OR the whole tenant."""
+    """Enabled biomarker rules for the patient OR the whole tenant.
+
+    A null ``biomarker_id`` is the seeded wildcard: it applies to every
+    biomarker with a reference range (W2.0.6). A user-authored rule is always
+    biomarker-scoped.
+    """
     stmt = select(NotificationRule).where(
         and_(
             NotificationRule.enabled.is_(True),
             NotificationRule.tenant_id == tenant_id,
-            NotificationRule.biomarker_id == biomarker_id,
+            or_(
+                NotificationRule.biomarker_id == biomarker_id,
+                NotificationRule.biomarker_id.is_(None),
+            ),
             NotificationRule.rule_type.in_(
                 [
                     NotificationRuleType.BIOMARKER_THRESHOLD,

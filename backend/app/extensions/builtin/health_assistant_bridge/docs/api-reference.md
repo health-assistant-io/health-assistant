@@ -297,10 +297,12 @@ The `cursor` in the request body is **opaque to the server** — it's stored as-
 
 These let a headless client (mobile app, CLI) **read** the bound patient's data
 and **create** examinations / upload documents through the same single
-connection identity. All are HMAC-gated when `api_secret` is set and are
-**scoped to the patient the instance is bound to** — the actor resolved from
-the integration carries the owner's role, so patient isolation is an explicit
-per-path filter, not an automatic consequence of the credential.
+connection identity. All are HMAC-gated when `api_secret` is set. Every
+read resolves the integration's **scoped principal** (never the owner's whole
+role) and requires the handler's read permission (`clinical:read`,
+`document:read`, …); the bound patient must also remain inside the
+credential's reach. A missing scope answers `403`, and a foreign patient
+answers `404` — the same as a missing row, so existence does not leak.
 
 ### Response envelope (reads)
 
@@ -759,12 +761,12 @@ published schema's `errors.codes` is extracted from the live
 
 **Service-layer refusals.** The proxy also maps the host's domain errors (the
 same typed class the web API answers): `403` `forbidden` when the integration's
-scoped principal does not hold the write/AI permission a handler needs (for
-example `clinical:write` on a medication mutation, `document:write` on an
-upload/delete, or `ai:use` on `/ai/*`), `404` `not_found`, `409` `conflict` and
-`400` `validation`. These come from a domain-error mapping rather than a
-`BridgeError` site, so — like `io` below — they are not part of the
-machine-extracted schema vocabulary.
+scoped principal does not hold the read/write/AI permission a handler needs
+(for example `clinical:read` on a patient record read, `clinical:write` on a
+medication mutation, `document:write` on an upload/delete, or `ai:use` on
+`/ai/*`), `404` `not_found`, `409` `conflict` and `400` `validation`. These
+come from a domain-error mapping rather than a `BridgeError` site, so — like
+`io` below — they are not part of the machine-extracted schema vocabulary.
 
 Unexpected server-side failures answer `500` with the same envelope and the
 charter `io` class; the raw exception text stays in the server log:

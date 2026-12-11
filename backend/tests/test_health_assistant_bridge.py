@@ -461,6 +461,11 @@ async def test_read_observations_latest_scopes_to_bound_patient(provider, integr
     mock_session_local, _ = _mock_session_local()
     with (
         patch("app.core.database.AsyncSessionLocal", mock_session_local),
+        patch.object(
+            provider,
+            "_authorize_patient_read",
+            new=AsyncMock(return_value=None),
+        ),
         patch(
             "app.extensions.builtin.health_assistant_bridge.provider.list_observations_latest",
             create=True,
