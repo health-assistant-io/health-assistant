@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Bridge write and search surfaces (W3.0).** `POST /documents` adds a patient-pinned standalone upload (25 MiB cap → 413), `PUT /examinations/{id}` edits notes/date, `PATCH /documents/{id}` corrects metadata, and `GET /search?q=&types=&limit=` searches the bound patient's records with a 3-character minimum. Document search now matches `extracted_text` as well as `filename`, backed by a `pg_trgm` GIN index (migration `0041`). New kill-switches: `BRIDGE_EXAM_UPDATE_ENABLED`, `BRIDGE_DOCUMENT_WRITES_ENABLED`, `BRIDGE_SEARCH_ENABLED` (off → 404 `feature_disabled`); existing document/exam reads stay live.
+
 ## [v0.15.0-rc.3] - 2026-12-11
 
 ### Fixed

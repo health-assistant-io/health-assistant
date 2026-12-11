@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 125,
+  "componentCount": 129,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -204,14 +204,19 @@
       "ts": "L2"
     },
     "DocumentSummary": {
-      "kotlin": "L2",
-      "python": "L2",
-      "ts": "L2"
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "DocumentText": {
       "kotlin": "L2",
       "python": "L2",
       "ts": "L2"
+    },
+    "DocumentUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "DocumentUploadRequest": {
       "kotlin": "L3",
@@ -264,14 +269,14 @@
       "ts": "L1"
     },
     "ExaminationCreate": {
-      "kotlin": "L3",
-      "python": "L3",
-      "ts": "L3"
-    },
-    "ExaminationCreateRequest": {
       "kotlin": "L1",
       "python": "L1",
       "ts": "L1"
+    },
+    "ExaminationCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "ExaminationCreated": {
       "kotlin": "L3",
@@ -279,9 +284,9 @@
       "ts": "L3"
     },
     "ExaminationDetail": {
-      "kotlin": "L2",
-      "python": "L2",
-      "ts": "L2"
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "ExaminationObservation": {
       "kotlin": "L1",
@@ -292,6 +297,11 @@
       "kotlin": "L2",
       "python": "L2",
       "ts": "L2"
+    },
+    "ExaminationUpdateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
     },
     "ExtractionJob": {
       "kotlin": "L2",
@@ -517,6 +527,16 @@
       "kotlin": "L1",
       "python": "L1",
       "ts": "L1"
+    },
+    "SearchHit": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SearchResponse": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
     },
     "SessionFrame": {
       "kotlin": "L1",

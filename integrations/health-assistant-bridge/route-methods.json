@@ -1,6 +1,6 @@
 {
   "generatedFrom": "bridge-api.schema.json",
-  "routeCount": 69,
+  "routeCount": 73,
   "routes": {
     "DELETE ai/sessions/{session_id}": {
       "python": "delete_session",
@@ -154,6 +154,10 @@
       "python": "read_observations_latest",
       "ts": "readObservationsLatest"
     },
+    "GET search": {
+      "python": "search_records",
+      "ts": "searchRecords"
+    },
     "GET status": {
       "python": "get_status",
       "ts": "getStatus"
@@ -165,6 +169,10 @@
     "PATCH ai/sessions/{session_id}": {
       "python": "rename_session",
       "ts": "renameSession"
+    },
+    "PATCH documents/{doc_id}": {
+      "python": "update_document",
+      "ts": "updateDocument"
     },
     "PATCH notifications/{recipient_id}/{action}": {
       "python": "mark_notification",
@@ -205,6 +213,10 @@
     "POST doctors": {
       "python": "create_doctor",
       "ts": "createDoctor"
+    },
+    "POST documents": {
+      "python": "create_document",
+      "ts": "createDocument"
     },
     "POST documents/{doc_id}/extract": {
       "python": "trigger_extraction",
@@ -265,6 +277,10 @@
     "PUT doctors/{doctor_id}": {
       "python": "update_doctor",
       "ts": "updateDoctor"
+    },
+    "PUT examinations/{exam_id}": {
+      "python": "update_examination",
+      "ts": "updateExamination"
     },
     "PUT medications/{medication_id}": {
       "python": "update_medication",

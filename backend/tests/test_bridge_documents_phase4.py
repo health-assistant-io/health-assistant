@@ -519,3 +519,172 @@ async def test_documents_excludes_soft_deleted(bridge_with_two_patients):
             method="GET",
             request=_get_request(),
         )
+
+
+# --- W3.0.1 / W3.0.3: standalone upload + metadata PATCH -------------------
+
+
+@pytest.mark.asyncio
+async def test_standalone_upload_patient_only(bridge_with_two_patients):
+    """`POST /documents` creates a patient-pinned standalone document; a
+    client-supplied patient_id is ignored (no second-patient write)."""
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    result = await provider.handle_api_request(
+        integration=integration,
+        path="documents",
+        method="POST",
+        request=_post_request(
+            {
+                "id": f"doc-{uuid.uuid4()}",
+                "filename": "standalone.pdf",
+                "content_type": "application/pdf",
+                "data": base64.b64encode(b"%PDF-1.4 standalone").decode(),
+                "include_in_extraction": False,
+                "patient_id": str(ctx["patient_b"]),
+            }
+        ),
+    )
+    assert result["id"]
+    assert result["filename"] == "standalone.pdf"
+
+    from app.models.document_model import DocumentModel
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(DocumentModel).where(DocumentModel.id == uuid.UUID(result["id"]))
+            )
+        ).scalar_one()
+        assert row.patient_id == ctx["patient_a"]
+        assert row.tenant_id == ctx["tenant_id"]
+        assert row.examination_id is None
+
+
+@pytest.mark.asyncio
+async def test_standalone_upload_rejects_oversize_413(bridge_with_two_patients, monkeypatch):
+    """A standalone upload over the cap is a typed 413, not a 400/500."""
+    import app.extensions.builtin.health_assistant_bridge.provider as provider_mod
+    from app.extensions.sdk import BridgeError
+
+    monkeypatch.setattr(provider_mod, "MAX_UPLOAD_BYTES", 4)
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path="documents",
+            method="POST",
+            request=_post_request(
+                {
+                    "filename": "big.pdf",
+                    "content_type": "application/pdf",
+                    "data": base64.b64encode(b"%PDF-1.4 too big").decode(),
+                }
+            ),
+        )
+    assert exc.value.status_code == 413
+    assert exc.value.code == "payload_too_large"
+
+
+@pytest.mark.asyncio
+async def test_standalone_upload_rejects_disallowed_type(bridge_with_two_patients):
+    """The document-service extension allowlist still applies (no SVG/HTML)."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path="documents",
+            method="POST",
+            request=_post_request(
+                {
+                    "filename": "active.svg",
+                    "content_type": "image/svg+xml",
+                    "data": base64.b64encode(b"<svg/>").decode(),
+                }
+            ),
+        )
+    assert exc.value.status_code == 400
+    assert exc.value.code == "validation"
+
+
+@pytest.mark.asyncio
+async def test_update_document_metadata_is_patient_scoped(bridge_with_two_patients):
+    """`PATCH /documents/{id}` updates within the bound patient and 404s on a
+    row moved to another patient."""
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    upload = await provider.handle_api_request(
+        integration=integration,
+        path="documents",
+        method="POST",
+        request=_post_request(
+            {
+                "filename": "patch-me.pdf",
+                "content_type": "application/pdf",
+                "data": base64.b64encode(b"%PDF-1.4 patch").decode(),
+                "include_in_extraction": False,
+            }
+        ),
+    )
+    updated = await provider.handle_api_request(
+        integration=integration,
+        path=f"documents/{upload['id']}",
+        method="PATCH",
+        request=_post_request({"extracted_text": "corrected text"}),
+    )
+    assert updated["id"] == upload["id"]
+
+    from sqlalchemy import update
+
+    from app.models.document_model import DocumentModel
+
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            update(DocumentModel)
+            .where(DocumentModel.id == uuid.UUID(upload["id"]))
+            .values(patient_id=ctx["patient_b"])
+        )
+        await db.commit()
+    with pytest.raises(ValueError):
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"documents/{upload['id']}",
+            method="PATCH",
+            request=_post_request({"extracted_text": "nope"}),
+        )
+
+
+@pytest.mark.asyncio
+async def test_update_document_cannot_move_to_foreign_exam(bridge_with_two_patients):
+    """An examination_id on the PATCH must resolve inside the bound patient."""
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    upload = await provider.handle_api_request(
+        integration=integration,
+        path="documents",
+        method="POST",
+        request=_post_request(
+            {
+                "filename": "move-me.pdf",
+                "content_type": "application/pdf",
+                "data": base64.b64encode(b"%PDF-1.4 move").decode(),
+                "include_in_extraction": False,
+            }
+        ),
+    )
+    with pytest.raises(ValueError):
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"documents/{upload['id']}",
+            method="PATCH",
+            request=_post_request({"examination_id": str(ctx["exam_b"])}),
+        )

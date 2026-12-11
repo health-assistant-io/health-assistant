@@ -63,6 +63,9 @@
       "challenge_invalid": [
         409
       ],
+      "feature_disabled": [
+        404
+      ],
       "hitl_conflict": [
         409
       ],
@@ -85,7 +88,8 @@
         409
       ],
       "validation": [
-        400
+        400,
+        422
       ]
     },
     "mappings": {
@@ -1545,6 +1549,87 @@
       ],
       "x-sdk": true
     },
+    "ExaminationUpdateRequest": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "patient_notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "examination_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 date"
+        }
+      },
+      "description": "The bridge's narrowed examination edit (W3.0.2): notes, patient notes and date only. patient_id is not accepted, so an edit can never move the examination to another patient.",
+      "examples": [
+        {
+          "notes": "Corrected note",
+          "patient_notes": "Patient wording",
+          "examination_date": "2026-09-09"
+        }
+      ],
+      "x-sdk": true
+    },
+    "DocumentUpdateRequest": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "progress": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "extracted_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "entities": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "examination_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "include_in_extraction": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "description": "The bridge's document metadata correction (W3.0.3). patient_id is not part of the shape; a supplied examination_id is checked against the bound patient before the write.",
+      "examples": [
+        {
+          "extracted_text": "Corrected OCR text"
+        }
+      ],
+      "x-sdk": true
+    },
     "DocumentText": {
       "type": "object",
       "properties": {
@@ -1725,6 +1810,80 @@
           "extraction_progress": 100,
           "error_message": null,
           "documents": []
+        }
+      ],
+      "x-sdk": true
+    },
+    "SearchHit": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "examination | medication | observation | document | event | allergy | vaccine"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "examples": [
+        {
+          "type": "document",
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "label": "panel-2026-09-30.pdf",
+          "subtitle": "completed",
+          "date": null
+        }
+      ],
+      "x-sdk": true
+    },
+    "SearchResponse": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SearchHit"
+          }
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "description": "Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits.",
+      "examples": [
+        {
+          "results": [
+            {
+              "type": "medication",
+              "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+              "label": "Ferrous sulfate",
+              "subtitle": "ACTIVE",
+              "date": null
+            }
+          ]
         }
       ],
       "x-sdk": true
@@ -9788,6 +9947,28 @@
     },
     {
       "method": "GET",
+      "path": "search",
+      "pattern": "search",
+      "handler": "_search",
+      "auth": "hmac",
+      "query": [
+        {
+          "name": "limit",
+          "type": "string"
+        },
+        {
+          "name": "q",
+          "type": "string"
+        },
+        {
+          "name": "types",
+          "type": "string"
+        }
+      ],
+      "component": "SearchResponse"
+    },
+    {
+      "method": "GET",
       "path": "status",
       "pattern": "status",
       "handler": "_api_status",
@@ -9830,6 +10011,24 @@
         "$ref": "#/components/SessionRenameRequest"
       },
       "component": "SessionRenameResult"
+    },
+    {
+      "method": "PATCH",
+      "path": "documents/{doc_id}",
+      "pattern": "^documents/(?P<doc_id>[^/]+)$",
+      "handler": "_update_document",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "doc_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "request": {
+        "$ref": "#/components/DocumentUpdateRequest"
+      },
+      "component": "DocumentSummary"
     },
     {
       "method": "PATCH",
@@ -9978,6 +10177,17 @@
     },
     {
       "method": "POST",
+      "path": "documents",
+      "pattern": "documents",
+      "handler": "_upload_document_standalone",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/DocumentUploadRequest"
+      },
+      "component": "DocumentUploadResult"
+    },
+    {
+      "method": "POST",
       "path": "documents/{doc_id}/extract",
       "pattern": "^documents/(?P<doc_id>[^/]+)/extract$",
       "handler": "_trigger_document_extraction",
@@ -10009,7 +10219,7 @@
       "handler": "_create_examination",
       "auth": "hmac",
       "request": {
-        "$ref": "#/components/ExaminationCreate"
+        "$ref": "#/components/ExaminationCreateRequest"
       },
       "component": "ExaminationCreated"
     },
@@ -10170,6 +10380,24 @@
         "$ref": "#/components/DoctorUpdateRequest"
       },
       "component": "Doctor"
+    },
+    {
+      "method": "PUT",
+      "path": "examinations/{exam_id}",
+      "pattern": "^examinations/(?P<exam_id>[^/]+)$",
+      "handler": "_update_examination",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "exam_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "request": {
+        "$ref": "#/components/ExaminationUpdateRequest"
+      },
+      "component": "ExaminationDetail"
     },
     {
       "method": "PUT",

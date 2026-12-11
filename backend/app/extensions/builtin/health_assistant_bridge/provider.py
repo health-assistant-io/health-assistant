@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.ai.schemas.nlp import MetricMappingRequest
 from app.core.authz.permissions import Permission
+from app.core.config import settings
 from app.core.errors import DomainError
 from app.extensions.sdk import BaseHealthProvider, BridgeError
 from app.extensions.sdk.observation_builder import ObservationBuilder
@@ -368,6 +369,19 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
         "_extraction_logs",
     ),
     ("GET", "documents", "_list_documents_all"),
+    # --- W3.0: bridge write + search surfaces (kill-switched) ---
+    ("POST", "documents", "_upload_document_standalone"),
+    (
+        "PATCH",
+        re.compile(r"^documents/(?P<doc_id>[^/]+)$"),
+        "_update_document",
+    ),
+    (
+        "PUT",
+        re.compile(r"^examinations/(?P<exam_id>[^/]+)$"),
+        "_update_examination",
+    ),
+    ("GET", "search", "_search"),
     ("GET", "ai/sessions", "_ai_list_sessions"),
     ("POST", "ai/chat", "_ai_chat"),
     ("POST", "ai/chat/stream", "_ai_chat_stream"),
@@ -545,6 +559,18 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
 ]
 
 
+#: W3.0.11: new-surface kill-switches. The dispatcher checks these before
+#: the read guard/handler and answers 404 ``feature_disabled`` when the flag
+#: is off. Only the new routes are gated — the pre-existing document reads
+#: and exam read/create/delete stay live regardless.
+_ROUTE_FEATURE_FLAGS: dict[str, str] = {
+    "_upload_document_standalone": "BRIDGE_DOCUMENT_WRITES_ENABLED",
+    "_update_document": "BRIDGE_DOCUMENT_WRITES_ENABLED",
+    "_update_examination": "BRIDGE_EXAM_UPDATE_ENABLED",
+    "_search": "BRIDGE_SEARCH_ENABLED",
+}
+
+
 #: BRG-013: every route that reads a patient's record must resolve the
 #: integration's scoped principal and require the matching read permission.
 #: Keyed by handler so the dispatch table above stays the single source of
@@ -568,6 +594,9 @@ PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
     "_read_clinical_events": Permission.CLINICAL_READ,
     "_read_clinical_event_detail": Permission.CLINICAL_READ,
     "_changes_since": Permission.CLINICAL_READ,
+    # Cross-entity search (document hits additionally require DOCUMENT_READ,
+    # enforced in the handler).
+    "_search": Permission.CLINICAL_READ,
     # Documents attached to the bound patient.
     "_list_documents": Permission.DOCUMENT_READ,
     "_list_documents_all": Permission.DOCUMENT_READ,
@@ -625,11 +654,13 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 continue
             if isinstance(pattern, str):
                 if path == pattern:
+                    self._enforce_route_flag(handler_name)
                     await self._guard_patient_read(handler_name, integration)
                     return await getattr(self, handler_name)(integration, request=request)
                 continue
             match = pattern.match(path)
             if match is not None:
+                self._enforce_route_flag(handler_name)
                 await self._guard_patient_read(handler_name, integration)
                 return await getattr(self, handler_name)(
                     integration, request=request, **match.groupdict()
@@ -837,6 +868,13 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         permission = PATIENT_SCOPED_READ_PERMISSIONS.get(handler_name)
         if permission is not None:
             await self._authorize_patient_read(integration, permission)
+
+    @staticmethod
+    def _enforce_route_flag(handler_name: str) -> None:
+        """W3.0.11: a new surface's kill-switch is a 404, never a silent 200."""
+        flag = _ROUTE_FEATURE_FLAGS.get(handler_name)
+        if flag and not getattr(settings, flag, True):
+            raise BridgeError(404, "feature_disabled", "This endpoint is disabled on this server.")
 
     async def _authorize_patient_read(
         self, integration: UserIntegration, permission: Permission
@@ -2834,6 +2872,225 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             "status": doc.status,
             "progress": doc.progress,
         }
+
+    async def _upload_document_standalone(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """`POST /documents` — patient-only standalone upload (W3.0.1).
+
+        Reuses ``document_service.upload_document`` (the REST upload seam) so
+        the same extension allowlist, storage write, OCR dispatch and audit
+        path apply. The patient is pinned server-side from the bound
+        instance; a client ``patient_id`` is ignored. 25 MiB cap → 413.
+        """
+        import base64
+        import io
+
+        from fastapi import HTTPException
+        from starlette.datastructures import Headers, UploadFile
+
+        from app.core.database import AsyncSessionLocal
+        from app.services.audit.audit_service import log_audit_action
+        from app.services.auth.access import require_principal_permission
+        from app.services.documents.document_service import upload_document
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        payload = await request.json()
+        client_id = payload.get("id") or payload.get("client_request_id")
+        filename = payload.get("filename") or "upload.bin"
+        if not isinstance(filename, str):
+            raise BridgeError(400, "validation", "Invalid filename.")
+        data_b64 = payload.get("data")
+        if not data_b64:
+            raise BridgeError(400, "validation", "Missing base64 'data' field.")
+        try:
+            content = base64.b64decode(data_b64, validate=True)
+        except (TypeError, ValueError):
+            raise BridgeError(400, "validation", "Invalid base64 'data'.") from None
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise BridgeError(
+                413,
+                "payload_too_large",
+                f"Upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB cap.",
+            )
+        include_in_extraction = bool(payload.get("include_in_extraction", False))
+        content_type = payload.get("content_type") or "application/octet-stream"
+        upload = UploadFile(
+            file=io.BytesIO(content),
+            filename=filename,
+            headers=Headers({"content-type": content_type}),
+        )
+
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.DOCUMENT_WRITE)
+            try:
+                doc = await upload_document(
+                    upload,
+                    str(patient_id),
+                    integration.user_id,
+                    integration.tenant_id,
+                    db,
+                    None,
+                    include_in_extraction,
+                    principal=actor,
+                    source_integration_id=integration.id,
+                    external_id=client_id,
+                )
+            except HTTPException as exc:
+                if exc.status_code >= 500:
+                    raise
+                code = "payload_too_large" if exc.status_code == 413 else "validation"
+                raise BridgeError(exc.status_code, code, str(exc.detail)) from exc
+            await log_audit_action(
+                required=True,
+                tenant_id=integration.tenant_id,
+                user_id=integration.user_id,
+                action="create_document",
+                resource_type="Document",
+                resource_id=str(doc.id),
+                new_value={
+                    "patient_id": str(patient_id),
+                    "include_in_extraction": include_in_extraction,
+                },
+            )
+        return {
+            "id": str(doc.id),
+            "external_id": client_id,
+            "filename": doc.filename,
+            "status": doc.status,
+            "progress": doc.progress,
+        }
+
+    async def _update_examination(
+        self, integration: UserIntegration, exam_id: str, request: Any
+    ) -> dict[str, Any]:
+        """`PUT /examinations/{id}` — notes/date edit (W3.0.2).
+
+        Reuses the REST ``update_examination`` service path (audit included).
+        The bridge payload is narrowed to the editable fields, so an
+        integration cannot move the examination to another patient.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.schemas.examination import ExaminationUpdate
+        from app.services.auth.access import require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        allowed = {
+            key: payload[key]
+            for key in ("notes", "patient_notes", "examination_date")
+            if key in payload
+        }
+        if not allowed:
+            raise BridgeError(400, "validation", "No updatable fields supplied.")
+        try:
+            data = ExaminationUpdate(**allowed)
+        except (TypeError, ValueError) as e:
+            raise BridgeError(400, "validation", "Invalid examination payload.") from e
+        async with AsyncSessionLocal() as db:
+            await self._bound_examination(db, integration, exam_id)
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.CLINICAL_WRITE)
+            from app.api.v1.endpoints.examinations import (
+                update_examination as update_examination_endpoint,
+            )
+
+            await update_examination_endpoint(exam_id, data, actor, db)
+        return await self._read_examination_detail(integration, exam_id, request)
+
+    async def _update_document(
+        self, integration: UserIntegration, doc_id: str, request: Any
+    ) -> dict[str, Any]:
+        """`PATCH /documents/{id}` — metadata correction (W3.0.3).
+
+        Reuses the REST ``update_document_endpoint`` seam (audit + extraction
+        re-trigger included). The bound-document loader runs first so a
+        cross-patient id is a 404 before any side effect; a client cannot
+        move the row to another patient (``DocumentUpdate`` has no
+        ``patient_id`` and an ``examination_id`` must be reachable too).
+        """
+        from fastapi import HTTPException
+
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError, NotFoundError, ValidationError
+        from app.schemas.document import DocumentUpdate
+        from app.services.auth.access import require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        try:
+            data = DocumentUpdate(**payload)
+        except (TypeError, ValueError) as e:
+            raise BridgeError(400, "validation", "Invalid document payload.") from e
+        async with AsyncSessionLocal() as db:
+            await self._bound_document(db, integration, doc_id)
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.DOCUMENT_WRITE)
+            if data.examination_id is not None:
+                await self._bound_examination(db, integration, str(data.examination_id))
+            from app.api.v1.endpoints.documents import (
+                update_document_endpoint as update_document_endpoint,
+            )
+
+            try:
+                await update_document_endpoint(doc_id, data, actor, db)
+            except HTTPException as exc:
+                if exc.status_code >= 500:
+                    raise
+                if exc.status_code == 404:
+                    raise NotFoundError(str(exc.detail)) from exc
+                if exc.status_code == 403:
+                    raise AuthorizationError(str(exc.detail)) from exc
+                raise ValidationError(str(exc.detail)) from exc
+            d = await self._bound_document(db, integration, doc_id)
+            return await self._document_summary(d)
+
+    async def _search(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """`GET /search?q=&types=&limit=` — cross-entity patient search (W3.0.4).
+
+        Exposes the same ``search_instances`` dispatcher as the web endpoint,
+        always scoped to the bound patient + tenant. The bridge requires a
+        3-character query (a trigram index cannot serve 2); the web REST stays
+        at 2. Document hits additionally require ``DOCUMENT_READ``: a
+        clinical-read-only credential gets the clinical hits and no document
+        rows rather than a failed search.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError
+        from app.services.auth.access import require_principal_permission
+        from app.services.instances.instance_search_service import search_instances
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        qp = request.query_params
+        q = (qp.get("q") or "").strip()
+        if len(q) < 3:
+            raise BridgeError(422, "validation", "Search query must be at least 3 characters.")
+        types_raw = qp.get("types")
+        types = [t.strip() for t in types_raw.split(",") if t.strip()] if types_raw else None
+        try:
+            limit = int(qp.get("limit", "5"))
+        except (TypeError, ValueError):
+            limit = 5
+        limit = max(1, min(limit, 20))
+        patient_id = self._bound_patient_id(integration)
+        async with AsyncSessionLocal() as db:
+            hits = await search_instances(
+                db=db,
+                tenant_id=integration.tenant_id,
+                patient_id=patient_id,
+                q=q,
+                types=types,
+                limit_per_type=limit,
+            )
+            if any(hit.get("type") == "document" for hit in hits):
+                actor = await resolve_integration_actor(db, integration)
+                try:
+                    require_principal_permission(actor, Permission.DOCUMENT_READ)
+                except AuthorizationError:
+                    hits = [hit for hit in hits if hit.get("type") != "document"]
+        return {"results": hits}
 
     async def _create_examination(
         self, integration: UserIntegration, request: Any

@@ -276,6 +276,23 @@
         }
       ]
     },
+    "GET search": {
+      "auth": "hmac",
+      "query": [
+        {
+          "name": "limit",
+          "type": "string"
+        },
+        {
+          "name": "q",
+          "type": "string"
+        },
+        {
+          "name": "types",
+          "type": "string"
+        }
+      ]
+    },
     "GET status": {
       "auth": "liveness-or-hmac"
     },
@@ -292,6 +309,12 @@
       "auth": "hmac",
       "requestExample": {
         "title": "Sleep follow-up"
+      }
+    },
+    "PATCH documents/{doc_id}": {
+      "auth": "hmac",
+      "requestExample": {
+        "extracted_text": "Corrected OCR text"
       }
     },
     "PATCH notifications/{recipient_id}/{action}": {
@@ -356,6 +379,16 @@
         "name": "Dr. Amara Osei",
         "specialty": "Hematology",
         "email": "a.osei@meridian.example"
+      }
+    },
+    "POST documents": {
+      "auth": "hmac",
+      "requestExample": {
+        "id": "standalone-8841",
+        "filename": "referral.pdf",
+        "data": "JVBERi0xLjQK",
+        "content_type": "application/pdf",
+        "include_in_extraction": false
       }
     },
     "POST documents/{doc_id}/extract": {
@@ -552,6 +585,14 @@
         "office_number": "3C"
       }
     },
+    "PUT examinations/{exam_id}": {
+      "auth": "hmac",
+      "requestExample": {
+        "notes": "Corrected note",
+        "patient_notes": "Patient wording",
+        "examination_date": "2026-09-09"
+      }
+    },
     "PUT medications/{medication_id}": {
       "auth": "hmac",
       "requestExample": {
@@ -642,6 +683,25 @@
     {
       "route": "GET documents",
       "responseComponent": "DocumentSummary"
+    },
+    {
+      "route": "POST documents",
+      "responseComponent": "DocumentUploadResult",
+      "requestComponent": "DocumentUploadRequest"
+    },
+    {
+      "route": "PATCH documents/{doc_id}",
+      "responseComponent": "DocumentSummary",
+      "requestComponent": "DocumentUpdateRequest"
+    },
+    {
+      "route": "PUT examinations/{exam_id}",
+      "responseComponent": "ExaminationDetail",
+      "requestComponent": "ExaminationUpdateRequest"
+    },
+    {
+      "route": "GET search",
+      "responseComponent": "SearchResponse"
     },
     {
       "route": "GET documents/{doc_id}/text",
@@ -1250,7 +1310,7 @@
           "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "DocumentText": {
         "decode": {
@@ -1261,6 +1321,15 @@
         },
         "request": null,
         "level": "L2"
+      },
+      "DocumentUpdateRequest": {
+        "decode": {
+          "extracted_text": "Corrected OCR text"
+        },
+        "request": {
+          "extracted_text": "Corrected OCR text"
+        },
+        "level": "L3"
       },
       "DocumentUploadRequest": {
         "decode": {
@@ -1376,17 +1445,8 @@
           "lab_name": "Meridian Labs",
           "category": "Blood Test"
         },
-        "request": {
-          "id": "report-8841",
-          "date": "2026-09-30T08:15:00+00:00",
-          "lab_name": "Meridian Labs",
-          "category": "Blood Test",
-          "diagnoses": [
-            "Iron deficiency"
-          ],
-          "notes": "Fasting panel"
-        },
-        "level": "L3"
+        "request": null,
+        "level": "L1"
       },
       "ExaminationCreateRequest": {
         "decode": {
@@ -1399,8 +1459,17 @@
           ],
           "notes": "Fasting panel"
         },
-        "request": null,
-        "level": "L1"
+        "request": {
+          "id": "report-8841",
+          "date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test",
+          "diagnoses": [
+            "Iron deficiency"
+          ],
+          "notes": "Fasting panel"
+        },
+        "level": "L3"
       },
       "ExaminationCreated": {
         "decode": {
@@ -1513,7 +1582,7 @@
           ]
         },
         "request": null,
-        "level": "L2"
+        "level": "L3"
       },
       "ExaminationObservation": {
         "decode": {
@@ -1569,6 +1638,19 @@
         },
         "request": null,
         "level": "L2"
+      },
+      "ExaminationUpdateRequest": {
+        "decode": {
+          "notes": "Corrected note",
+          "patient_notes": "Patient wording",
+          "examination_date": "2026-09-09"
+        },
+        "request": {
+          "notes": "Corrected note",
+          "patient_notes": "Patient wording",
+          "examination_date": "2026-09-09"
+        },
+        "level": "L3"
       },
       "ExtractionJob": {
         "decode": {
@@ -2182,6 +2264,32 @@
         },
         "level": "L1"
       },
+      "SearchHit": {
+        "decode": {
+          "type": "document",
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "label": "panel-2026-09-30.pdf",
+          "subtitle": "completed",
+          "date": null
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SearchResponse": {
+        "decode": {
+          "results": [
+            {
+              "type": "medication",
+              "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+              "label": "Ferrous sulfate",
+              "subtitle": "ACTIVE",
+              "date": null
+            }
+          ]
+        },
+        "request": null,
+        "level": "L2"
+      },
       "SessionFrame": {
         "decode": {
           "event": "session",
@@ -2528,6 +2636,17 @@
     }
   },
   "errors": [
+    {
+      "status": 404,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "feature_disabled",
+          "message": "This endpoint is disabled on this server."
+        }
+      },
+      "note": "W3.0.11 — the new surface's kill-switch is off; only that route 404s"
+    },
     {
       "status": 404,
       "typed": true,

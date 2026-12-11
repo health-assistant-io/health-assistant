@@ -155,6 +155,10 @@ async def upload_document(
     db: AsyncSession,
     examination_id: str | None = None,
     include_in_extraction: bool = False,
+    *,
+    principal: Any | None = None,
+    source_integration_id: str | UUID | None = None,
+    external_id: str | None = None,
 ) -> DocumentModel:
     """Upload a document (Starlette ``UploadFile``) and save to database.
 
@@ -178,6 +182,9 @@ async def upload_document(
         db=db,
         examination_id=examination_id,
         include_in_extraction=include_in_extraction,
+        principal=principal,
+        source_integration_id=source_integration_id,
+        external_id=external_id,
     )
 
 

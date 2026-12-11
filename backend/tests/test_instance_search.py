@@ -94,7 +94,9 @@ async def _seed_medication(tenant_id, patient_id, text):
         await db.commit()
 
 
-async def _seed_document(tenant_id, patient_id, filename, owner_id):
+async def _seed_document(
+    tenant_id, patient_id, filename, owner_id, extracted_text=None, deleted_at=None
+):
     async with AsyncSessionLocal() as db:
         db.add(
             DocumentModel(
@@ -103,6 +105,8 @@ async def _seed_document(tenant_id, patient_id, filename, owner_id):
                 owner_id=owner_id,
                 filename=filename,
                 file_path=f"/tmp/{filename}",
+                extracted_text=extracted_text,
+                deleted_at=deleted_at,
             )
         )
         await db.commit()
@@ -190,6 +194,84 @@ async def test_dispatcher_hits_multiple_types():
         hits = await search_instances(db, tenant_id, patient_id, token)
     types_hit = {h["type"] for h in hits}
     assert {"medication", "document"} <= types_hit
+
+
+@pytest.mark.asyncio
+async def test_document_search_matches_extracted_text():
+    """W3.0.5 — a unique token *inside* a letter hits via ``extracted_text``."""
+    token = f"inside-{uuid.uuid4().hex[:8]}"
+    tenant_id = await _tenant()
+    owner = await _seed_user(tenant_id)
+    patient_id = await _seed_patient(tenant_id)
+    await _seed_document(
+        tenant_id,
+        patient_id,
+        "letter.pdf",
+        owner,
+        extracted_text=f"Dear patient, the {token} finding is benign.",
+    )
+    async with AsyncSessionLocal() as db:
+        hits = await search_instances(db, tenant_id, patient_id, token)
+    docs = [h for h in hits if h["type"] == "document"]
+    assert len(docs) == 1
+    assert docs[0]["label"] == "letter.pdf"
+
+
+@pytest.mark.asyncio
+async def test_document_search_excludes_soft_deleted():
+    """A soft-deleted document never appears, even when its text matches."""
+    import datetime
+
+    token = f"deleted-{uuid.uuid4().hex[:8]}"
+    tenant_id = await _tenant()
+    owner = await _seed_user(tenant_id)
+    patient_id = await _seed_patient(tenant_id)
+    await _seed_document(
+        tenant_id,
+        patient_id,
+        "gone.pdf",
+        owner,
+        extracted_text=token,
+        deleted_at=datetime.datetime.now(datetime.UTC),
+    )
+    async with AsyncSessionLocal() as db:
+        hits = await search_instances(db, tenant_id, patient_id, token)
+    assert not [h for h in hits if h["type"] == "document"]
+
+
+@pytest.mark.asyncio
+async def test_document_search_uses_trigram_index_at_three_chars():
+    """Migration 0041's GIN indexes serve the 3+ char ILIKE path.
+
+    ``enable_seqscan=off`` makes the planner reveal the index path on the tiny
+    test table; the assertion is on the index names, not on a timing.
+    """
+    from sqlalchemy import text
+
+    token = f"tri-{uuid.uuid4().hex[:8]}"
+    tenant_id = await _tenant()
+    owner = await _seed_user(tenant_id)
+    patient_id = await _seed_patient(tenant_id)
+    await _seed_document(
+        tenant_id,
+        patient_id,
+        f"{token}.pdf",
+        owner,
+        extracted_text=f"another {token} occurrence",
+    )
+    async with AsyncSessionLocal() as db:
+        await db.execute(text("SET LOCAL enable_seqscan = off"))
+        rows = (
+            await db.execute(
+                text(
+                    "EXPLAIN (FORMAT JSON) SELECT id FROM documents "
+                    "WHERE filename ILIKE :pat OR extracted_text ILIKE :pat"
+                ),
+                {"pat": f"%{token}%"},
+            )
+        ).all()
+    plan = str(rows[0][0])
+    assert "ix_documents_filename_trgm" in plan or "ix_documents_extracted_text_trgm" in plan, plan
 
 
 # ---------------------------------------------------------------------------

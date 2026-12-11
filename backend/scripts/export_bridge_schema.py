@@ -817,6 +817,39 @@ def _authored_components(extracted):
             "progress": 0,
         },
     )
+    c["ExaminationUpdateRequest"] = _obj(
+        {
+            "notes": _nullable(_s()),
+            "patient_notes": _nullable(_s()),
+            "examination_date": _nullable(_s("ISO 8601 date")),
+        },
+        description=(
+            "The bridge's narrowed examination edit (W3.0.2): notes, patient "
+            "notes and date only. patient_id is not accepted, so an edit can "
+            "never move the examination to another patient."
+        ),
+        example={
+            "notes": "Corrected note",
+            "patient_notes": "Patient wording",
+            "examination_date": "2026-09-09",
+        },
+    )
+    c["DocumentUpdateRequest"] = _obj(
+        {
+            "status": _nullable(_s()),
+            "progress": _nullable({"type": "integer"}),
+            "extracted_text": _nullable(_s()),
+            "entities": _nullable({"type": "object"}),
+            "examination_id": _nullable(_s()),
+            "include_in_extraction": _nullable({"type": "boolean"}),
+        },
+        description=(
+            "The bridge's document metadata correction (W3.0.3). patient_id "
+            "is not part of the shape; a supplied examination_id is checked "
+            "against the bound patient before the write."
+        ),
+        example={"extracted_text": "Corrected OCR text"},
+    )
     c["DocumentText"] = _obj(
         {
             "id": _s(),
@@ -887,6 +920,46 @@ def _authored_components(extracted):
             "extraction_progress": 100,
             "error_message": None,
             "documents": [],
+        },
+    )
+    c["SearchHit"] = _obj(
+        {
+            "type": _s(
+                "examination | medication | observation | document | event | allergy | vaccine"
+            ),
+            "id": _s(),
+            "label": _nullable(_s()),
+            "subtitle": _nullable(_s()),
+            "date": _nullable(_s("ISO 8601")),
+        },
+        required=["type", "id"],
+        example={
+            "type": "document",
+            "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+            "label": "panel-2026-09-30.pdf",
+            "subtitle": "completed",
+            "date": None,
+        },
+    )
+    c["SearchResponse"] = _obj(
+        {
+            "results": _arr({"$ref": "#/components/SearchHit"}),
+        },
+        required=["results"],
+        description=(
+            "Bridge search answer (W3.0.4). Always scoped to the bound patient "
+            "and tenant; a clinical-read-only credential gets no document hits."
+        ),
+        example={
+            "results": [
+                {
+                    "type": "medication",
+                    "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+                    "label": "Ferrous sulfate",
+                    "subtitle": "ACTIVE",
+                    "date": None,
+                }
+            ]
         },
     )
     c["ExtractionLogEntry"] = _obj(
@@ -2133,7 +2206,7 @@ def _build_routes(provider, ex, authored):
         qp = query_params.get(handler, [])
         if qp:
             entry["query"] = [{"name": n, "type": "string"} for n in qp]
-        req = request_component(method, template, handler) or handler_requests.get(handler)
+        req = handler_requests.get(handler) or request_component(method, template, handler)
         if req is not None:
             entry["request"] = {"$ref": f"#/components/{req}"}
         elif method in ("POST", "PUT", "PATCH") and (method, template) not in empty_body:
@@ -2160,6 +2233,9 @@ def _handler_request_overrides():
         "_ai_transcribe": "TranscribeRequest",
         "_create_examination": "ExaminationCreateRequest",
         "_upload_document": "DocumentUploadRequest",
+        "_upload_document_standalone": "DocumentUploadRequest",
+        "_update_examination": "ExaminationUpdateRequest",
+        "_update_document": "DocumentUpdateRequest",
         "_create_doctor": "DoctorCreateRequest",
         "_update_doctor": "DoctorUpdateRequest",
         "_notification_set_preference": "PreferenceToggleRequest",
@@ -2201,6 +2277,10 @@ def _response_table(authored):
         ("GET", "examinations/{exam_id}/status"): comp("ExamExtractionStatus"),
         ("GET", "examinations/{exam_id}/logs"): {"array": "ExtractionLogEntry"},
         ("GET", "documents"): env("DocumentSummary"),
+        ("POST", "documents"): comp("DocumentUploadResult"),
+        ("PATCH", "documents/{doc_id}"): comp("DocumentSummary"),
+        ("PUT", "examinations/{exam_id}"): comp("ExaminationDetail"),
+        ("GET", "search"): comp("SearchResponse"),
         ("GET", "ai/sessions"): comp("SessionListResponse"),
         ("POST", "ai/chat"): comp("ChatTurnResult"),
         ("POST", "ai/chat/stream"): {
@@ -2354,6 +2434,19 @@ def _route_examples():
             "content_type": "application/pdf",
             "include_in_extraction": True,
         },
+        ("POST", "documents"): {
+            "id": "standalone-8841",
+            "filename": "referral.pdf",
+            "data": "JVBERi0xLjQK",
+            "content_type": "application/pdf",
+            "include_in_extraction": False,
+        },
+        ("PATCH", "documents/{doc_id}"): {"extracted_text": "Corrected OCR text"},
+        ("PUT", "examinations/{exam_id}"): {
+            "notes": "Corrected note",
+            "patient_notes": "Patient wording",
+            "examination_date": "2026-09-09",
+        },
         ("POST", "ai/chat"): {
             "message": "How did my sleep change this week?",
             "session_id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
@@ -2454,6 +2547,17 @@ def _route_examples():
 
 def _error_fixtures():
     return [
+        {
+            "status": 404,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "feature_disabled",
+                    "message": "This endpoint is disabled on this server.",
+                }
+            },
+            "note": "W3.0.11 — the new surface's kill-switch is off; only that route 404s",
+        },
         {
             "status": 404,
             "typed": True,
@@ -2684,6 +2788,10 @@ def _component_examples(components, by_key):
         ("GET", "observations/latest", None, "ObservationPoint"),
         ("GET", "biomarkers", None, "BiomarkerSummary"),
         ("GET", "documents", None, "DocumentSummary"),
+        ("POST", "documents", "DocumentUploadRequest", "DocumentUploadResult"),
+        ("PATCH", "documents/{doc_id}", "DocumentUpdateRequest", "DocumentSummary"),
+        ("PUT", "examinations/{exam_id}", "ExaminationUpdateRequest", "ExaminationDetail"),
+        ("GET", "search", None, "SearchResponse"),
         ("GET", "documents/{doc_id}/text", None, "DocumentText"),
         ("GET", "medications", None, "Medication"),
         ("GET", "doses", None, "MedicationDoseEvent"),

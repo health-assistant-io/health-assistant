@@ -173,6 +173,7 @@ PATIENT_READ_ROUTES: list[tuple[str, str]] = [
     ("GET", f"clinical-events/{uuid.uuid4()}"),
     ("GET", "changes"),
     ("GET", "biomarkers"),
+    ("GET", "search"),
 ]
 
 
@@ -259,6 +260,56 @@ async def test_document_scope_cannot_read_medications():
                 request=_get_request(),
             )
         assert excinfo.value.status_code == 403
+    finally:
+        await _purge(ctx)
+
+
+@pytest.mark.asyncio
+async def test_search_document_read_only_403():
+    """W3.0.9: ``/search`` maps to CLINICAL_READ; document-read-only fails it."""
+    ctx = await _make_world(scopes=["document:read"])
+    try:
+        integration = await _load_integration(ctx["integration_id"])
+        provider = HealthAssistantBridgeProvider()
+        with pytest.raises(AuthorizationError) as excinfo:
+            await provider.handle_api_request(
+                integration=integration,
+                path="search",
+                method="GET",
+                request=_get_request({"q": "anything"}),
+            )
+        assert excinfo.value.status_code == 403
+    finally:
+        await _purge(ctx)
+
+
+@pytest.mark.asyncio
+async def test_search_clinical_read_only_omits_documents():
+    """A clinical-read credential gets 200 clinical hits, never document rows."""
+    from app.models.document_model import DocumentModel
+
+    ctx = await _make_world(scopes=["clinical:read"])
+    try:
+        async with AsyncSessionLocal() as db:
+            db.add(
+                DocumentModel(
+                    tenant_id=ctx["tenant_id"],
+                    patient_id=ctx["patient_a"],
+                    owner_id=ctx["owner_id"],
+                    filename="scope-search.pdf",
+                    file_path="/tmp/scope-search.pdf",
+                )
+            )
+            await db.commit()
+        integration = await _load_integration(ctx["integration_id"])
+        provider = HealthAssistantBridgeProvider()
+        result = await provider.handle_api_request(
+            integration=integration,
+            path="search",
+            method="GET",
+            request=_get_request({"q": "scope-search"}),
+        )
+        assert not [h for h in result["results"] if h["type"] == "document"]
     finally:
         await _purge(ctx)
 

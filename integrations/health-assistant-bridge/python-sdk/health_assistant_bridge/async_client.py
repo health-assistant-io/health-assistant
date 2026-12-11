@@ -34,6 +34,7 @@ from .generated_models import (
     DocumentExtractionStatus,
     DocumentSummary,
     DocumentText,
+    DocumentUpdateRequest,
     DocumentUploadRequest,
     DocumentUploadResult,
     ExamExtractionStatus,
@@ -41,6 +42,7 @@ from .generated_models import (
     ExaminationCreated,
     ExaminationDetail,
     ExaminationSummary,
+    ExaminationUpdateRequest,
     ExtractionJob,
     ExtractionLogEntry,
     InboxResponse,
@@ -63,6 +65,7 @@ from .generated_models import (
     ResolveTaskRequest,
     ResolveTaskResult,
     ResumeRequest,
+    SearchResponse,
     SessionListResponse,
     SessionRenameRequest,
     SessionRenameResult,
@@ -503,6 +506,16 @@ class AsyncHealthAssistantBridgeClient:
             await self._json_request("GET", f"/examinations/{exam_id}")
         )
 
+    async def update_examination(
+        self, exam_id: str, request: ExaminationUpdateRequest
+    ) -> ExaminationDetail:
+        """Edit an examination's notes or date."""
+        return ExaminationDetail.model_validate(
+            await self._json_request(
+                "PUT", f"/examinations/{exam_id}", body=self._body(request)
+            )
+        )
+
     async def delete_examination(self, exam_id: str) -> DeleteResult:
         """Delete an examination."""
         return DeleteResult.model_validate(
@@ -566,6 +579,34 @@ class AsyncHealthAssistantBridgeClient:
         """Read one document summary."""
         return DocumentSummary.model_validate(
             await self._json_request("GET", f"/documents/{doc_id}")
+        )
+
+    async def create_document(
+        self, request: DocumentUploadRequest
+    ) -> DocumentUploadResult:
+        """Upload a standalone document (not attached to an examination)."""
+        return DocumentUploadResult.model_validate(
+            await self._json_request("POST", "/documents", body=self._body(request))
+        )
+
+    async def update_document(
+        self, doc_id: str, request: DocumentUpdateRequest
+    ) -> DocumentSummary:
+        """Correct a document's metadata."""
+        return DocumentSummary.model_validate(
+            await self._json_request(
+                "PATCH", f"/documents/{doc_id}", body=self._body(request)
+            )
+        )
+
+    async def search_records(
+        self, q: Optional[str] = None, types: Optional[str] = None, limit: Optional[int] = None
+    ) -> SearchResponse:
+        """Cross-entity search over the bound patient's records (min 3 chars)."""
+        return SearchResponse.model_validate(
+            await self._json_request(
+                "GET", "/search", params={"q": q, "types": types, "limit": limit}
+            )
         )
 
     async def get_document_content(self, doc_id: str) -> bytes:
