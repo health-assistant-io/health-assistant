@@ -19,6 +19,8 @@ export interface AIAssistanceRequest {
   /** Image attachments (RFC 2397 data URLs) for multimodal chat. */
   images?: string[];
   context?: Record<string, any>;
+  /** First-message persona pin (ignored for an existing session). */
+  persona_id?: string;
 }
 
 export interface AIAssistanceResponse {
@@ -48,6 +50,13 @@ export interface ChatMessage {
   citations?: string[];
   tasks?: TaskInfo[];
   created_at: string;
+  /** Per-turn persona attribution/snapshot (ids/hashes only). */
+  metadata_json?: {
+    persona?: {
+      persona_id?: string | null;
+      persona_name?: string | null;
+    } | null;
+  } | null;
   /** Branch decoration (family contract, plan 13 H2). */
   parent_id?: string | null;
   variant_index?: number;

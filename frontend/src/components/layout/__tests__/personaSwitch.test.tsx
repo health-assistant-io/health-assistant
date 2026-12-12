@@ -157,6 +157,7 @@ function persona(
       published_at: '2026-01-01T00:00:00Z',
       created_at: '2026-01-01T00:00:00Z',
       tool_rules: [],
+      skill_defaults: [],
     },
     ...overrides,
   };
@@ -541,6 +542,57 @@ describe('persona switch semantics (plan 87c T4)', () => {
     await user.type(composerInput(), 'hello');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(mockStreamAIAssistance).not.toHaveBeenCalled());
+  });
+
+  it('renders per-turn chips from mixed-history persona metadata', async () => {
+    mockGetChatSessionMessages.mockResolvedValue([
+      messageRow({
+        id: 'm0',
+        content: { text: 'first answer' },
+        metadata_json: {
+          persona: { persona_id: general.id, persona_name: 'General assistant' },
+        },
+      }),
+      messageRow({
+        id: 'm1',
+        content: { text: 'second answer' },
+        metadata_json: {
+          persona: { persona_id: ward.id, persona_name: 'Ward handoff' },
+        },
+      }),
+    ]);
+    renderInterface();
+    await screen.findByText('first answer');
+    await screen.findByText('second answer');
+
+    await waitFor(() =>
+      expect(screen.getByTestId('persona-turn-chip')).toHaveTextContent('Ward handoff'),
+    );
+    expect(screen.getAllByTestId('persona-turn-chip')).toHaveLength(1);
+  });
+
+  it('carries the selected persona on the first stream of a new chat', async () => {
+    uiState.currentAiSessionId = null;
+    mockGetBootstrap.mockResolvedValue(bootstrap({ pinned: null }));
+    mockListChatSessions.mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderInterface();
+    await waitFor(() => expect(trigger()).toBeInTheDocument());
+
+    await switchTo(user, 'Ward handoff');
+    const captured = captureStream();
+    await user.type(composerInput(), 'first question');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(mockStreamAIAssistance).toHaveBeenCalled());
+    const request = mockStreamAIAssistance.mock.calls[0][0];
+    expect(request.persona_id).toBe('ward');
+    expect(request.context?.session_id ?? null).toBeNull();
+
+    await act(async () => {
+      captured.onMessage({ content: 'first reply' });
+      captured.onComplete();
+    });
   });
 
   it('sets the default without changing the open conversation', async () => {

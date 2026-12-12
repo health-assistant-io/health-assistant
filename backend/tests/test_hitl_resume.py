@@ -524,6 +524,7 @@ async def test_get_session_messages_hides_hitl_feedback(async_client):
         m.citations = None
         m.tasks = None
         m.created_at = "2026-01-01T00:00:00Z"
+        m.metadata_json = None
         m.parent_id = None
         m.variant_index = 1
         m.variant_count = 1

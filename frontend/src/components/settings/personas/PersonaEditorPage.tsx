@@ -16,13 +16,16 @@ import {
   deletePersonaForScope,
   diffPersona,
   duplicatePersona,
+  duplicatePersonaForScope,
   getAdminDefault,
   getPersonaBootstrap,
   getPersonaForScope,
   getPersonaLocales,
+  getPersonaLocalesForScope,
   getPersonaSkills,
   getPersonaTools,
   listPersonaTools,
+  listSkillCatalog,
   personaErrorDetail,
   previewPersona,
   publishPersona,
@@ -38,6 +41,7 @@ import {
   type PersonaPreview,
   type PersonaSkill,
   type PersonaTool,
+  type SkillCatalogEntry,
 } from '../../../api/personas';
 import {
   personaEditorPath,
@@ -131,6 +135,8 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
   const [staleTools, setStaleTools] = useState<string[]>([]);
   const [skills, setSkills] = useState<PersonaSkill[]>([]);
   const [skillsTouched, setSkillsTouched] = useState(false);
+  const [skillCatalog, setSkillCatalog] = useState<SkillCatalogEntry[]>([]);
+  const [skillPick, setSkillPick] = useState('');
   const [defaultRow, setDefaultRow] = useState<PersonaDefault | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -202,8 +208,14 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
             currentTools.filter((tool) => tool.persona_selectable).map((tool) => tool.tool_key),
           );
           setStaleTools(Object.keys(rules).filter((key) => !selectable.has(key)));
-          setSkills([]);
-          const adminLocales = await getPersonaLocales(personaId).catch(() => null);
+          setSkills(loaded.current_version?.skill_defaults ?? []);
+          // Read the *draft/current* version's locales, not the latest
+          // published one (the admin editor edits drafts).
+          const adminLocales = await getPersonaLocalesForScope(
+            scope,
+            personaId,
+            loaded.current_version?.id ?? null,
+          ).catch(() => null);
           if (adminLocales) {
             locales = adminLocales.map((row) => ({
               locale: row.locale,
@@ -216,6 +228,8 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
             setLocalesReadable(false);
           }
         }
+        setSkillCatalog(await listSkillCatalog().catch(() => []));
+        setSkillPick('');
         const nextDraft = draftFromPersona(loaded, locales);
         nextDraft.tool_rules = { ...nextDraft.tool_rules, ...rules };
         setPersona(loaded);
@@ -241,6 +255,9 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         setToolRulesTouched(false);
         setStaleTools([]);
         setSkills([]);
+        setSkillCatalog(await listSkillCatalog().catch(() => []));
+        setSkillPick('');
+        setSkillsTouched(false);
         setLocalesReadable(scope === 'user');
         setLocaleTouched(false);
       }
@@ -307,12 +324,20 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
           localeVariantsTouched: scope === 'user' || localeTouched,
           phiAttestation,
         });
+        // Admin rows persist skills on the version via the update payload;
+        // the user surface keeps its dedicated skills endpoint.
+        if (scope !== 'user' && skillsTouched) {
+          payload.skill_defaults = skillInputs(skills);
+        }
         const savedPersona = isNew
           ? await createPersonaForScope(scope, payload)
           : await updatePersonaForScope(scope, personaId!, payload);
 
         if (personaId && skillsTouched && scope === 'user') {
           await putPersonaSkills(personaId, skillInputs(skills));
+          setSkillsTouched(false);
+        }
+        if (scope !== 'user') {
           setSkillsTouched(false);
         }
 
@@ -528,20 +553,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         navigate(personaEditorPath('user', created.id));
         return;
       }
-      if (!persona) return;
-      const created = await createPersonaForScope(scope, {
-        name: t('persona_editor.copy_suffix', { name: persona.name }).slice(0, 40),
-        description: persona.description,
-        icon: persona.icon,
-        accent: persona.accent,
-        prompt_template: persona.current_version?.prompt_template ?? '',
-        response_language: persona.current_version?.response_language ?? 'auto',
-        language_notes: persona.current_version?.language_notes ?? '',
-        tool_rules: Object.fromEntries(
-          (persona.current_version?.tool_rules ?? []).map((rule) => [rule.tool_key, rule.mode]),
-        ),
-        template_engine: 'restricted',
-      });
+      const created = await duplicatePersonaForScope(scope, personaId);
       navigate(personaEditorPath(scope, created.id));
     } catch {
       setLifecycleError(t('persona_editor.duplicate_failed'));
@@ -602,7 +614,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
     setPublishing(true);
     setPublishError(null);
     try {
-      await publishPersona(scope, personaId, publishDiff?.to_hash);
+      await publishPersona(scope, personaId, publishDiff?.to_hash, publishNote.trim());
       setPublishOpen(false);
       await load();
     } catch {
@@ -1038,7 +1050,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
           </div>
         </section>
 
-        {scope === 'user' && skills.length > 0 && (
+        {(skills.length > 0 || (editable && skillCatalog.length > 0)) && (
           <section className="mt-6" aria-labelledby="persona-skills-heading">
             <h3 id="persona-skills-heading" className="text-sm font-semibold text-slate-900 dark:text-dark-text">
               {t('persona_editor.skills')}
@@ -1049,29 +1061,96 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                 <li key={skill.skill_key} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 dark:border-dark-border">
                   <span className="font-mono text-xs text-slate-700 dark:text-dark-text">
                     <bdi>{skill.skill_key}</bdi>
+                    {skill.skill_version_id ? (
+                      <span className="ml-2 text-[10px] text-slate-400">
+                        {skill.skill_version_id.slice(0, 8)}
+                      </span>
+                    ) : null}
                   </span>
-                  <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-dark-muted">
-                    <input
-                      type="checkbox"
-                      disabled={!editable}
-                      checked={skill.activation === 'always'}
-                      onChange={(event) => {
-                        setSkillsTouched(true);
-                        setSaved(false);
-                        setSkills((current) =>
-                          current.map((row) =>
-                            row.skill_key === skill.skill_key
-                              ? { ...row, activation: event.target.checked ? 'always' : 'off' }
-                              : row,
-                          ),
-                        );
-                      }}
-                    />
-                    {t('persona_editor.skills_always')}
-                  </label>
+                  <span className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-dark-muted">
+                      <input
+                        type="checkbox"
+                        disabled={!editable}
+                        checked={skill.activation === 'always'}
+                        onChange={(event) => {
+                          setSkillsTouched(true);
+                          setSaved(false);
+                          setSkills((current) =>
+                            current.map((row) =>
+                              row.skill_key === skill.skill_key
+                                ? { ...row, activation: event.target.checked ? 'always' : 'off' }
+                                : row,
+                            ),
+                          );
+                        }}
+                      />
+                      {t('persona_editor.skills_always')}
+                    </label>
+                    {editable && (
+                      <button
+                        type="button"
+                        aria-label={t('persona_editor.skills_remove', { key: skill.skill_key })}
+                        onClick={() => {
+                          setSkillsTouched(true);
+                          setSaved(false);
+                          setSkills((current) =>
+                            current.filter((row) => row.skill_key !== skill.skill_key),
+                          );
+                        }}
+                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-dark-border"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
+            {editable && skillCatalog.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-end gap-2">
+                <label className="text-xs text-slate-600 dark:text-dark-muted">
+                  {t('persona_editor.skills_pick')}
+                  <select
+                    value={skillPick}
+                    onChange={(event) => setSkillPick(event.target.value)}
+                    className="mt-1 block rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm dark:border-dark-border dark:bg-dark-border dark:text-dark-text"
+                  >
+                    <option value="">{t('persona_editor.skills_pick_none')}</option>
+                    {skillCatalog.map((entry) => (
+                      <option key={entry.version.id} value={entry.version.id}>
+                        {`${entry.name} — v${entry.version.version} (${entry.scope})`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={!skillPick}
+                  onClick={() => {
+                    const entry = skillCatalog.find((row) => row.version.id === skillPick);
+                    if (!entry) return;
+                    if (skills.some((row) => row.skill_key === entry.key)) return;
+                    setSkillsTouched(true);
+                    setSaved(false);
+                    setSkills((current) => [
+                      ...current,
+                      {
+                        skill_key: entry.key,
+                        activation: 'off',
+                        variables: {},
+                        priority: 0,
+                        skill_version_id: entry.version.id,
+                      },
+                    ]);
+                    setSkillPick('');
+                  }}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-dark-border dark:text-dark-text dark:hover:bg-dark-border"
+                >
+                  {t('persona_editor.skills_add')}
+                </button>
+              </div>
+            )}
           </section>
         )}
 
