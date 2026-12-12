@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.9] - 2026-12-12
+
+### Added
+
+- **A visit summary, assembled deterministically.** Changes since the last visit, active conditions, current medications with dose, allergies, vaccines, the latest out-of-range result per marker with the range that flagged it, and recent visits - every item carrying the id of the record it came from. No model call anywhere on the path. Rendered to HTML and PDF from one payload (PDF needs Pango/Cairo, now in the image with a build-time render assertion and an air-gapped smoke), cached for 24 hours behind a per-patient watermark that nine source tables (plus reference ranges and doctors) bump in their own write transaction.
+- **Share links for that summary.** A link is a **frozen snapshot**: rendered once, stored, served without re-reading the record. The token is 32 random bytes kept only as a hash and delivered in the URL fragment, exchanged for a 30-minute cookie; the 6/8-digit passcode is generated server-side, stored as bcrypt, and shown exactly once. Lockout fails closed on a Postgres counter (5/hour, 20 lifetime, 15 minutes) and notifies the owner, because the per-IP limiter degrades open. Expired, revoked, unknown and wrong-token pages are byte-identical.
+- **A link dies with the credential that minted it.** Disabling or deleting an integration revokes its links in the same transaction, so a copied secret cannot mint access that outlives revocation. Creating a link requires the grant-management permission plus ADMIN reach and an owner check - a credential that can read the record cannot hand it to someone else.
+
+### Security
+
+- The public share route ignores session cookies, serves only the stored snapshot, carries `no-store`/`noindex`/`no-referrer` and a CSP with no scripts, caps the request body while **streaming** it (a chunked body cannot be buffered whole), throttles per IP and per attempted token before any database session opens, and runs passcode verification off the event loop with concurrency bounded well below the pool.
+- A link's snapshot is erased on revoke and by an hourly sweep; metadata rows stay for the owner's list. A deactivated tenant, a deleted owner or a removed connector closes the link.
+
 ### Added
 
 - **Share a visit summary as a frozen, revocable link.** `POST /share-links` (bridge, behind `BRIDGE_SHARE_ENABLED`) freezes the deterministic summary at creation and returns the URL with a 32-byte token in the fragment plus a one-time 6/8-digit passcode; only the SHA-256 token hash and a bcrypt passcode hash are stored (migration `0044`, reversible). Listing is dates/status only; revoke is immediate. A link dies with the integration that minted it — delete, provider disable and a terminal auth failure revoke it in the same transaction. The public `/share` page ignores session cookies, serves the stored snapshot, carries `no-store`/`noindex`/`no-referrer` and a no-external-asset CSP, and locks globally per link after 5 wrong codes in an hour or 20 lifetime (owner notified). Shipped behind `BRIDGE_SUMMARY_ENABLED` / `BRIDGE_SHARE_ENABLED`, both off by default.
