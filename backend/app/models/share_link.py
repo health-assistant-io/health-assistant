@@ -86,7 +86,7 @@ class ShareLink(Base, UUIDMixin, TenantMixin, TimestampMixin):
         nullable=True,
         index=True,
     )
-    snapshot_html = Column(Text, nullable=False)
+    snapshot_html = Column(Text, nullable=True)
     max_attempts = Column(Integer, nullable=False, server_default=text("20"))
     attempt_count = Column(Integer, nullable=False, server_default=text("0"))
     window_started_at = Column(

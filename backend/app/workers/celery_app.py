@@ -85,6 +85,10 @@ celery_app.conf.update(
             "task": "app.workers.tasks.prune_visit_summary_cache",
             "schedule": 3600.0,  # hourly — 24 h TTL, on-read prune is the fast path
         },
+        "prune-share-link-snapshots-hourly": {
+            "task": "app.workers.tasks.prune_share_link_snapshots",
+            "schedule": 3600.0,  # hourly — expiry erases the frozen PHI body
+        },
         "expire-access-elevations-every-15-minutes": {
             "task": "app.workers.tasks.expire_access_elevations",
             "schedule": 900.0,  # 15 minutes — the consultation predicate is safe regardless

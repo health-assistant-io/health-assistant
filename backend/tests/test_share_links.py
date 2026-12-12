@@ -367,6 +367,7 @@ async def test_revoke_is_immediate_and_idempotent(world):
         row = await db.get(ShareLink, uuid.UUID(created["id"]))
         assert row.status == ShareLinkStatus.REVOKED
         assert row.revoked_at is not None
+        assert row.snapshot_html is None
 
 
 @pytest.mark.asyncio

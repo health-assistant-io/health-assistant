@@ -2,48 +2,63 @@
 
 Routes:
 
-* ``GET /share`` and ``GET /share/{token}`` — the passcode prompt, or the
-  frozen snapshot when the 30-minute ``__Host-ha_share`` cookie is valid.
-  Session cookies are ignored entirely: this module never imports or reads
-  them.
-* ``POST /share`` — ``{token, passcode}``; verifies the slow hash, updates the
-  per-link Postgres lockout counters, and returns the stored snapshot.
+* ``GET /share`` — the passcode prompt, or the frozen snapshot when the
+  10-minute ``__Host-ha_share`` cookie is valid. The token never appears in a
+  URL path: it lives in the fragment and is sent only in the POST body.
+  Session cookies are ignored entirely: this module never reads them.
+* ``POST /share`` — ``{token, passcode}``; capped body, per-IP and
+  per-attempt-token rate limits, bcrypt off the event loop, then the per-link
+  Postgres lockout counters and the stored snapshot.
 
 Expired, revoked, unknown and wrong-token requests all render the **same**
-``GONE_PAGE`` bytes. Headers on every response: ``Cache-Control: no-store``,
-``X-Robots-Tag: noindex``, ``Referrer-Policy: no-referrer`` and a CSP that
-forbids every external asset. Nothing logs the token, the passcode or the
-summary body.
+neutral page. Registered/revoked snapshots carry ``script-src 'none'``; the
+passcode prompt uses a per-response nonce. Nothing logs the token, the
+passcode or the summary body.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import html
+import json
+import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, Request
+import anyio
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from app.core import tenant_context
 from app.core.authz.policy import RouteClass, policy
 from app.core.database import AsyncSessionLocal
+from app.core.rate_limit import check_account_limit, rate_limit
 from app.core.security import _dummy_hash, verify_password
 from app.services.clinical import share_link_service as shares
 
 router = APIRouter()
 
-SECURITY_HEADERS = {
+#: A share unlock body is two short strings; anything larger is hostile.
+SHARE_BODY_CAP_BYTES = 4 * 1024
+
+_BASE_HEADERS = {
     "Cache-Control": "no-store",
     "Pragma": "no-cache",
     "X-Robots-Tag": "noindex, nofollow, noarchive",
     "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-        "img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-    ),
     "X-Content-Type-Options": "nosniff",
 }
+
+_CSP_BASE = (
+    "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+def _csp(script_nonce: str | None) -> str:
+    directive = f"script-src 'nonce-{script_nonce}'" if script_nonce else "script-src 'none'"
+    return f"{_CSP_BASE}; {directive}"
+
 
 _GONE_BODY = (
     "<h1>This link is no longer available.</h1>"
@@ -77,7 +92,7 @@ button {{ margin-top: 1rem; width: 100%; font-size: 1rem; padding: .75rem;
          pattern="[0-9]*" autofocus>
   <button type="submit">Open</button>
 </form>
-<script>
+<script nonce="{nonce}">
 (function () {{
   var form = document.getElementById('share-form');
   var code = document.getElementById('code');
@@ -85,10 +100,6 @@ button {{ margin-top: 1rem; width: 100%; font-size: 1rem; padding: .75rem;
     form.addEventListener('submit', function (event) {{
       event.preventDefault();
       var token = location.hash ? location.hash.slice(1) : '';
-      if (!token) {{
-        var parts = location.pathname.replace(/\\/+$/, '').split('/');
-        token = parts[parts.length - 1] || '';
-      }}
       fetch('/share', {{
         method: 'POST',
         headers: {{'Content-Type': 'application/json'}},
@@ -130,11 +141,14 @@ def _prompt_page(
     digits: int | None = None,
     error: str | None = None,
     disabled: bool = False,
+    nonce: str,
 ) -> str:
     label = f"Enter the {digits}-digit code" if digits else "Enter the code"
     subtitle = "Enter the code you were given to open this summary."
     error_html = f'<p class="error" role="alert">{html.escape(error)}</p>' if error else ""
-    page = _PROMPT_TEMPLATE.format(subtitle=subtitle, label=label, error=error_html)
+    page = _PROMPT_TEMPLATE.format(
+        subtitle=subtitle, label=label, error=error_html, nonce=nonce
+    )
     if disabled:
         page = page.replace("<input ", '<input disabled ').replace(
             '<button type="submit">', '<button type="submit" disabled>'
@@ -142,8 +156,91 @@ def _prompt_page(
     return page
 
 
-def _html(content: str, status: int = 200) -> HTMLResponse:
-    return HTMLResponse(content=content, status_code=status, headers=SECURITY_HEADERS)
+def _html(content: str, status: int = 200, *, nonce: str | None = None) -> HTMLResponse:
+    csp = _csp(nonce)
+    headers = {
+        **_BASE_HEADERS,
+        "Content-Security-Policy": csp,
+        # The global security middleware runs inside this one and rewrites the
+        # CSP; the marker lets the outer share middleware restore the route's
+        # choice (nonce for the prompt, ``script-src 'none'`` for snapshots).
+        "X-Share-CSP": csp,
+    }
+    return HTMLResponse(content=content, status_code=status, headers=headers)
+
+
+def _prompt_response(
+    *,
+    digits: int | None = None,
+    error: str | None = None,
+    status: int = 200,
+    disabled: bool = False,
+) -> HTMLResponse:
+    nonce = secrets.token_urlsafe(16)
+    return _html(
+        _prompt_page(digits=digits, error=error, disabled=disabled, nonce=nonce),
+        status,
+        nonce=nonce,
+    )
+
+
+def _gone_response() -> HTMLResponse:
+    return _html(_gone_page(), status=404)
+
+
+async def _read_capped_body(request: Request) -> bytes:
+    """Read the body with a hard cap; never buffer a hostile payload."""
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > SHARE_BODY_CAP_BYTES
+    ):
+        raise HTTPException(status_code=413, detail="Request body too large")
+    raw = await request.body()
+    if len(raw) > SHARE_BODY_CAP_BYTES:
+        raise HTTPException(status_code=413, detail="Request body too large")
+    return raw
+
+
+def _attempt_token(raw: bytes) -> str:
+    try:
+        payload = json.loads(raw)
+    except (TypeError, ValueError):
+        return ""
+    if not isinstance(payload, dict):
+        return ""
+    return str(payload.get("token") or "")
+
+
+async def _share_unlock_guard(
+    request: Request,
+    _ip_limit=Depends(rate_limit("share_unlock_ip", max_requests=30, window=60)),  # noqa: B008
+) -> None:
+    """Per-IP plus per-attempted-token budgets, before any bcrypt work.
+
+    An unknown token is charged exactly like a wrong passcode for a real link
+    (5 per hour, 20 per day), so random-token probing is not free.
+    """
+    raw = await _read_capped_body(request)
+    token = _attempt_token(raw)
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest() if token else "missing"
+    await check_account_limit(
+        "share_unlock_token",
+        digest,
+        max_requests=5,
+        window=3600,
+        bucket="share",
+        detail="Too many attempts for this link. Please try again later.",
+    )
+    await check_account_limit(
+        "share_unlock_token_life",
+        digest,
+        max_requests=20,
+        window=86400,
+        bucket="share",
+        detail="Too many attempts for this link. Please try again later.",
+    )
 
 
 def _is_closed(link, *, now: dt.datetime | None = None) -> bool:
@@ -161,8 +258,39 @@ def _link_id_from_cookie(value: str | None) -> UUID | None:
         return None
 
 
-async def _active_link(db, token: str):
-    return await shares.load_link_by_token(db, token=token)
+async def _link_available(db, link) -> bool:
+    """The record behind the link must still be owned and live.
+
+    A deactivated tenant, a deleted owner (``created_by_user_id`` goes NULL via
+    the FK) or a deactivated owner closes the link even before expiry.
+    """
+    from app.models.enums import IntegrationStatus
+    from app.models.tenant_model import TenantModel
+    from app.models.user_integration import UserIntegration
+    from app.models.user_model import UserModel
+
+    if link.created_by_user_id is None or link.created_by_integration_id is None:
+        return False
+    tenant = await db.get(TenantModel, link.tenant_id)
+    if tenant is None or not tenant.is_active:
+        return False
+    owner = await db.get(UserModel, link.created_by_user_id)
+    if owner is None or not owner.is_active:
+        return False
+    integration = await db.get(UserIntegration, link.created_by_integration_id)
+    return integration is not None and integration.status == IntegrationStatus.ACTIVE
+
+
+def _snapshot_response(link) -> HTMLResponse | None:
+    body = shares.serve_snapshot(link)
+    if not body:
+        return None
+    return _html(body)
+
+
+def _dummy_verify(passcode: str) -> None:
+    """Spend the same bcrypt work for an unknown token, off the event loop."""
+    verify_password(passcode, _dummy_hash())
 
 
 @router.get("/share", include_in_schema=False)
@@ -179,79 +307,60 @@ async def share_root(request: Request):
                     link is not None
                     and shares.is_live(link)
                     and shares.cookie_matches(link, cookie)
+                    and await _link_available(db, link)
                 ):
-                    return _html(shares.serve_snapshot(link))
-    return _html(_prompt_page())
-
-
-@router.get("/share/{token}", include_in_schema=False)
-@policy(RouteClass.PUBLIC)
-async def share_token_page(token: str, request: Request):
-    """Cookie → frozen snapshot; otherwise a prompt; dead tokens → gone."""
-    async with AsyncSessionLocal() as db:
-        with tenant_context.system_scope("share:token"):
-            link = await _active_link(db, token)
-            if link is None or _is_closed(link):
-                return _html(_gone_page(), status=404)
-            cookie = request.cookies.get(shares.SHARE_COOKIE_NAME)
-            if shares.cookie_matches(link, cookie) and shares.is_live(link):
-                return _html(shares.serve_snapshot(link))
-            locked = shares.locked_for_minutes(link)
-            if locked:
-                return _html(
-                    _prompt_page(
-                        error=(
-                            "Too many wrong codes. This link is locked for "
-                            f"{locked} minutes."
-                        )
-                    ),
-                    status=429,
-                )
-            return _html(_prompt_page(digits=link.passcode_length))
+                    response = _snapshot_response(link)
+                    if response is not None:
+                        return response
+    return _prompt_response()
 
 
 @router.post("/share", include_in_schema=False)
 @policy(RouteClass.PUBLIC)
-async def share_unlock(request: Request):
+async def share_unlock(
+    request: Request,
+    _guard=Depends(_share_unlock_guard),
+):
     """Verify the passcode and return the frozen snapshot (one-time cookie)."""
     try:
         payload = await request.json()
     except Exception:
-        return _html(_gone_page(), status=404)
+        return _gone_response()
     if not isinstance(payload, dict):
-        return _html(_gone_page(), status=404)
+        return _gone_response()
     token = str(payload.get("token") or "")
     passcode = str(payload.get("passcode") or "")
     if not token:
-        return _html(_gone_page(), status=404)
+        return _gone_response()
 
     async with AsyncSessionLocal() as db:
         with tenant_context.system_scope("share:unlock"):
-            link = await _active_link(db, token)
-            if link is None or _is_closed(link):
-                # Uniform timing for unknown/dead tokens: spend one bcrypt check.
-                verify_password(passcode, _dummy_hash())
-                return _html(_gone_page(), status=404)
+            link = await shares.load_link_by_token(db, token=token)
+            if link is None or _is_closed(link) or not await _link_available(db, link):
+                # Uniform timing for unknown/dead tokens: one bcrypt check.
+                await anyio.to_thread.run_sync(_dummy_verify, passcode)
+                return _gone_response()
 
             try:
                 outcome = await shares.verify_passcode(db, link=link, passcode=passcode)
             except shares.ShareUnavailableError:
                 await db.rollback()
-                return _html(_gone_page(), status=404)
+                return _gone_response()
             except shares.ShareLockedError as exc:
                 await db.rollback()
-                return _html(
-                    _prompt_page(
-                        error=(
-                            "Too many wrong codes. This link is locked for "
-                            f"{exc.minutes} minutes."
-                        )
+                return _prompt_response(
+                    error=(
+                        "Too many wrong codes. This link is locked for "
+                        f"{exc.minutes} minutes."
                     ),
                     status=429,
                 )
 
             if outcome.ok:
                 snapshot = shares.serve_snapshot(link)
+                if not snapshot:
+                    await db.rollback()
+                    return _gone_response()
                 cookie = shares.make_share_cookie(link)
                 await db.commit()
                 response = _html(snapshot)
@@ -276,17 +385,15 @@ async def share_unlock(request: Request):
                     patient_id=patient_id,
                     link_id=link_id,
                 )
-                return _html(
-                    _prompt_page(
-                        error=(
-                            "Too many wrong codes. This link is locked for "
-                            f"{outcome.lockout_minutes} minutes."
-                        )
+                return _prompt_response(
+                    error=(
+                        "Too many wrong codes. This link is locked for "
+                        f"{outcome.lockout_minutes} minutes."
                     ),
                     status=429,
                 )
-            return _html(
-                _prompt_page(error=f"That code isn't right. {outcome.tries_left} tries left."),
+            return _prompt_response(
+                error=f"That code isn't right. {outcome.tries_left} tries left.",
                 status=401,
             )
 
@@ -320,8 +427,12 @@ class ShareSecurityHeadersMiddleware:
         async def send_with_headers(message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in SECURITY_HEADERS.items():
+                for name, value in _BASE_HEADERS.items():
                     headers[name] = value
+                route_csp = headers.get("x-share-csp")
+                headers["content-security-policy"] = route_csp or _csp(None)
+                if route_csp:
+                    del headers["x-share-csp"]
             await send(message)
 
         await self.app(scope, receive, send_with_headers)

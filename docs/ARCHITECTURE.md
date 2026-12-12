@@ -172,6 +172,12 @@ or a terminal auth failure revokes its links in the same transaction.
 Lifecycle: `record` (owner artifact, erased with the patient/tenant).
 Downgrade drops the table.
 
+**2026-12-12 — `0045_share_link_phi_clear` (share-link PHI clearing).**
+Makes `share_links.snapshot_html` nullable. Revocation clears the body in the
+same transaction and an hourly sweep clears expired bodies, while the metadata
+row (id, dates, status) survives for the owner's list and the neutral gone
+page. Downgrade refuses to restore `NOT NULL` while cleared rows exist.
+
 **2026-12-12 — `0043_visit_summary_cache` (deterministic visit summary).**
 Adds `patient_summary_state` (one `summary_dirty_at` watermark per patient) and
 `visit_summary_cache` (rendered HTML/PDF keyed by

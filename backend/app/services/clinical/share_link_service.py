@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+import anyio
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,7 +57,11 @@ WINDOW_SECONDS = 60 * 60
 LOCKOUT_MINUTES = 15
 
 SHARE_COOKIE_NAME = "__Host-ha_share"
-SHARE_COOKIE_TTL_SECONDS = 30 * 60
+#: The cookie is a bearer credential for one link: keep it short-lived.
+SHARE_COOKIE_TTL_SECONDS = 10 * 60
+#: Domain-separated from the session/JWT key: a share cookie can never verify
+#: as a session token, and vice versa.
+_SHARE_COOKIE_LABEL = b"health-assistant:share-cookie:v1"
 
 #: Fixed, PHI-free lockout notice.
 LOCKED_NOTIFICATION_CODE = "share_link_locked"
@@ -133,11 +138,14 @@ def share_url(token: str) -> str:
 
 
 def _cookie_secret() -> bytes:
-    return (settings.HA_SESSION_KEY or "share-cookie-fallback").encode("utf-8")
+    root = settings.HA_SESSION_KEY or settings.HA_DATA_KEY
+    if not root:
+        raise RuntimeError("share-cookie key unavailable: HA_SESSION_KEY is not configured")
+    return hmac.new(root.encode("utf-8"), _SHARE_COOKIE_LABEL, hashlib.sha256).digest()
 
 
 def make_share_cookie(link: ShareLink, *, now: dt.datetime | None = None) -> str:
-    """A signed, link-bound cookie value for the 30-minute verified window."""
+    """A signed, link-bound bearer cookie for the short verified window."""
     expires = int((_utcnow(now) + dt.timedelta(seconds=SHARE_COOKIE_TTL_SECONDS)).timestamp())
     message = f"{link.id}:{expires}:{link.token_hash}".encode()
     signature = hmac.new(_cookie_secret(), message, hashlib.sha256).hexdigest()
@@ -248,7 +256,7 @@ async def create_share_link(
         tenant_id=tenant_id,
         patient_id=patient_id,
         token_hash=_hash_token(token),
-        passcode_hash=get_password_hash(passcode),
+        passcode_hash=await anyio.to_thread.run_sync(get_password_hash, passcode),
         passcode_length=passcode_length,
         expires_at=expires_at,
         status=ShareLinkStatus.ACTIVE,
@@ -307,6 +315,9 @@ async def revoke_share_link(
     if link.status != ShareLinkStatus.REVOKED:
         link.status = ShareLinkStatus.REVOKED
         link.revoked_at = _utcnow(now)
+        # PHI is erased with the revocation; the metadata row remains so the
+        # owner still sees the link's status.
+        link.snapshot_html = None
         await log_audit_action(
             tenant_id=link.tenant_id,
             user_id=revoked_by_user_id,
@@ -345,8 +356,28 @@ async def revoke_share_links_for_integration(
         .values(
             status=ShareLinkStatus.REVOKED,
             revoked_at=_utcnow(now),
+            snapshot_html=None,
             updated_at=_utcnow(now),
         )
+    )
+    return int(result.rowcount or 0)
+
+
+async def clear_expired_share_link_snapshots(
+    db: AsyncSession, *, now: dt.datetime | None = None
+) -> int:
+    """Erase PHI from expired snapshots; keep the metadata row for the list.
+
+    Runs hourly from the worker and is safe to re-run: only rows that still
+    carry a body are updated.
+    """
+    result = await db.execute(
+        update(ShareLink)
+        .where(
+            ShareLink.expires_at <= _utcnow(now),
+            ShareLink.snapshot_html.is_not(None),
+        )
+        .values(snapshot_html=None, updated_at=_utcnow(now))
     )
     return int(result.rowcount or 0)
 
@@ -394,7 +425,7 @@ def locked_for_minutes(link: ShareLink, *, now: dt.datetime | None = None) -> in
     return max(1, int((remaining.total_seconds() + 59) // 60))
 
 
-def serve_snapshot(link: ShareLink) -> str:
+def serve_snapshot(link: ShareLink) -> str | None:
     """The frozen bytes stored at creation — no re-render, no clinical read."""
     return link.snapshot_html
 
@@ -429,7 +460,7 @@ async def verify_passcode(
     if row.status != ShareLinkStatus.ACTIVE or row.expires_at <= moment:
         raise ShareUnavailableError()
 
-    if verify_password(passcode, row.passcode_hash):
+    if await anyio.to_thread.run_sync(verify_password, passcode, row.passcode_hash):
         await log_audit_action(
             tenant_id=row.tenant_id,
             user_id=None,
@@ -539,6 +570,7 @@ __all__ = [
     "ShareLockedError",
     "SharePasscodeError",
     "ShareUnavailableError",
+    "clear_expired_share_link_snapshots",
     "cookie_matches",
     "create_share_link",
     "is_live",

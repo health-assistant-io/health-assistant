@@ -8,9 +8,11 @@ cookie window, frozen snapshots, and no token/passcode/summary in logs.
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import hashlib
 import logging
+import time
 import uuid
 from unittest.mock import AsyncMock, MagicMock
 
@@ -26,12 +28,20 @@ from app.models.notification import Notification, NotificationRecipient
 from app.models.share_link import ShareLink, ShareLinkStatus
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
-from app.models.user_model import UserModel
+from app.models.user_model import Role, UserModel
 from app.services.clinical import share_link_service as shares
 
 
 def _ts() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
+
+
+@pytest.fixture(autouse=True)
+def _test_rate_ceilings(monkeypatch):
+    """Keep the per-IP cap from leaking across tests; token caps stay in code."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "HA_RATELIMIT_DEFAULT", 10000)
 
 
 @pytest_asyncio.fixture
@@ -125,18 +135,23 @@ async def _set_link(link_id, **values) -> None:
 
 
 @pytest.mark.asyncio
-async def test_public_page_headers_and_no_external_asset(client, world):
+async def test_public_page_headers_and_csp(client, world):
     _, token, _ = await _make_link(world)
-    response = await client.get(f"/share/{token}")
+    response = await client.get("/share")
 
     assert response.status_code == 200
-    assert "Enter the 6-digit code" in response.text
+    assert "Enter the code" in response.text
     assert response.headers["cache-control"] == "no-store"
     assert "noindex" in response.headers["x-robots-tag"]
     assert response.headers["referrer-policy"] == "no-referrer"
     csp = response.headers["content-security-policy"]
     assert "default-src 'none'" in csp
+    assert "script-src 'nonce-" in csp
+    assert "script-src 'unsafe-inline'" not in csp
     assert "http://" not in csp and "https://" not in csp
+
+    # The token never has a route of its own (it would be logged by nginx).
+    assert (await client.get(f"/share/{token}")).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -147,9 +162,10 @@ async def test_unlock_sets_host_cookie_and_refresh_serves_snapshot(client, world
     assert unlocked.status_code == 200
     assert "Visit summary" in unlocked.text
     assert "Maria Owner" in unlocked.text
+    assert "script-src 'none'" in unlocked.headers["content-security-policy"]
     set_cookie = unlocked.headers["set-cookie"]
     assert set_cookie.startswith("__Host-ha_share=")
-    assert "Max-Age=1800" in set_cookie
+    assert "Max-Age=600" in set_cookie
     assert "Secure" in set_cookie
     assert "HttpOnly" in set_cookie
     assert "Path=/" in set_cookie
@@ -160,26 +176,17 @@ async def test_unlock_sets_host_cookie_and_refresh_serves_snapshot(client, world
     assert refreshed.status_code == 200
     assert refreshed.text == unlocked.text
 
-    path_refresh = await client.get(
-        f"/share/{token}", cookies={"__Host-ha_share": cookie}
-    )
-    assert path_refresh.status_code == 200
-    assert path_refresh.text == unlocked.text
-
 
 @pytest.mark.asyncio
 async def test_expired_revoked_unknown_and_wrong_token_are_identical_bytes(client, world):
     expired, expired_token, expired_code = await _make_link(world)
     revoked, revoked_token, revoked_code = await _make_link(world)
     await _set_link(expired.id, expires_at=_ts() - dt.timedelta(minutes=1))
-    await _set_link(revoked.id, status=ShareLinkStatus.REVOKED)
+    await _set_link(revoked.id, status=ShareLinkStatus.REVOKED, snapshot_html=None)
 
-    gone_get = (await client.get("/share/not-a-real-token")).text
-    assert (await client.get(f"/share/{expired_token}")).text == gone_get
-    assert (await client.get(f"/share/{revoked_token}")).text == gone_get
-
+    unknown_token = f"unknown-{uuid.uuid4().hex}"
     unknown_post = await client.post(
-        "/share", json={"token": "not-a-real-token", "passcode": "000000"}
+        "/share", json={"token": unknown_token, "passcode": "000000"}
     )
     expired_post = await client.post(
         "/share", json={"token": expired_token, "passcode": expired_code}
@@ -188,7 +195,8 @@ async def test_expired_revoked_unknown_and_wrong_token_are_identical_bytes(clien
         "/share", json={"token": revoked_token, "passcode": revoked_code}
     )
     assert unknown_post.status_code == expired_post.status_code == revoked_post.status_code == 404
-    assert unknown_post.text == expired_post.text == revoked_post.text == gone_get
+    assert unknown_post.text == expired_post.text == revoked_post.text
+    assert "This link is no longer available" in unknown_post.text
 
 
 @pytest.mark.asyncio
@@ -221,6 +229,7 @@ async def test_lockout_after_five_and_owner_notified(client, world):
         row = await db.get(ShareLink, link.id)
         assert row.attempt_count == 5
         assert row.locked_until is not None
+        locked_until = row.locked_until
         notifications = (
             (
                 await db.execute(
@@ -253,12 +262,20 @@ async def test_lockout_after_five_and_owner_notified(client, world):
     async with AsyncSessionLocal() as db:
         row = await db.get(ShareLink, link.id)
         assert row.attempt_count == 5, "a locked link must not keep counting"
+        assert row.locked_until == locked_until, "a locked link must not extend its lock"
 
 
 @pytest.mark.asyncio
 async def test_lifetime_cap_twenty(client, world, monkeypatch):
     link, token, _ = await _make_link(world)
     monkeypatch.setattr(shares, "verify_password", lambda *a, **k: False)
+    # The Redis per-token budget would stop at 5; this test is the DB lifetime.
+    import app.api.public_share as public_share
+
+    async def _noop_limit(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(public_share, "check_account_limit", _noop_limit)
 
     for attempt in range(1, 21):
         # Reset only the hourly window so the lifetime counter is the trigger.
@@ -351,3 +368,128 @@ async def test_token_passcode_and_summary_never_in_logs(client, world, caplog, m
     assert passcode not in text
     assert "ZEBRA-SUMMARY-CANARY" not in text
     assert hashlib.sha256(token.encode()).hexdigest() not in text
+
+
+@pytest.mark.asyncio
+async def test_per_ip_throttle_applies_before_the_handler(client, world, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "HA_RATELIMIT_DEFAULT", 2)
+    statuses = []
+    for _ in range(3):
+        response = await client.post(
+            "/share",
+            json={"token": f"ip-{uuid.uuid4().hex}", "passcode": "000000"},
+        )
+        statuses.append(response.status_code)
+    assert statuses[:2] != [429, 429]
+    assert statuses[-1] == 429
+
+
+@pytest.mark.asyncio
+async def test_oversized_body_is_rejected_before_parsing(client, world):
+    body = '{"token":"' + ("x" * 5000) + '","passcode":"000000"}'
+    response = await client.post(
+        "/share", content=body, headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 413
+
+
+@pytest.mark.asyncio
+async def test_two_hundred_random_tokens_do_not_stall_an_authenticated_request(
+    client, world, monkeypatch
+):
+    # Keep Redis out of the measurement: the claim under test is that bcrypt
+    # runs off the event loop, not that Redis survives 200 concurrent probes.
+    import app.core.rate_limit as rate_limit_module
+    from tests._auth_helpers import auth_headers, create_user
+
+    class _AllowAll:
+        async def hit(self, key, *, limit, window):
+            return None
+
+    monkeypatch.setattr(rate_limit_module, "_LIMITER", _AllowAll())
+    user = await create_user(role=Role.USER, tenant_id=world["tenant_id"])
+    headers = await auth_headers(user)
+
+    async def timed_authenticated():
+        started = time.perf_counter()
+        response = await client.get("/api/v1/patients", headers=headers)
+        return response, time.perf_counter() - started
+
+    started = time.perf_counter()
+    tasks = [
+        client.post(
+            "/share",
+            json={"token": f"random-{uuid.uuid4().hex}", "passcode": "000000"},
+        )
+        for _ in range(200)
+    ]
+    authed, *probes = await asyncio.gather(timed_authenticated(), *tasks)
+
+    response, latency = authed
+    assert response.status_code == 200
+    assert latency < 5.0, f"authenticated request stalled for {latency:.2f}s"
+    assert time.perf_counter() - started < 20.0
+    assert all(probe.status_code in {404, 413, 429} for probe in probes)
+
+
+@pytest.mark.asyncio
+async def test_deactivated_tenant_and_deleted_owner_close_the_link(client, world):
+    _, tenant_token, tenant_code = await _make_link(world)
+    owner_link, owner_token, owner_code = await _make_link(world)
+
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            update(TenantModel)
+            .where(TenantModel.id == world["tenant_id"])
+            .values(is_active=False)
+        )
+        await db.commit()
+    assert (
+        await client.post("/share", json={"token": tenant_token, "passcode": tenant_code})
+    ).status_code == 404
+
+    async with AsyncSessionLocal() as db:
+        await db.execute(
+            update(TenantModel)
+            .where(TenantModel.id == world["tenant_id"])
+            .values(is_active=True)
+        )
+        await db.commit()
+        owner = await db.get(UserModel, world["owner_id"])
+        await db.delete(owner)
+        await db.commit()
+        link = await db.get(ShareLink, owner_link.id)
+        assert link is not None and link.created_by_user_id is None
+
+    assert (
+        await client.post("/share", json={"token": owner_token, "passcode": owner_code})
+    ).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_expiry_sweep_erases_snapshot_but_keeps_the_row(client, world):
+    link, token, _passcode = await _make_link(world)
+    await _set_link(link.id, expires_at=_ts() - dt.timedelta(minutes=1))
+
+    async with AsyncSessionLocal() as db:
+        cleared = await shares.clear_expired_share_link_snapshots(db)
+        await db.commit()
+        row = await db.get(ShareLink, link.id)
+
+    assert cleared in {1, 2}
+    assert row is not None
+    assert row.snapshot_html is None
+    assert row.status == ShareLinkStatus.ACTIVE
+    expired_post = await client.post(
+        "/share", json={"token": token, "passcode": "000000"}
+    )
+    assert expired_post.status_code == 404
+
+
+def test_expiry_sweep_is_scheduled_hourly():
+    from app.workers.celery_app import celery_app
+
+    entry = celery_app.conf.beat_schedule["prune-share-link-snapshots-hourly"]
+    assert entry["task"] == "app.workers.tasks.prune_share_link_snapshots"

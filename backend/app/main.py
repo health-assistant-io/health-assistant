@@ -588,6 +588,7 @@ app.include_router(api_router)
 # outside /api/v1 so session middleware never touches it; the route declares
 # ``public`` and ignores session cookies entirely.
 app.include_router(public_share_router)
+# Outermost share-page headers: it must win over the global baseline CSP.
 app.add_middleware(ShareSecurityHeadersMiddleware)
 # /ready is a root-level ingress probe (plan 64 §1.4) — outside the
 # versioned API on purpose (no /api prefix; the session/CSRF middleware and

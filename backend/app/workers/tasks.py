@@ -441,6 +441,30 @@ async def prune_visit_summary_cache():
         await db.close()
 
 
+@celery_app.task(name="app.workers.tasks.prune_share_link_snapshots")
+@async_task
+async def prune_share_link_snapshots():
+    """Erase PHI from expired share links; keep the metadata row (W3.4).
+
+    Revocation clears the body in the same transaction. Expiry is time-based,
+    so this hourly sweep is the backstop for links nobody revokes. The row
+    survives so the owner's list still shows ``expired``.
+    """
+    from app.services.clinical.share_link_service import (
+        clear_expired_share_link_snapshots,
+    )
+
+    db, _engine = get_async_session()
+    try:
+        async with db:
+            cleared = await clear_expired_share_link_snapshots(db)
+            await db.commit()
+            if cleared:
+                logger.info("Cleared %d expired share-link snapshot(s).", cleared)
+    finally:
+        await db.close()
+
+
 @celery_app.task(name="app.workers.tasks.expire_access_elevations")
 @async_task
 async def expire_access_elevations():

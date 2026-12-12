@@ -118,6 +118,12 @@ def test_migration_creates_table_rls_and_round_trips(scratch_db):
                 (TABLE,),
             )
             assert any("token_hash" in row[0] for row in cur.fetchall())
+            cur.execute(
+                "SELECT is_nullable FROM information_schema.columns "
+                "WHERE table_name = %s AND column_name = 'snapshot_html'",
+                (TABLE,),
+            )
+            assert cur.fetchone()[0] == "YES"
         conn.commit()
 
         _alembic("downgrade", BEFORE, url)
