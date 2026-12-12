@@ -608,7 +608,7 @@ app.include_router(api_router)
 app.include_router(public_share_router)
 # Outermost share-page headers: it must win over the global baseline CSP.
 app.add_middleware(ShareSecurityHeadersMiddleware)
-# Plan 89-4a: every deprecated ``/api/v1/ai-assistance/*`` response carries the
+# Plan 89-4a: every old-path ``/api/v1/ai-assistance/*`` response carries the
 # exact family ``Deprecation``/``Sunset`` headers; the canonical
 # ``/api/v1/chat/*`` and ``/api/v1/tools/catalog`` paths carry neither. An
 # outermost ASGI layer (not a dependency) is required because the explicit

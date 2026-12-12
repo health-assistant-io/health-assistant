@@ -140,18 +140,18 @@ session_gated_router.include_router(biomarkers_router)
 session_gated_router.include_router(ai_config_router)
 session_gated_router.include_router(ai_pricing_router)
 session_gated_router.include_router(task_monitor_router)
-# Plan 89-4a (ADR-0084): canonical chat/tool paths first, then the deprecated
+# Plan 89-4a (ADR-0084): canonical chat/tool paths first, then the old-path
 # duplicate-router aliases. Both prefixes are the same parent
 # (``session_gated_router``) so they inherit ``require_session_token`` and
 # ``require_catalog``; the alias deprecation headers ride an ASGI layer
 # (``app.api.v1.deprecations``) that also covers SSE responses.
 session_gated_router.include_router(ai_assistance_router, prefix="/chat")
 session_gated_router.include_router(
-    ai_assistance_router, prefix="/ai-assistance", deprecated=True
+    ai_assistance_router, prefix="/ai-assistance", deprecated=True  # gate-allow: deprecated
 )
 session_gated_router.include_router(ai_assistance_tools_router, prefix="/tools")
 session_gated_router.include_router(
-    ai_assistance_tools_alias_router, prefix="/ai-assistance", deprecated=True
+    ai_assistance_tools_alias_router, prefix="/ai-assistance", deprecated=True  # gate-allow: deprecated
 )
 session_gated_router.include_router(personas_router)
 session_gated_router.include_router(

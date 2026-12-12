@@ -735,7 +735,7 @@ RULES: tuple[RouteRule, ...] = (
     ),
     # --- AI -------------------------------------------------------------------
     # Plan 89-4a (ADR-0084): canonical chat and tool-catalog paths carry the
-    # exact same permission/scope floor as the deprecated ``/ai-assistance``
+    # exact same permission/scope floor as the old-path ``/ai-assistance``
     # alias they replace. ``/tools/catalog`` is the user-scope AI tool list.
     _rule(
         "chat",

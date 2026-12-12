@@ -71,10 +71,10 @@ from app.services.proposals.hitl_resolver import (
 from app.utils.prompt_guard import check_user_input_safety
 
 #: Chat surface — mounted at canonical ``/chat`` and (for one compatibility
-#: window) at the deprecated ``/ai-assistance`` alias (ADR-0084).
+#: window) at the old-path ``/ai-assistance`` alias (ADR-0084).
 router = APIRouter(tags=["AI Assistance"])
 
-#: The AI tool catalog — canonical ``/tools/catalog``; the legacy
+#: The AI tool catalog — canonical ``/tools/catalog``; the old-path
 #: ``/ai-assistance/tools`` path is a thin route alias to the same handler.
 tools_router = APIRouter(tags=["AI Tools"])
 tools_alias_router = APIRouter(tags=["AI Assistance"])

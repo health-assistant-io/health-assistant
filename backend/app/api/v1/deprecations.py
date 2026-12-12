@@ -1,6 +1,6 @@
 """Deprecation response headers for the plan-89 route aliases (ADR-0084).
 
-Every deprecated health chat alias (``/api/v1/ai-assistance/*``) returns the
+Every old-path health chat alias (``/api/v1/ai-assistance/*``) returns the
 RFC 9745 ``Deprecation`` header (an ``@``-prefixed unix timestamp for the
 canonical-path release) and an RFC 8594 ``Sunset`` HTTP-date. The canonical
 ``/api/v1/chat/*`` and ``/api/v1/tools/catalog`` paths carry neither.
