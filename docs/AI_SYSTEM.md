@@ -309,6 +309,8 @@ A persona is an additive overlay on the code-owned base prompt, never a replacem
 
 **Audit.** Every admin mutation writes a required same-transaction `persona.*` row (ids, scope, version, changed field names, content hash, stable reason; never prompt text or matched PHI), and an injected audit failure rolls the mutation back. The switch writes `persona.switch`; per-turn attribution lives on `chat_messages.metadata_json` and `ai_call_logs`.
 
+**Frontend surfaces.** The user rail exposes `Settings → Personas` (`/settings/personas`) and the scope-tiered admin rails expose `Personas` at `/admin/tenant/personas` and `/admin/system/personas`; both admin routes are permission-guarded (`persona:read`) so a direct URL never mounts for a non-admin, while write buttons check `persona:write`. The list → full-page editor uses `SettingsPageHeader`/`AdminResourceTable` and `TemplatePromptField`/`ToolAccessMatrix`/`AdminResourceEditor` from the library. Tenant/system rows are read-only to their admins' non-editors and offer Duplicate; publish shows the version diff and requires a change note; publish/default/lock/delete ride the global `persona_admin` step-up prompt. Health-specific UX: the tool matrix is narrow-only (PHI badges on patient-data rows, managed-by-org locks), the preview uses synthetic values only, and PHI text blocks tenant/system saves while a user save shows the attestation modal. Persona names and descriptions are authored data, never `t()`; all UI copy lands in the six dictionaries.
+
 ---
 
 ## 5. How to Create New AI Functionalities

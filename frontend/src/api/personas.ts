@@ -72,6 +72,91 @@ export interface PersonaTool {
   locked_decision: string | null;
 }
 
+export interface PersonaLocale {
+  id: string;
+  locale: string;
+  revision: number;
+  name: string;
+  description: string;
+  language_notes: string;
+  status: string;
+  source: string;
+  content_hash: string;
+}
+
+export interface PersonaSkill {
+  skill_key: string;
+  activation: 'always' | 'off' | string;
+  variables: Record<string, unknown>;
+  priority: number;
+  skill_version_id: string | null;
+}
+
+export interface PersonaToolsResponse {
+  tools: PersonaTool[];
+  rules: PersonaToolRule[];
+  unavailable_tools: string[];
+}
+
+export interface PersonaPreview {
+  rendered: string;
+  language_notes: string;
+  token_estimate: number;
+  unknown_variables: string[];
+}
+
+export interface PersonaDiff {
+  from_version: PersonaVersion | null;
+  to_version: PersonaVersion;
+  changed: string[];
+  from_hash: string | null;
+  to_hash: string;
+}
+
+export interface ToolPolicyRule {
+  tool_key: string;
+  decision: 'allow' | 'deny';
+  locked: boolean;
+  config_profile_id: string | null;
+}
+
+export interface ToolPolicy {
+  scope: string;
+  allowlist_mode: 'open' | 'closed' | string;
+  rules: ToolPolicyRule[];
+}
+
+export interface PersonaLocaleInput {
+  locale: string;
+  name: string;
+  description: string;
+  language_notes: string;
+}
+
+export interface PersonaSkillInput {
+  skill_key: string;
+  activation: 'always' | 'off';
+  variables: Record<string, unknown>;
+  priority: number;
+  skill_version_id: string | null;
+}
+
+export interface PersonaWritePayload {
+  name: string;
+  description: string;
+  icon: string;
+  accent: string;
+  prompt_template: string;
+  response_language: string;
+  language_notes: string;
+  tool_rules?: Record<string, ToolRuleMode>;
+  skill_defaults?: PersonaSkillInput[];
+  locale_variants?: PersonaLocaleInput[];
+  generation_config?: Record<string, unknown>;
+  template_engine?: string;
+  phi_attestation?: boolean;
+}
+
 export interface PersonaBootstrap {
   enabled: boolean;
   personas: Persona[];
@@ -149,5 +234,236 @@ export async function setPersonaDefault(personaId: string): Promise<PersonaDefau
   const response = await api.put<PersonaDefault>('/personas/default', {
     persona_id: personaId,
   });
+  return response.data;
+}
+
+/** The typed machine detail carried by a persona error body, or null. */
+export interface PersonaErrorDetail {
+  code: string;
+  message: string;
+  fields: Array<Record<string, unknown>>;
+}
+
+export function personaErrorDetail(error: unknown): PersonaErrorDetail | null {
+  const response = (error as { response?: { data?: unknown } })?.response;
+  if (!isRecord(response?.data)) return null;
+  const detail = response.data.detail;
+  if (!isRecord(detail) || typeof detail.code !== 'string') return null;
+  return {
+    code: detail.code,
+    message: typeof detail.message === 'string' ? detail.message : '',
+    fields: Array.isArray(detail.fields)
+      ? detail.fields.filter(isRecord)
+      : [],
+  };
+}
+
+/**
+ * Base path for the persona surface. The `user` scope is the public
+ * `/personas` router; tenant/system editing lives on the two admin routers
+ * (plan 87c §4.8.1). The scope is derived from the surface, never from a
+ * client-supplied owner.
+ */
+const ADMIN_BASE = {
+  tenant: '/admin/personas',
+  system: '/admin/system/personas',
+} as const;
+
+function baseFor(scope: PersonaScope): string {
+  return scope === 'user' ? '/personas' : ADMIN_BASE[scope];
+}
+
+export async function listAdminPersonas(scope: 'tenant' | 'system'): Promise<Persona[]> {
+  const response = await api.get<Persona[]>(baseFor(scope));
+  return response.data;
+}
+
+export async function getPersonaForScope(
+  scope: PersonaScope,
+  personaId: string,
+): Promise<Persona> {
+  const response = await api.get<Persona>(`${baseFor(scope)}/${personaId}`);
+  return response.data;
+}
+
+export async function createPersonaForScope(
+  scope: PersonaScope,
+  payload: PersonaWritePayload,
+): Promise<Persona> {
+  const response = await api.post<Persona>(baseFor(scope), payload);
+  return response.data;
+}
+
+export async function updatePersonaForScope(
+  scope: PersonaScope,
+  personaId: string,
+  payload: PersonaWritePayload,
+): Promise<Persona> {
+  const response = await api.patch<Persona>(`${baseFor(scope)}/${personaId}`, payload);
+  return response.data;
+}
+
+export async function deletePersonaForScope(
+  scope: PersonaScope,
+  personaId: string,
+): Promise<void> {
+  await api.delete(`${baseFor(scope)}/${personaId}`);
+}
+
+export async function duplicatePersona(personaId: string): Promise<Persona> {
+  const response = await api.post<Persona>(`/personas/${personaId}/duplicate`, {});
+  return response.data;
+}
+
+export async function getPersonaLocales(personaId: string): Promise<PersonaLocale[]> {
+  const response = await api.get<PersonaLocale[]>(`/personas/${personaId}/locales`);
+  return response.data;
+}
+
+export async function putPersonaLocales(
+  personaId: string,
+  locales: PersonaLocaleInput[],
+): Promise<PersonaLocale[]> {
+  const response = await api.put<PersonaLocale[]>(`/personas/${personaId}/locales`, {
+    locales,
+  });
+  return response.data;
+}
+
+export async function getPersonaTools(personaId: string): Promise<PersonaToolsResponse> {
+  const response = await api.get<PersonaToolsResponse>(`/personas/${personaId}/tools`);
+  return response.data;
+}
+
+export async function listPersonaTools(): Promise<PersonaToolsResponse> {
+  const response = await api.get<PersonaToolsResponse>('/personas/tools');
+  return response.data;
+}
+
+export async function putPersonaTools(
+  personaId: string,
+  toolRules: Record<string, ToolRuleMode>,
+): Promise<PersonaToolsResponse> {
+  const response = await api.put<PersonaToolsResponse>(`/personas/${personaId}/tools`, {
+    tool_rules: toolRules,
+  });
+  return response.data;
+}
+
+export async function getPersonaSkills(personaId: string): Promise<PersonaSkill[]> {
+  const response = await api.get<PersonaSkill[]>(`/personas/${personaId}/skills`);
+  return response.data;
+}
+
+export async function putPersonaSkills(
+  personaId: string,
+  skills: PersonaSkillInput[],
+): Promise<PersonaSkill[]> {
+  const response = await api.put<PersonaSkill[]>(`/personas/${personaId}/skills`, {
+    skills,
+  });
+  return response.data;
+}
+
+export async function previewPersona(
+  personaId: string,
+  locale?: string,
+): Promise<PersonaPreview> {
+  const response = await api.post<PersonaPreview>(`/personas/${personaId}/preview`, {
+    locale,
+    values: {},
+  });
+  return response.data;
+}
+
+export async function publishPersona(
+  scope: 'tenant' | 'system',
+  personaId: string,
+  expectedHash?: string,
+): Promise<PersonaVersion> {
+  const response = await api.post<PersonaVersion>(
+    `${baseFor(scope)}/${personaId}/publish`,
+    { expected_hash: expectedHash },
+  );
+  return response.data;
+}
+
+export async function archivePersona(
+  scope: 'tenant' | 'system',
+  personaId: string,
+): Promise<Persona> {
+  const response = await api.post<Persona>(`${baseFor(scope)}/${personaId}/archive`);
+  return response.data;
+}
+
+export async function listPersonaVersions(
+  scope: 'tenant' | 'system',
+  personaId: string,
+): Promise<PersonaVersion[]> {
+  const response = await api.get<PersonaVersion[]>(
+    `${baseFor(scope)}/${personaId}/versions`,
+  );
+  return response.data;
+}
+
+export async function diffPersona(
+  scope: 'tenant' | 'system',
+  personaId: string,
+): Promise<PersonaDiff> {
+  const response = await api.get<PersonaDiff>(`${baseFor(scope)}/${personaId}/diff`);
+  return response.data;
+}
+
+export async function restorePersonaVersion(
+  scope: 'tenant' | 'system',
+  personaId: string,
+  versionId: string,
+): Promise<PersonaVersion> {
+  const response = await api.post<PersonaVersion>(
+    `${baseFor(scope)}/${personaId}/restore`,
+    { version_id: versionId },
+  );
+  return response.data;
+}
+
+export async function getAdminDefault(
+  scope: 'tenant' | 'system',
+): Promise<PersonaDefault> {
+  const response = await api.get<PersonaDefault>(`${baseFor(scope)}/default`);
+  return response.data;
+}
+
+export async function setAdminDefault(
+  scope: 'tenant' | 'system',
+  personaId: string,
+): Promise<PersonaDefault> {
+  const response = await api.put<PersonaDefault>(`${baseFor(scope)}/default`, {
+    persona_id: personaId,
+  });
+  return response.data;
+}
+
+export async function setAdminDefaultLock(
+  scope: 'tenant' | 'system',
+  locked: boolean,
+  personaId?: string,
+): Promise<PersonaDefault> {
+  const response = await api.post<PersonaDefault>(`${baseFor(scope)}/default/lock`, {
+    locked,
+    persona_id: personaId,
+  });
+  return response.data;
+}
+
+export async function getToolPolicy(scope: 'tenant' | 'system'): Promise<ToolPolicy> {
+  const response = await api.get<ToolPolicy>(`${baseFor(scope)}/tool-policy`);
+  return response.data;
+}
+
+export async function putToolPolicy(
+  scope: 'tenant' | 'system',
+  payload: { allowlist_mode: 'open' | 'closed'; rules: ToolPolicyRule[] },
+): Promise<ToolPolicy> {
+  const response = await api.put<ToolPolicy>(`${baseFor(scope)}/tool-policy`, payload);
   return response.data;
 }

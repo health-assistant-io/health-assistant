@@ -9,6 +9,25 @@ export const SETTINGS_GENERAL_PATH = '/settings/general';
 export const SETTINGS_APPEARANCE_PATH = '/settings/appearance';
 export const SETTINGS_NOTIFICATIONS_PATH = '/settings/notifications';
 export const SETTINGS_EXPORT_IMPORT_PATH = '/settings/export-import';
+export const SETTINGS_PERSONAS_PATH = '/settings/personas';
+export const ADMIN_TENANT_PERSONAS_PATH = '/admin/tenant/personas';
+export const ADMIN_SYSTEM_PERSONAS_PATH = '/admin/system/personas';
+
+/** The list route for each persona surface (plan 87c T5). */
+export function personaListPath(scope: 'user' | 'tenant' | 'system'): string {
+  if (scope === 'tenant') return ADMIN_TENANT_PERSONAS_PATH;
+  if (scope === 'system') return ADMIN_SYSTEM_PERSONAS_PATH;
+  return SETTINGS_PERSONAS_PATH;
+}
+
+/** The full-page editor route for one persona (`/new` when no id). */
+export function personaEditorPath(
+  scope: 'user' | 'tenant' | 'system',
+  personaId?: string,
+): string {
+  const base = personaListPath(scope);
+  return personaId ? `${base}/${personaId}` : `${base}/new`;
+}
 
 /**
  * Route guard for export/import: a plain USER holds `export:patient` for

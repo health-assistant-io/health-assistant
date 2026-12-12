@@ -51,6 +51,7 @@ describe('stepUpChallengeOf', () => {
   it('recognises the closed action set', () => {
     expect(isStepUpAction('role_change')).toBe(true);
     expect(isStepUpAction('mfa_change')).toBe(true);
+    expect(isStepUpAction('persona_admin')).toBe(true);
     expect(isStepUpAction('delete_everything')).toBe(false);
   });
 });

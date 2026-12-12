@@ -1540,6 +1540,7 @@
           "update",
           "archive",
           "delete",
+          "duplicate",
           "publish",
           "default",
           "lock",
@@ -1555,7 +1556,8 @@
             "publish": "persona:write",
             "default": "persona:write",
             "lock": "persona:write",
-            "export": "persona:write"
+            "export": "persona:write",
+            "duplicate": "persona:write"
           },
           "role_flag": {
             "read": "authenticated",
@@ -1566,7 +1568,8 @@
             "publish": "is_admin",
             "default": "is_admin",
             "lock": "is_admin",
-            "export": "authenticated"
+            "export": "authenticated",
+            "duplicate": "authenticated"
           }
         },
         "audit": {
@@ -1595,7 +1598,8 @@
               "persona.archive",
               "persona.duplicate",
               "persona.default.set",
-              "persona.default.lock"
+              "persona.default.lock",
+              "persona.version.restore"
             ]
           },
           "fields": [
@@ -1703,10 +1707,10 @@
             ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
-              "run": "ci/admin-surface",
-              "command": "pnpm test -- --run adminSurface",
+              "run": "career-assistant/frontend",
+              "command": "npm run test -- --run adminSurface",
               "exit": 0,
-              "date": "2026-12-11"
+              "date": "2026-12-12"
             }
           }
         },
