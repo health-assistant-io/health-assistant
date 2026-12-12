@@ -820,6 +820,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 482 routes resolve under the central resolver; 364 session routes enforce a permission + scope at the gate.
+- 483 routes resolve under the central resolver; 365 session routes enforce a permission + scope at the gate.
 - 118 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

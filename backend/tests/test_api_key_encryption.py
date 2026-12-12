@@ -299,10 +299,14 @@ async def test_create_provider_encrypts_api_key(monkeypatch):
     async def fake_commit():
         pass
 
+    async def fake_flush():
+        pass
+
     async def fake_refresh(p):
         captured["provider"] = p
 
     db.add = MagicMock()
+    db.flush = fake_flush
     db.commit = fake_commit
     db.refresh = fake_refresh
 
@@ -337,6 +341,9 @@ async def test_update_provider_preserves_key_when_masked_sent(monkeypatch):
             captured.update(stmt.compile().params)
 
     async def fake_commit():
+        pass
+
+    async def fake_flush():
         pass
 
     existing_provider = MagicMock()
@@ -381,6 +388,9 @@ async def test_update_provider_encrypts_new_plaintext(monkeypatch):
     async def fake_commit():
         pass
 
+    async def fake_flush():
+        pass
+
     existing = MagicMock()
     existing.api_key = None
 
@@ -418,6 +428,9 @@ async def test_update_provider_clears_key_when_none_explicitly(monkeypatch):
             captured["values"] = dict(stmt.compile().params)
 
     async def fake_commit():
+        pass
+
+    async def fake_flush():
         pass
 
     existing = MagicMock()

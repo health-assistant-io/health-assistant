@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "rule": "every route declares a policy or holds an entry; entries may only be removed into retired (monotonic shrink — ADR 0054)",
+  "rule": "every route declares a policy or holds an entry; entries may only be removed into retired (monotonic shrink)",
   "entries": [
     {
       "route": "DELETE /api/v1/admin/tenants/{tenant_id}",
@@ -26,6 +26,11 @@
       "route": "DELETE /api/v1/ai-config/task-assignments/{assignment_id}",
       "route_class": "session",
       "owner": "ai_config"
+    },
+    {
+      "route": "DELETE /api/v1/ai/prices/{override_id}",
+      "route_class": "session",
+      "owner": "ai_pricing"
     },
     {
       "route": "DELETE /api/v1/allergies/catalog/{catalog_id}",
@@ -418,22 +423,12 @@
       "owner": "ai_config"
     },
     {
-      "route": "DELETE /api/v1/ai/prices/{override_id}",
-      "route_class": "session",
-      "owner": "ai_pricing"
-    },
-    {
       "route": "GET /api/v1/ai/prices",
       "route_class": "session",
       "owner": "ai_pricing"
     },
     {
       "route": "GET /api/v1/ai/usage/costs",
-      "route_class": "session",
-      "owner": "ai_pricing"
-    },
-    {
-      "route": "PUT /api/v1/ai/prices",
       "route_class": "session",
       "owner": "ai_pricing"
     },
@@ -2098,6 +2093,11 @@
       "route": "PUT /api/v1/ai-config/task-assignments/{assignment_id}",
       "route_class": "session",
       "owner": "ai_config"
+    },
+    {
+      "route": "PUT /api/v1/ai/prices",
+      "route_class": "session",
+      "owner": "ai_pricing"
     },
     {
       "route": "PUT /api/v1/allergies/catalog/{catalog_id}",

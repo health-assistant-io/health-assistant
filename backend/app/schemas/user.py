@@ -154,6 +154,11 @@ class UserResponse(PublicUser):
     role: str = Field(default="user", description="User role: admin, manager, or user")
     tenant_id: UUID
     settings: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("settings", mode="before")
+    @classmethod
+    def _settings_not_none(cls, value: Any) -> Any:
+        return {} if value is None else value
     timezone: str | None = Field(
         default=None, description="IANA zone for reminder wall-clock times."
     )
