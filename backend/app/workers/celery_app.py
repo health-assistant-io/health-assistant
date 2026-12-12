@@ -81,6 +81,10 @@ celery_app.conf.update(
             "task": "app.workers.tasks.expire_patient_access_grants",
             "schedule": 900.0,  # 15 minutes — read paths are safe regardless
         },
+        "prune-visit-summary-cache-hourly": {
+            "task": "app.workers.tasks.prune_visit_summary_cache",
+            "schedule": 3600.0,  # hourly — 24 h TTL, on-read prune is the fast path
+        },
         "expire-access-elevations-every-15-minutes": {
             "task": "app.workers.tasks.expire_access_elevations",
             "schedule": 900.0,  # 15 minutes — the consultation predicate is safe regardless

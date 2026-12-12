@@ -154,7 +154,7 @@ jobs:
           # imports and renders inside the running backend container (no route
           # needed, no network: inline HTML only).
           docker compose --env-file .env -f docker/docker-compose.standalone.yml exec -T backend \
-            python -c "import weasyprint; weasyprint.HTML(string='<p>visit summary</p>').write_pdf('/tmp/summary-smoke.pdf'); print('summary-pdf-ok')"
+            python -c "import weasyprint; weasyprint.HTML(string='<p>Σύνοψη επίσκεψης — 5,6 mmol/L</p>').write_pdf('/tmp/summary-smoke.pdf'); print('summary-pdf-ok')"
 
       - name: Re-run is a no-op that keeps .env
         run: |

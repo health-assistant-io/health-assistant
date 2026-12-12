@@ -11,10 +11,15 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
+import psycopg2
 import pytest_asyncio
 from sqlalchemy import func, select, text
 
+from app.core.config import settings
+from app.core.data_lifecycle import LifecycleClass
 from app.core.database import AsyncSessionLocal
+from app.models.biomarker_model import BiomarkerDefinition
+from app.models.enums import CatalogScope
 from app.models.fhir.patient import Observation, Patient
 from app.models.patient_access_grant import (
     GrantPermission,
@@ -35,6 +40,8 @@ from app.services.clinical.visit_summary_service import (
     prune_expired_summary_cache,
     store_cached_summary,
 )
+from app.services.data_lifecycle.retention_service import effective_policy
+from tests._db_roles import APP_ROLE, app_role_password
 
 SINCE = dt.date(2026, 1, 1)
 
@@ -109,6 +116,7 @@ async def test_cache_key_changes_with_since(ctx):
             patient_id=ctx["patient_id"],
             since=dt.date(2026, 1, 1),
         )
+        await db.commit()
     async with AsyncSessionLocal() as db:
         await get_or_render_visit_summary(
             db,
@@ -116,6 +124,7 @@ async def test_cache_key_changes_with_since(ctx):
             patient_id=ctx["patient_id"],
             since=dt.date(2026, 6, 1),
         )
+        await db.commit()
     rows = await _cache_rows(ctx["tenant_id"], ctx["patient_id"])
     assert {row.since for row in rows} == {dt.date(2026, 1, 1), dt.date(2026, 6, 1)}
 
@@ -134,12 +143,14 @@ async def test_cache_hit_skips_render_until_watermark_moves(ctx, monkeypatch):
         await get_or_render_visit_summary(
             db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
         )
+        await db.commit()
     assert calls["n"] == 1
 
     async with AsyncSessionLocal() as db:
         await get_or_render_visit_summary(
             db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
         )
+        await db.commit()
     assert calls["n"] == 1
 
     async with AsyncSessionLocal() as db:
@@ -155,6 +166,7 @@ async def test_cache_hit_skips_render_until_watermark_moves(ctx, monkeypatch):
         await get_or_render_visit_summary(
             db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
         )
+        await db.commit()
     assert calls["n"] == 2
 
 
@@ -172,6 +184,7 @@ async def test_stale_row_regenerates_and_retention_deletes(ctx, monkeypatch):
         await get_or_render_visit_summary(
             db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
         )
+        await db.commit()
         row = (
             await db.execute(
                 select(VisitSummaryCache).where(
@@ -197,6 +210,7 @@ async def test_stale_row_regenerates_and_retention_deletes(ctx, monkeypatch):
         await get_or_render_visit_summary(
             db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
         )
+        await db.commit()
     assert calls["n"] == 2
 
     async with AsyncSessionLocal() as db:
@@ -315,3 +329,150 @@ async def test_tenant_scoping_and_rls_are_active(ctx):
     assert all(row[1] is True for row in rls)
     assert {row[0] for row in policies} == {"patient_summary_state", "visit_summary_cache"}
     assert state_count >= 1
+
+
+async def test_app_role_rls_blocks_cross_tenant_select_and_delete(ctx):
+    async with AsyncSessionLocal() as db:
+        await store_cached_summary(
+            db,
+            tenant_id=ctx["tenant_id"],
+            patient_id=ctx["patient_id"],
+            since=SINCE,
+            render_format="html",
+            content="<html>private</html>",
+        )
+        await mark_summary_dirty(db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"])
+        await db.commit()
+
+    other_tenant = uuid.uuid4()
+    conn = psycopg2.connect(
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        user=APP_ROLE,
+        password=app_role_password(),
+        dbname=settings.POSTGRES_DB,
+    )
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SET LOCAL app.tenant_id = %s", (str(other_tenant),))
+            cur.execute(
+                "SELECT count(*) FROM visit_summary_cache WHERE tenant_id = %s",
+                (ctx["tenant_id"],),
+            )
+            assert cur.fetchone()[0] == 0
+            cur.execute(
+                "DELETE FROM visit_summary_cache WHERE tenant_id = %s",
+                (ctx["tenant_id"],),
+            )
+            assert cur.rowcount == 0
+            cur.execute(
+                "SELECT count(*) FROM patient_summary_state WHERE tenant_id = %s",
+                (ctx["tenant_id"],),
+            )
+            assert cur.fetchone()[0] == 0
+        conn.commit()
+    finally:
+        conn.close()
+
+    assert len(await _cache_rows(ctx["tenant_id"], ctx["patient_id"])) == 1
+
+
+async def test_reference_range_edit_regenerates_the_next_summary(ctx, monkeypatch):
+    biomarker_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            BiomarkerDefinition(
+                id=biomarker_id,
+                tenant_id=ctx["tenant_id"],
+                slug=f"potassium-{biomarker_id.hex[:8]}",
+                name="Potassium",
+                scope=CatalogScope.TENANT,
+                reference_range_min=3.5,
+                reference_range_max=5.1,
+            )
+        )
+        await db.flush()
+        db.add(
+            Observation(
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_id"],
+                status="final",
+                code={"text": "Potassium"},
+                subject={"reference": f"Patient/{ctx['patient_id']}"},
+                biomarker_id=biomarker_id,
+                effective_datetime=_ts(),
+                value_quantity={"value": 6.2, "unit": "mmol/L"},
+            )
+        )
+        await db.commit()
+
+    calls = {"n": 0}
+    real_html = visit_summary_renderer.render_summary_html
+
+    def counting_html(payload):
+        calls["n"] += 1
+        return real_html(payload)
+
+    monkeypatch.setattr(visit_summary_renderer, "render_summary_html", counting_html)
+
+    async with AsyncSessionLocal() as db:
+        _content, first = await get_or_render_visit_summary(
+            db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
+        )
+        await db.commit()
+    assert calls["n"] == 1
+    assert first is not None
+    assert first["out_of_range_results"][0]["reference_range"]["high"] == 5.1
+
+    async with AsyncSessionLocal() as db:
+        biomarker = (
+            await db.execute(
+                select(BiomarkerDefinition).where(BiomarkerDefinition.id == biomarker_id)
+            )
+        ).scalar_one()
+        biomarker.reference_range_max = 7.0
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        _content, second = await get_or_render_visit_summary(
+            db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
+        )
+        await db.commit()
+    assert calls["n"] == 2
+    assert second is not None
+    assert second["out_of_range_results"] == []
+
+
+async def test_visit_summary_retention_policy_is_one_day(ctx):
+    async with AsyncSessionLocal() as db:
+        policy = await effective_policy(db, "visit_summary_cache", LifecycleClass.TRANSIENT)
+    assert policy.days == 1
+    assert policy.timestamp_column == "cached_at"
+    assert policy.enabled is True
+
+
+async def test_hourly_prune_is_scheduled_and_prunes_all_tenants(ctx):
+    from app.services.clinical.visit_summary_service import (
+        prune_expired_summary_cache_all,
+    )
+    from app.workers.celery_app import celery_app
+
+    entry = celery_app.conf.beat_schedule.get("prune-visit-summary-cache-hourly")
+    assert entry is not None
+    assert entry["task"] == "app.workers.tasks.prune_visit_summary_cache"
+
+    async with AsyncSessionLocal() as db:
+        await store_cached_summary(
+            db,
+            tenant_id=ctx["tenant_id"],
+            patient_id=ctx["patient_id"],
+            since=SINCE,
+            render_format="html",
+            content="<html>old</html>",
+            now=dt.datetime.now(dt.UTC) - dt.timedelta(hours=25),
+        )
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        removed = await prune_expired_summary_cache_all(db)
+        await db.commit()
+    assert removed == 1

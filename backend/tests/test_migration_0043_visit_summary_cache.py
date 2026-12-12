@@ -33,6 +33,10 @@ TRIGGER_TABLES = (
     "clinical_events",
     "clinical_event_occurrences",
     "medication_dose_events",
+    "biomarker_definitions",
+    "biomarker_allowed_states",
+    "doctors",
+    "examination_doctors",
 )
 
 

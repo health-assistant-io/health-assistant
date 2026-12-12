@@ -37,7 +37,8 @@ _TENANT_CTX = "(SELECT NULLIF(current_setting('app.tenant_id', true), ''))::uuid
 _SYSTEM_CTX = "COALESCE((SELECT NULLIF(current_setting('app.system', true), ''))::boolean, false)"
 TENANT_ONLY = f"tenant_id = {_TENANT_CTX} OR {_SYSTEM_CTX}"
 
-#: Tables whose writes change what the visit summary projects.
+#: Tables whose writes change what the visit summary projects. The reference
+#: tables are covered too: a changed range or doctor name must not serve stale.
 SOURCE_TABLES = (
     "fhir_observations",
     "examinations",
@@ -50,6 +51,15 @@ SOURCE_TABLES = (
     "medication_dose_events",
 )
 
+REFERENCE_TABLES = (
+    "biomarker_definitions",
+    "biomarker_allowed_states",
+    "doctors",
+    "examination_doctors",
+)
+
+TRIGGER_TABLES = SOURCE_TABLES + REFERENCE_TABLES
+
 _TRIGGER_FUNCTION = """
 CREATE OR REPLACE FUNCTION mark_patient_summary_dirty() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -57,6 +67,71 @@ DECLARE
     v_patient_id uuid;
     v_tenant_id uuid;
 BEGIN
+    -- A reference-row edit changes every patient that projects it.
+    IF TG_TABLE_NAME = 'biomarker_definitions' THEN
+        IF TG_OP = 'DELETE' THEN
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT DISTINCT patient_id FROM fhir_observations
+                WHERE biomarker_id = OLD.id
+            );
+        ELSE
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT DISTINCT patient_id FROM fhir_observations
+                WHERE biomarker_id = NEW.id
+            );
+        END IF;
+        RETURN NULL;
+    ELSIF TG_TABLE_NAME = 'biomarker_allowed_states' THEN
+        IF TG_OP = 'DELETE' THEN
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT DISTINCT patient_id FROM fhir_observations
+                WHERE biomarker_id = OLD.biomarker_id
+            );
+        ELSE
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT DISTINCT patient_id FROM fhir_observations
+                WHERE biomarker_id = NEW.biomarker_id
+            );
+        END IF;
+        RETURN NULL;
+    ELSIF TG_TABLE_NAME = 'doctors' THEN
+        IF TG_OP = 'DELETE' THEN
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT DISTINCT e.patient_id
+                FROM examinations e
+                JOIN examination_doctors ed ON ed.examination_id = e.id
+                WHERE ed.doctor_id = OLD.id
+            );
+        ELSE
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT DISTINCT e.patient_id
+                FROM examinations e
+                JOIN examination_doctors ed ON ed.examination_id = e.id
+                WHERE ed.doctor_id = NEW.id
+            );
+        END IF;
+        RETURN NULL;
+    ELSIF TG_TABLE_NAME = 'examination_doctors' THEN
+        IF TG_OP = 'DELETE' THEN
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT patient_id FROM examinations WHERE id = OLD.examination_id
+            );
+        ELSE
+            UPDATE patient_summary_state SET summary_dirty_at = now()
+            WHERE patient_id IN (
+                SELECT patient_id FROM examinations WHERE id = NEW.examination_id
+            );
+        END IF;
+        RETURN NULL;
+    END IF;
+
     IF TG_TABLE_NAME = 'clinical_event_occurrences' THEN
         IF TG_OP = 'DELETE' THEN
             SELECT patient_id, tenant_id INTO v_patient_id, v_tenant_id
@@ -94,7 +169,7 @@ $$;
 
 
 def _drop_triggers() -> None:
-    for table in SOURCE_TABLES:
+    for table in TRIGGER_TABLES:
         op.execute(f"DROP TRIGGER IF EXISTS trg_{table}_summary_dirty ON {table}")
 
 
@@ -238,7 +313,7 @@ def upgrade() -> None:
         )
 
     op.execute(_TRIGGER_FUNCTION)
-    for table in SOURCE_TABLES:
+    for table in TRIGGER_TABLES:
         op.execute(
             f"CREATE TRIGGER trg_{table}_summary_dirty "
             f"AFTER INSERT OR UPDATE OR DELETE ON {table} "

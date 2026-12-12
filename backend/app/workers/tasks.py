@@ -417,6 +417,30 @@ async def expire_patient_access_grants():
         await db.close()
 
 
+@celery_app.task(name="app.workers.tasks.prune_visit_summary_cache")
+@async_task
+async def prune_visit_summary_cache():
+    """Delete visit-summary cache rows older than 24 h (W3.0.13).
+
+    Reads also prune the patient's rows before serving; this hourly sweep
+    bounds rows for patients who never come back. The retention-policy row
+    (1 day, ``cached_at``) is the daily backstop.
+    """
+    from app.services.clinical.visit_summary_service import (
+        prune_expired_summary_cache_all,
+    )
+
+    db, _engine = get_async_session()
+    try:
+        async with db:
+            removed = await prune_expired_summary_cache_all(db)
+            await db.commit()
+            if removed:
+                logger.info("Pruned %d visit summary cache row(s).", removed)
+    finally:
+        await db.close()
+
+
 @celery_app.task(name="app.workers.tasks.expire_access_elevations")
 @async_task
 async def expire_access_elevations():

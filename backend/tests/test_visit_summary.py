@@ -216,7 +216,9 @@ async def test_summary_spot_check_matches_the_record(ctx):
         str(ids["high"]),
     }
     assert changes["examinations"][0]["source_id"] == str(ids["exam"])
-    assert changes["documents"][0]["filename"] == "labs.pdf"
+    assert changes["examinations"][0]["notes"] == "Annual review"
+    assert changes["documents"][0]["document_type"] == "document"
+    assert "filename" not in changes["documents"][0]
     assert changes["medications"][0]["source_id"] == str(ids["medication"])
     assert changes["allergies"][0]["source_id"] == str(ids["allergy"])
     assert changes["vaccines"][0]["source_id"] == str(ids["vaccine"])
@@ -343,7 +345,7 @@ async def test_foreign_patient_is_not_readable(ctx):
 
 
 async def test_html_renders_sections_in_reading_order(ctx):
-    await _seed(ctx)
+    ids = await _seed(ctx)
     async with AsyncSessionLocal() as db:
         payload = await build_visit_summary(
             db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
@@ -351,7 +353,13 @@ async def test_html_renders_sections_in_reading_order(ctx):
     html = visit_summary_renderer.render_summary_html(payload)
     positions = [html.index(visit_summary_renderer.SECTION_TITLES[key]) for key in SECTION_ORDER]
     assert positions == sorted(positions)
-    assert 'data-source-type="observation"' in html
+    assert "From your synced readings" in html
+    assert "From an examination on" in html
+    assert str(ids["normal"]) not in html
+    assert str(ids["document"]) not in html
+    assert "source:" not in html
+    assert "data-source" not in html
+    assert "labs.pdf" not in html
     assert "deterministic projection (no generated narrative)" in html
     assert "<link" not in html
     assert "http://" not in html and "https://" not in html
@@ -396,3 +404,132 @@ def test_real_pdf_renderer_returns_pdf_bytes():
     }
     pdf = visit_summary_renderer.render_summary_pdf(payload)
     assert pdf.startswith(b"%PDF")
+
+
+async def test_since_is_bounded_to_the_last_twelve_months(ctx):
+    from app.core.errors import ValidationError
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(ValidationError):
+            await build_visit_summary(
+                db,
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_id"],
+                since=dt.date.today() - dt.timedelta(days=400),
+            )
+
+
+async def test_changes_vaccines_results_and_visits_are_capped(ctx):
+    async with AsyncSessionLocal() as db:
+        for index in range(12):
+            db.add(
+                Observation(
+                    tenant_id=ctx["tenant_id"],
+                    patient_id=ctx["other_patient_id"],
+                    status="final",
+                    code={"text": f"Marker {index}"},
+                    subject={"reference": f"Patient/{ctx['other_patient_id']}"},
+                    effective_datetime=_ts(1 + index),
+                    value_quantity={"value": 9.0, "unit": "mmol/L"},
+                    reference_range=[{"low": {"value": 1.0}, "high": {"value": 5.0}}],
+                )
+            )
+            db.add(
+                PatientImmunization(
+                    tenant_id=ctx["tenant_id"],
+                    patient_id=ctx["other_patient_id"],
+                    status=ImmunizationStatus.COMPLETED,
+                    vaccine_code={"text": f"Vaccine {index}"},
+                    administered_at=_ts(1 + index),
+                )
+            )
+            db.add(
+                ExaminationModel(
+                    tenant_id=ctx["tenant_id"],
+                    patient_id=ctx["other_patient_id"],
+                    examination_date=_ts(1 + index).date(),
+                )
+            )
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        payload = await build_visit_summary(
+            db,
+            tenant_id=ctx["tenant_id"],
+            patient_id=ctx["other_patient_id"],
+            since=dt.date(2026, 1, 1),
+        )
+    assert sum(len(items) for items in payload["changes_since"].values()) <= 8
+    assert len(payload["vaccines"]) <= 5
+    assert len(payload["recent_visits"]) <= 5
+    assert len(payload["out_of_range_results"]) <= 10
+
+
+async def test_html_escapes_script_and_quotes(ctx):
+    await _seed(ctx)
+    async with AsyncSessionLocal() as db:
+        payload = await build_visit_summary(
+            db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
+        )
+    payload["current_medications"][0]["name"] = '<script>alert("x")</script>'
+    rendered = visit_summary_renderer.render_summary_html(payload)
+    assert "<script>" not in rendered
+    assert "&lt;script&gt;" in rendered
+    assert "<script>alert" not in rendered
+
+
+async def test_html_size_cap_raises_typed_error(ctx):
+    from app.core.errors import PayloadTooLargeError
+
+    await _seed(ctx)
+    async with AsyncSessionLocal() as db:
+        payload = await build_visit_summary(
+            db, tenant_id=ctx["tenant_id"], patient_id=ctx["patient_id"], since=SINCE
+        )
+    payload["current_medications"][0]["name"] = "x" * (visit_summary_renderer.MAX_HTML_BYTES + 1)
+    with pytest.raises(PayloadTooLargeError):
+        visit_summary_renderer.render_summary_html(payload)
+
+
+async def test_pdf_render_timeout_raises_typed_error(monkeypatch):
+    from app.core.errors import RenderTimeoutError
+    from app.services.clinical import visit_summary_renderer as renderer
+
+    def slow(_payload):
+        import time
+
+        time.sleep(0.2)
+        return b"%PDF-slow"
+
+    monkeypatch.setattr(renderer, "render_summary_pdf", slow)
+    with pytest.raises(RenderTimeoutError):
+        await renderer.render_summary_pdf_bounded({}, timeout=0.01)
+
+
+def test_greek_pdf_renders():
+    pytest.importorskip("weasyprint")
+    payload = {
+        "since": "2026-01-01",
+        "generated_at": "2026-01-02T00:00:00+00:00",
+        "narrative_version": "deterministic-v1",
+        "section_order": list(SECTION_ORDER),
+        "change_order": list(CHANGE_ORDER),
+        "changes_since": {key: [] for key in CHANGE_ORDER},
+        "active_conditions": [],
+        "current_medications": [
+            {
+                "source_type": "medication",
+                "source_id": "00000000-0000-0000-0000-000000000001",
+                "date": "2026-01-01",
+                "name": "Σύνοψη επίσκεψης",
+                "dose": "5,6 mmol/L",
+                "status": "active",
+            }
+        ],
+        "allergies": [],
+        "vaccines": [],
+        "out_of_range_results": [],
+        "recent_visits": [],
+        "open_questions": [],
+        "has_data": True,
+    }
+    assert visit_summary_renderer.render_summary_pdf(payload).startswith(b"%PDF")

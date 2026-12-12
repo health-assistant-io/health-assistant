@@ -167,10 +167,15 @@ Adds `patient_summary_state` (one `summary_dirty_at` watermark per patient) and
 `tenant_id, patient_id, since, format, narrative_version`, 24 h TTL), both
 tenant-RLS. Triggers on observations, examinations, documents, medications,
 allergies, vaccines, clinical events/occurrences and dose events bump the
-watermark in the write transaction; grant transitions delete the patient's
-cache rows. No LLM narrative: the service is a deterministic projection where
-every item carries its source id. Lifecycle: state `operational`, cache
-`transient`. Downgrade drops the triggers, the function and both tables.
+watermark in the write transaction; reference-table triggers
+(`biomarker_definitions`, `biomarker_allowed_states`, `doctors`,
+`examination_doctors`) cover the range, state and clinician-name inputs the
+projection reads. Grant transitions delete the
+patient's cache rows. No LLM narrative: the service is a deterministic
+projection; source ids stay in the payload and the artifact shows date + origin
+in words, never ids or document filenames. Lifecycle: state `operational`,
+cache `transient` (1-day retention row). Downgrade drops the triggers, the
+function and both tables.
 
 **2026-12-09 — `0029_extraction_origin` (preserve manual edits on re-extraction).**
 Adds a non-null `origin` vocabulary to `fhir_observations` and

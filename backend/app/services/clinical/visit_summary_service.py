@@ -18,6 +18,8 @@ live only in the ``visit_summary_cache`` row (no object storage).
 from __future__ import annotations
 
 import datetime as dt
+import html
+import re
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -92,11 +94,23 @@ CHANGE_TITLES: dict[str, str] = {
 
 CACHE_RETENTION = dt.timedelta(hours=24)
 
+#: The spec's maximum anchor window: no earlier than the last 12 months.
+MAX_SUMMARY_WINDOW = dt.timedelta(days=366)
+
+#: Spec caps (UX spec §3.4): 8 changes total, 5 vaccines, 5 visits, 10 results.
+MAX_CHANGES = 8
+MAX_VACCINES = 5
+MAX_RECENT_VISITS = 5
+MAX_OUT_OF_RANGE = 10
+
+#: Defensive caps on the uncapped sections and on one patient's cache rows
+#: (a bounded `since` still allows many day-granular keys).
+MAX_SECTION_ITEMS = 100
+MAX_CACHE_ROWS_PER_PATIENT = 8
+
 #: A surface cap: a dense record cannot make one summary unbounded. The
 #: out-of-range scan reads at most this many newest observations.
-_OUT_OF_RANGE_SCAN_LIMIT = 2000
-_OUT_OF_RANGE_LIMIT = 20
-_RECENT_VISITS_LIMIT = 5
+_OUT_OF_RANGE_SCAN_LIMIT = 500
 
 _OUT_OF_RANGE_STATES = frozenset({"Low", "High", "Abnormal", "Critical"})
 
@@ -125,6 +139,15 @@ def _normalize_since(value: dt.date | dt.datetime | str) -> dt.date:
         except ValueError as exc:
             raise ValidationError("since must be an ISO date (YYYY-MM-DD)") from exc
     raise ValidationError("since must be an ISO date (YYYY-MM-DD)")
+
+
+def _validate_since_window(since_date: dt.date, now: dt.datetime) -> None:
+    """Bound the anchor: not in the future, not older than 12 months."""
+    today = now.date()
+    if since_date > today:
+        raise ValidationError("since must not be in the future")
+    if since_date < today - MAX_SUMMARY_WINDOW:
+        raise ValidationError("since is older than the 12-month maximum")
 
 
 def _validate_format(render_format: str) -> str:
@@ -160,6 +183,15 @@ def _code_text(code: Any) -> str | None:
 
 def _enum_value(value: Any) -> str | None:
     return value.value if hasattr(value, "value") else (str(value) if value is not None else None)
+
+
+def _plain_text(value: str | None, *, limit: int = 240) -> str | None:
+    """Strip rich-text tags for the artifact; the record view shows this text."""
+    if not value:
+        return None
+    text = re.sub(r"<[^>]+>", " ", value)
+    text = " ".join(html.unescape(text).split())
+    return text[:limit] or None
 
 
 def _observation_value(observation: Observation) -> tuple[Any, str | None]:
@@ -220,6 +252,7 @@ def _observation_item(observation: Observation, *, status: str | None = None) ->
     item: dict[str, Any] = {
         "source_type": "observation",
         "source_id": str(observation.id),
+        "source_origin": "examination" if observation.examination_id else "synced",
         "date": _iso(observation.effective_datetime or observation.created_at),
         "name": _code_text(observation.code),
         "value": value,
@@ -236,17 +269,22 @@ def _examination_item(examination: ExaminationModel) -> dict[str, Any]:
         "source_id": str(examination.id),
         "date": _iso(examination.examination_date or examination.created_at),
         "category": examination.category,
-        "notes": examination.notes,
+        # ExaminationDetail renders ``examination.notes`` (sanitized); this is
+        # the same field, stripped to plain text. ``patient_notes`` is omitted.
+        "notes": _plain_text(examination.notes),
         "doctors": [doctor.name for doctor in examination.doctors if doctor.name],
     }
 
 
 def _document_item(document: DocumentModel) -> dict[str, Any]:
+    document_type = (
+        document.category_concept.name if document.category_concept else None
+    ) or "document"
     return {
         "source_type": "document",
         "source_id": str(document.id),
         "date": _iso(document.created_at),
-        "filename": document.filename,
+        "document_type": document_type,
         "status": document.status,
     }
 
@@ -304,6 +342,19 @@ def _condition_item(event: ClinicalEvent) -> dict[str, Any]:
     }
 
 
+def _cap_changes(changes: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """Keep the newest ``MAX_CHANGES`` across every category, then regroup."""
+    flat: list[tuple[str, int, dict[str, Any], str]] = []
+    for rank, key in enumerate(CHANGE_ORDER):
+        for item in changes.get(key, []):
+            flat.append((str(item.get("date") or ""), rank, item, key))
+    flat.sort(key=lambda row: row[0], reverse=True)
+    capped: dict[str, list[dict[str, Any]]] = {key: [] for key in CHANGE_ORDER}
+    for _date, _rank, item, key in flat[:MAX_CHANGES]:
+        capped[key].append(item)
+    return capped
+
+
 def _change_predicate(
     *,
     date_column: Any,
@@ -348,10 +399,11 @@ async def build_visit_summary(
     tenant/patient pair and raises ``NotFoundError`` for a foreign patient.
     """
     since_date = _normalize_since(since)
+    generated_at = _utcnow(now)
+    _validate_since_window(since_date, generated_at)
     if not await _patient_exists(db, tenant_id, patient_id):
         raise NotFoundError("Patient not found")
 
-    generated_at = _utcnow(now)
     since_dt = dt.datetime.combine(since_date, dt.time.min, tzinfo=dt.UTC)
 
     observations = (
@@ -372,6 +424,7 @@ async def build_visit_summary(
                 .order_by(
                     func.coalesce(Observation.effective_datetime, Observation.created_at).desc()
                 )
+                .limit(MAX_CHANGES)
             )
         )
         .scalars()
@@ -397,6 +450,7 @@ async def build_visit_summary(
                     ExaminationModel.examination_date.desc().nullslast(),
                     ExaminationModel.created_at.desc(),
                 )
+                .limit(MAX_CHANGES)
             )
         )
         .scalars()
@@ -414,6 +468,7 @@ async def build_visit_summary(
                     DocumentModel.created_at >= since_dt,
                 )
                 .order_by(DocumentModel.created_at.desc())
+                .limit(MAX_CHANGES)
             )
         )
         .scalars()
@@ -439,6 +494,7 @@ async def build_visit_summary(
                     Medication.start_date.desc().nullslast(),
                     Medication.created_at.desc(),
                 )
+                .limit(MAX_CHANGES)
             )
         )
         .scalars()
@@ -465,6 +521,7 @@ async def build_visit_summary(
                         AllergyIntolerance.onset_date, AllergyIntolerance.created_at
                     ).desc()
                 )
+                .limit(MAX_CHANGES)
             )
         )
         .scalars()
@@ -491,6 +548,7 @@ async def build_visit_summary(
                         PatientImmunization.administered_at, PatientImmunization.created_at
                     ).desc()
                 )
+                .limit(MAX_CHANGES)
             )
         )
         .scalars()
@@ -510,6 +568,7 @@ async def build_visit_summary(
                 .order_by(
                     ClinicalEvent.onset_date.desc().nullslast(), ClinicalEvent.created_at.desc()
                 )
+                .limit(MAX_SECTION_ITEMS)
             )
         )
         .scalars()
@@ -530,6 +589,7 @@ async def build_visit_summary(
                     or_(Medication.end_date.is_(None), Medication.end_date >= today),
                 )
                 .order_by(Medication.start_date.desc().nullslast(), Medication.created_at.desc())
+                .limit(MAX_SECTION_ITEMS)
             )
         )
         .scalars()
@@ -550,6 +610,7 @@ async def build_visit_summary(
                     AllergyIntolerance.onset_date.desc().nullslast(),
                     AllergyIntolerance.created_at.desc(),
                 )
+                .limit(MAX_SECTION_ITEMS)
             )
         )
         .scalars()
@@ -570,6 +631,7 @@ async def build_visit_summary(
                     PatientImmunization.administered_at.desc().nullslast(),
                     PatientImmunization.created_at.desc(),
                 )
+                .limit(MAX_VACCINES)
             )
         )
         .scalars()
@@ -589,7 +651,7 @@ async def build_visit_summary(
                     ExaminationModel.examination_date.desc().nullslast(),
                     ExaminationModel.created_at.desc(),
                 )
-                .limit(_RECENT_VISITS_LIMIT)
+                .limit(MAX_RECENT_VISITS)
             )
         )
         .scalars()
@@ -598,14 +660,16 @@ async def build_visit_summary(
 
     out_of_range = await _latest_out_of_range(db, tenant_id=tenant_id, patient_id=patient_id)
 
-    changes_since = {
-        "observations": [_observation_item(row) for row in observations],
-        "examinations": [_examination_item(row) for row in examinations],
-        "documents": [_document_item(row) for row in documents],
-        "medications": [_medication_item(row) for row in medications],
-        "allergies": [_allergy_item(row) for row in allergies],
-        "vaccines": [_vaccine_item(row) for row in vaccines],
-    }
+    changes_since = _cap_changes(
+        {
+            "observations": [_observation_item(row) for row in observations],
+            "examinations": [_examination_item(row) for row in examinations],
+            "documents": [_document_item(row) for row in documents],
+            "medications": [_medication_item(row) for row in medications],
+            "allergies": [_allergy_item(row) for row in allergies],
+            "vaccines": [_vaccine_item(row) for row in vaccines],
+        }
+    )
 
     sections = {
         "changes_since": changes_since,
@@ -696,7 +760,7 @@ async def _latest_out_of_range(
         item = _observation_item(observation, status=status)
         item["reference_range"] = reference_range
         items.append(item)
-        if len(items) >= _OUT_OF_RANGE_LIMIT:
+        if len(items) >= MAX_OUT_OF_RANGE:
             break
     return items
 
@@ -752,6 +816,15 @@ async def prune_expired_summary_cache(
     return int(result.rowcount or 0)
 
 
+async def prune_expired_summary_cache_all(
+    db: AsyncSession, *, now: dt.datetime | None = None
+) -> int:
+    """Delete every expired summary row across tenants (retention job)."""
+    cutoff = _utcnow(now) - CACHE_RETENTION
+    result = await db.execute(delete(VisitSummaryCache).where(VisitSummaryCache.cached_at < cutoff))
+    return int(result.rowcount or 0)
+
+
 async def get_cached_summary(
     db: AsyncSession,
     *,
@@ -770,6 +843,7 @@ async def get_cached_summary(
     render_format = _validate_format(render_format)
     since_date = _normalize_since(since)
     now = _utcnow(now)
+    _validate_since_window(since_date, now)
 
     await db.execute(
         delete(VisitSummaryCache).where(
@@ -828,6 +902,7 @@ async def store_cached_summary(
     render_format = _validate_format(render_format)
     since_date = _normalize_since(since)
     now = _utcnow(now)
+    _validate_since_window(since_date, now)
     text_value = content if render_format == "html" else None
     bytes_value = content if render_format == "pdf" else None
     if not isinstance(content, (str, bytes)) or not content:
@@ -853,6 +928,23 @@ async def store_cached_summary(
         },
     )
     await db.execute(stmt)
+
+    keep = (
+        select(VisitSummaryCache.id)
+        .where(
+            VisitSummaryCache.tenant_id == tenant_id,
+            VisitSummaryCache.patient_id == patient_id,
+        )
+        .order_by(VisitSummaryCache.cached_at.desc())
+        .limit(MAX_CACHE_ROWS_PER_PATIENT)
+    )
+    await db.execute(
+        delete(VisitSummaryCache).where(
+            VisitSummaryCache.tenant_id == tenant_id,
+            VisitSummaryCache.patient_id == patient_id,
+            VisitSummaryCache.id.not_in(keep),
+        )
+    )
 
 
 async def invalidate_visit_summary_cache(
@@ -907,7 +999,7 @@ async def get_or_render_visit_summary(
     """
     from app.services.clinical.visit_summary_renderer import (
         render_summary_html,
-        render_summary_pdf,
+        render_summary_pdf_bounded,
     )
 
     render_format = _validate_format(render_format)
@@ -931,7 +1023,9 @@ async def get_or_render_visit_summary(
         now=now,
     )
     content: str | bytes = (
-        render_summary_html(payload) if render_format == "html" else render_summary_pdf(payload)
+        render_summary_html(payload)
+        if render_format == "html"
+        else await render_summary_pdf_bounded(payload)
     )
     await store_cached_summary(
         db,
@@ -943,5 +1037,4 @@ async def get_or_render_visit_summary(
         narrative_version=narrative_version,
         now=now,
     )
-    await db.commit()
     return content, payload

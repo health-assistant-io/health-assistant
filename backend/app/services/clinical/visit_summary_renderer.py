@@ -5,21 +5,32 @@ Both entry points consume the **same** payload dictionary assembled by
 PDF is WeasyPrint's rendering of :func:`render_summary_html`, so the screen
 and the printed artifact cannot diverge.
 
+The artifact never prints an internal id or a document filename: provenance is
+date + origin in words, exactly as the preview promises. Source ids stay in
+the payload for the app's `RecordDetailSheet` and its tests.
+
 PDF library: `WeasyPrint <https://weasyprint.org/>`_ — BSD-3-Clause. It is
 imported lazily so the HTML path works without the PDF runtime.
 """
 
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
 import html
 from typing import Any
 
+from app.core.errors import PayloadTooLargeError, RenderTimeoutError
 from app.services.clinical.visit_summary_service import (
     CHANGE_ORDER,
     CHANGE_TITLES,
     SECTION_ORDER,
     SECTION_TITLES,
 )
+
+MAX_HTML_BYTES = 2 * 1024 * 1024
+MAX_PDF_BYTES = 10 * 1024 * 1024
+PDF_RENDER_TIMEOUT_SECONDS = 15
 
 _CSS = """
 @page { size: A4; margin: 18mm 16mm; }
@@ -37,7 +48,6 @@ p { margin: 4pt 0; }
 ul { margin: 0 0 6pt 16pt; padding: 0; }
 li { margin: 0 0 4pt; }
 .item-title { font-weight: bold; }
-.source { color: #6b7280; font-size: 8pt; margin-left: 4pt; }
 .status { color: #b91c1c; font-weight: bold; }
 """
 
@@ -46,18 +56,20 @@ def _esc(value: Any) -> str:
     return html.escape("" if value is None else str(value))
 
 
-def _source(item: dict[str, Any]) -> str:
-    return (
-        f' data-source-type="{_esc(item.get("source_type"))}"'
-        f' data-source-id="{_esc(item.get("source_id"))}"'
-    )
+def _human_date(value: Any) -> str | None:
+    if not value:
+        return None
+    raw = str(value)
+    try:
+        parsed = dt.date.fromisoformat(raw[:10])
+    except ValueError:
+        return raw
+    return f"{parsed.day} {parsed.strftime('%B %Y')}"
 
 
-def _source_label(item: dict[str, Any]) -> str:
-    return (
-        '<span class="source">source: '
-        f"{_esc(item.get('source_type'))} {_esc(item.get('source_id'))}</span>"
-    )
+def _deny_url_fetcher(url: str, *args: Any, **kwargs: Any) -> None:
+    """Never fetch an external font, stylesheet or image for a PHI artifact."""
+    raise ValueError(f"External asset blocked in visit summary: {url}")
 
 
 def _range_text(item: dict[str, Any]) -> str | None:
@@ -76,6 +88,30 @@ def _range_text(item: dict[str, Any]) -> str | None:
     return f"≤ {high} {unit}".strip()
 
 
+def _provenance(item: dict[str, Any]) -> str:
+    """Date + origin in words — never an id, a filename or a token."""
+    date = _human_date(item.get("date"))
+    source_type = item.get("source_type")
+    if source_type == "observation":
+        if item.get("source_origin") == "examination":
+            return f"From an examination on {date}" if date else "From an examination"
+        return f"From your synced readings · {date}" if date else "From your synced readings"
+    if source_type == "examination":
+        return f"From an examination on {date}" if date else "From an examination"
+    if source_type == "document":
+        document_type = item.get("document_type") or "document"
+        return f"From a {document_type} added on {date}" if date else f"From a {document_type}"
+    if source_type == "medication":
+        return f"From your medication record · {date}" if date else "From your medication record"
+    if source_type == "allergy":
+        return f"From your allergy record · {date}" if date else "From your allergy record"
+    if source_type == "vaccine":
+        return f"From your vaccine record · {date}" if date else "From your vaccine record"
+    if source_type == "clinical_event":
+        return f"From your record · {date}" if date else "From your record"
+    return f"Updated {date}" if date else ""
+
+
 def _item_line(item: dict[str, Any]) -> str:
     source_type = item.get("source_type")
     title: str
@@ -91,15 +127,15 @@ def _item_line(item: dict[str, Any]) -> str:
             details.append(str(item["status"]))
         range_text = _range_text(item)
         if range_text:
-            details.append(f"reference range {range_text}")
+            details.append(f"outside {range_text}")
     elif source_type == "examination":
         title = str(item.get("category") or "Examination")
         if item.get("doctors"):
-            details.append("Clinician: " + ", ".join(str(name) for name in item["doctors"]))
+            details.append(", ".join(str(name) for name in item["doctors"]))
         if item.get("notes"):
             details.append(str(item["notes"]))
     elif source_type == "document":
-        title = str(item.get("filename") or "Document")
+        title = str(item.get("document_type") or "Document")
         if item.get("status"):
             details.append(str(item["status"]))
     elif source_type == "medication":
@@ -129,12 +165,10 @@ def _item_line(item: dict[str, Any]) -> str:
     else:
         title = str(item.get("title") or source_type or "Record")
 
-    if item.get("date"):
-        details.insert(0, str(item["date"]))
-    return (
-        f'<li{_source(item)}><span class="item-title">{_esc(title)}</span>'
-        f" — {_esc(' · '.join(details))}{_source_label(item)}</li>"
-    )
+    provenance = _provenance(item)
+    if provenance:
+        details.append(provenance)
+    return f'<li><span class="item-title">{_esc(title)}</span> — {_esc(" · ".join(details))}</li>'
 
 
 def _section_html(key: str, value: Any, since: str) -> str:
@@ -168,8 +202,8 @@ def _changes_html(changes: dict[str, Any], since: str) -> str:
 
 def render_summary_html(payload: dict[str, Any]) -> str:
     """Render the payload as a self-contained HTML document."""
-    since = _esc(payload.get("since"))
-    generated_at = _esc(payload.get("generated_at"))
+    since = _esc(_human_date(payload.get("since")) or payload.get("since"))
+    generated_at = _esc(_human_date(payload.get("generated_at")) or payload.get("generated_at"))
     parts = [
         '<!doctype html><html lang="en"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
@@ -189,14 +223,42 @@ def render_summary_html(payload: dict[str, Any]) -> str:
     for key in SECTION_ORDER:
         parts.append(_section_html(key, payload.get(key), since))
     parts.append("</body></html>")
-    return "".join(parts)
+    rendered = "".join(parts)
+    if len(rendered.encode("utf-8")) > MAX_HTML_BYTES:
+        raise PayloadTooLargeError("Visit summary HTML exceeds the size cap")
+    return rendered
 
 
 def render_summary_pdf(payload: dict[str, Any]) -> bytes:
     """Render the same HTML/PDF artifact with WeasyPrint (BSD-3-Clause)."""
     from weasyprint import HTML
 
-    return HTML(string=render_summary_html(payload)).write_pdf()
+    rendered = HTML(
+        string=render_summary_html(payload),
+        url_fetcher=_deny_url_fetcher,
+    ).write_pdf()
+    if len(rendered) > MAX_PDF_BYTES:
+        raise PayloadTooLargeError("Visit summary PDF exceeds the size cap")
+    return rendered
 
 
-__all__ = ["render_summary_html", "render_summary_pdf"]
+async def render_summary_pdf_bounded(
+    payload: dict[str, Any], *, timeout: float = PDF_RENDER_TIMEOUT_SECONDS
+) -> bytes:
+    """Render the PDF off the event loop with a hard wall-clock timeout."""
+    try:
+        return await asyncio.wait_for(
+            asyncio.to_thread(render_summary_pdf, payload), timeout=timeout
+        )
+    except TimeoutError as exc:
+        raise RenderTimeoutError("Visit summary PDF render timed out") from exc
+
+
+__all__ = [
+    "MAX_HTML_BYTES",
+    "MAX_PDF_BYTES",
+    "PDF_RENDER_TIMEOUT_SECONDS",
+    "render_summary_html",
+    "render_summary_pdf",
+    "render_summary_pdf_bounded",
+]

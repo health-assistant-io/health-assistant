@@ -70,7 +70,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Boot smoke: the image build fails unless WeasyPrint imports and renders a
 # trivial document with the installed native libraries and fonts (no network).
-RUN python -c "import weasyprint; weasyprint.HTML(string='<p>visit summary</p>').write_pdf('/tmp/weasyprint-smoke.pdf')" \
+# The Greek text proves a non-ASCII font/encoding path too.
+RUN python -c "import weasyprint; weasyprint.HTML(string='<p>Σύνοψη επίσκεψης — 5,6 mmol/L</p>').write_pdf('/tmp/weasyprint-smoke.pdf')" \
     && test -s /tmp/weasyprint-smoke.pdf \
     && rm -f /tmp/weasyprint-smoke.pdf
 
