@@ -62,6 +62,10 @@ SHARE_COOKIE_TTL_SECONDS = 10 * 60
 #: Domain-separated from the session/JWT key: a share cookie can never verify
 #: as a session token, and vice versa.
 _SHARE_COOKIE_LABEL = b"health-assistant:share-cookie:v1"
+#: bcrypt is CPU-bound. Cap concurrent checks below the DB pool size so a
+#: flood of guesses cannot occupy every pool slot (the DB session is closed
+#: before this limiter is entered).
+_BCRYPT_LIMITER = anyio.CapacityLimiter(max(2, settings.DATABASE_POOL_SIZE // 2))
 
 #: Fixed, PHI-free lockout notice.
 LOCKED_NOTIFICATION_CODE = "share_link_locked"
@@ -256,7 +260,9 @@ async def create_share_link(
         tenant_id=tenant_id,
         patient_id=patient_id,
         token_hash=_hash_token(token),
-        passcode_hash=await anyio.to_thread.run_sync(get_password_hash, passcode),
+        passcode_hash=await anyio.to_thread.run_sync(
+            get_password_hash, passcode, limiter=_BCRYPT_LIMITER
+        ),
         passcode_length=passcode_length,
         expires_at=expires_at,
         status=ShareLinkStatus.ACTIVE,
@@ -430,37 +436,46 @@ def serve_snapshot(link: ShareLink) -> str | None:
     return link.snapshot_html
 
 
-async def verify_passcode(
+async def check_passcode(passcode: str, passcode_hash: str) -> bool:
+    """bcrypt off the event loop and below the DB-pool-sized concurrency cap."""
+    return await anyio.to_thread.run_sync(
+        verify_password, passcode, passcode_hash, limiter=_BCRYPT_LIMITER
+    )
+
+
+async def spend_dummy_check(passcode: str) -> None:
+    """Uniform timing for an unknown/dead token, without holding a DB session."""
+    from app.core.security import _dummy_hash
+
+    await anyio.to_thread.run_sync(
+        verify_password, passcode, _dummy_hash(), limiter=_BCRYPT_LIMITER
+    )
+
+
+async def record_attempt(
     db: AsyncSession,
     *,
-    link: ShareLink,
-    passcode: str,
+    link_id: UUID,
+    matched: bool,
     now: dt.datetime | None = None,
-) -> AttemptOutcome:
-    """Verify against the slow hash, updating the global Postgres counters.
+) -> tuple[ShareLink, AttemptOutcome]:
+    """Apply one already-verified attempt in a short transaction.
 
-    The row lock (``SELECT ... FOR UPDATE``) serialises concurrent guesses so
-    the 5-per-hour and 20-lifetime caps cannot be bypassed in a race.
+    The caller opens the session only here: no connection is held across the
+    bcrypt wait. The row lock (``SELECT ... FOR UPDATE``) serialises concurrent
+    attempts so the 5-per-hour and 20-lifetime caps cannot be raced.
     """
     moment = _utcnow(now)
-    if link.status != ShareLinkStatus.ACTIVE or link.expires_at <= moment:
-        raise ShareUnavailableError()
-
-    locked = locked_for_minutes(link, now=moment)
-    if locked:
-        raise ShareLockedError(locked)
-
-    row = await load_link_by_id(db, link_id=link.id, for_update=True)
+    row = await load_link_by_id(db, link_id=link_id, for_update=True)
     if row is None:
         raise ShareUnavailableError()
-    # Re-check under the lock: another attempt may have locked or revoked it.
     locked = locked_for_minutes(row, now=moment)
     if locked:
         raise ShareLockedError(locked)
     if row.status != ShareLinkStatus.ACTIVE or row.expires_at <= moment:
         raise ShareUnavailableError()
 
-    if await anyio.to_thread.run_sync(verify_password, passcode, row.passcode_hash):
+    if matched:
         await log_audit_action(
             tenant_id=row.tenant_id,
             user_id=None,
@@ -470,7 +485,8 @@ async def verify_passcode(
             outcome="ok",
             session=db,
         )
-        return AttemptOutcome(
+        await db.flush()
+        return row, AttemptOutcome(
             ok=True, locked=False, tries_left=WINDOW_ATTEMPT_CAP, lockout_minutes=LOCKOUT_MINUTES
         )
 
@@ -495,7 +511,7 @@ async def verify_passcode(
         session=db,
     )
     await db.flush()
-    return AttemptOutcome(
+    return row, AttemptOutcome(
         ok=False,
         locked=hit_window or hit_lifetime,
         tries_left=max(0, WINDOW_ATTEMPT_CAP - row.window_attempts),
@@ -570,6 +586,7 @@ __all__ = [
     "ShareLockedError",
     "SharePasscodeError",
     "ShareUnavailableError",
+    "check_passcode",
     "clear_expired_share_link_snapshots",
     "cookie_matches",
     "create_share_link",
@@ -581,10 +598,11 @@ __all__ = [
     "locked_for_minutes",
     "make_share_cookie",
     "notify_owner_link_locked",
+    "record_attempt",
     "revoke_share_link",
     "revoke_share_links_for_integration",
     "serve_snapshot",
     "share_url",
+    "spend_dummy_check",
     "status_label",
-    "verify_passcode",
 ]

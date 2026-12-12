@@ -25,14 +25,12 @@ import json
 import secrets
 from uuid import UUID
 
-import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from app.core import tenant_context
 from app.core.database import AsyncSessionLocal
 from app.core.rate_limit import check_account_limit, rate_limit
-from app.core.security import _dummy_hash, verify_password
 from app.services.clinical import share_link_service as shares
 
 router = APIRouter()
@@ -307,11 +305,6 @@ def _snapshot_response(link) -> HTMLResponse | None:
     return _html(body)
 
 
-def _dummy_verify(passcode: str) -> None:
-    """Spend the same bcrypt work for an unknown token, off the event loop."""
-    verify_password(passcode, _dummy_hash())
-
-
 @router.get("/share", include_in_schema=False)
 async def share_root(request: Request):
     """No token in the URL (the fragment carries it); serve the cookie or prompt."""
@@ -350,16 +343,41 @@ async def share_unlock(
     if not token:
         return _gone_response()
 
+    # Short transaction #1: resolve the token and capture the hash. No pooled
+    # connection survives the bcrypt wait below.
+    passcode_hash: str | None = None
+    link_id: UUID | None = None
     async with AsyncSessionLocal() as db:
-        with tenant_context.system_scope("share:unlock"):
+        with tenant_context.system_scope("share:lookup"):
             link = await shares.load_link_by_token(db, token=token)
             if link is None or _is_closed(link) or not await _link_available(db, link):
-                # Uniform timing for unknown/dead tokens: one bcrypt check.
-                await anyio.to_thread.run_sync(_dummy_verify, passcode)
-                return _gone_response()
+                link = None
+            elif (locked := shares.locked_for_minutes(link)) > 0:
+                return _prompt_response(
+                    error=(
+                        "Too many wrong codes. This link is locked for "
+                        f"{locked} minutes."
+                    ),
+                    status=429,
+                )
+            else:
+                passcode_hash = link.passcode_hash
+                link_id = link.id
 
+    if passcode_hash is None or link_id is None:
+        # Unknown/dead token spends the same bcrypt budget, off the pool.
+        await shares.spend_dummy_check(passcode)
+        return _gone_response()
+
+    matched = await shares.check_passcode(passcode, passcode_hash)
+
+    # Short transaction #2: record the outcome under the row lock.
+    async with AsyncSessionLocal() as db:
+        with tenant_context.system_scope("share:record"):
             try:
-                outcome = await shares.verify_passcode(db, link=link, passcode=passcode)
+                link, outcome = await shares.record_attempt(
+                    db, link_id=link_id, matched=matched
+                )
             except shares.ShareUnavailableError:
                 await db.rollback()
                 return _gone_response()
@@ -394,13 +412,13 @@ async def share_unlock(
 
             tenant_id = link.tenant_id
             patient_id = link.patient_id
-            link_id = link.id
+            locked_id = link.id
             await db.commit()
             if outcome.locked:
                 await shares.notify_owner_link_locked(
                     tenant_id=tenant_id,
                     patient_id=patient_id,
-                    link_id=link_id,
+                    link_id=locked_id,
                 )
                 return _prompt_response(
                     error=(
