@@ -390,6 +390,16 @@ def _authored_components(extracted):
             "bridge_features": _arr(
                 _s(), "Closed feature-flag vocabulary — see top-level handshake.featureFlags"
             ),
+            "surface_flags": {
+                "anyOf": [
+                    _arr(
+                        _s(),
+                        "Operator kill-switch surfaces currently enabled; absent on older servers",
+                    ),
+                    {"type": "null"},
+                ],
+                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
+            },
         },
         required=["status"],
         example={
@@ -401,6 +411,7 @@ def _authored_components(extracted):
             "frontend_base_url": "http://localhost:3000",
             "server_version": "1.7.0",
             "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming"],
+            "surface_flags": ["timeline", "search", "summary", "share_links", "grants"],
         },
     )
     c["UnsignedStatus"] = _obj(

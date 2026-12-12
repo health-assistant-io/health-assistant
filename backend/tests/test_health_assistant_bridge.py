@@ -55,6 +55,23 @@ async def test_handle_api_request_status(provider, integration_mock):
     assert "ai_assistant" in result["bridge_features"]
     assert "ai_streaming" in result["bridge_features"]
     assert "exam_enrichment" in result["bridge_features"]
+    # Runtime kill-switch surface: present (empty by default) so a paired
+    # client resolves every gated route in this one request.
+    assert result["surface_flags"] == []
+
+
+@pytest.mark.asyncio
+async def test_status_reports_enabled_surface_flags(provider, integration_mock, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_SUMMARY_ENABLED", True)
+
+    result = await provider.handle_api_request(
+        integration=integration_mock, path="status", method="GET", request=MagicMock()
+    )
+
+    assert result["surface_flags"] == ["timeline", "summary"]
 
 
 @pytest.mark.asyncio

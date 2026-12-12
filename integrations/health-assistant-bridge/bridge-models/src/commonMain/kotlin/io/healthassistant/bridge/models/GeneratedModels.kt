@@ -114,6 +114,7 @@ data class BridgeStatus(
     @SerialName("frontend_base_url") val frontendBaseUrl: String? = null,
     @SerialName("server_version") val serverVersion: String? = null,
     @SerialName("bridge_features") val bridgeFeatures: List<String> = emptyList(),
+    @SerialName("surface_flags") val surfaceFlags: List<String>? = null,
 )
 
 @Serializable

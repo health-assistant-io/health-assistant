@@ -77,7 +77,8 @@ standard `X-Api-Signature` + `X-Api-Timestamp` pair.
   "latest_sdks": { "python": "1.4.0", "ts": "1.4.0", "kotlin": "0.6.0" },
   "frontend_base_url": "http://localhost:3000",
   "server_version": "1.2.0",
-  "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming"]
+  "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming"],
+  "surface_flags": ["timeline", "search", "summary", "share_links", "grants"]
 }
 ```
 
@@ -92,6 +93,16 @@ standard `X-Api-Signature` + `X-Api-Timestamp` pair.
 | `frontend_base_url` | signed | string\|null | The server's frontend/PWA origin — "Open in browser" deep links over the connection the client already holds. |
 | `server_version` | signed | string\|null | The server's own version. Display only — capability gating uses `bridge_features`, never version math. |
 | `bridge_features` | signed | string[] | Closed feature-flag vocabulary clients gate on — see below. Empty/absent on older servers: every gated feature degrades to its fallback. |
+| `surface_flags` | signed | string[]\|absent | The **enabled** operator kill-switch surfaces: `timeline`, `search`, `summary`, `share_links`, `grants`. Present (possibly empty) on current servers; absent on older servers, where clients keep the per-route `404 feature_disabled` fallback. |
+
+### `surface_flags` (runtime kill-switches)
+
+These are the runtime values of the routes behind `BRIDGE_*_ENABLED`, not
+capabilities. A paired client resolves the whole set in this one signed
+request and must not call a route whose name is absent. An empty list means
+every gated surface is off; an absent key means the server does not report,
+so the client probes once and treats `404 feature_disabled` as off. A later
+handshake that adds a name is a normal re-enable.
 
 ### `bridge_features` vocabulary
 

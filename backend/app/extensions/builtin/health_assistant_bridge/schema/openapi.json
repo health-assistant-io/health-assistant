@@ -3489,6 +3489,21 @@
               "type": "string"
             },
             "description": "Closed feature-flag vocabulary — see top-level handshake.featureFlags"
+          },
+          "surface_flags": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Operator kill-switch surfaces currently enabled; absent on older servers"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off."
           }
         },
         "required": [
@@ -3511,6 +3526,13 @@
               "exam_enrichment",
               "ai_assistant",
               "ai_streaming"
+            ],
+            "surface_flags": [
+              "timeline",
+              "search",
+              "summary",
+              "share_links",
+              "grants"
             ]
           }
         ],
