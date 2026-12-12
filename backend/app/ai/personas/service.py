@@ -769,6 +769,7 @@ class PersonaService:
         actor_id: UUID | None,
         version_id: UUID | None = None,
         expected_hash: str | None = None,
+        change_note: str | None = None,
     ) -> AIPersonaVersion:
         stmt = select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
         if version_id is not None:
@@ -788,6 +789,12 @@ class PersonaService:
         persona.current_version_id = version.id
         persona.status = "published"
         persona.updated_by = actor_id
+        changed = ["published_at", "current_version_id"]
+        # The editor's change note rides the publish audit row (career
+        # reference: ``changed=change_note``); the existing field names stay.
+        note = (change_note or "").strip()
+        if note:
+            changed.append(note)
         await audit_persona(
             self.db,
             action=PERSONA_PUBLISH,
@@ -797,7 +804,7 @@ class PersonaService:
             scope=persona.scope,
             version=version.version,
             content_hash=version.content_hash,
-            changed=["published_at", "current_version_id"],
+            changed=changed,
         )
         await self.db.commit()
         await self.db.refresh(persona)
@@ -986,9 +993,10 @@ class PersonaService:
         self,
         persona: AIPersona,
         *,
-        tenant_id: UUID,
-        user_id: UUID,
+        tenant_id: UUID | None,
+        user_id: UUID | None,
         actor_id: UUID | None,
+        scope: str = "user",
         name: str | None = None,
         available_tool_keys: Iterable[str] | None = None,
         phi_attestation: bool = False,
@@ -1022,7 +1030,7 @@ class PersonaService:
             rules = {key: mode for key, mode in rules.items() if key in allowed}
         copy_name = name or f"{persona.name} (copy)"
         created = await self.create(
-            scope="user",
+            scope=scope,
             tenant_id=tenant_id,
             user_id=user_id,
             actor_id=actor_id,
@@ -1044,7 +1052,7 @@ class PersonaService:
             tenant_id=tenant_id,
             user_id=actor_id,
             resource_id=created.id,
-            scope="user",
+            scope=scope,
             version=1,
             content_hash=latest.content_hash,
             changed=["duplicated", *[f"dropped:{key}" for key in dropped]],

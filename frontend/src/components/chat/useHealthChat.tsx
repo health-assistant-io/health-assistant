@@ -121,7 +121,11 @@ export function useHealthChat(options: UseHealthChatOptions) {
   const busyRef = useRef(false);
   const resumedRowIds = useRef<Set<string>>(new Set());
   const committedTurnRef = useRef<number | null>(null);
-  const pendingSendRef = useRef<{ text: string; images: string[] } | null>(null);
+  const pendingSendRef = useRef<{
+    text: string;
+    images: string[];
+    personaId?: string | null;
+  } | null>(null);
   /** The intent of the in-flight turn (plan 13 H2): branched turns commit by
    * refetching the re-walked server rows instead of the local append. */
   const turnIntentRef = useRef<'send' | 'edit' | 'regenerate' | 'resume'>('send');
@@ -413,7 +417,11 @@ export function useHealthChat(options: UseHealthChatOptions) {
       const messageContent = overrideContent ? overrideContent : text.trim();
       if (!overrideContent) setDraft('');
       setPendingAttachments([]);
-      pendingSendRef.current = { text: messageContent, images };
+      pendingSendRef.current = {
+        text: messageContent,
+        images,
+        personaId: gate.persona?.id ?? null,
+      };
       turnIntentRef.current = 'send';
       busyRef.current = true;
       setLiveExtras(EMPTY_EXTRAS);

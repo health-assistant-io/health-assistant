@@ -142,6 +142,7 @@ class AIAssistanceService:
         stream: bool = False,
         images: list[str] | None = None,
         branch: dict[str, Any] | None = None,
+        persona_id: UUID | None = None,
     ):
         """Main entry point for AI assistance.
 
@@ -193,9 +194,16 @@ class AIAssistanceService:
                     user_id,
                     validated_images,
                     branch=branch,
+                    persona_id=persona_id,
                 )
             return await self._general_chat(
-                llm, user_input, context, tenant_id, user_id, validated_images
+                llm,
+                user_input,
+                context,
+                tenant_id,
+                user_id,
+                validated_images,
+                persona_id=persona_id,
             )
         else:
             raise ValueError(f"Unknown task type: {task_type}")
@@ -290,6 +298,7 @@ class AIAssistanceService:
         user_id: UUID,
         images: list[str] | None = None,
         branch: dict[str, Any] | None = None,
+        persona_id: UUID | None = None,
     ):
         """Stream a chat response (SSE, family vocabulary). Body lives in the
         LangGraph engine.
@@ -357,7 +366,11 @@ class AIAssistanceService:
                 title = await self._generate_session_title(llm, user_input)
                 p_id = UUID(patient_id) if patient_id else None
                 session = await chat_svc.create_session(
-                    user_id=user_id, tenant_id=tenant_id, patient_id=p_id, title=title
+                    user_id=user_id,
+                    tenant_id=tenant_id,
+                    patient_id=p_id,
+                    title=title,
+                    persona_id=persona_id,
                 )
                 session_id = session.id
                 session_obj = session
@@ -513,6 +526,7 @@ class AIAssistanceService:
         tenant_id: UUID,
         user_id: UUID,
         images: list[str] | None = None,
+        persona_id: UUID | None = None,
     ) -> dict[str, Any]:
         """Non-streaming chat with tool support. Collects content events from
         the chat engine (streaming=False) into the response dict."""
@@ -536,7 +550,11 @@ class AIAssistanceService:
             title = await self._generate_session_title(llm, user_input)
             p_id = UUID(patient_id) if patient_id else None
             session = await self.chat_session_service.create_session(
-                user_id=user_id, tenant_id=tenant_id, patient_id=p_id, title=title
+                user_id=user_id,
+                tenant_id=tenant_id,
+                patient_id=p_id,
+                title=title,
+                persona_id=persona_id,
             )
             session_id = session.id
             session_obj = session

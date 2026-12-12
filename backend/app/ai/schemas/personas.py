@@ -118,6 +118,8 @@ class PersonaPreviewRequest(_StrictModel):
 class PersonaPublishRequest(_StrictModel):
     version_id: UUID | None = None
     expected_hash: str | None = Field(default=None, max_length=64)
+    # Persisted in the publish audit row (``changed``) — never prompt text.
+    change_note: str | None = Field(default=None, max_length=500)
 
 
 class PersonaRestoreRequest(_StrictModel):
@@ -164,6 +166,14 @@ class PersonaToolRuleRead(BaseModel):
     mode: str
 
 
+class PersonaSkillRead(BaseModel):
+    skill_key: str
+    activation: str
+    variables: dict[str, Any] = Field(default_factory=dict)
+    priority: int = 0
+    skill_version_id: UUID | None = None
+
+
 class PersonaVersionRead(BaseModel):
     id: UUID
     version: int
@@ -178,6 +188,7 @@ class PersonaVersionRead(BaseModel):
     published_at: datetime | None = None
     created_at: datetime | None = None
     tool_rules: list[PersonaToolRuleRead] = Field(default_factory=list)
+    skill_defaults: list[PersonaSkillRead] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -196,12 +207,27 @@ class PersonaLocaleRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class PersonaSkillRead(BaseModel):
-    skill_key: str
+class SkillCatalogVersionRead(BaseModel):
+    """One published skill-pack version the persona editor can pin."""
+
+    id: UUID
+    version: int
     activation: str
-    variables: dict[str, Any] = Field(default_factory=dict)
-    priority: int = 0
-    skill_version_id: UUID | None = None
+    capabilities: list[str] = Field(default_factory=list)
+    instructions_template: str = ""
+
+
+class SkillCatalogEntry(BaseModel):
+    """A visible, published skill pack + its current published version."""
+
+    id: UUID
+    key: str
+    name: str
+    description: str = ""
+    scope: str
+    status: str
+    version: SkillCatalogVersionRead
+    current: bool = True
 
 
 class PersonaRead(BaseModel):
@@ -296,6 +322,7 @@ def version_read(
     version: AIPersonaVersion,
     *,
     tool_rules: list[tuple[str, str]] | None = None,
+    skill_defaults: list[PersonaSkillRead] | None = None,
 ) -> PersonaVersionRead:
     return PersonaVersionRead(
         id=version.id,
@@ -313,6 +340,7 @@ def version_read(
         tool_rules=[
             PersonaToolRuleRead(tool_key=key, mode=mode) for key, mode in (tool_rules or [])
         ],
+        skill_defaults=list(skill_defaults or []),
     )
 
 
@@ -321,6 +349,7 @@ def persona_read(
     *,
     version: AIPersonaVersion | None = None,
     tool_rules: list[tuple[str, str]] | None = None,
+    skill_defaults: list[PersonaSkillRead] | None = None,
 ) -> PersonaRead:
     return PersonaRead(
         id=persona.id,
@@ -339,7 +368,11 @@ def persona_read(
         current_version_id=persona.current_version_id,
         created_at=persona.created_at,
         updated_at=persona.updated_at,
-        current_version=version_read(version, tool_rules=tool_rules) if version else None,
+        current_version=(
+            version_read(version, tool_rules=tool_rules, skill_defaults=skill_defaults)
+            if version
+            else None
+        ),
     )
 
 
@@ -386,6 +419,8 @@ __all__ = [
     "PersonaVersionRead",
     "SessionPersonaSwitchRequest",
     "SessionPersonaSwitchResponse",
+    "SkillCatalogEntry",
+    "SkillCatalogVersionRead",
     "ToolPolicyRead",
     "ToolPolicyRuleIn",
     "ToolPolicyUpdate",

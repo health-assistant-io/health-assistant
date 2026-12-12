@@ -59,6 +59,7 @@ function persona(overrides: Partial<Persona> & Pick<Persona, 'id' | 'name'>): Pe
       published_at: '2026-12-11T10:00:00Z',
       created_at: '2026-12-11T10:00:00Z',
       tool_rules: [],
+      skill_defaults: [],
     },
     ...overrides,
   };

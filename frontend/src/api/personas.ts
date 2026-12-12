@@ -31,6 +31,27 @@ export interface PersonaVersion {
   published_at: string | null;
   created_at: string | null;
   tool_rules: PersonaToolRule[];
+  skill_defaults: PersonaSkill[];
+}
+
+/** One visible, published skill-pack version the editor can pin. */
+export interface SkillCatalogVersion {
+  id: string;
+  version: number;
+  activation: string;
+  capabilities: string[];
+  instructions_template: string;
+}
+
+export interface SkillCatalogEntry {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  scope: PersonaScope;
+  status: PersonaStatus;
+  version: SkillCatalogVersion;
+  current: boolean;
 }
 
 export interface Persona {
@@ -315,8 +336,29 @@ export async function duplicatePersona(personaId: string): Promise<Persona> {
   return response.data;
 }
 
+/** Duplicate an org persona within its own scope (tenant/system admin). */
+export async function duplicatePersonaForScope(
+  scope: PersonaScope,
+  personaId: string,
+): Promise<Persona> {
+  const response = await api.post<Persona>(`${baseFor(scope)}/${personaId}/duplicate`, {});
+  return response.data;
+}
+
 export async function getPersonaLocales(personaId: string): Promise<PersonaLocale[]> {
   const response = await api.get<PersonaLocale[]>(`/personas/${personaId}/locales`);
+  return response.data;
+}
+
+/** Locales for a specific (draft) version on the active scope's surface. */
+export async function getPersonaLocalesForScope(
+  scope: PersonaScope,
+  personaId: string,
+  versionId?: string | null,
+): Promise<PersonaLocale[]> {
+  const response = await api.get<PersonaLocale[]>(`${baseFor(scope)}/${personaId}/locales`, {
+    params: versionId ? { version_id: versionId } : undefined,
+  });
   return response.data;
 }
 
@@ -337,6 +379,12 @@ export async function getPersonaTools(personaId: string): Promise<PersonaToolsRe
 
 export async function listPersonaTools(): Promise<PersonaToolsResponse> {
   const response = await api.get<PersonaToolsResponse>('/personas/tools');
+  return response.data;
+}
+
+/** Visible, published skill packs the persona editor can pin. */
+export async function listSkillCatalog(): Promise<SkillCatalogEntry[]> {
+  const response = await api.get<SkillCatalogEntry[]>('/personas/skills/catalog');
   return response.data;
 }
 
@@ -380,10 +428,14 @@ export async function publishPersona(
   scope: 'tenant' | 'system',
   personaId: string,
   expectedHash?: string,
+  changeNote?: string,
 ): Promise<PersonaVersion> {
   const response = await api.post<PersonaVersion>(
     `${baseFor(scope)}/${personaId}/publish`,
-    { expected_hash: expectedHash },
+    {
+      expected_hash: expectedHash,
+      ...(changeNote ? { change_note: changeNote } : {}),
+    },
   );
   return response.data;
 }

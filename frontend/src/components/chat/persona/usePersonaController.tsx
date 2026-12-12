@@ -345,9 +345,14 @@ export function usePersonaController({
     }
     if (!appliedRef.current) {
       if (sessionIdRef.current === null) {
-        // The first message creates the session; the pin applies from the
-        // next reply, so this turn keeps the default attribution.
-        return { ok: true, persona: null };
+        // The first message creates the session. Carry the chosen persona in
+        // the request so the server pins it on the new row; the choice becomes
+        // active rather than being silently dropped.
+        setActiveId(target.id);
+        setPendingId(null);
+        setPreviousId(null);
+        serverIdRef.current = target.id;
+        return { ok: true, persona: target };
       }
       const applied = await applySwitch(target.id, target.name);
       if (!applied) return { ok: false };

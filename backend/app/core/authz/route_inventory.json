@@ -318,6 +318,11 @@
       "owner": "personas_admin"
     },
     {
+      "route": "GET /api/v1/admin/personas/{persona_id}/locales",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "GET /api/v1/admin/personas/{persona_id}/versions",
       "route_class": "session",
       "owner": "personas_admin"
@@ -374,6 +379,11 @@
     },
     {
       "route": "GET /api/v1/admin/system/personas/{persona_id}/diff",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas/{persona_id}/locales",
       "route_class": "session",
       "owner": "personas_admin"
     },
@@ -1173,6 +1183,11 @@
       "owner": "personas"
     },
     {
+      "route": "GET /api/v1/personas/skills/catalog",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
       "route": "GET /api/v1/personas/tools",
       "route_class": "session",
       "owner": "personas"
@@ -1489,6 +1504,11 @@
       "owner": "personas_admin"
     },
     {
+      "route": "POST /api/v1/admin/personas/{persona_id}/duplicate",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "POST /api/v1/admin/personas/{persona_id}/publish",
       "route_class": "session",
       "owner": "personas_admin"
@@ -1580,6 +1600,11 @@
     },
     {
       "route": "POST /api/v1/admin/system/personas/{persona_id}/archive",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/{persona_id}/duplicate",
       "route_class": "session",
       "owner": "personas_admin"
     },

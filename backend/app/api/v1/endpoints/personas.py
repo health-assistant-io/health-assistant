@@ -44,6 +44,8 @@ from app.ai.schemas.personas import (
     PersonaToolRulesUpdate,
     PersonaToolsResponse,
     PersonaUpdate,
+    SkillCatalogEntry,
+    SkillCatalogVersionRead,
     default_read,
     locale_read,
     persona_read,
@@ -60,6 +62,7 @@ from app.models.persona_model import (
     AIPersonaToolRule,
     AIPersonaVersion,
 )
+from app.models.skill_pack_model import AISkillPack, AISkillPackVersion
 from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
 from app.schemas.user import TokenData
 
@@ -122,7 +125,8 @@ async def persona_payload(
 ) -> PersonaRead:
     version = await latest_version(db, persona, prefer_current=prefer_current)
     rules = await tool_rules_for(db, version.id if version else None)
-    return persona_read(persona, version=version, tool_rules=rules)
+    skills = await skills_for(db, version.id if version else None)
+    return persona_read(persona, version=version, tool_rules=rules, skill_defaults=skills)
 
 
 async def locales_for(
@@ -481,6 +485,73 @@ async def list_tools(
     return PersonaToolsResponse(tools=catalog)
 
 
+@router.get("/skills/catalog", response_model=list[SkillCatalogEntry])
+async def list_skill_catalog(
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    """Visible, published skill packs the persona editor can pin (plan 89).
+
+    Visibility mirrors personas: system + the caller's tenant + the caller's
+    own user packs. A foreign tenant/user pack is never listed, and a draft or
+    unpublished version is not selectable for a persona.
+    """
+    visible = or_(
+        AISkillPack.scope == "system",
+        and_(
+            AISkillPack.scope == "tenant",
+            AISkillPack.tenant_id == current_user.tenant_id,
+        ),
+        and_(
+            AISkillPack.scope == "user",
+            AISkillPack.tenant_id == current_user.tenant_id,
+            AISkillPack.user_id == current_user.user_id,
+        ),
+    )
+    rows = (
+        await db.execute(
+            select(AISkillPack, AISkillPackVersion)
+            .join(AISkillPackVersion, AISkillPackVersion.pack_id == AISkillPack.id)
+            .where(
+                visible,
+                AISkillPack.status == "published",
+                AISkillPackVersion.published_at.is_not(None),
+            )
+            .order_by(
+                AISkillPack.scope,
+                AISkillPack.name_normalized,
+                AISkillPackVersion.version.desc(),
+            )
+        )
+    ).all()
+    # One entry per pack: its newest published version (the "current" one).
+    entries: list[SkillCatalogEntry] = []
+    seen: set[UUID] = set()
+    for pack, version in rows:
+        if pack.id in seen:
+            continue
+        seen.add(pack.id)
+        entries.append(
+            SkillCatalogEntry(
+                id=pack.id,
+                key=pack.key,
+                name=pack.name,
+                description=pack.description,
+                scope=pack.scope,
+                status=pack.status,
+                current=True,
+                version=SkillCatalogVersionRead(
+                    id=version.id,
+                    version=version.version,
+                    activation=version.activation,
+                    capabilities=list(version.capabilities or []),
+                    instructions_template=version.instructions_template or "",
+                ),
+            )
+        )
+    return entries
+
+
 @router.get("/default", response_model=PersonaDefaultRead)
 async def get_default(
     db: AsyncSession = Depends(get_db),
@@ -626,12 +697,20 @@ async def duplicate_persona(
 @router.get("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
 async def get_locales(
     persona_id: UUID,
+    version_id: UUID | None = Query(default=None),
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
 ):
     persona = await get_user_visible(db, persona_id, current_user)
     if persona is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    if version_id is not None:
+        # A caller-chosen version must belong to this persona; a wrong-persona
+        # or foreign version id is the same hidden 404 as an unknown persona.
+        version = await db.get(AIPersonaVersion, version_id)
+        if version is None or version.persona_id != persona.id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        return await locales_for(db, version.id)
     version = await latest_version(db, persona)
     return await locales_for(db, version.id if version else None)
 

@@ -163,12 +163,16 @@ class ChatSessionService:
         tenant_id: UUID,
         patient_id: UUID | None = None,
         title: str = "New Chat",
+        persona_id: UUID | None = None,
+        persona_locale: str | None = None,
     ) -> ChatSession:
         session = ChatSession(
             user_id=user_id,
             tenant_id=tenant_id,
             patient_id=patient_id,
             title=title,
+            persona_id=persona_id,
+            persona_locale=persona_locale,
         )
         self.db.add(session)
         await self.db.commit()

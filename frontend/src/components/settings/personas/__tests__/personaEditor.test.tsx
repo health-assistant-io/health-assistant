@@ -21,12 +21,15 @@ const api = vi.hoisted(() => ({
   deletePersonaForScope: vi.fn(),
   archivePersona: vi.fn(),
   duplicatePersona: vi.fn(),
+  duplicatePersonaForScope: vi.fn(),
   publishPersona: vi.fn(),
   diffPersona: vi.fn(),
   restorePersonaVersion: vi.fn(),
   getPersonaLocales: vi.fn(),
+  getPersonaLocalesForScope: vi.fn(),
   getPersonaTools: vi.fn(),
   listPersonaTools: vi.fn(),
+  listSkillCatalog: vi.fn(),
   getPersonaSkills: vi.fn(),
   putPersonaSkills: vi.fn(),
   previewPersona: vi.fn(),
@@ -71,6 +74,7 @@ const general: Persona = {
     published_at: '2026-12-11T10:00:00Z',
     created_at: '2026-12-11T10:00:00Z',
     tool_rules: [{ tool_key: 'get_patient_summary', mode: 'allow' }],
+    skill_defaults: [],
   },
 };
 
@@ -185,6 +189,8 @@ describe('Persona editor', () => {
     api.getPersonaTools.mockResolvedValue(toolsResponse);
     api.listPersonaTools.mockResolvedValue({ tools, rules: [], unavailable_tools: [] });
     api.getPersonaLocales.mockResolvedValue([]);
+    api.getPersonaLocalesForScope.mockResolvedValue([]);
+    api.listSkillCatalog.mockResolvedValue([]);
     api.getPersonaSkills.mockResolvedValue([]);
     api.getPersonaBootstrap.mockResolvedValue({ default: defaultRow, personas: [general] });
     api.getAdminDefault.mockRejectedValue(new Error('404'));
@@ -315,6 +321,91 @@ describe('Persona editor', () => {
       )).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText('Possible patient information')).not.toBeInTheDocument();
+  });
+
+  it('publishes with the change note in the request body', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.diffPersona.mockResolvedValue({
+      from_version: null,
+      to_version: tenantPersona.current_version,
+      changed: ['prompt_template'],
+      from_hash: null,
+      to_hash: 'h',
+    });
+    api.publishPersona.mockResolvedValue(tenantPersona.current_version);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByDisplayValue('General assistant');
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
+    const note = await screen.findByLabelText('Change note');
+    await user.type(note, 'Clarified the tone');
+    const publishButtons = screen.getAllByRole('button', { name: 'Publish' });
+    await user.click(publishButtons[publishButtons.length - 1]);
+
+    await waitFor(() =>
+      expect(api.publishPersona).toHaveBeenCalledWith(
+        'tenant',
+        'general',
+        'h',
+        'Clarified the tone',
+      ),
+    );
+  });
+
+  it('admin skill picker pins the chosen version on save', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.listSkillCatalog.mockResolvedValue([
+      {
+        id: 'p1',
+        key: 'triage',
+        name: 'Triage',
+        description: 'Triage skill',
+        scope: 'tenant',
+        status: 'published',
+        version: {
+          id: 'sv1',
+          version: 1,
+          activation: 'off',
+          capabilities: ['triage'],
+          instructions_template: 'Do triage.',
+        },
+        current: true,
+      },
+    ]);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByDisplayValue('General assistant');
+    await user.selectOptions(await screen.findByLabelText('Add a skill'), 'sv1');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    // Make the draft dirty so the save bar is enabled.
+    await user.type(screen.getByDisplayValue('General assistant'), '!');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
+    const payload = api.updatePersonaForScope.mock.calls[0][2];
+    expect(payload.skill_defaults).toEqual([
+      expect.objectContaining({ skill_key: 'triage', skill_version_id: 'sv1' }),
+    ]);
+  });
+
+  it('admin duplicate uses the scoped endpoint', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.duplicatePersonaForScope.mockResolvedValue({ ...tenantPersona, id: 'copy-1' });
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByDisplayValue('General assistant');
+    await user.click(screen.getByRole('button', { name: 'Duplicate' }));
+
+    await waitFor(() =>
+      expect(api.duplicatePersonaForScope).toHaveBeenCalledWith('tenant', 'general'),
+    );
+    expect(api.createPersonaForScope).not.toHaveBeenCalled();
   });
 
   it('has no axe violations with the matrix and preview open', async () => {

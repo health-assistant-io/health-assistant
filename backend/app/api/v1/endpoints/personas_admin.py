@@ -30,6 +30,8 @@ from app.ai.schemas.personas import (
     PersonaDefaultRead,
     PersonaDefaultUpdate,
     PersonaDiffResponse,
+    PersonaDuplicateRequest,
+    PersonaLocaleRead,
     PersonaPublishRequest,
     PersonaRead,
     PersonaRestoreRequest,
@@ -46,9 +48,11 @@ from app.api.v1.endpoints.personas import (
     get_default_row,
     latest_version,
     locale_dicts_for,
+    locales_for,
     persona_payload,
     selectable_tool_keys,
     skill_dicts_for,
+    skills_for,
     tool_rules_for,
 )
 from app.core.authz.scope_checks import check_requested_scope, check_scope_access
@@ -123,7 +127,8 @@ async def _get_version(
 
 async def _version_payload(db: AsyncSession, version: AIPersonaVersion) -> PersonaVersionRead:
     rules = await tool_rules_for(db, version.id)
-    return version_read(version, tool_rules=rules)
+    skills = await skills_for(db, version.id)
+    return version_read(version, tool_rules=rules, skill_defaults=skills)
 
 
 async def _policy_set(
@@ -432,8 +437,54 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             actor_id=current_user.user_id,
             version_id=body.version_id,
             expected_hash=body.expected_hash,
+            change_note=body.change_note,
         )
         return await _version_payload(db, version)
+
+    @router.post("/{persona_id}/duplicate", response_model=PersonaRead)
+    async def duplicate_admin_persona(
+        persona_id: UUID,
+        payload: PersonaDuplicateRequest | None = None,
+        db: AsyncSession = Depends(get_db),
+        current_user: TokenData = Depends(get_current_user),
+    ):
+        """Duplicate an org persona *within its own scope/tenant*.
+
+        The copy carries no user owner for tenant/system rows; the scope is the
+        router's, never the request body's. Foreign ids stay hidden 404 and the
+        same transactional audit as every admin mutation is written.
+        """
+        _guard(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
+        persona = await _get_row(db, persona_id, scope, current_user)
+        created, _dropped = await PersonaService(db).duplicate(
+            persona,
+            scope=scope,
+            tenant_id=_tenant_for(scope, current_user),
+            user_id=None,
+            actor_id=current_user.user_id,
+            available_tool_keys=selectable_tool_keys(),
+            phi_attestation=payload.phi_attestation if payload is not None else False,
+        )
+        return await persona_payload(db, created, prefer_current=False)
+
+    @router.get("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
+    async def get_admin_locales(
+        persona_id: UUID,
+        version_id: UUID | None = Query(default=None),
+        db: AsyncSession = Depends(get_db),
+        current_user: TokenData = Depends(get_current_user),
+    ):
+        """Locales for the editor, optionally for a specific (draft) version.
+
+        Without ``version_id`` the newest stored version is used so the admin
+        editor can read the draft it just created; a version that does not
+        belong to the persona is a hidden 404.
+        """
+        _guard(scope, current_user)
+        persona = await _get_row(db, persona_id, scope, current_user)
+        version = await _get_version(db, persona, version_id, latest=True)
+        return await locales_for(db, version.id)
 
     @router.post("/{persona_id}/archive", response_model=PersonaRead)
     async def archive_admin_persona(

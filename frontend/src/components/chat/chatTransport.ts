@@ -32,8 +32,13 @@ export interface HealthChatTransportDeps {
   getContext: () => Record<string, unknown>;
   /** The real user input staged by the provider before `send` (the text
    * argument useChatStream passes is a non-blank sentinel and never reaches
-   * the server — image-only turns legitimately carry an empty string). */
-  getPendingSend: () => { text: string; images: string[] } | null;
+   * the server — image-only turns legitimately carry an empty string). The
+   * optional persona id is the first-message pin carried to a new session. */
+  getPendingSend: () => {
+    text: string;
+    images: string[];
+    personaId?: string | null;
+  } | null;
   clearPendingSend: () => void;
   /** Payload events that have no family-event shape (plan 24 V3). */
   onSession: (sessionId: string) => void;
@@ -219,12 +224,19 @@ export function createChatTransport(deps: HealthChatTransportDeps): HealthChatTr
       }
       const pending = deps.getPendingSend();
       deps.clearPendingSend();
+      const sessionId = deps.getSessionId();
       await streamAIAssistance(
         {
           task_type: 'chat',
           user_input: pending?.text ?? '',
           images: pending && pending.images.length > 0 ? pending.images : undefined,
-          context: { ...deps.getContext(), session_id: deps.getSessionId() },
+          // A brand-new session pins the selected persona in the same request;
+          // an existing session never switches here (the explicit switch
+          // endpoint is the only path).
+          ...(sessionId === null && pending?.personaId
+            ? { persona_id: pending.personaId }
+            : {}),
+          context: { ...deps.getContext(), session_id: sessionId },
         },
         handleMessage,
         onComplete,

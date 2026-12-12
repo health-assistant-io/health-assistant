@@ -782,6 +782,12 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.PERSONA_READ, AccessScope.OWN),
     ),
     _rule(
+        "personas-skills-catalog",
+        "/personas/skills/catalog",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+    ),
+    _rule(
         "personas-collection",
         "/personas",
         frozenset({"GET", "POST"}),
@@ -817,6 +823,18 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
     ),
     _rule(
+        "admin-personas-duplicate",
+        "/admin/personas/{persona_id}/duplicate",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-locales",
+        "/admin/personas/{persona_id}/locales",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
+    ),
+    _rule(
         "admin-personas-collection",
         "/admin/personas",
         frozenset({"GET", "POST"}),
@@ -850,6 +868,18 @@ RULES: tuple[RouteRule, ...] = (
         frozenset({"GET", "PUT"}),
         read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
         write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-duplicate",
+        "/admin/system/personas/{persona_id}/duplicate",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-locales",
+        "/admin/system/personas/{persona_id}/locales",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
     ),
     _rule(
         "admin-system-personas-collection",
