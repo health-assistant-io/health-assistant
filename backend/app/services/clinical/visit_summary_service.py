@@ -150,6 +150,15 @@ def _validate_since_window(since_date: dt.date, now: dt.datetime) -> None:
         raise ValidationError("since is older than the 12-month maximum")
 
 
+def normalize_summary_since(
+    value: dt.date | dt.datetime | str, *, now: dt.datetime | None = None
+) -> dt.date:
+    """The public anchor validator: ISO date, not future, within 12 months."""
+    since_date = _normalize_since(value)
+    _validate_since_window(since_date, _utcnow(now))
+    return since_date
+
+
 def _validate_format(render_format: str) -> str:
     if render_format not in SUMMARY_FORMATS:
         raise ValidationError(f"Unsupported summary format: {render_format}")

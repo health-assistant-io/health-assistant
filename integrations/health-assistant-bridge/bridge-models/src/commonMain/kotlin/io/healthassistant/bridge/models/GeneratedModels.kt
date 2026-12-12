@@ -1192,6 +1192,8 @@ data class SessionRenameResult(
 data class ShareLinkCreateRequest(
     @SerialName("expiry_days") val expiryDays: Int = 0,
     @SerialName("passcode_length") val passcodeLength: Int = 0,
+    val since: String? = null,
+    val locale: String? = null,
 )
 
 @Serializable
@@ -1202,6 +1204,8 @@ data class ShareLinkCreated(
     val status: String,
     @SerialName("max_attempts") val maxAttempts: Int = 0,
     @SerialName("lockout_minutes") val lockoutMinutes: Int = 0,
+    val since: String,
+    val locale: String,
     val url: String,
     val passcode: String,
 )

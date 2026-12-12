@@ -1081,8 +1081,12 @@ def _authored_components(extracted):
                 "type": "integer",
                 "description": "6 (default) or 8 digits; the server generates it",
             },
+            "since": _nullable(
+                _s("ISO date anchor; same 12-month window as POST /summary")
+            ),
+            "locale": _nullable(_s("Language tag used for the frozen artifact")),
         },
-        example={"expiry_days": 7, "passcode_length": 6},
+        example={"expiry_days": 7, "passcode_length": 6, "since": "2026-09-12", "locale": "el"},
     )
     c["ShareLinkSummary"] = _obj(
         {
@@ -1112,10 +1116,12 @@ def _authored_components(extracted):
             "status": _s(),
             "max_attempts": {"type": "integer"},
             "lockout_minutes": {"type": "integer"},
+            "since": _s("The anchor actually used for the frozen snapshot"),
+            "locale": _s("The locale actually used for the frozen snapshot"),
             "url": _s("The share URL — the one-time token is in the fragment"),
             "passcode": _s("The one-time 6/8-digit code; shown exactly once"),
         },
-        required=["id", "status", "url", "passcode"],
+        required=["id", "status", "url", "passcode", "since", "locale"],
         description="Creation answer. The passcode is returned once and never re-readable.",
         example={
             "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
@@ -1124,6 +1130,8 @@ def _authored_components(extracted):
             "status": "active",
             "max_attempts": 20,
             "lockout_minutes": 15,
+            "since": "2026-09-12",
+            "locale": "el",
             "url": "https://health.example/share#only-in-the-fragment",
             "passcode": "482913",
         },

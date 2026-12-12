@@ -1208,6 +1208,8 @@ export interface SessionRenameResult {
 export interface ShareLinkCreateRequest {
   expiry_days?: number;
   passcode_length?: number;
+  since?: string | null;
+  locale?: string | null;
 }
 
 export interface ShareLinkCreated {
@@ -1218,6 +1220,8 @@ export interface ShareLinkCreated {
   status: string;
   max_attempts?: number;
   lockout_minutes?: number;
+  since: string;
+  locale: string;
   url: string;
   passcode: string;
 }

@@ -9,6 +9,7 @@ returned once, and deleting the minting integration revokes the link.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import uuid
 from unittest.mock import AsyncMock, MagicMock
@@ -213,6 +214,38 @@ async def test_summary_flag_off_404(world, monkeypatch):
     with pytest.raises(BridgeError) as exc:
         await _summary(world)
     assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
+
+
+@pytest.mark.asyncio
+async def test_create_honours_since_and_locale(world):
+    since = (dt.date.today() - dt.timedelta(days=90)).isoformat()
+    created = await _create(world, {"since": since, "locale": "el"})
+
+    assert created["since"] == since
+    assert created["locale"] == "el"
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ShareLink, uuid.UUID(created["id"]))
+        assert '<html lang="el">' in row.snapshot_html
+        assert '<html lang="en">' not in row.snapshot_html
+        assert "Visit summary" in row.snapshot_html
+
+
+@pytest.mark.asyncio
+async def test_create_rejects_since_outside_the_summary_window(world):
+    old = (dt.date.today() - dt.timedelta(days=400)).isoformat()
+    future = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+
+    for value in (old, future):
+        with pytest.raises(BridgeError) as exc:
+            await _create(world, {"since": value, "locale": "en"})
+        assert (exc.value.status_code, exc.value.code) == (422, "validation")
+
+
+@pytest.mark.asyncio
+async def test_create_rejects_an_invalid_locale(world):
+    with pytest.raises(BridgeError) as exc:
+        await _create(world, {"locale": "not a locale!"})
+    assert (exc.value.status_code, exc.value.code) == (422, "validation")
 
 
 @pytest.mark.asyncio

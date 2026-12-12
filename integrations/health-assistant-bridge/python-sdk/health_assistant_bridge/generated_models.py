@@ -1051,6 +1051,8 @@ class SessionRenameResult(BaseModel):
 class ShareLinkCreateRequest(BaseModel):
     expiry_days: Optional[int] = None
     passcode_length: Optional[int] = None
+    since: Optional[str] = None
+    locale: Optional[str] = None
 
 class ShareLinkCreated(BaseModel):
     """Creation answer. The passcode is returned once and never re-readable."""
@@ -1060,6 +1062,8 @@ class ShareLinkCreated(BaseModel):
     status: str
     max_attempts: Optional[int] = None
     lockout_minutes: Optional[int] = None
+    since: str
+    locale: str
     url: str
     passcode: str
 
