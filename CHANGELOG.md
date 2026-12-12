@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An integration that breaks says so.** A transition to a terminal error state emits the same typed intent once, after the commit, instead of leaving the device to find out by failing to sync.
 ### Added
 
-- **Deterministic visit-summary assembly and cache.** A patient + `since` projection reads changes, active conditions, current medications, allergies, vaccines, latest out-of-range results and recent visits in a fixed order; every item carries its source row id, with no model call or generated prose. Rendered HTML and server-side PDF share one payload, and a tenant-RLS 24 h cache regenerates whenever the patient's `summary_dirty_at` watermark moves or a grant changes (migration `0043`, reversible).
+- **Deterministic visit-summary assembly and cache.** A patient + `since` projection reads changes, active conditions, current medications, allergies, vaccines, latest out-of-range results and recent visits in a fixed order; every item carries its source row id, with no model call or generated prose. Rendered HTML and server-side PDF share one payload, and a tenant-RLS 24 h cache regenerates whenever the patient's `summary_dirty_at` watermark moves or a grant changes (migration `0043`, reversible). PDF rendering uses WeasyPrint (BSD-3-Clause); the backend image explicitly installs the Pango/Cairo/DejaVu runtime set (measured: no new packages on the current trixie base, which the OCR/PDF tooling already populates; worst case ~10–15 MB) and fails the build unless a trivial PDF renders.
 
 ### Fixed
 

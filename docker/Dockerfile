@@ -57,6 +57,23 @@ FROM base AS runtime
 ENV PATH="/app/.venv/bin:$PATH"
 COPY --from=deps /app/.venv /app/.venv
 
+# WeasyPrint (the visit-summary PDF renderer) needs Pango/Cairo and a font at
+# runtime; the Python package is installed by deps, not these OS libraries.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgobject-2.0-0 \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libcairo2 \
+    libffi8 \
+    fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+# Boot smoke: the image build fails unless WeasyPrint imports and renders a
+# trivial document with the installed native libraries and fonts (no network).
+RUN python -c "import weasyprint; weasyprint.HTML(string='<p>visit summary</p>').write_pdf('/tmp/weasyprint-smoke.pdf')" \
+    && test -s /tmp/weasyprint-smoke.pdf \
+    && rm -f /tmp/weasyprint-smoke.pdf
+
 # Application code — allowlisted paths only (.dockerignore guards the rest).
 # Consolidated multi-source COPY so new backend files (e.g. alembic.ini) can't
 # silently miss the image.

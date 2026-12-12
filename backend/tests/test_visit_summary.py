@@ -353,6 +353,8 @@ async def test_html_renders_sections_in_reading_order(ctx):
     assert positions == sorted(positions)
     assert 'data-source-type="observation"' in html
     assert "deterministic projection (no generated narrative)" in html
+    assert "<link" not in html
+    assert "http://" not in html and "https://" not in html
 
 
 async def test_pdf_path_uses_the_same_html(ctx, monkeypatch):
