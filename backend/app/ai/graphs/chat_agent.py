@@ -52,7 +52,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from typing import (
     Any,
     TypedDict,
@@ -85,6 +85,8 @@ from app.ai.flow_events_payload import (
     task_event,
 )
 from app.ai.graphs.checkpointer import get_runtime_saver
+from app.ai.personas.audit import PERSONA_TOOL_DENIED, audit_persona
+from app.ai.personas.compose import write_turn_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -277,6 +279,9 @@ def _chat_graph_nodes():
         all_tasks = list(state["all_tasks"])
         proactive_message = runtime["proactive_message"]
         pending_interrupt = state["pending_interrupt"]
+        bound_tool_keys = runtime.get("bound_tool_keys")
+        bound_set = set(bound_tool_keys) if bound_tool_keys is not None else None
+        persona_snapshot = runtime.get("persona_snapshot")
 
         logger.info(
             f"{log_label}: tool calls detected, entering reasoning loop "
@@ -305,11 +310,57 @@ def _chat_graph_nodes():
                     f"{proactive_message.id} (task_type="
                     f"{all_tasks[-1].get('task_type') if all_tasks else '?'})"
                 )
+                if persona_snapshot is not None:
+                    snapshot_db = getattr(chat_session_service, "db", None)
+                    if snapshot_db is not None:
+                        await write_turn_snapshot(
+                            snapshot_db, proactive_message, persona_snapshot
+                        )
             except Exception as e:
                 logger.error(f"Failed to proactively save HITL task: {e}", exc_info=True)
 
         for tool_call in state["pending_tool_calls"] or []:
             tool_name = tool_call["name"]
+            if bound_set is not None and tool_name not in bound_set:
+                # Executor re-check (plan 87c §4.6.3): a stale checkpoint, a
+                # resumed card or model output can name a tool this turn never
+                # bound. Deny without invoking, with an audit reason only.
+                denial = (
+                    f"Tool '{tool_name}' is not available for this persona. "
+                    "Do not retry it; answer with the available tools."
+                )
+                history.append(
+                    ToolMessage(content=denial, tool_call_id=tool_call["id"])
+                )
+                emit(
+                    tool_call_event(
+                        id=tool_call.get("id") or tool_name,
+                        name=tool_name,
+                        status="done",
+                        result=denial,
+                    )
+                )
+                audit_db = getattr(chat_session_service, "db", None)
+                if audit_db is not None:
+                    await audit_persona(
+                        audit_db,
+                        action=PERSONA_TOOL_DENIED,
+                        tenant_id=runtime.get("tenant_id"),
+                        user_id=runtime.get("user_id"),
+                        resource_id=(
+                            persona_snapshot.persona_id
+                            if persona_snapshot is not None
+                            else None
+                        ),
+                        scope=(
+                            persona_snapshot.persona_scope
+                            if persona_snapshot is not None
+                            else None
+                        ),
+                        reason="not_bound",
+                        required=False,
+                    )
+                continue
             selected_tool = next((t for t in tools if t.name == tool_name), None)
             if selected_tool:
                 args_str = _stringify_args(tool_call["args"])
@@ -510,6 +561,7 @@ def _chat_graph_nodes():
 
         # Final save: streaming always (matches prior behaviour);
         # non-streaming only on a clean no-tool-calls break.
+        persona_snapshot = runtime.get("persona_snapshot")
         if session_id and chat_session_service is not None and (streaming or clean_break):
             if proactive_message is not None:
                 await chat_session_service.update_message_fields(
@@ -519,8 +571,14 @@ def _chat_graph_nodes():
                     citations=state["all_citations"],
                     tasks=state["all_tasks"] or None,
                 )
+                if persona_snapshot is not None:
+                    snapshot_db = getattr(chat_session_service, "db", None)
+                    if snapshot_db is not None:
+                        await write_turn_snapshot(
+                            snapshot_db, proactive_message, persona_snapshot
+                        )
             else:
-                await chat_session_service.save_message(
+                message = await chat_session_service.save_message(
                     session_id=session_id,
                     role="assistant",
                     content={"text": state["total_content"]},
@@ -529,6 +587,12 @@ def _chat_graph_nodes():
                     tasks=state["all_tasks"] or None,
                     parent_id=runtime.get("turn_parent_id"),
                 )
+                if persona_snapshot is not None:
+                    snapshot_db = getattr(chat_session_service, "db", None)
+                    if snapshot_db is not None:
+                        await write_turn_snapshot(
+                            snapshot_db, message, persona_snapshot
+                        )
         writer({"event": "done", "reached_max": not clean_break})
         return {}
 
@@ -655,6 +719,8 @@ async def run_chat_graph(
     tenant_id: UUID | None = None,
     thread_id: str | None = None,
     turn_parent_id: UUID | None = None,
+    bound_tool_keys: Iterable[str] | None = None,
+    persona_snapshot: Any | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """Run one chat turn, yielding the family + health payload event dicts
     (:class:`app.ai.flow_events_payload.FlowEvent`; plus the engine-internal
@@ -674,6 +740,8 @@ async def run_chat_graph(
         "user_id": user_id,
         "tenant_id": tenant_id,
         "turn_parent_id": turn_parent_id,
+        "bound_tool_keys": bound_tool_keys,
+        "persona_snapshot": persona_snapshot,
     }
     config = _make_config(session_id, checkpointer, runtime, thread_id=thread_id)
 
@@ -725,6 +793,8 @@ def chat_engine_iter(
     checkpointer: Any | None = None,
     thread_id: str | None = None,
     turn_parent_id: UUID | None = None,
+    bound_tool_keys: Iterable[str] | None = None,
+    persona_snapshot: Any | None = None,
 ):
     """Run a chat turn on the LangGraph engine (the only engine since the
     Phase 8 decommission). Returns an async iterator of family + health
@@ -750,6 +820,8 @@ def chat_engine_iter(
         tenant_id=tenant_id,
         thread_id=thread_id,
         turn_parent_id=turn_parent_id,
+        bound_tool_keys=bound_tool_keys,
+        persona_snapshot=persona_snapshot,
     )
 
 
@@ -779,6 +851,8 @@ async def resume_interrupted_chat_graph(
     tenant_id: UUID | None = None,
     thread_id: str | None = None,
     turn_parent_id: UUID | None = None,
+    bound_tool_keys: Iterable[str] | None = None,
+    persona_snapshot: Any | None = None,
 ) -> AsyncIterator[dict[str, Any]] | None:
     """Resume a run paused at an ask_user interrupt.
 
@@ -788,7 +862,8 @@ async def resume_interrupted_chat_graph(
     arrives as the interrupt's return value — the ask_user ToolMessage —
     and the model continues the same conversation. The runtime handles are
     supplied fresh (they are never checkpointed). ``turn_parent_id`` pins
-    where the continuation's assistant rows hang in the branch tree."""
+    where the continuation's assistant rows hang in the branch tree.
+    ``bound_tool_keys`` is the frozen set from the card-bearing message."""
     saver = get_runtime_saver()
     effective_thread = thread_id or str(session_id)
     if saver is None or not await has_pending_interrupt(effective_thread):
@@ -803,6 +878,8 @@ async def resume_interrupted_chat_graph(
         "user_id": user_id,
         "tenant_id": tenant_id,
         "turn_parent_id": turn_parent_id,
+        "bound_tool_keys": bound_tool_keys,
+        "persona_snapshot": persona_snapshot,
     }
     config = _make_config(session_id, saver, runtime, thread_id=effective_thread)
 

@@ -98,6 +98,14 @@ REDACTED_FIELDS = frozenset(
         "anamnesis",
         "complaint",
         "filename",
+        # Persona authored prompt text (plan 87c §4.7) — write-time mask so a
+        # caller that passes a full diff cannot land it in audit_events.
+        "prompt_template",
+        "instructions_template",
+        "language_notes",
+        "variables",
+        "skill_variables",
+        "generation_config",
     }
 )
 

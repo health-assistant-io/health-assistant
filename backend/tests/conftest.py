@@ -389,3 +389,35 @@ def stub_audit_write():
     finally:
         for p in patches:
             p.stop()
+
+
+# --- Persona fixtures (plan 87c T2) ---------------------------------------
+
+
+async def _set_personas_enabled(value: bool) -> None:
+    from app.core.database import AsyncSessionLocal
+    from app.models.system_setting import SystemSetting
+
+    async with AsyncSessionLocal() as db:
+        await SystemSetting.set_value(db, "ai.personas_enabled", value)
+
+
+@pytest_asyncio.fixture
+async def personas_on():
+    """Turn the ``ai.personas_enabled`` flag on for one test, then off."""
+    await _set_personas_enabled(True)
+    try:
+        yield
+    finally:
+        await _set_personas_enabled(False)
+
+
+@pytest_asyncio.fixture
+async def persona_scope():
+    """A fresh tenant + active user for persona tests."""
+    from app.models.enums import Role
+    from tests._auth_helpers import create_tenant, create_user
+
+    tenant_id = await create_tenant("Persona Test Tenant")
+    user = await create_user(role=Role.USER, tenant_id=tenant_id, full_name="Ada Lovelace")
+    return tenant_id, user

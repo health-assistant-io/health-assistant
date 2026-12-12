@@ -79,6 +79,7 @@ from app.models.notification import (
 from app.models.notification_rule import NotificationRule
 from app.models.oauth import OAuthClient
 from app.models.patient_layout import PatientLayoutModel
+from app.models.persona_model import AIPersona, AIPersonaLocale, AIPersonaVersion
 from app.models.proposal import Proposal
 from app.models.task_log import TaskLog
 from app.models.telemetry_model import (
@@ -804,6 +805,27 @@ class ErasureWalker:
         )
         await self._anonymize_step(
             "ai_call_logs", AICallLog, {"user_id": None}, AICallLog.user_id == uid
+        )
+        # Persona rows authored by the erased user keep their content on
+        # tenant/system scope (the user-scope rows are removed by the users FK
+        # cascade), but the author's identity is anonymized (plan 87c §4.4).
+        await self._anonymize_step(
+            "ai_personas",
+            AIPersona,
+            {"created_by": None, "updated_by": None},
+            (AIPersona.created_by == uid) | (AIPersona.updated_by == uid),
+        )
+        await self._anonymize_step(
+            "ai_persona_versions",
+            AIPersonaVersion,
+            {"created_by": None},
+            AIPersonaVersion.created_by == uid,
+        )
+        await self._anonymize_step(
+            "ai_persona_locales",
+            AIPersonaLocale,
+            {"reviewed_by": None},
+            AIPersonaLocale.reviewed_by == uid,
         )
         await self._step("task_logs", TaskLog, TaskLog.resource_id == uid)
         await self._anonymize_step(
