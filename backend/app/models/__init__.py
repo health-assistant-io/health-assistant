@@ -99,6 +99,14 @@ from .notification_rule import (
 from .oauth import OAuthClient
 from .patient_access_grant import GrantPermission, GrantSource, GrantStatus, PatientAccessGrant
 from .patient_layout import PatientLayoutModel
+from .persona_model import (
+    AIPersona,
+    AIPersonaDefault,
+    AIPersonaLocale,
+    AIPersonaSkillDefault,
+    AIPersonaToolRule,
+    AIPersonaVersion,
+)
 from .proposal import Proposal, ProposalKind
 from .scim_group import ScimGroup, ScimGroupMember
 from .scim_token import ScimToken
@@ -111,6 +119,7 @@ from .seed_source_model import (
     SeedSourceVersion,
 )
 from .share_link import ShareLink, ShareLinkStatus
+from .skill_pack_model import AISkillPack, AISkillPackLocale, AISkillPackVersion
 from .system_integration import SystemIntegration
 from .system_setting import SystemSetting
 from .task_log import TaskLog
@@ -121,6 +130,7 @@ from .telemetry_model import (
 )
 from .tenant_model import TenantModel
 from .tenant_sso_config import TenantSSOConfig
+from .tool_policy_model import AIToolPolicy, AIToolPolicySet
 from .user_identity import UserIdentity
 from .user_integration import (
     IntegrationCredential,
@@ -136,10 +146,21 @@ __all__ = [
     "CODING_SYSTEMS",
     "AICallLog",
     "AIModel",
+    "AIPersona",
+    "AIPersonaDefault",
+    "AIPersonaLocale",
+    "AIPersonaSkillDefault",
+    "AIPersonaToolRule",
+    "AIPersonaVersion",
     "AIPriceOverride",
     "AIProviderModel",
+    "AISkillPack",
+    "AISkillPackLocale",
+    "AISkillPackVersion",
     "AITaskAssignment",
     "AITaskDef",
+    "AIToolPolicy",
+    "AIToolPolicySet",
     "AccessElevation",
     "AllergyCatalog",
     "AllergyCategory",

@@ -34,6 +34,7 @@ Pins:
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -47,7 +48,7 @@ from sqlalchemy.pool import NullPool
 from app.core import tenant_context
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
-from app.core.tenant_context import tenant_scope
+from app.core.tenant_context import tenant_scope, user_scope
 
 APP_ROLE = "neuronection_health_app"
 
@@ -269,6 +270,104 @@ async def _chat_thread(tenant_id: uuid.UUID, title: str) -> tuple[uuid.UUID, uui
     return session_id, message_id
 
 
+async def _seed_persona(
+    *,
+    scope: str,
+    key: str,
+    tenant_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
+    status: str = "published",
+) -> uuid.UUID:
+    """Insert one persona through the owner pool (RLS-bypassing fixture)."""
+    persona_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO ai_personas (id, key, scope, tenant_id, user_id, name, "
+                "name_normalized, description, icon, accent, status, copyable) "
+                "VALUES (:id, :key, :scope, :tenant_id, :user_id, :name, :name, '', "
+                "'sparkles', 'neutral', :status, true)"
+            ),
+            {
+                "id": str(persona_id),
+                "key": key,
+                "scope": scope,
+                "tenant_id": str(tenant_id) if tenant_id else None,
+                "user_id": str(user_id) if user_id else None,
+                "name": key.replace("-", " "),
+                "status": status,
+            },
+        )
+        await session.commit()
+    return persona_id
+
+
+async def _seed_persona_version(persona_id: uuid.UUID, version: int = 1) -> uuid.UUID:
+    version_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO ai_persona_versions (id, persona_id, version, "
+                "default_locale, prompt_template, template_engine, variables_schema, "
+                "response_language, language_notes, generation_config, content_hash) "
+                "VALUES (:id, :persona_id, :version, 'en', '', 'restricted', "
+                "'{}'::jsonb, 'auto', '', '{}'::jsonb, :hash)"
+            ),
+            {
+                "id": str(version_id),
+                "persona_id": str(persona_id),
+                "version": version,
+                "hash": hashlib.sha256(f"{persona_id}:{version}".encode()).hexdigest(),
+            },
+        )
+        await session.commit()
+    return version_id
+
+
+async def _persona_count(session, persona_id: uuid.UUID) -> int:
+    result = await session.execute(
+        text("SELECT count(*) FROM ai_personas WHERE id = :id"), {"id": str(persona_id)}
+    )
+    return int(result.scalar_one())
+
+
+async def _persona_version_count(session, version_id: uuid.UUID) -> int:
+    result = await session.execute(
+        text("SELECT count(*) FROM ai_persona_versions WHERE id = :id"), {"id": str(version_id)}
+    )
+    return int(result.scalar_one())
+
+
+def test_user_guc_is_a_contextvar_and_resets():
+    """``app.user_id`` is scoped exactly like the other GUC contextvars."""
+    user_id = uuid.uuid4()
+    tenant_id = uuid.uuid4()
+    with user_scope(tenant_id, user_id):
+        assert tenant_context.current_user_id() == user_id
+    assert tenant_context.current_user_id() is None
+    with tenant_scope(tenant_id):
+        assert tenant_context.current_user_id() is None
+    with tenant_context.system_scope("rls:user-guc"):
+        assert tenant_context.current_user_id() is None
+    tenant_context.clear()
+    assert tenant_context.current_user_id() is None
+
+
+async def test_user_guc_is_transaction_local(app_session):
+    """A pooled connection never carries ``app.user_id`` past commit."""
+    user_id = uuid.uuid4()
+    tenant_id = uuid.uuid4()
+    with user_scope(tenant_id, user_id):
+        async with app_session.begin():
+            result = await app_session.execute(text("SELECT current_setting('app.user_id', true)"))
+            assert result.scalar_one() == str(user_id)
+
+    tenant_context.clear()
+    async with app_session.begin():
+        result = await app_session.execute(text("SELECT current_setting('app.user_id', true)"))
+        assert result.scalar_one() in ("", None)
+
+
 # ---------------------------------------------------------------------------
 # Raw-session inventory
 # ---------------------------------------------------------------------------
@@ -319,6 +418,13 @@ def test_inventory_every_tenant_table_has_a_policy(owner_sync_engine):
 POLICY_CHILDREN = frozenset(
     {
         "ai_models",
+        "ai_persona_locales",
+        "ai_persona_skill_defaults",
+        "ai_persona_tool_rules",
+        "ai_persona_versions",
+        "ai_skill_pack_locales",
+        "ai_skill_pack_versions",
+        "ai_tool_policies",
         "auth_sessions",
         "biomarker_allowed_states",
         "biomarker_reference_ranges",
@@ -501,6 +607,232 @@ async def test_guc_unset_returns_zero_rows(app_session):
     tenant_context.clear()
     async with app_session.begin():
         assert await _document_count(app_session, doc_a) == 0
+
+
+# ---------------------------------------------------------------------------
+# Persona scope wall (plan 87c §4.3)
+# ---------------------------------------------------------------------------
+
+
+async def test_user_persona_is_owner_only(app_session):
+    """Private prompt text is invisible to another user even in the tenant."""
+    tenant_a = await _seed_tenant(name="rls-persona-owner-a")
+    tenant_b = await _seed_tenant(name="rls-persona-owner-b")
+    user_a = await _seed_user(tenant_a)
+    user_a2 = await _seed_user(tenant_a)
+    user_b = await _seed_user(tenant_b)
+    persona = await _seed_persona(
+        scope="user", key="owner-private", tenant_id=tenant_a, user_id=user_a
+    )
+    version = await _seed_persona_version(persona)
+
+    with user_scope(tenant_a, user_a):
+        async with app_session.begin():
+            assert await _persona_count(app_session, persona) == 1
+            assert await _persona_version_count(app_session, version) == 1
+
+    # Same tenant, different user — hidden (the P0.4 requirement).
+    with user_scope(tenant_a, user_a2):
+        async with app_session.begin():
+            assert await _persona_count(app_session, persona) == 0
+            assert await _persona_version_count(app_session, version) == 0
+
+    # Tenant-only context (no app.user_id) — hidden.
+    with tenant_scope(tenant_a):
+        async with app_session.begin():
+            assert await _persona_count(app_session, persona) == 0
+
+    # SYSTEM_ADMIN / system context with no app.user_id — hidden (no support read).
+    with tenant_context.system_scope("rls:persona-support"):
+        async with app_session.begin():
+            assert await _persona_count(app_session, persona) == 0
+            assert await _persona_version_count(app_session, version) == 0
+
+    # Another tenant's owner — hidden.
+    with user_scope(tenant_b, user_b):
+        async with app_session.begin():
+            assert await _persona_count(app_session, persona) == 0
+
+    tenant_context.clear()
+
+
+async def test_persona_scope_reads_and_writes(app_session):
+    """Tenant rows are tenant-visible; system rows are read-only to tenants."""
+    tenant_a = await _seed_tenant(name="rls-persona-scope-a")
+    tenant_b = await _seed_tenant(name="rls-persona-scope-b")
+    user_a = await _seed_user(tenant_a)
+    tenant_persona = await _seed_persona(scope="tenant", key="tenant-visible", tenant_id=tenant_a)
+    system_persona = await _seed_persona(scope="system", key="system-visible")
+    other_persona = await _seed_persona(scope="tenant", key="tenant-other", tenant_id=tenant_b)
+
+    with tenant_scope(tenant_a):
+        async with app_session.begin():
+            assert await _persona_count(app_session, tenant_persona) == 1
+            assert await _persona_count(app_session, system_persona) == 1
+            assert await _persona_count(app_session, other_persona) == 0
+
+    with tenant_scope(tenant_b):
+        async with app_session.begin():
+            assert await _persona_count(app_session, tenant_persona) == 0
+            assert await _persona_count(app_session, system_persona) == 1
+
+    # The system actor may read tenant rows for operations (Q2 read rule).
+    with tenant_context.system_scope("rls:persona-ops"):
+        async with app_session.begin():
+            assert await _persona_count(app_session, tenant_persona) == 1
+            assert await _persona_count(app_session, system_persona) == 1
+
+    # A tenant may write its own tenant row (role checks live at the handler).
+    own_key = f"tenant-written-{uuid.uuid4().hex[:8]}"
+    with tenant_scope(tenant_a):
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_personas (id, key, scope, tenant_id, user_id, name, "
+                    "name_normalized, description, copyable) VALUES (:id, :key, 'tenant', "
+                    ":tenant_id, NULL, 'Written', :key, '', true)"
+                ),
+                {"id": str(uuid.uuid4()), "key": own_key, "tenant_id": str(tenant_a)},
+            )
+
+    # A tenant cannot mint a system row.
+    with pytest.raises(DBAPIError), tenant_scope(tenant_a):
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_personas (id, key, scope, tenant_id, user_id, name, "
+                    "name_normalized, description, copyable) VALUES (:id, :key, 'system', "
+                    "NULL, NULL, 'Evil', :key, '', true)"
+                ),
+                {"id": str(uuid.uuid4()), "key": f"evil-system-{uuid.uuid4().hex[:8]}"},
+            )
+
+    # A tenant cannot forge a user row without the owner's app.user_id.
+    with pytest.raises(DBAPIError), tenant_scope(tenant_a):
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_personas (id, key, scope, tenant_id, user_id, name, "
+                    "name_normalized, description, copyable) VALUES (:id, :key, 'user', "
+                    ":tenant_id, :user_id, 'Forged', :key, '', true)"
+                ),
+                {
+                    "id": str(uuid.uuid4()),
+                    "key": f"forged-user-{uuid.uuid4().hex[:8]}",
+                    "tenant_id": str(tenant_a),
+                    "user_id": str(user_a),
+                },
+            )
+
+    tenant_context.clear()
+
+
+async def test_persona_children_require_writable_parent(app_session):
+    """Child INSERTs repeat the parent's writable predicate, not just EXISTS."""
+    tenant_a = await _seed_tenant(name="rls-persona-child-a")
+    user_a = await _seed_user(tenant_a)
+    user_b = await _seed_user(tenant_a)
+    system_persona = await _seed_persona(scope="system", key="child-system")
+    user_persona = await _seed_persona(
+        scope="user", key="child-user", tenant_id=tenant_a, user_id=user_a
+    )
+
+    # A tenant cannot insert a version under a system persona.
+    with pytest.raises(DBAPIError), tenant_scope(tenant_a):
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_persona_versions (id, persona_id, version, "
+                    "default_locale, prompt_template, template_engine, variables_schema, "
+                    "response_language, language_notes, generation_config, content_hash) "
+                    "VALUES (:id, :persona_id, 1, 'en', '', 'restricted', '{}'::jsonb, "
+                    "'auto', '', '{}'::jsonb, :hash)"
+                ),
+                {
+                    "id": str(uuid.uuid4()),
+                    "persona_id": str(system_persona),
+                    "hash": "a" * 64,
+                },
+            )
+
+    # Another user cannot insert under user A's persona.
+    with pytest.raises(DBAPIError), user_scope(tenant_a, user_b):
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_persona_versions (id, persona_id, version, "
+                    "default_locale, prompt_template, template_engine, variables_schema, "
+                    "response_language, language_notes, generation_config, content_hash) "
+                    "VALUES (:id, :persona_id, 2, 'en', '', 'restricted', '{}'::jsonb, "
+                    "'auto', '', '{}'::jsonb, :hash)"
+                ),
+                {
+                    "id": str(uuid.uuid4()),
+                    "persona_id": str(user_persona),
+                    "hash": "b" * 64,
+                },
+            )
+
+    # The owner can write their own persona's children.
+    own_version = uuid.uuid4()
+    with user_scope(tenant_a, user_a):
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_persona_versions (id, persona_id, version, "
+                    "default_locale, prompt_template, template_engine, variables_schema, "
+                    "response_language, language_notes, generation_config, content_hash) "
+                    "VALUES (:id, :persona_id, 3, 'en', '', 'restricted', '{}'::jsonb, "
+                    "'auto', '', '{}'::jsonb, :hash)"
+                ),
+                {
+                    "id": str(own_version),
+                    "persona_id": str(user_persona),
+                    "hash": "c" * 64,
+                },
+            )
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_persona_tool_rules (id, version_id, tool_key, mode) "
+                    "VALUES (:id, :version_id, 'get_patient_summary', 'deny')"
+                ),
+                {"id": str(uuid.uuid4()), "version_id": str(own_version)},
+            )
+        async with app_session.begin():
+            await app_session.execute(
+                text(
+                    "INSERT INTO ai_persona_locales (id, version_id, locale, revision, "
+                    "name, description, language_notes, status, source, source_hash, "
+                    "content_hash) VALUES (:id, :version_id, 'en', 1, 'Name', '', '', "
+                    "'published', 'authored', :hash, :hash)"
+                ),
+                {
+                    "id": str(uuid.uuid4()),
+                    "version_id": str(own_version),
+                    "hash": "d" * 64,
+                },
+            )
+
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(
+            text("SELECT count(*) FROM ai_persona_versions WHERE persona_id = :id"),
+            {"id": str(user_persona)},
+        )
+        assert int(result.scalar_one()) >= 1
+
+    tenant_context.clear()
+
+
+async def test_unset_guc_sees_no_personas(app_session):
+    tenant_a = await _seed_tenant(name="rls-persona-unset")
+    tenant_persona = await _seed_persona(scope="tenant", key="unset-tenant", tenant_id=tenant_a)
+    system_persona = await _seed_persona(scope="system", key="unset-system")
+
+    tenant_context.clear()
+    async with app_session.begin():
+        assert await _persona_count(app_session, tenant_persona) == 0
+        assert await _persona_count(app_session, system_persona) == 0
 
 
 async def test_cross_tenant_insert_fails(app_session):

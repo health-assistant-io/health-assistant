@@ -261,6 +261,28 @@ def build_resume_system_prompt() -> str:
     return RESUME_SYSTEM_PROMPT
 
 
+#: The code-owned base prompt per turn shape (plan 87c §4.5.1). Persona and
+#: skill text are additive overlays; these constants remain authoritative.
+BASE_STREAM = CHAT_SYSTEM_PROMPT
+BASE_GENERAL = GENERAL_CHAT_SYSTEM_PROMPT
+BASE_RESUME = RESUME_SYSTEM_PROMPT
+
+
+def build_base_prompt(product: str, task: str) -> str:
+    """Return the code-owned base prompt for one chat turn shape.
+
+    ``product`` is accepted so the composer seam is product-shaped; health has
+    one prompt family for all of its chat surfaces.
+    """
+    del product  # health's three bases are shared by the one chat product
+    if task == "resume":
+        return BASE_RESUME
+    if task == "general":
+        return BASE_GENERAL
+    return BASE_STREAM
+
+
+
 def session_title_prompt(user_input: str) -> str:
     """Prompt for generating a short chat-session title."""
     return (

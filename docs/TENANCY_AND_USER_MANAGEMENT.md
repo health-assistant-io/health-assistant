@@ -549,7 +549,7 @@ Hard delete remains the rule. Exactly the declared tombstone set mixes in
 `SoftDeleteMixin` — the FHIR-R4-exposed resources (`Patient`, `Observation`,
 `DiagnosticReport`, `Medication`, `AllergyIntolerance`, `Organization`,
 `Device`, `Communication`, `Examination`, `ClinicalEvent`, `Document`,
-`Concept`, `PatientImmunization`). The FHIR facade sets `deleted_at = now()`
+`Concept`, `PatientImmunization`) plus `ai_personas`. The FHIR facade sets `deleted_at = now()`
 instead of hard-deleting; reads then return `410 Gone` for a deleted resource
 so callers can distinguish "never existed" from "was deleted". The set is
 pinned by `tests/test_schema_parameters.py::test_tombstone_set_is_exactly_the_declared_one`

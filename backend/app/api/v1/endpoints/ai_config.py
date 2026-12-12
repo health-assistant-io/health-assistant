@@ -35,6 +35,10 @@ from app.ai.schemas.config import (
     ProviderSetupRequest,
     ProviderSetupResponse,
 )
+from app.core.authz.scope_checks import (
+    check_requested_scope,
+    check_scope_access,
+)
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.ai_provider_model import AIModel, AIProviderModel, AIScope
@@ -48,61 +52,6 @@ from app.services.audit.audit_service import (
 )
 
 router = APIRouter(prefix="/ai-config", tags=["AI Configuration"])
-
-
-def check_scope_access(
-    scope: AIScope,
-    current_user: TokenData,
-    tenant_id: UUID | None = None,
-    user_id: UUID | None = None,
-):
-    """Verify if the user has access to a specific configuration scope"""
-    if scope == AIScope.SYSTEM:
-        if current_user.role != Role.SYSTEM_ADMIN.value:
-            raise HTTPException(
-                status_code=403,
-                detail="Only system admins can manage system configuration",
-            )
-    elif scope == AIScope.TENANT:
-        if current_user.role not in [Role.SYSTEM_ADMIN.value, Role.ADMIN.value]:
-            raise HTTPException(
-                status_code=403, detail="Only admins can manage tenant configuration"
-            )
-        if current_user.role == Role.ADMIN.value and str(tenant_id) != str(current_user.tenant_id):
-            raise HTTPException(
-                status_code=403, detail="Cannot manage configuration for another tenant"
-            )
-    elif scope == AIScope.USER and (
-        str(user_id) != str(current_user.user_id) and current_user.role != Role.SYSTEM_ADMIN.value
-    ):
-        # Standard admins can't even see other users' personal keys
-        raise HTTPException(
-            status_code=403,
-            detail="Not authorized to manage this user's configuration",
-        )
-
-
-def check_requested_scope(
-    current_user: TokenData,
-    tenant_id: UUID | None = None,
-    user_id: UUID | None = None,
-) -> None:
-    """Refuse a caller-supplied read scope outside the caller's authority.
-
-    Resolution endpoints accept ``tenant_id``/``user_id`` to read a broader
-    layer's configuration. Without this guard those query parameters resolve
-    another tenant's or another user's active assignment — and its provider
-    + model ids. System admins may inspect any layer; tenant admins their own
-    tenant; every other role only its own tenant and user.
-    """
-    if current_user.role == Role.SYSTEM_ADMIN.value:
-        return
-    if tenant_id is not None and str(tenant_id) != str(current_user.tenant_id):
-        raise HTTPException(status_code=403, detail="Cannot read configuration for another tenant")
-    if user_id is not None and str(user_id) != str(current_user.user_id):
-        raise HTTPException(
-            status_code=403, detail="Not authorized to read this user's configuration"
-        )
 
 
 def verify_provider_access(provider, current_user: TokenData) -> None:

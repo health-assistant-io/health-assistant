@@ -16,12 +16,16 @@ import {
   HardDrive,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react';
 import {
+  ADMIN_SYSTEM_PERSONAS_PATH,
+  ADMIN_TENANT_PERSONAS_PATH,
   SETTINGS_APPEARANCE_PATH,
   SETTINGS_EXPORT_IMPORT_PATH,
   SETTINGS_GENERAL_PATH,
   SETTINGS_NOTIFICATIONS_PATH,
+  SETTINGS_PERSONAS_PATH,
 } from './settingsRoutes';
 
 /**
@@ -73,6 +77,7 @@ export const userSettingsNav: SettingsNavItem[] = [
   { to: SETTINGS_APPEARANCE_PATH, icon: Palette, labelKey: 'settings.appearance_short', labelFallback: 'Appearance & Visualization' },
   { to: SETTINGS_NOTIFICATIONS_PATH, icon: Bell, labelKey: 'notifications.settings_tab', labelFallback: 'Notifications' },
   { to: '/settings/ai-config', icon: Cpu, labelKey: 'settings.nav_ai', labelFallback: 'AI Configuration' },
+  { to: SETTINGS_PERSONAS_PATH, icon: Sparkles, labelKey: 'persona_editor.nav', labelFallback: 'Personas', permissions: ['persona:read'] },
   { to: '/settings/integrations', icon: Plug, labelKey: 'common.integrations', labelFallback: 'Integrations' },
   { to: SETTINGS_EXPORT_IMPORT_PATH, icon: Download, labelKey: 'backup.title', labelFallback: 'Export & Import', permissions: ['export:patient'] },
 ];
@@ -98,6 +103,7 @@ export const tenantSettingsNav: SettingsNavItem[] = [
   { to: '/admin/tenant/ai-config', icon: Cpu, labelKey: 'settings.nav_ai', labelFallback: 'AI Configuration' },
   { to: '/admin/tenant/data-cost', icon: Coins, labelKey: 'settings.nav_data_cost', labelFallback: 'Data & Cost', roles: ['ADMIN', 'SYSTEM_ADMIN'] },
   { to: '/admin/tenant/tools', icon: Wrench, labelKey: 'settings.nav_tools', labelFallback: 'Tools' },
+  { to: ADMIN_TENANT_PERSONAS_PATH, icon: Sparkles, labelKey: 'persona_editor.nav', labelFallback: 'Personas', permissions: ['persona:read'] },
 ];
 
 export const tenantSettingsHeader: SettingsNavHeader = {
@@ -116,6 +122,7 @@ export const systemSettingsNav: SettingsNavItem[] = [
   { to: '/admin/system/data-cost', icon: Coins, labelKey: 'settings.nav_data_cost', labelFallback: 'Data & Cost', roles: ['SYSTEM_ADMIN'] },
   { to: '/admin/system/storage', icon: HardDrive, labelKey: 'settings.nav_storage', labelFallback: 'Storage', roles: ['SYSTEM_ADMIN'] },
   { to: '/admin/system/tools', icon: Wrench, labelKey: 'settings.nav_tools', labelFallback: 'Tools' },
+  { to: ADMIN_SYSTEM_PERSONAS_PATH, icon: Sparkles, labelKey: 'persona_editor.nav', labelFallback: 'Personas', permissions: ['persona:read'] },
   { to: '/admin/system/integrations', icon: Plug, labelKey: 'common.integrations', labelFallback: 'Integrations' },
   { to: '/admin/system/elevations', icon: ShieldAlert, labelKey: 'elevations.nav_system', labelFallback: 'Instance elevations', roles: ['SYSTEM_ADMIN'] },
   // Catalogs moved to top-level nav (/catalogs, all users) — Phase C.

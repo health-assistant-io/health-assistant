@@ -70,6 +70,17 @@ POST_BASELINE_TABLES = {
     "patient_summary_state": "0043_visit_summary_cache.py",
     "visit_summary_cache": "0043_visit_summary_cache.py",
     "share_links": "0044_share_links.py",
+    "ai_personas": "0046_personas.py",
+    "ai_persona_versions": "0046_personas.py",
+    "ai_persona_locales": "0046_personas.py",
+    "ai_persona_tool_rules": "0046_personas.py",
+    "ai_persona_skill_defaults": "0046_personas.py",
+    "ai_persona_defaults": "0046_personas.py",
+    "ai_skill_packs": "0046_personas.py",
+    "ai_skill_pack_versions": "0046_personas.py",
+    "ai_skill_pack_locales": "0046_personas.py",
+    "ai_tool_policy_sets": "0046_personas.py",
+    "ai_tool_policies": "0046_personas.py"
 }
 
 

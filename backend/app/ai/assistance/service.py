@@ -12,6 +12,7 @@ compatibility with callers and tests.
 
 import json
 import logging
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -21,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.agents.chat_agent import (
     build_chat_tools,
+    filter_chat_tools,
     reconstruct_history,
     stream_events_as_sse,
 )
@@ -56,10 +58,19 @@ from app.ai.assistance.form_fillers import (
 from app.ai.assistance.icons import generate_category_icon, suggest_category_icon
 from app.ai.flow_events_payload import session_event
 from app.ai.graphs.chat_agent import chat_engine_iter
+from app.ai.personas.compose import compose_system_prompt, prompt_hash
+from app.ai.personas.resolve import (
+    PersonaSnapshot,
+    personas_enabled,
+    rehydrate_snapshot,
+    resolve_turn_persona,
+)
+from app.ai.personas.service import PersonaService
 from app.ai.providers.service import AIProviderService
 from app.core.config import settings
 from app.models.system_setting import SystemSetting
 from app.models.tenant_model import TenantModel
+from app.models.user_model import UserModel
 from app.services.chat.chat_branching import (
     branch_thread_key,
     regenerate_thread_key,
@@ -202,6 +213,74 @@ class AIAssistanceService:
         except Exception:
             return "New Chat"
 
+    async def _resolve_persona(
+        self,
+        *,
+        session: Any | None,
+        tenant_id: UUID | None,
+        user_id: UUID | None,
+        context: Mapping[str, Any] | None,
+        metadata_json: Mapping[str, Any] | None = None,
+    ) -> PersonaSnapshot | None:
+        """Resolve the persona snapshot when ``ai.personas_enabled`` is on.
+
+        Regenerate passes the original turn's recorded ``metadata_json`` so
+        the re-roll keeps that turn's persona/version/locale/snapshot rather
+        than the session's current pin.
+        """
+        if not tenant_id or not user_id:
+            return None
+        if not await personas_enabled(self.db):
+            return None
+        user = await self.db.get(UserModel, user_id)
+        tenant = await self.db.get(TenantModel, tenant_id)
+        context = context or {}
+        locale = context.get("locale") or context.get("ui_locale")
+        if metadata_json:
+            snapshot = await rehydrate_snapshot(
+                self.db,
+                metadata_json,
+                session=session,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                request_locale=locale,
+                user_name=user.full_name if user is not None else None,
+                tenant_name=tenant.name if tenant is not None else None,
+                user_timezone=user.timezone if user is not None else None,
+                tenant_timezone=tenant.timezone if tenant is not None else None,
+            )
+            if snapshot is not None:
+                return snapshot
+        return await resolve_turn_persona(
+            self.db,
+            session=session,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            request_locale=locale,
+            user_name=user.full_name if user is not None else None,
+            tenant_name=tenant.name if tenant is not None else None,
+            user_timezone=user.timezone if user is not None else None,
+            tenant_timezone=tenant.timezone if tenant is not None else None,
+        )
+
+    async def _bind_persona_tools(
+        self,
+        *,
+        snapshot: PersonaSnapshot | None,
+        tenant_id: UUID,
+        all_tools: list[Any],
+    ) -> tuple[list[Any], list[str] | None]:
+        """Resolve and apply the turn's effective tool set."""
+        if snapshot is None or not snapshot.enabled:
+            return all_tools, None
+        tool_names = [tool.name for tool in all_tools]
+        binding = await PersonaService(self.db).resolve_tools(
+            snapshot, tenant_id=tenant_id, tool_names=tool_names
+        )
+        snapshot.bound_tool_keys = tuple(binding["bound"])
+        snapshot.tool_policy_hash = binding["tool_policy_hash"]
+        return filter_chat_tools(all_tools, binding["bound"]), list(binding["bound"])
+
     async def _chat_stream(
         self,
         llm,
@@ -231,9 +310,11 @@ class AIAssistanceService:
         patient_id = context.get("patient_id")
         examination_id = context.get("examination_id")
         chat_svc = self.chat_session_service
+        session_obj: Any | None = None
         turn_parent_id: UUID | None = None
         stop_before_id: UUID | None = None
         anchor = None
+        snapshot_message = None
 
         if branch is not None and branch.get("kind") == "edit":
             session, anchor = await chat_svc.edit_message(
@@ -243,17 +324,22 @@ class AIAssistanceService:
                 self._edited_content(branch, user_input),
             )
             session_id = session.id
+            session_obj = session
             images = (anchor.content or {}).get("images") or None
         elif branch is not None and branch.get("kind") == "regenerate":
             session, anchor = await chat_svc.prepare_regenerate(
                 UUID(str(branch["message_id"])), user_id, tenant_id
             )
             session_id = session.id
+            session_obj = session
             turn_parent_id = anchor.id
             stop_before_id = anchor.id
             target_content = anchor.content if isinstance(anchor.content, dict) else {}
             user_input = target_content.get("text", "")
             images = target_content.get("images") or None
+            # Regenerate keeps the turn's recorded persona/version/locale and
+            # frozen variable snapshot (plan 87c §4.5.3), not the live pin.
+            snapshot_message = await chat_svc.turn_snapshot_message(anchor)
         else:
             session_id_str = context.get("session_id")
             session_id = UUID(session_id_str) if session_id_str else None
@@ -264,6 +350,7 @@ class AIAssistanceService:
                 owned = await chat_svc.get_owned_session(session_id, user_id, tenant_id)
                 if owned is None:
                     raise ValueError("Chat session not found.")
+                session_obj = owned
 
             # Auto-create session if not provided.
             if not session_id and user_id and tenant_id:
@@ -273,6 +360,7 @@ class AIAssistanceService:
                     user_id=user_id, tenant_id=tenant_id, patient_id=p_id, title=title
                 )
                 session_id = session.id
+                session_obj = session
                 yield f"data: {json.dumps(session_event(str(session_id)))}\n\n"
 
         # Save user message (plain sends only — edit/regenerate manage their
@@ -303,7 +391,7 @@ class AIAssistanceService:
                 thread_key_value = str(session_id)
             await self._supersede_abandoned_pause(thread_key_value)
 
-        tools = await build_chat_tools(
+        all_tools = await build_chat_tools(
             self.db,
             tenant_id,
             patient_id,
@@ -311,16 +399,40 @@ class AIAssistanceService:
             examination_id=examination_id,
             label="chat",
         )
+        snapshot = await self._resolve_persona(
+            session=session_obj,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            context=context,
+            metadata_json=(
+                snapshot_message.metadata_json if snapshot_message is not None else None
+            ),
+        )
+        tools, bound_keys = await self._bind_persona_tools(
+            snapshot=snapshot, tenant_id=tenant_id, all_tools=all_tools
+        )
         llm_with_tools = llm.bind_tools(tools) if tools else llm
 
-        system_prompt = build_chat_system_prompt(context)
+        if snapshot is not None and snapshot.enabled:
+            system_prompt = compose_system_prompt(
+                task="chat",
+                snapshot=snapshot,
+                context=context,
+                bound_tool_keys=bound_keys,
+                full_tool_keys=[tool.name for tool in all_tools],
+            )
+        else:
+            system_prompt = build_chat_system_prompt(context)
+        driving_input = build_multimodal_content(user_input, images)
+        if snapshot is not None and snapshot.enabled:
+            snapshot = snapshot.with_prompt_hash(prompt_hash(system_prompt, driving_input))
         history = await reconstruct_history(
             chat_svc,
             session_id,
             user_id,
             tenant_id,
             system_prompt,
-            build_multimodal_content(user_input, images),
+            driving_input,
             stop_before_id=stop_before_id,
         )
 
@@ -338,6 +450,8 @@ class AIAssistanceService:
             tenant_id=tenant_id,
             thread_id=thread_key_value,
             turn_parent_id=turn_parent_id,
+            bound_tool_keys=bound_keys,
+            persona_snapshot=snapshot,
         )
         async for frame in stream_events_as_sse(loop):
             yield frame
@@ -406,6 +520,7 @@ class AIAssistanceService:
         examination_id = context.get("examination_id")
         session_id_str = context.get("session_id")
         session_id = UUID(session_id_str) if session_id_str else None
+        session_obj: Any | None = None
 
         # Audit 2026-09-11 S-1: mirror of the streaming-path ownership check.
         if session_id:
@@ -414,6 +529,7 @@ class AIAssistanceService:
             )
             if owned is None:
                 raise ValueError("Chat session not found.")
+            session_obj = owned
 
         # Auto-create session if not provided.
         if not session_id and user_id and tenant_id:
@@ -423,6 +539,7 @@ class AIAssistanceService:
                 user_id=user_id, tenant_id=tenant_id, patient_id=p_id, title=title
             )
             session_id = session.id
+            session_obj = session
 
         # Save user message (with persisted image attachments).
         if session_id:
@@ -436,7 +553,7 @@ class AIAssistanceService:
                 owner_user_id=user_id,
             )
 
-        tools = await build_chat_tools(
+        all_tools = await build_chat_tools(
             self.db,
             tenant_id,
             patient_id,
@@ -444,16 +561,34 @@ class AIAssistanceService:
             examination_id=examination_id,
             label="chat",
         )
+        snapshot = await self._resolve_persona(
+            session=session_obj, tenant_id=tenant_id, user_id=user_id, context=context
+        )
+        tools, bound_keys = await self._bind_persona_tools(
+            snapshot=snapshot, tenant_id=tenant_id, all_tools=all_tools
+        )
         llm_with_tools = llm.bind_tools(tools) if tools else llm
 
-        system_prompt = build_general_chat_system_prompt(context)
+        if snapshot is not None and snapshot.enabled:
+            system_prompt = compose_system_prompt(
+                task="general",
+                snapshot=snapshot,
+                context=context,
+                bound_tool_keys=bound_keys,
+                full_tool_keys=[tool.name for tool in all_tools],
+            )
+        else:
+            system_prompt = build_general_chat_system_prompt(context)
+        driving_input = build_multimodal_content(user_input, images)
+        if snapshot is not None and snapshot.enabled:
+            snapshot = snapshot.with_prompt_hash(prompt_hash(system_prompt, driving_input))
         history = await reconstruct_history(
             self.chat_session_service,
             session_id,
             user_id,
             tenant_id,
             system_prompt,
-            build_multimodal_content(user_input, images),
+            driving_input,
         )
 
         max_iterations = await self._get_max_iterations(tenant_id)
@@ -470,6 +605,8 @@ class AIAssistanceService:
             log_label="AI Assistance",
             user_id=user_id,
             tenant_id=tenant_id,
+            bound_tool_keys=bound_keys,
+            persona_snapshot=snapshot,
         ):
             if event["event"] == "delta":
                 full_message += event["text"]

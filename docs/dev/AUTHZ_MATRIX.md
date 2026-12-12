@@ -54,6 +54,9 @@ public docs tree.
 | `ai:use` | yes | yes | yes | yes |
 | `ai:config_read` | yes | yes | yes | yes |
 | `ai:config_write` | yes | yes | — | yes |
+| **persona** |  |  |  |  | |
+| `persona:read` | yes | yes | yes | yes |
+| `persona:write` | yes | yes | yes | yes |
 | **integration** |  |  |  |  | |
 | `integration:connect` | yes | yes | yes | yes |
 | `integration:manage` | yes | yes | — | — |
@@ -80,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-481 routes across 9 principal classes.
+529 routes across 9 principal classes.
 
 ### `public` — 10 routes
 
@@ -119,10 +122,12 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 433 routes
+### `session` — 481 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
+| `DELETE /api/v1/admin/personas/{persona_id}` | `persona:write` | `tenant` | personas_admin |
+| `DELETE /api/v1/admin/system/personas/{persona_id}` | `persona:write` | `system` | personas_admin |
 | `DELETE /api/v1/admin/tenants/{tenant_id}` | `tenant:manage` | `system` | admin_tenants |
 | `DELETE /api/v1/admin/tenants/{tenant_id}/scim-tokens/{token_id}` | `tenant:manage` | `tenant` | admin_sso |
 | `DELETE /api/v1/admin/tenants/{tenant_id}/sso/{config_id}` | `settings:write` | `tenant` | admin_sso |
@@ -165,6 +170,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `DELETE /api/v1/patients/{patient_id}` | `patient:delete` | `grant` | patients |
 | `DELETE /api/v1/patients/{patient_id}/access/{grant_id}` | `patient:grant` | `grant` | patient_access |
 | `DELETE /api/v1/patients/{patient_id}/layouts/{layout_id}` | `patient:write` | `grant` | patient_layout |
+| `DELETE /api/v1/personas/{persona_id}` | `persona:write` | `own` | personas |
 | `DELETE /api/v1/users/me` | `lifecycle:request` | `own` | users |
 | `DELETE /api/v1/users/{user_id}` | `user:deactivate` | `tenant` | users |
 | `DELETE /api/v1/vaccines/catalog/{catalog_id}` | `catalog:create` | `grant` | vaccines |
@@ -178,12 +184,24 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/catalogs/status` | `seed_source:read` | `system` | admin_catalog |
 | `GET /api/v1/admin/integrations` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/integrations/registration-failures` | `integration:manage` | `tenant` | admin_integrations |
+| `GET /api/v1/admin/personas` | `persona:read` | `tenant` | personas_admin |
+| `GET /api/v1/admin/personas/default` | `persona:read` | `tenant` | personas_admin |
+| `GET /api/v1/admin/personas/tool-policy` | `persona:read` | `tenant` | personas_admin |
+| `GET /api/v1/admin/personas/{persona_id}` | `persona:read` | `tenant` | personas_admin |
+| `GET /api/v1/admin/personas/{persona_id}/diff` | `persona:read` | `tenant` | personas_admin |
+| `GET /api/v1/admin/personas/{persona_id}/versions` | `persona:read` | `tenant` | personas_admin |
 | `GET /api/v1/admin/seed-sources` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seed-sources/versions/{version_id}/plan` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seed-sources/{source_id}/runs` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seed-sources/{source_id}/runs/{run_id}` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seed-sources/{source_id}/versions` | `seed_source:read` | `tenant` | admin_seed_sources |
 | `GET /api/v1/admin/seeds/export.zip` | `seed_source:read` | `system` | admin |
+| `GET /api/v1/admin/system/personas` | `persona:read` | `system` | personas_admin |
+| `GET /api/v1/admin/system/personas/default` | `persona:read` | `system` | personas_admin |
+| `GET /api/v1/admin/system/personas/tool-policy` | `persona:read` | `system` | personas_admin |
+| `GET /api/v1/admin/system/personas/{persona_id}` | `persona:read` | `system` | personas_admin |
+| `GET /api/v1/admin/system/personas/{persona_id}/diff` | `persona:read` | `system` | personas_admin |
+| `GET /api/v1/admin/system/personas/{persona_id}/versions` | `persona:read` | `system` | personas_admin |
 | `GET /api/v1/admin/system/status` | `settings:read` | `system` | admin_status |
 | `GET /api/v1/admin/system/storage` | `settings:read` | `system` | admin_storage |
 | `GET /api/v1/admin/tenants` | `tenant:read` | `system` | admin_tenants |
@@ -337,6 +355,14 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/patients/{patient_id}/access` | `patient:grant` | `grant` | patient_access |
 | `GET /api/v1/patients/{patient_id}/layouts` | `patient:read` | `grant` | patient_layout |
 | `GET /api/v1/patients/{patient_id}/layouts/active` | `patient:read` | `grant` | patient_layout |
+| `GET /api/v1/personas` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/bootstrap` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/default` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/tools` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/{persona_id}` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/{persona_id}/locales` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/{persona_id}/skills` | `persona:read` | `own` | personas |
+| `GET /api/v1/personas/{persona_id}/tools` | `persona:read` | `own` | personas |
 | `GET /api/v1/search` | `clinical:read` | `grant` | search |
 | `GET /api/v1/settings/definitions` | `—` | `—` | settings |
 | `GET /api/v1/settings/effective` | `—` | `—` | settings |
@@ -358,6 +384,8 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/vaccines/catalog/{catalog_id}` | `catalog:read` | `grant` | vaccines |
 | `GET /api/v1/vaccines/patient/{patient_id}` | `clinical:read` | `grant` | vaccines |
 | `GET /api/v1/vaccines/{immunization_id}` | `clinical:read` | `grant` | vaccines |
+| `PATCH /api/v1/admin/personas/{persona_id}` | `persona:write` | `tenant` | personas_admin |
+| `PATCH /api/v1/admin/system/personas/{persona_id}` | `persona:write` | `system` | personas_admin |
 | `PATCH /api/v1/admin/tenants/{tenant_id}` | `tenant:manage` | `tenant` | admin_tenants |
 | `PATCH /api/v1/admin/tenants/{tenant_id}/sso/{config_id}` | `settings:write` | `tenant` | admin_sso |
 | `PATCH /api/v1/admin/tenants/{tenant_id}/users/{user_id}` | `user:role_assign` | `tenant` | admin_tenants |
@@ -376,6 +404,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PATCH /api/v1/notifications/{recipient_id}/read` | `—` | `—` | notifications |
 | `PATCH /api/v1/oauth/clients/{client_row_id}` | `integration:manage` | `tenant` | oauth |
 | `PATCH /api/v1/patients/{patient_id}/access/{grant_id}` | `patient:grant` | `grant` | patient_access |
+| `PATCH /api/v1/personas/{persona_id}` | `persona:write` | `own` | personas |
 | `PATCH /api/v1/tenants/{tenant_id}` | `tenant:manage` | `tenant` | tenants |
 | `PATCH /api/v1/tenants/{tenant_id}/security-policy` | `settings:write` | `tenant` | tenants |
 | `POST /api/v1/admin/access-elevations` | `break_glass:request` | `tenant` | admin_elevations |
@@ -387,6 +416,11 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/integrations/{domain}/disable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/integrations/{domain}/enable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/notifications/broadcast` | `tenant:manage` | `tenant` | admin |
+| `POST /api/v1/admin/personas` | `persona:write` | `tenant` | personas_admin |
+| `POST /api/v1/admin/personas/default/lock` | `persona:write` | `tenant` | personas_admin |
+| `POST /api/v1/admin/personas/{persona_id}/archive` | `persona:write` | `tenant` | personas_admin |
+| `POST /api/v1/admin/personas/{persona_id}/publish` | `persona:write` | `tenant` | personas_admin |
+| `POST /api/v1/admin/personas/{persona_id}/restore` | `persona:write` | `tenant` | personas_admin |
 | `POST /api/v1/admin/seed-sources` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/install-default` | `seed_source:manage` | `system` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/versions/{version_id}/apply` | `seed_source:manage` | `tenant` | admin_seed_sources |
@@ -401,6 +435,11 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/seed-sources/{source_id}/retire` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/sync` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/seed-sources/{source_id}/upload` | `seed_source:manage` | `tenant` | admin_seed_sources |
+| `POST /api/v1/admin/system/personas` | `persona:write` | `system` | personas_admin |
+| `POST /api/v1/admin/system/personas/default/lock` | `persona:write` | `system` | personas_admin |
+| `POST /api/v1/admin/system/personas/{persona_id}/archive` | `persona:write` | `system` | personas_admin |
+| `POST /api/v1/admin/system/personas/{persona_id}/publish` | `persona:write` | `system` | personas_admin |
+| `POST /api/v1/admin/system/personas/{persona_id}/restore` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/tenants` | `tenant:create` | `system` | admin_tenants |
 | `POST /api/v1/admin/tenants/exit-switch` | `tenant:switch` | `tenant` | admin_tenants |
 | `POST /api/v1/admin/tenants/{tenant_id}/deactivate` | `tenant:manage` | `system` | admin_tenants |
@@ -414,6 +453,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/ai-assistance/messages/{message_id}/edit` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/messages/{message_id}/regenerate` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/messages/{message_id}/select` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/ai-assistance/sessions/{session_id}/persona` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/sessions/{session_id}/resume` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/sessions/{session_id}/tasks/{proposal_id}/resolve` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/stream` | `ai:use` | `grant` | ai_assistance |
@@ -517,6 +557,9 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/patients` | `patient:write` | `grant` | patients |
 | `POST /api/v1/patients/{patient_id}/access` | `patient:grant` | `grant` | patient_access |
 | `POST /api/v1/patients/{patient_id}/layouts` | `patient:write` | `grant` | patient_layout |
+| `POST /api/v1/personas` | `persona:write` | `own` | personas |
+| `POST /api/v1/personas/{persona_id}/duplicate` | `persona:write` | `own` | personas |
+| `POST /api/v1/personas/{persona_id}/preview` | `persona:write` | `own` | personas |
 | `POST /api/v1/setup/checklist/manual-complete` | `—` | `—` | setup_checklist |
 | `POST /api/v1/task-monitor/documents/retry/{document_id}` | `clinical:write` | `grant` | task_monitor |
 | `POST /api/v1/task-monitor/examinations/retry/{examination_id}` | `clinical:write` | `grant` | task_monitor |
@@ -527,6 +570,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/users/{user_id}/reset-password` | `user:deactivate` | `tenant` | users |
 | `POST /api/v1/vaccines/catalog` | `catalog:create` | `grant` | vaccines |
 | `POST /api/v1/vaccines/patient/{patient_id}` | `clinical:write` | `grant` | vaccines |
+| `PUT /api/v1/admin/personas/default` | `persona:write` | `tenant` | personas_admin |
+| `PUT /api/v1/admin/personas/tool-policy` | `persona:write` | `tenant` | personas_admin |
+| `PUT /api/v1/admin/system/personas/default` | `persona:write` | `system` | personas_admin |
+| `PUT /api/v1/admin/system/personas/tool-policy` | `persona:write` | `system` | personas_admin |
 | `PUT /api/v1/ai-config/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/providers/{provider_id}/set-default` | `ai:config_write` | `own` | ai_config |
@@ -550,6 +597,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PUT /api/v1/patients/{patient_id}` | `patient:write` | `grant` | patients |
 | `PUT /api/v1/patients/{patient_id}/layout` | `patient:write` | `grant` | patients |
 | `PUT /api/v1/patients/{patient_id}/layouts/{layout_id}` | `patient:write` | `grant` | patient_layout |
+| `PUT /api/v1/personas/default` | `persona:write` | `own` | personas |
+| `PUT /api/v1/personas/{persona_id}/locales` | `persona:write` | `own` | personas |
+| `PUT /api/v1/personas/{persona_id}/skills` | `persona:write` | `own` | personas |
+| `PUT /api/v1/personas/{persona_id}/tools` | `persona:write` | `own` | personas |
 | `PUT /api/v1/settings/system` | `settings:write` | `system` | settings |
 | `PUT /api/v1/settings/tenant` | `settings:write` | `tenant` | settings |
 | `PUT /api/v1/settings/user` | `—` | `—` | settings |
@@ -628,7 +679,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 444 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 492 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

@@ -45,6 +45,7 @@ def test_catalog_covers_every_declared_resource_family():
         "export",
         "import",
         "ai",
+        "persona",
         "integration",
         "source",
         "seed_source",
@@ -195,6 +196,21 @@ def test_manager_integration_rules_are_explicitly_own():
         assert authz_roles.ROLE_SCOPE_RULES[Role.MANAGER].get(permission) is AccessScope.OWN
         assert scope_rule(Role.MANAGER, permission) == AccessScope.OWN
         assert scope_rule(Role.USER, permission) == AccessScope.OWN
+
+
+def test_persona_role_scopes_follow_the_scope_matrix():
+    """USER @ OWN; MANAGER/ADMIN @ TENANT; SYSTEM_ADMIN @ SYSTEM."""
+    for role in (Role.USER, Role.MANAGER, Role.ADMIN, Role.SYSTEM_ADMIN):
+        assert role_has(role, Permission.PERSONA_READ)
+        assert role_has(role, Permission.PERSONA_WRITE)
+    assert scope_rule(Role.USER, Permission.PERSONA_READ) == AccessScope.OWN
+    assert scope_rule(Role.USER, Permission.PERSONA_WRITE) == AccessScope.OWN
+    assert scope_rule(Role.MANAGER, Permission.PERSONA_READ) == AccessScope.TENANT
+    assert scope_rule(Role.MANAGER, Permission.PERSONA_WRITE) == AccessScope.TENANT
+    assert scope_rule(Role.ADMIN, Permission.PERSONA_READ) == AccessScope.TENANT
+    assert scope_rule(Role.ADMIN, Permission.PERSONA_WRITE) == AccessScope.TENANT
+    assert scope_rule(Role.SYSTEM_ADMIN, Permission.PERSONA_READ) == AccessScope.SYSTEM
+    assert scope_rule(Role.SYSTEM_ADMIN, Permission.PERSONA_WRITE) == AccessScope.SYSTEM
 
 
 def test_scope_lattice_containment():

@@ -127,6 +127,8 @@ extend-exclude = [
     "app/storage/object_storage_migrate.py",
     "app/ai/model_pricing.py",
     "app/ai/model_pricing_data.py",
+    "app/ai/personas/policy.py",
+    "app/ai/personas/render.py",
     "tests/cloud_conformance.py",
 ]
 
@@ -165,6 +167,8 @@ extend-immutable-calls = [
 # accommodation; the byok gate's R1 guards the data, not ruff).
 exclude = [
   "app/ai/providers/presets_data.py",
+  "app/ai/personas/policy.py",
+  "app/ai/personas/render.py",
   "app/extensions/polite_http.py",
   "app/extensions/contract.py",
   "app/extensions/conformance.py",

@@ -70,6 +70,8 @@ class ChatSessionSchema(BaseModel):
     id: UUID
     title: str | None = None
     patient_id: UUID | None = None
+    persona_id: UUID | None = None
+    persona_locale: str | None = None
     updated_at: Any
 
     model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)

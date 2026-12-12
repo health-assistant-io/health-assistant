@@ -112,9 +112,12 @@ truth and every migration matches it exactly.
   that mix system/global rows with tenant rows (seeded taxonomy, catalogs,
   global doctors, system audit events). The hypertable tenancy is the
   documented Timescale delta — a named cleanup job owns it.
-- **Tombstones**: hard delete is the default. `deleted_at` exists only on the
-  FHIR-R4-exposed resources, where a deleted resource must answer
-  `410 Gone`; the set is pinned by `tests/test_schema_parameters.py` and
+- **Tombstones**: hard delete is the default. `deleted_at` exists on the
+  FHIR-R4-exposed resources, where a deleted resource must answer `410 Gone`,
+  and on `ai_personas`: a persona is archived + tombstoned so an
+  existing conversation keeps its pinned version while a new chat can no
+  longer select it; the hard-delete path is only the user/tenant FK cascade.
+  The set is pinned by `tests/test_schema_parameters.py` and
   `tests/test_data_lifecycle.py` (the latter also pins `SoftDeleteMixin`
   usage itself).
 - **Lifecycle + vocabulary inventories**: every table is classified

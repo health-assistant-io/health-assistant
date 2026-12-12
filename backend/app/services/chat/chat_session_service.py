@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.chat_model import ChatMessage, ChatSession
-from app.models.enums import ProposalSource
+from app.models.enums import ProposalSource, ProposalStatus
 from app.models.proposal import Proposal
 from app.services.chat.chat_branching import (
     activate_path_to,
@@ -548,6 +548,88 @@ class ChatSessionService:
             .values(title=title)
         )
         await self.db.commit()
+
+    async def set_session_persona(
+        self,
+        session: ChatSession,
+        *,
+        persona_id: UUID | None,
+        persona_locale: str | None,
+    ) -> ChatSession:
+        """Pin the conversation's persona (``POST /sessions/{id}/persona``).
+
+        Flush only: the endpoint writes the switch audit row on the same
+        transaction and commits once.
+        """
+        session.persona_id = persona_id
+        session.persona_locale = persona_locale
+        session.updated_at = func.now()
+        await self.db.flush()
+        return session
+
+    async def has_pending_hitl(
+        self, session_id: UUID, user_id: UUID, tenant_id: UUID
+    ) -> bool:
+        """True while a card on the session awaits a human decision.
+
+        Two sources, both required for a complete answer: the persisted
+        proposal rows (a card rendered but not resolved) and the checkpointed
+        ask_user interrupt (the graph is paused mid-turn). Switching the
+        persona under either would change the rules of a turn already in
+        flight, so the endpoint refuses with 409.
+        """
+        session = await self.get_owned_session(session_id, user_id, tenant_id)
+        if session is None:
+            return False
+        message_ids = select(ChatMessage.id).where(ChatMessage.session_id == session_id)
+        pending = (
+            await self.db.execute(
+                select(Proposal.id)
+                .where(
+                    Proposal.source == ProposalSource.CHAT,
+                    Proposal.tenant_id == tenant_id,
+                    Proposal.source_ref.in_(message_ids),
+                    Proposal.status == ProposalStatus.PROPOSED,
+                )
+                .limit(1)
+            )
+        ).first()
+        if pending is not None:
+            return True
+        from app.ai.graphs.chat_agent import has_pending_interrupt
+
+        return await has_pending_interrupt(str(session_id))
+
+    async def turn_snapshot_message(
+        self, user_message: ChatMessage
+    ) -> ChatMessage | None:
+        """The assistant row that recorded the persona snapshot for a turn.
+
+        Regenerate must reuse the original turn's persona/version rather than
+        the session's current pin, so the caller rehydrates from this row's
+        ``metadata_json.persona``. The active child is the turn being re-rolled;
+        an older branch falls back to the newest assistant child.
+        """
+        candidates: list[UUID] = []
+        if user_message.active_child_id is not None:
+            candidates.append(user_message.active_child_id)
+        result = await self.db.execute(
+            select(ChatMessage)
+            .where(
+                ChatMessage.parent_id == user_message.id,
+                ChatMessage.role == "assistant",
+            )
+            .order_by(desc(ChatMessage.created_at))
+            .limit(1)
+        )
+        fallback = result.scalars().first()
+        if fallback is not None and fallback.id not in candidates:
+            candidates.append(fallback.id)
+        for message_id in candidates:
+            row = await self.db.get(ChatMessage, message_id)
+            if row is not None and row.parent_id == user_message.id:
+                return row
+        return None
 
     async def rename_session(
         self,

@@ -72,6 +72,18 @@ anatomy_structures   :: record       anatomy catalog
 anatomy_figures      :: record       anatomy figure catalog
 chat_sessions        :: record       chat conversations
 chat_messages        :: record       chat content blocks; erased with the session
+# --- personas (plan 87c) ---
+ai_personas          :: record       scoped persona identity rows; user/tenant cascade, tombstoned while pinned
+ai_persona_versions  :: record       immutable persona content versions
+ai_persona_locales   :: record       immutable localized persona metadata
+ai_persona_tool_rules :: record      persona tool intent rows
+ai_persona_skill_defaults :: record  persona-to-skill defaults
+ai_persona_defaults  :: record       per-user/tenant/system default pointer
+ai_skill_packs       :: record       scoped skill-pack identity rows
+ai_skill_pack_versions :: record     immutable skill-pack content versions
+ai_skill_pack_locales :: record      immutable localized skill-pack metadata
+ai_tool_policy_sets  :: record       tenant/system tool-ceiling sets
+ai_tool_policies     :: record       locked allow/deny rows in a tool ceiling
 notification_rules   :: record       user-owned threshold rules
 notification_triggers :: record      user-owned scheduled reminders
 

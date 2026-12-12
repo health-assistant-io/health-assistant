@@ -66,6 +66,7 @@ def test_model_constraints_render_family_prefixes():
 #: by contract, which is stronger than a tombstone.
 TOMBSTONE_TABLES = frozenset(
     {
+        "ai_personas",
         "clinical_events",
         "concepts",
         "documents",
@@ -179,6 +180,12 @@ def test_tenancy_nullability_is_explicit():
         "catalog_audit_log",
         "ai_providers",
         "ai_task_assignments",
+        # Persona tables are mixed-scope: system rows have NULL tenant_id;
+        # tenant/user rows carry the tenant (CASCADE).
+        "ai_personas",
+        "ai_persona_defaults",
+        "ai_skill_packs",
+        "ai_tool_policy_sets",
         "notifications",
         "notification_recipients",
         "notification_deliveries",

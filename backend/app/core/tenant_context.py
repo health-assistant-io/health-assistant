@@ -17,6 +17,10 @@ GUC                Meaning
 ``app.patient_id`` The facade principal's patient binding. Reserved —
                    no policy consumes it yet (Phase 13 scoped
                    principals); planted so the inventory is complete.
+``app.user_id``   The authenticated user's id (never ``client_id``). Read by
+                   the persona owner-only RLS predicate (plan 87c §4.3);
+                   unset for system/service/tenant-only scopes so the system
+                   actor has no private user-row read.
 ``app.actor``      Observability only (principal id / task name) —
                    visible in ``pg_stat_activity``; never read by
                    policies.
@@ -60,6 +64,7 @@ TENANT_GUC = "app.tenant_id"
 SYSTEM_GUC = "app.system"
 PATIENT_GUC = "app.patient_id"
 ACTOR_GUC = "app.actor"
+USER_GUC = "app.user_id"
 
 _tenant_id: contextvars.ContextVar[UUID | None] = contextvars.ContextVar(
     "rls_tenant_id", default=None
@@ -69,12 +74,14 @@ _patient_id: contextvars.ContextVar[UUID | None] = contextvars.ContextVar(
     "rls_patient_id", default=None
 )
 _actor: contextvars.ContextVar[str | None] = contextvars.ContextVar("rls_actor", default=None)
+_user_id: contextvars.ContextVar[UUID | None] = contextvars.ContextVar("rls_user_id", default=None)
 
 _SET_CONTEXT_SQL = text(
     "SELECT set_config('app.tenant_id', :tenant_id, true), "
     "set_config('app.system', :system, true), "
     "set_config('app.patient_id', :patient_id, true), "
-    "set_config('app.actor', :actor, true)"
+    "set_config('app.actor', :actor, true), "
+    "set_config('app.user_id', :user_id, true)"
 )
 
 
@@ -85,6 +92,7 @@ def _snapshot() -> dict[str, UUID | bool | str | None]:
         "system": _system.get(),
         "patient_id": _patient_id.get(),
         "actor": _actor.get(),
+        "user_id": _user_id.get(),
     }
 
 
@@ -93,6 +101,7 @@ def _restore(snapshot: dict) -> None:
     _system.set(snapshot["system"])
     _patient_id.set(snapshot["patient_id"])
     _actor.set(snapshot["actor"])
+    _user_id.set(snapshot["user_id"])
 
 
 def _apply(
@@ -101,11 +110,13 @@ def _apply(
     system: bool,
     patient_id: UUID | None,
     actor: str | None,
+    user_id: UUID | None,
 ) -> None:
     _tenant_id.set(tenant_id)
     _system.set(system)
     _patient_id.set(patient_id)
     _actor.set(actor)
+    _user_id.set(user_id)
 
 
 def set_principal(principal) -> None:
@@ -144,6 +155,11 @@ def set_principal(principal) -> None:
         system=(role == "SYSTEM_ADMIN") and not scoped_token,
         patient_id=getattr(principal, "bound_patient_id", None),
         actor=str(actor) if actor is not None else None,
+        # Owner row scope (plan 87c): only a session/user principal plants
+        # ``app.user_id``. A machine credential may carry its owner's user id
+        # for attribution, but the persona owner wall reads the same value;
+        # ``client_id`` is never substituted.
+        user_id=getattr(principal, "user_id", None),
     )
 
 
@@ -156,25 +172,27 @@ def set_tenant(tenant_id: UUID | str | None, *, actor: str | None = None) -> Non
     """
     if isinstance(tenant_id, str):
         tenant_id = UUID(tenant_id)
-    _apply(tenant_id=tenant_id, system=False, patient_id=None, actor=actor)
+    _apply(tenant_id=tenant_id, system=False, patient_id=None, actor=actor, user_id=None)
 
 
 def clear() -> None:
-    """Reset the context to the closed state (no tenant, no system)."""
-    _apply(tenant_id=None, system=False, patient_id=None, actor=None)
+    """Reset the context to the closed state (no tenant, no system, no user)."""
+    _apply(tenant_id=None, system=False, patient_id=None, actor=None, user_id=None)
 
 
 @contextmanager
 def system_scope(actor: str | None = None):
-    """Run a block as the system actor (no tenant constraint).
+    """Run a block as the system actor (no tenant constraint, no user).
 
     The auth layer's bootstrap lookups (email/user/client/integration
     resolution before any principal exists) and service jobs run inside
     this scope; the previous context is restored on exit, so the scope
     never leaks past the block — "no ambient system" (ADR 0054 Phase 5).
+    ``app.user_id`` is deliberately unset: the system actor has no private
+    user-row read (plan 87c §4.3).
     """
     previous = _snapshot()
-    _apply(tenant_id=None, system=True, patient_id=None, actor=actor)
+    _apply(tenant_id=None, system=True, patient_id=None, actor=actor, user_id=None)
     try:
         yield
     finally:
@@ -183,9 +201,36 @@ def system_scope(actor: str | None = None):
 
 @contextmanager
 def tenant_scope(tenant_id: UUID | None, *, actor: str | None = None):
-    """Run a block under one tenant's context (system stays closed)."""
+    """Run a block under one tenant's context (system and user stay closed)."""
     previous = _snapshot()
-    _apply(tenant_id=tenant_id, system=False, patient_id=None, actor=actor)
+    _apply(tenant_id=tenant_id, system=False, patient_id=None, actor=actor, user_id=None)
+    try:
+        yield
+    finally:
+        _restore(previous)
+
+
+@contextmanager
+def user_scope(
+    tenant_id: UUID | None,
+    user_id: UUID | None,
+    *,
+    actor: str | None = None,
+):
+    """Run a block as one owner inside a tenant (for ``scope='user'`` rows).
+
+    Mirrors a session principal's context without the system flag. The
+    ``app.user_id`` GUC is what the persona owner-only RLS predicate reads;
+    it is restored on exit like every other scoped context.
+    """
+    previous = _snapshot()
+    _apply(
+        tenant_id=tenant_id,
+        system=False,
+        patient_id=None,
+        actor=actor or (str(user_id) if user_id else None),
+        user_id=user_id,
+    )
     try:
         yield
     finally:
@@ -193,7 +238,7 @@ def tenant_scope(tenant_id: UUID | None, *, actor: str | None = None):
 
 
 def apply_to_connection(connection) -> None:
-    """Plant all four GUCs transaction-locally on ``connection``.
+    """Plant all five GUCs transaction-locally on ``connection``.
 
     Called by the ``after_begin`` hook at every transaction begin and by
     the audit lane when an event's chain context must override the
@@ -208,6 +253,7 @@ def apply_to_connection(connection) -> None:
             "system": "on" if _system.get() else "off",
             "patient_id": str(_patient_id.get()) if _patient_id.get() else "",
             "actor": _actor.get() or "",
+            "user_id": str(_user_id.get()) if _user_id.get() else "",
         },
     ).fetchone()
 
@@ -259,3 +305,8 @@ def system_enabled() -> bool:
 def current_patient_id() -> UUID | None:
     """The context's patient binding (facade principals; ``None`` = unset)."""
     return _patient_id.get()
+
+
+def current_user_id() -> UUID | None:
+    """The context's owner user (``None`` = unset; system scope unsets it)."""
+    return _user_id.get()

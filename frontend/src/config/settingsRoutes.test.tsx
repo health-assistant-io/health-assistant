@@ -53,6 +53,7 @@ describe('user settings routes (plan 82 H2)', () => {
       '/settings/appearance',
       '/settings/notifications',
       '/settings/ai-config',
+      '/settings/personas',
       '/settings/integrations',
       '/settings/export-import',
     ]);

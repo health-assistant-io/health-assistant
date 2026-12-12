@@ -112,30 +112,38 @@ def _coerce_uuid(value: Any) -> UUID | None:
 
 
 _CHAIN_CONTEXT_SQL = text(
-    "SELECT set_config('app.tenant_id', :tenant_id, true), set_config('app.system', :system, true)"
+    "SELECT set_config('app.tenant_id', :tenant_id, true), "
+    "set_config('app.system', :system, true), "
+    "set_config('app.user_id', :user_id, true)"
 )
 
 
-def _current_context_snapshot() -> dict[str, UUID | bool]:
+def _current_context_snapshot() -> dict[str, UUID | bool | None]:
     """The ambient RLS context, for post-append restoration."""
     return {
         "tenant_id": tenant_context.current_tenant_id(),
         "system": tenant_context.system_enabled(),
+        "user_id": tenant_context.current_user_id(),
     }
 
 
-async def _apply_chain_context(target: AsyncSession, context: dict[str, UUID | bool]) -> None:
+async def _apply_chain_context(
+    target: AsyncSession, context: dict[str, UUID | bool | None]
+) -> None:
     """Plant the event's chain context on the target session's transaction."""
     await target.execute(
         _CHAIN_CONTEXT_SQL,
         {
             "tenant_id": str(context["tenant_id"]) if context["tenant_id"] else "",
             "system": "on" if context["system"] else "off",
+            "user_id": str(context["user_id"]) if context.get("user_id") else "",
         },
     )
 
 
-async def _restore_chain_context(target: AsyncSession, previous: dict[str, UUID | bool]) -> None:
+async def _restore_chain_context(
+    target: AsyncSession, previous: dict[str, UUID | bool | None]
+) -> None:
     """Restore the caller's context after a same-transaction append.
 
     A failed append aborts the transaction (SET LOCAL values die with it),
@@ -212,6 +220,7 @@ async def log_audit_action(
     event_context = {
         "tenant_id": _coerce_uuid(tenant_id),
         "system": _coerce_uuid(tenant_id) is None,
+        "user_id": None,
     }
     if session is not None:
         # Same-transaction shape (S1): append on the caller's session; the

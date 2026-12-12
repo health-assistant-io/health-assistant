@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import contractJson from '../../../contracts/admin-surface.json';
 import manifestJson from '../../../contracts/admin-routes.json';
@@ -29,9 +32,17 @@ interface ContractResource {
   product_configs?: Record<
     string,
     {
+      placement?: { shell?: string; admin_nav?: string };
       scopes?: string[];
       ui_routes?: Record<string, string>;
       permission?: { permission_catalog?: Record<string, string> };
+      safety?: {
+        destructive?: string[];
+        confirmation?: string;
+        bulk_erase_forbidden?: boolean;
+        requires_step_up?: string[];
+        step_up?: { mode?: string };
+      };
       adoption?: { status?: string; expiry?: string };
     }
   >;
@@ -79,8 +90,12 @@ const source = sourceJson as unknown as { schema: number; product: string; route
 const SCOPES = ['system', 'tenant', 'user'];
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
-/** Pending resource whose homes ship under plan 87, after this route manifest. */
-const PENDING_UNSHIPPED = new Set(['tools.personas']);
+/**
+ * The user `/settings/personas` home is exercised by `settingsMap.test.ts`;
+ * this admin manifest intentionally declares only the tenant/system homes.
+ * Every admin home of a shipped resource is required.
+ */
+const USER_SETTINGS_HOMES = new Set(['/settings/personas']);
 
 const configFor = (resourceId: string) =>
   contract.resources.find((resource) => resource.id === resourceId)?.product_configs?.[
@@ -228,17 +243,17 @@ export function auditAdminSurface(
     }
   }
 
-  // Contract -> manifest: every declared health home (except plan-87 pending
-  // personas) must be represented by at least one real route row.
+  // Contract -> manifest: every declared health home (except the user
+  // settings home) must be represented by at least one real route row.
   for (const resource of surface.resources) {
     const config = resource.product_configs?.[PRODUCT];
     if (!config || config.adoption?.status === 'n/a') continue;
     const resourceRoutes = routes.routes.filter((route) => route.resource === resource.id);
-    if (PENDING_UNSHIPPED.has(resource.id)) continue;
     if (resourceRoutes.length === 0) {
       findings.push(`resource ${resource.id}: no manifest route`);
     }
     for (const ui of Object.values(config.ui_routes ?? {})) {
+      if (USER_SETTINGS_HOMES.has(ui)) continue;
       if (!declaredUi.has(ui)) {
         findings.push(`contract ui_route ${ui} for ${resource.id} is missing from manifest`);
       }
@@ -269,15 +284,86 @@ describe('admin-surface route manifest', () => {
     expect(manifest.routes.length).toBeGreaterThan(0);
   });
 
-  it('every declared health resource is represented (personas still pending)', () => {
+  it('every declared health resource is represented (persona adoption stays pending)', () => {
     const represented = new Set(manifest.routes.map((route) => route.resource));
     for (const resource of contract.resources) {
       const config = resource.product_configs?.[PRODUCT];
       if (!config || config.adoption?.status === 'n/a') continue;
-      if (PENDING_UNSHIPPED.has(resource.id)) continue;
       expect(represented.has(resource.id)).toBe(true);
     }
+    // Plan 87c T5 ships the surfaces; the contract's adoption flag is flipped
+    // by the plan owner after the post-merge verify, not by the UI slice.
     expect(configFor('tools.personas')?.adoption?.status).toBe('pending');
+  });
+
+  it('maps the persona admin routes to tools.personas with persona:* permissions', () => {
+    const personaRoutes = manifest.routes.filter(
+      (route) => route.resource === 'tools.personas',
+    );
+    expect(personaRoutes.length).toBeGreaterThan(0);
+    for (const route of personaRoutes) {
+      expect(['persona:read', 'persona:write']).toContain(route.permission);
+      expect(['tenant', 'system']).toContain(route.scope);
+      expect(route.class).toBe('session');
+    }
+
+    // Every mutating route is persona:write; reads are persona:read.
+    for (const route of personaRoutes) {
+      if (route.method === 'GET') expect(route.permission).toBe('persona:read');
+      else expect(route.permission).toBe('persona:write');
+    }
+
+    // Both declared admin homes are carried by a UI nav row.
+    for (const home of ['/admin/tenant/personas', '/admin/system/personas']) {
+      const row = personaRoutes.find((route) => route.ui_route === home);
+      expect(row, `${home} must be in the manifest`).toBeDefined();
+      expect(row!.permission).toBe('persona:read');
+    }
+  });
+
+  it('declares the persona audit, destructive confirmation and admin-only tab', () => {
+    const resource = contract.resources.find((entry) => entry.id === 'tools.personas')!;
+    const health = configFor('tools.personas')!;
+    const auditActions = (
+      resource.baseline as unknown as {
+        audit?: { actions?: Record<string, string[]>; required?: boolean };
+      }
+    )?.audit;
+    expect(auditActions?.required).toBe(true);
+    const actions = auditActions?.actions?.[PRODUCT] ?? [];
+    for (const action of [
+      'persona.create',
+      'persona.update',
+      'persona.publish',
+      'persona.archive',
+      'persona.default.set',
+      'persona.default.lock',
+    ]) {
+      expect(actions).toContain(action);
+    }
+
+    expect(health.safety?.destructive).toContain('delete');
+    expect(health.safety?.bulk_erase_forbidden).toBe(true);
+    expect(health.safety?.requires_step_up).toEqual(
+      expect.arrayContaining(['publish', 'default', 'lock', 'delete']),
+    );
+    expect(health.placement?.shell).toBe('admin');
+    expect(health.placement?.admin_nav).toBe('Personas');
+  });
+
+  it('wraps every persona admin route in a permission guard (direct URL does not mount)', () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const app = readFileSync(join(root, 'App.tsx'), 'utf8');
+    for (const path of [
+      'ADMIN_TENANT_PERSONAS_PATH',
+      'ADMIN_SYSTEM_PERSONAS_PATH',
+    ]) {
+      const index = app.indexOf(`path={${path}}`);
+      expect(index, `${path} must be routed`).toBeGreaterThan(-1);
+      const slice = app.slice(index, index + 320);
+      expect(slice).toContain('RequirePermission');
+      expect(slice).toMatch(/permission="persona:(read|write)"/);
+    }
   });
 
   it('the manifest is sorted so a hand edit is visible', () => {
