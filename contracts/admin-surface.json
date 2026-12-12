@@ -1599,7 +1599,8 @@
               "persona.duplicate",
               "persona.default.set",
               "persona.default.lock",
-              "persona.version.restore"
+              "persona.version.restore",
+              "persona.draft"
             ]
           },
           "fields": [
