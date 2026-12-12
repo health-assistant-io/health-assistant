@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A revoked device stops receiving.** Deleting an integration left its push target alive, and delivery resolves targets by user - so a lost phone kept receiving for the full retention window. The delete now delivers the revocation notice to that integration's confirmed targets and then retires them; a target re-bound to a live integration is untouched.
 - **An integration that breaks says so.** A transition to a terminal error state emits the same typed intent once, after the commit, instead of leaving the device to find out by failing to sync.
+### Added
+
+- **Deterministic visit-summary assembly and cache.** A patient + `since` projection reads changes, active conditions, current medications, allergies, vaccines, latest out-of-range results and recent visits in a fixed order; every item carries its source row id, with no model call or generated prose. Rendered HTML and server-side PDF share one payload, and a tenant-RLS 24 h cache regenerates whenever the patient's `summary_dirty_at` watermark moves or a grant changes (migration `0043`, reversible).
 
 ### Fixed
 
