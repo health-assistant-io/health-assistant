@@ -163,13 +163,8 @@
             }
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/users"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -234,14 +229,8 @@
             }
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "allowlist": [
-              "/admin/tenant/users",
-              "/admin/system/users"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -298,13 +287,8 @@
             }
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "study",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings?tab=users"
-            ],
             "conformance": "frontend/src/features/settings/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -416,14 +400,8 @@
             "unlock_action": "lock"
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/ai-admin",
-              "/settings/ai"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -503,6 +481,7 @@
             "owner": "health",
             "target_phase": "3",
             "expiry": "2027-01-15",
+            "reason": "The ai-config API routes still resolve at own scope while the contract declares tenant/system route floors; the manifest carries an owned manual_review until the handler-authoritative declaration lands.",
             "allowlist": [
               "/admin/tenant/ai-config",
               "/admin/system/ai-config",
@@ -557,13 +536,8 @@
             "list_test": "tests/test_admin_surface.py::test_ai_task_scope"
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "study",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings?tab=ai"
-            ],
             "conformance": "frontend/src/features/settings/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -710,13 +684,8 @@
             "bulk_erase_forbidden": true
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/audit"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -779,13 +748,8 @@
             "bulk_erase_forbidden": true
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "allowlist": [
-              "/admin/audit"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -888,13 +852,8 @@
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/tools"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -985,13 +944,8 @@
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/taxonomy"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1082,13 +1036,8 @@
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/companies"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1185,13 +1134,8 @@
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/storage"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1228,6 +1172,7 @@
             "owner": "health",
             "target_phase": "3",
             "expiry": "2027-01-15",
+            "reason": "The storage routes resolve settings:read while the contract declares storage:read, which is not in the health permission catalog; the manifest carries an owned manual_review.",
             "allowlist": [
               "/admin/system/storage"
             ],
@@ -1265,13 +1210,8 @@
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "study",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/developer"
-            ],
             "conformance": "frontend/src/features/settings/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1345,6 +1285,7 @@
             "owner": "health",
             "target_phase": "3",
             "expiry": "2027-01-15",
+            "reason": "The declared ui_route /admin/system/data is not shipped (the real page is /admin/system/data-cost) and the routes resolve ai:config_read while the contract declares data:read; the manifest carries an owned manual_review.",
             "allowlist": [
               "/admin/system/data"
             ],
@@ -1424,6 +1365,7 @@
             "owner": "health",
             "target_phase": "3",
             "expiry": "2027-01-15",
+            "reason": "The tenant tools page ships and /api/v1/ai-config/settings resolves own scope while the contract declares system only; the manifest carries an owned manual_review.",
             "allowlist": [
               "/admin/system/tools"
             ],
@@ -1516,6 +1458,7 @@
             "owner": "health",
             "target_phase": "3",
             "expiry": "2027-01-15",
+            "reason": "The anatomy routes enforce catalog:* at grant scope while the contract declares atlas:read at system; the manifest carries an owned manual_review.",
             "allowlist": [
               "/admin/anatomy-atlas"
             ],
@@ -1698,14 +1641,8 @@
             "transactional": true
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings/personas-admin",
-              "/settings/personas"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "career-assistant/frontend",
@@ -1789,14 +1726,8 @@
             "transactional": true
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "study",
-            "target_phase": "4",
-            "expiry": "2027-02-01",
-            "allowlist": [
-              "/settings?tab=personas-admin",
-              "/settings?tab=tools"
-            ],
             "conformance": "frontend/src/features/settings/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1883,15 +1814,8 @@
             "transactional": true
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "allowlist": [
-              "/admin/system/personas",
-              "/admin/tenant/personas",
-              "/settings/personas"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
