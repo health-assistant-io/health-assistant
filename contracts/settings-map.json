@@ -1184,6 +1184,9 @@
           "id": "personas",
           "group": "tools",
           "scope": "user",
+          "domains": [
+            "tools.personas"
+          ],
           "sections": [
             {
               "id": "personas",
@@ -1192,10 +1195,7 @@
               ]
             }
           ],
-          "note": "personal personas (plan 87c T5); the tenant/system instance surface is personas-admin",
-          "domains": [
-            "tools.personas"
-          ]
+          "note": "personal personas (plan 87c T5)"
         },
         {
           "id": "data",
@@ -1229,6 +1229,9 @@
           "group": "tools",
           "admin": true,
           "scope": "tenant + system",
+          "domains": [
+            "tools.personas"
+          ],
           "sections": [
             {
               "id": "personas",
@@ -1237,10 +1240,7 @@
               ]
             }
           ],
-          "note": "tenant + system personas (plan 87c T5); routes /admin/tenant/personas and /admin/system/personas",
-          "domains": [
-            "tools.personas"
-          ]
+          "note": "tenant/system personas (plan 87c T5)"
         },
         {
           "id": "integrations",
@@ -1281,7 +1281,7 @@
         "anatomy-atlas",
         "admin-system"
       ],
-      "notes": "Plan 82 H2 shipped 2026-12-08: /settings lands General; /settings/appearance remains the visualization page; onlyKeys runs after isRelevant/allowed_levels; mobile.* stays system-only. Plan 87c T5 adds the user personas tab and the tenant + system personas-admin tab (tools.personas); the ai tab stays ai.* only."
+      "notes": "Plan 82 H2 shipped 2026-12-08: /settings lands General; /settings/appearance remains the visualization page; onlyKeys runs after isRelevant/allowed_levels; mobile.* stays system-only. Plan 87c T5: Settings → Personas (user) and tenant/system admin persona surfaces over tools.personas; PHI attestation and a tenant/system tool ceiling."
     },
     "world-knowledge-assistant": {
       "tabs": [
