@@ -351,6 +351,8 @@ _AUDIT_WRITE_MODULES: tuple[str, ...] = (
     "app.core.authz.enforce",
     "app.services.auth.patient_grants",
     "app.services.tenancy.tenant_admin_service",
+    "app.ai.providers.service",
+    "app.ai.providers.setup",
 )
 
 

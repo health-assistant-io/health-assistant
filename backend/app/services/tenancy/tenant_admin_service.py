@@ -555,9 +555,59 @@ class TenantAdminService:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Cannot demote a SYSTEM_ADMIN from this surface.",
                 )
+            if new_role != user.role and user.id == actor_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="An admin cannot change their own role; ask another admin.",
+                )
+            new_active = user.is_active if payload.is_active is None else payload.is_active
+            if user.role == Role.ADMIN and (new_role != Role.ADMIN or not new_active):
+                # Last-admin guard (plan 88b §4.2): lock the active admin rows
+                # and count survivors in the same transaction as the change.
+                admins = list(
+                    (
+                        await self.db.execute(
+                            select(UserModel)
+                            .where(
+                                UserModel.tenant_id == tenant_id,
+                                UserModel.role == Role.ADMIN,
+                                UserModel.is_active.is_(True),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not any(row.id != user.id for row in admins):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="The last tenant ADMIN cannot be demoted or deactivated.",
+                    )
             user.role = new_role
 
         if payload.is_active is not None:
+            if user.role == Role.ADMIN and payload.is_active is False and user.is_active:
+                admins = list(
+                    (
+                        await self.db.execute(
+                            select(UserModel)
+                            .where(
+                                UserModel.tenant_id == tenant_id,
+                                UserModel.role == Role.ADMIN,
+                                UserModel.is_active.is_(True),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not any(row.id != user.id for row in admins):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="The last tenant ADMIN cannot be demoted or deactivated.",
+                    )
             user.is_active = payload.is_active
 
         user.updated_by = actor_id

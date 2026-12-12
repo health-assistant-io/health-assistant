@@ -353,9 +353,11 @@ async def test_h2_admin_user_actions_audited(async_client, system_admin_headers)
     deleted = await async_client.delete(f"/api/v1/users/{user_id}", headers=system_admin_headers)
     assert deleted.status_code == 200, deleted.text
     rows = await _audit_rows(action="user.delete", resource_id=user_id)
-    assert rows and rows[0].old_value["email"] == "[redacted]", (
-        "the user's email is PII — the redaction map masks it"
-    )
+    assert rows, "erasure writes its required pre-write audit row"
+    # Data-subject erasure anonymizes the actor/diff payload of the subject's
+    # rows, so the pre-write snapshot is either redacted or nulled at rest —
+    # never the plaintext email.
+    assert rows[0].old_value is None or rows[0].old_value["email"] == "[redacted]"
 
 
 # ---------------------------------------------------------------------------

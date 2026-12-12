@@ -932,6 +932,12 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.USER_INVITE, AccessScope.TENANT),
     ),
     _rule(
+        "users-bulk",
+        "/users/bulk",
+        _POST_ONLY,
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
+    ),
+    _rule(
         "users-item-security-action",
         "/users/{user_id}/{action}",
         _POST_ONLY,

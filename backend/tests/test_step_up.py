@@ -222,6 +222,65 @@ async def test_admin_grant_without_step_up_is_a_typed_403(async_client: AsyncCli
     assert response.json()["detail"]["action"] == "grant_admin"
 
 
+@pytest.mark.asyncio
+async def test_account_actions_each_demand_their_own_proof(
+    async_client: AsyncClient, admin_user, target_user
+):
+    """Reset, force-logout, delete, MFA and bulk are handler-enforced.
+
+    The proof is per-action: a session that never minted these actions is
+    refused with the action's own code before any mutation runs.
+    """
+    headers = await _session_headers(admin_user)
+
+    reset = await async_client.post(
+        f"/api/v1/users/{target_user.id}/reset-password",
+        json={"new_password": "a-long-password-123"},
+        headers=headers,
+    )
+    assert reset.status_code == 403, reset.text
+    assert reset.json()["detail"]["action"] == "reset_credential"
+
+    force = await async_client.post(f"/api/v1/users/{target_user.id}/force-logout", headers=headers)
+    assert force.status_code == 403, force.text
+    assert force.json()["detail"]["action"] == "force_logout"
+
+    delete = await async_client.delete(f"/api/v1/users/{target_user.id}", headers=headers)
+    assert delete.status_code == 403, delete.text
+    assert delete.json()["detail"]["action"] == "delete"
+
+    mfa = await async_client.patch(
+        f"/api/v1/admin/tenants/{admin_user.tenant_id}/users/{target_user.id}/mfa",
+        json={"enforced": True},
+        headers=headers,
+    )
+    assert mfa.status_code == 403, mfa.text
+    assert mfa.json()["detail"]["action"] == "mfa_change"
+
+    bulk = await async_client.post(
+        "/api/v1/users/bulk",
+        json={"user_ids": [str(target_user.id)], "role": "MANAGER"},
+        headers=headers,
+    )
+    assert bulk.status_code == 403, bulk.text
+    assert bulk.json()["detail"]["action"] == "bulk"
+
+
+@pytest.mark.asyncio
+async def test_tenant_switch_demands_its_own_proof(async_client: AsyncClient):
+    from tests._auth_helpers import create_tenant
+
+    sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
+    target_tenant = await create_tenant()
+    headers = await _session_headers(sysadmin)
+
+    response = await async_client.post(
+        f"/api/v1/admin/tenants/{target_tenant}/switch", headers=headers
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"]["action"] == "tenant_switch"
+
+
 # --- minting ----------------------------------------------------------------
 
 

@@ -45,7 +45,7 @@ from app.models.enums import Role
 from app.models.instance_setting_model import InstanceSettingModel
 from app.models.tenant_model import TenantModel
 from app.models.user_model import UserModel
-from tests._auth_helpers import create_tenant, create_user, sign_in
+from tests._auth_helpers import allow_step_up, create_tenant, create_user, sign_in
 
 # Every test here implements identity-auth §18.11 (demo rules) + the
 # §18.6 init-only/fail-closed instance-state halves — drift gate.
@@ -242,6 +242,7 @@ async def test_demo_principal_cannot_switch_tenants(async_client):
     user = await create_user(role=Role.SYSTEM_ADMIN)
     target = await create_tenant(name="H7 Switch Target")
     issued = await sign_in(user, auth_mode="demo")
+    await allow_step_up(issued.access_token, "tenant_switch")
     with patch.object(instance_state, "get_state", new=_state_with(True)):
         r = await async_client.post(
             f"/api/v1/admin/tenants/{target}/switch",
@@ -260,6 +261,7 @@ async def test_non_demo_admin_can_still_switch_tenants(async_client):
     user = await create_user(role=Role.SYSTEM_ADMIN)
     target = await create_tenant(name="H7 Switch Target OK")
     issued = await sign_in(user, auth_mode="password")
+    await allow_step_up(issued.access_token, "tenant_switch")
     with patch.object(instance_state, "get_state", new=_state_with(False)):
         r = await async_client.post(
             f"/api/v1/admin/tenants/{target}/switch",

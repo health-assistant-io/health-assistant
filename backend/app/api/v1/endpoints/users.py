@@ -1,11 +1,13 @@
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authz.roles import is_unscoped_system_admin
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import rate_limit
@@ -21,6 +23,7 @@ from app.schemas.user import (
     PasswordResetRequest,
     SelfDeleteRequest,
     TokenData,
+    UserBulkUpdate,
     UserCreate,
     UserResponse,
 )
@@ -60,17 +63,32 @@ async def _factor_aware_shape(user, passkey_count: int | None = None) -> UserRes
 
 @router.get("", response_model=list[UserResponse])
 async def list_tenant_users(
+    tenant_id: UUID | None = Query(
+        default=None,
+        description="System-admin filter: one tenant. Tenant callers are always "
+        "scoped to their own tenant; a foreign id answers hidden-404.",
+    ),
     current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.MANAGER])),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
     db: AsyncSession = Depends(get_db),
 ):
-    """List all users in the current tenant"""
-    # System admins see everyone? Or just their own tenant?
-    # Let's start with tenant isolation even for admins.
-    query = select(UserModel).where(UserModel.tenant_id == current_user.tenant_id)
+    """List users with SYSTEM_ADMIN cross-tenant visibility.
 
-    # If they are SYSTEM_ADMIN, maybe they want to see everyone?
-    # For now, let's keep it per-tenant as requested for "Tenant Admins".
+    A tenant ADMIN/MANAGER stays inside its own tenant (a foreign
+    ``tenant_id`` is a hidden 404, §7). An **unscoped** SYSTEM_ADMIN sees
+    every tenant by default and may narrow with ``tenant_id``; a switched
+    SYSTEM_ADMIN stays inside the tenant it switched into, exactly like the
+    rest of the tenant-scoped surface.
+    """
+    query = select(UserModel)
+    if is_unscoped_system_admin(current_user):
+        if tenant_id is not None:
+            query = query.where(UserModel.tenant_id == tenant_id)
+    else:
+        if tenant_id is not None and str(tenant_id) != str(current_user.tenant_id):
+            raise HTTPException(status_code=404, detail="Tenant not found")
+        query = query.where(UserModel.tenant_id == current_user.tenant_id)
 
+    query = query.order_by(UserModel.created_at.desc())
     result = await db.execute(query)
     users = list(result.scalars().all())
     counts = await passkeys.count_active_by_user([user.id for user in users])
@@ -88,6 +106,51 @@ def _user_snapshot(user) -> dict[str, Any] | None:
         "is_active": bool(getattr(user, "is_active", True)),
         "tenant_id": str(user.tenant_id) if user.tenant_id else None,
     }
+
+
+async def _lock_active_admins(
+    db: AsyncSession, *, tenant_id: UUID | None, role: str
+) -> list[UserModel]:
+    """Lock the active admin rows so a concurrent demotion cannot race.
+
+    ``SELECT … FOR UPDATE`` is the transactional half of the last-admin
+    guard (plan 88b §4.2): two mutual demotions serialize and the second
+    re-counts the committed state, so at least one admin always survives.
+    """
+    stmt = select(UserModel).where(UserModel.role == role, UserModel.is_active.is_(True))
+    if tenant_id is not None:
+        stmt = stmt.where(UserModel.tenant_id == tenant_id)
+    return list((await db.execute(stmt.with_for_update())).scalars().all())
+
+
+async def _ensure_not_last_admin(
+    db: AsyncSession,
+    *,
+    before: UserModel,
+    new_role: str | None = None,
+    new_active: bool | None = None,
+) -> None:
+    """Refuse demoting/deactivating the last active tenant or system admin."""
+    prior_role = getattr(before.role, "value", before.role)
+    resulting_active = before.is_active if new_active is None else new_active
+    if prior_role == Role.ADMIN.value and (
+        (new_role is not None and new_role != Role.ADMIN.value) or not resulting_active
+    ):
+        admins = await _lock_active_admins(db, tenant_id=before.tenant_id, role=Role.ADMIN.value)
+        if not any(row.id != before.id for row in admins):
+            raise HTTPException(
+                status_code=409,
+                detail="The last tenant ADMIN cannot be demoted or deactivated.",
+            )
+    if prior_role == Role.SYSTEM_ADMIN.value and (
+        (new_role is not None and new_role != Role.SYSTEM_ADMIN.value) or not resulting_active
+    ):
+        admins = await _lock_active_admins(db, tenant_id=None, role=Role.SYSTEM_ADMIN.value)
+        if not any(row.id != before.id for row in admins):
+            raise HTTPException(
+                status_code=409,
+                detail="The last SYSTEM_ADMIN cannot be demoted or deactivated.",
+            )
 
 
 @router.post("", response_model=UserResponse)
@@ -219,6 +282,15 @@ async def erase_current_user_account(
                 detail="The last SYSTEM_ADMIN cannot erase their own account.",
             )
 
+    # Required pre-write audit before the multi-commit erasure walk (§4.2).
+    await log_audit_action(
+        required=True,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        action="user.self_delete",
+        resource_type="user",
+        resource_id=str(current_user.user_id),
+    )
     try:
         request = await run_erasure(
             db,
@@ -232,14 +304,6 @@ async def erase_current_user_account(
             status_code=exc.status_code,
             detail={"code": exc.code, "message": exc.detail},
         ) from exc
-    await log_audit_action(
-        required=True,
-        tenant_id=current_user.tenant_id,
-        user_id=current_user.user_id,
-        action="user.self_delete",
-        resource_type="user",
-        resource_id=str(current_user.user_id),
-    )
     await token_store.revoke_everything(str(current_user.user_id))
     return {"message": "Account erased", "erasure_id": str(request.id)}
 
@@ -337,7 +401,15 @@ async def update_user_endpoint(
     # bearer cannot promote an account without the owner's password/TOTP.
     prior_role = getattr(before.role, "value", before.role)
     if role and role != prior_role:
+        # Self-demotion/self-promotion is not an admin surface operation and
+        # would let an account reshape its own authority; refuse it outright.
+        if str(before.id) == str(current_user.user_id):
+            raise HTTPException(
+                status_code=400,
+                detail="An admin cannot change their own role; ask another admin.",
+            )
         await step_up.enforce(current_user, step_up.StepUpAction.ROLE_CHANGE)
+        await _ensure_not_last_admin(db, before=before, new_role=role)
 
     # Same-transaction audit (S1): the change and its §17 row commit (or
     # roll back) together — a privilege change cannot land unrecorded.
@@ -406,6 +478,8 @@ async def reset_user_password_endpoint(
     if target.role == Role.SYSTEM_ADMIN.value and current_user.role != Role.SYSTEM_ADMIN.value:
         raise HTTPException(status_code=403, detail="Only SYSTEM_ADMIN may reset that account")
 
+    await step_up.enforce(current_user, step_up.StepUpAction.RESET_CREDENTIAL)
+
     # Same-transaction audit (S1): the reset and its §17 row commit together.
     updated = await update_user(
         user_id,
@@ -460,6 +534,8 @@ async def force_logout_user_endpoint(
     if target.role == Role.SYSTEM_ADMIN.value and current_user.role != Role.SYSTEM_ADMIN.value:
         raise HTTPException(status_code=403, detail="Only SYSTEM_ADMIN may revoke that account")
 
+    await step_up.enforce(current_user, step_up.StepUpAction.FORCE_LOGOUT)
+
     await bump_token_version(str(target.id))
     await token_store.revoke_everything(str(target.id))
     await log_audit_action(
@@ -471,6 +547,122 @@ async def force_logout_user_endpoint(
         resource_id=str(target.id),
     )
     return {"revoked": True}
+
+
+@router.post("/bulk", response_model=list[UserResponse])
+async def bulk_update_users_endpoint(
+    payload: UserBulkUpdate,
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
+    db: AsyncSession = Depends(get_db),
+):
+    """Bounded bulk account update (role/active only, never erasure).
+
+    The server cap is the schema's ``max_length=50`` (the contract's
+    ``bulk_max``); over-cap requests answer 422 before any row is read.
+    Every target must be visible to the caller (tenant isolation), and the
+    mutation + required audit row commit in one transaction. Deactivation
+    and demotion still obey the last-admin guard across the whole batch.
+    """
+    from app.core import token_store
+
+    new_role = payload.role
+    if new_role is not None:
+        try:
+            parsed_role = Role(new_role)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=f"Invalid role: {new_role}.") from exc
+        if parsed_role == Role.SYSTEM_ADMIN and current_user.role != Role.SYSTEM_ADMIN.value:
+            raise HTTPException(
+                status_code=403,
+                detail="SYSTEM_ADMIN can only be granted by a SYSTEM_ADMIN.",
+            )
+
+    target_ids = list(payload.user_ids)
+    if str(current_user.user_id) in {str(uid) for uid in target_ids} and (
+        new_role is not None or payload.is_active is False
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="An admin cannot change their own role or deactivate themselves.",
+        )
+
+    await step_up.enforce(current_user, step_up.StepUpAction.BULK)
+
+    stmt = select(UserModel).where(UserModel.id.in_(target_ids)).with_for_update()
+    if current_user.role != Role.SYSTEM_ADMIN.value:
+        stmt = stmt.where(UserModel.tenant_id == current_user.tenant_id)
+    rows = list((await db.execute(stmt)).scalars().all())
+    if len(rows) != len(target_ids):
+        # A foreign or missing id is hidden, never enumerated (§7).
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if current_user.role != Role.SYSTEM_ADMIN.value:
+        for row in rows:
+            if row.role == Role.SYSTEM_ADMIN:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Only SYSTEM_ADMIN may modify that account",
+                )
+
+    target_by_id = {row.id: row for row in rows}
+    prior_snapshots = {row.id: _user_snapshot(row) for row in rows}
+
+    # Last-admin guard, evaluated across the batch *after* the requested
+    # change: lock the active admin rows and count only survivors.
+    losing_tenants = {
+        row.tenant_id
+        for row in rows
+        if row.role == Role.ADMIN
+        and ((new_role is not None and new_role != Role.ADMIN.value) or payload.is_active is False)
+    }
+    for tenant in losing_tenants:
+        admins = await _lock_active_admins(db, tenant_id=tenant, role=Role.ADMIN.value)
+        survivors = 0
+        for admin in admins:
+            if admin.id not in target_by_id:
+                survivors += 1
+                continue
+            resulting_role = (
+                new_role if new_role is not None else (admin.role.value if admin.role else None)
+            )
+            resulting_active = payload.is_active if payload.is_active is not None else True
+            if resulting_role == Role.ADMIN.value and resulting_active:
+                survivors += 1
+        if survivors == 0:
+            raise HTTPException(
+                status_code=409,
+                detail="The last tenant ADMIN cannot be demoted or deactivated.",
+            )
+
+    for row in rows:
+        if new_role is not None:
+            row.role = Role(new_role)
+        if payload.is_active is not None:
+            row.is_active = payload.is_active
+
+    changed_ids = [row.id for row in rows if prior_snapshots[row.id] != _user_snapshot(row)]
+    await log_audit_action(
+        required=True,
+        session=db,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        action="user.bulk_update",
+        resource_type="user",
+        new_value={
+            "user_ids": [str(uid) for uid in target_ids],
+            "role": new_role,
+            "is_active": payload.is_active,
+            "changed": len(changed_ids),
+        },
+    )
+    await db.commit()
+
+    for uid in changed_ids:
+        await bump_token_version(str(uid))
+        await token_store.revoke_everything(str(uid))
+
+    counts = await passkeys.count_active_by_user(list(target_by_id))
+    return [await _factor_aware_shape(row, counts.get(row.id, 0)) for row in rows]
 
 
 @router.delete("/{user_id}")
@@ -497,6 +689,22 @@ async def delete_user_endpoint(
             detail="Use DELETE /api/v1/users/me (password-confirmed) to erase your own account.",
         )
 
+    await step_up.enforce(current_user, step_up.StepUpAction.DELETE)
+
+    # Erasure commits in several steps (durable ``erasure_requests`` row +
+    # the owned-record walk). The required pre-write audit row is written
+    # first, on its own lane, so a failure in the walk cannot silently
+    # destroy an account without a trail (plan 88b §4.2).
+    await log_audit_action(
+        required=True,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        action="user.delete",
+        resource_type="user",
+        resource_id=user_id,
+        old_value=_user_snapshot(before),  # gate-allow: *, audit diff
+    )
+
     try:
         subject = await resolve_subject(db, ErasureSubjectType.USER, before.id, tenant_id=tenant_id)
         request = await run_erasure(
@@ -511,16 +719,6 @@ async def delete_user_endpoint(
             status_code=exc.status_code,
             detail={"code": exc.code, "message": exc.detail},
         ) from exc
-
-    await log_audit_action(
-        required=True,
-        tenant_id=current_user.tenant_id,
-        user_id=current_user.user_id,
-        action="user.delete",
-        resource_type="user",
-        resource_id=user_id,
-        old_value=_user_snapshot(before),  # gate-allow: *, audit diff
-    )
 
     # Deleted users must lose access at once — not when their tokens
     # happen to expire (audit 2026-08 H2).

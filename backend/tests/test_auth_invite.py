@@ -155,7 +155,7 @@ async def test_admin_reset_mails_a_notice_without_the_new_password(
         email="target@test.local",
         unique=False,
     )
-    _, headers = await make_user_headers(role=Role.ADMIN, tenant_id=tenant_id)
+    _, headers = await make_user_headers(role=Role.ADMIN, tenant_id=tenant_id, step_up=True)
 
     new_password = "BrandNewPassw0rd!"
     response = await async_client.post(
