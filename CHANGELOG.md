@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.11] - 2026-12-12
+
+### Fixed
+
+- **A real device can use the bridge again.** With a phone connected, the app's own server refused it: the integration API proxy allowed 60 requests a minute per integration, while a cold start is a dozen reads, so every request came back 429 and the app never recovered (1,594 of them measured). The budget is now 300 a minute sustained with a 120-per-10-second burst, and 600 a minute per IP, all configurable. The ceilings still apply, no endpoint is exempt, and `Retry-After` is still returned - a leaked secret can now make five times the requests it could before, which is the price of letting a device work.
+
 ### Added
 
 - **Persona schema, RLS and seeds.** Adds the tenant/user/system persona identity, immutable version/locale/tool-rule/skill-default chains, per-scope defaults, the health skill-pack store and the tenant/system tool-ceiling tables, plus nullable persona attribution on chat sessions/messages and AI call logs. Every new table is RLS-enabled with explicit policies: `scope='user'` rows are owner-only through the new `app.user_id` GUC (no SYSTEM_ADMIN support read), child writes repeat the parent's writable predicate, and tenant/system scopes stay separated. Migration `0042` is reversible; `0043` seeds the idempotent `General assistant`, `Clinical study assistant` and read-only `Ward handoff` system personas plus the system default. Lifecycle/JSONB inventories and the model⇄DB drift gate are updated.
