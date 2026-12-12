@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The chat API has canonical common paths.** Chat lives at `/api/v1/chat/*` and the AI tool list at `/api/v1/tools/catalog` (ADR-0084 / plan 89-4a). The former `/ai-assistance/*` paths stay mounted as deprecated duplicate routes for one compatibility window and answer with `Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`; the canonical paths carry neither. Both prefixes inherit the same session/catalog guard and resolve to the same `ai:use @ grant` route policy, the frontend now calls the canonical paths, and the authz inventory, matrix/policy docs and API docs are regenerated.
+- **The chat API has canonical common paths.** Chat lives at `/api/v1/chat/*` and the AI tool list at `/api/v1/tools/catalog`. The former `/ai-assistance/*` paths stay mounted as deprecated duplicate routes for one compatibility window and answer with `Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`; the canonical paths carry neither. Both prefixes inherit the same session/catalog guard and resolve to the same `ai:use @ grant` route policy, the frontend now calls the canonical paths, and the authz inventory, matrix/policy docs and API docs are regenerated.
 
 ## [v0.15.0-rc.11] - 2026-12-12
 
