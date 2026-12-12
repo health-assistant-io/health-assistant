@@ -63,6 +63,7 @@ interface AdminRoute {
   permission?: string;
   role?: string;
   scope?: string;
+  variant?: string;
   resource?: string;
   ui_route?: string;
   source?: string;
