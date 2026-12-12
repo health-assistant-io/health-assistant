@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Share a visit summary as a frozen, revocable link.** `POST /share-links` (bridge, behind `BRIDGE_SHARE_ENABLED`) freezes the deterministic summary at creation and returns the URL with a 32-byte token in the fragment plus a one-time 6/8-digit passcode; only the SHA-256 token hash and a bcrypt passcode hash are stored (migration `0044`, reversible). Listing is dates/status only; revoke is immediate. A link dies with the integration that minted it — delete, provider disable and a terminal auth failure revoke it in the same transaction. The public `/share` page ignores session cookies, serves the stored snapshot, carries `no-store`/`noindex`/`no-referrer` and a no-external-asset CSP, and locks globally per link after 5 wrong codes in an hour or 20 lifetime (owner notified). Shipped behind `BRIDGE_SUMMARY_ENABLED` / `BRIDGE_SHARE_ENABLED`, both off by default.
+- **The app can fetch the visit summary projection.** `POST /summary` returns the deterministic sections, items with `source.id`, counts, `generated_at` and locale; `since` and `format` travel in the body and the route re-checks `CLINICAL_READ` + patient reach before touching the authorization-blind cache. No narrative and no model call.
+
+### Fixed
+
+- **The public share page can no longer be used as a bcrypt denial-of-service.** `POST /share` caps the body at 4 KiB, enforces per-IP and per-attempted-token budgets before any hashing, and runs bcrypt in the AnyIO worker thread, so 200 random-token probes leave the event loop free for authenticated reads. Unknown tokens are charged the same 5/hour and 20/day budget as a wrong passcode.
+- **Share links stop leaking and outliving their data.** The `GET /share/{token}` route and pathname fallback are gone (token only in the fragment/POST body); the page refuses a deactivated tenant, deleted/deactivated owner or deleted connector; a revoked or expired link's `snapshot_html` is erased (migration `0045`, nullable) while the metadata row remains; and the CSP is `script-src 'none'` for stored snapshots plus a per-response nonce for the prompt. The share cookie is a dedicated HKDF-style derived key, 10-minute bearer, not the session key.
+
 ## [v0.15.0-rc.8] - 2026-12-12
 
 ### Fixed

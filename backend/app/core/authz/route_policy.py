@@ -1201,6 +1201,9 @@ RULES: tuple[RouteRule, ...] = (
     _class_rule("public-edge-schema", "/concept-edges/schema", RouteClass.PUBLIC),
     _class_rule("public-vapid-key", "/notifications/vapid-public-key", RouteClass.PUBLIC),
     _class_rule("public-fhir-metadata", "/fhir/R4/metadata", RouteClass.PUBLIC),
+    # The share page has no session principal by design: the fragment token
+    # plus passcode is the gate, and it reads only a stored snapshot.
+    _class_rule("public-share", "/share", RouteClass.PUBLIC),
     # Auth bootstrap (unauthenticated, rate-limited).
     _class_rule("auth-setup-status", "/auth/setup-status", RouteClass.PUBLIC_AUTH),
     _class_rule("auth-setup", "/auth/setup", RouteClass.PUBLIC_AUTH),

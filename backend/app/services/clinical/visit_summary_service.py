@@ -996,12 +996,14 @@ async def get_or_render_visit_summary(
     render_format: str = "html",
     narrative_version: str = SUMMARY_NARRATIVE_VERSION,
     now: dt.datetime | None = None,
+    include_payload: bool = False,
 ) -> tuple[str | bytes, dict[str, Any] | None]:
     """Serve the cache or regenerate it from one assembled payload.
 
-    Returns ``(content, payload)``. ``payload`` is ``None`` on a cache hit;
-    on a miss it is the exact dictionary that fed the renderer, so screen
-    (HTML) and PDF cannot diverge.
+    Returns ``(content, payload)``. ``payload`` is ``None`` on a cache hit
+    unless ``include_payload`` is true, in which case the same deterministic
+    assembly is run so the JSON bridge surface can return the data projection;
+    the rendered artifact is still the cached one.
     """
     from app.services.clinical.visit_summary_renderer import (
         render_summary_html,
@@ -1019,7 +1021,14 @@ async def get_or_render_visit_summary(
         now=now,
     )
     if cached is not None:
-        return cached.content, None
+        payload = (
+            await build_visit_summary(
+                db, tenant_id=tenant_id, patient_id=patient_id, since=since, now=now
+            )
+            if include_payload
+            else None
+        )
+        return cached.content, payload
 
     payload = await build_visit_summary(
         db,

@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 T = TypeVar("T")
 
 
-BridgeErrorCode = Literal["challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "turn_conflict", "validation"]
+BridgeErrorCode = Literal["challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
 BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming"]
 
@@ -1048,11 +1048,67 @@ class SessionRenameResult(BaseModel):
     title: Optional[str] = None
     updated_at: Optional[str] = None
 
+class ShareLinkCreateRequest(BaseModel):
+    expiry_days: Optional[int] = None
+    passcode_length: Optional[int] = None
+
+class ShareLinkCreated(BaseModel):
+    """Creation answer. The passcode is returned once and never re-readable."""
+    id: str
+    created_at: Optional[str] = None
+    expires_at: Optional[str] = None
+    status: str
+    max_attempts: Optional[int] = None
+    lockout_minutes: Optional[int] = None
+    url: str
+    passcode: str
+
+class ShareLinkSummary(BaseModel):
+    """Owner-facing row — never a token or token prefix."""
+    id: str
+    created_at: Optional[str] = None
+    expires_at: Optional[str] = None
+    status: str
+    max_attempts: Optional[int] = None
+    lockout_minutes: Optional[int] = None
+
 class StatusAck(BaseModel):
     status: str
 
 class SuccessAck(BaseModel):
     success: bool
+
+class SummaryItem(BaseModel):
+    label: str
+    value: Optional[str] = None
+    unit: Optional[str] = None
+    status: str
+    range: Optional[Dict[str, Any]] = None
+    date: Optional[str] = None
+    verb: Optional[str] = None
+    source: 'SummarySource'
+
+class SummaryRequest(BaseModel):
+    """Bridge visit-summary request (W3.4). The anchor travels in the signed body, never the URL, so uvicorn's access log cannot record it."""
+    since: Optional[str] = None
+    format: Optional[str] = None
+
+class SummaryResponse(BaseModel):
+    patient: Dict[str, Any]
+    since: str
+    generated_at: str
+    locale: str
+    format: Optional[str] = None
+    has_data: Optional[bool] = None
+    diff_unavailable: Optional[bool] = None
+    sections: List[Dict[str, Any]]
+    counts: Dict[str, Any]
+
+class SummarySource(BaseModel):
+    kind: str
+    id: str
+    date: Optional[str] = None
+    label: Optional[str] = None
 
 class SyncOutcomeCount(BaseModel):
     """One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id."""

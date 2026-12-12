@@ -963,6 +963,171 @@ def _authored_components(extracted):
             "limit": 20,
         },
     )
+    c["SummaryRequest"] = _obj(
+        {
+            "since": _nullable(
+                _s("ISO date anchor; omitted = the last 12 months (the maximum window)")
+            ),
+            "format": _nullable(_s("html | pdf; the payload is format-independent")),
+        },
+        description=(
+            "Bridge visit-summary request (W3.4). The anchor travels in the "
+            "signed body, never the URL, so uvicorn's access log cannot record it."
+        ),
+        example={"since": "2026-01-01", "format": "html"},
+    )
+    c["SummarySource"] = _obj(
+        {
+            "kind": _s("observation | examination | document | medication | allergy | vaccine | clinical_event"),
+            "id": _s("Source row id — every number/item traces to one"),
+            "date": _nullable(_s("ISO 8601")),
+            "label": _nullable(_s()),
+        },
+        required=["kind", "id"],
+        example={
+            "kind": "observation",
+            "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+            "date": "2026-11-03",
+            "label": "synced",
+        },
+    )
+    c["SummaryItem"] = _obj(
+        {
+            "label": _s(),
+            "value": _s(
+                "Formatted value; quantified results may arrive as JSON numbers, "
+                "text results as strings"
+            ),
+            "unit": _nullable(_s()),
+            "status": _s("high | low | normal | none"),
+            "range": _nullable(
+                _obj(
+                    {
+                        "low": _nullable({"type": "number"}),
+                        "high": _nullable({"type": "number"}),
+                    }
+                )
+            ),
+            "date": _nullable(_s("ISO 8601")),
+            "verb": _nullable(_s()),
+            "source": {"$ref": "#/components/SummarySource"},
+        },
+        required=["label", "status", "source"],
+        example={
+            "label": "Potassium",
+            "value": "6.2",
+            "unit": "mmol/L",
+            "status": "high",
+            "range": {"low": 3.5, "high": 5.1},
+            "date": "2026-11-03",
+            "source": {
+                "kind": "observation",
+                "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+                "date": "2026-11-03",
+                "label": "synced",
+            },
+        },
+    )
+    c["SummaryResponse"] = _obj(
+        {
+            "patient": _obj({"display_name": _nullable(_s())}),
+            "since": _s(),
+            "generated_at": _s(),
+            "locale": _s(),
+            "format": _s(),
+            "has_data": {"type": "boolean"},
+            "diff_unavailable": {"type": "boolean"},
+            "sections": _arr(
+                _obj(
+                    {
+                        "kind": _s("changes | conditions | medications | allergies | vaccines | results | visits"),
+                        "items": _arr({"$ref": "#/components/SummaryItem"}),
+                    },
+                    required=["kind", "items"],
+                )
+            ),
+            "counts": _open("Only counts the server actually computed; empty otherwise"),
+        },
+        required=[
+            "patient",
+            "since",
+            "generated_at",
+            "locale",
+            "sections",
+            "counts",
+        ],
+        example={
+            "patient": {"display_name": "Maria Owner"},
+            "since": "2026-01-01",
+            "generated_at": "2026-12-12T09:14:00+00:00",
+            "locale": "en",
+            "format": "html",
+            "has_data": True,
+            "diff_unavailable": False,
+            "sections": [
+                {"kind": "changes", "items": []},
+                {"kind": "results", "items": []},
+            ],
+            "counts": {},
+        },
+    )
+    c["ShareLinkCreateRequest"] = _obj(
+        {
+            "expiry_days": {
+                "type": "integer",
+                "description": "1-30 days; default 7, maximum 30",
+            },
+            "passcode_length": {
+                "type": "integer",
+                "description": "6 (default) or 8 digits; the server generates it",
+            },
+        },
+        example={"expiry_days": 7, "passcode_length": 6},
+    )
+    c["ShareLinkSummary"] = _obj(
+        {
+            "id": _s(),
+            "created_at": _nullable(_s("ISO 8601")),
+            "expires_at": _nullable(_s("ISO 8601")),
+            "status": _s("active | expired | revoked | locked"),
+            "max_attempts": {"type": "integer"},
+            "lockout_minutes": {"type": "integer"},
+        },
+        required=["id", "status"],
+        description="Owner-facing row — never a token or token prefix.",
+        example={
+            "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+            "created_at": "2026-12-12T09:14:00+00:00",
+            "expires_at": "2026-12-19T09:14:00+00:00",
+            "status": "active",
+            "max_attempts": 20,
+            "lockout_minutes": 15,
+        },
+    )
+    c["ShareLinkCreated"] = _obj(
+        {
+            "id": _s(),
+            "created_at": _nullable(_s("ISO 8601")),
+            "expires_at": _nullable(_s("ISO 8601")),
+            "status": _s(),
+            "max_attempts": {"type": "integer"},
+            "lockout_minutes": {"type": "integer"},
+            "url": _s("The share URL — the one-time token is in the fragment"),
+            "passcode": _s("The one-time 6/8-digit code; shown exactly once"),
+        },
+        required=["id", "status", "url", "passcode"],
+        description="Creation answer. The passcode is returned once and never re-readable.",
+        example={
+            "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+            "created_at": "2026-12-12T09:14:00+00:00",
+            "expires_at": "2026-12-19T09:14:00+00:00",
+            "status": "active",
+            "max_attempts": 20,
+            "lockout_minutes": 15,
+            "url": "https://health.example/share#only-in-the-fragment",
+            "passcode": "482913",
+        },
+    )
     c["SearchHit"] = _obj(
         {
             "type": _s(
@@ -2336,6 +2501,8 @@ def _handler_request_overrides():
         "_update_document": "DocumentUpdateRequest",
         "_search": "SearchRequest",
         "_read_timeline": "TimelineRequest",
+        "_read_summary": "SummaryRequest",
+        "_create_share_link": "ShareLinkCreateRequest",
         "_create_doctor": "DoctorCreateRequest",
         "_update_doctor": "DoctorUpdateRequest",
         "_notification_set_preference": "PreferenceToggleRequest",
@@ -2384,6 +2551,10 @@ def _response_table(authored):
         ("POST", "timeline"): env("TimelineItem"),
         ("GET", "grants"): env("GrantSummary"),
         ("DELETE", "grants/{grant_id}"): comp("GrantSummary"),
+        ("POST", "summary"): comp("SummaryResponse"),
+        ("GET", "share-links"): env("ShareLinkSummary"),
+        ("POST", "share-links"): comp("ShareLinkCreated"),
+        ("DELETE", "share-links/{link_id}"): comp("ShareLinkSummary"),
         ("GET", "ai/sessions"): comp("SessionListResponse"),
         ("POST", "ai/chat"): comp("ChatTurnResult"),
         ("POST", "ai/chat/stream"): {
@@ -2731,6 +2902,17 @@ def _error_fixtures():
             "status": 502,
             "typed": True,
             "body": {"detail": {"code": "stt_failed", "message": "Upstream transcription failed."}},
+        },
+        {
+            "status": 500,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "summary_unavailable",
+                    "message": "Summary could not be assembled.",
+                }
+            },
+            "note": "W3.4 — the deterministic projection produced no payload",
         },
         {
             "status": 413,

@@ -157,6 +157,15 @@ async def disable_system_integration(
             )
         ).all()
 
+    # W3.4: disabling a provider kills every link its instances minted, in the
+    # same transaction as the disable.
+    from app.services.clinical.share_link_service import revoke_share_links_for_integration
+
+    for _tenant_id, _patient_id, integration_id in affected:
+        await revoke_share_links_for_integration(
+            db, integration_id=integration_id, tenant_id=_tenant_id
+        )
+
     await db.commit()
 
     # W3.0.14: every patient whose app depends on the disabled connector gets

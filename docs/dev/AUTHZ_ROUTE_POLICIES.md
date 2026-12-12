@@ -700,6 +700,13 @@ public docs tree.
 |---|---|---|---|---|
 | `GET /api/v1/config/public` | `public` | — (auth/class mechanism) | — | `public-config` |
 
+### `public_share`
+
+| Route | Class | Permission | Required scope | Rule |
+|---|---|---|---|---|
+| `GET /share` | `public` | — (auth/class mechanism) | — | `public-share` |
+| `POST /share` | `public` | — (auth/class mechanism) | — | `public-share` |
+
 ### `readiness`
 
 | Route | Class | Permission | Required scope | Rule |
@@ -812,6 +819,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 480 routes resolve under the central resolver; 364 session routes enforce a permission + scope at the gate.
-- 116 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
+- 482 routes resolve under the central resolver; 364 session routes enforce a permission + scope at the gate.
+- 118 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

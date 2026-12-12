@@ -254,10 +254,57 @@ async def render_summary_pdf_bounded(
         raise RenderTimeoutError("Visit summary PDF render timed out") from exc
 
 
+def render_share_snapshot(
+    payload: dict[str, Any],
+    *,
+    expires_at: dt.datetime | dt.date | str,
+    patient_name: str | None = None,
+    locale: str = "en",
+) -> str:
+    """The frozen public-page HTML stored on a share link at creation.
+
+    Built once from the same payload that feeds the screen and the PDF, so a
+    later record change cannot alter the page (Q1: the link is a snapshot).
+    The wrapper adds only the expiry sentence and the fixed footer; every
+    record value is escaped by :func:`render_summary_html`.
+    """
+    summary = render_summary_html(payload)
+    title = "Visit summary"
+    if patient_name:
+        title = f"Visit summary — {patient_name}"
+    escaped_title = _esc(title)
+    summary = summary.replace("<h1>Visit summary</h1>", f"<h1>{escaped_title}</h1>", 1)
+    summary = summary.replace(
+        '<html lang="en">', f'<html lang="{_esc(locale)}">', 1
+    )
+    expiry = _human_date(expires_at) or str(expires_at)
+    banner = (
+        '<p class="share-expiry">This link expires on '
+        f"{_esc(expiry)}. It shows the summary as it was when it was created."
+        "</p>"
+    )
+    footer = (
+        '<footer class="share-footer">Shared from Health Assistant. '
+        "Not medical advice.</footer>"
+    )
+    extra_css = (
+        ".share-expiry { border: 1px solid #d1d5db; border-radius: 4pt; "
+        "padding: 8pt 10pt; margin: 0 0 14pt; font-size: 9.5pt; }"
+        ".share-footer { color: #6b7280; font-size: 9pt; margin-top: 20pt; "
+        "border-top: 1px solid #d1d5db; padding-top: 8pt; }"
+    )
+    return summary.replace(
+        "</style>", extra_css + "</style>", 1
+    ).replace("<body>", "<body>" + banner, 1).replace(
+        "</body>", footer + "</body>", 1
+    )
+
+
 __all__ = [
     "MAX_HTML_BYTES",
     "MAX_PDF_BYTES",
     "PDF_RENDER_TIMEOUT_SECONDS",
+    "render_share_snapshot",
     "render_summary_html",
     "render_summary_pdf",
     "render_summary_pdf_bounded",

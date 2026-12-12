@@ -475,8 +475,8 @@ def test_read_envelope_is_a_concrete_component(schema):
 
 def test_envelope_component_is_for_list_routes_only(schema):
     envelope_routes = [r for r in schema["routes"] if r.get("envelopeComponent")]
-    # 15 pre-W3 list reads + POST /timeline + GET /grants (W3.0.6 / W3.0.7).
-    assert len(envelope_routes) == 17
+    # 15 pre-W3 list reads + POST /timeline + GET /grants + GET /share-links.
+    assert len(envelope_routes) == 18
     for route in envelope_routes:
         assert route["envelopeComponent"] == "ReadEnvelope"
         assert route.get("responseItem"), route["path"]
