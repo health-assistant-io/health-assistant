@@ -43,6 +43,18 @@ from app.core.security import get_current_user
 
 logger = logging.getLogger(__name__)
 
+#: Integration API proxy budget (bridge cold start, 2026-12-12). A phone cold
+#: start reads ~20 distinct endpoints plus retries; normal use is a handful of
+#: reads per sync. The old 60/min per-integration ceiling refused the cold start
+#: and, once limited, the retry loop never recovered. Sustained 300/min (5 rps)
+#: fits the device; a 120-request burst over 10 s absorbs the startup fan-out.
+#: A leaked secret is still capped and every path counts — there is no cheap
+#: endpoint exemption, so an ``observations/latest`` poll loop still trips it.
+INTEGRATION_PROXY_SUSTAINED_PER_MINUTE = 300
+INTEGRATION_PROXY_BURST = 120
+INTEGRATION_PROXY_BURST_WINDOW = 10
+INTEGRATION_PROXY_IP_PER_MINUTE = 600
+
 # The frozen five-bucket family set lives in the kit
 # (`nx_auth.ratelimit.BUCKETS`) — product copies are drift-gated.
 
@@ -91,6 +103,24 @@ def _ceiling(bucket: str, fallback: int) -> int:
     return int(value) if value is not None else int(fallback)
 
 
+def _knob_ceiling(knob: str | None, bucket: str, fallback: int) -> int:
+    """Resolve a route budget where a dedicated knob outranks the bucket knob.
+
+    The integration proxy has its own sustained/burst/IP knobs (a machine
+    surface with a different traffic shape from the web app), but still
+    honours ``HA_RATELIMIT_ENABLED`` and falls back to
+    ``HA_RATELIMIT_<BUCKET>`` when the dedicated knob is unset.
+    """
+    settings = get_settings()
+    if not getattr(settings, "HA_RATELIMIT_ENABLED", True):
+        return 0
+    if knob:
+        value = getattr(settings, knob, None)
+        if value is not None:
+            return int(value)
+    return _ceiling(bucket, fallback)
+
+
 def _client_ip(request: Request) -> str:
     settings = get_settings()
     return client_ip(
@@ -118,11 +148,11 @@ async def _consume(key: str, max_requests: int, window: int, detail: str) -> Non
         )
 
 
-def _limiter_dep(prefix: str, max_requests: int, window: int, bucket: str):
+def _limiter_dep(prefix: str, max_requests: int, window: int, bucket: str, knob: str | None = None):
     """Build a FastAPI dependency that enforces a fixed-window limit."""
 
     async def _check(request: Request):
-        limit = _ceiling(bucket, max_requests)
+        limit = _knob_ceiling(knob, bucket, max_requests)
         ip = _client_ip(request)
         window_bucket = int(time.time()) // window
         await _consume(
@@ -135,13 +165,21 @@ def _limiter_dep(prefix: str, max_requests: int, window: int, bucket: str):
     return _check
 
 
-def rate_limit(prefix: str, max_requests: int, window: int = 60, bucket: str = "default"):
+def rate_limit(
+    prefix: str,
+    max_requests: int,
+    window: int = 60,
+    bucket: str = "default",
+    *,
+    knob: str | None = None,
+):
     """``Depends(rate_limit("login", 10, bucket="auth"))`` style dependency factory.
 
     ``max_requests`` per ``window`` seconds per client IP (the route's
-    default; overridden per §16 when ``HA_RATELIMIT_<BUCKET>`` is set).
+    default; overridden per §16 when ``HA_RATELIMIT_<BUCKET>`` is set, or by
+    the dedicated ``knob`` setting when one is named).
     """
-    return _limiter_dep(prefix, max_requests, window, bucket)
+    return _limiter_dep(prefix, max_requests, window, bucket, knob)
 
 
 async def check_account_limit(
@@ -167,7 +205,16 @@ async def check_account_limit(
     await _consume(f"rl:{prefix}:acct:{account_key}:{window_bucket}", limit, window, detail)
 
 
-def _integration_limiter_dep(prefix: str, max_requests: int, window: int, bucket: str):
+def _integration_limiter_dep(
+    prefix: str,
+    max_requests: int,
+    window: int,
+    bucket: str,
+    knob: str | None = None,
+    burst: int | None = None,
+    burst_window: int = 60,
+    burst_knob: str | None = None,
+):
     """Build a FastAPI dependency that enforces a fixed-window limit keyed by
     the ``integration_id`` path parameter (in addition to the per-IP limit).
 
@@ -175,14 +222,31 @@ def _integration_limiter_dep(prefix: str, max_requests: int, window: int, bucket
     ``integration_id`` is the natural unit for "how hard is *this* instance
     being driven", and a per-instance cap survives a distributed flood that a
     per-IP cap alone wouldn't catch.
+
+    ``burst`` adds a second, shorter fixed window charged first, so a device
+    cold start can fan out (a token-bucket-style burst) while the sustained
+    per-minute budget still bounds a loop. Every request is charged to both:
+    no path is exempt.
     """
 
     async def _check(integration_id: str):
-        limit = _ceiling(bucket, max_requests)
+        sustained = _knob_ceiling(knob, bucket, max_requests)
+        if sustained <= 0:
+            return  # bucket disabled
+        if burst is not None:
+            burst_limit = _knob_ceiling(burst_knob, bucket, burst)
+            if burst_limit > 0:
+                burst_bucket = int(time.time()) // burst_window
+                await _consume(
+                    f"rl:{prefix}:integration:{integration_id}:burst:{burst_bucket}",
+                    burst_limit,
+                    burst_window,
+                    "Too many requests for this integration. Please try again later.",
+                )
         window_bucket = int(time.time()) // window
         await _consume(
             f"rl:{prefix}:integration:{integration_id}:{window_bucket}",
-            limit,
+            sustained,
             window,
             "Too many requests for this integration. Please try again later.",
         )
@@ -191,14 +255,33 @@ def _integration_limiter_dep(prefix: str, max_requests: int, window: int, bucket
 
 
 def rate_limit_integration(
-    prefix: str, max_requests: int, window: int = 60, bucket: str = "default"
+    prefix: str,
+    max_requests: int,
+    window: int = 60,
+    bucket: str = "default",
+    *,
+    knob: str | None = None,
+    burst: int | None = None,
+    burst_window: int = 60,
+    burst_knob: str | None = None,
 ):
     """Per-integration rate limit keyed on the ``integration_id`` path param.
 
     Pair with :func:`rate_limit` (per-IP) on the same route for both
-    distributed- and targeted-flood protection.
+    distributed- and targeted-flood protection. ``burst`` + ``burst_window``
+    add the short-window allowance; ``knob`` / ``burst_knob`` name dedicated
+    settings that override the route defaults.
     """
-    return _integration_limiter_dep(prefix, max_requests, window, bucket)
+    return _integration_limiter_dep(
+        prefix,
+        max_requests,
+        window,
+        bucket,
+        knob=knob,
+        burst=burst,
+        burst_window=burst_window,
+        burst_knob=burst_knob,
+    )
 
 
 async def enforce_integration_rate_limit(

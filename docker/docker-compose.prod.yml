@@ -85,6 +85,12 @@ x-backend-env: &backend-env
   HA_RATELIMIT_AI: ${HA_RATELIMIT_AI:-}
   HA_RATELIMIT_MCP: ${HA_RATELIMIT_MCP:-}
   HA_RATELIMIT_DEFAULT: ${HA_RATELIMIT_DEFAULT:-}
+  # Integration API proxy budget (bridge cold start). Unset keeps the route
+  # defaults (300 sustained/min, 120 burst/10 s, 600 per IP/min); 0 disables
+  # the corresponding check. These outrank HA_RATELIMIT_DEFAULT for the proxy.
+  HA_INTEGRATION_PROXY_RATE_LIMIT: ${HA_INTEGRATION_PROXY_RATE_LIMIT:-}
+  HA_INTEGRATION_PROXY_RATE_BURST: ${HA_INTEGRATION_PROXY_RATE_BURST:-}
+  HA_INTEGRATION_PROXY_RATE_IP: ${HA_INTEGRATION_PROXY_RATE_IP:-}
   # Ops baseline C4.6: remote /metrics scrapes require this bearer token.
   HA_METRICS_TOKEN: ${HA_METRICS_TOKEN:-}
   HA_TRUSTED_PROXY_COUNT: ${HA_TRUSTED_PROXY_COUNT:-1}

@@ -498,3 +498,163 @@ async def test_api_proxy_unknown_integration_returns_404():
             db=db,
         )
     assert exc.value.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Rate budget: a phone cold start must fit; a loop must still be refused.
+# ---------------------------------------------------------------------------
+
+
+_COLD_START_PATHS = (
+    "status",
+    "summary",
+    "timeline",
+    "search",
+    "medications?limit=500",
+    "examinations?limit=200",
+    "biomarkers?limit=1000",
+    "allergies?limit=500",
+    "observations/latest?limit=50",
+    "notifications/inbox?limit=10",
+    "schema",
+    "conditions",
+    "vaccines",
+    "procedures",
+    "documents",
+    "appointments",
+    "doctors",
+    "biomarker-ranges",
+    "visits",
+    "notifications/preferences",
+)
+
+
+def _proxy_deps():
+    """The two dependencies the proxy route wires (per-IP + per-integration)."""
+    from app.core import rate_limit as rl_mod
+
+    ip_dep = rl_mod.rate_limit(
+        "integration_api_proxy",
+        max_requests=rl_mod.INTEGRATION_PROXY_IP_PER_MINUTE,
+        window=60,
+        knob="HA_INTEGRATION_PROXY_RATE_IP",
+    )
+    int_dep = rl_mod.rate_limit_integration(
+        "integration_api_proxy",
+        max_requests=rl_mod.INTEGRATION_PROXY_SUSTAINED_PER_MINUTE,
+        window=60,
+        knob="HA_INTEGRATION_PROXY_RATE_LIMIT",
+        burst=rl_mod.INTEGRATION_PROXY_BURST,
+        burst_window=rl_mod.INTEGRATION_PROXY_BURST_WINDOW,
+        burst_knob="HA_INTEGRATION_PROXY_RATE_BURST",
+    )
+    return ip_dep, int_dep
+
+
+@pytest.fixture
+def proxy_rate_env(monkeypatch):
+    """A clean, default proxy budget against the deterministic fake Redis."""
+    from types import SimpleNamespace
+
+    from app.core import rate_limit as rl_mod
+    from tests.settings_factory import settings_stub
+    from tests.test_audit_a2_rate_limit import FakeRedis
+
+    fake = FakeRedis()
+    monkeypatch.setattr(rl_mod, "redis_client", fake)
+    monkeypatch.setattr(
+        rl_mod,
+        "get_settings",
+        lambda: settings_stub(HA_RATELIMIT_ENABLED=True, HA_TRUSTED_PROXY_COUNT=0),
+    )
+    # Pin the fixed-window bucket so a 300-request loop never straddles a
+    # minute boundary (which would reset the counter and make the test flaky).
+    monkeypatch.setattr(rl_mod, "time", SimpleNamespace(time=lambda: 1_800_000_000.0))
+    return fake
+
+
+def _settings(monkeypatch, **knobs):
+    from app.core import rate_limit as rl_mod
+    from tests.settings_factory import settings_stub
+
+    base = {"HA_RATELIMIT_ENABLED": True, "HA_TRUSTED_PROXY_COUNT": 0}
+    base.update(knobs)
+    monkeypatch.setattr(rl_mod, "get_settings", lambda: settings_stub(**base))
+
+
+@pytest.mark.asyncio
+async def test_cold_start_twenty_endpoint_reads_fit_the_proxy_budget(proxy_rate_env):
+    """Measured failure: a cold start plus retries could not fit 60/min.
+
+    Twenty distinct endpoint reads, through both the per-IP and the
+    per-integration dependencies, complete with no 429.
+    """
+    from tests.test_audit_a2_rate_limit import FakeRequest
+
+    ip_dep, int_dep = _proxy_deps()
+    integration_id = str(uuid.uuid4())
+    assert len(_COLD_START_PATHS) == 20
+    for _ in _COLD_START_PATHS:
+        await ip_dep(FakeRequest(ip="192.0.2.10"))
+        await int_dep(integration_id)
+
+
+@pytest.mark.asyncio
+async def test_sustained_loop_over_ceiling_gets_429_with_retry_after(proxy_rate_env, monkeypatch):
+    """A loop above the sustained 300/min ceiling is refused (burst isolated)."""
+    from tests.test_audit_a2_rate_limit import FakeRequest
+
+    _settings(monkeypatch, HA_INTEGRATION_PROXY_RATE_BURST=0)
+    ip_dep, int_dep = _proxy_deps()
+    integration_id = str(uuid.uuid4())
+    for _ in range(300):
+        await ip_dep(FakeRequest(ip="192.0.2.11"))
+        await int_dep(integration_id)
+    with pytest.raises(HTTPException) as exc:
+        await int_dep(integration_id)
+    assert exc.value.status_code == 429
+    assert int(exc.value.headers["Retry-After"]) >= 1
+
+
+@pytest.mark.asyncio
+async def test_burst_allowance_is_respected(proxy_rate_env, monkeypatch):
+    """The short window refuses the request after its own allowance, even
+    while the sustained minute still has room."""
+    _settings(
+        monkeypatch,
+        HA_INTEGRATION_PROXY_RATE_LIMIT=1000,
+        HA_INTEGRATION_PROXY_RATE_BURST=5,
+    )
+    _, int_dep = _proxy_deps()
+    integration_id = str(uuid.uuid4())
+    for _ in range(5):
+        await int_dep(integration_id)
+    with pytest.raises(HTTPException) as exc:
+        await int_dep(integration_id)
+    assert exc.value.status_code == 429
+    assert exc.value.headers["Retry-After"] == "10"
+    assert any(":burst:" in key for key in proxy_rate_env.store)
+
+
+@pytest.mark.asyncio
+async def test_config_value_overrides_proxy_default(proxy_rate_env, monkeypatch):
+    """The dedicated knobs override the route defaults (and outrank them)."""
+    from app.core import rate_limit as rl_mod
+
+    assert rl_mod.INTEGRATION_PROXY_SUSTAINED_PER_MINUTE == 300
+    assert rl_mod.INTEGRATION_PROXY_BURST == 120
+    assert rl_mod.INTEGRATION_PROXY_BURST_WINDOW == 10
+    assert rl_mod.INTEGRATION_PROXY_IP_PER_MINUTE == 600
+
+    _settings(
+        monkeypatch,
+        HA_INTEGRATION_PROXY_RATE_LIMIT=2,
+        HA_INTEGRATION_PROXY_RATE_BURST=0,
+    )
+    _, int_dep = _proxy_deps()
+    integration_id = str(uuid.uuid4())
+    for _ in range(2):
+        await int_dep(integration_id)
+    with pytest.raises(HTTPException) as exc:
+        await int_dep(integration_id)
+    assert exc.value.status_code == 429

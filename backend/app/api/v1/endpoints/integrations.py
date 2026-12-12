@@ -18,6 +18,10 @@ from app.core import tenant_context
 from app.core.database import get_db
 from app.core.errors import DomainError
 from app.core.rate_limit import (
+    INTEGRATION_PROXY_BURST,
+    INTEGRATION_PROXY_BURST_WINDOW,
+    INTEGRATION_PROXY_IP_PER_MINUTE,
+    INTEGRATION_PROXY_SUSTAINED_PER_MINUTE,
     enforce_integration_rate_limit,
     rate_limit,
     rate_limit_integration,
@@ -2248,8 +2252,25 @@ async def integration_api_proxy(
     path: str,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    _rl_ip=Depends(rate_limit("integration_api_proxy", max_requests=120, window=60)),
-    _rl_int=Depends(rate_limit_integration("integration_api_proxy", max_requests=60, window=60)),
+    _rl_ip=Depends(
+        rate_limit(
+            "integration_api_proxy",
+            max_requests=INTEGRATION_PROXY_IP_PER_MINUTE,
+            window=60,
+            knob="HA_INTEGRATION_PROXY_RATE_IP",
+        )
+    ),
+    _rl_int=Depends(
+        rate_limit_integration(
+            "integration_api_proxy",
+            max_requests=INTEGRATION_PROXY_SUSTAINED_PER_MINUTE,
+            window=60,
+            knob="HA_INTEGRATION_PROXY_RATE_LIMIT",
+            burst=INTEGRATION_PROXY_BURST,
+            burst_window=INTEGRATION_PROXY_BURST_WINDOW,
+            burst_knob="HA_INTEGRATION_PROXY_RATE_BURST",
+        )
+    ),
 ) -> Any:
     """
     Handle generic two-way API requests for a specific integration.
