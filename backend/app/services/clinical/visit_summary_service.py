@@ -950,13 +950,19 @@ async def store_cached_summary(
 async def invalidate_visit_summary_cache(
     db: AsyncSession, *, tenant_id: UUID, patient_id: UUID
 ) -> int:
-    """Delete every cached artifact for one patient (grant transitions)."""
-    result = await db.execute(
-        delete(VisitSummaryCache).where(
-            VisitSummaryCache.tenant_id == tenant_id,
-            VisitSummaryCache.patient_id == patient_id,
+    """Delete every cached artifact for one patient (grant transitions).
+
+    The DELETE runs without autoflush: a grant-create caller has a pending
+    INSERT in the session, and flushing it here would raise the duplicate-key
+    IntegrityError before the caller's own conflict mapping can catch it.
+    """
+    with db.no_autoflush:
+        result = await db.execute(
+            delete(VisitSummaryCache).where(
+                VisitSummaryCache.tenant_id == tenant_id,
+                VisitSummaryCache.patient_id == patient_id,
+            )
         )
-    )
     return int(result.rowcount or 0)
 
 

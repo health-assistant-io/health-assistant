@@ -19,11 +19,14 @@ patient grant is created, accepted, declined, revoked, updated or expires,
 and lazily when it is older than 24 hours or older than the watermark.
 """
 
+import enum
+
 from sqlalchemy import (
     CheckConstraint,
     Column,
     Date,
     DateTime,
+    Enum,
     ForeignKey,
     LargeBinary,
     String,
@@ -35,8 +38,15 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from app.models.base import Base, TenantMixin, TimestampMixin, UUIDMixin
 
-#: The only render targets the cache stores.
-SUMMARY_FORMATS = ("html", "pdf")
+
+class SummaryFormat(enum.StrEnum):
+    """The artifact formats the cache may store."""
+
+    HTML = "html"
+    PDF = "pdf"
+
+
+SUMMARY_FORMATS = tuple(member.value for member in SummaryFormat)
 
 #: Deterministic assembly contract version. It is part of the cache key so a
 #: future change to the projection never serves an artifact produced by an
@@ -84,7 +94,16 @@ class VisitSummaryCache(Base, UUIDMixin, TenantMixin, TimestampMixin):
         index=True,
     )
     since = Column(Date, nullable=False)
-    format = Column(String(8), nullable=False)
+    format = Column(
+        Enum(
+            SummaryFormat,
+            native_enum=False,
+            values_callable=lambda obj: [member.value for member in obj],
+            length=8,
+            create_constraint=False,
+        ),
+        nullable=False,
+    )
     narrative_version = Column(
         String(32),
         nullable=False,

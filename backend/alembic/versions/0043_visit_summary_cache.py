@@ -25,6 +25,7 @@ from __future__ import annotations
 import sqlalchemy as sa
 
 from alembic import op
+from app.models.visit_summary import SummaryFormat
 
 revision = "0043_visit_summary_cache"
 down_revision = "0042_push_target_set_null"
@@ -229,7 +230,17 @@ def upgrade() -> None:
         sa.Column("tenant_id", sa.UUID(), nullable=False),
         sa.Column("patient_id", sa.UUID(), nullable=False),
         sa.Column("since", sa.Date(), nullable=False),
-        sa.Column("format", sa.String(length=8), nullable=False),
+        sa.Column(
+            "format",
+            sa.Enum(
+                SummaryFormat,
+                native_enum=False,
+                values_callable=lambda obj: [member.value for member in obj],
+                length=8,
+                create_constraint=False,
+            ),
+            nullable=False,
+        ),
         sa.Column(
             "narrative_version",
             sa.String(length=32),

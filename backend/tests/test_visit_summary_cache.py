@@ -30,7 +30,8 @@ from app.models.patient_access_grant import (
 from app.models.tenant_model import TenantModel
 from app.models.user_model import UserModel
 from app.models.visit_summary import PatientSummaryState, VisitSummaryCache
-from app.services.auth.patient_grants import expire_due_grants
+from app.schemas.user import TokenData
+from app.services.auth.patient_grants import create_grant, expire_due_grants
 from app.services.clinical import visit_summary_renderer
 from app.services.clinical.visit_summary_service import (
     get_cached_summary,
@@ -54,17 +55,33 @@ def _ts(day: int = 12) -> dt.datetime:
 async def ctx():
     tenant_id = uuid.uuid4()
     owner_id = uuid.uuid4()
+    admin_id = uuid.uuid4()
+    manager_id = uuid.uuid4()
     patient_id = uuid.uuid4()
     async with AsyncSessionLocal() as db:
         db.add(TenantModel(id=tenant_id, name="SummaryCache", slug=f"sc-{tenant_id.hex[:8]}"))
         await db.flush()
-        db.add(
-            UserModel(
-                id=owner_id,
-                email=f"sc-{owner_id.hex[:6]}@test.local",
-                tenant_id=tenant_id,
-                role="USER",
-            )
+        db.add_all(
+            [
+                UserModel(
+                    id=owner_id,
+                    email=f"sc-{owner_id.hex[:6]}@test.local",
+                    tenant_id=tenant_id,
+                    role="USER",
+                ),
+                UserModel(
+                    id=admin_id,
+                    email=f"sc-{admin_id.hex[:6]}@test.local",
+                    tenant_id=tenant_id,
+                    role="ADMIN",
+                ),
+                UserModel(
+                    id=manager_id,
+                    email=f"sc-{manager_id.hex[:6]}@test.local",
+                    tenant_id=tenant_id,
+                    role="MANAGER",
+                ),
+            ]
         )
         await db.flush()
         db.add(
@@ -89,7 +106,13 @@ async def ctx():
             )
         )
         await db.commit()
-    return {"tenant_id": tenant_id, "owner_id": owner_id, "patient_id": patient_id}
+    return {
+        "tenant_id": tenant_id,
+        "owner_id": owner_id,
+        "admin_id": admin_id,
+        "manager_id": manager_id,
+        "patient_id": patient_id,
+    }
 
 
 async def _cache_rows(tenant_id, patient_id):
@@ -476,3 +499,35 @@ async def test_hourly_prune_is_scheduled_and_prunes_all_tenants(ctx):
         removed = await prune_expired_summary_cache_all(db)
         await db.commit()
     assert removed == 1
+
+
+async def test_normal_grant_create_invalidates_the_summary_immediately(ctx):
+    async with AsyncSessionLocal() as db:
+        await store_cached_summary(
+            db,
+            tenant_id=ctx["tenant_id"],
+            patient_id=ctx["patient_id"],
+            since=SINCE,
+            render_format="html",
+            content="<html>cached</html>",
+        )
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        patient = await db.get(Patient, ctx["patient_id"])
+        actor = TokenData(
+            user_id=ctx["admin_id"],
+            tenant_id=ctx["tenant_id"],
+            role="ADMIN",
+        )
+        grant = await create_grant(
+            db,
+            patient=patient,
+            actor=actor,
+            permission="read",
+            grantee_user_id=ctx["manager_id"],
+            source="admin",
+        )
+        assert grant.id is not None
+
+    assert await _cache_rows(ctx["tenant_id"], ctx["patient_id"]) == []
