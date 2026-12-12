@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Persona follow-ups for health.** The chat history now returns each turn's persona snapshot so mixed-persona conversations keep their attribution chips; a new chat can pin the selected persona in its very first `/stream` request (validated exactly like the switch endpoint, while an existing session still switches only through `POST /sessions/{id}/persona`); publish persists the editor's change note in the publish audit row; tenant and system admins get a scoped `duplicate` endpoint; the admin editor reads a specific draft version's locales; and `/personas/skills/catalog` lists only the visible, published skill-pack versions so the editor can pin one. Every new route is in the authz inventory with the correct permission/scope.
 
+### Changed
+
+- **The chat API has canonical common paths.** Chat lives at `/api/v1/chat/*` and the AI tool list at `/api/v1/tools/catalog` (ADR-0084 / plan 89-4a). The former `/ai-assistance/*` paths stay mounted as deprecated duplicate routes for one compatibility window and answer with `Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`; the canonical paths carry neither. Both prefixes inherit the same session/catalog guard and resolve to the same `ai:use @ grant` route policy, the frontend now calls the canonical paths, and the authz inventory, matrix/policy docs and API docs are regenerated.
+
 ## [v0.15.0-rc.11] - 2026-12-12
 
 ### Fixed

@@ -80,28 +80,28 @@ export interface ChatTree {
 }
 
 export const getAIAssistance = async (request: AIAssistanceRequest): Promise<AIAssistanceResponse> => {
-  const response = await api.post<AIAssistanceResponse>('/ai-assistance/assist', request);
+  const response = await api.post<AIAssistanceResponse>('/chat/assist', request);
   return response.data;
 };
 
 export const listChatSessions = async (patientId?: string): Promise<ChatSession[]> => {
-  const response = await api.get<ChatSession[]>('/ai-assistance/sessions', {
+  const response = await api.get<ChatSession[]>('/chat/sessions', {
     params: { patient_id: patientId }
   });
   return response.data;
 };
 
 export const getChatSessionMessages = async (sessionId: string): Promise<ChatMessage[]> => {
-  const response = await api.get<ChatMessage[]>(`/ai-assistance/sessions/${sessionId}/messages`);
+  const response = await api.get<ChatMessage[]>(`/chat/sessions/${sessionId}/messages`);
   return response.data;
 };
 
 export const deleteChatSession = async (sessionId: string): Promise<void> => {
-  await api.delete(`/ai-assistance/sessions/${sessionId}`);
+  await api.delete(`/chat/sessions/${sessionId}`);
 };
 
 export const renameChatSession = async (sessionId: string, title: string): Promise<ChatSession> => {
-  const response = await api.patch<ChatSession>(`/ai-assistance/sessions/${sessionId}`, { title });
+  const response = await api.patch<ChatSession>(`/chat/sessions/${sessionId}`, { title });
   return response.data;
 };
 
@@ -118,7 +118,7 @@ export const resolveHitlTask = async (
   resolution: HitlResolution
 ): Promise<{ success: boolean; task: TaskInfo }> => {
   const response = await api.post(
-    `/ai-assistance/sessions/${sessionId}/tasks/${proposalId}/resolve`,
+    `/chat/sessions/${sessionId}/tasks/${proposalId}/resolve`,
     resolution
   );
   return response.data;
@@ -143,7 +143,7 @@ export const resumeHitlSession = async (
   const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
   try {
-    const response = await fetch(`${API_BASE_URL}/ai-assistance/sessions/${sessionId}/resume`, {
+    const response = await fetch(`${API_BASE_URL}/chat/sessions/${sessionId}/resume`, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -176,7 +176,7 @@ export const editChatMessageStream = async (
   const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
   try {
-    const response = await fetch(`${API_BASE_URL}/ai-assistance/messages/${messageId}/edit`, {
+    const response = await fetch(`${API_BASE_URL}/chat/messages/${messageId}/edit`, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -208,7 +208,7 @@ export const regenerateChatMessageStream = async (
 
   try {
     const response = await fetch(
-      `${API_BASE_URL}/ai-assistance/messages/${messageId}/regenerate`,
+      `${API_BASE_URL}/chat/messages/${messageId}/regenerate`,
       {
         method: 'POST',
         credentials: 'include',
@@ -229,13 +229,13 @@ export const regenerateChatMessageStream = async (
 /** Flip one branch pointer (level-flip semantics); returns the re-walked
  * visible path with variant decoration (plan 13 H2). */
 export const selectChatMessage = async (messageId: string): Promise<ChatMessage[]> => {
-  const response = await api.post<ChatMessage[]>(`/ai-assistance/messages/${messageId}/select`);
+  const response = await api.post<ChatMessage[]>(`/chat/messages/${messageId}/select`);
   return response.data;
 };
 
 /** Read-only branch-tree projection for the tree rail (plan 13 H2). */
 export const getChatTree = async (sessionId: string): Promise<ChatTree> => {
-  const response = await api.get<ChatTree>(`/ai-assistance/sessions/${sessionId}/tree`);
+  const response = await api.get<ChatTree>(`/chat/sessions/${sessionId}/tree`);
   return response.data;
 };
 
@@ -426,7 +426,7 @@ export const streamAIAssistance = async (
   const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
   try {
-    const response = await fetch(`${API_BASE_URL}/ai-assistance/stream`, {
+    const response = await fetch(`${API_BASE_URL}/chat/stream`, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -454,7 +454,7 @@ export const getAvailableTools = async (patientId: string, examinationId?: strin
   params.append('patient_id', patientId);
   if (examinationId) params.append('examination_id', examinationId);
   
-  const response = await api.get<AIToolInfo[]>(`/ai-assistance/tools?${params.toString()}`);
+  const response = await api.get<AIToolInfo[]>(`/tools/catalog?${params.toString()}`);
   return response.data;
 };
 
@@ -466,7 +466,7 @@ export interface TranscriptionResult {
 /**
  * Transcribe a compressed voice recording to text (speech-to-text).
  *
- * Sends the audio as multipart/form-data to ``/ai-assistance/transcribe``.
+ * Sends the audio as multipart/form-data to ``/chat/transcribe``.
  * The audio is ephemeral: the backend discards it after transcription (it may
  * contain PHI). The returned text is placed into the chat input box for the
  * user to review/edit before sending — it then flows through the normal chat
@@ -480,7 +480,7 @@ export const transcribeAudio = async (
   const form = new FormData();
   form.append('file', blob, filename);
 
-  const response = await fetch(`${API_BASE_URL}/ai-assistance/transcribe`, {
+  const response = await fetch(`${API_BASE_URL}/chat/transcribe`, {
     method: 'POST',
     credentials: 'include',
     headers: {

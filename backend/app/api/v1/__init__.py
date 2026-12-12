@@ -15,6 +15,10 @@ from app.api.v1.endpoints.admin_status import router as admin_status_router
 from app.api.v1.endpoints.admin_storage import router as admin_storage_router
 from app.api.v1.endpoints.admin_tenants import router as admin_tenants_router
 from app.api.v1.endpoints.ai_assistance import router as ai_assistance_router
+from app.api.v1.endpoints.ai_assistance import (
+    tools_alias_router as ai_assistance_tools_alias_router,
+)
+from app.api.v1.endpoints.ai_assistance import tools_router as ai_assistance_tools_router
 from app.api.v1.endpoints.ai_config import router as ai_config_router
 from app.api.v1.endpoints.ai_pricing import router as ai_pricing_router
 from app.api.v1.endpoints.allergies import router as allergies_router
@@ -136,7 +140,19 @@ session_gated_router.include_router(biomarkers_router)
 session_gated_router.include_router(ai_config_router)
 session_gated_router.include_router(ai_pricing_router)
 session_gated_router.include_router(task_monitor_router)
-session_gated_router.include_router(ai_assistance_router)
+# Plan 89-4a (ADR-0084): canonical chat/tool paths first, then the deprecated
+# duplicate-router aliases. Both prefixes are the same parent
+# (``session_gated_router``) so they inherit ``require_session_token`` and
+# ``require_catalog``; the alias deprecation headers ride an ASGI layer
+# (``app.api.v1.deprecations``) that also covers SSE responses.
+session_gated_router.include_router(ai_assistance_router, prefix="/chat")
+session_gated_router.include_router(
+    ai_assistance_router, prefix="/ai-assistance", deprecated=True
+)
+session_gated_router.include_router(ai_assistance_tools_router, prefix="/tools")
+session_gated_router.include_router(
+    ai_assistance_tools_alias_router, prefix="/ai-assistance", deprecated=True
+)
 session_gated_router.include_router(personas_router)
 session_gated_router.include_router(
     build_admin_router(prefix="/admin/personas", scope="tenant")

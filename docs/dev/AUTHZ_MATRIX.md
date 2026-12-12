@@ -83,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-536 routes across 9 principal classes.
+551 routes across 9 principal classes.
 
 ### `public` — 12 routes
 
@@ -124,7 +124,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 486 routes
+### `session` — 501 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -146,6 +146,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `DELETE /api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}` | `catalog:create` | `grant` | biomarkers |
 | `DELETE /api/v1/calendar/bindings/{binding_id}` | `integration:connect` | `own` | calendar |
 | `DELETE /api/v1/catalogs/{type}/{item_id}` | `catalog:create` | `grant` | catalogs |
+| `DELETE /api/v1/chat/sessions/{session_id}` | `ai:use` | `grant` | ai_assistance |
 | `DELETE /api/v1/clinical-events/types/{type_id}/biomarkers/{biomarker_id}` | `catalog:create` | `grant` | clinical_events |
 | `DELETE /api/v1/clinical-events/{event_id}` | `clinical:delete` | `grant` | clinical_events |
 | `DELETE /api/v1/clinical-events/{event_id}/occurrences/{occurrence_id}` | `clinical:delete` | `grant` | clinical_events |
@@ -273,6 +274,9 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/catalogs/{type}/{item_id}` | `catalog:read` | `grant` | catalogs |
 | `GET /api/v1/catalogs/{type}/{item_id}/history` | `catalog:read` | `grant` | catalogs |
 | `GET /api/v1/catalogs/{type}/{item_id}/relations` | `catalog:read` | `grant` | catalogs |
+| `GET /api/v1/chat/sessions` | `ai:use` | `grant` | ai_assistance |
+| `GET /api/v1/chat/sessions/{session_id}/messages` | `ai:use` | `grant` | ai_assistance |
+| `GET /api/v1/chat/sessions/{session_id}/tree` | `ai:use` | `grant` | ai_assistance |
 | `GET /api/v1/clinical-events` | `clinical:read` | `grant` | clinical_events |
 | `GET /api/v1/clinical-events/types` | `catalog:read` | `grant` | clinical_events |
 | `GET /api/v1/clinical-events/types/{type_id}/biomarkers` | `catalog:read` | `grant` | clinical_events |
@@ -382,6 +386,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/tenants` | `—` | `—` | tenants |
 | `GET /api/v1/tenants/{tenant_id}` | `—` | `—` | tenants |
 | `GET /api/v1/tenants/{tenant_id}/security-policy` | `settings:read` | `tenant` | tenants |
+| `GET /api/v1/tools/catalog` | `ai:use` | `grant` | ai_assistance |
 | `GET /api/v1/users` | `user:read` | `tenant` | users |
 | `GET /api/v1/users/me` | `—` | `—` | users |
 | `GET /api/v1/users/{user_id}` | `user:read` | `tenant` | users |
@@ -400,6 +405,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PATCH /api/v1/anatomy/{identifier}` | `catalog:create` | `grant` | anatomy |
 | `PATCH /api/v1/biomarkers/{biomarker_id}` | `catalog:create` | `grant` | biomarkers |
 | `PATCH /api/v1/calendar/bindings/{binding_id}` | `integration:connect` | `own` | calendar |
+| `PATCH /api/v1/chat/sessions/{session_id}` | `ai:use` | `grant` | ai_assistance |
 | `PATCH /api/v1/data-lifecycle/retention-policies/{policy_id}` | `lifecycle:execute` | `system` | data_lifecycle |
 | `PATCH /api/v1/documents/{document_id}` | `document:write` | `grant` | documents |
 | `PATCH /api/v1/me/api-tokens/{token_id}` | `—` | `—` | me_api_tokens |
@@ -498,6 +504,15 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/calendar/bindings/{binding_id}/test` | `integration:connect` | `own` | calendar |
 | `POST /api/v1/catalogs/{type}` | `catalog:create` | `grant` | catalogs |
 | `POST /api/v1/catalogs/{type}/{item_id}/promote` | `catalog:promote` | `tenant` | catalogs |
+| `POST /api/v1/chat/assist` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/messages/{message_id}/edit` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/messages/{message_id}/regenerate` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/messages/{message_id}/select` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/sessions/{session_id}/persona` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/sessions/{session_id}/resume` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/sessions/{session_id}/tasks/{proposal_id}/resolve` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/stream` | `ai:use` | `grant` | ai_assistance |
+| `POST /api/v1/chat/transcribe` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/clinical-events` | `clinical:write` | `grant` | clinical_events |
 | `POST /api/v1/clinical-events/types` | `catalog:create` | `grant` | clinical_events |
 | `POST /api/v1/clinical-events/types/{type_id}/biomarkers` | `catalog:create` | `grant` | clinical_events |
@@ -686,7 +701,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 499 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 514 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 
