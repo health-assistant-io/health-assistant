@@ -771,6 +771,14 @@ class Settings(BaseSettings):
     HA_RATELIMIT_AI: int | None = None
     HA_RATELIMIT_MCP: int | None = None
     HA_RATELIMIT_DEFAULT: int | None = None
+    # Bridge/integration API proxy budget (unset ⇒ the route defaults in
+    # app/core/rate_limit.py: 300 sustained/min, 120 burst/10 s, 600/IP/min).
+    # A device cold start reads ~20 distinct endpoints plus retries; the old
+    # 60/min per-integration budget refused it and never recovered. The
+    # dedicated knobs win over HA_RATELIMIT_DEFAULT (bucket precedence).
+    HA_INTEGRATION_PROXY_RATE_LIMIT: int | None = None
+    HA_INTEGRATION_PROXY_RATE_BURST: int | None = None
+    HA_INTEGRATION_PROXY_RATE_IP: int | None = None
 
     # AI/OCR - OpenAI Compatible API (used as fallback if no database configuration exists)
     OCR_PROVIDER: str = "openai"
@@ -1091,6 +1099,9 @@ class Settings(BaseSettings):
         "HA_RATELIMIT_AI",
         "HA_RATELIMIT_MCP",
         "HA_RATELIMIT_DEFAULT",
+        "HA_INTEGRATION_PROXY_RATE_LIMIT",
+        "HA_INTEGRATION_PROXY_RATE_BURST",
+        "HA_INTEGRATION_PROXY_RATE_IP",
         mode="before",
     )
     @classmethod
@@ -1100,7 +1111,8 @@ class Settings(BaseSettings):
         The standalone/prod compose files forward unset optional knobs as
         empty strings (``${HA_RATELIMIT_AUTH:-}``); without this the
         default deployment would die at boot on ``int('')`` instead of
-        keeping the route defaults.
+        keeping the route defaults. The integration-proxy knobs follow the
+        same compose contract.
         """
         if isinstance(value, str) and not value.strip():
             return None

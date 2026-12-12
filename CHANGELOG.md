@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A real device can use the bridge again.** The per-integration API-proxy budget was 60 requests/minute, so a phone cold start (about a dozen reads plus retries) was refused with 429 and never recovered. The proxy now has a sustained 300/min budget (5 req/s: ~20 cold-start reads plus normal sync/pagination), a 120-request burst over 10 s for the startup fan-out, and a 600/IP/min ceiling. Every path still counts — an `observations/latest` poll loop is throttled at the ceiling with `Retry-After` — and the budgets remain configurable through `HA_INTEGRATION_PROXY_RATE_LIMIT`, `_BURST` and `_IP`, which outrank `HA_RATELIMIT_DEFAULT` for this route.
 - **The share preview and the doctor's frozen summary now use the same anchor and language.** `POST /share-links` accepts `since` (the same 12-month window and typed `validation` refusal as `POST /summary`) and `locale` (or `Accept-Language`); the snapshot is rendered with exactly those values and the response returns the `since` and `locale` actually used, so the app can prove its preview matches what the doctor receives.
 
 ## [v0.15.0-rc.9] - 2026-12-12
