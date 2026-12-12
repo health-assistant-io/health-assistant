@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The bridge status handshake reports the runtime kill-switch surface.** Signed `GET /status` now carries `surface_flags`, the enabled names among `timeline`, `search`, `summary`, `share_links` and `grants`, so a paired client resolves every gated route in one request instead of discovering it through `404 feature_disabled` calls. The key is present on current servers (possibly empty) and absent on older ones, which keeps the per-route 404 fallback. The published schema, fixtures, OpenAPI document and the Kotlin/Python/TS SDK models are regenerated in the same change.
+
 - **Persona follow-ups for health.** The chat history now returns each turn's persona snapshot so mixed-persona conversations keep their attribution chips; a new chat can pin the selected persona in its very first `/stream` request (validated exactly like the switch endpoint, while an existing session still switches only through `POST /sessions/{id}/persona`); publish persists the editor's change note in the publish audit row; tenant and system admins get a scoped `duplicate` endpoint; the admin editor reads a specific draft version's locales; and `/personas/skills/catalog` lists only the visible, published skill-pack versions so the editor can pin one. Every new route is in the authz inventory with the correct permission/scope.
 
 ## [v0.15.0-rc.11] - 2026-12-12

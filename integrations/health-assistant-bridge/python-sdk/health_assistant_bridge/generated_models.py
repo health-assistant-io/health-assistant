@@ -112,6 +112,7 @@ class BridgeStatus(BaseModel):
     frontend_base_url: Optional[str] = None
     server_version: Optional[str] = None
     bridge_features: List[str] = Field(default_factory=list)
+    surface_flags: Optional[List[str]] = None
 
 class ChangesResponse(BaseModel):
     """Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically"""

@@ -48,6 +48,24 @@ BRIDGE_FEATURES: list[str] = [
     "ai_streaming",  # POST /ai/chat/stream SSE (R7 P2)
 ]
 
+#: The operator kill-switch surfaces reported on ``/status.surface_flags``.
+#: Unlike ``bridge_features`` (always-on capabilities), these are the runtime
+#: flag values, so a client can gate a route before its first request.
+#: An older server omits the key entirely; clients then fall back to a 404
+#: ``feature_disabled`` probe rather than guessing.
+BRIDGE_SURFACE_FLAGS: dict[str, str] = {
+    "timeline": "BRIDGE_TIMELINE_ENABLED",
+    "search": "BRIDGE_SEARCH_ENABLED",
+    "summary": "BRIDGE_SUMMARY_ENABLED",
+    "share_links": "BRIDGE_SHARE_ENABLED",
+    "grants": "BRIDGE_GRANTS_ENABLED",
+}
+
+
+def enabled_bridge_surfaces(settings: Any) -> list[str]:
+    """The kill-switch surface names currently turned on for this server."""
+    return [name for name, flag in BRIDGE_SURFACE_FLAGS.items() if getattr(settings, flag, False)]
+
 
 def _flatten_reference_range(raw: Any) -> dict[str, float] | None:
     """Normalize a stored ``reference_range`` to the flat ``{low, high}`` shape.
@@ -786,6 +804,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             # simply omits `bridge_features` and the app degrades.
             "server_version": settings.VERSION,
             "bridge_features": list(BRIDGE_FEATURES),
+            # Runtime kill-switch values, so a paired client resolves the whole
+            # surface in one request instead of discovering it by 404s. The
+            # key is absent on servers older than this signal.
+            "surface_flags": enabled_bridge_surfaces(settings),
         }
 
     async def _api_map(self, integration: UserIntegration, request: Any) -> dict[str, Any]:

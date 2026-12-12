@@ -171,6 +171,7 @@ export interface BridgeStatus {
   frontend_base_url?: string | null;
   server_version?: string | null;
   bridge_features?: string[];
+  surface_flags?: string[] | null;
 }
 
 export interface ChangesResponse {

@@ -62,6 +62,11 @@ rate-limit cooldown) / `failed`.
 `ai_assistant` · `ai_streaming`. Absence of a flag = feature
 unavailable — clients degrade gracefully, never error.
 
+**Bridge `surface_flags` (runtime kill-switches):** `timeline` · `search` ·
+`summary` · `share_links` · `grants`. The list carries only the enabled
+surfaces; absent on older servers, where clients keep the `404
+feature_disabled` fallback.
+
 **`frontend_base_url` / `latest_sdks` / `cursor`:** the signed-status
 discovery payload fields (see the bridge's api-reference table).
 
