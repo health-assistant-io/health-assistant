@@ -1403,7 +1403,7 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 > approves/cancels/rejects. The AI never writes clinical data directly. See
 > [AI_SYSTEM.md](AI_SYSTEM.md).
 >
-> **Canonical paths (ADR-0084, plan 89-4a):** `/chat/*` and
+> **Canonical paths:** `/chat/*` and
 > `/tools/catalog`. The former `/ai-assistance/*` paths remain as deprecated
 > duplicate routes for one compatibility window; every alias response carries
 > `Deprecation: @1797033600` and `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`.
