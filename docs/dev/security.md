@@ -6,7 +6,7 @@ route inventory that the code gates consume.
 
 ## Admin surface contract
 
-- The family admin-surface contract (`contracts/admin-surface.json`, ADR-0082)
+- The family admin-surface contract (`contracts/admin-surface.json`)
   is vendored byte-identically from `dev`; the canonical copy and the family
   gate live there, not here. `contracts/admin-routes.source.json` enumerates
   health's real admin routes and `contracts/admin-routes.json` is generated from
@@ -26,7 +26,7 @@ route inventory that the code gates consume.
   extension sources, OAuth clients, settings, AI provider/model configuration,
   data-cost pricing and anatomy reads. The review reason records the exact
   mismatch; a route is never dropped silently.
-- `tools.personas` is declared `pending` by plan 87 with homes
+- `tools.personas` is declared `pending` with homes
   `/admin/system/personas`, `/admin/tenant/personas` and `/settings/personas`.
   Those homes are allowed to be absent from the route manifest until the
   persona slice ships; the family gate reports them as pending warnings, not
