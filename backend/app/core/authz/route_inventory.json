@@ -1208,6 +1208,12 @@
       "owner": "main"
     },
     {
+      "route": "GET /share",
+      "route_class": "public",
+      "owner": "public_share",
+      "reason": "No session auth by design: the fragment token plus passcode is the gate; it reads only a stored snapshot."
+    },
+    {
       "route": "PATCH /api/v1/admin/tenants/{tenant_id}",
       "route_class": "session",
       "owner": "admin_tenants"
@@ -2056,6 +2062,12 @@
       "route": "POST /api/v1/vaccines/patient/{patient_id}",
       "route_class": "session",
       "owner": "vaccines"
+    },
+    {
+      "route": "POST /share",
+      "route_class": "public",
+      "owner": "public_share",
+      "reason": "No session auth by design: the fragment token plus passcode is the gate; it reads only a stored snapshot."
     },
     {
       "route": "PUT /api/v1/ai-config/models/{model_id}",

@@ -30,7 +30,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from app.core import tenant_context
-from app.core.authz.policy import RouteClass, policy
 from app.core.database import AsyncSessionLocal
 from app.core.rate_limit import check_account_limit, rate_limit
 from app.core.security import _dummy_hash, verify_password
@@ -189,18 +188,38 @@ def _gone_response() -> HTMLResponse:
 
 
 async def _read_capped_body(request: Request) -> bytes:
-    """Read the body with a hard cap; never buffer a hostile payload."""
+    """Stream the body with a hard cap; abort at the first over-cap chunk.
+
+    ``Content-Length`` is a hint a chunked request can omit, so the body is
+    never buffered with ``request.body()``. The ASGI stream is drained chunk
+    by chunk into a bounded buffer; the 413 is raised as soon as the cap is
+    crossed and the connection header asks the server to close it.
+    """
     content_length = request.headers.get("content-length")
     if (
         content_length
         and content_length.isdigit()
         and int(content_length) > SHARE_BODY_CAP_BYTES
     ):
-        raise HTTPException(status_code=413, detail="Request body too large")
-    raw = await request.body()
-    if len(raw) > SHARE_BODY_CAP_BYTES:
-        raise HTTPException(status_code=413, detail="Request body too large")
-    return raw
+        raise HTTPException(
+            status_code=413,
+            detail="Request body too large",
+            headers={"Connection": "close"},
+        )
+    raw = bytearray()
+    async for chunk in request.stream():
+        if not chunk:
+            continue
+        raw.extend(chunk)
+        if len(raw) > SHARE_BODY_CAP_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="Request body too large",
+                headers={"Connection": "close"},
+            )
+    # FastAPI's Request.json() reads this cache; the stream is already drained.
+    request._body = bytes(raw)  # type: ignore[attr-defined]
+    return bytes(raw)
 
 
 def _attempt_token(raw: bytes) -> str:
@@ -294,7 +313,6 @@ def _dummy_verify(passcode: str) -> None:
 
 
 @router.get("/share", include_in_schema=False)
-@policy(RouteClass.PUBLIC)
 async def share_root(request: Request):
     """No token in the URL (the fragment carries it); serve the cookie or prompt."""
     cookie = request.cookies.get(shares.SHARE_COOKIE_NAME)
@@ -316,7 +334,6 @@ async def share_root(request: Request):
 
 
 @router.post("/share", include_in_schema=False)
-@policy(RouteClass.PUBLIC)
 async def share_unlock(
     request: Request,
     _guard=Depends(_share_unlock_guard),

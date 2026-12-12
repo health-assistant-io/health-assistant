@@ -396,6 +396,28 @@ async def test_oversized_body_is_rejected_before_parsing(client, world):
 
 
 @pytest.mark.asyncio
+async def test_chunked_oversized_body_is_aborted_early(client):
+    """No Content-Length: the cap aborts while streaming, not after buffering."""
+    import app.api.public_share as public_share
+
+    sent = 0
+    chunk_size = 1024
+
+    async def stream():
+        nonlocal sent
+        for _ in range(20):
+            sent += chunk_size
+            yield b"x" * chunk_size
+
+    response = await client.post(
+        "/share", content=stream(), headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 413
+    assert response.headers.get("connection") == "close"
+    assert sent <= public_share.SHARE_BODY_CAP_BYTES + chunk_size
+
+
+@pytest.mark.asyncio
 async def test_two_hundred_random_tokens_do_not_stall_an_authenticated_request(
     client, world, monkeypatch
 ):
