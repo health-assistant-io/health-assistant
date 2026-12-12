@@ -59,7 +59,12 @@ from app.ai.assistance.icons import generate_category_icon, suggest_category_ico
 from app.ai.flow_events_payload import session_event
 from app.ai.graphs.chat_agent import chat_engine_iter
 from app.ai.personas.compose import compose_system_prompt, prompt_hash
-from app.ai.personas.resolve import PersonaSnapshot, personas_enabled, resolve_turn_persona
+from app.ai.personas.resolve import (
+    PersonaSnapshot,
+    personas_enabled,
+    rehydrate_snapshot,
+    resolve_turn_persona,
+)
 from app.ai.personas.service import PersonaService
 from app.ai.providers.service import AIProviderService
 from app.core.config import settings
@@ -215,8 +220,14 @@ class AIAssistanceService:
         tenant_id: UUID | None,
         user_id: UUID | None,
         context: Mapping[str, Any] | None,
+        metadata_json: Mapping[str, Any] | None = None,
     ) -> PersonaSnapshot | None:
-        """Resolve the persona snapshot when ``ai.personas_enabled`` is on."""
+        """Resolve the persona snapshot when ``ai.personas_enabled`` is on.
+
+        Regenerate passes the original turn's recorded ``metadata_json`` so
+        the re-roll keeps that turn's persona/version/locale/snapshot rather
+        than the session's current pin.
+        """
         if not tenant_id or not user_id:
             return None
         if not await personas_enabled(self.db):
@@ -224,12 +235,28 @@ class AIAssistanceService:
         user = await self.db.get(UserModel, user_id)
         tenant = await self.db.get(TenantModel, tenant_id)
         context = context or {}
+        locale = context.get("locale") or context.get("ui_locale")
+        if metadata_json:
+            snapshot = await rehydrate_snapshot(
+                self.db,
+                metadata_json,
+                session=session,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                request_locale=locale,
+                user_name=user.full_name if user is not None else None,
+                tenant_name=tenant.name if tenant is not None else None,
+                user_timezone=user.timezone if user is not None else None,
+                tenant_timezone=tenant.timezone if tenant is not None else None,
+            )
+            if snapshot is not None:
+                return snapshot
         return await resolve_turn_persona(
             self.db,
             session=session,
             tenant_id=tenant_id,
             user_id=user_id,
-            request_locale=context.get("locale") or context.get("ui_locale"),
+            request_locale=locale,
             user_name=user.full_name if user is not None else None,
             tenant_name=tenant.name if tenant is not None else None,
             user_timezone=user.timezone if user is not None else None,
@@ -287,6 +314,7 @@ class AIAssistanceService:
         turn_parent_id: UUID | None = None
         stop_before_id: UUID | None = None
         anchor = None
+        snapshot_message = None
 
         if branch is not None and branch.get("kind") == "edit":
             session, anchor = await chat_svc.edit_message(
@@ -309,6 +337,9 @@ class AIAssistanceService:
             target_content = anchor.content if isinstance(anchor.content, dict) else {}
             user_input = target_content.get("text", "")
             images = target_content.get("images") or None
+            # Regenerate keeps the turn's recorded persona/version/locale and
+            # frozen variable snapshot (plan 87c §4.5.3), not the live pin.
+            snapshot_message = await chat_svc.turn_snapshot_message(anchor)
         else:
             session_id_str = context.get("session_id")
             session_id = UUID(session_id_str) if session_id_str else None
@@ -369,7 +400,13 @@ class AIAssistanceService:
             label="chat",
         )
         snapshot = await self._resolve_persona(
-            session=session_obj, tenant_id=tenant_id, user_id=user_id, context=context
+            session=session_obj,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            context=context,
+            metadata_json=(
+                snapshot_message.metadata_json if snapshot_message is not None else None
+            ),
         )
         tools, bound_keys = await self._bind_persona_tools(
             snapshot=snapshot, tenant_id=tenant_id, all_tools=all_tools

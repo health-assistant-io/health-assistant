@@ -281,8 +281,47 @@ async def test_tenant_switch_demands_its_own_proof(async_client: AsyncClient):
     assert response.json()["detail"]["action"] == "tenant_switch"
 
 
-# --- minting ----------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_persona_admin_is_its_own_step_up_action(
+    async_client: AsyncClient, admin_user
+):
+    """A role-change proof never authorizes publishing a persona."""
+    headers = await _session_headers(admin_user)
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={"name": f"Publishable {uuid.uuid4().hex[:8]}", "prompt_template": "Overlay."},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
 
+    refused = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["detail"]["action"] == "persona_admin"
+
+    role_proof = await _step_up(
+        async_client, headers, "role_change", password=ACTION_PASSWORD
+    )
+    assert role_proof.status_code == 200, role_proof.text
+    still_refused = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
+    )
+    assert still_refused.status_code == 403, still_refused.text
+    assert still_refused.json()["detail"]["action"] == "persona_admin"
+
+    persona_proof = await _step_up(
+        async_client, headers, "persona_admin", password=ACTION_PASSWORD
+    )
+    assert persona_proof.status_code == 200, persona_proof.text
+    published = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
+    )
+    assert published.status_code == 200, published.text
+
+
+# --- minting ----------------------------------------------------------------
 
 @pytest.mark.asyncio
 async def test_password_step_up_then_role_change_succeeds(

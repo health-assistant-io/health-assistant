@@ -288,6 +288,27 @@ The HITL proposal cards in §4.1 are write-action drafts. When the LLM needs **i
 
 Adding `ask_user` touched **none** of the protocol — same `__hitl__` marker, same `task` payload event, same `tasks` JSONB, same `/resolve` + `/resume`. The only new code is one tool (`backend/app/ai/tools/ask_user.py`), one frontend handler (`frontend/src/components/ai/hitl/handlers/AskUserHandler.tsx`), and the `inline` flag on the registry's `HitlTaskHandler`. No new picker component — the existing `CatalogItemPicker` and `InstancePicker` are reused so popovers portal correctly and the UX matches the rest of the app.
 
+### 4.3 Scoped personas (`persona:read` / `persona:write`, plan 87c)
+
+A persona is an additive overlay on the code-owned base prompt, never a replacement. It is scoped `user`, `tenant` or `system`; content lives in immutable versions and the conversation pins one persona (and optional locale) for future sends.
+
+**Surfaces (all session JWT):**
+
+| Surface | Routes |
+|---|---|
+| User `/personas` | `bootstrap`, list/create/get/patch/delete, `duplicate`, `locales`, `tools`, `skills`, `preview`, `default`, `tools` catalog |
+| Tenant `/admin/personas` | same CRUD shapes plus `publish`, `archive`, `versions`, `diff`, `restore`, `default`, `default/lock`, `tool-policy` |
+| System `/admin/system/personas` | the same admin surface at system scope |
+| Switch | `POST /ai-assistance/sessions/{session_id}/persona` (existing `ai:use @ grant` floor; the handler verifies session ownership) |
+
+**Authorization.** The closed catalog adds `persona:read` and `persona:write` (USER `@own`, MANAGER/ADMIN `@tenant`, SYSTEM_ADMIN `@system`). The route gate enforces the floor; the handler repeats the scope/ownership check (`system_admin_user_read=False`, so a SYSTEM_ADMIN gets no support read into a user-scope prompt). Foreign/private ids answer hidden-404: a tenant admin never sees another tenant's row, and a user never sees another user's row. Admin lists filter to the router's own scope (tenant rows for `/admin/personas`, `scope='system'` for the system router); there is no mixed list.
+
+**Step-up.** Tenant/system publish, archive, default, default-lock and delete demand the closed `persona_admin` step-up action (`POST /auth/step-up {"action": "persona_admin"}`). A proof for another action never covers it; a refusal is `403 {"code": "step_up_required", "action": "persona_admin", ...}`.
+
+**Switch/regenerate.** Switching pins the session for the next send and answers `409 pending_hitl` while a card or paused `ask_user` interrupt is open, `409 persona_unavailable` for a deleted row, and `409 persona_forbidden` for a draft/archived row. Regenerate rehydrates the original turn's `chat_messages.metadata_json.persona` snapshot rather than the session's current pin, so version/locale/clock/tool policy stay frozen for the re-roll.
+
+**Audit.** Every admin mutation writes a required same-transaction `persona.*` row (ids, scope, version, changed field names, content hash, stable reason; never prompt text or matched PHI), and an injected audit failure rolls the mutation back. The switch writes `persona.switch`; per-turn attribution lives on `chat_messages.metadata_json` and `ai_call_logs`.
+
 ---
 
 ## 5. How to Create New AI Functionalities

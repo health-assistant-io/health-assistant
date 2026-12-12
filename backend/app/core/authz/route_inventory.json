@@ -3,6 +3,16 @@
   "rule": "every route declares a policy or holds an entry; entries may only be removed into retired (monotonic shrink)",
   "entries": [
     {
+      "route": "DELETE /api/v1/admin/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "DELETE /api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "DELETE /api/v1/admin/tenants/{tenant_id}",
       "route_class": "session",
       "owner": "admin_tenants"
@@ -203,6 +213,11 @@
       "owner": "patient_layout"
     },
     {
+      "route": "DELETE /api/v1/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
       "route": "DELETE /api/v1/users/me",
       "route_class": "session",
       "owner": "users"
@@ -278,6 +293,36 @@
       "owner": "admin_integrations"
     },
     {
+      "route": "GET /api/v1/admin/personas",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/personas/default",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/personas/tool-policy",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/personas/{persona_id}/diff",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/personas/{persona_id}/versions",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "GET /api/v1/admin/seed-sources",
       "route_class": "session",
       "owner": "admin_seed_sources"
@@ -306,6 +351,36 @@
       "route": "GET /api/v1/admin/seeds/export.zip",
       "route_class": "session",
       "owner": "admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas/default",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas/tool-policy",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas/{persona_id}/diff",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "GET /api/v1/admin/system/personas/{persona_id}/versions",
+      "route_class": "session",
+      "owner": "personas_admin"
     },
     {
       "route": "GET /api/v1/admin/system/status",
@@ -1083,6 +1158,46 @@
       "owner": "patient_layout"
     },
     {
+      "route": "GET /api/v1/personas",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/bootstrap",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/default",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/tools",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/{persona_id}/locales",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/{persona_id}/skills",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/{persona_id}/tools",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
       "route": "GET /api/v1/search",
       "route_class": "session",
       "owner": "search"
@@ -1209,6 +1324,16 @@
       "reason": "No session auth by design: the fragment token plus passcode is the gate; it reads only a stored snapshot."
     },
     {
+      "route": "PATCH /api/v1/admin/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "PATCH /api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "PATCH /api/v1/admin/tenants/{tenant_id}",
       "route_class": "session",
       "owner": "admin_tenants"
@@ -1289,6 +1414,11 @@
       "owner": "patient_access"
     },
     {
+      "route": "PATCH /api/v1/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
       "route": "PATCH /api/v1/tenants/{tenant_id}",
       "route_class": "session",
       "owner": "tenants"
@@ -1342,6 +1472,31 @@
       "route": "POST /api/v1/admin/notifications/broadcast",
       "route_class": "session",
       "owner": "admin"
+    },
+    {
+      "route": "POST /api/v1/admin/personas",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/personas/default/lock",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/personas/{persona_id}/archive",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/personas/{persona_id}/publish",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/personas/{persona_id}/restore",
+      "route_class": "session",
+      "owner": "personas_admin"
     },
     {
       "route": "POST /api/v1/admin/seed-sources",
@@ -1414,6 +1569,31 @@
       "owner": "admin_seed_sources"
     },
     {
+      "route": "POST /api/v1/admin/system/personas",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/default/lock",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/{persona_id}/archive",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/{persona_id}/publish",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/{persona_id}/restore",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "POST /api/v1/admin/tenants",
       "route_class": "session",
       "owner": "admin_tenants"
@@ -1460,6 +1640,11 @@
     },
     {
       "route": "POST /api/v1/ai-assistance/messages/{message_id}/select",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/ai-assistance/sessions/{session_id}/persona",
       "route_class": "session",
       "owner": "ai_assistance"
     },
@@ -2014,6 +2199,21 @@
       "owner": "patient_layout"
     },
     {
+      "route": "POST /api/v1/personas",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "POST /api/v1/personas/{persona_id}/duplicate",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "POST /api/v1/personas/{persona_id}/preview",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
       "route": "POST /api/v1/setup/checklist/manual-complete",
       "route_class": "session",
       "owner": "setup_checklist"
@@ -2068,6 +2268,26 @@
       "route_class": "public",
       "owner": "public_share",
       "reason": "No session auth by design: the fragment token plus passcode is the gate; it reads only a stored snapshot."
+    },
+    {
+      "route": "PUT /api/v1/admin/personas/default",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "PUT /api/v1/admin/personas/tool-policy",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "PUT /api/v1/admin/system/personas/default",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "PUT /api/v1/admin/system/personas/tool-policy",
+      "route_class": "session",
+      "owner": "personas_admin"
     },
     {
       "route": "PUT /api/v1/ai-config/models/{model_id}",
@@ -2193,6 +2413,26 @@
       "route": "PUT /api/v1/patients/{patient_id}/layouts/{layout_id}",
       "route_class": "session",
       "owner": "patient_layout"
+    },
+    {
+      "route": "PUT /api/v1/personas/default",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "PUT /api/v1/personas/{persona_id}/locales",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "PUT /api/v1/personas/{persona_id}/skills",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "PUT /api/v1/personas/{persona_id}/tools",
+      "route_class": "session",
+      "owner": "personas"
     },
     {
       "route": "PUT /api/v1/settings/system",

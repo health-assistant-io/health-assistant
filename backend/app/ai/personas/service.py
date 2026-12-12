@@ -33,6 +33,7 @@ from app.ai.personas.audit import (
     PERSONA_PHI_BLOCKED,
     PERSONA_PUBLISH,
     PERSONA_UPDATE,
+    PERSONA_VERSION_RESTORE,
     audit_persona,
 )
 from app.ai.personas.builtins import content_hash as version_content_hash
@@ -802,6 +803,100 @@ class PersonaService:
         await self.db.refresh(persona)
         return version
 
+    async def restore(
+        self,
+        persona: AIPersona,
+        *,
+        version_id: UUID,
+        actor_id: UUID | None,
+    ) -> AIPersonaVersion:
+        """Copy a stored version's content into a new immutable version.
+
+        The history is never rewritten: restore creates the next version and
+        leaves the publish pointer alone (the admin publishes it explicitly).
+        """
+        target = (
+            await self.db.execute(
+                select(AIPersonaVersion).where(
+                    AIPersonaVersion.id == version_id,
+                    AIPersonaVersion.persona_id == persona.id,
+                )
+            )
+        ).scalars().first()
+        if target is None:
+            raise PersonaError("version_not_found", "Version not found.", status_code=404)
+        versions = await self.list_versions(persona.id)
+        next_version = (versions[0].version + 1) if versions else 1
+        rule_rows = (
+            await self.db.execute(
+                select(AIPersonaToolRule).where(AIPersonaToolRule.version_id == target.id)
+            )
+        ).scalars().all()
+        rules = {row.tool_key: row.mode for row in rule_rows}
+        locale_rows = (
+            await self.db.execute(
+                select(AIPersonaLocale).where(AIPersonaLocale.version_id == target.id)
+            )
+        ).scalars().all()
+        variants = [
+            {
+                "locale": row.locale,
+                "name": row.name,
+                "description": row.description,
+                "language_notes": row.language_notes,
+            }
+            for row in locale_rows
+        ]
+        skill_rows = (
+            await self.db.execute(
+                select(AIPersonaSkillDefault).where(
+                    AIPersonaSkillDefault.version_id == target.id
+                )
+            )
+        ).scalars().all()
+        skills = [
+            {
+                "skill_key": row.skill_key,
+                "skill_version_id": row.skill_version_id,
+                "activation": row.activation,
+                "variables": dict(row.variables or {}),
+                "priority": row.priority,
+            }
+            for row in skill_rows
+        ]
+        created = await self._new_version(
+            persona=persona,
+            version_number=next_version,
+            name=persona.name,
+            description=persona.description,
+            prompt_template=target.prompt_template,
+            template_engine=target.template_engine,
+            variables_schema=dict(target.variables_schema or {}),
+            response_language=target.response_language,
+            language_notes=target.language_notes,
+            generation_config=dict(target.generation_config or {}),
+            tool_rules=rules,
+            locale_variants=variants,
+            skill_defaults=skills,
+            actor_id=actor_id,
+            publish=persona.scope == "user",
+        )
+        persona.updated_by = actor_id
+        await audit_persona(
+            self.db,
+            action=PERSONA_VERSION_RESTORE,
+            tenant_id=persona.tenant_id,
+            user_id=actor_id,
+            resource_id=persona.id,
+            scope=persona.scope,
+            version=created.version,
+            content_hash=created.content_hash,
+            changed=["restored", f"from_version:{target.version}"],
+        )
+        await self.db.commit()
+        await self.db.refresh(created)
+        return created
+
     async def archive(
         self, persona: AIPersona, *, actor_id: UUID | None, tombstone: bool = False
     ) -> AIPersona:
@@ -896,6 +991,7 @@ class PersonaService:
         actor_id: UUID | None,
         name: str | None = None,
         available_tool_keys: Iterable[str] | None = None,
+        phi_attestation: bool = False,
     ) -> tuple[AIPersona, list[str]]:
         if not persona.copyable:
             raise PersonaError(
@@ -938,7 +1034,7 @@ class PersonaService:
             response_language=latest.response_language,
             language_notes=latest.language_notes,
             tool_rules=rules,
-            phi_attestation=False,
+            phi_attestation=phi_attestation,
         )
         created.forked_from_id = persona.id
         created.copyable = persona.copyable

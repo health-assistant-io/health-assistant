@@ -28,6 +28,8 @@ from app.ai.assistance.turns import (
     sse_keep_alive,
     stream_error_frame,
 )
+from app.ai.personas.audit import PERSONA_SWITCH, audit_persona
+from app.ai.personas.service import PersonaService
 from app.ai.providers.service import PHIProviderNotAllowedError
 from app.ai.schemas.assistance import (
     AIAssistanceRequest,
@@ -42,6 +44,16 @@ from app.ai.schemas.assistance import (
     ChatTreeSchema,
     HitlResolutionRequest,
     HitlResumeRequest,
+)
+from app.ai.schemas.personas import (
+    SessionPersonaSwitchRequest,
+    SessionPersonaSwitchResponse,
+)
+from app.api.v1.endpoints.personas import (
+    latest_version as persona_latest_version,
+)
+from app.api.v1.endpoints.personas import (
+    persona_payload,
 )
 from app.core.config import settings
 from app.core.database import get_db
@@ -270,6 +282,103 @@ async def rename_session(
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found")
     return session
+
+
+@router.post(
+    "/sessions/{session_id}/persona",
+    response_model=SessionPersonaSwitchResponse,
+)
+async def switch_session_persona(
+    session_id: UUID,
+    payload: SessionPersonaSwitchRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    """Pin (or switch) the conversation's persona (plan 87c §4.8.1).
+
+    The switch applies to the next send; prior turns keep the persona
+    snapshot recorded on their messages. Guards: a foreign session is a
+    hidden 404, a card or paused ask_user interrupt blocks the switch with
+    ``409 pending_hitl`` (the rules of an in-flight turn must not change),
+    and a deleted/draft/archived persona is refused. The row-level visibility
+    check is the same one the picker uses, so a user cannot pin another
+    tenant's or another user's private persona.
+    """
+    service = ChatSessionService(db)
+    session = await service.get_owned_session(
+        session_id, current_user.user_id, current_user.tenant_id
+    )
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found"
+        )
+    if await service.has_pending_hitl(
+        session_id, current_user.user_id, current_user.tenant_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "pending_hitl",
+                "message": "Resolve or dismiss the pending card before switching personas.",
+            },
+        )
+    persona = await PersonaService(db).get_visible(
+        payload.persona_id,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        include_deleted=True,
+    )
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Persona not found")
+    if persona.deleted_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "persona_unavailable",
+                "message": "This persona is no longer available.",
+            },
+        )
+    if persona.status != "published":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "persona_forbidden",
+                "message": "This persona is not available for new conversations.",
+            },
+        )
+    version = await persona_latest_version(db, persona)
+    if version is None or version.published_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "persona_unavailable",
+                "message": "This persona has no published version.",
+            },
+        )
+    await service.set_session_persona(
+        session,
+        persona_id=persona.id,
+        persona_locale=payload.locale,
+    )
+    await audit_persona(
+        db,
+        action=PERSONA_SWITCH,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        resource_id=persona.id,
+        scope=persona.scope,
+        version=version.version,
+        content_hash=version.content_hash,
+        required=False,
+    )
+    await db.commit()
+    await db.refresh(session)
+    return SessionPersonaSwitchResponse(
+        session_id=session.id,
+        persona_id=persona.id,
+        persona_locale=session.persona_locale,
+        persona=await persona_payload(db, persona),
+    )
 
 
 async def _branch_turn_stream(

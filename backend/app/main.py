@@ -11,6 +11,7 @@ from nx_auth.headers import HeaderPolicy, SecurityHeadersMiddleware
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.requests import ClientDisconnect
 
+from app.ai.personas.service import PersonaError
 from app.api.public_share import ShareSecurityHeadersMiddleware
 from app.api.public_share import router as public_share_router
 from app.api.readiness import router as readiness_router
@@ -389,6 +390,22 @@ async def domain_error_handler(request: Request, exc: DomainError):
     """
     logger.info("Domain error [%s] %s: %s", exc.status_code, type(exc).__name__, exc.detail)
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+@app.exception_handler(PersonaError)
+async def persona_error_handler(request: Request, exc: PersonaError):
+    """Typed persona failure: ``{"detail": {"code", "message", ...}}``.
+
+    The service raises stable machine codes (``phi_detected``,
+    ``tool_unavailable``, ``default_locked`` …) so the SPA can render the
+    right state without parsing English. Field names/categories and hashes
+    are safe; prompt text and matched PHI are never in the payload.
+    """
+    content: dict = {"code": exc.code, "message": exc.detail}
+    if exc.fields:
+        content["fields"] = exc.fields
+    content.update(exc.meta)
+    return JSONResponse(status_code=exc.status_code, content={"detail": content})
 
 
 @app.exception_handler(CatalogPermissionDenied)

@@ -62,6 +62,8 @@ from app.api.v1.endpoints.organizations import router as organizations_router
 from app.api.v1.endpoints.patient_access import router as patient_access_router
 from app.api.v1.endpoints.patient_layout import router as patient_layout_router
 from app.api.v1.endpoints.patients import router as patients_router
+from app.api.v1.endpoints.personas import router as personas_router
+from app.api.v1.endpoints.personas_admin import build_admin_router
 from app.api.v1.endpoints.public_config import router as public_config_router
 from app.api.v1.endpoints.scim import router as scim_router
 from app.api.v1.endpoints.search import router as search_router
@@ -135,6 +137,13 @@ session_gated_router.include_router(ai_config_router)
 session_gated_router.include_router(ai_pricing_router)
 session_gated_router.include_router(task_monitor_router)
 session_gated_router.include_router(ai_assistance_router)
+session_gated_router.include_router(personas_router)
+session_gated_router.include_router(
+    build_admin_router(prefix="/admin/personas", scope="tenant")
+)
+session_gated_router.include_router(
+    build_admin_router(prefix="/admin/system/personas", scope="system")
+)
 session_gated_router.include_router(clinical_events_router)
 session_gated_router.include_router(anatomy_router, prefix="/anatomy", tags=["Anatomy Graph"])
 session_gated_router.include_router(admin_router)

@@ -70,6 +70,7 @@ class StepUpAction(enum.StrEnum):
     BREAK_GLASS = "break_glass"
     GRANT_ADMIN = "grant_admin"
     MFA_CHANGE = "mfa_change"
+    PERSONA_ADMIN = "persona_admin"
 
 
 #: Proof lifetime (seconds) — a re-authentication is good for ten minutes.

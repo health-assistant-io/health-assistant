@@ -1,0 +1,838 @@
+"""User-scope persona API (plan 87c §4.8.1).
+
+Every route is additive and owner-scoped: the handler stamps ``scope='user'``,
+``tenant_id`` and ``user_id`` from the verified principal, so a client-supplied
+owner never widens reach. Org rows are read-only here; editing lives on the
+tenant/system admin surface. Foreign and private ids answer 404, and the
+handler never discloses that a row exists.
+
+The domain logic lives in :mod:`app.ai.personas.service`; this module owns the
+HTTP shape, visibility filtering and the read-side catalog projection.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import and_, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.personas import render
+from app.ai.personas.catalog import ASK_USER, TOOL_CATALOG
+from app.ai.personas.resolve import (
+    HEALTH_PERSONA_VARIABLES,
+    personas_enabled,
+)
+from app.ai.personas.service import PersonaService
+from app.ai.schemas.personas import (
+    PersonaBootstrapResponse,
+    PersonaCreate,
+    PersonaDefaultRead,
+    PersonaDefaultUpdate,
+    PersonaDuplicateRequest,
+    PersonaLocaleRead,
+    PersonaLocalesUpdate,
+    PersonaPreviewRequest,
+    PersonaPreviewResponse,
+    PersonaRead,
+    PersonaSkillRead,
+    PersonaSkillsUpdate,
+    PersonaToolRead,
+    PersonaToolRuleRead,
+    PersonaToolRulesUpdate,
+    PersonaToolsResponse,
+    PersonaUpdate,
+    default_read,
+    locale_read,
+    persona_read,
+    version_read,
+)
+from app.core.database import get_db
+from app.core.rate_limit import rate_limit_user
+from app.core.security import get_current_user
+from app.models.persona_model import (
+    AIPersona,
+    AIPersonaDefault,
+    AIPersonaLocale,
+    AIPersonaSkillDefault,
+    AIPersonaToolRule,
+    AIPersonaVersion,
+)
+from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
+from app.schemas.user import TokenData
+
+router = APIRouter(prefix="/personas", tags=["Personas"])
+
+NOT_FOUND = "Persona not found"
+
+
+# ---------------------------------------------------------------------------
+# Shared read helpers (also used by personas_admin.py)
+# ---------------------------------------------------------------------------
+
+
+def selectable_tool_keys() -> set[str]:
+    return {
+        key
+        for key, descriptor in TOOL_CATALOG.items()
+        if descriptor.persona_selectable and not descriptor.always_on
+    }
+
+
+async def latest_version(
+    db: AsyncSession, persona: AIPersona, *, prefer_current: bool = True
+) -> AIPersonaVersion | None:
+    """The persona's current published version or its newest stored version.
+
+    ``prefer_current=False`` returns the newest stored version even when the
+    publish pointer still names an older one — the admin editor needs to see
+    the draft it just created; the switcher/turn resolver wants the published
+    one.
+    """
+    if prefer_current and persona.current_version_id is not None:
+        row = await db.get(AIPersonaVersion, persona.current_version_id)
+        if row is not None and row.persona_id == persona.id:
+            return row
+    result = await db.execute(
+        select(AIPersonaVersion)
+        .where(AIPersonaVersion.persona_id == persona.id)
+        .order_by(AIPersonaVersion.version.desc())
+        .limit(1)
+    )
+    return result.scalars().first()
+
+
+async def tool_rules_for(
+    db: AsyncSession, version_id: UUID | None
+) -> list[tuple[str, str]]:
+    if version_id is None:
+        return []
+    result = await db.execute(
+        select(AIPersonaToolRule)
+        .where(AIPersonaToolRule.version_id == version_id)
+        .order_by(AIPersonaToolRule.tool_key)
+    )
+    return [(row.tool_key, row.mode) for row in result.scalars().all()]
+
+
+async def persona_payload(
+    db: AsyncSession, persona: AIPersona, *, prefer_current: bool = True
+) -> PersonaRead:
+    version = await latest_version(db, persona, prefer_current=prefer_current)
+    rules = await tool_rules_for(db, version.id if version else None)
+    return persona_read(persona, version=version, tool_rules=rules)
+
+
+async def locales_for(
+    db: AsyncSession, version_id: UUID | None
+) -> list[PersonaLocaleRead]:
+    if version_id is None:
+        return []
+    result = await db.execute(
+        select(AIPersonaLocale)
+        .where(AIPersonaLocale.version_id == version_id)
+        .order_by(AIPersonaLocale.locale, AIPersonaLocale.revision.desc())
+    )
+    return [locale_read(row) for row in result.scalars().all()]
+
+
+async def skills_for(
+    db: AsyncSession, version_id: UUID | None
+) -> list[PersonaSkillRead]:
+    if version_id is None:
+        return []
+    result = await db.execute(
+        select(AIPersonaSkillDefault)
+        .where(AIPersonaSkillDefault.version_id == version_id)
+        .order_by(AIPersonaSkillDefault.priority, AIPersonaSkillDefault.skill_key)
+    )
+    return [
+        PersonaSkillRead(
+            skill_key=row.skill_key,
+            activation=row.activation,
+            variables=dict(row.variables or {}),
+            priority=row.priority,
+            skill_version_id=row.skill_version_id,
+        )
+        for row in result.scalars().all()
+    ]
+
+
+async def locale_dicts_for(
+    db: AsyncSession, version_id: UUID | None
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "locale": row.locale,
+            "name": row.name,
+            "description": row.description,
+            "language_notes": row.language_notes,
+        }
+        for row in await locales_for(db, version_id)
+    ]
+
+
+async def skill_dicts_for(
+    db: AsyncSession, version_id: UUID | None
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "skill_key": row.skill_key,
+            "activation": row.activation,
+            "variables": dict(row.variables or {}),
+            "priority": row.priority,
+            "skill_version_id": row.skill_version_id,
+        }
+        for row in await skills_for(db, version_id)
+    ]
+
+
+async def locked_tool_decisions(
+    db: AsyncSession, tenant_id: UUID | None
+) -> dict[str, str]:
+    """Locked allow/deny decisions from the tenant/system tool ceilings."""
+    stmt = select(AIToolPolicySet).where(
+        (AIToolPolicySet.scope == "system")
+        | ((AIToolPolicySet.scope == "tenant") & (AIToolPolicySet.tenant_id == tenant_id))
+    )
+    sets = (await db.execute(stmt)).scalars().all()
+    if not sets:
+        return {}
+    rows = (
+        await db.execute(
+            select(AIToolPolicy).where(
+                AIToolPolicy.policy_set_id.in_([row.id for row in sets]),
+                AIToolPolicy.locked.is_(True),
+            )
+        )
+    ).scalars().all()
+    # A system deny is absolute; a tenant row only exists inside its tenant.
+    decisions: dict[str, str] = {}
+    for row in rows:
+        decisions.setdefault(row.tool_key, row.decision)
+    return decisions
+
+
+async def tool_catalog(
+    db: AsyncSession, tenant_id: UUID | None
+) -> list[PersonaToolRead]:
+    locked = await locked_tool_decisions(db, tenant_id)
+    return [
+        PersonaToolRead(
+            tool_key=descriptor.tool_key,
+            name=descriptor.tool_key,
+            description="",
+            category=descriptor.category,
+            risk_class=descriptor.risk_class,
+            persona_selectable=descriptor.persona_selectable,
+            always_on=descriptor.always_on or descriptor.tool_key == ASK_USER,
+            available=descriptor.available,
+            locked=descriptor.tool_key in locked,
+            locked_decision=locked.get(descriptor.tool_key),
+        )
+        for descriptor in TOOL_CATALOG.values()
+    ]
+
+
+def unavailable_tool_names(
+    rules: list[tuple[str, str]], catalog: list[PersonaToolRead]
+) -> list[str]:
+    available = {
+        row.tool_key
+        for row in catalog
+        if row.persona_selectable and row.available and not row.always_on
+    }
+    return sorted({key for key, _mode in rules if key not in available})
+
+
+def visible_filter(tenant_id: UUID, user_id: UUID):
+    return or_(
+        AIPersona.scope == "system",
+        and_(AIPersona.scope == "tenant", AIPersona.tenant_id == tenant_id),
+        and_(
+            AIPersona.scope == "user",
+            AIPersona.tenant_id == tenant_id,
+            AIPersona.user_id == user_id,
+        ),
+    )
+
+
+def user_visible(persona: AIPersona) -> bool:
+    """Own rows always; org rows only when selectable (never a draft)."""
+    if persona.scope == "user":
+        return True
+    return persona.status in {"published", "archived"}
+
+
+async def get_user_visible(
+    db: AsyncSession, persona_id: UUID, current_user: TokenData
+) -> AIPersona | None:
+    result = await db.execute(
+        select(AIPersona).where(
+            AIPersona.id == persona_id,
+            AIPersona.deleted_at.is_(None),
+            visible_filter(current_user.tenant_id, current_user.user_id),
+        )
+    )
+    persona = result.scalars().first()
+    if persona is None or not user_visible(persona):
+        return None
+    return persona
+
+
+async def get_owned(
+    db: AsyncSession, persona_id: UUID, current_user: TokenData
+) -> AIPersona | None:
+    result = await db.execute(
+        select(AIPersona).where(
+            AIPersona.id == persona_id,
+            AIPersona.scope == "user",
+            AIPersona.tenant_id == current_user.tenant_id,
+            AIPersona.user_id == current_user.user_id,
+            AIPersona.deleted_at.is_(None),
+        )
+    )
+    return result.scalars().first()
+
+
+async def get_default_row(
+    db: AsyncSession, *, scope: str, tenant_id: UUID | None, user_id: UUID | None
+) -> AIPersonaDefault | None:
+    stmt = select(AIPersonaDefault).where(AIPersonaDefault.scope == scope)
+    if scope == "tenant":
+        stmt = stmt.where(AIPersonaDefault.tenant_id == tenant_id)
+    elif scope == "user":
+        stmt = stmt.where(
+            AIPersonaDefault.tenant_id == tenant_id,
+            AIPersonaDefault.user_id == user_id,
+        )
+    return (await db.execute(stmt)).scalars().first()
+
+
+async def effective_default(
+    db: AsyncSession, current_user: TokenData
+) -> tuple[AIPersonaDefault | None, AIPersona | None]:
+    for scope in ("user", "tenant", "system"):
+        row = await get_default_row(
+            db,
+            scope=scope,
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.user_id,
+        )
+        if row is None:
+            continue
+        persona = (
+            await db.execute(
+                select(AIPersona).where(
+                    AIPersona.id == row.persona_id, AIPersona.deleted_at.is_(None)
+                )
+            )
+        ).scalars().first()
+        if persona is None:
+            continue
+        if scope != "user" and not user_visible(persona):
+            continue
+        return row, persona
+    return None, None
+
+
+def list_filter(current_user: TokenData):
+    """Own rows (any status) + org rows (published/archived only)."""
+    return or_(
+        and_(
+            AIPersona.scope == "user",
+            AIPersona.tenant_id == current_user.tenant_id,
+            AIPersona.user_id == current_user.user_id,
+        ),
+        and_(
+            AIPersona.scope == "tenant",
+            AIPersona.tenant_id == current_user.tenant_id,
+            AIPersona.status.in_(("published", "archived")),
+        ),
+        and_(
+            AIPersona.scope == "system",
+            AIPersona.status.in_(("published", "archived")),
+        ),
+    )
+
+
+async def list_user_visible(
+    db: AsyncSession, current_user: TokenData
+) -> list[AIPersona]:
+    result = await db.execute(
+        select(AIPersona)
+        .where(AIPersona.deleted_at.is_(None), list_filter(current_user))
+        .order_by(AIPersona.scope, AIPersona.name_normalized)
+    )
+    return list(result.scalars().all())
+
+
+async def _payload_to_read(db: AsyncSession, personas: list[AIPersona]) -> list[PersonaRead]:
+    return [await persona_payload(db, persona) for persona in personas]
+
+
+def _service_error_from_value(exc: Exception) -> HTTPException:  # pragma: no cover - guard
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+
+
+# ---------------------------------------------------------------------------
+# Routes
+# ---------------------------------------------------------------------------
+
+
+@router.get("/bootstrap", response_model=PersonaBootstrapResponse)
+async def bootstrap_personas(
+    session_id: UUID | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    """One round trip for the switcher: list, default, pin, tool catalog."""
+    from app.services.chat.chat_session_service import ChatSessionService
+
+    pinned_persona_id: UUID | None = None
+    pinned_locale: str | None = None
+    if session_id is not None:
+        session = await ChatSessionService(db).get_owned_session(
+            session_id, current_user.user_id, current_user.tenant_id
+        )
+        if session is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found"
+            )
+        pinned_persona_id = session.persona_id
+        pinned_locale = session.persona_locale
+
+    personas = await list_user_visible(db, current_user)
+    default_row, _ = await effective_default(db, current_user)
+    catalog = await tool_catalog(db, current_user.tenant_id)
+
+    pinned = None
+    unavailable: list[str] = []
+    if pinned_persona_id is not None:
+        pinned_persona = await get_user_visible(db, pinned_persona_id, current_user)
+        if pinned_persona is not None:
+            version = await latest_version(db, pinned_persona)
+            rules = await tool_rules_for(db, version.id if version else None)
+            unavailable = unavailable_tool_names(rules, catalog)
+            pinned = PersonaDefaultRead(
+                scope=pinned_persona.scope,
+                persona_id=pinned_persona.id,
+                locked=False,
+            )
+
+    return PersonaBootstrapResponse(
+        enabled=await personas_enabled(db),
+        personas=await _payload_to_read(db, personas),
+        default=default_read(default_row),
+        pinned=pinned,
+        pinned_locale=pinned_locale,
+        tool_catalog=catalog,
+        unavailable_tools=unavailable,
+    )
+
+
+@router.get("", response_model=list[PersonaRead])
+async def list_personas(
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    personas = await list_user_visible(db, current_user)
+    return await _payload_to_read(db, personas)
+
+
+@router.post("", response_model=PersonaRead, status_code=status.HTTP_201_CREATED)
+async def create_persona(
+    payload: PersonaCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    service = PersonaService(db)
+    persona = await service.create(
+        scope="user",
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        actor_id=current_user.user_id,
+        name=payload.name,
+        description=payload.description,
+        icon=payload.icon,
+        accent=payload.accent,
+        prompt_template=payload.prompt_template,
+        response_language=payload.response_language,
+        language_notes=payload.language_notes,
+        tool_rules=payload.tool_rules,
+        skill_defaults=_skill_dicts(payload.skill_defaults),
+        locale_variants=_locale_dicts(payload.locale_variants),
+        generation_config=_generation_dict(payload.generation_config),
+        template_engine=payload.template_engine,
+        phi_attestation=payload.phi_attestation,
+        available_tool_keys=selectable_tool_keys(),
+    )
+    return await persona_payload(db, persona)
+
+
+@router.get("/tools", response_model=PersonaToolsResponse)
+async def list_tools(
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    catalog = await tool_catalog(db, current_user.tenant_id)
+    return PersonaToolsResponse(tools=catalog)
+
+
+@router.get("/default", response_model=PersonaDefaultRead)
+async def get_default(
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    row, _persona = await effective_default(db, current_user)
+    resolved = default_read(row)
+    if resolved is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No default persona")
+    return resolved
+
+
+@router.put("/default", response_model=PersonaDefaultRead)
+async def set_default(
+    payload: PersonaDefaultUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    for scope in ("tenant", "system"):
+        higher = await get_default_row(
+            db,
+            scope=scope,
+            tenant_id=current_user.tenant_id if scope == "tenant" else None,
+            user_id=None,
+        )
+        if higher is not None and higher.locked and higher.persona_id != payload.persona_id:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "default_locked",
+                    "message": "This default is locked by your organization.",
+                },
+            )
+    persona = await get_user_visible(db, payload.persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    service = PersonaService(db)
+    row = await service.set_default(
+        scope="user",
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        persona_id=persona.id,
+        actor_id=current_user.user_id,
+    )
+    return default_read(row)  # type: ignore[return-value]
+
+
+@router.get("/{persona_id}", response_model=PersonaRead)
+async def get_persona(
+    persona_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_user_visible(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    return await persona_payload(db, persona)
+
+
+@router.patch("/{persona_id}", response_model=PersonaRead)
+async def update_persona(
+    persona_id: UUID,
+    payload: PersonaUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_owned(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    service = PersonaService(db)
+    version = await latest_version(db, persona)
+    version_id = version.id if version else None
+    locales = (
+        _locale_dicts(payload.locale_variants)
+        if payload.locale_variants is not None
+        else await locale_dicts_for(db, version_id)
+    )
+    skills = (
+        _skill_dicts(payload.skill_defaults)
+        if payload.skill_defaults is not None
+        else await skill_dicts_for(db, version_id)
+    )
+    generation_config = (
+        _generation_dict(payload.generation_config)
+        if payload.generation_config is not None
+        else (dict(version.generation_config or {}) if version else None)
+    )
+    await service.update(
+        persona,
+        actor_id=current_user.user_id,
+        name=payload.name,
+        description=payload.description,
+        icon=payload.icon,
+        accent=payload.accent,
+        prompt_template=payload.prompt_template,
+        response_language=payload.response_language,
+        language_notes=payload.language_notes,
+        tool_rules=payload.tool_rules,
+        skill_defaults=skills,
+        locale_variants=locales,
+        generation_config=generation_config,
+        phi_attestation=payload.phi_attestation,
+        available_tool_keys=selectable_tool_keys(),
+    )
+    return await persona_payload(db, persona)
+
+
+@router.delete("/{persona_id}")
+async def delete_persona(
+    persona_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_owned(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    await PersonaService(db).archive(persona, actor_id=current_user.user_id, tombstone=True)
+    return {"success": True}
+
+
+@router.post("/{persona_id}/duplicate", response_model=PersonaRead)
+async def duplicate_persona(
+    persona_id: UUID,
+    payload: PersonaDuplicateRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_user_visible(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    service = PersonaService(db)
+    created, _dropped = await service.duplicate(
+        persona,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        actor_id=current_user.user_id,
+        available_tool_keys=selectable_tool_keys(),
+        phi_attestation=payload.phi_attestation if payload is not None else False,
+    )
+    return await persona_payload(db, created)
+
+
+@router.get("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
+async def get_locales(
+    persona_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_user_visible(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    return await locales_for(db, version.id if version else None)
+
+
+@router.put("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
+async def put_locales(
+    persona_id: UUID,
+    payload: PersonaLocalesUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_owned(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    current_skills = await skill_dicts_for(db, version.id if version else None)
+    version = await PersonaService(db).update(
+        persona,
+        actor_id=current_user.user_id,
+        locale_variants=_locale_dicts(payload.locales),
+        skill_defaults=current_skills,
+        available_tool_keys=selectable_tool_keys(),
+    )
+    return await locales_for(db, version.id)
+
+
+@router.get("/{persona_id}/tools", response_model=PersonaToolsResponse)
+async def get_persona_tools(
+    persona_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_user_visible(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    rules = await tool_rules_for(db, version.id if version else None)
+    catalog = await tool_catalog(db, current_user.tenant_id)
+    return PersonaToolsResponse(
+        tools=catalog,
+        rules=[PersonaToolRuleRead(tool_key=key, mode=mode) for key, mode in rules],
+        unavailable_tools=unavailable_tool_names(rules, catalog),
+    )
+
+
+@router.put("/{persona_id}/tools", response_model=PersonaToolsResponse)
+async def put_persona_tools(
+    persona_id: UUID,
+    payload: PersonaToolRulesUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_owned(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    version_id = version.id if version else None
+    await PersonaService(db).update(
+        persona,
+        actor_id=current_user.user_id,
+        tool_rules=payload.tool_rules,
+        locale_variants=await locale_dicts_for(db, version_id),
+        skill_defaults=await skill_dicts_for(db, version_id),
+        available_tool_keys=selectable_tool_keys(),
+    )
+    return await get_persona_tools(persona_id, db, current_user)
+
+
+@router.get("/{persona_id}/skills", response_model=list[PersonaSkillRead])
+async def get_persona_skills(
+    persona_id: UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_user_visible(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    return await skills_for(db, version.id if version else None)
+
+
+@router.put("/{persona_id}/skills", response_model=list[PersonaSkillRead])
+async def put_persona_skills(
+    persona_id: UUID,
+    payload: PersonaSkillsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    persona = await get_owned(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    version = await PersonaService(db).update(
+        persona,
+        actor_id=current_user.user_id,
+        skill_defaults=_skill_dicts(payload.skills),
+        locale_variants=await locale_dicts_for(db, version.id if version else None),
+        available_tool_keys=selectable_tool_keys(),
+    )
+    return await skills_for(db, version.id)
+
+
+@router.post("/{persona_id}/preview", response_model=PersonaPreviewResponse)
+async def preview_persona(
+    persona_id: UUID,
+    payload: PersonaPreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(rate_limit_user("persona_preview", max_requests=30, window=300)),
+):
+    persona = await get_user_visible(db, persona_id, current_user)
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+    version = await latest_version(db, persona)
+    if version is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Persona has no version")
+    from app.core.config import settings
+
+    values: dict[str, Any] = {
+        "now": "2026-01-01T09:00:00+00:00",
+        "today": "2026-01-01",
+        "time": "09:00",
+        "timezone": "UTC",
+        "day_of_week": "Thursday",
+        "locale": payload.locale or version.default_locale,
+        "ui_locale": payload.locale or version.default_locale,
+        "user": {"display_name": "Dr. Example", "first_name": "Example"},
+        "tenant": {"name": "Example Clinic"},
+        "product": {"name": settings.APP_NAME, "version": settings.VERSION},
+        "response_language": version.response_language,
+    }
+    values.update(payload.values)
+    unknown = sorted(
+        {
+            match.group(1)
+            for match in render.TOKEN_RE.finditer(version.prompt_template or "")
+            if match.group(1) not in HEALTH_PERSONA_VARIABLES
+        }
+    )
+    try:
+        rendered = render.render_persona(
+            {
+                "prompt_template": version.prompt_template,
+                "variables_schema": dict(version.variables_schema or {}),
+            },
+            values,
+            HEALTH_PERSONA_VARIABLES,
+        )
+    except render.TemplateError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": exc.code, "message": exc.message},
+        ) from exc
+    return PersonaPreviewResponse(
+        rendered=rendered,
+        language_notes=version.language_notes,
+        token_estimate=max(1, len(rendered) // 4) if rendered else 0,
+        unknown_variables=unknown,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _locale_dicts(items: list[Any] | None) -> list[dict[str, Any]] | None:
+    if items is None:
+        return None
+    return [item.model_dump() if hasattr(item, "model_dump") else dict(item) for item in items]
+
+
+def _skill_dicts(items: list[Any] | None) -> list[dict[str, Any]] | None:
+    if items is None:
+        return None
+    return [item.model_dump() if hasattr(item, "model_dump") else dict(item) for item in items]
+
+
+def _generation_dict(value: Any) -> dict[str, Any] | None:
+    if value is None:
+        return None
+    if hasattr(value, "model_dump"):
+        return value.model_dump(exclude_none=True)
+    return dict(value)
+
+
+__all__ = [
+    "effective_default",
+    "get_default_row",
+    "get_user_visible",
+    "latest_version",
+    "locale_read",
+    "locales_for",
+    "locked_tool_decisions",
+    "persona_payload",
+    "persona_read",
+    "router",
+    "selectable_tool_keys",
+    "skills_for",
+    "tool_catalog",
+    "tool_rules_for",
+    "unavailable_tool_names",
+    "version_read",
+]
