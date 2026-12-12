@@ -53,6 +53,8 @@ dependencies = [
     # (app/ai/decide/) behind the DecisionEngine seam; alignment gate SDK_RE.
     "typesafe-sdk>=0.7,<0.8",
     "uvicorn>=0.52",
+    # PDF rendering for the deterministic visit summary (BSD-3-Clause).
+    "weasyprint>=62",
     # WebAuthn/passkey ceremonies (program 12C2) — server-side attestation
     # and assertion verification; a virtual authenticator drives the tests.
     "webauthn>=3.0,<4",

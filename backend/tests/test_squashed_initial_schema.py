@@ -67,6 +67,8 @@ POST_BASELINE_TABLES = {
     "ai_price_overrides": "0023_ai_cost_provenance.py",
     "medication_dose_events": "0036_medication_dose_events.py",
     "notification_dedup_claims": "0037_notification_dedup_claims.py",
+    "patient_summary_state": "0043_visit_summary_cache.py",
+    "visit_summary_cache": "0043_visit_summary_cache.py",
 }
 
 

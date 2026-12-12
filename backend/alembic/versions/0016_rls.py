@@ -187,11 +187,13 @@ POST_0016_TABLES = frozenset(
         "integration_principals",
         "medication_dose_events",
         "notification_dedup_claims",
+        "patient_summary_state",
         "scim_group_members",
         "scim_groups",
         "scim_tokens",
         "tenant_sso_configs",
         "user_identities",
+        "visit_summary_cache",
         "webauthn_credentials",
     }
 )

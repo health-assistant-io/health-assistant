@@ -27,6 +27,8 @@ fhir_patients        :: record       FHIR R4 Patient (tombstoned for 410 Gone)
 fhir_observations    :: record       FHIR R4 Observation / biomarker values
 fhir_medications     :: record       FHIR R4 MedicationStatement
 medication_dose_events :: record     patient-reported dose actions (taken/skipped/snoozed); erased with the patient/medication
+patient_summary_state :: operational  per-patient summary dirty watermark (derived; erased with the patient)
+visit_summary_cache :: transient      rendered visit-summary HTML/PDF (24 h TTL; prunable at any time)
 fhir_allergy_intolerances :: record  FHIR R4 AllergyIntolerance
 fhir_diagnostic_reports :: record    FHIR R4 DiagnosticReport
 fhir_communications  :: record       FHIR R4 Communication

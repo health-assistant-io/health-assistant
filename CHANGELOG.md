@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A revoked device stops receiving.** Deleting an integration left its push target alive, and delivery resolves targets by user - so a lost phone kept receiving for the full retention window. The delete now delivers the revocation notice to that integration's confirmed targets and then retires them; a target re-bound to a live integration is untouched.
 - **An integration that breaks says so.** A transition to a terminal error state emits the same typed intent once, after the commit, instead of leaving the device to find out by failing to sync.
+### Added
+
+- **Deterministic visit-summary assembly and cache.** A patient + `since` projection reads changes (8 max), active conditions, current medications, allergies, vaccines (5), latest out-of-range results (10) and recent visits (5) in a fixed order. Source ids stay in the payload; the artifact shows date + origin in words and a document type, never ids or filenames. The anchor is bounded to 12 months, and HTML/PDF size plus render time are capped. A tenant-RLS 24 h cache regenerates whenever the patient's `summary_dirty_at` watermark moves — including biomarker-range and doctor edits — or a grant changes (migration `0043`, reversible). PDF rendering uses WeasyPrint (BSD-3-Clause); the backend image explicitly installs the Pango/Cairo/DejaVu runtime set (measured: no new packages on the current trixie base, which the OCR/PDF tooling already populates; worst case ~10–15 MB) and fails the build unless a trivial Greek PDF renders.
 
 ### Fixed
 

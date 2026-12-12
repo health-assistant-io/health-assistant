@@ -369,6 +369,9 @@ async def create_grant(
         reason=reason,
     )
     db.add(grant)
+    from app.services.clinical.visit_summary_service import invalidate_visit_summary_cache
+
+    await invalidate_visit_summary_cache(db, tenant_id=actor.tenant_id, patient_id=patient.id)
     try:
         await db.commit()
     except IntegrityError as exc:
@@ -479,6 +482,11 @@ async def accept_grant(db: AsyncSession, grant_id: UUID | str, actor: TokenData)
         )
         if not moved.rowcount:
             raise ConflictError("This request is no longer pending")
+        from app.services.clinical.visit_summary_service import invalidate_visit_summary_cache
+
+        await invalidate_visit_summary_cache(
+            db, tenant_id=actor.tenant_id, patient_id=grant.patient_id
+        )
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
@@ -517,6 +525,9 @@ async def decline_grant(
     )
     if not moved.rowcount:
         raise ConflictError("This request is no longer pending")
+    from app.services.clinical.visit_summary_service import invalidate_visit_summary_cache
+
+    await invalidate_visit_summary_cache(db, tenant_id=actor.tenant_id, patient_id=grant.patient_id)
     await db.commit()
     grant = await _get_grant(db, actor.tenant_id, grant_id)
     label = await _patient_label(db, grant.patient_id)
@@ -572,6 +583,9 @@ async def revoke_grant(db: AsyncSession, grant_id: UUID | str, actor: TokenData)
     )
     if not moved.rowcount:
         raise ConflictError("This grant is already settled")
+    from app.services.clinical.visit_summary_service import invalidate_visit_summary_cache
+
+    await invalidate_visit_summary_cache(db, tenant_id=actor.tenant_id, patient_id=grant.patient_id)
     await db.commit()
     grant = await _get_grant(db, actor.tenant_id, grant_id)
     grantee_user_id = await _grantee_user_id(db, grant)
@@ -650,6 +664,9 @@ async def update_grant(
     else:
         grant.reason = reason
         changes["reason_updated"] = True
+    from app.services.clinical.visit_summary_service import invalidate_visit_summary_cache
+
+    await invalidate_visit_summary_cache(db, tenant_id=actor.tenant_id, patient_id=grant.patient_id)
     await db.commit()
     await db.refresh(grant)
     await _audit(action="grant_update", grant=grant, actor_user_id=actor.user_id, detail=changes)
@@ -694,6 +711,14 @@ async def expire_due_grants(db: AsyncSession) -> int:
         if moved.rowcount:
             grant.status = GrantStatus.EXPIRED
             expired.append(grant)
+    from app.services.clinical.visit_summary_service import invalidate_visit_summary_cache
+
+    for grant in expired:
+        await invalidate_visit_summary_cache(
+            db,
+            tenant_id=UUID(str(grant.tenant_id)),
+            patient_id=grant.patient_id,
+        )
     await db.commit()
     for grant in expired:
         await _audit(action="grant_expire", grant=grant, actor_user_id=None)

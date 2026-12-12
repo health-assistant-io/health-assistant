@@ -128,6 +128,7 @@ from .user_integration import (
     UserIntegration,
 )
 from .user_model import Role, UserModel
+from .visit_summary import PatientSummaryState, VisitSummaryCache
 from .webauthn_credential import WebAuthnCredential
 
 __all__ = [
@@ -224,6 +225,7 @@ __all__ = [
     "PatientImmunization",
     "PatientLayoutModel",
     "PatientScope",
+    "PatientSummaryState",
     "Proposal",
     "ProposalKind",
     "ProvenanceModel",
@@ -257,6 +259,7 @@ __all__ = [
     "UserModel",
     "VaccineCatalog",
     "VersionedMixin",
+    "VisitSummaryCache",
     "WebAuthnCredential",
     "examination_doctors",
     "organization_doctors",
