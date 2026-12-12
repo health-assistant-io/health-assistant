@@ -44,6 +44,7 @@ from app.services.clinical.visit_summary_service import (
     MAX_SUMMARY_WINDOW,
     build_visit_summary,
     get_or_render_visit_summary,
+    normalize_summary_since,
 )
 
 DEFAULT_EXPIRY_DAYS = 7
@@ -98,6 +99,8 @@ class CreatedShareLink:
     link: ShareLink
     url: str
     passcode: str
+    since: str
+    locale: str
 
 
 @dataclass(frozen=True)
@@ -208,6 +211,7 @@ async def create_share_link(
     created_by_integration_id: UUID | None,
     expiry_days: int = DEFAULT_EXPIRY_DAYS,
     passcode_length: int = DEFAULT_PASSCODE_LENGTH,
+    since: dt.date | dt.datetime | str | None = None,
     locale: str = "en",
     now: dt.datetime | None = None,
 ) -> CreatedShareLink:
@@ -230,20 +234,25 @@ async def create_share_link(
     if patient is None:
         raise ValidationError("Patient not found")
 
-    since = (moment.date() - MAX_SUMMARY_WINDOW).isoformat()
+    since_value = (
+        normalize_summary_since(since, now=moment)
+        if since is not None
+        else moment.date() - MAX_SUMMARY_WINDOW
+    )
+    since_iso = since_value.isoformat()
     # The artifact is the whole summary, never a caller-selected subset. On a
     # cache miss the service returns the exact payload that fed the HTML.
     _content, payload = await get_or_render_visit_summary(
         db,
         tenant_id=tenant_id,
         patient_id=patient_id,
-        since=since,
+        since=since_iso,
         render_format="html",
         now=moment,
     )
     if payload is None:
         payload = await build_visit_summary(
-            db, tenant_id=tenant_id, patient_id=patient_id, since=since, now=moment
+            db, tenant_id=tenant_id, patient_id=patient_id, since=since_iso, now=moment
         )
 
     expires_at = moment + dt.timedelta(days=expiry_days)
@@ -287,7 +296,9 @@ async def create_share_link(
         required=True,
         session=db,
     )
-    return CreatedShareLink(link=link, url=share_url(token), passcode=passcode)
+    return CreatedShareLink(
+        link=link, url=share_url(token), passcode=passcode, since=since_iso, locale=locale
+    )
 
 
 async def list_share_links(

@@ -3634,6 +3634,16 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         except (TypeError, ValueError) as exc:
             raise BridgeError(422, "validation", "expiry_days and passcode_length must be integers.") from exc
 
+        body_locale = payload.get("locale")
+        if body_locale is not None:
+            if not isinstance(body_locale, str) or not re.fullmatch(
+                r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", body_locale.strip()
+            ):
+                raise BridgeError(422, "validation", "locale must be a language tag.")
+            locale = body_locale.strip()
+        else:
+            locale = self._summary_locale(request)
+
         async with AsyncSessionLocal() as db:
             patient_id = await self._share_owner(db, integration)
             try:
@@ -3645,7 +3655,8 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     created_by_integration_id=integration.id,
                     expiry_days=expiry_days,
                     passcode_length=passcode_length,
-                    locale=self._summary_locale(request),
+                    since=payload.get("since"),
+                    locale=locale,
                 )
             except ValidationError as exc:
                 raise BridgeError(422, "validation", str(exc)) from exc
@@ -3655,6 +3666,8 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             **summary,
             "max_attempts": created.link.max_attempts,
             "lockout_minutes": LOCKOUT_MINUTES,
+            "since": created.since,
+            "locale": created.locale,
             "url": created.url,
             "passcode": created.passcode,
         }

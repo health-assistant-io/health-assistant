@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The share preview and the doctor's frozen summary now use the same anchor and language.** `POST /share-links` accepts `since` (the same 12-month window and typed `validation` refusal as `POST /summary`) and `locale` (or `Accept-Language`); the snapshot is rendered with exactly those values and the response returns the `since` and `locale` actually used, so the app can prove its preview matches what the doctor receives.
+
 ## [v0.15.0-rc.9] - 2026-12-12
 
 ### Added

@@ -2394,7 +2394,9 @@
       "ShareLinkCreateRequest": {
         "decode": {
           "expiry_days": 7,
-          "passcode_length": 6
+          "passcode_length": 6,
+          "since": "2026-09-12",
+          "locale": "el"
         },
         "request": null,
         "level": "L3"
@@ -2407,6 +2409,8 @@
           "status": "active",
           "max_attempts": 20,
           "lockout_minutes": 15,
+          "since": "2026-09-12",
+          "locale": "el",
           "url": "https://health.example/share#only-in-the-fragment",
           "passcode": "482913"
         },

@@ -5383,12 +5383,28 @@
           "passcode_length": {
             "type": "integer",
             "description": "6 (default) or 8 digits; the server generates it"
+          },
+          "since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO date anchor; same 12-month window as POST /summary"
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Language tag used for the frozen artifact"
           }
         },
         "examples": [
           {
             "expiry_days": 7,
-            "passcode_length": 6
+            "passcode_length": 6,
+            "since": "2026-09-12",
+            "locale": "el"
           }
         ],
         "x-sdk": true
@@ -5470,6 +5486,14 @@
           "lockout_minutes": {
             "type": "integer"
           },
+          "since": {
+            "type": "string",
+            "description": "The anchor actually used for the frozen snapshot"
+          },
+          "locale": {
+            "type": "string",
+            "description": "The locale actually used for the frozen snapshot"
+          },
           "url": {
             "type": "string",
             "description": "The share URL — the one-time token is in the fragment"
@@ -5483,7 +5507,9 @@
           "id",
           "status",
           "url",
-          "passcode"
+          "passcode",
+          "since",
+          "locale"
         ],
         "description": "Creation answer. The passcode is returned once and never re-readable.",
         "examples": [
@@ -5494,6 +5520,8 @@
             "status": "active",
             "max_attempts": 20,
             "lockout_minutes": 15,
+            "since": "2026-09-12",
+            "locale": "el",
             "url": "https://health.example/share#only-in-the-fragment",
             "passcode": "482913"
           }
