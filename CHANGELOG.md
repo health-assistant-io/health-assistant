@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0-rc.12] - 2026-12-12
+
+### Added
+
+- **`GET /status` reports which bridge surfaces are enabled.** The app was learning the server's feature surface by failing — 88 x 404 on every cold start for the timeline, search, summary, share links and grants routes whose flags default off. The handshake now returns `surface_flags`: the enabled names, present (possibly empty) on current servers and absent on older ones, so a client can tell "off" from "this server does not say".
+
 ### Added
 
 - **The bridge status handshake reports the runtime kill-switch surface.** Signed `GET /status` now carries `surface_flags`, the enabled names among `timeline`, `search`, `summary`, `share_links` and `grants`, so a paired client resolves every gated route in one request instead of discovering it through `404 feature_disabled` calls. The key is present on current servers (possibly empty) and absent on older ones, which keeps the per-route 404 fallback. The published schema, fixtures, OpenAPI document and the Kotlin/Python/TS SDK models are regenerated in the same change.
