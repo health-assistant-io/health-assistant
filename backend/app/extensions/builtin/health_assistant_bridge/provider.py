@@ -389,6 +389,15 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
         re.compile(r"^grants/(?P<grant_id>[^/]+)$"),
         "_revoke_grant",
     ),
+    # --- W3.4: deterministic summary + frozen share links (kill-switched) ---
+    ("POST", "summary", "_read_summary"),
+    ("GET", "share-links", "_list_share_links"),
+    ("POST", "share-links", "_create_share_link"),
+    (
+        "DELETE",
+        re.compile(r"^share-links/(?P<link_id>[^/]+)$"),
+        "_revoke_share_link",
+    ),
     ("GET", "ai/sessions", "_ai_list_sessions"),
     ("POST", "ai/chat", "_ai_chat"),
     ("POST", "ai/chat/stream", "_ai_chat_stream"),
@@ -578,6 +587,10 @@ _ROUTE_FEATURE_FLAGS: dict[str, str] = {
     "_read_timeline": "BRIDGE_TIMELINE_ENABLED",
     "_list_grants": "BRIDGE_GRANTS_ENABLED",
     "_revoke_grant": "BRIDGE_GRANTS_ENABLED",
+    "_read_summary": "BRIDGE_SUMMARY_ENABLED",
+    "_list_share_links": "BRIDGE_SHARE_ENABLED",
+    "_create_share_link": "BRIDGE_SHARE_ENABLED",
+    "_revoke_share_link": "BRIDGE_SHARE_ENABLED",
 }
 
 
@@ -615,6 +628,14 @@ PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
     # Revoke is a write and carries its own permission + ADMIN + grantor check
     # in the handler, so it is not in this map.
     "_list_grants": Permission.PATIENT_GRANT,
+    # Deterministic visit summary. The service is authorization-blind; the
+    # handler re-checks the bound patient's reach before touching the cache.
+    "_read_summary": Permission.CLINICAL_READ,
+    # Share links are owner artifacts minted with a URL: all three routes need
+    # ``patient:grant`` + ADMIN reach, never a read permission (a leaked
+    # ``clinical:read`` credential must not create a bearer PHI URL). The
+    # create/list/revoke handlers add the ADMIN + ownership check.
+    "_list_share_links": Permission.PATIENT_GRANT,
     # Documents attached to the bound patient.
     "_list_documents": Permission.DOCUMENT_READ,
     "_list_documents_all": Permission.DOCUMENT_READ,
@@ -3352,6 +3373,325 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 grant,
                 labels.get(grant.grantee_user_id) or labels.get(grant.grantee_doctor_id),
             )
+        return summary
+
+    @staticmethod
+    def _summary_locale(request: Any) -> str:
+        """The app's creation locale (``Accept-Language`` first tag), or ``en``."""
+        raw = getattr(request, "headers", None)
+        value = raw.get("accept-language") if raw is not None else None
+        if not isinstance(value, str):
+            return "en"
+        tag = value.split(",")[0].split(";")[0].strip()
+        return tag if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", tag) else "en"
+
+    @staticmethod
+    def _summary_source(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "kind": item.get("source_type"),
+            "id": item.get("source_id"),
+            "date": item.get("date"),
+            "label": item.get("source_origin") or item.get("source_type"),
+        }
+
+    @classmethod
+    def _summary_item(cls, item: dict[str, Any], *, verb: str | None = None) -> dict[str, Any]:
+        """One app-shaped item; ``source.id`` is always present for provenance."""
+        reference = item.get("reference_range")
+        range_payload = None
+        if isinstance(reference, dict) and (
+            reference.get("low") is not None or reference.get("high") is not None
+        ):
+            range_payload = {"low": reference.get("low"), "high": reference.get("high")}
+        status = item.get("status")
+        if isinstance(status, str):
+            status = status.lower()
+            if status not in {"high", "low", "normal"}:
+                status = "none"
+        else:
+            status = "none"
+        out: dict[str, Any] = {
+            "label": item.get("name")
+            or item.get("title")
+            or item.get("category")
+            or item.get("document_type")
+            or "Record",
+            "value": item.get("value"),
+            "unit": item.get("unit"),
+            "status": status,
+            "range": range_payload,
+            "date": item.get("date"),
+            "source": cls._summary_source(item),
+        }
+        if verb is not None:
+            out["verb"] = verb
+        return out
+
+    @classmethod
+    def _summary_payload(
+        cls,
+        payload: dict[str, Any],
+        *,
+        display_name: str | None,
+        locale: str,
+        requested_format: str,
+    ) -> dict[str, Any]:
+        """Map the deterministic service projection onto the app contract (§10)."""
+        change_verbs = {
+            "observations": "new_result",
+            "examinations": "new_visit",
+            "documents": "new_document",
+            "medications": "started",
+            "allergies": "new_allergy",
+            "vaccines": "new_vaccine",
+        }
+        changes = []
+        raw_changes = payload.get("changes_since") or {}
+        for kind in payload.get("change_order") or tuple(raw_changes):
+            for item in raw_changes.get(kind) or []:
+                changes.append(cls._summary_item(item, verb=change_verbs.get(kind, kind)))
+        changes.sort(key=lambda row: str(row.get("date") or ""), reverse=True)
+
+        def section(kind: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+            return {"kind": kind, "items": items}
+
+        sections = [
+            section("changes", changes),
+            section(
+                "conditions",
+                [cls._summary_item(item) for item in payload.get("active_conditions") or []],
+            ),
+            section(
+                "medications",
+                [cls._summary_item(item) for item in payload.get("current_medications") or []],
+            ),
+            section(
+                "allergies",
+                [cls._summary_item(item) for item in payload.get("allergies") or []],
+            ),
+            section(
+                "vaccines",
+                [cls._summary_item(item) for item in payload.get("vaccines") or []],
+            ),
+            section(
+                "results",
+                [cls._summary_item(item) for item in payload.get("out_of_range_results") or []],
+            ),
+            section(
+                "visits",
+                [cls._summary_item(item) for item in payload.get("recent_visits") or []],
+            ),
+        ]
+        return {
+            "patient": {"display_name": display_name},
+            "since": payload.get("since"),
+            "generated_at": payload.get("generated_at"),
+            "locale": locale,
+            "format": requested_format,
+            "has_data": bool(payload.get("has_data")),
+            "diff_unavailable": False,
+            "sections": sections,
+            "counts": {},
+        }
+
+    async def _read_summary(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``POST /summary`` — the deterministic projection the app renders.
+
+        Body ``{since, format}`` (never a query string: access logs record the
+        request line). The service is authorization-blind, so the route
+        re-checks the principal's ``CLINICAL_READ`` and the bound patient's
+        live reach **before** touching the cache.
+        """
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import ValidationError
+        from app.models.fhir.patient import Patient
+        from app.services.auth.patient_grants import patient_display_name
+        from app.services.clinical.visit_summary_service import MAX_SUMMARY_WINDOW
+        from app.services.clinical.visit_summary_service import (
+            get_or_render_visit_summary as get_or_render,
+        )
+
+        payload = await request.json()
+        if request.query_params:
+            raise BridgeError(
+                422, "validation", "Summary parameters travel in the signed body, not the URL."
+            )
+        if not isinstance(payload, dict):
+            raise BridgeError(422, "validation", "Invalid summary payload.")
+        requested_format = str(payload.get("format") or "html").lower()
+        if requested_format not in {"html", "pdf"}:
+            raise BridgeError(422, "validation", "format must be html or pdf.")
+        patient_id = self._bound_patient_id(integration)
+        locale = self._summary_locale(request)
+        since = payload.get("since")
+        if not since:
+            since = (datetime.datetime.now(datetime.UTC).date() - MAX_SUMMARY_WINDOW).isoformat()
+
+        # Ownership before the cache: a revoked/narrowed principal must not
+        # receive a cached artifact it asked for a moment earlier.
+        await self._authorize_patient_read(integration, Permission.CLINICAL_READ)
+
+        async with AsyncSessionLocal() as db:
+            try:
+                _content, raw = await get_or_render(
+                    db,
+                    tenant_id=integration.tenant_id,
+                    patient_id=patient_id,
+                    since=since,
+                    render_format="html",
+                    include_payload=True,
+                )
+            except ValidationError as exc:
+                raise BridgeError(422, "validation", str(exc)) from exc
+            patient = (
+                await db.execute(
+                    select(Patient.name).where(
+                        Patient.id == patient_id,
+                        Patient.tenant_id == integration.tenant_id,
+                        Patient.deleted_at.is_(None),
+                    )
+                )
+            ).scalar_one_or_none()
+        if raw is None:
+            raise BridgeError(500, "summary_unavailable", "Summary could not be assembled.")
+        return self._summary_payload(
+            raw,
+            display_name=patient_display_name(patient),
+            locale=locale,
+            requested_format=requested_format,
+        )
+
+    async def _share_owner(
+        self, db: Any, integration: UserIntegration
+    ) -> UUID:
+        """The patient an owner may mint links for: ``patient:grant`` + ADMIN
+        reach **and** the connector's human owner is the patient's owner.
+
+        A grant holder — even ADMIN-level — does not get to mint a bearer PHI
+        URL for someone else's record. The accountable user is
+        ``integration.user_id`` (never the machine principal).
+        """
+        from sqlalchemy import select
+
+        from app.core.errors import AuthorizationError
+        from app.models.fhir.patient import Patient
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.auth.access import check_patient_access, require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        actor = await resolve_integration_actor(db, integration)
+        require_principal_permission(actor, Permission.PATIENT_GRANT)
+        await check_patient_access(patient_id, actor, db, required=GrantPermission.ADMIN)
+        owner_id = (
+            await db.execute(
+                select(Patient.user_id).where(
+                    Patient.id == patient_id,
+                    Patient.tenant_id == integration.tenant_id,
+                    Patient.deleted_at.is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if owner_id is None or owner_id != integration.user_id:
+            raise AuthorizationError("Only the patient's owner may manage share links")
+        return patient_id
+
+    async def _list_share_links(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``GET /share-links`` — dates and status only, no token/prefix."""
+        from app.core.database import AsyncSessionLocal
+        from app.services.clinical.share_link_service import link_summary, list_share_links
+
+        async with AsyncSessionLocal() as db:
+            patient_id = await self._share_owner(db, integration)
+            rows = await list_share_links(
+                db, tenant_id=integration.tenant_id, patient_id=patient_id
+            )
+            items = [link_summary(row) for row in rows]
+        return self._read_envelope(items)
+
+    async def _create_share_link(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """``POST /share-links`` — freeze a snapshot, return the code once."""
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import ValidationError
+        from app.services.clinical.share_link_service import (
+            DEFAULT_EXPIRY_DAYS,
+            DEFAULT_PASSCODE_LENGTH,
+            LOCKOUT_MINUTES,
+            create_share_link,
+            link_summary,
+        )
+
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise BridgeError(422, "validation", "Invalid share-link payload.")
+        try:
+            expiry_days = int(payload.get("expiry_days", DEFAULT_EXPIRY_DAYS))
+            passcode_length = int(payload.get("passcode_length", DEFAULT_PASSCODE_LENGTH))
+        except (TypeError, ValueError) as exc:
+            raise BridgeError(422, "validation", "expiry_days and passcode_length must be integers.") from exc
+
+        async with AsyncSessionLocal() as db:
+            patient_id = await self._share_owner(db, integration)
+            try:
+                created = await create_share_link(
+                    db,
+                    tenant_id=integration.tenant_id,
+                    patient_id=patient_id,
+                    created_by_user_id=integration.user_id,
+                    created_by_integration_id=integration.id,
+                    expiry_days=expiry_days,
+                    passcode_length=passcode_length,
+                    locale=self._summary_locale(request),
+                )
+            except ValidationError as exc:
+                raise BridgeError(422, "validation", str(exc)) from exc
+            await db.commit()
+            summary = link_summary(created.link)
+        return {
+            **summary,
+            "max_attempts": created.link.max_attempts,
+            "lockout_minutes": LOCKOUT_MINUTES,
+            "url": created.url,
+            "passcode": created.passcode,
+        }
+
+    async def _revoke_share_link(
+        self, integration: UserIntegration, request: Any, link_id: str
+    ) -> dict[str, Any]:
+        """``DELETE /share-links/{id}`` — revoke immediately (idempotent)."""
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.share_link import ShareLink
+        from app.services.clinical.share_link_service import link_summary, revoke_share_link
+
+        try:
+            resolved_id = UUID(str(link_id))
+        except (TypeError, ValueError):
+            raise BridgeError(404, "not_found", "Share link not found.") from None
+
+        async with AsyncSessionLocal() as db:
+            patient_id = await self._share_owner(db, integration)
+            link = (
+                await db.execute(
+                    select(ShareLink).where(
+                        ShareLink.id == resolved_id,
+                        ShareLink.tenant_id == integration.tenant_id,
+                        ShareLink.patient_id == patient_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if link is None:
+                raise BridgeError(404, "not_found", "Share link not found.")
+            await revoke_share_link(
+                db, link=link, revoked_by_user_id=integration.user_id
+            )
+            await db.commit()
+            summary = link_summary(link)
         return summary
 
     async def _create_examination(

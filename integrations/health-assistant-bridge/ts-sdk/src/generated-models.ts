@@ -12,6 +12,7 @@ export type BridgeErrorCode =
   "payload_too_large" |
   "replay" |
   "stt_failed" |
+  "summary_unavailable" |
   "turn_conflict" |
   "validation";
 
@@ -43,6 +44,7 @@ export const BRIDGE_ERROR_CODES = [
   "payload_too_large",
   "replay",
   "stt_failed",
+  "summary_unavailable",
   "turn_conflict",
   "validation",
 ] as const;
@@ -1203,12 +1205,75 @@ export interface SessionRenameResult {
   updated_at?: string | null;
 }
 
+export interface ShareLinkCreateRequest {
+  expiry_days?: number;
+  passcode_length?: number;
+}
+
+export interface ShareLinkCreated {
+/** Creation answer. The passcode is returned once and never re-readable. */
+  id: string;
+  created_at?: string | null;
+  expires_at?: string | null;
+  status: string;
+  max_attempts?: number;
+  lockout_minutes?: number;
+  url: string;
+  passcode: string;
+}
+
+export interface ShareLinkSummary {
+/** Owner-facing row — never a token or token prefix. */
+  id: string;
+  created_at?: string | null;
+  expires_at?: string | null;
+  status: string;
+  max_attempts?: number;
+  lockout_minutes?: number;
+}
+
 export interface StatusAck {
   status: string;
 }
 
 export interface SuccessAck {
   success: boolean;
+}
+
+export interface SummaryItem {
+  label: string;
+  value?: string;
+  unit?: string | null;
+  status: string;
+  range?: Record<string, unknown> | null;
+  date?: string | null;
+  verb?: string | null;
+  source: SummarySource;
+}
+
+export interface SummaryRequest {
+/** Bridge visit-summary request (W3.4). The anchor travels in the signed body, never the URL, so uvicorn's access log cannot record it. */
+  since?: string | null;
+  format?: string | null;
+}
+
+export interface SummaryResponse {
+  patient: Record<string, unknown>;
+  since: string;
+  generated_at: string;
+  locale: string;
+  format?: string;
+  has_data?: boolean;
+  diff_unavailable?: boolean;
+  sections: Record<string, unknown>[];
+  counts: Record<string, unknown>;
+}
+
+export interface SummarySource {
+  kind: string;
+  id: string;
+  date?: string | null;
+  label?: string | null;
 }
 
 export interface SyncOutcomeCount {

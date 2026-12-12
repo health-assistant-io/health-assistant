@@ -161,6 +161,17 @@ truth and every migration matches it exactly.
 
 #### Migration notes (newest first)
 
+**2026-12-12 — `0044_share_links` (frozen visit-summary share links).**
+Adds `share_links` (tenant-RLS): SHA-256 token hash, bcrypt passcode hash,
+expiry, status, the accountable owner + minting integration, the frozen
+`snapshot_html` rendered at creation, and the global lockout counters
+(`max_attempts` 20 lifetime, 5 per rolling hour, `locked_until`). The public
+page at `/share` serves the stored snapshot only; expired, revoked, unknown and
+wrong-token requests render identical bytes. Disabling/deleting an integration
+or a terminal auth failure revokes its links in the same transaction.
+Lifecycle: `record` (owner artifact, erased with the patient/tenant).
+Downgrade drops the table.
+
 **2026-12-12 — `0043_visit_summary_cache` (deterministic visit summary).**
 Adds `patient_summary_state` (one `summary_dirty_at` watermark per patient) and
 `visit_summary_cache` (rendered HTML/PDF keyed by

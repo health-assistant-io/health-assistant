@@ -42,6 +42,9 @@
     "DELETE notifications/triggers/{trigger_id}": {
       "auth": "hmac"
     },
+    "DELETE share-links/{link_id}": {
+      "auth": "hmac"
+    },
     "DELETE vaccines/{vaccine_id}": {
       "auth": "hmac"
     },
@@ -282,6 +285,9 @@
         }
       ]
     },
+    "GET share-links": {
+      "auth": "hmac"
+    },
     "GET status": {
       "auth": "liveness-or-hmac"
     },
@@ -486,6 +492,12 @@
         "types": "document,medication",
         "limit": 5
       }
+    },
+    "POST share-links": {
+      "auth": "hmac"
+    },
+    "POST summary": {
+      "auth": "hmac"
     },
     "POST sync": {
       "auth": "hmac",
@@ -2379,6 +2391,40 @@
         "request": null,
         "level": "L3"
       },
+      "ShareLinkCreateRequest": {
+        "decode": {
+          "expiry_days": 7,
+          "passcode_length": 6
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "ShareLinkCreated": {
+        "decode": {
+          "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "created_at": "2026-12-12T09:14:00+00:00",
+          "expires_at": "2026-12-19T09:14:00+00:00",
+          "status": "active",
+          "max_attempts": 20,
+          "lockout_minutes": 15,
+          "url": "https://health.example/share#only-in-the-fragment",
+          "passcode": "482913"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "ShareLinkSummary": {
+        "decode": {
+          "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "created_at": "2026-12-12T09:14:00+00:00",
+          "expires_at": "2026-12-19T09:14:00+00:00",
+          "status": "active",
+          "max_attempts": 20,
+          "lockout_minutes": 15
+        },
+        "request": null,
+        "level": "L2"
+      },
       "StatusAck": {
         "decode": {
           "status": "success"
@@ -2399,6 +2445,71 @@
         },
         "request": null,
         "level": "L2"
+      },
+      "SummaryItem": {
+        "decode": {
+          "label": "Potassium",
+          "value": "6.2",
+          "unit": "mmol/L",
+          "status": "high",
+          "range": {
+            "low": 3.5,
+            "high": 5.1
+          },
+          "date": "2026-11-03",
+          "source": {
+            "kind": "observation",
+            "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+            "date": "2026-11-03",
+            "label": "synced"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "SummaryRequest": {
+        "decode": {
+          "since": "2026-01-01",
+          "format": "html"
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "SummaryResponse": {
+        "decode": {
+          "patient": {
+            "display_name": "Maria Owner"
+          },
+          "since": "2026-01-01",
+          "generated_at": "2026-12-12T09:14:00+00:00",
+          "locale": "en",
+          "format": "html",
+          "has_data": true,
+          "diff_unavailable": false,
+          "sections": [
+            {
+              "kind": "changes",
+              "items": []
+            },
+            {
+              "kind": "results",
+              "items": []
+            }
+          ],
+          "counts": {}
+        },
+        "request": null,
+        "level": "L3"
+      },
+      "SummarySource": {
+        "decode": {
+          "kind": "observation",
+          "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+          "date": "2026-11-03",
+          "label": "synced"
+        },
+        "request": null,
+        "level": "L1"
       },
       "SyncOutcomeCount": {
         "decode": {
@@ -2795,6 +2906,17 @@
           "message": "Upstream transcription failed."
         }
       }
+    },
+    {
+      "status": 500,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "summary_unavailable",
+          "message": "Summary could not be assembled."
+        }
+      },
+      "note": "W3.4 — the deterministic projection produced no payload"
     },
     {
       "status": 413,

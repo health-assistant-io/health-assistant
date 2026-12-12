@@ -88,6 +88,9 @@
       "stt_failed": [
         502
       ],
+      "summary_unavailable": [
+        500
+      ],
       "turn_conflict": [
         409
       ],
@@ -1876,6 +1879,375 @@
           "from": "2026-01-01T00:00:00+00:00",
           "to": "2026-12-31T23:59:59+00:00",
           "limit": 20
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummaryRequest": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO date anchor; omitted = the last 12 months (the maximum window)"
+        },
+        "format": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "html | pdf; the payload is format-independent"
+        }
+      },
+      "description": "Bridge visit-summary request (W3.4). The anchor travels in the signed body, never the URL, so uvicorn's access log cannot record it.",
+      "examples": [
+        {
+          "since": "2026-01-01",
+          "format": "html"
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummarySource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "observation | examination | document | medication | allergy | vaccine | clinical_event"
+        },
+        "id": {
+          "type": "string",
+          "description": "Source row id — every number/item traces to one"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "examples": [
+        {
+          "kind": "observation",
+          "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+          "date": "2026-11-03",
+          "label": "synced"
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummaryItem": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Formatted value; quantified results may arrive as JSON numbers, text results as strings"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "high | low | normal | none"
+        },
+        "range": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "low": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "high": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "verb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/components/SummarySource"
+        }
+      },
+      "required": [
+        "label",
+        "status",
+        "source"
+      ],
+      "examples": [
+        {
+          "label": "Potassium",
+          "value": "6.2",
+          "unit": "mmol/L",
+          "status": "high",
+          "range": {
+            "low": 3.5,
+            "high": 5.1
+          },
+          "date": "2026-11-03",
+          "source": {
+            "kind": "observation",
+            "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+            "date": "2026-11-03",
+            "label": "synced"
+          }
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummaryResponse": {
+      "type": "object",
+      "properties": {
+        "patient": {
+          "type": "object",
+          "properties": {
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "since": {
+          "type": "string"
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "has_data": {
+          "type": "boolean"
+        },
+        "diff_unavailable": {
+          "type": "boolean"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "changes | conditions | medications | allergies | vaccines | results | visits"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/SummaryItem"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "items"
+            ]
+          }
+        },
+        "counts": {
+          "type": "object",
+          "description": "Only counts the server actually computed; empty otherwise"
+        }
+      },
+      "required": [
+        "patient",
+        "since",
+        "generated_at",
+        "locale",
+        "sections",
+        "counts"
+      ],
+      "examples": [
+        {
+          "patient": {
+            "display_name": "Maria Owner"
+          },
+          "since": "2026-01-01",
+          "generated_at": "2026-12-12T09:14:00+00:00",
+          "locale": "en",
+          "format": "html",
+          "has_data": true,
+          "diff_unavailable": false,
+          "sections": [
+            {
+              "kind": "changes",
+              "items": []
+            },
+            {
+              "kind": "results",
+              "items": []
+            }
+          ],
+          "counts": {}
+        }
+      ],
+      "x-sdk": true
+    },
+    "ShareLinkCreateRequest": {
+      "type": "object",
+      "properties": {
+        "expiry_days": {
+          "type": "integer",
+          "description": "1-30 days; default 7, maximum 30"
+        },
+        "passcode_length": {
+          "type": "integer",
+          "description": "6 (default) or 8 digits; the server generates it"
+        }
+      },
+      "examples": [
+        {
+          "expiry_days": 7,
+          "passcode_length": 6
+        }
+      ],
+      "x-sdk": true
+    },
+    "ShareLinkSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "status": {
+          "type": "string",
+          "description": "active | expired | revoked | locked"
+        },
+        "max_attempts": {
+          "type": "integer"
+        },
+        "lockout_minutes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "description": "Owner-facing row — never a token or token prefix.",
+      "examples": [
+        {
+          "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "created_at": "2026-12-12T09:14:00+00:00",
+          "expires_at": "2026-12-19T09:14:00+00:00",
+          "status": "active",
+          "max_attempts": 20,
+          "lockout_minutes": 15
+        }
+      ],
+      "x-sdk": true
+    },
+    "ShareLinkCreated": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "status": {
+          "type": "string"
+        },
+        "max_attempts": {
+          "type": "integer"
+        },
+        "lockout_minutes": {
+          "type": "integer"
+        },
+        "url": {
+          "type": "string",
+          "description": "The share URL — the one-time token is in the fragment"
+        },
+        "passcode": {
+          "type": "string",
+          "description": "The one-time 6/8-digit code; shown exactly once"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "url",
+        "passcode"
+      ],
+      "description": "Creation answer. The passcode is returned once and never re-readable.",
+      "examples": [
+        {
+          "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "created_at": "2026-12-12T09:14:00+00:00",
+          "expires_at": "2026-12-19T09:14:00+00:00",
+          "status": "active",
+          "max_attempts": 20,
+          "lockout_minutes": 15,
+          "url": "https://health.example/share#only-in-the-fragment",
+          "passcode": "482913"
         }
       ],
       "x-sdk": true
@@ -9667,6 +10039,21 @@
     },
     {
       "method": "DELETE",
+      "path": "share-links/{link_id}",
+      "pattern": "^share-links/(?P<link_id>[^/]+)$",
+      "handler": "_revoke_share_link",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "link_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "component": "ShareLinkSummary"
+    },
+    {
+      "method": "DELETE",
       "path": "vaccines/{vaccine_id}",
       "pattern": "^vaccines/(?P<vaccine_id>[^/]+)$",
       "handler": "_delete_vaccine",
@@ -10158,6 +10545,15 @@
     },
     {
       "method": "GET",
+      "path": "share-links",
+      "pattern": "share-links",
+      "handler": "_list_share_links",
+      "auth": "hmac",
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "ShareLinkSummary"
+    },
+    {
+      "method": "GET",
       "path": "status",
       "pattern": "status",
       "handler": "_api_status",
@@ -10504,6 +10900,28 @@
         "$ref": "#/components/SearchRequest"
       },
       "component": "SearchResponse"
+    },
+    {
+      "method": "POST",
+      "path": "share-links",
+      "pattern": "share-links",
+      "handler": "_create_share_link",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/ShareLinkCreateRequest"
+      },
+      "component": "ShareLinkCreated"
+    },
+    {
+      "method": "POST",
+      "path": "summary",
+      "pattern": "summary",
+      "handler": "_read_summary",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/SummaryRequest"
+      },
+      "component": "SummaryResponse"
     },
     {
       "method": "POST",

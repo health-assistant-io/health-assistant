@@ -1189,6 +1189,34 @@ data class SessionRenameResult(
 )
 
 @Serializable
+data class ShareLinkCreateRequest(
+    @SerialName("expiry_days") val expiryDays: Int = 0,
+    @SerialName("passcode_length") val passcodeLength: Int = 0,
+)
+
+@Serializable
+data class ShareLinkCreated(
+    val id: String,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    val status: String,
+    @SerialName("max_attempts") val maxAttempts: Int = 0,
+    @SerialName("lockout_minutes") val lockoutMinutes: Int = 0,
+    val url: String,
+    val passcode: String,
+)
+
+@Serializable
+data class ShareLinkSummary(
+    val id: String,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    val status: String,
+    @SerialName("max_attempts") val maxAttempts: Int = 0,
+    @SerialName("lockout_minutes") val lockoutMinutes: Int = 0,
+)
+
+@Serializable
 data class StatusAck(
     val status: String,
 )
@@ -1196,6 +1224,45 @@ data class StatusAck(
 @Serializable
 data class SuccessAck(
     val success: Boolean,
+)
+
+@Serializable
+data class SummaryItem(
+    val label: String,
+    val value: String = "",
+    val unit: String? = null,
+    val status: String,
+    val range: JsonObject? = null,
+    val date: String? = null,
+    val verb: String? = null,
+    val source: SummarySource,
+)
+
+@Serializable
+data class SummaryRequest(
+    val since: String? = null,
+    val format: String? = null,
+)
+
+@Serializable
+data class SummaryResponse(
+    val patient: JsonObject,
+    val since: String,
+    @SerialName("generated_at") val generatedAt: String,
+    val locale: String,
+    val format: String = "",
+    @SerialName("has_data") val hasData: Boolean = false,
+    @SerialName("diff_unavailable") val diffUnavailable: Boolean = false,
+    val sections: List<JsonObject>,
+    val counts: JsonObject,
+)
+
+@Serializable
+data class SummarySource(
+    val kind: String,
+    val id: String,
+    val date: String? = null,
+    val label: String? = null,
 )
 
 @Serializable

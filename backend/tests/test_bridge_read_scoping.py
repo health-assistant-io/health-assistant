@@ -55,6 +55,8 @@ def _enable_search(monkeypatch):
     monkeypatch.setattr(settings, "BRIDGE_SEARCH_ENABLED", True)
     monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", True)
     monkeypatch.setattr(settings, "BRIDGE_GRANTS_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_SUMMARY_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_SHARE_ENABLED", True)
 
 
 async def _make_world(*, scopes: list[str], bind_foreign: bool = False) -> dict:
@@ -191,6 +193,8 @@ PATIENT_READ_ROUTES: list[tuple[str, str]] = [
     ("GET", "biomarkers"),
     ("POST", "search"),
     ("POST", "timeline"),
+    ("POST", "summary"),
+    ("GET", "share-links"),
 ]
 
 

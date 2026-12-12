@@ -69,6 +69,7 @@ POST_BASELINE_TABLES = {
     "notification_dedup_claims": "0037_notification_dedup_claims.py",
     "patient_summary_state": "0043_visit_summary_cache.py",
     "visit_summary_cache": "0043_visit_summary_cache.py",
+    "share_links": "0044_share_links.py",
 }
 
 

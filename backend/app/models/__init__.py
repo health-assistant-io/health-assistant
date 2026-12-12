@@ -110,6 +110,7 @@ from .seed_source_model import (
     SeedSource,
     SeedSourceVersion,
 )
+from .share_link import ShareLink, ShareLinkStatus
 from .system_integration import SystemIntegration
 from .system_setting import SystemSetting
 from .task_log import TaskLog
@@ -242,6 +243,8 @@ __all__ = [
     "SeedItemProvenance",
     "SeedSource",
     "SeedSourceVersion",
+    "ShareLink",
+    "ShareLinkStatus",
     "SystemIntegration",
     "SystemSetting",
     "TaskLog",

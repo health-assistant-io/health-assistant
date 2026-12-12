@@ -1012,6 +1012,10 @@ class Settings(BaseSettings):
     BRIDGE_SEARCH_ENABLED: bool = False
     BRIDGE_TIMELINE_ENABLED: bool = False
     BRIDGE_GRANTS_ENABLED: bool = False
+    # W3.4 — visit summary and the share-link surface are independent
+    # kill-switches (both default off, as every new bridge surface).
+    BRIDGE_SUMMARY_ENABLED: bool = False
+    BRIDGE_SHARE_ENABLED: bool = False
 
     # Channel ownership (W2.0.7): when the companion app has a confirmed
     # push endpoint registered through a bridge integration, the device owns

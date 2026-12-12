@@ -1182,6 +1182,15 @@ async def remove_integration(
         except Exception:
             logger.warning("Token revocation failed for %s — deleting anyway", integration_id)
 
+    # W3.4: a link dies with the credential that minted it. Revoke inside the
+    # delete transaction, before the integration row goes, so a copied bridge
+    # secret cannot leave a live PHI link behind.
+    from app.services.clinical.share_link_service import revoke_share_links_for_integration
+
+    await revoke_share_links_for_integration(
+        db, integration_id=existing.id, tenant_id=existing.tenant_id
+    )
+
     from app.services.integration.integration_principals import (
         active_principal_for_integration,
         delete_for_integration,

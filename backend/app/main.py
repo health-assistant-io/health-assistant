@@ -11,6 +11,8 @@ from nx_auth.headers import HeaderPolicy, SecurityHeadersMiddleware
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.requests import ClientDisconnect
 
+from app.api.public_share import ShareSecurityHeadersMiddleware
+from app.api.public_share import router as public_share_router
 from app.api.readiness import router as readiness_router
 from app.api.v1 import api_router
 from app.catalogs.policy import (
@@ -582,6 +584,11 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts)
 
 # Include routers
 app.include_router(api_router)
+# Public share page (W3.4): the only unauthenticated clinical surface. It sits
+# outside /api/v1 so session middleware never touches it; the route declares
+# ``public`` and ignores session cookies entirely.
+app.include_router(public_share_router)
+app.add_middleware(ShareSecurityHeadersMiddleware)
 # /ready is a root-level ingress probe (plan 64 §1.4) — outside the
 # versioned API on purpose (no /api prefix; the session/CSRF middleware and
 # the authz route gate only ever touch /api/* paths, so the probe needs no

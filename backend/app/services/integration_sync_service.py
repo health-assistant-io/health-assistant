@@ -433,6 +433,15 @@ async def run_sync(
             # already ERROR is not a second one (and is deduped below too).
             transitioning_to_error = integration.status != IntegrationStatus.ERROR
             integration.status = IntegrationStatus.ERROR
+            # W3.4: a terminal auth failure closes the credential's share
+            # links in the same transaction as the status change.
+            from app.services.clinical.share_link_service import (
+                revoke_share_links_for_integration,
+            )
+
+            await revoke_share_links_for_integration(
+                db, integration_id=integration.id, tenant_id=integration.tenant_id
+            )
             await record_failure(db, integration, error_class)
             _write_failed_log(
                 db,

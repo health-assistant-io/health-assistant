@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 133,
+  "componentCount": 140,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -568,6 +568,21 @@
       "python": "L3",
       "ts": "L3"
     },
+    "ShareLinkCreateRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ShareLinkCreated": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "ShareLinkSummary": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
     "StatusAck": {
       "kotlin": "L2",
       "python": "L2",
@@ -582,6 +597,26 @@
       "kotlin": "L2",
       "python": "L2",
       "ts": "L2"
+    },
+    "SummaryItem": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "SummaryRequest": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "SummaryResponse": {
+      "kotlin": "L3",
+      "python": "L3",
+      "ts": "L3"
+    },
+    "SummarySource": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
     },
     "SyncOutcomeCount": {
       "kotlin": "L1",

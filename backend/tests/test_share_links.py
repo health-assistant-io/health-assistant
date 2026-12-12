@@ -1,0 +1,491 @@
+"""W3.4 — bridge summary + share-link management.
+
+The summary route returns the app-shaped projection (sections, source ids,
+counts, generated_at, locale) and re-checks patient reach before touching the
+authorization-blind cache. Share links require ``patient:grant`` + ADMIN reach
+**and** the connector's human owner; only hashes are stored, the passcode is
+returned once, and deleting the minting integration revokes the link.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import select
+
+from app.core.database import AsyncSessionLocal
+from app.core.errors import AuthorizationError
+from app.extensions.builtin.health_assistant_bridge.provider import (
+    HealthAssistantBridgeProvider,
+)
+from app.extensions.sdk import BridgeError
+from app.models.enums import IntegrationStatus
+from app.models.fhir.patient import Observation, Patient
+from app.models.patient_access_grant import (
+    GrantPermission,
+    GrantSource,
+    GrantStatus,
+    PatientAccessGrant,
+)
+from app.models.share_link import ShareLink, ShareLinkStatus
+from app.models.tenant_model import TenantModel
+from app.models.user_integration import UserIntegration
+from app.models.user_model import UserModel
+
+
+@pytest.fixture(autouse=True)
+def _enable_w34(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_SUMMARY_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_SHARE_ENABLED", True)
+
+
+def _request(body: dict | None = None, headers: dict | None = None) -> MagicMock:
+    req = MagicMock()
+    req.query_params = {}
+    req.headers = headers or {}
+    req.json = AsyncMock(return_value=body or {})
+    return req
+
+
+@pytest_asyncio.fixture
+async def world():
+    tenant_id = uuid.uuid4()
+    owner_id = uuid.uuid4()
+    patient_id = uuid.uuid4()
+    integration_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(TenantModel(id=tenant_id, name="Share", slug=f"sh-{tenant_id.hex[:8]}"))
+        await db.flush()
+        db.add(
+            UserModel(
+                id=owner_id,
+                email=f"share-{owner_id.hex[:6]}@test.local",
+                tenant_id=tenant_id,
+                role="ADMIN",
+                full_name="Maria Owner",
+            )
+        )
+        await db.flush()
+        db.add(
+            Patient(
+                id=patient_id,
+                tenant_id=tenant_id,
+                user_id=owner_id,
+                name={"family": "Owner", "given": ["Maria"]},
+                gender="UNKNOWN",
+            )
+        )
+        await db.flush()
+        db.add(
+            UserIntegration(
+                id=integration_id,
+                tenant_id=tenant_id,
+                user_id=owner_id,
+                patient_id=patient_id,
+                provider="health_assistant_bridge",
+                status=IntegrationStatus.ACTIVE,
+                user_config={},
+            )
+        )
+        await db.flush()
+        db.add(
+            Observation(
+                id=uuid.uuid4(),
+                tenant_id=tenant_id,
+                patient_id=patient_id,
+                status="final",
+                code={"text": "Potassium"},
+                subject={"reference": f"Patient/{patient_id}"},
+                effective_datetime=__import__("datetime").datetime(
+                    2026, 11, 11, 9, tzinfo=__import__("datetime").UTC
+                ),
+                value_quantity={"value": 6.2, "unit": "mmol/L"},
+                reference_range=[{"low": {"value": 3.5}, "high": {"value": 5.1}}],
+            )
+        )
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        integration = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration_id))
+        ).scalar_one()
+    return {
+        "tenant_id": tenant_id,
+        "owner_id": owner_id,
+        "patient_id": patient_id,
+        "integration_id": integration_id,
+        "integration": integration,
+    }
+
+
+async def _summary(world, body=None):
+    provider = HealthAssistantBridgeProvider()
+    return await provider.handle_api_request(
+        world["integration"], "summary", "POST", _request(body or {"format": "html"})
+    )
+
+
+async def _create(world, body=None):
+    provider = HealthAssistantBridgeProvider()
+    return await provider.handle_api_request(
+        world["integration"], "share-links", "POST", _request(body or {})
+    )
+
+
+async def _list(world):
+    provider = HealthAssistantBridgeProvider()
+    return await provider.handle_api_request(
+        world["integration"], "share-links", "GET", _request()
+    )
+
+
+async def _revoke(world, link_id):
+    provider = HealthAssistantBridgeProvider()
+    return await provider.handle_api_request(
+        world["integration"], f"share-links/{link_id}", "DELETE", _request()
+    )
+
+
+@pytest.mark.asyncio
+async def test_summary_returns_app_payload_with_source_ids(world):
+    body = await _summary(
+        world,
+        {
+            "since": "2026-01-01",
+            "format": "html",
+        },
+    )
+
+    assert body["patient"]["display_name"] == "Maria Owner"
+    assert body["since"] == "2026-01-01"
+    assert body["generated_at"]
+    assert body["locale"] == "en"
+    assert body["has_data"] is True
+    assert body["counts"] == {}
+    assert [section["kind"] for section in body["sections"]] == [
+        "changes",
+        "conditions",
+        "medications",
+        "allergies",
+        "vaccines",
+        "results",
+        "visits",
+    ]
+    results = body["sections"][5]["items"]
+    assert results and results[0]["label"] == "Potassium"
+    assert results[0]["source"]["kind"] == "observation"
+    assert results[0]["source"]["id"]
+    assert results[0]["range"] == {"low": 3.5, "high": 5.1}
+    for section in body["sections"]:
+        for item in section["items"]:
+            assert item["source"]["id"], "every item traces to a source row"
+
+
+@pytest.mark.asyncio
+async def test_summary_requires_clinical_read(world):
+    from app.services.integration.integration_actor import resolve_integration_actor
+    from app.services.integration.integration_principals import (
+        active_principal_for_integration,
+    )
+
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, world["integration"])
+        principal = await active_principal_for_integration(db, world["integration"])
+        principal.scopes = ["patient:read"]
+        db.add(principal)
+        await db.commit()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await _summary(world)
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_summary_flag_off_404(world, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_SUMMARY_ENABLED", False)
+    with pytest.raises(BridgeError) as exc:
+        await _summary(world)
+    assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
+
+
+@pytest.mark.asyncio
+async def test_create_returns_fragment_url_and_passcode_once(world):
+    created = await _create(world, {"expiry_days": 7, "passcode_length": 6})
+
+    assert created["status"] == "active"
+    assert created["max_attempts"] == 20
+    assert created["lockout_minutes"] == 15
+    assert len(created["passcode"]) == 6 and created["passcode"].isdigit()
+    assert "/share#" in created["url"]
+    token = created["url"].split("#", 1)[1]
+    assert token and token not in created["url"].split("#", 1)[0]
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(ShareLink).where(ShareLink.id == uuid.UUID(created["id"])))
+        ).scalar_one()
+        assert row.token_hash == hashlib.sha256(token.encode()).hexdigest()
+        assert row.passcode_hash != created["passcode"]
+        assert row.passcode_hash.startswith("$2")
+        assert row.snapshot_html
+        assert row.created_by_user_id == world["owner_id"]
+        assert row.created_by_integration_id == world["integration_id"]
+
+    listed = await _list(world)
+    assert [item["id"] for item in listed["data"]] == [created["id"]]
+    serialized = str(listed)
+    assert "token" not in serialized
+    assert created["passcode"] not in serialized
+    assert token not in serialized
+
+
+@pytest.mark.asyncio
+async def test_create_requires_grant_permission_not_clinical_read(world):
+    from app.services.integration.integration_actor import resolve_integration_actor
+    from app.services.integration.integration_principals import (
+        active_principal_for_integration,
+    )
+
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, world["integration"])
+        principal = await active_principal_for_integration(db, world["integration"])
+        principal.scopes = ["clinical:read"]
+        db.add(principal)
+        await db.commit()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await _create(world)
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_grant_holder_cannot_mint_owner_link(world):
+    """A non-owner with an ADMIN-level grant cannot create/list/revoke links."""
+    grantee_id = uuid.uuid4()
+    grantee_integration_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserModel(
+                id=grantee_id,
+                email=f"grantee-{grantee_id.hex[:6]}@test.local",
+                tenant_id=world["tenant_id"],
+                role="ADMIN",
+            )
+        )
+        await db.flush()
+        db.add(
+            PatientAccessGrant(
+                tenant_id=world["tenant_id"],
+                patient_id=world["patient_id"],
+                grantee_user_id=grantee_id,
+                permission=GrantPermission.ADMIN,
+                source=GrantSource.ADMIN,
+                status=GrantStatus.ACTIVE,
+            )
+        )
+        await db.flush()
+        db.add(
+            UserIntegration(
+                id=grantee_integration_id,
+                tenant_id=world["tenant_id"],
+                user_id=grantee_id,
+                patient_id=world["patient_id"],
+                provider="health_assistant_bridge",
+                status=IntegrationStatus.ACTIVE,
+                user_config={},
+            )
+        )
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        integration = (
+            await db.execute(
+                select(UserIntegration).where(UserIntegration.id == grantee_integration_id)
+            )
+        ).scalar_one()
+
+    provider = HealthAssistantBridgeProvider()
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration, "share-links", "POST", _request({})
+        )
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_list_and_revoke_are_patient_scoped(world):
+    created = await _create(world)
+    other_patient = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            Patient(
+                id=other_patient,
+                tenant_id=world["tenant_id"],
+                user_id=world["owner_id"],
+                name={"family": "Other"},
+                gender="UNKNOWN",
+            )
+        )
+        foreign = ShareLink(
+            tenant_id=world["tenant_id"],
+            patient_id=other_patient,
+            token_hash=hashlib.sha256(b"foreign").hexdigest(),
+            passcode_hash="$2b$12$not-a-real-hash",
+            passcode_length=6,
+            expires_at=__import__("datetime").datetime.now(__import__("datetime").UTC),
+            status=ShareLinkStatus.ACTIVE,
+            created_by_user_id=world["owner_id"],
+            snapshot_html="<html></html>",
+        )
+        db.add(foreign)
+        await db.commit()
+        foreign_id = foreign.id
+
+    listed = await _list(world)
+    assert [item["id"] for item in listed["data"]] == [created["id"]]
+
+    with pytest.raises(BridgeError) as exc:
+        await _revoke(world, foreign_id)
+    assert (exc.value.status_code, exc.value.code) == (404, "not_found")
+
+
+@pytest.mark.asyncio
+async def test_revoke_is_immediate_and_idempotent(world):
+    created = await _create(world)
+    first = await _revoke(world, created["id"])
+    second = await _revoke(world, created["id"])
+
+    assert first["status"] == "revoked"
+    assert second["status"] == "revoked"
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ShareLink, uuid.UUID(created["id"]))
+        assert row.status == ShareLinkStatus.REVOKED
+        assert row.revoked_at is not None
+
+
+@pytest.mark.asyncio
+async def test_share_flag_off_404s_all_routes(world, monkeypatch):
+    from app.core.config import settings
+
+    created = await _create(world)
+    monkeypatch.setattr(settings, "BRIDGE_SHARE_ENABLED", False)
+    provider = HealthAssistantBridgeProvider()
+    for method, path in (
+        ("GET", "share-links"),
+        ("POST", "share-links"),
+        ("DELETE", f"share-links/{created['id']}"),
+    ):
+        with pytest.raises(BridgeError) as exc:
+            await provider.handle_api_request(world["integration"], path, method, _request({}))
+        assert (exc.value.status_code, exc.value.code) == (404, "feature_disabled")
+
+
+@pytest.mark.asyncio
+async def test_integration_delete_revokes_its_links(world):
+    from app.api.v1.endpoints.integrations import remove_integration
+    from app.schemas.user import TokenData
+
+    created = await _create(world)
+    token = TokenData(
+        user_id=world["owner_id"],
+        tenant_id=world["tenant_id"],
+        role="ADMIN",
+        email="share@test.local",
+    )
+    async with AsyncSessionLocal() as db:
+        await remove_integration(
+            integration_id=str(world["integration_id"]),
+            patient_id=str(world["patient_id"]),
+            current_user=token,
+            db=db,
+        )
+
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ShareLink, uuid.UUID(created["id"]))
+        assert row.status == ShareLinkStatus.REVOKED
+        assert row.revoked_at is not None
+
+
+@pytest.mark.asyncio
+async def test_provider_disable_revokes_its_links(world, monkeypatch):
+    from app.api.v1.endpoints.admin_integrations import disable_system_integration
+    from app.extensions.registry import integration_registry
+    from app.schemas.user import TokenData
+
+    created = await _create(world)
+
+    async def _noop_initialize(db):
+        return None
+
+    monkeypatch.setattr(integration_registry, "unload", lambda domain: None)
+    monkeypatch.setattr(integration_registry, "initialize", _noop_initialize)
+
+    token = TokenData(
+        user_id=world["owner_id"],
+        tenant_id=world["tenant_id"],
+        role="SYSTEM_ADMIN",
+        email="share@test.local",
+    )
+    async with AsyncSessionLocal() as db:
+        await disable_system_integration(
+            domain="health_assistant_bridge",
+            current_user=token,
+            db=db,
+        )
+
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ShareLink, uuid.UUID(created["id"]))
+        assert row.status == ShareLinkStatus.REVOKED
+
+
+@pytest.mark.asyncio
+async def test_cross_tenant_token_lookup_404s(world):
+    """A link in another tenant is invisible to this bridge credential."""
+    other_tenant = uuid.uuid4()
+    other_owner = uuid.uuid4()
+    other_patient = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(TenantModel(id=other_tenant, name="Other", slug=f"ot-{other_tenant.hex[:8]}"))
+        await db.flush()
+        db.add(
+            UserModel(
+                id=other_owner,
+                email=f"other-{other_owner.hex[:6]}@test.local",
+                tenant_id=other_tenant,
+                role="ADMIN",
+            )
+        )
+        await db.flush()
+        db.add(
+            Patient(
+                id=other_patient,
+                tenant_id=other_tenant,
+                user_id=other_owner,
+                name={"family": "Foreign"},
+                gender="UNKNOWN",
+            )
+        )
+        foreign = ShareLink(
+            tenant_id=other_tenant,
+            patient_id=other_patient,
+            token_hash=hashlib.sha256(b"cross-tenant").hexdigest(),
+            passcode_hash="$2b$12$not-a-real-hash",
+            passcode_length=6,
+            expires_at=__import__("datetime").datetime.now(__import__("datetime").UTC),
+            status=ShareLinkStatus.ACTIVE,
+            created_by_user_id=other_owner,
+            snapshot_html="<html></html>",
+        )
+        db.add(foreign)
+        await db.commit()
+        foreign_id = foreign.id
+
+    with pytest.raises(BridgeError) as exc:
+        await _revoke(world, foreign_id)
+    assert (exc.value.status_code, exc.value.code) == (404, "not_found")
