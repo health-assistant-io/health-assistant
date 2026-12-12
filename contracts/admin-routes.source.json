@@ -1,0 +1,2575 @@
+{
+  "schema": 1,
+  "product": "health-assistant/core",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/admin/anatomy-atlas",
+      "name": "ui.admin.anatomy-atlas",
+      "class": "session",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      },
+      "ui_route": "/admin/anatomy-atlas"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/audit",
+      "name": "ui.admin.audit",
+      "class": "session",
+      "permission": "audit:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.audit",
+      "ui_route": "/admin/audit"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/ai-config",
+      "name": "ui.admin.system.ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "ai.tasks",
+      "ui_route": "/admin/system/ai-config"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/catalogs",
+      "name": "ui.admin.system.catalogs",
+      "class": "session",
+      "permission": "catalog:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/data",
+      "name": "ui.admin.system.data",
+      "class": "session",
+      "resource": "app.data",
+      "scope": "system",
+      "ui_route": "/admin/system/data",
+      "source": "contracts/admin-surface.json ui_route (not yet shipped)",
+      "manual_review": {
+        "reason": "Contract ui_route is not shipped; the shipped page is /admin/system/data-cost",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/data-cost",
+      "name": "ui.admin.system.data-cost",
+      "class": "session",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.data",
+      "manual_review": {
+        "reason": "Data & cost page exists at /admin/system/data-cost; the contract declares /admin/system/data",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 2
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/elevations",
+      "name": "ui.admin.system.elevations",
+      "class": "session",
+      "permission": "break_glass:approve",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/integrations",
+      "name": "ui.admin.system.integrations",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/seed-sources",
+      "name": "ui.admin.system.seed-sources",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/settings",
+      "name": "ui.admin.system.settings",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/storage",
+      "name": "ui.admin.system.storage",
+      "class": "session",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.storage",
+      "manual_review": {
+        "reason": "Route policy resolves settings:read; contract app.storage declares storage:read (not in the permission catalog)",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 2
+      },
+      "ui_route": "/admin/system/storage"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/tenants",
+      "name": "ui.admin.system.tenants",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/tenants/:tenantId",
+      "name": "ui.admin.system.tenants.tenantId",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/tools",
+      "name": "ui.admin.system.tools",
+      "class": "session",
+      "permission": "ai:config_read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "tools.agent",
+      "ui_route": "/admin/system/tools"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/users",
+      "name": "ui.admin.system.users",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.users",
+      "ui_route": "/admin/system/users"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/system/users/:userId",
+      "name": "ui.admin.system.users.userId",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "system",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.users",
+      "ui_route": "/admin/system/users"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/access",
+      "name": "ui.admin.tenant.access",
+      "class": "session",
+      "permission": "patient:grant",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/ai-config",
+      "name": "ui.admin.tenant.ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "ai.tasks",
+      "ui_route": "/admin/tenant/ai-config"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/data-cost",
+      "name": "ui.admin.tenant.data-cost",
+      "class": "session",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.data",
+      "manual_review": {
+        "reason": "Data & cost page exists at /admin/system/data-cost; the contract declares /admin/system/data",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 2
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/elevations",
+      "name": "ui.admin.tenant.elevations",
+      "class": "session",
+      "permission": "break_glass:request",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/identity",
+      "name": "ui.admin.tenant.identity",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/oauth-clients",
+      "name": "ui.admin.tenant.oauth-clients",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/security",
+      "name": "ui.admin.tenant.security",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/seed-sources",
+      "name": "ui.admin.tenant.seed-sources",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/settings",
+      "name": "ui.admin.tenant.settings",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "manual_review": {
+        "reason": "Admin UI route has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 14
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/tools",
+      "name": "ui.admin.tenant.tools",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "tools.agent",
+      "manual_review": {
+        "reason": "Tenant tools page exists; contract tools.agent declares system scope only",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/users",
+      "name": "ui.admin.tenant.users",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "GET",
+      "path": "/admin/tenant/users/:userId",
+      "name": "ui.admin.tenant.users.userId",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/access-elevations",
+      "name": "admin-access-elevations-collection",
+      "class": "session",
+      "permission": "break_glass:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Break-glass elevation queue has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/access-elevations",
+      "name": "admin-access-elevations-collection",
+      "class": "session",
+      "permission": "break_glass:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Break-glass elevation queue has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/access-elevations/{elevation_id}/approve",
+      "name": "admin-access-elevation-action",
+      "class": "session",
+      "permission": "break_glass:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Break-glass elevation queue has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/access-elevations/{elevation_id}/deny",
+      "name": "admin-access-elevation-action",
+      "class": "session",
+      "permission": "break_glass:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Break-glass elevation queue has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/access-elevations/{elevation_id}/revoke",
+      "name": "admin-access-elevation-action",
+      "class": "session",
+      "permission": "break_glass:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Break-glass elevation queue has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit",
+      "name": "admin-audit",
+      "class": "session",
+      "permission": "audit:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.audit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit/export",
+      "name": "admin-audit-export",
+      "class": "session",
+      "permission": "audit:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.audit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit/retention",
+      "name": "admin-audit-retention",
+      "class": "session",
+      "permission": "audit:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.audit",
+      "ui_route": "/admin/audit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit/verify",
+      "name": "admin-audit-verify",
+      "class": "session",
+      "permission": "audit:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.audit",
+      "ui_route": "/admin/audit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/catalogs/import/file",
+      "name": "admin-catalog-import",
+      "class": "session",
+      "permission": "catalog:create",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Catalog import/status admin routes have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/catalogs/import/url",
+      "name": "admin-catalog-import",
+      "class": "session",
+      "permission": "catalog:create",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Catalog import/status admin routes have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/catalogs/pickers",
+      "name": "admin-catalogs-pickers",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Catalog import/status admin routes have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/catalogs/status",
+      "name": "admin-catalogs-status",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Catalog import/status admin routes have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/integrations",
+      "name": "admin-integrations-collection",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/integrations/registration-failures",
+      "name": "admin-integrations",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/integrations/{domain}/disable",
+      "name": "admin-integrations",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/integrations/{domain}/enable",
+      "name": "admin-integrations",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/notifications/broadcast",
+      "name": "admin-broadcast",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Admin notification broadcast has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/seed-sources",
+      "name": "seed-source-collection",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources",
+      "name": "seed-source-collection",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/install-default",
+      "name": "seed-source-install-default",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/apply",
+      "name": "seed-source-version-apply",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/approve",
+      "name": "seed-source-version-approve",
+      "class": "session",
+      "permission": "seed_source:approve",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/plan",
+      "name": "seed-source-version-plan",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/reject",
+      "name": "seed-source-version-reject",
+      "class": "session",
+      "permission": "seed_source:approve",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/revoke",
+      "name": "seed-source-version-revoke",
+      "class": "session",
+      "permission": "seed_source:approve",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/adopt",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/check-updates",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/disable",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/enable",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/pin",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/retire",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/seed-sources/{source_id}/runs",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/seed-sources/{source_id}/runs/{run_id}",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/sync",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/seed-sources/{source_id}/upload",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/seed-sources/{source_id}/versions",
+      "name": "seed-source-item",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/seeds/export.zip",
+      "name": "admin-seeds-export",
+      "class": "session",
+      "permission": "seed_source:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Seed-source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 20
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/system/status",
+      "name": "admin-system-status",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Operator status surface has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/system/storage",
+      "name": "admin-system-storage",
+      "class": "session",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.storage",
+      "manual_review": {
+        "reason": "Route policy resolves settings:read; contract app.storage declares storage:read (not in the permission catalog)",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 2
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants",
+      "name": "admin-tenants-collection",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants",
+      "name": "admin-tenants-collection",
+      "class": "session",
+      "permission": "tenant:create",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/exit-switch",
+      "name": "admin-tenant-exit-switch",
+      "class": "session",
+      "permission": "tenant:switch",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/tenants/{tenant_id}",
+      "name": "admin-tenant-item",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/{tenant_id}",
+      "name": "admin-tenant-item",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/tenants/{tenant_id}",
+      "name": "admin-tenant-item",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/{tenant_id}/audit",
+      "name": "admin-tenant-audit",
+      "class": "session",
+      "permission": "audit:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.audit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/deactivate",
+      "name": "admin-tenant-lifecycle",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/invite",
+      "name": "admin-tenant-invite",
+      "class": "session",
+      "permission": "user:invite",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/reactivate",
+      "name": "admin-tenant-lifecycle",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
+      "name": "admin-tenant-scim-tokens",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
+      "name": "admin-tenant-scim-tokens",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens/{token_id}",
+      "name": "admin-tenant-scim-token-item",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso",
+      "name": "admin-tenant-sso-configs",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso",
+      "name": "admin-tenant-sso-configs",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}",
+      "name": "admin-tenant-sso-config-item",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}",
+      "name": "admin-tenant-sso-config-item",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}/test-connection",
+      "name": "admin-tenant-sso-config-test",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant SSO/SCIM administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 8
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/tenants/{tenant_id}/switch",
+      "name": "admin-tenant-switch",
+      "class": "session",
+      "permission": "tenant:switch",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/tenants/{tenant_id}/users",
+      "name": "admin-tenant-users",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/tenants/{tenant_id}/users/{user_id}",
+      "name": "admin-tenant-user",
+      "class": "session",
+      "permission": "user:role_assign",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/tenants/{tenant_id}/users/{user_id}/mfa",
+      "name": "admin-tenant-user-mfa",
+      "class": "session",
+      "permission": "user:deactivate",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/default-for-task/{task_type}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai-config/models/{model_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/models/{model_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai-config/models/{model_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/providers",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai-config/providers",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai-config/providers/{preset_key}/setup",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai-config/providers/{provider_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/providers/{provider_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai-config/providers/{provider_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/providers/{provider_id}/fetch-external-models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/providers/{provider_id}/models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai-config/providers/{provider_id}/models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai-config/providers/{provider_id}/set-default",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/providers/{provider_id}/with-models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai-config/settings",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "tools.agent",
+      "manual_review": {
+        "reason": "Agent settings route resolves ai:config_write at own scope; contract tools.agent declares system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/summary",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/task-assignments",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai-config/task-assignments",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/task-assignments/active/{task_type}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai-config/task-assignments/{assignment_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/task-assignments/{assignment_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai-config/task-assignments/{assignment_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai-config/usage",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/prices",
+      "name": "ai-pricing",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.data",
+      "manual_review": {
+        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai/prices",
+      "name": "ai-pricing",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.data",
+      "manual_review": {
+        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai/prices/{override_id}",
+      "name": "ai-pricing",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.data",
+      "manual_review": {
+        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/usage/costs",
+      "name": "ai-pricing",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.data",
+      "manual_review": {
+        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy",
+      "name": "anatomy-collection",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/anatomy",
+      "name": "anatomy-collection",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/figures",
+      "name": "anatomy-figures",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/anatomy/figures",
+      "name": "anatomy-figures",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/anatomy/figures/{slug}",
+      "name": "anatomy-figure-item",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/figures/{slug}",
+      "name": "anatomy-figure-item",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/anatomy/figures/{slug}",
+      "name": "anatomy-figure-item",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/figures/{slug}/image",
+      "name": "anatomy-figure-media",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/figures/{slug}/source-image",
+      "name": "anatomy-figure-media",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/anatomy/import",
+      "name": "anatomy-import",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/anatomy/relations",
+      "name": "anatomy-relations",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/anatomy/{identifier}",
+      "name": "anatomy-item",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/{identifier}",
+      "name": "anatomy-item",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/anatomy/{identifier}",
+      "name": "anatomy-item",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/{identifier}/graph",
+      "name": "anatomy-item-read-action",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/anatomy/{identifier}/related",
+      "name": "anatomy-item-read-action",
+      "class": "session",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.anatomy_atlas",
+      "manual_review": {
+        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 17
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/invite",
+      "name": "auth-invite",
+      "class": "session",
+      "permission": "user:invite",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/data-lifecycle/erasures",
+      "name": "lifecycle-erasures",
+      "class": "session",
+      "permission": "lifecycle:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Data-lifecycle retention administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/data-lifecycle/erasures/{request_id}",
+      "name": "lifecycle-erasure",
+      "class": "session",
+      "permission": "lifecycle:request",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Data-lifecycle retention administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/data-lifecycle/ledger/replay",
+      "name": "lifecycle-ledger-replay",
+      "class": "session",
+      "permission": "lifecycle:execute",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Data-lifecycle retention administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/data-lifecycle/retention-policies",
+      "name": "lifecycle-retention-policies",
+      "class": "session",
+      "permission": "lifecycle:execute",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Data-lifecycle retention administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/data-lifecycle/retention-policies/{policy_id}",
+      "name": "lifecycle-retention-policy-item",
+      "class": "session",
+      "permission": "lifecycle:execute",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Data-lifecycle retention administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/data-lifecycle/retention/run",
+      "name": "lifecycle-retention-run",
+      "class": "session",
+      "permission": "lifecycle:execute",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Data-lifecycle retention administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/extensions/sources",
+      "name": "extension-sources-collection",
+      "class": "session",
+      "permission": "source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Extension source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/extensions/sources",
+      "name": "extension-sources-collection",
+      "class": "session",
+      "permission": "source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Extension source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/extensions/sources/versions/{version_id}/approve",
+      "name": "extension-sources",
+      "class": "session",
+      "permission": "source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Extension source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/extensions/sources/versions/{version_id}/posture",
+      "name": "extension-sources",
+      "class": "session",
+      "permission": "source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Extension source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/extensions/sources/versions/{version_id}/revoke",
+      "name": "extension-sources",
+      "class": "session",
+      "permission": "source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Extension source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/extensions/sources/{source_id}/sync",
+      "name": "extension-sources",
+      "class": "session",
+      "permission": "source:manage",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Extension source administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 6
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/import/backup",
+      "name": "import-backup",
+      "class": "session",
+      "permission": "import:fhir",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Backup import has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/admin",
+      "name": "notifications-admin-feed",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Notification admin feed has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 3
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/admin/stats",
+      "name": "notifications-admin-stats",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Notification admin feed has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 3
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications/admin/{notification_id}/delivery",
+      "name": "notifications-admin-delivery",
+      "class": "session",
+      "permission": "tenant:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Notification admin feed has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 3
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/oauth/clients",
+      "name": "oauth-clients-collection",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "OAuth client administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/oauth/clients",
+      "name": "oauth-clients-collection",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "OAuth client administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/oauth/clients/{client_row_id}",
+      "name": "oauth-clients",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "OAuth client administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/oauth/clients/{client_row_id}",
+      "name": "oauth-clients",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "OAuth client administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/oauth/clients/{client_row_id}/rotate-secret",
+      "name": "oauth-clients",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "OAuth client administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 5
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/system",
+      "name": "settings-system",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System/tenant settings have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/system",
+      "name": "settings-system",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System/tenant settings have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/settings/tenant",
+      "name": "settings-tenant",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System/tenant settings have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/settings/tenant",
+      "name": "settings-tenant",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System/tenant settings have no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 4
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenants/{tenant_id}",
+      "name": "tenant-self-update",
+      "class": "session",
+      "permission": "tenant:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tenants/{tenant_id}/security-policy",
+      "name": "tenant-security-policy",
+      "class": "session",
+      "permission": "settings:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/tenants/{tenant_id}/security-policy",
+      "name": "tenant-security-policy",
+      "class": "session",
+      "permission": "settings:write",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "Tenant administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 12
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users",
+      "name": "users-collection",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users",
+      "name": "users-collection",
+      "class": "session",
+      "permission": "user:invite",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/{user_id}",
+      "name": "users-item",
+      "class": "session",
+      "permission": "user:deactivate",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/{user_id}",
+      "name": "users-item",
+      "class": "session",
+      "permission": "user:read",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/users/{user_id}",
+      "name": "users-item",
+      "class": "session",
+      "permission": "user:role_assign",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{user_id}/force-logout",
+      "name": "users-item-security-action",
+      "class": "session",
+      "permission": "user:deactivate",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/users/{user_id}/reset-password",
+      "name": "users-item-security-action",
+      "class": "session",
+      "permission": "user:deactivate",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "app.users",
+      "ui_route": "/admin/tenant/users"
+    },
+    {
+      "method": "GET",
+      "path": "/settings/ai-config",
+      "name": "ui.settings.ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "scope": "user",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "resource": "ai.tasks",
+      "ui_route": "/settings/ai-config"
+    }
+  ]
+}
