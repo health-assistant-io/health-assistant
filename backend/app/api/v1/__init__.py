@@ -151,7 +151,9 @@ session_gated_router.include_router(
 )
 session_gated_router.include_router(ai_assistance_tools_router, prefix="/tools")
 session_gated_router.include_router(
-    ai_assistance_tools_alias_router, prefix="/ai-assistance", deprecated=True  # gate-allow: deprecated
+    ai_assistance_tools_alias_router,
+    prefix="/ai-assistance",
+    deprecated=True,  # gate-allow: deprecated
 )
 session_gated_router.include_router(personas_router)
 session_gated_router.include_router(
