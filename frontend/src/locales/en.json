@@ -3953,7 +3953,6 @@
     "access_readonly": "Read-only",
     "empty": "No personas yet",
     "empty_filtered": "No personas match your filters",
-    "empty_hint": "Create a persona to change the tone, language or tools of the assistant.",
     "loading": "Loading personas…",
     "load_error": "Could not load personas.",
     "retry": "Retry",

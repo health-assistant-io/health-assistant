@@ -3965,7 +3965,6 @@
     "access_readonly": "Solo lectura",
     "empty": "Aún no hay personas",
     "empty_filtered": "Ninguna persona coincide con los filtros",
-    "empty_hint": "Crea una persona para cambiar el tono, el idioma o las herramientas.",
     "loading": "Cargando personas…",
     "load_error": "No se pudieron cargar las personas.",
     "retry": "Reintentar",

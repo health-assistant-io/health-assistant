@@ -3965,7 +3965,6 @@
     "access_readonly": "Lecture seule",
     "empty": "Aucune persona pour l'instant",
     "empty_filtered": "Aucune persona ne correspond aux filtres",
-    "empty_hint": "Créez une persona pour changer le ton, la langue ou les outils de l'assistant.",
     "loading": "Chargement des personas…",
     "load_error": "Impossible de charger les personas.",
     "retry": "Réessayer",

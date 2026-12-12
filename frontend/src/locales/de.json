@@ -3953,7 +3953,6 @@
     "access_readonly": "Schreibgeschützt",
     "empty": "Noch keine Personas",
     "empty_filtered": "Keine Personas passen zu den Filtern",
-    "empty_hint": "Erstellen Sie eine Persona, um Ton, Sprache oder Tools des Assistenten zu ändern.",
     "loading": "Personas werden geladen…",
     "load_error": "Personas konnten nicht geladen werden.",
     "retry": "Erneut versuchen",

@@ -3941,7 +3941,6 @@
     "access_readonly": "只读",
     "empty": "还没有人格",
     "empty_filtered": "没有人格符合筛选条件",
-    "empty_hint": "创建人格以改变助手的语气、语言或工具。",
     "loading": "正在加载人格…",
     "load_error": "无法加载人格。",
     "retry": "重试",
