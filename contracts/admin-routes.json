@@ -823,6 +823,16 @@
     {
       "class": "session",
       "method": "POST",
+      "name": "admin-tenant-personas-duplicate",
+      "path": "/api/v1/admin/personas/{persona_id}/duplicate",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "method": "POST",
       "name": "admin-tenant-personas-publish",
       "path": "/api/v1/admin/personas/{persona_id}/publish",
       "permission": "persona:write",
@@ -1286,6 +1296,16 @@
       "name": "admin-system-personas-diff",
       "path": "/api/v1/admin/system/personas/{persona_id}/diff",
       "permission": "persona:read",
+      "resource": "tools.personas",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "method": "POST",
+      "name": "admin-system-personas-duplicate",
+      "path": "/api/v1/admin/system/personas/{persona_id}/duplicate",
+      "permission": "persona:write",
       "resource": "tools.personas",
       "scope": "system",
       "source": "backend/app/core/authz/route_policy.py (resolved)"

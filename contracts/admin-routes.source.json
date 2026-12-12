@@ -2902,6 +2902,26 @@
       "scope": "system",
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "tools.personas"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/personas/{persona_id}/duplicate",
+      "name": "admin-tenant-personas-duplicate",
+      "permission": "persona:write",
+      "class": "session",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "tools.personas"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/system/personas/{persona_id}/duplicate",
+      "name": "admin-system-personas-duplicate",
+      "permission": "persona:write",
+      "class": "session",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "tools.personas"
     }
   ]
 }
