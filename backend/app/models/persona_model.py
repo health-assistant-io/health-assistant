@@ -39,6 +39,16 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from app.models.base import Base, SoftDeleteMixin, UUIDMixin
+from app.models.persona_enums import (
+    Activation,
+    LocaleSource,
+    LocaleStatus,
+    PersonaScope,
+    PersonaStatus,
+    TemplateEngine,
+    ToolMode,
+    persona_enum,
+)
 
 _SCOPE_CHECK = "scope IN ('system', 'tenant', 'user')"
 _SCOPE_OWNER_CHECK = (
@@ -110,7 +120,7 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
 
     key = Column(String(80), nullable=False)
     seed_key = Column(String(200), nullable=True)
-    scope = Column(String(10), nullable=False)
+    scope = Column(persona_enum(PersonaScope, 10), nullable=False)
     tenant_id = Column(
         PG_UUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),
@@ -126,7 +136,7 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
     description = Column(String(160), nullable=False, server_default=text("''"))
     icon = Column(String(40), nullable=False, server_default=text("'sparkles'"))
     accent = Column(String(20), nullable=False, server_default=text("'neutral'"))
-    status = Column(String(12), nullable=False, server_default=text("'draft'"))
+    status = Column(persona_enum(PersonaStatus, 12), nullable=False, server_default=text("'draft'"))
     current_version_id = Column(PG_UUID(as_uuid=True), nullable=True)
     forked_from_id = Column(
         PG_UUID(as_uuid=True),
@@ -178,7 +188,9 @@ class AIPersonaVersion(Base, UUIDMixin):
     version = Column(Integer, nullable=False)
     default_locale = Column(String(20), nullable=False, server_default=text("'en'"))
     prompt_template = Column(Text, nullable=False, server_default=text("''"))
-    template_engine = Column(String(20), nullable=False, server_default=text("'restricted'"))
+    template_engine = Column(
+        persona_enum(TemplateEngine, 20), nullable=False, server_default=text("'restricted'")
+    )
     variables_schema = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     response_language = Column(String(20), nullable=False, server_default=text("'auto'"))
     language_notes = Column(String(500), nullable=False, server_default=text("''"))
@@ -224,8 +236,12 @@ class AIPersonaLocale(Base, UUIDMixin):
     description = Column(String(160), nullable=False, server_default=text("''"))
     language_notes = Column(String(500), nullable=False, server_default=text("''"))
     prompt_template = Column(Text, nullable=True)
-    status = Column(String(12), nullable=False, server_default=text("'published'"))
-    source = Column(String(10), nullable=False, server_default=text("'authored'"))
+    status = Column(
+        persona_enum(LocaleStatus, 12), nullable=False, server_default=text("'published'")
+    )
+    source = Column(
+        persona_enum(LocaleSource, 10), nullable=False, server_default=text("'authored'")
+    )
     source_hash = Column(String(64), nullable=False)
     reviewed_by = Column(
         PG_UUID(as_uuid=True),
@@ -253,7 +269,7 @@ class AIPersonaToolRule(Base, UUIDMixin):
         nullable=False,
     )
     tool_key = Column(String(128), nullable=False)
-    mode = Column(String(10), nullable=False, server_default=text("'inherit'"))
+    mode = Column(persona_enum(ToolMode, 10), nullable=False, server_default=text("'inherit'"))
 
 
 class AIPersonaSkillDefault(Base, UUIDMixin):
@@ -284,7 +300,7 @@ class AIPersonaSkillDefault(Base, UUIDMixin):
         ForeignKey("ai_skill_pack_versions.id", ondelete="SET NULL"),
         nullable=True,
     )
-    activation = Column(String(10), nullable=False, server_default=text("'off'"))
+    activation = Column(persona_enum(Activation, 10), nullable=False, server_default=text("'off'"))
     variables = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     priority = Column(Integer, nullable=False, server_default=text("0"))
 
@@ -316,7 +332,7 @@ class AIPersonaDefault(Base, UUIDMixin):
         ),
     )
 
-    scope = Column(String(10), nullable=False)
+    scope = Column(persona_enum(PersonaScope, 10), nullable=False)
     tenant_id = Column(
         PG_UUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),

@@ -27,6 +27,14 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from app.models.base import Base, UUIDMixin
+from app.models.persona_enums import (
+    Activation,
+    LocaleSource,
+    LocaleStatus,
+    PersonaScope,
+    TemplateEngine,
+    persona_enum,
+)
 
 _SCOPE_CHECK = "scope IN ('system', 'tenant', 'user')"
 _SCOPE_OWNER_CHECK = (
@@ -97,7 +105,7 @@ class AISkillPack(Base, UUIDMixin):
 
     key = Column(String(80), nullable=False)
     seed_key = Column(String(200), nullable=True)
-    scope = Column(String(10), nullable=False)
+    scope = Column(persona_enum(PersonaScope, 10), nullable=False)
     tenant_id = Column(
         PG_UUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),
@@ -111,7 +119,7 @@ class AISkillPack(Base, UUIDMixin):
     name = Column(String(80), nullable=False)
     name_normalized = Column(String(120), nullable=False)
     description = Column(String(160), nullable=False, server_default=text("''"))
-    status = Column(String(12), nullable=False, server_default=text("'draft'"))
+    status = Column(persona_enum(LocaleStatus, 12), nullable=False, server_default=text("'draft'"))
     created_by = Column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
@@ -150,9 +158,11 @@ class AISkillPackVersion(Base, UUIDMixin):
     version = Column(Integer, nullable=False)
     default_locale = Column(String(20), nullable=False, server_default=text("'en'"))
     instructions_template = Column(Text, nullable=False, server_default=text("''"))
-    template_engine = Column(String(20), nullable=False, server_default=text("'restricted'"))
+    template_engine = Column(
+        persona_enum(TemplateEngine, 20), nullable=False, server_default=text("'restricted'")
+    )
     variables_schema = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
-    activation = Column(String(10), nullable=False, server_default=text("'off'"))
+    activation = Column(persona_enum(Activation, 10), nullable=False, server_default=text("'off'"))
     tool_keys = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     risk_class = Column(String(20), nullable=True)
     capabilities = Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
@@ -196,8 +206,12 @@ class AISkillPackLocale(Base, UUIDMixin):
     revision = Column(Integer, nullable=False, server_default=text("1"))
     name = Column(String(80), nullable=False)
     description = Column(String(160), nullable=False, server_default=text("''"))
-    status = Column(String(12), nullable=False, server_default=text("'published'"))
-    source = Column(String(10), nullable=False, server_default=text("'authored'"))
+    status = Column(
+        persona_enum(LocaleStatus, 12), nullable=False, server_default=text("'published'")
+    )
+    source = Column(
+        persona_enum(LocaleSource, 10), nullable=False, server_default=text("'authored'")
+    )
     source_hash = Column(String(64), nullable=False)
     reviewed_by = Column(
         PG_UUID(as_uuid=True),

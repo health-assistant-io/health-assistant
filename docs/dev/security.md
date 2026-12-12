@@ -45,7 +45,7 @@ python3 "$DEV/scripts/generate-admin-routes.py" --repo-root . \
 python3 "$DEV/scripts/check-admin-surface.py" --workspace "$WORKSPACE" --strict
 ```
 
-## Step-up, admin audit and secrets (plan 88b)
+## Step-up, admin audit and secrets
 
 - **Step-up is handler-enforced.** `app/services/auth/step_up.py` carries the
   product-agnostic action vocabulary (`role_change`, `reset_credential`,

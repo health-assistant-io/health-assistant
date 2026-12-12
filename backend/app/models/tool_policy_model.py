@@ -24,6 +24,12 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 
 from app.models.base import Base, UUIDMixin
+from app.models.persona_enums import (
+    AllowlistMode,
+    PersonaScope,
+    ToolDecision,
+    persona_enum,
+)
 
 _SCOPE_CHECK = "scope IN ('system', 'tenant', 'user')"
 _SCOPE_OWNER_CHECK = (
@@ -64,7 +70,7 @@ class AIToolPolicySet(Base, UUIDMixin):
         ),
     )
 
-    scope = Column(String(10), nullable=False)
+    scope = Column(persona_enum(PersonaScope, 10), nullable=False)
     tenant_id = Column(
         PG_UUID(as_uuid=True),
         ForeignKey("tenants.id", ondelete="CASCADE"),
@@ -75,7 +81,9 @@ class AIToolPolicySet(Base, UUIDMixin):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=True,
     )
-    allowlist_mode = Column(String(10), nullable=False, server_default=text("'open'"))
+    allowlist_mode = Column(
+        persona_enum(AllowlistMode, 10), nullable=False, server_default=text("'open'")
+    )
     updated_by = Column(
         PG_UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="SET NULL"),
@@ -108,7 +116,7 @@ class AIToolPolicy(Base, UUIDMixin):
         nullable=False,
     )
     tool_key = Column(String(128), nullable=False)
-    decision = Column(String(10), nullable=False)
+    decision = Column(persona_enum(ToolDecision, 10), nullable=False)
     locked = Column(Boolean, nullable=False, server_default=text("false"))
     # Reserved tool-config binding; tools.* owns the profile rows, so this is
     # a plain UUID (no cross-lane FK), exactly like the policy contract.

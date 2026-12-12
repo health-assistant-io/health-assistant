@@ -114,7 +114,7 @@ truth and every migration matches it exactly.
   documented Timescale delta — a named cleanup job owns it.
 - **Tombstones**: hard delete is the default. `deleted_at` exists on the
   FHIR-R4-exposed resources, where a deleted resource must answer `410 Gone`,
-  and on `ai_personas` (plan 87c): a persona is archived + tombstoned so an
+  and on `ai_personas`: a persona is archived + tombstoned so an
   existing conversation keeps its pinned version while a new chat can no
   longer select it; the hard-delete path is only the user/tenant FK cascade.
   The set is pinned by `tests/test_schema_parameters.py` and
