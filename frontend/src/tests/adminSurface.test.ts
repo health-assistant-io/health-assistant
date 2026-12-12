@@ -18,9 +18,9 @@ import sourceJson from '../../../contracts/admin-routes.source.json';
  * health home is covered, permissions/scopes are not silently downgraded, and
  * the source and manifest cannot drift apart.
  *
- * `tools.personas` is declared `pending` by plan 87 and has not shipped in
- * health yet; its homes are allowed to be absent, exactly like the family
- * gate's pending warnings. Every other declared home is required.
+ * `tools.personas` is `aligned` after the plan 88 adoption step, so its
+ * tenant/system admin homes and the personal `/settings/personas` home are
+ * all required.
  */
 
 interface ContractResource {
@@ -89,13 +89,6 @@ const source = sourceJson as unknown as { schema: number; product: string; route
 
 const SCOPES = ['system', 'tenant', 'user'];
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
-
-/**
- * The user `/settings/personas` home is exercised by `settingsMap.test.ts`;
- * this admin manifest intentionally declares only the tenant/system homes.
- * Every admin home of a shipped resource is required.
- */
-const USER_SETTINGS_HOMES = new Set(['/settings/personas']);
 
 const configFor = (resourceId: string) =>
   contract.resources.find((resource) => resource.id === resourceId)?.product_configs?.[
@@ -243,8 +236,8 @@ export function auditAdminSurface(
     }
   }
 
-  // Contract -> manifest: every declared health home (except the user
-  // settings home) must be represented by at least one real route row.
+  // Contract -> manifest: every declared health home must be represented by
+  // at least one real route row.
   for (const resource of surface.resources) {
     const config = resource.product_configs?.[PRODUCT];
     if (!config || config.adoption?.status === 'n/a') continue;
@@ -253,7 +246,6 @@ export function auditAdminSurface(
       findings.push(`resource ${resource.id}: no manifest route`);
     }
     for (const ui of Object.values(config.ui_routes ?? {})) {
-      if (USER_SETTINGS_HOMES.has(ui)) continue;
       if (!declaredUi.has(ui)) {
         findings.push(`contract ui_route ${ui} for ${resource.id} is missing from manifest`);
       }
@@ -284,27 +276,31 @@ describe('admin-surface route manifest', () => {
     expect(manifest.routes.length).toBeGreaterThan(0);
   });
 
-  it('every declared health resource is represented (persona adoption stays pending)', () => {
+  it('every declared health resource is represented (persona adoption is aligned)', () => {
     const represented = new Set(manifest.routes.map((route) => route.resource));
     for (const resource of contract.resources) {
       const config = resource.product_configs?.[PRODUCT];
       if (!config || config.adoption?.status === 'n/a') continue;
       expect(represented.has(resource.id)).toBe(true);
     }
-    // Plan 87c T5 ships the surfaces; the contract's adoption flag is flipped
-    // by the plan owner after the post-merge verify, not by the UI slice.
-    expect(configFor('tools.personas')?.adoption?.status).toBe('pending');
+    // The plan 88 adoption step flips tools.personas after the surfaces and
+    // the user-persona route rows ship.
+    expect(configFor('tools.personas')?.adoption?.status).toBe('aligned');
   });
 
-  it('maps the persona admin routes to tools.personas with persona:* permissions', () => {
+  it('maps the persona routes to tools.personas with persona:* permissions', () => {
     const personaRoutes = manifest.routes.filter(
       (route) => route.resource === 'tools.personas',
     );
     expect(personaRoutes.length).toBeGreaterThan(0);
     for (const route of personaRoutes) {
       expect(['persona:read', 'persona:write']).toContain(route.permission);
-      expect(['tenant', 'system']).toContain(route.scope);
       expect(route.class).toBe('session');
+      if (route.variant === 'user') {
+        expect(route.scope).toBe('user');
+      } else {
+        expect(['tenant', 'system']).toContain(route.scope);
+      }
     }
 
     // Every mutating route is persona:write; reads are persona:read.
