@@ -305,7 +305,7 @@ async def test_foreign_tenant_denial_is_identical_and_system_admin_reads(
 
     created = await async_client.post(
         f"{CANONICAL}/providers",
-        headers=await auth_headers(admin_b),
+        headers=await auth_headers(admin_b, step_up=True),
         json={
             "name": "Tenant B Provider",
             "provider_type": "openai",
