@@ -36,6 +36,7 @@ from app.models.share_link import ShareLink, ShareLinkStatus
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
+from tests._principal_helpers import narrow_principal
 
 
 @pytest.fixture(autouse=True)
@@ -189,16 +190,8 @@ async def test_summary_returns_app_payload_with_source_ids(world):
 
 @pytest.mark.asyncio
 async def test_summary_requires_clinical_read(world):
-    from app.services.integration.integration_actor import resolve_integration_actor
-    from app.services.integration.integration_principals import (
-        active_principal_for_integration,
-    )
-
     async with AsyncSessionLocal() as db:
-        await resolve_integration_actor(db, world["integration"])
-        principal = await active_principal_for_integration(db, world["integration"])
-        principal.scopes = ["patient:read"]
-        db.add(principal)
+        await narrow_principal(db, world["integration"], ["patient:read"])
         await db.commit()
 
     with pytest.raises(AuthorizationError) as exc:
@@ -281,16 +274,8 @@ async def test_create_returns_fragment_url_and_passcode_once(world):
 
 @pytest.mark.asyncio
 async def test_create_requires_grant_permission_not_clinical_read(world):
-    from app.services.integration.integration_actor import resolve_integration_actor
-    from app.services.integration.integration_principals import (
-        active_principal_for_integration,
-    )
-
     async with AsyncSessionLocal() as db:
-        await resolve_integration_actor(db, world["integration"])
-        principal = await active_principal_for_integration(db, world["integration"])
-        principal.scopes = ["clinical:read"]
-        db.add(principal)
+        await narrow_principal(db, world["integration"], ["clinical:read"])
         await db.commit()
 
     with pytest.raises(AuthorizationError) as exc:

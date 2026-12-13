@@ -8,6 +8,11 @@ This module replaces owner-role impersonation for machine work. An
   capabilities, on first use) and returns a ``TokenData`` that carries the
   principal's **own** scopes — never the owner's whole role. The owner stays
   the accountable human (``user_id`` for audit + the permission ceiling).
+- A provisioning-owned principal (no bearer credential) **converges** on every
+  provision/resolve: the stored scopes are reset to the current declared
+  ceiling ∩ the owner's live role, so a capability the manifest gained after
+  provisioning reaches pre-existing integrations (audited once per change).
+  An explicitly minted credential keeps the scopes chosen for it.
 - Every use re-intersects the stored scope set with the owner's **live** role
   and the extension manifest's derived capability scopes, so a demotion, a
   manifest change or a consent revocation narrows the principal immediately.
@@ -36,6 +41,7 @@ from nx_auth import opaque
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core import tenant_context
 from app.core.authz.permissions import Permission
@@ -141,6 +147,60 @@ def _live_scopes(row: IntegrationPrincipal, owner: UserModel, domain: str | None
             continue
         effective.append(permission)
     return [permission.value for permission in Permission if permission in effective]
+
+
+def _ceiling_scopes(owner: UserModel, domain: str | None) -> list[str]:
+    """The current declared ceiling ∩ the owner's live role, canonically ordered."""
+    held = permissions_for(Role(owner.role))
+    declared = derive_permissions(domain)
+    return [
+        permission.value
+        for permission in Permission
+        if permission in held and permission in declared
+    ]
+
+
+async def _converge_live_principal(
+    db: AsyncSession,
+    row: IntegrationPrincipal,
+    integration: UserIntegration,
+    *,
+    actor_id: UUID | None,
+) -> IntegrationPrincipal:
+    """Reset a provisioning-owned principal to the current declared ceiling.
+
+    Only a principal the provisioner owns (no bearer credential) converges: a
+    credential minted through :func:`create_principal` or rotation keeps the
+    scopes an operator chose for it. The reset both adds a capability the
+    manifest gained and drops one it no longer declares; a real change (or an
+    out-of-vocabulary leftover) is audited once. A revoked row never reaches
+    here.
+    """
+    if row.secret_hash is not None:
+        return row
+    try:
+        owner = await _load_owner(db, row.owner_user_id)
+    except NotFoundError:
+        return row
+    if str(owner.tenant_id) != str(row.tenant_id):
+        return row
+    target = _ceiling_scopes(owner, integration.provider)
+    if target == list(row.scopes or []):
+        return row
+    prior = {"scopes": list(row.scopes or [])}
+    row.scopes = target
+    row.updated_by = actor_id or owner.id
+    flag_modified(row, "scopes")
+    db.add(row)
+    await db.flush()
+    await _audit(
+        db,
+        "integration_principal.scopes_converged",
+        row,
+        actor_id=actor_id or owner.id,
+        prior=prior,
+    )
+    return row
 
 
 def _audit_payload(row: IntegrationPrincipal) -> dict[str, Any]:
@@ -302,14 +362,16 @@ async def provision_for_integration(
 ) -> IntegrationPrincipal | None:
     """Provision the integration's principal from its declared capabilities.
 
-    Returns the existing live row when one is present, ``None`` when the
+    Returns the existing live row with its scopes converged to the current
+    declared ceiling ∩ the owner's live role (a provisioning-owned principal
+    only — a minted credential keeps its chosen scopes), ``None`` when the
     extension declares no data-bearing capability (a chat-only connector has
     no ingest identity), and a freshly flushed row otherwise. A revoked row is
     **not** silently replaced — revocation is a decision, not a gap.
     """
     existing = await active_principal_for_integration(db, integration)
     if existing is not None:
-        return existing
+        return await _converge_live_principal(db, existing, integration, actor_id=actor_id)
 
     revoked = (
         (
@@ -395,13 +457,14 @@ def principal_from_row(
 async def _ensure_provisioned(
     integration: UserIntegration,
 ) -> IntegrationPrincipal | None:
-    """Provision on first use in a **short-lived** session.
+    """Provision or converge on use in a **short-lived** session.
 
     Resolution may be called from read paths and from concurrent request
     turns; writing into the caller's long-lived transaction (and auditing
     there) would let two turns block each other on the principal row or the
-    audit chain. The provisioning transaction is therefore its own and
-    commits immediately; the caller re-reads the row afterwards.
+    audit chain, and read-only sessions never commit a convergence. The
+    provisioning transaction is therefore its own and commits immediately;
+    the caller re-reads the row afterwards.
     """
     from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
 
@@ -410,8 +473,9 @@ async def _ensure_provisioned(
     async with AsyncSessionLocal() as session:
         existing = await active_principal_for_integration(session, integration)
         if existing is not None:
-            return existing
-        row = await provision_for_integration(session, integration)
+            row = await _converge_live_principal(session, existing, integration, actor_id=None)
+        else:
+            row = await provision_for_integration(session, integration)
         await session.commit()
         if row is not None:
             await session.refresh(row)
@@ -445,6 +509,12 @@ async def resolve_actor(db: AsyncSession, integration: UserIntegration) -> Token
     owner = await _load_owner(db, row.owner_user_id)
     if str(owner.tenant_id) != str(row.tenant_id):
         raise AuthorizationError("Integration principal owner is outside its tenant")
+    if row.secret_hash is None and _ceiling_scopes(owner, integration.provider) != list(
+        row.scopes or []
+    ):
+        converged = await _ensure_provisioned(integration)
+        if converged is not None:
+            row = converged
     principal = principal_from_row(row, owner, domain=integration.provider)
     if not principal.integration_permissions:
         raise AuthorizationError(

@@ -34,6 +34,7 @@ from app.models.fhir.vaccine import PatientImmunization
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
+from tests._principal_helpers import narrow_principal
 
 
 @pytest.fixture(autouse=True)
@@ -766,10 +767,6 @@ async def test_update_examination_cross_patient_404(bridge_with_two_patients):
 async def test_update_examination_requires_clinical_write(bridge_with_two_patients):
     """A narrowed clinical-read-only principal cannot edit an examination."""
     from app.core.errors import AuthorizationError
-    from app.services.integration.integration_actor import resolve_integration_actor
-    from app.services.integration.integration_principals import (
-        active_principal_for_integration,
-    )
 
     ctx = bridge_with_two_patients
     integration = await _load_integration(ctx["integration_id"])
@@ -780,11 +777,9 @@ async def test_update_examination_requires_clinical_write(bridge_with_two_patien
         method="POST",
         request=_post_request({"date": "2026-08-08"}),
     )
-    # Provisioning happened on the create; narrow the stored scopes.
+    # Provisioning happened on the create; issue a clinical-read-only credential.
     async with AsyncSessionLocal() as db:
-        await resolve_integration_actor(db, integration)
-        principal = await active_principal_for_integration(db, integration)
-        principal.scopes = ["clinical:read"]
+        await narrow_principal(db, integration, ["clinical:read"])
         await db.commit()
 
     with pytest.raises(AuthorizationError) as exc:
@@ -802,10 +797,6 @@ async def test_update_examination_write_only_403_and_unchanged(bridge_with_two_p
     """The PUT response is a full read, so CLINICAL_READ is required too."""
     from app.core.errors import AuthorizationError
     from app.models.examination_model import ExaminationModel
-    from app.services.integration.integration_actor import resolve_integration_actor
-    from app.services.integration.integration_principals import (
-        active_principal_for_integration,
-    )
 
     ctx = bridge_with_two_patients
     integration = await _load_integration(ctx["integration_id"])
@@ -817,9 +808,7 @@ async def test_update_examination_write_only_403_and_unchanged(bridge_with_two_p
         request=_post_request({"date": "2026-08-08", "notes": "original"}),
     )
     async with AsyncSessionLocal() as db:
-        await resolve_integration_actor(db, integration)
-        principal = await active_principal_for_integration(db, integration)
-        principal.scopes = ["clinical:write"]
+        await narrow_principal(db, integration, ["clinical:write"])
         await db.commit()
 
     with pytest.raises(AuthorizationError) as exc:
