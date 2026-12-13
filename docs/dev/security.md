@@ -19,18 +19,23 @@ route inventory that the code gates consume.
   and `/api/v1/settings/tenant` are in the manifest even though their paths do
   not start with `/admin`.
 - Health's contract-mapped resources are `app.users`, `ai.tasks`, `app.audit`,
-  `app.storage`, `app.data`, `tools.agent` and `app.anatomy_atlas`. Every other
-  real admin route in the manifest carries an explicit `manual_review` owned by
-  health (target phase 3, expiry `2027-01-15`): tenant/seed-source/SSO
-  administration, elevations, integrations, catalog import, data lifecycle,
-  extension sources, OAuth clients, settings, AI provider/model configuration,
-  data-cost pricing and anatomy reads. The review reason records the exact
-  mismatch; a route is never dropped silently.
-- `tools.personas` is declared `pending` with homes
-  `/admin/system/personas`, `/admin/tenant/personas` and `/settings/personas`.
-  Those homes are allowed to be absent from the route manifest until the
-  persona slice ships; the family gate reports them as pending warnings, not
-  findings. Do not fabricate persona routes.
+  `app.storage`, `app.data`, `tools.agent`, `app.anatomy_atlas` and
+  `tools.personas`. All eight are `aligned`; each row declares the shipped homes
+  and the real permission surface: `app.data` homes
+  `/admin/system/data-cost` + `/admin/tenant/data-cost` over `ai:config_read`,
+  `app.storage` over `settings:read`, `tools.agent` tenant+system over
+  `ai:config_*`, `ai.tasks`/`tools.agent`/`app.data` handler-authoritative over
+  their own route floor, and `app.anatomy_atlas` over `catalog:read`. Remaining
+  `manual_review` rows are the product-specific API routes owned by health
+  (target phase 3, expiry `2027-01-15`): tenant/seed-source/SSO administration,
+  elevations, integrations, catalog import, data lifecycle, extension sources,
+  OAuth clients, settings, AI provider/model configuration, data-cost pricing
+  and anatomy reads. The review reason records the exact mismatch; a route is
+  never dropped silently.
+- `tools.personas` homes are `/admin/system/personas`,
+  `/admin/tenant/personas` and `/settings/personas`; the persona routes are in
+  the manifest and the family gate reports the resource as `aligned`. Do not
+  fabricate persona routes.
 - `frontend/src/tests/adminSurface.test.ts` is the conformance wall. It proves
   route ↔ resource coverage, rejects an undeclared resource, a missing
   non-pending home, a downgraded permission/scope, an incomplete review and
@@ -47,13 +52,19 @@ python3 "$DEV/scripts/check-admin-surface.py" --workspace "$WORKSPACE" --strict
 
 ## Step-up, admin audit and secrets
 
-- **Step-up is handler-enforced.** `app/services/auth/step_up.py` carries the
-  product-agnostic action vocabulary (`role_change`, `reset_credential`,
-  `force_logout`, `delete`, `export`, `tenant_switch`, `bulk`, `break_glass`,
-  `grant_admin`, `mfa_change`). The handlers for user update/reset/
-  force-logout/delete/bulk, tenant user update/MFA, tenant switch/hard-delete
-  and audit export call `step_up.enforce(...)` before mutating; a UI
-  confirmation alone is never authorization.
+- **Step-up is handler-enforced where the contract claims it.** The
+  `app/services/auth/step_up.py` action vocabulary is `role_change`,
+  `reset_credential`, `force_logout`, `delete`, `export`, `tenant_switch`,
+  `bulk`, `break_glass`, `grant_admin`, `mfa_change` and `persona_admin`. The
+  handlers for user update/reset/force-logout/delete/bulk, tenant user
+  update/MFA, tenant switch/hard-delete, audit export and persona
+  admin mutations call `step_up.enforce(...)` before mutating; a UI
+  confirmation alone is never authorization. The admin-surface declaration
+  mirrors that wiring: `app.users`, `app.audit` and `tools.personas` are
+  `mechanism`, while `ai.tasks` is a dated `delta` because `ai_config.py`
+  does not call the step-up service (its mutations are audit-transactional but
+  not re-authenticated) — do not upgrade that row without wiring an existing
+  action.
 - **Admin mutations are transactional with audit.** User create/update/reset
   and the tenant-user update write the required `audit_events` row on the
   request session before commit, so an audit failure rolls the change back.

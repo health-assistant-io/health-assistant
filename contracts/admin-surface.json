@@ -448,8 +448,8 @@
             "user"
           ],
           "route_floor": {
-            "system": "system",
-            "tenant": "tenant",
+            "system": "own",
+            "tenant": "own",
             "user": "own"
           },
           "visibility": {
@@ -457,7 +457,7 @@
             "scope_predicate": "user_id = actor.id OR tenant_id = actor.tenant OR actor.system",
             "read_scope": "system/tenant/user",
             "write_scope": "system/tenant/user",
-            "list_test": "tests/test_admin_surface.py::test_ai_task_scope"
+            "list_test": "backend/tests/test_admin_surface_declarations.py::test_ai_task_handler_scope"
           },
           "defaulting": {
             "chain": [
@@ -477,16 +477,8 @@
             "unlock_action": "lock"
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "reason": "The ai-config API routes still resolve at own scope while the contract declares tenant/system route floors; the manifest carries an owned manual_review until the handler-authoritative declaration lands.",
-            "allowlist": [
-              "/admin/tenant/ai-config",
-              "/admin/system/ai-config",
-              "/settings/ai-config"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -508,9 +500,15 @@
               "lock"
             ],
             "step_up": {
-              "mode": "mechanism"
+              "mode": "delta",
+              "owner": "health",
+              "target_phase": "3",
+              "expiry": "2027-01-15",
+              "reason": "ai_config.py does not call the health step-up service for AI provider/model/task-assignment and settings mutations, so the dashboard records the missing re-authentication proof as a dated delta rather than claiming a mechanism that is not wired."
             }
-          }
+          },
+          "handler_authoritative": true,
+          "handler_test": "backend/tests/test_admin_surface_declarations.py::test_ai_task_handler_scope"
         },
         "study-assistant": {
           "placement": {
@@ -1159,23 +1157,22 @@
           "route_floor": {
             "system": "system"
           },
+          "permission": {
+            "permission_catalog": {
+              "read": "settings:read"
+            }
+          },
           "visibility": {
             "owner_field": null,
             "scope_predicate": "actor.system",
             "read_scope": "system",
             "write_scope": "none",
-            "list_test": "tests/test_admin_surface.py::test_storage_scope"
+            "list_test": "frontend/src/tests/adminSurface.test.ts"
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "reason": "The storage routes resolve settings:read while the contract declares storage:read, which is not in the health permission catalog; the manifest carries an owned manual_review.",
-            "allowlist": [
-              "/admin/system/storage"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1264,31 +1261,35 @@
             "admin_nav": "Data"
           },
           "ui_routes": {
-            "system": "/admin/system/data"
+            "system": "/admin/system/data-cost",
+            "tenant": "/admin/tenant/data-cost"
           },
           "scopes": [
-            "system"
+            "system",
+            "tenant"
           ],
           "route_floor": {
-            "system": "system"
+            "system": "own",
+            "tenant": "own"
+          },
+          "handler_authoritative": true,
+          "handler_test": "backend/tests/test_admin_surface_declarations.py::test_data_cost_handler_authority",
+          "permission": {
+            "permission_catalog": {
+              "read": "ai:config_read"
+            }
           },
           "visibility": {
             "owner_field": null,
-            "scope_predicate": "actor.system",
-            "read_scope": "system",
+            "scope_predicate": "actor.system OR tenant_id = actor.tenant",
+            "read_scope": "system/tenant",
             "write_scope": "none",
-            "list_test": "tests/test_admin_surface.py::test_data_scope"
+            "list_test": "backend/tests/test_admin_surface_declarations.py::test_data_cost_handler_authority"
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "reason": "The declared ui_route /admin/system/data is not shipped (the real page is /admin/system/data-cost) and the routes resolve ai:config_read while the contract declares data:read; the manifest carries an owned manual_review.",
-            "allowlist": [
-              "/admin/system/data"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1344,31 +1345,28 @@
             "admin_nav": "Tools"
           },
           "ui_routes": {
-            "system": "/admin/system/tools"
+            "system": "/admin/system/tools",
+            "tenant": "/admin/tenant/tools"
           },
           "scopes": [
-            "system"
+            "system",
+            "tenant"
           ],
           "route_floor": {
-            "system": "system"
+            "system": "own",
+            "tenant": "own"
           },
           "visibility": {
             "owner_field": null,
-            "scope_predicate": "actor.system",
-            "read_scope": "system",
-            "write_scope": "system",
-            "list_test": "tests/test_admin_surface.py::test_agent_scope"
+            "scope_predicate": "actor.system OR tenant_id = actor.tenant",
+            "read_scope": "system/tenant",
+            "write_scope": "system/tenant",
+            "list_test": "backend/tests/test_admin_surface_declarations.py::test_agent_settings_handler_scope"
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "reason": "The tenant tools page ships and /api/v1/ai-config/settings resolves own scope while the contract declares system only; the manifest carries an owned manual_review.",
-            "allowlist": [
-              "/admin/system/tools"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
@@ -1392,7 +1390,9 @@
               "owner": "health",
               "expiry": "2027-01-15"
             }
-          }
+          },
+          "handler_authoritative": true,
+          "handler_test": "backend/tests/test_admin_surface_declarations.py::test_agent_settings_handler_scope"
         }
       }
     },
@@ -1443,31 +1443,32 @@
             "system"
           ],
           "route_floor": {
-            "system": "system"
+            "system": "own"
           },
           "visibility": {
             "owner_field": null,
-            "scope_predicate": "actor.system",
-            "read_scope": "system",
+            "scope_predicate": "actor.system OR catalog grant",
+            "read_scope": "grant",
             "write_scope": "none",
-            "list_test": "tests/test_admin_surface.py::test_atlas_scope"
+            "list_test": "backend/tests/test_admin_surface_declarations.py::test_anatomy_catalog_authority"
           },
           "delete_semantics": "none",
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "health",
-            "target_phase": "3",
-            "expiry": "2027-01-15",
-            "reason": "The anatomy routes enforce catalog:* at grant scope while the contract declares atlas:read at system; the manifest carries an owned manual_review.",
-            "allowlist": [
-              "/admin/anatomy-atlas"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
               "run": "ci/admin-surface",
               "command": "pnpm test -- --run adminSurface",
               "exit": 0,
               "date": "2026-12-11"
+            }
+          },
+          "handler_authoritative": true,
+          "handler_test": "backend/tests/test_admin_surface_declarations.py::test_anatomy_catalog_authority",
+          "permission": {
+            "permission_catalog": {
+              "read": "catalog:read"
             }
           }
         }
@@ -1795,9 +1796,8 @@
               "delete"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "health",
-              "expiry": "2027-01-15"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up.py::test_persona_admin_is_its_own_step_up_action"
             },
             "export_caps": {
               "max_rows": 500,

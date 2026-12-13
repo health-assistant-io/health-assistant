@@ -635,15 +635,9 @@
           ]
         },
         "app.data": {
-          "status": "pending",
+          "status": "n/a",
           "owner": "health",
-          "phase": "89-4d",
-          "expiry": "2027-06-30",
-          "reason": "Health has no live /api/v1/admin/system/data route; the shipped surface is /api/v1/data-lifecycle/* plus the /admin/system/data-cost UI page, so the declared canonical system data path cannot be proven until that endpoint exists.",
-          "conformance": "backend/tests/test_api_surface.py",
-          "variants": [
-            "admin-system"
-          ]
+          "reason": "Health exposes Data & Cost as the admin UI `/admin/system/data-cost` over the AI usage API (`/api/v1/ai/usage/costs`); there is no separate app.data API path, so the canonical `/admin/system/data` route is not mounted."
         },
         "ai.providers": {
           "status": "aligned",

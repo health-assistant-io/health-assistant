@@ -4,16 +4,10 @@
   "routes": [
     {
       "class": "session",
-      "manual_review": {
-        "baseline_count": 17,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
-        "target_phase": "3"
-      },
       "method": "GET",
       "name": "ui.admin.anatomy-atlas",
       "path": "/admin/anatomy-atlas",
+      "permission": "catalog:read",
       "resource": "app.anatomy_atlas",
       "scope": "system",
       "source": "frontend/src/App.tsx (RequirePermission)",
@@ -59,36 +53,14 @@
     },
     {
       "class": "session",
-      "manual_review": {
-        "baseline_count": 1,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Contract ui_route is not shipped; the shipped page is /admin/system/data-cost",
-        "target_phase": "3"
-      },
-      "method": "GET",
-      "name": "ui.admin.system.data",
-      "path": "/admin/system/data",
-      "resource": "app.data",
-      "scope": "system",
-      "source": "contracts/admin-surface.json ui_route (not yet shipped)",
-      "ui_route": "/admin/system/data"
-    },
-    {
-      "class": "session",
-      "manual_review": {
-        "baseline_count": 2,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Data & cost page exists at /admin/system/data-cost; the contract declares /admin/system/data",
-        "target_phase": "3"
-      },
       "method": "GET",
       "name": "ui.admin.system.data-cost",
       "path": "/admin/system/data-cost",
+      "permission": "ai:config_read",
       "resource": "app.data",
       "scope": "system",
-      "source": "frontend/src/App.tsx (RequirePermission)"
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "ui_route": "/admin/system/data-cost"
     },
     {
       "class": "session",
@@ -167,16 +139,10 @@
     },
     {
       "class": "session",
-      "manual_review": {
-        "baseline_count": 2,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Route policy resolves settings:read; contract app.storage declares storage:read (not in the permission catalog)",
-        "target_phase": "3"
-      },
       "method": "GET",
       "name": "ui.admin.system.storage",
       "path": "/admin/system/storage",
+      "permission": "settings:read",
       "resource": "app.storage",
       "scope": "system",
       "source": "frontend/src/App.tsx (RequirePermission)",
@@ -276,18 +242,14 @@
     },
     {
       "class": "session",
-      "manual_review": {
-        "baseline_count": 2,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Data & cost page exists at /admin/system/data-cost; the contract declares /admin/system/data",
-        "target_phase": "3"
-      },
       "method": "GET",
       "name": "ui.admin.tenant.data-cost",
       "path": "/admin/tenant/data-cost",
+      "permission": "ai:config_read",
       "resource": "app.data",
-      "source": "frontend/src/App.tsx (RequirePermission)"
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "ui_route": "/admin/tenant/data-cost"
     },
     {
       "class": "session",
@@ -398,19 +360,14 @@
     },
     {
       "class": "session",
-      "manual_review": {
-        "baseline_count": 1,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Tenant tools page exists; contract tools.agent declares system scope only",
-        "target_phase": "3"
-      },
       "method": "GET",
       "name": "ui.admin.tenant.tools",
       "path": "/admin/tenant/tools",
       "permission": "ai:config_read",
       "resource": "tools.agent",
-      "source": "frontend/src/App.tsx (RequirePermission)"
+      "scope": "tenant",
+      "source": "frontend/src/App.tsx (RequirePermission)",
+      "ui_route": "/admin/tenant/tools"
     },
     {
       "class": "session",
@@ -1378,16 +1335,10 @@
     },
     {
       "class": "session",
-      "manual_review": {
-        "baseline_count": 2,
-        "expiry": "2027-01-15",
-        "owner": "health",
-        "reason": "Route policy resolves settings:read; contract app.storage declares storage:read (not in the permission catalog)",
-        "target_phase": "3"
-      },
       "method": "GET",
       "name": "admin-system-storage",
       "path": "/api/v1/admin/system/storage",
+      "permission": "settings:read",
       "resource": "app.storage",
       "scope": "system",
       "source": "backend/app/core/authz/route_policy.py (resolved)"
@@ -1952,7 +1903,7 @@
         "baseline_count": 7,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "reason": "AI task configuration routes resolve ai:config_* at own scope; the handler enforces the tenant/system/user target via check_scope_access.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2248,7 +2199,7 @@
         "baseline_count": 1,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Agent settings route resolves ai:config_write at own scope; contract tools.agent declares system",
+        "reason": "Agent settings route resolves ai:config_write at own scope; the handler enforces the tenant/system target via check_scope_access.",
         "target_phase": "3"
       },
       "method": "PUT",
@@ -2474,7 +2425,7 @@
         "baseline_count": 4,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2489,7 +2440,7 @@
         "baseline_count": 4,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "target_phase": "3"
       },
       "method": "PUT",
@@ -2504,7 +2455,7 @@
         "baseline_count": 4,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "target_phase": "3"
       },
       "method": "DELETE",
@@ -2696,7 +2647,7 @@
         "baseline_count": 7,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "reason": "AI task configuration routes resolve ai:config_* at own scope; the handler enforces the tenant/system/user target via check_scope_access.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2714,7 +2665,7 @@
         "baseline_count": 7,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "reason": "AI task configuration routes resolve ai:config_* at own scope; the handler enforces the tenant/system/user target via check_scope_access.",
         "target_phase": "3"
       },
       "method": "POST",
@@ -2803,7 +2754,7 @@
         "baseline_count": 4,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2818,7 +2769,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2833,7 +2784,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "POST",
@@ -2848,7 +2799,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2863,7 +2814,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "POST",
@@ -2878,7 +2829,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "DELETE",
@@ -2893,7 +2844,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2908,7 +2859,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "PATCH",
@@ -2923,7 +2874,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2938,7 +2889,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -2953,7 +2904,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "POST",
@@ -2968,7 +2919,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "POST",
@@ -2983,7 +2934,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "DELETE",
@@ -2998,7 +2949,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -3013,7 +2964,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "PATCH",
@@ -3028,7 +2979,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",
@@ -3043,7 +2994,7 @@
         "baseline_count": 17,
         "expiry": "2027-01-15",
         "owner": "health",
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "target_phase": "3"
       },
       "method": "GET",

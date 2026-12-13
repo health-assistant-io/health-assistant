@@ -35,15 +35,24 @@ interface ContractResource {
       placement?: { shell?: string; admin_nav?: string };
       scopes?: string[];
       ui_routes?: Record<string, string>;
+      route_floor?: Record<string, string>;
+      handler_authoritative?: boolean;
+      handler_test?: string;
       permission?: { permission_catalog?: Record<string, string> };
       safety?: {
         destructive?: string[];
         confirmation?: string;
         bulk_erase_forbidden?: boolean;
         requires_step_up?: string[];
-        step_up?: { mode?: string };
+        step_up?: {
+          mode?: string;
+          owner?: string;
+          expiry?: string;
+          reason?: string;
+          test?: string;
+        };
       };
-      adoption?: { status?: string; expiry?: string };
+      adoption?: { status?: string; expiry?: string; reason?: string };
     }
   >;
 }
@@ -360,6 +369,82 @@ describe('admin-surface route manifest', () => {
       const slice = app.slice(index, index + 320);
       expect(slice).toContain('RequirePermission');
       expect(slice).toMatch(/permission="persona:(read|write)"/);
+    }
+  });
+
+  it('declares the shipped data-cost and storage admin surfaces honestly', () => {
+    const data = configFor('app.data')!;
+    expect(data.adoption?.status).toBe('aligned');
+    expect(data.scopes).toEqual(['system', 'tenant']);
+    expect(data.ui_routes).toEqual({
+      system: '/admin/system/data-cost',
+      tenant: '/admin/tenant/data-cost',
+    });
+    expect(data.permission?.permission_catalog?.read).toBe('ai:config_read');
+    expect(data.handler_authoritative).toBe(true);
+    expect(data.handler_test).toContain('test_admin_surface_declarations');
+
+    const storage = configFor('app.storage')!;
+    expect(storage.adoption?.status).toBe('aligned');
+    expect(storage.permission?.permission_catalog?.read).toBe('settings:read');
+
+    const dataRows = manifest.routes.filter((route) => route.resource === 'app.data');
+    for (const home of ['/admin/system/data-cost', '/admin/tenant/data-cost']) {
+      const row = dataRows.find((route) => route.ui_route === home);
+      expect(row, `${home} must be in the manifest`).toBeDefined();
+      expect(row!.permission).toBe('ai:config_read');
+    }
+    // The never-shipped contract path must not survive in the manifest.
+    expect(dataRows.some((route) => route.ui_route === '/admin/system/data')).toBe(false);
+  });
+
+  it('declares the tenant tools page and the handler-authoritative ai surfaces', () => {
+    const tools = configFor('tools.agent')!;
+    expect(tools.adoption?.status).toBe('aligned');
+    expect(tools.scopes).toEqual(['system', 'tenant']);
+    expect(tools.ui_routes?.tenant).toBe('/admin/tenant/tools');
+    expect(tools.handler_authoritative).toBe(true);
+    expect(tools.handler_test).toContain('test_admin_surface_declarations');
+
+    const tenantTools = manifest.routes.find(
+      (route) => route.ui_route === '/admin/tenant/tools',
+    );
+    expect(tenantTools?.permission).toBe('ai:config_read');
+    expect(tenantTools?.scope).toBe('tenant');
+
+    const tasks = configFor('ai.tasks')!;
+    expect(tasks.adoption?.status).toBe('aligned');
+    expect(tasks.handler_authoritative).toBe(true);
+    expect(tasks.handler_test).toContain('test_admin_surface_declarations');
+  });
+
+  it('maps the anatomy admin surface to catalog:read', () => {
+    const anatomy = configFor('app.anatomy_atlas')!;
+    expect(anatomy.adoption?.status).toBe('aligned');
+    expect(anatomy.permission?.permission_catalog?.read).toBe('catalog:read');
+    expect(anatomy.handler_authoritative).toBe(true);
+    const row = manifest.routes.find(
+      (route) => route.ui_route === '/admin/anatomy-atlas',
+    );
+    expect(row?.permission).toBe('catalog:read');
+  });
+
+  it('claims step-up only where the health step-up service is enforced', () => {
+    const personas = configFor('tools.personas')!;
+    expect(personas.safety?.step_up?.mode).toBe('mechanism');
+    expect(personas.safety?.step_up?.test).toContain(
+      'test_persona_admin_is_its_own_step_up_action',
+    );
+
+    const tasks = configFor('ai.tasks')!;
+    expect(tasks.safety?.step_up?.mode).toBe('delta');
+    expect(tasks.safety?.step_up?.owner).toBe('health');
+    expect(tasks.safety?.step_up?.reason).toBeTruthy();
+    expect(isValidDate(tasks.safety?.step_up?.expiry)).toBe(true);
+    expect(tasks.safety?.step_up?.expiry! >= today()).toBe(true);
+
+    for (const rid of ['app.users', 'app.audit']) {
+      expect(configFor(rid)!.safety?.step_up?.mode).toBe('mechanism');
     }
   });
 
