@@ -3631,7 +3631,8 @@
     "unavailable_no_factor": "Aucun facteur d’authentification n’est disponible sur ce compte. Demandez de l’aide à votre administrateur.",
     "unavailable_no_session_family": "Cette connexion ne peut pas être réauthentifiée. Reconnectez-vous, puis réessayez.",
     "unavailable_account_unavailable": "Ce compte n’est plus disponible.",
-    "action_persona_admin": "publier ou modifier une persona"
+    "action_persona_admin": "publier ou modifier une persona",
+    "action_ai_config": "modifier la configuration de l’IA"
   },
   "enterprise": {
     "title": "Identité d’entreprise",

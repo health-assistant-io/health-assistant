@@ -3607,7 +3607,8 @@
     "unavailable_no_factor": "此账户没有可用的身份验证因素。请联系管理员寻求帮助。",
     "unavailable_no_session_family": "无法重新验证此次登录。请重新登录后重试。",
     "unavailable_account_unavailable": "此账户已不可用。",
-    "action_persona_admin": "发布或更改人格"
+    "action_persona_admin": "发布或更改人格",
+    "action_ai_config": "更改 AI 配置"
   },
   "enterprise": {
     "title": "企业身份",

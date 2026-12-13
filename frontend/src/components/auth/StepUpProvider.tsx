@@ -15,6 +15,7 @@ const ACTION_LABEL_KEYS: Record<string, string> = {
   grant_admin: 'step_up.action_grant_admin',
   mfa_change: 'step_up.action_mfa_change',
   persona_admin: 'step_up.action_persona_admin',
+  ai_config: 'step_up.action_ai_config',
 };
 
 function actionLabel(t: TFunction, action: string): string {
