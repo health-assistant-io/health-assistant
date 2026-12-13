@@ -11,6 +11,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-13
+
+First stable release of the 0.15 line. It collects everything the W1-W3 waves put
+into the server: Health Connect ingest with per-row identity, the dose ledger,
+medication escalation and the weekly digest, PHI-free push, one owner per
+notification channel, the records bridge (documents, examinations, search,
+timeline, grants), the deterministic visit summary with frozen share links, and
+the revocation chain that reaches a device.
+
+The release candidates that led here are kept below; this section is the summary,
+not a re-description. Notable operator-facing changes across the line:
+
+- **A real device can use the bridge.** The integration proxy budget is 300
+  requests a minute sustained with a 120-per-10-second burst (configurable), and
+  `GET /status` reports which optional surfaces are enabled, so a client stops
+  asking for features that are switched off.
+- **Revocation reaches the phone.** A deleted or disabled integration answers a
+  typed `integration_revoked`, the notice is delivered before the target is
+  retired, and a disabled domain stops serving.
+- **Shared summaries are frozen snapshots** rendered with the anchor and language
+  the patient previewed, behind a passcode that is stored only as a hash.
+- **Every new surface is behind a switch that defaults off**, and a missing
+  setting means off.
+
 ### Changed
 
 - **AI configuration has canonical `/ai` paths.** Providers, models and task assignments are served at `/api/v1/ai/providers`, `/api/v1/ai/models` and `/api/v1/ai/tasks`; the frontend calls those paths. The old `/api/v1/ai-config/{providers,models,task-assignments}` routes stay mounted for one compatibility window and answer with `Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`, while product-specific `summary`, `settings`, `default-for-task`, `usage` and the public `provider-presets` surface remain under `/ai-config`. Authz, scope guards and cross-tenant/user denials are unchanged.
