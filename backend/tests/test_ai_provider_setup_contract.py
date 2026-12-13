@@ -980,14 +980,16 @@ async def test_scope_aware_setup_creates_rows_at_the_requested_scope(
             "sub": "sysadmin2@test.local",
             "tenant_id": str(user_ctx["tenant_id"]),
             "role": "SYSTEM_ADMIN",
-        }
+        },
+        step_up=True,
     )
     admin_headers = await headers_for_claims(
         {
             "sub": "tenantadmin@test.local",
             "tenant_id": str(user_ctx["tenant_id"]),
             "role": "ADMIN",
-        }
+        },
+        step_up=True,
     )
 
     # SYSTEM scope

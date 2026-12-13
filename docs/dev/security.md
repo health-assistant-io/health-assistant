@@ -55,16 +55,20 @@ python3 "$DEV/scripts/check-admin-surface.py" --workspace "$WORKSPACE" --strict
 - **Step-up is handler-enforced where the contract claims it.** The
   `app/services/auth/step_up.py` action vocabulary is `role_change`,
   `reset_credential`, `force_logout`, `delete`, `export`, `tenant_switch`,
-  `bulk`, `break_glass`, `grant_admin`, `mfa_change` and `persona_admin`. The
-  handlers for user update/reset/force-logout/delete/bulk, tenant user
-  update/MFA, tenant switch/hard-delete, audit export and persona
-  admin mutations call `step_up.enforce(...)` before mutating; a UI
-  confirmation alone is never authorization. The admin-surface declaration
-  mirrors that wiring: `app.users`, `app.audit` and `tools.personas` are
-  `mechanism`, while `ai.tasks` is a dated `delta` because `ai_config.py`
-  does not call the step-up service (its mutations are audit-transactional but
-  not re-authenticated) — do not upgrade that row without wiring an existing
-  action.
+  `bulk`, `break_glass`, `grant_admin`, `mfa_change`, `persona_admin` and
+  `ai_config`. The handlers for user update/reset/force-logout/delete/bulk,
+  tenant user update/MFA, tenant switch/hard-delete, audit export, persona
+  admin mutations and SYSTEM/TENANT AI-config mutations call
+  `step_up.enforce(...)` before mutating; a UI confirmation alone is never
+  authorization. The admin-surface declaration mirrors that wiring:
+  `app.users`, `app.audit`, `tools.personas` and `ai.tasks` are `mechanism`.
+- **AI-config step-up is admin-scope only.** Provider, model, task-assignment
+  and settings mutations at the SYSTEM and TENANT layers demand a fresh
+  `ai_config` proof. USER-scope rows are the caller's own personal
+  configuration (personal API key, personal task preferences) and stay
+  un-gated: step-up protects admin authority, not a user's own data. The
+  authorization/scope check (and any hidden 404) runs before the proof, so a
+  non-admin sees the ordinary scope refusal and never a step-up challenge.
 - **Admin mutations are transactional with audit.** User create/update/reset
   and the tenant-user update write the required `audit_events` row on the
   request session before commit, so an audit failure rolls the change back.

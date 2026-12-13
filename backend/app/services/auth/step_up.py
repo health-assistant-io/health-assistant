@@ -57,7 +57,9 @@ class StepUpAction(enum.StrEnum):
 
     The vocabulary is product-agnostic (plan 88b): role/account update,
     credential reset, force-logout, destructive delete, export, tenant
-    switch, bulk mutation, break-glass, admin grant and MFA change.
+    switch, bulk mutation, break-glass, admin grant and MFA change. Product
+    surfaces may add a local action (``persona_admin``, ``ai_config``) when
+    they own an admin authority that no shared action names.
     """
 
     ROLE_CHANGE = "role_change"
@@ -71,6 +73,7 @@ class StepUpAction(enum.StrEnum):
     GRANT_ADMIN = "grant_admin"
     MFA_CHANGE = "mfa_change"
     PERSONA_ADMIN = "persona_admin"
+    AI_CONFIG = "ai_config"
 
 
 #: Proof lifetime (seconds) — a re-authentication is good for ten minutes.

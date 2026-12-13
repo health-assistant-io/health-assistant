@@ -50,6 +50,7 @@ from app.services.audit.audit_service import (
     OUTCOME_OK,
     log_audit_action,
 )
+from app.services.auth import step_up
 
 # Product-specific configuration (summary, settings, defaults, usage and the
 # public preset surface) keeps the historical ``/ai-config`` prefix. Providers,
@@ -86,6 +87,26 @@ def verify_model_access(model, provider, current_user: TokenData) -> None:
     verify_provider_access(provider, current_user)
 
 
+async def _enforce_admin_scope(scope: Any, current_user: TokenData) -> None:
+    """Demand a fresh ``ai_config`` proof for a SYSTEM/TENANT mutation.
+
+    AI configuration at the SYSTEM or TENANT layer is shared infrastructure:
+    a live ADMIN session is not proof of presence, so every mutation asks for
+    the product-local step-up action. ``USER``-scope rows are the caller's own
+    personal configuration (personal API key, personal task preferences), so
+    they stay un-gated — step-up protects admin authority, not a user's own
+    data.
+
+    Callers must run their authorization/scope check and any hidden-404
+    resolution **before** this helper, so a non-admin sees the ordinary
+    ``403 forbidden_scope`` and never a step-up challenge. ``scope`` is the
+    resolved row's scope (update/delete) or the payload/default scope
+    (create); an unresolved target must not reach this helper.
+    """
+    if str(scope).lower() in ("system", "tenant"):
+        await step_up.enforce(current_user, step_up.StepUpAction.AI_CONFIG)
+
+
 # Provider endpoints
 @providers_router.post(
     "/providers", response_model=AIProviderResponse, status_code=status.HTTP_201_CREATED
@@ -110,6 +131,8 @@ async def create_provider(
 
     if provider_data.scope == AIScope.USER and not provider_data.user_id:
         provider_data.user_id = current_user.user_id
+
+    await _enforce_admin_scope(provider_data.scope, current_user)
 
     try:
         provider = await service.create_provider(provider_data)
@@ -232,6 +255,8 @@ async def update_provider(
         user_id=existing.user_id,
     )
 
+    await _enforce_admin_scope(existing.scope, current_user)
+
     try:
         updated = await service.update_provider(provider_id, provider_data)
     except ValueError as exc:
@@ -259,6 +284,8 @@ async def delete_provider(
         tenant_id=existing.tenant_id,
         user_id=existing.user_id,
     )
+
+    await _enforce_admin_scope(existing.scope, current_user)
 
     await service.delete_provider(provider_id)
     return None
@@ -416,6 +443,15 @@ async def create_model(
 
     verify_provider_access(provider, current_user)
 
+    # The row is created under the body's provider; resolve and check that
+    # target too, so a mismatched path cannot launder an admin-scope write
+    # past the gate.
+    target = await service.get_provider(model_data.provider_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Provider not found")
+    verify_provider_access(target, current_user)
+    await _enforce_admin_scope(target.scope, current_user)
+
     model = await service.create_model(model_data)
     return AIModelResponse.model_validate(model)
 
@@ -473,6 +509,9 @@ async def update_model(
 
     provider = await service.get_provider(model.provider_id)
     verify_model_access(model, provider, current_user)
+    assert provider is not None  # verify_model_access refused a missing owner
+
+    await _enforce_admin_scope(provider.scope, current_user)
 
     updated = await service.update_model(model_id, model_data)
     return AIModelResponse.model_validate(updated)
@@ -493,6 +532,9 @@ async def delete_model(
 
     provider = await service.get_provider(model.provider_id)
     verify_model_access(model, provider, current_user)
+    assert provider is not None  # verify_model_access refused a missing owner
+
+    await _enforce_admin_scope(provider.scope, current_user)
 
     await service.delete_model(model_id)
     return None
@@ -557,6 +599,8 @@ async def create_task_assignment(
 
     if assignment_data.scope == AIScope.USER and not assignment_data.user_id:
         assignment_data.user_id = current_user.user_id
+
+    await _enforce_admin_scope(assignment_data.scope, current_user)
 
     try:
         assignment = await service.create_task_assignment(assignment_data)
@@ -665,6 +709,8 @@ async def update_task_assignment(
         user_id=assignment.user_id,
     )
 
+    await _enforce_admin_scope(assignment.scope, current_user)
+
     updated = await service.update_task_assignment(assignment_id, assignment_data)
 
     if not updated:
@@ -694,6 +740,8 @@ async def revoke_task_assignment(
         tenant_id=assignment.tenant_id,
         user_id=assignment.user_id,
     )
+
+    await _enforce_admin_scope(assignment.scope, current_user)
 
     await service.revoke_task_assignment(assignment_id)
     return None
@@ -820,6 +868,8 @@ async def update_ai_settings(
 
     # Security check
     check_scope_access(scope, current_user, tenant_id=tenant_id, user_id=user_id)
+
+    await _enforce_admin_scope(scope, current_user)
 
     target_tenant_id = tenant_id
     if scope == AIScope.TENANT and not target_tenant_id:
@@ -1048,6 +1098,8 @@ async def setup_provider(
         user_id=current_user.user_id,
     )
 
+    await _enforce_admin_scope(body.scope, current_user)
+
     try:
         outcome = await byok_setup.setup_provider_from_preset(
             db,
@@ -1115,6 +1167,8 @@ async def set_provider_default(
         raise HTTPException(status_code=404, detail="Provider not found")
 
     verify_provider_access(provider, current_user)
+
+    await _enforce_admin_scope(provider.scope, current_user)
 
     try:
         model = await byok_setup.set_default_model(

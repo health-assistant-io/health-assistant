@@ -154,7 +154,7 @@ _SWITCH_CLAIMS = (
 )
 
 
-async def headers_for_claims(claims: dict) -> dict:
+async def headers_for_claims(claims: dict, *, step_up: bool = False) -> dict:
     """Turn a legacy-style claims dict into a **verified** sign-in.
 
     Creates the real user row the live verifier demands (is_active + ver)
@@ -170,7 +170,7 @@ async def headers_for_claims(claims: dict) -> dict:
         email=raw_sub if "@" in raw_sub else None,
     )
     extra = {k: claims[k] for k in _SWITCH_CLAIMS if k in claims}
-    return await auth_headers(user, extra_claims=extra or None)
+    return await auth_headers(user, extra_claims=extra or None, step_up=step_up)
 
 
 # --- step-up proofs (program 12C1) -----------------------------------------

@@ -15,9 +15,10 @@ Covered here (both referenced by ``handler_test`` in the declaration):
   user authority behind the AI-config mutations.
 * ``app.anatomy_atlas`` — the route gate resolves ``catalog:read`` at ``GRANT``;
   the catalog access policy owns the row-level write authority.
-* Step-up honesty: ``tools.personas`` is ``mechanism`` (it calls
-  ``step_up.enforce``); ``ai.tasks`` is a dated ``delta`` until ai-config
-  mutations get an existing ``StepUpAction``.
+* Step-up honesty: ``tools.personas`` and ``ai.tasks`` are ``mechanism`` (both
+  call ``step_up.enforce``); the AI-config gate is admin-scope only, so a
+  USER-scope personal mutation stays un-gated while SYSTEM/TENANT writes are
+  refused without an ``ai_config`` proof.
 * The API-surface ``app.data`` row is ``n/a`` (no separate app.data API path).
 """
 
@@ -25,12 +26,12 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date
 from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
 
+from app.api.v1.endpoints.ai_config import _enforce_admin_scope
 from app.api.v1.endpoints.ai_pricing import _target_tenant
 from app.core.authz import route_policy
 from app.core.authz.permissions import Permission
@@ -42,6 +43,7 @@ from app.core.authz.scopes import AccessScope
 from app.models.ai_provider_model import AIScope
 from app.models.enums import Role
 from app.schemas.user import TokenData
+from app.services.auth.step_up import StepUpAction
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = REPO_ROOT / "contracts" / "admin-surface.json"
@@ -176,6 +178,23 @@ def test_ai_task_handler_scope():
         check_scope_access(AIScope.USER, user, user_id=uuid.uuid4())
 
 
+@pytest.mark.asyncio
+async def test_ai_config_step_up_is_admin_scope_only():
+    """The gate is wired for SYSTEM/TENANT; USER is the caller's own data."""
+    admin = _token(Role.ADMIN.value, tenant_id=uuid.uuid4(), user_id=uuid.uuid4())
+
+    for scope in (AIScope.SYSTEM, AIScope.TENANT):
+        with pytest.raises(HTTPException) as denied:
+            await _enforce_admin_scope(scope, admin)
+        assert denied.value.status_code == 403
+        assert denied.value.detail["code"] == "step_up_required"
+        assert denied.value.detail["action"] == StepUpAction.AI_CONFIG.value
+
+    # No proof, no session family, no exception: USER-scope personal config
+    # is never challenged by this helper.
+    assert await _enforce_admin_scope(AIScope.USER, admin) is None
+
+
 def test_agent_settings_handler_scope():
     tenant = uuid.uuid4()
     other = uuid.uuid4()
@@ -208,10 +227,13 @@ def test_anatomy_catalog_authority():
 def test_step_up_modes_match_wired_enforcement():
     _, tasks = _resource_config("ai.tasks")
     step_up = tasks["safety"]["step_up"]
-    assert step_up["mode"] == "delta"
-    assert step_up["owner"] == "health"
-    assert step_up["reason"].strip()
-    assert date.fromisoformat(step_up["expiry"]) >= date.today()
+    assert step_up["mode"] == "mechanism"
+    assert step_up["test"] == (
+        "backend/tests/test_ai_config_step_up.py::"
+        "test_provider_create_requires_a_fresh_proof_and_leaves_no_row"
+    )
+    for retired in ("expiry", "owner", "reason", "target_phase"):
+        assert retired not in step_up, retired
 
     _, personas = _resource_config("tools.personas")
     persona_step_up = personas["safety"]["step_up"]
