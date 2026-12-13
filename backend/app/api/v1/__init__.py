@@ -118,11 +118,11 @@ session_gated_router.include_router(me_sessions_router)
 session_gated_router.include_router(me_mfa_router)
 session_gated_router.include_router(me_passkeys_router)
 session_gated_router.include_router(tenants_router)
-# Plan 89-4b: identity stays at ``/users/me`` only as a deprecated alias;
+# Plan 89-4b: identity stays at ``/users/me`` only as an old-path alias;
 # the canonical current-user read is ``GET /me`` (mounted with the me router
 # above). The admin user surface splits by target scope: the tenant router is
 # mounted canonically at ``/admin/users`` and again at ``/users`` as the
-# deprecated one-release alias (the same router object, so handlers,
+# old-path one-release alias (the same router object, so handlers,
 # dependencies and route policy cannot drift); the system router is
 # SYSTEM_ADMIN-only at ``/admin/system/users``. The identity alias is included
 # first so ``/users/me`` can never be swallowed by the ``/{user_id}`` shape.

@@ -641,7 +641,7 @@ async def _delete_user_impl(
 async def get_current_user_endpoint(
     current_user: TokenData = Depends(get_current_user),
 ):
-    """Get current user information (deprecated ``/users/me`` alias).
+    """Get current user information (old-path ``/users/me`` alias).
 
     ``GET /api/v1/me`` is the canonical family identity path; this thin alias
     reuses the same handler and dependencies so the response cannot drift.
@@ -759,7 +759,7 @@ def build_admin_router(*, scope: str) -> APIRouter:
     """Build the tenant or system user-administration router.
 
     The scope is a construction argument, never request-derived. The same
-    tenant router object is mounted at ``/admin/users`` and, deprecated, at
+    tenant router object is mounted at ``/admin/users`` and, as the old path, at
     ``/users`` so the alias shares the handler and dependency graph; the
     system router mounts only at ``/admin/system/users``.
     """

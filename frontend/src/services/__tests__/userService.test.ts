@@ -47,7 +47,7 @@ describe('userService canonical family paths (plan 89-4b)', () => {
     setPath('/');
   });
 
-  it('reads the current user from /me, not the deprecated /users/me alias', async () => {
+  it('reads the current user from /me, not the old-path /users/me alias', async () => {
     await getCurrentUser();
     expect(api.get).toHaveBeenCalledWith('/me');
   });

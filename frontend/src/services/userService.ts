@@ -20,7 +20,7 @@ export function adminUsersBase(scope: AdminUsersScope = adminUsersScope()): stri
 }
 
 export async function getCurrentUser(): Promise<User> {
-  // Canonical identity path; `/users/me` is the deprecated one-release alias.
+  // Canonical identity path; `/users/me` is the old-path one-release alias.
   const response = await api.get<User>('/me');
   return response.data;
 }
