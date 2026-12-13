@@ -10,13 +10,22 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.endpoints.users import erase_current_user_account
+from app.api.v1.endpoints.users import (
+    erase_current_user_account,
+    get_current_user_endpoint,
+)
 from app.core import token_store
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.rate_limit import rate_limit
 from app.core.security import get_current_user, get_password_hash, verify_password
-from app.schemas.user import PasswordChangeRequest, SelfDeleteRequest, TimezoneUpdate, TokenData
+from app.schemas.user import (
+    PasswordChangeRequest,
+    SelfDeleteRequest,
+    TimezoneUpdate,
+    TokenData,
+    UserResponse,
+)
 from app.schemas.user_profile import UserProfileEnvelope
 from app.services.audit.audit_service import log_audit_action
 from app.services.tenancy.user_service import (
@@ -30,6 +39,16 @@ from app.services.tenancy.user_service import (
 from app.services.user_profile_service import build_user_profile_envelope
 
 router = APIRouter(prefix="/me", tags=["me"])
+
+# Canonical identity read. It reuses the ``/users/me`` alias handler so the
+# current-user lookup (including the switched-SYSTEM_ADMIN home tenant) cannot
+# drift between the canonical and superseded paths.
+router.add_api_route(
+    "",
+    get_current_user_endpoint,
+    methods=["GET"],
+    response_model=UserResponse,
+)
 
 
 @router.get("/profile", response_model=UserProfileEnvelope)

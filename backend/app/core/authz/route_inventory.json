@@ -13,9 +13,19 @@
       "owner": "personas_admin"
     },
     {
+      "route": "DELETE /api/v1/admin/system/users/{user_id}",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
       "route": "DELETE /api/v1/admin/tenants/{tenant_id}",
       "route_class": "session",
       "owner": "admin_tenants"
+    },
+    {
+      "route": "DELETE /api/v1/admin/users/{user_id}",
+      "route_class": "session",
+      "owner": "users"
     },
     {
       "route": "DELETE /api/v1/ai-assistance/sessions/{session_id}",
@@ -408,6 +418,16 @@
       "owner": "admin_storage"
     },
     {
+      "route": "GET /api/v1/admin/system/users",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "GET /api/v1/admin/system/users/{user_id}",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
       "route": "GET /api/v1/admin/tenants",
       "route_class": "session",
       "owner": "admin_tenants"
@@ -426,6 +446,16 @@
       "route": "GET /api/v1/admin/tenants/{tenant_id}/users",
       "route_class": "session",
       "owner": "admin_tenants"
+    },
+    {
+      "route": "GET /api/v1/admin/users",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "GET /api/v1/admin/users/{user_id}",
+      "route_class": "session",
+      "owner": "users"
     },
     {
       "route": "GET /api/v1/ai-assistance/sessions",
@@ -1026,6 +1056,11 @@
       "route": "GET /api/v1/integrations/{domain}/schema",
       "route_class": "session",
       "owner": "integrations"
+    },
+    {
+      "route": "GET /api/v1/me",
+      "route_class": "session",
+      "owner": "users"
     },
     {
       "route": "GET /api/v1/me/access",
@@ -1649,6 +1684,26 @@
       "owner": "personas_admin"
     },
     {
+      "route": "POST /api/v1/admin/system/users",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "POST /api/v1/admin/system/users/bulk",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "POST /api/v1/admin/system/users/{user_id}/force-logout",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "POST /api/v1/admin/system/users/{user_id}/reset-password",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
       "route": "POST /api/v1/admin/tenants",
       "route_class": "session",
       "owner": "admin_tenants"
@@ -1677,6 +1732,26 @@
       "route": "POST /api/v1/admin/tenants/{tenant_id}/switch",
       "route_class": "session",
       "owner": "admin_tenants"
+    },
+    {
+      "route": "POST /api/v1/admin/users",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "POST /api/v1/admin/users/bulk",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "POST /api/v1/admin/users/{user_id}/force-logout",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "POST /api/v1/admin/users/{user_id}/reset-password",
+      "route_class": "session",
+      "owner": "users"
     },
     {
       "route": "POST /api/v1/ai-assistance/assist",
@@ -2388,6 +2463,16 @@
       "route": "PUT /api/v1/admin/system/personas/tool-policy",
       "route_class": "session",
       "owner": "personas_admin"
+    },
+    {
+      "route": "PUT /api/v1/admin/system/users/{user_id}",
+      "route_class": "session",
+      "owner": "users"
+    },
+    {
+      "route": "PUT /api/v1/admin/users/{user_id}",
+      "route_class": "session",
+      "owner": "users"
     },
     {
       "route": "PUT /api/v1/ai-config/models/{model_id}",

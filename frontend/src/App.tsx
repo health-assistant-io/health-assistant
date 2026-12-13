@@ -212,7 +212,7 @@ function App() {
           // §10: the JWT is HttpOnly — the server-verified session claims
           // (from /auth/validate via the auth store) drive the fallback.
           if (sessionClaims) {
-            // Demo mode: a /users/me 404 means the session is stale — the
+            // Demo mode: a /me 404 means the session is stale — the
             // daily reset wiped the DB volume + re-seeded, so the user_id
             // in this session no longer exists. Don't mask it with a
             // claims fallback; logout so /login auto-calls
@@ -225,7 +225,7 @@ function App() {
             }
             // Non-demo fallback: populate a minimal user object from the
             // session claims so the app remains usable (e.g. during a
-            // tenant switch where /users/me may transiently 404).
+            // tenant switch where /me may transiently 404).
             if (sessionClaims.user_id) {
               updateUser({
                 id: sessionClaims.user_id,

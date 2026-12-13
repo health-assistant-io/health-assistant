@@ -186,6 +186,7 @@ RULES: tuple[RouteRule, ...] = (
     _auth_only("auth-step-up", "/auth/step-up", _POST_ONLY),
     _auth_only("auth-step-up-passkeys-options", "/auth/step-up/passkeys/options", _POST_ONLY),
     _auth_only("auth-step-up-passkeys-verify", "/auth/step-up/passkeys/verify", _POST_ONLY),
+    _auth_only("me-self-read", "/me", _READ_METHODS),
     _rule(
         "me-self-erase",
         "/me",
@@ -1105,6 +1106,64 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.USER_READ, AccessScope.TENANT),
         write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
         delete=_p(Permission.USER_DEACTIVATE, AccessScope.TENANT),
+    ),
+    # Plan 89-4b: canonical admin user paths. ``/admin/users`` mirrors the old
+    # ``/users`` tenant floor exactly (the alias and canonical must resolve to
+    # the same permission/scope); ``/admin/system/users`` is the system variant
+    # for an unscoped SYSTEM_ADMIN and carries the system floor.
+    _rule(
+        "admin-users-collection",
+        "/admin/users",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.USER_READ, AccessScope.TENANT),
+        write=_p(Permission.USER_INVITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-users-bulk",
+        "/admin/users/bulk",
+        _POST_ONLY,
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-users-item-security-action",
+        "/admin/users/{user_id}/{action}",
+        _POST_ONLY,
+        write=_p(Permission.USER_DEACTIVATE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-users-item",
+        "/admin/users/{user_id}",
+        frozenset({"GET", "PUT", "DELETE"}),
+        read=_p(Permission.USER_READ, AccessScope.TENANT),
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
+        delete=_p(Permission.USER_DEACTIVATE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-system-users-collection",
+        "/admin/system/users",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.USER_READ, AccessScope.SYSTEM),
+        write=_p(Permission.USER_INVITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-users-bulk",
+        "/admin/system/users/bulk",
+        _POST_ONLY,
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-users-item-security-action",
+        "/admin/system/users/{user_id}/{action}",
+        _POST_ONLY,
+        write=_p(Permission.USER_DEACTIVATE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-users-item",
+        "/admin/system/users/{user_id}",
+        frozenset({"GET", "PUT", "DELETE"}),
+        read=_p(Permission.USER_READ, AccessScope.SYSTEM),
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.SYSTEM),
+        delete=_p(Permission.USER_DEACTIVATE, AccessScope.SYSTEM),
     ),
     # --- instance admin ---------------------------------------------------------------
     _rule(
