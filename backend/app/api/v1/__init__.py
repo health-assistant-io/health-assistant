@@ -76,7 +76,8 @@ from app.api.v1.endpoints.setup_checklist import router as setup_checklist_route
 from app.api.v1.endpoints.task_monitor import router as task_monitor_router
 from app.api.v1.endpoints.telemetry import router as telemetry_router
 from app.api.v1.endpoints.tenants import router as tenants_router
-from app.api.v1.endpoints.users import router as users_router
+from app.api.v1.endpoints.users import build_admin_router as build_users_admin_router
+from app.api.v1.endpoints.users import router as users_identity_router
 from app.api.v1.endpoints.vaccines import router as vaccines_router
 from app.api.v1.endpoints.websockets import router as websockets_router
 from app.core.security import require_session_token
@@ -117,7 +118,25 @@ session_gated_router.include_router(me_sessions_router)
 session_gated_router.include_router(me_mfa_router)
 session_gated_router.include_router(me_passkeys_router)
 session_gated_router.include_router(tenants_router)
-session_gated_router.include_router(users_router)
+# Plan 89-4b: identity stays at ``/users/me`` only as a deprecated alias;
+# the canonical current-user read is ``GET /me`` (mounted with the me router
+# above). The admin user surface splits by target scope: the tenant router is
+# mounted canonically at ``/admin/users`` and again at ``/users`` as the
+# deprecated one-release alias (the same router object, so handlers,
+# dependencies and route policy cannot drift); the system router is
+# SYSTEM_ADMIN-only at ``/admin/system/users``. The identity alias is included
+# first so ``/users/me`` can never be swallowed by the ``/{user_id}`` shape.
+session_gated_router.include_router(users_identity_router)
+users_admin_tenant_router = build_users_admin_router(scope="tenant")
+session_gated_router.include_router(users_admin_tenant_router, prefix="/admin/users")
+session_gated_router.include_router(
+    build_users_admin_router(scope="system"), prefix="/admin/system/users"
+)
+session_gated_router.include_router(
+    users_admin_tenant_router,
+    prefix="/users",
+    deprecated=True,  # gate-allow: deprecated
+)
 session_gated_router.include_router(documents_router)
 session_gated_router.include_router(examinations_router)
 session_gated_router.include_router(patients_router)

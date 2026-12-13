@@ -1,9 +1,11 @@
 """Deprecation response headers for the plan-89 route aliases (ADR-0084).
 
-Every old-path health chat alias (``/api/v1/ai-assistance/*``) returns the
-RFC 9745 ``Deprecation`` header (an ``@``-prefixed unix timestamp for the
-canonical-path release) and an RFC 8594 ``Sunset`` HTTP-date. The canonical
-``/api/v1/chat/*`` and ``/api/v1/tools/catalog`` paths carry neither.
+Every old-path health alias (``/api/v1/ai-assistance/*`` chat, and the
+``/api/v1/users/*`` identity/admin paths moved to ``/me`` and
+``/admin/users``) returns the RFC 9745 ``Deprecation`` header (an ``@``-prefixed
+unix timestamp for the canonical-path release) and an RFC 8594 ``Sunset``
+HTTP-date. The canonical ``/api/v1/chat/*``, ``/api/v1/tools/catalog``,
+``/api/v1/me`` and ``/api/v1/admin/users*`` paths carry neither.
 
 A dependency that mutates the injected ``Response`` reaches JSON responses but
 not the explicit ``StreamingResponse`` the SSE endpoints return (FastAPI does
@@ -22,7 +24,7 @@ DEPRECATION_HEADER = "@1797033600"
 #: The release-anchored compatibility window close.
 SUNSET_HEADER = "Wed, 30 Jun 2027 00:00:00 GMT"
 
-_ALIAS_PREFIX = "/api/v1/ai-assistance"
+_ALIAS_PREFIXES = ("/api/v1/ai-assistance", "/api/v1/users")
 
 _ASGIApp = Callable[
     [
@@ -37,9 +39,11 @@ _ASGIApp = Callable[
 class DeprecatedAliasHeadersMiddleware:
     """Attach the family's exact deprecation headers to every alias response."""
 
-    def __init__(self, app: _ASGIApp, prefix: str = _ALIAS_PREFIX) -> None:
+    def __init__(
+        self, app: _ASGIApp, prefixes: tuple[str, ...] = _ALIAS_PREFIXES
+    ) -> None:
         self.app = app
-        self.prefix = prefix
+        self.prefixes = prefixes
 
     async def __call__(
         self,
@@ -48,8 +52,9 @@ class DeprecatedAliasHeadersMiddleware:
         send: Callable[[dict[str, Any]], Awaitable[None]],
     ) -> None:
         path = scope.get("path", "")
-        is_alias = scope.get("type") == "http" and (
-            path == self.prefix or path.startswith(self.prefix + "/")
+        is_alias = scope.get("type") == "http" and any(
+            path == prefix or path.startswith(prefix + "/")
+            for prefix in self.prefixes
         )
         if not is_alias:
             await self.app(scope, receive, send)

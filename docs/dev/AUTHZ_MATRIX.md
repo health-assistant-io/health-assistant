@@ -83,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-551 routes across 9 principal classes.
+568 routes across 9 principal classes.
 
 ### `public` — 12 routes
 
@@ -124,15 +124,17 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 501 routes
+### `session` — 518 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
 | `DELETE /api/v1/admin/personas/{persona_id}` | `persona:write` | `tenant` | personas_admin |
 | `DELETE /api/v1/admin/system/personas/{persona_id}` | `persona:write` | `system` | personas_admin |
+| `DELETE /api/v1/admin/system/users/{user_id}` | `user:deactivate` | `system` | users |
 | `DELETE /api/v1/admin/tenants/{tenant_id}` | `tenant:manage` | `system` | admin_tenants |
 | `DELETE /api/v1/admin/tenants/{tenant_id}/scim-tokens/{token_id}` | `tenant:manage` | `tenant` | admin_sso |
 | `DELETE /api/v1/admin/tenants/{tenant_id}/sso/{config_id}` | `settings:write` | `tenant` | admin_sso |
+| `DELETE /api/v1/admin/users/{user_id}` | `user:deactivate` | `tenant` | users |
 | `DELETE /api/v1/ai-assistance/sessions/{session_id}` | `ai:use` | `grant` | ai_assistance |
 | `DELETE /api/v1/ai-config/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/ai-config/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
@@ -209,12 +211,16 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/system/personas/{persona_id}/versions` | `persona:read` | `system` | personas_admin |
 | `GET /api/v1/admin/system/status` | `settings:read` | `system` | admin_status |
 | `GET /api/v1/admin/system/storage` | `settings:read` | `system` | admin_storage |
+| `GET /api/v1/admin/system/users` | `user:read` | `system` | users |
+| `GET /api/v1/admin/system/users/{user_id}` | `user:read` | `system` | users |
 | `GET /api/v1/admin/tenants` | `tenant:read` | `system` | admin_tenants |
 | `GET /api/v1/admin/tenants/{tenant_id}` | `tenant:read` | `tenant` | admin_tenants |
 | `GET /api/v1/admin/tenants/{tenant_id}/audit` | `audit:read` | `tenant` | admin_tenants |
 | `GET /api/v1/admin/tenants/{tenant_id}/scim-tokens` | `tenant:manage` | `tenant` | admin_sso |
 | `GET /api/v1/admin/tenants/{tenant_id}/sso` | `settings:read` | `tenant` | admin_sso |
 | `GET /api/v1/admin/tenants/{tenant_id}/users` | `user:read` | `tenant` | admin_tenants |
+| `GET /api/v1/admin/users` | `user:read` | `tenant` | users |
+| `GET /api/v1/admin/users/{user_id}` | `user:read` | `tenant` | users |
 | `GET /api/v1/ai-assistance/sessions` | `ai:use` | `grant` | ai_assistance |
 | `GET /api/v1/ai-assistance/sessions/{session_id}/messages` | `ai:use` | `grant` | ai_assistance |
 | `GET /api/v1/ai-assistance/sessions/{session_id}/tree` | `ai:use` | `grant` | ai_assistance |
@@ -329,6 +335,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/integrations/{domain}/documentation` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/{domain}/oauth/callback` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/{domain}/schema` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/me` | `—` | `—` | users |
 | `GET /api/v1/me/access` | `—` | `—` | me_access |
 | `GET /api/v1/me/access/grants` | `—` | `—` | me_access |
 | `GET /api/v1/me/api-tokens` | `—` | `—` | me_api_tokens |
@@ -453,6 +460,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/system/personas/{persona_id}/duplicate` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/system/personas/{persona_id}/publish` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/system/personas/{persona_id}/restore` | `persona:write` | `system` | personas_admin |
+| `POST /api/v1/admin/system/users` | `user:invite` | `system` | users |
+| `POST /api/v1/admin/system/users/bulk` | `user:role_assign` | `system` | users |
+| `POST /api/v1/admin/system/users/{user_id}/force-logout` | `user:deactivate` | `system` | users |
+| `POST /api/v1/admin/system/users/{user_id}/reset-password` | `user:deactivate` | `system` | users |
 | `POST /api/v1/admin/tenants` | `tenant:create` | `system` | admin_tenants |
 | `POST /api/v1/admin/tenants/exit-switch` | `tenant:switch` | `tenant` | admin_tenants |
 | `POST /api/v1/admin/tenants/{tenant_id}/deactivate` | `tenant:manage` | `system` | admin_tenants |
@@ -462,6 +473,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/tenants/{tenant_id}/sso` | `settings:write` | `tenant` | admin_sso |
 | `POST /api/v1/admin/tenants/{tenant_id}/sso/{config_id}/test-connection` | `settings:write` | `tenant` | admin_sso |
 | `POST /api/v1/admin/tenants/{tenant_id}/switch` | `tenant:switch` | `tenant` | admin_tenants |
+| `POST /api/v1/admin/users` | `user:invite` | `tenant` | users |
+| `POST /api/v1/admin/users/bulk` | `user:role_assign` | `tenant` | users |
+| `POST /api/v1/admin/users/{user_id}/force-logout` | `user:deactivate` | `tenant` | users |
+| `POST /api/v1/admin/users/{user_id}/reset-password` | `user:deactivate` | `tenant` | users |
 | `POST /api/v1/ai-assistance/assist` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/messages/{message_id}/edit` | `ai:use` | `grant` | ai_assistance |
 | `POST /api/v1/ai-assistance/messages/{message_id}/regenerate` | `ai:use` | `grant` | ai_assistance |
@@ -596,6 +611,8 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PUT /api/v1/admin/personas/tool-policy` | `persona:write` | `tenant` | personas_admin |
 | `PUT /api/v1/admin/system/personas/default` | `persona:write` | `system` | personas_admin |
 | `PUT /api/v1/admin/system/personas/tool-policy` | `persona:write` | `system` | personas_admin |
+| `PUT /api/v1/admin/system/users/{user_id}` | `user:role_assign` | `system` | users |
+| `PUT /api/v1/admin/users/{user_id}` | `user:role_assign` | `tenant` | users |
 | `PUT /api/v1/ai-config/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/providers/{provider_id}/set-default` | `ai:config_write` | `own` | ai_config |
@@ -701,7 +718,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 514 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 531 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

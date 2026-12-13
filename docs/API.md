@@ -168,8 +168,9 @@ can't mint fresh buckets.
 account with no usable factor at all answers
 `403 {"code": "step_up_unavailable", "action": …, "reason": "no_factor" |
 "no_session_family" | "account_unavailable"}`. Wrong passwords/codes answer
-`401`. Gated surfaces: `PUT /users/{id}` only when the role actually
-changes, `POST /export` (every scope), `POST /admin/access-elevations` and
+`401`. Gated surfaces: `PUT /admin/users/{id}` (tenant) or
+`PUT /admin/system/users/{id}` (system) only when the role actually changes,
+`POST /export` (every scope), `POST /admin/access-elevations` and
 its `/approve` (deny/revoke only narrow access and stay ungated),
 `POST /patients/{id}/access` (+ `PATCH` raising a grant to `admin`), and
 every factor change (`POST /me/mfa/enroll`, `POST /me/mfa/confirm`, the
@@ -240,8 +241,8 @@ Admin force — `PATCH /admin/tenants/{tenant_id}/users/{user_id}/mfa` with
 `{"enforced": true|false}` (`ADMIN` inside their own tenant, `SYSTEM_ADMIN`
 anywhere; `MANAGER`/`USER` get 403). Audit-logged as `user.mfa_enforce` with
 old/new values. Clearing the requirement never removes an enrolled secret.
-`GET /users` and the tenant user list expose `mfa_enabled` / `mfa_enforced`
-booleans for the admin UI.
+`GET /admin/users` (and the deprecated `/users` alias) and the tenant user
+list expose `mfa_enabled` / `mfa_enforced` booleans for the admin UI.
 
 #### Passkeys / WebAuthn (program 12C2)
 
@@ -287,7 +288,7 @@ Step-up with a passkey (authenticated; any closed action —
 | Method | Path | Body | Response | Notes |
 |---|---|---|---|---|
 | `POST` | `/auth/step-up/passkeys/options` | `{action}` | `{action, options, expires_in}` | Bound to the caller's sign-in family **and** the named action. 403 `step_up_unavailable` (`no_session_family`) for a familyless token; 422 for an unknown action. |
-| `POST` | `/auth/step-up/passkeys/verify` | `{action, credential}` | `{action, methods:["webauthn"], issued_at, expires_at, expires_in}` | Verifies the assertion and writes the ordinary `stepup:{fid}:{action}` proof (10-minute window, one action, one family). The same gated endpoints (`PUT /users/{id}`, `POST /export`, elevations, admin grants) now accept it. Audited `auth.step_up`. |
+| `POST` | `/auth/step-up/passkeys/verify` | `{action, credential}` | `{action, methods:["webauthn"], issued_at, expires_at, expires_in}` | Verifies the assertion and writes the ordinary `stepup:{fid}:{action}` proof (10-minute window, one action, one family). The same gated endpoints (`PUT /admin/users/{id}`, `PUT /admin/system/users/{id}`, `POST /export`, elevations, admin grants) now accept it. Audited `auth.step_up`. |
 
 **MFA policy and recovery.** `GET /me/mfa` is factor-aware:
 `{enabled, enforced, pending, totp_enabled, passkey_enabled, passkey_count}` —
@@ -674,19 +675,41 @@ with the owner's live role and the manifest on every use, capped at tenant);
 patient scope bounds every patient-scoped read/write. Revoked, rotated,
 expired, cross-tenant and scope-less credentials answer `401`.
 
-### `users`
+### `me` and `users` — identity and user administration
+
+`GET /me` is the canonical current-user read and `DELETE /me` the canonical
+password-confirmed self-erasure. The former `/users/me` paths remain as
+deprecated duplicate routes for one compatibility window and answer with
+`Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`; the
+canonical `/me` path carries neither.
 
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
-| `GET` | `/users/me` | any | — | `UserResponse` | Returns the current user. Handles switched `SYSTEM_ADMIN` via `original_tenant_id`. |
-| `GET` | `/users/{user_id}` | self / admin / manager / SYSTEM_ADMIN | — | `UserResponse` | Single-user fetch. |
-| `GET` | `/users` | `ADMIN` / `MANAGER` | — | `List[UserResponse]` | List users in the caller's tenant. |
-| `POST` | `/users` | `ADMIN` / `SYSTEM_ADMIN` | `UserCreate` | `UserResponse` (`201`) | Create user in a tenant. `tenant_id` defaults to caller's tenant. |
-| `PUT` | `/users/{user_id}` | self / admin / manager | (query: `email?`, `role?`, `settings?`) | `UserResponse` | Role change requires admin. |
-| `DELETE` | `/users/me` | any | `{password}` | `{message, erasure_id}` | **Deprecated alias** for `DELETE /me` (removed the release after the canonical route ships). Same password check, last-`SYSTEM_ADMIN` guard, cascade and token revocation. |
-| `POST` | `/users/{user_id}/reset-password` | `ADMIN` / `SYSTEM_ADMIN` | `{new_password}` | `204` | Admin reset. Revokes every token family for the target. A tenant `ADMIN` cannot reset a `SYSTEM_ADMIN`. |
-| `POST` | `/users/{user_id}/force-logout` | `ADMIN` / `SYSTEM_ADMIN` | — | `{revoked: true}` | Bumps the target's `token_version` and revokes all sessions. |
-| `DELETE` | `/users/{user_id}` | `ADMIN` / `SYSTEM_ADMIN` | — | `{message}` | Tenant-isolated for non-system admins. |
+| `GET` | `/me` | any | — | `UserResponse` | Returns the current user. Handles switched `SYSTEM_ADMIN` via `original_tenant_id`. |
+| `DELETE` | `/me` | any | `{password}` | `{message, erasure_id}` | Password-confirmed self-erasure; refuses to remove the last active `SYSTEM_ADMIN`, runs the cascade and revokes every token family. |
+| `GET` | `/users/me` | any | — | `UserResponse` | **Deprecated alias** for `GET /me` (same handler and dependencies; alias headers only). |
+| `DELETE` | `/users/me` | any | `{password}` | `{message, erasure_id}` | **Deprecated alias** for `DELETE /me` (same handler and dependencies; alias headers only). |
+
+Admin user management has two canonical target scopes. The tenant surface is
+`/admin/users` (`ADMIN` for reads; `ADMIN`/`SYSTEM_ADMIN` for mutations) and
+always stays inside the caller's current tenant — a foreign `tenant_id` is a
+hidden `404`, and a switched `SYSTEM_ADMIN` stays in the tenant it switched
+into. The system surface is `/admin/system/users` (`SYSTEM_ADMIN` only): an
+unscoped `SYSTEM_ADMIN` sees every tenant and may narrow with `tenant_id`.
+The mixed `/users` collection/item/bulk paths remain as the deprecated
+one-release alias of `/admin/users` (the same router object, so handlers,
+dependencies and `RoutePolicy` cannot drift).
+
+| Method | Path (tenant) | Path (system) | Body | Response | Notes |
+|---|---|---|---|---|---|
+| `GET` | `/admin/users` | `/admin/system/users` | — | `List[UserResponse]` | Tenant stays in the caller's tenant; system admin sees all tenants and may narrow with `tenant_id?`. |
+| `POST` | `/admin/users` | `/admin/system/users` | `UserCreate` | `UserResponse` (`201`) | The tenant router always creates in the caller's tenant; only the system router may mint a `SYSTEM_ADMIN`. |
+| `POST` | `/admin/users/bulk` | `/admin/system/users/bulk` | `UserBulkUpdate` | `List[UserResponse]` | Server cap 50, step-up (`bulk`), no erasure; last-admin guard across the batch. |
+| `GET` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | — | `UserResponse` | Foreign/missing ids are hidden `404`. |
+| `PUT` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | (query: `email?`, `role?`, `settings?`) | `UserResponse` | Role change requires admin and step-up. |
+| `POST` | `/admin/users/{user_id}/reset-password` | `/admin/system/users/{user_id}/reset-password` | `{new_password}` | `204` | Step-up (`reset_credential`); a tenant `ADMIN` cannot reset a `SYSTEM_ADMIN`. |
+| `POST` | `/admin/users/{user_id}/force-logout` | `/admin/system/users/{user_id}/force-logout` | — | `{revoked: true}` | Step-up (`force_logout`); revokes every session family. |
+| `DELETE` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | — | `{message}` | Step-up (`delete`); erasure cascade; self-erasure stays `DELETE /me`. |
 
 ### `tenants` — tenant self-service
 

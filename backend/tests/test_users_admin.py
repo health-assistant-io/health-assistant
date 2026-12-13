@@ -67,13 +67,15 @@ async def test_system_admin_lists_all_tenants_and_can_narrow(
     sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
     headers = await auth_headers(sysadmin)
 
-    everyone = await async_client.get("/api/v1/users", headers=headers)
+    everyone = await async_client.get("/api/v1/admin/system/users", headers=headers)
     assert everyone.status_code == 200, everyone.text
     ids = {row["id"] for row in everyone.json()}
     assert {str(admin_a.id), str(member_a.id), str(other.id)} <= ids
 
     narrowed = await async_client.get(
-        "/api/v1/users", headers=headers, params={"tenant_id": str(tenant_b)}
+        "/api/v1/admin/system/users",
+        headers=headers,
+        params={"tenant_id": str(tenant_b)},
     )
     assert narrowed.status_code == 200, narrowed.text
     assert {row["id"] for row in narrowed.json()} == {str(other.id)}
@@ -256,7 +258,7 @@ async def test_self_role_change_is_refused(async_client: AsyncClient, admin_a):
 async def test_last_tenant_admin_cannot_be_demoted(async_client: AsyncClient, tenant_a, admin_a):
     sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
     response = await async_client.put(
-        f"/api/v1/users/{admin_a.id}",
+        f"/api/v1/admin/system/users/{admin_a.id}",
         params={"role": "USER"},
         headers=await auth_headers(sysadmin, step_up=True),
     )

@@ -863,15 +863,32 @@ public docs tree.
 
 | Route | Class | Permission | Required scope | Rule |
 |---|---|---|---|---|
+| `DELETE /api/v1/admin/system/users/{user_id}` | `session` | `user:deactivate` | `system` | `admin-system-users-item` |
+| `DELETE /api/v1/admin/users/{user_id}` | `session` | `user:deactivate` | `tenant` | `admin-users-item` |
 | `DELETE /api/v1/users/me` | `session` | `lifecycle:request` | `own` | `users-self-erase` |
 | `DELETE /api/v1/users/{user_id}` | `session` | `user:deactivate` | `tenant` | `users-item` |
+| `GET /api/v1/admin/system/users` | `session` | `user:read` | `system` | `admin-system-users-collection` |
+| `GET /api/v1/admin/system/users/{user_id}` | `session` | `user:read` | `system` | `admin-system-users-item` |
+| `GET /api/v1/admin/users` | `session` | `user:read` | `tenant` | `admin-users-collection` |
+| `GET /api/v1/admin/users/{user_id}` | `session` | `user:read` | `tenant` | `admin-users-item` |
+| `GET /api/v1/me` | `session` | — (auth/class mechanism) | — | `me-self-read` |
 | `GET /api/v1/users` | `session` | `user:read` | `tenant` | `users-collection` |
 | `GET /api/v1/users/me` | `session` | — (auth/class mechanism) | — | `users-self-read` |
 | `GET /api/v1/users/{user_id}` | `session` | `user:read` | `tenant` | `users-item` |
+| `POST /api/v1/admin/system/users` | `session` | `user:invite` | `system` | `admin-system-users-collection` |
+| `POST /api/v1/admin/system/users/bulk` | `session` | `user:role_assign` | `system` | `admin-system-users-bulk` |
+| `POST /api/v1/admin/system/users/{user_id}/force-logout` | `session` | `user:deactivate` | `system` | `admin-system-users-item-security-action` |
+| `POST /api/v1/admin/system/users/{user_id}/reset-password` | `session` | `user:deactivate` | `system` | `admin-system-users-item-security-action` |
+| `POST /api/v1/admin/users` | `session` | `user:invite` | `tenant` | `admin-users-collection` |
+| `POST /api/v1/admin/users/bulk` | `session` | `user:role_assign` | `tenant` | `admin-users-bulk` |
+| `POST /api/v1/admin/users/{user_id}/force-logout` | `session` | `user:deactivate` | `tenant` | `admin-users-item-security-action` |
+| `POST /api/v1/admin/users/{user_id}/reset-password` | `session` | `user:deactivate` | `tenant` | `admin-users-item-security-action` |
 | `POST /api/v1/users` | `session` | `user:invite` | `tenant` | `users-collection` |
 | `POST /api/v1/users/bulk` | `session` | `user:role_assign` | `tenant` | `users-bulk` |
 | `POST /api/v1/users/{user_id}/force-logout` | `session` | `user:deactivate` | `tenant` | `users-item-security-action` |
 | `POST /api/v1/users/{user_id}/reset-password` | `session` | `user:deactivate` | `tenant` | `users-item-security-action` |
+| `PUT /api/v1/admin/system/users/{user_id}` | `session` | `user:role_assign` | `system` | `admin-system-users-item` |
+| `PUT /api/v1/admin/users/{user_id}` | `session` | `user:role_assign` | `tenant` | `admin-users-item` |
 | `PUT /api/v1/users/{user_id}` | `session` | `user:role_assign` | `tenant` | `users-item` |
 
 ### `vaccines`
@@ -898,6 +915,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 551 routes resolve under the central resolver; 433 session routes enforce a permission + scope at the gate.
-- 118 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
+- 568 routes resolve under the central resolver; 449 session routes enforce a permission + scope at the gate.
+- 119 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

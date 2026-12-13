@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Identity and user administration have canonical paths.** The current user is read at `GET /api/v1/me` (with the existing `DELETE /api/v1/me` self-erasure), while tenant user administration lives at `/api/v1/admin/users` and the system-wide surface at `/api/v1/admin/system/users` (SYSTEM_ADMIN only; an unscoped system admin sees every tenant and may narrow with `tenant_id`, a switched admin stays in its target tenant, and a foreign tenant is a hidden 404). The old `/api/v1/users/me` and mixed `/api/v1/users` collection/item/bulk paths stay mounted as deprecated duplicate routes for one compatibility window and answer with `Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`; the canonical paths carry neither. Both admin scopes share the same handler/dependency graph with the alias, keep the existing step-up and same-transaction audit, and the frontend now calls the canonical paths based on the current scope.
+
 ## [v0.15.0-rc.12] - 2026-12-12
 
 ### Added

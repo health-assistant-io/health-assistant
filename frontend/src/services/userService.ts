@@ -1,32 +1,64 @@
 import api from '../api/axios';
 
+export type AdminUsersScope = 'tenant' | 'system';
+
+/**
+ * The admin user surface has two canonical target scopes. The UI already
+ * splits the pages (`/admin/tenant/users` and `/admin/system/users`), so the
+ * service derives the API base from the current page unless a caller passes
+ * the scope explicitly (tests, or a non-router caller).
+ */
+export function adminUsersScope(): AdminUsersScope {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/system')) {
+    return 'system';
+  }
+  return 'tenant';
+}
+
+export function adminUsersBase(scope: AdminUsersScope = adminUsersScope()): string {
+  return scope === 'system' ? '/admin/system/users' : '/admin/users';
+}
+
 export async function getCurrentUser(): Promise<User> {
-  const response = await api.get<User>('/users/me');
+  // Canonical identity path; `/users/me` is the deprecated one-release alias.
+  const response = await api.get<User>('/me');
   return response.data;
 }
 
-export async function getUser(userId: string): Promise<User> {
-  const response = await api.get<User>(`/users/${userId}`);
+export async function getUser(userId: string, scope?: AdminUsersScope): Promise<User> {
+  const response = await api.get<User>(`${adminUsersBase(scope)}/${userId}`);
   return response.data;
 }
 
-export async function updateUser(userId: string, userData: Partial<User>): Promise<User> {
-  const response = await api.put<User>(`/users/${userId}`, userData);
+export async function updateUser(
+  userId: string,
+  userData: Partial<User>,
+  scope?: AdminUsersScope,
+): Promise<User> {
+  const response = await api.put<User>(`${adminUsersBase(scope)}/${userId}`, userData);
   return response.data;
 }
 
-export async function deleteUser(userId: string): Promise<{ message: string }> {
-  const response = await api.delete<{ message: string }>(`/users/${userId}`);
+export async function deleteUser(
+  userId: string,
+  scope?: AdminUsersScope,
+): Promise<{ message: string }> {
+  const response = await api.delete<{ message: string }>(
+    `${adminUsersBase(scope)}/${userId}`,
+  );
   return response.data;
 }
 
-export async function listUsers(): Promise<User[]> {
-  const response = await api.get<User[]>('/users');
+export async function listUsers(scope?: AdminUsersScope): Promise<User[]> {
+  const response = await api.get<User[]>(adminUsersBase(scope));
   return response.data;
 }
 
-export async function createUser(userData: any): Promise<User> {
-  const response = await api.post<User>('/users', userData);
+export async function createUser(
+  userData: any,
+  scope?: AdminUsersScope,
+): Promise<User> {
+  const response = await api.post<User>(adminUsersBase(scope), userData);
   return response.data;
 }
 
