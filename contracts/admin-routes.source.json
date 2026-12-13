@@ -10,14 +10,8 @@
       "scope": "system",
       "source": "frontend/src/App.tsx (RequirePermission)",
       "resource": "app.anatomy_atlas",
-      "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 17
-      },
-      "ui_route": "/admin/anatomy-atlas"
+      "ui_route": "/admin/anatomy-atlas",
+      "permission": "catalog:read"
     },
     {
       "method": "GET",
@@ -59,36 +53,14 @@
     },
     {
       "method": "GET",
-      "path": "/admin/system/data",
-      "name": "ui.admin.system.data",
-      "class": "session",
-      "resource": "app.data",
-      "scope": "system",
-      "ui_route": "/admin/system/data",
-      "source": "contracts/admin-surface.json ui_route (not yet shipped)",
-      "manual_review": {
-        "reason": "Contract ui_route is not shipped; the shipped page is /admin/system/data-cost",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 1
-      }
-    },
-    {
-      "method": "GET",
       "path": "/admin/system/data-cost",
       "name": "ui.admin.system.data-cost",
       "class": "session",
       "scope": "system",
       "source": "frontend/src/App.tsx (RequirePermission)",
       "resource": "app.data",
-      "manual_review": {
-        "reason": "Data & cost page exists at /admin/system/data-cost; the contract declares /admin/system/data",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 2
-      }
+      "permission": "ai:config_read",
+      "ui_route": "/admin/system/data-cost"
     },
     {
       "method": "GET",
@@ -162,14 +134,8 @@
       "scope": "system",
       "source": "frontend/src/App.tsx (RequirePermission)",
       "resource": "app.storage",
-      "manual_review": {
-        "reason": "Route policy resolves settings:read; contract app.storage declares storage:read (not in the permission catalog)",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 2
-      },
-      "ui_route": "/admin/system/storage"
+      "ui_route": "/admin/system/storage",
+      "permission": "settings:read"
     },
     {
       "method": "GET",
@@ -270,13 +236,9 @@
       "class": "session",
       "source": "frontend/src/App.tsx (RequirePermission)",
       "resource": "app.data",
-      "manual_review": {
-        "reason": "Data & cost page exists at /admin/system/data-cost; the contract declares /admin/system/data",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 2
-      }
+      "permission": "ai:config_read",
+      "scope": "tenant",
+      "ui_route": "/admin/tenant/data-cost"
     },
     {
       "method": "GET",
@@ -382,13 +344,8 @@
       "permission": "ai:config_read",
       "source": "frontend/src/App.tsx (RequirePermission)",
       "resource": "tools.agent",
-      "manual_review": {
-        "reason": "Tenant tools page exists; contract tools.agent declares system scope only",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 1
-      }
+      "scope": "tenant",
+      "ui_route": "/admin/tenant/tools"
     },
     {
       "method": "GET",
@@ -1022,13 +979,7 @@
       "scope": "system",
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.storage",
-      "manual_review": {
-        "reason": "Route policy resolves settings:read; contract app.storage declares storage:read (not in the permission catalog)",
-        "owner": "health",
-        "target_phase": "3",
-        "expiry": "2027-01-15",
-        "baseline_count": 2
-      }
+      "permission": "settings:read"
     },
     {
       "method": "GET",
@@ -1365,7 +1316,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "ai.tasks",
       "manual_review": {
-        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "reason": "AI task configuration routes resolve ai:config_* at own scope; the handler enforces the tenant/system/user target via check_scope_access.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1661,7 +1612,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "tools.agent",
       "manual_review": {
-        "reason": "Agent settings route resolves ai:config_write at own scope; contract tools.agent declares system",
+        "reason": "Agent settings route resolves ai:config_write at own scope; the handler enforces the tenant/system target via check_scope_access.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1838,7 +1789,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.data",
       "manual_review": {
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1853,7 +1804,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.data",
       "manual_review": {
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1868,7 +1819,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.data",
       "manual_review": {
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1883,7 +1834,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.data",
       "manual_review": {
-        "reason": "Data & cost reads ai:config_read at own scope; contract app.data declares data:read at system and the UI route is /admin/system/data-cost",
+        "reason": "Data & cost reads ai:config_read at own scope; the app.data admin surface is handler-authoritative over tenant/system and these AI pricing routes remain product-specific AI-config reads.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1898,7 +1849,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1913,7 +1864,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1928,7 +1879,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1943,7 +1894,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1958,7 +1909,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1973,7 +1924,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -1988,7 +1939,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2003,7 +1954,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2018,7 +1969,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2033,7 +1984,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2048,7 +1999,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2063,7 +2014,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2078,7 +2029,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2093,7 +2044,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2108,7 +2059,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -2123,7 +2074,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "app.anatomy_atlas",
       "manual_review": {
-        "reason": "Anatomy routes enforce catalog:* at grant scope; contract app.anatomy_atlas declares atlas:read at system",
+        "reason": "Anatomy API routes enforce catalog:* at grant scope; app.anatomy_atlas is declared handler-authoritative for the system admin surface.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -3821,7 +3772,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "ai.tasks",
       "manual_review": {
-        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "reason": "AI task configuration routes resolve ai:config_* at own scope; the handler enforces the tenant/system/user target via check_scope_access.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
@@ -3839,7 +3790,7 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "resource": "ai.tasks",
       "manual_review": {
-        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "reason": "AI task configuration routes resolve ai:config_* at own scope; the handler enforces the tenant/system/user target via check_scope_access.",
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",

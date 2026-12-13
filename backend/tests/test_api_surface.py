@@ -89,3 +89,13 @@ def test_extracted_artifact_tags_the_adopted_common_resources():
             assert "common_resource" not in row, path
         if path.startswith("/api/v1/settings"):
             assert "common_resource" not in row, path
+
+
+def test_app_data_is_n_a_because_the_ui_rides_the_ai_usage_api():
+    contract = json.loads(
+        (REPO_ROOT / "contracts" / "api-surface.json").read_text(encoding="utf-8")
+    )
+    row = contract["products"]["health-assistant/core"]["resources"]["app.data"]
+    assert row["status"] == "n/a"
+    assert "data-cost" in row["reason"]
+    assert "/api/v1/ai/usage/costs" in row["reason"]
