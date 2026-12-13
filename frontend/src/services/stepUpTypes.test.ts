@@ -52,6 +52,7 @@ describe('stepUpChallengeOf', () => {
     expect(isStepUpAction('role_change')).toBe(true);
     expect(isStepUpAction('mfa_change')).toBe(true);
     expect(isStepUpAction('persona_admin')).toBe(true);
+    expect(isStepUpAction('ai_config')).toBe(true);
     expect(isStepUpAction('delete_everything')).toBe(false);
   });
 });

@@ -3,6 +3,8 @@ Simple integration tests for AI Config endpoints
 Tests the basic CRUD operations without complex fixtures
 """
 
+import json
+import time
 from datetime import datetime
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -17,6 +19,22 @@ from app.core.security import get_current_user
 from app.main import app
 from app.models.enums import AIScope
 from app.schemas.user import TokenData
+from tests.test_step_up import FakeRedis
+
+#: The fake principal's session family; this suite covers CRUD wiring, so a
+#: live ``ai_config`` proof is seeded rather than re-testing the gate.
+FID = "ai-config-simple-suite"
+
+
+@pytest.fixture(autouse=True)
+def ai_config_proof(monkeypatch):
+    fake = FakeRedis()
+    monkeypatch.setattr("app.core.token_store.redis_client", fake)
+    monkeypatch.setattr("app.core.rate_limit.redis_client", fake)
+    fake.store[f"stepup:{FID}:ai_config"] = json.dumps(
+        {"issued_at": int(time.time()), "methods": ["password"]}
+    )
+    return fake
 
 
 def mock_user():
@@ -27,6 +45,7 @@ def mock_user():
         sub="test@example.com",
         role="SYSTEM_ADMIN",
         tenant_id=uuid4(),
+        fid=FID,
     )
 
 

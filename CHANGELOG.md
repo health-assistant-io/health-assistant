@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **AI configuration changes at the system and tenant layers now require step-up re-authentication.** Provider, model, task-assignment and settings mutations answer `403 step_up_required` until the admin re-authenticates for the new `ai_config` step-up action. Personal (USER-scope) configuration is unchanged and needs no proof. Authorization and hidden-404 checks still run first, so a non-admin sees the ordinary scope refusal rather than a step-up challenge.
+
 ## [v0.15.0] - 2026-12-13
 
 First stable release of the 0.15 line. It collects everything the W1-W3 waves put

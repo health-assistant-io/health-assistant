@@ -34,7 +34,11 @@ SECRET = "sk-live-supersecret-88b"
 
 
 async def _audit_rows(action: str, *, resource_id=None) -> list[AuditEvent]:
-    stmt = select(AuditEvent).where(AuditEvent.action == action)
+    stmt = (
+        select(AuditEvent)
+        .where(AuditEvent.action == action)
+        .order_by(AuditEvent.created_at, AuditEvent.seq)
+    )
     if resource_id is not None:
         stmt = stmt.where(AuditEvent.resource_id == UUID(str(resource_id)))
     async with AsyncSessionLocal() as session:

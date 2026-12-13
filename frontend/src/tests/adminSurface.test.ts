@@ -437,11 +437,11 @@ describe('admin-surface route manifest', () => {
     );
 
     const tasks = configFor('ai.tasks')!;
-    expect(tasks.safety?.step_up?.mode).toBe('delta');
-    expect(tasks.safety?.step_up?.owner).toBe('health');
-    expect(tasks.safety?.step_up?.reason).toBeTruthy();
-    expect(isValidDate(tasks.safety?.step_up?.expiry)).toBe(true);
-    expect(tasks.safety?.step_up?.expiry! >= today()).toBe(true);
+    expect(tasks.safety?.step_up?.mode).toBe('mechanism');
+    expect(tasks.safety?.step_up?.test).toContain(
+      'test_provider_create_requires_a_fresh_proof_and_leaves_no_row',
+    );
+    expect(tasks.safety?.step_up?.expiry).toBeUndefined();
 
     for (const rid of ['app.users', 'app.audit']) {
       expect(configFor(rid)!.safety?.step_up?.mode).toBe('mechanism');

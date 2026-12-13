@@ -1,11 +1,60 @@
+import json
+import time
 from uuid import uuid4
 
+import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 
 from app.core.security import get_current_user
 from app.main import app
 from app.schemas.user import TokenData
+from tests.test_step_up import FakeRedis
+
+#: The fake principal's session family; the suite's subject is CRUD, not the
+#: step-up gate (``tests/test_step_up.py`` and ``tests/test_ai_config_step_up.py``
+#: own that), so a live ``ai_config`` proof is seeded for this family.
+FID = "ai-config-legacy-suite"
+
+
+@pytest.fixture(autouse=True)
+def ai_config_proof(monkeypatch):
+    fake = FakeRedis()
+    monkeypatch.setattr("app.core.token_store.redis_client", fake)
+    monkeypatch.setattr("app.core.rate_limit.redis_client", fake)
+    fake.store[f"stepup:{FID}:ai_config"] = json.dumps(
+        {"issued_at": int(time.time()), "methods": ["password"]}
+    )
+    return fake
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean_system_assignments():
+    """Revoke leftover active SYSTEM slots so each test starts deterministic.
+
+    The shared test database can outlive one invocation; these CRUD tests
+    create one active slot per task and the single-slot law would otherwise
+    answer 409 on the next run.
+    """
+    from datetime import UTC, datetime
+
+    from sqlalchemy import update
+
+    from app.core.database import AsyncSessionLocal
+    from app.models.ai_provider_model import AITaskAssignment
+    from app.models.enums import AIScope
+
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            update(AITaskAssignment)
+            .where(
+                AITaskAssignment.scope == AIScope.SYSTEM,
+                AITaskAssignment.revoked_at.is_(None),
+            )
+            .values(revoked_at=datetime.now(UTC))
+        )
+        await session.commit()
+    yield
 
 
 def override_get_current_user():
@@ -16,6 +65,7 @@ def override_get_current_user():
         sub="test@example.com",
         role="SYSTEM_ADMIN",
         tenant_id=uuid4(),
+        fid=FID,
     )
 
 

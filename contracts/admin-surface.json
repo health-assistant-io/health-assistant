@@ -499,11 +499,8 @@
               "lock"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "health",
-              "target_phase": "3",
-              "expiry": "2027-01-15",
-              "reason": "ai_config.py does not call the health step-up service for AI provider/model/task-assignment and settings mutations, so the dashboard records the missing re-authentication proof as a dated delta rather than claiming a mechanism that is not wired."
+              "mode": "mechanism",
+              "test": "backend/tests/test_ai_config_step_up.py::test_provider_create_requires_a_fresh_proof_and_leaves_no_row"
             }
           },
           "handler_authoritative": true,

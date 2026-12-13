@@ -6,7 +6,14 @@
  * `403 {detail: {code, action, expires_in, methods?, reason?}}`.
  */
 
-export type StepUpAction = 'role_change' | 'export' | 'break_glass' | 'grant_admin' | 'mfa_change' | 'persona_admin';
+export type StepUpAction =
+  | 'role_change'
+  | 'export'
+  | 'break_glass'
+  | 'grant_admin'
+  | 'mfa_change'
+  | 'persona_admin'
+  | 'ai_config';
 
 export const STEP_UP_ACTIONS: readonly StepUpAction[] = [
   'role_change',
@@ -15,6 +22,7 @@ export const STEP_UP_ACTIONS: readonly StepUpAction[] = [
   'grant_admin',
   'mfa_change',
   'persona_admin',
+  'ai_config',
 ];
 
 export type StepUpMethod = 'password' | 'totp' | 'webauthn' | 'federated' | 'recovery';
