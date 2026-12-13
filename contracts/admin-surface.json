@@ -1383,9 +1383,8 @@
               "update"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "health",
-              "expiry": "2027-01-15"
+              "mode": "mechanism",
+              "test": "backend/tests/test_ai_config_step_up.py::test_settings_update_requires_the_proof_and_leaves_the_value"
             }
           },
           "handler_authoritative": true,
