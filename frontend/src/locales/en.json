@@ -3471,7 +3471,8 @@
     "unavailable_no_factor": "No authentication factor is available on this account. Ask your administrator for help.",
     "unavailable_no_session_family": "This sign-in cannot be re-authenticated. Sign in again and retry.",
     "unavailable_account_unavailable": "The account is no longer available.",
-    "action_persona_admin": "publish or change a persona"
+    "action_persona_admin": "publish or change a persona",
+    "action_ai_config": "change the AI configuration"
   },
   "enterprise": {
     "title": "Enterprise identity",

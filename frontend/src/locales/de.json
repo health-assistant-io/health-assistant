@@ -3619,7 +3619,8 @@
     "unavailable_no_factor": "Für dieses Konto ist kein Authentifizierungsfaktor verfügbar. Wenden Sie sich an Ihren Administrator.",
     "unavailable_no_session_family": "Diese Anmeldung kann nicht erneut authentifiziert werden. Melden Sie sich erneut an und versuchen Sie es noch einmal.",
     "unavailable_account_unavailable": "Das Konto ist nicht mehr verfügbar.",
-    "action_persona_admin": "eine Persona veröffentlichen oder ändern"
+    "action_persona_admin": "eine Persona veröffentlichen oder ändern",
+    "action_ai_config": "die KI-Konfiguration ändern"
   },
   "enterprise": {
     "title": "Unternehmensidentität",

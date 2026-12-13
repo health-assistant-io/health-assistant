@@ -3631,7 +3631,8 @@
     "unavailable_no_factor": "Esta cuenta no tiene ningún factor de autenticación disponible. Pida ayuda al administrador.",
     "unavailable_no_session_family": "No se puede volver a autenticar este inicio de sesión. Inicie sesión de nuevo e inténtelo otra vez.",
     "unavailable_account_unavailable": "La cuenta ya no está disponible.",
-    "action_persona_admin": "publicar o cambiar una persona"
+    "action_persona_admin": "publicar o cambiar una persona",
+    "action_ai_config": "cambiar la configuración de IA"
   },
   "enterprise": {
     "nav_identity": "Identidad empresarial",
