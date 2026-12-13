@@ -832,6 +832,16 @@
     },
     {
       "class": "session",
+      "method": "GET",
+      "name": "admin-tenant-personas-locales",
+      "path": "/api/v1/admin/personas/{persona_id}/locales",
+      "permission": "persona:read",
+      "resource": "tools.personas",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
       "method": "POST",
       "name": "admin-tenant-personas-publish",
       "path": "/api/v1/admin/personas/{persona_id}/publish",
@@ -1306,6 +1316,16 @@
       "name": "admin-system-personas-duplicate",
       "path": "/api/v1/admin/system/personas/{persona_id}/duplicate",
       "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "method": "GET",
+      "name": "admin-system-personas-locales",
+      "path": "/api/v1/admin/system/personas/{persona_id}/locales",
+      "permission": "persona:read",
       "resource": "tools.personas",
       "scope": "system",
       "source": "backend/app/core/authz/route_policy.py (resolved)"
@@ -1905,6 +1925,26 @@
       "source": "backend/app/core/authz/route_policy.py (resolved)",
       "ui_route": "/admin/tenant/users",
       "variant": "admin-tenant"
+    },
+    {
+      "alias_kind": "route",
+      "alias_of": "/api/v1/tools/catalog",
+      "class": "session",
+      "deprecated": true,
+      "deprecation_id": "route-health-tools-catalog",
+      "manual_review": {
+        "baseline_count": 2,
+        "expiry": "2027-06-30",
+        "owner": "health",
+        "reason": "tools.catalog is a settings-map user/tool surface; the health admin-surface has no matching resource, so the deprecated alias row stays owned debt",
+        "target_phase": "4"
+      },
+      "method": "GET",
+      "name": "list_tools_api_v1_ai_assistance_tools_get",
+      "path": "/api/v1/ai-assistance/tools",
+      "scope": "user",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "variant": "user"
     },
     {
       "class": "session",
@@ -3704,6 +3744,22 @@
       "permission": "settings:write",
       "scope": "tenant",
       "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "manual_review": {
+        "baseline_count": 2,
+        "expiry": "2027-06-30",
+        "owner": "health",
+        "reason": "tools.catalog is a settings-map user/tool surface; the health admin-surface has no matching resource, so the canonical row stays owned debt",
+        "target_phase": "4"
+      },
+      "method": "GET",
+      "name": "list_tools_api_v1_tools_catalog_get",
+      "path": "/api/v1/tools/catalog",
+      "scope": "user",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "variant": "user"
     },
     {
       "alias_kind": "prefix",

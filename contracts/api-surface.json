@@ -1,0 +1,725 @@
+{
+  "schema": 1,
+  "contract": "api-surface",
+  "purpose": "Canonical family API path contract (ADR-0084, plan 89). Resource ids are the union of settings-map domains and admin-surface resources; the FKs are optional and one-directional. Canonical paths are versionless and are mounted under /api/v1 by every HTTP product. Products declare per-resource adoption; aliases and bounded exceptions are explicit. The router-derived gate (scripts/check-api-surface.py) never trusts this file alone.",
+  "version_prefix": "/api/v1",
+  "rules": {
+    "admin_prefix": "/admin",
+    "plural": true,
+    "target_scope_segment_allowed": true,
+    "unguarded_scope_query": false,
+    "alias_kinds": [
+      "prefix",
+      "route"
+    ]
+  },
+  "resources": [
+    {
+      "id": "tools.personas",
+      "settings_domain": "tools.personas",
+      "admin_surface": "tools.personas",
+      "user": {
+        "canonical": "/personas",
+        "subresources": [
+          "bootstrap",
+          "default",
+          "default/lock"
+        ],
+        "aliases": [
+          {
+            "path": "/ai/personas",
+            "alias_kind": "prefix",
+            "alias_of": "/personas",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-career-personas-user",
+            "product": "career-assistant"
+          },
+          {
+            "path": "/persona-defaults",
+            "alias_kind": "route",
+            "alias_of": "/personas/default",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-career-personas-default-user",
+            "product": "career-assistant"
+          },
+          {
+            "path": "/ai/persona-defaults",
+            "alias_kind": "route",
+            "alias_of": "/personas/default",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-career-personas-default-user-alias",
+            "product": "career-assistant"
+          },
+          {
+            "path": "/persona-defaults",
+            "alias_kind": "route",
+            "alias_of": "/personas/default",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-persona-defaults",
+            "product": "study-assistant"
+          }
+        ]
+      },
+      "admin": {
+        "/admin/personas": {
+          "target_scope": "tenant",
+          "subresources": [
+            "default",
+            "default/lock",
+            "versions",
+            "publish",
+            "archive",
+            "draft"
+          ],
+          "aliases": [
+            {
+              "path": "/ai/admin/personas",
+              "alias_kind": "prefix",
+              "alias_of": "/admin/personas",
+              "conformance": "backend/tests/test_api_surface.py",
+              "deprecation_id": "route-career-personas-admin",
+              "product": "career-assistant"
+            },
+            {
+              "path": "/admin/persona-defaults",
+              "alias_kind": "route",
+              "alias_of": "/admin/personas/default",
+              "conformance": "backend/tests/test_api_surface.py",
+              "deprecation_id": "route-career-personas-default-admin",
+              "product": "career-assistant"
+            },
+            {
+              "path": "/ai/admin/persona-defaults",
+              "alias_kind": "route",
+              "alias_of": "/admin/personas/default",
+              "conformance": "backend/tests/test_api_surface.py",
+              "deprecation_id": "route-career-personas-default-admin-alias",
+              "product": "career-assistant"
+            },
+            {
+              "path": "/admin/persona-defaults",
+              "alias_kind": "route",
+              "alias_of": "/admin/personas/default",
+              "conformance": "backend/tests/test_api_surface.py",
+              "deprecation_id": "route-study-admin-persona-defaults",
+              "product": "study-assistant"
+            }
+          ]
+        },
+        "/admin/system/personas": {
+          "target_scope": "system",
+          "subresources": [
+            "default",
+            "default/lock",
+            "versions",
+            "publish",
+            "archive"
+          ]
+        }
+      }
+    },
+    {
+      "id": "ai.providers",
+      "settings_domain": "ai.providers",
+      "user": {
+        "canonical": "/ai/providers",
+        "aliases": [
+          {
+            "path": "/providers",
+            "alias_kind": "prefix",
+            "alias_of": "/ai/providers",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-providers",
+            "product": "study-assistant"
+          },
+          {
+            "path": "/ai-config/providers",
+            "alias_kind": "prefix",
+            "alias_of": "/ai/providers",
+            "conformance": "backend/tests/test_ai_config_aliases.py",
+            "deprecation_id": "route-health-ai-providers",
+            "product": "health-assistant/core"
+          }
+        ]
+      },
+      "note": "Model access only; admin authz is enforced inside the handler on the same path (ADR-0069)."
+    },
+    {
+      "id": "ai.models",
+      "settings_domain": "ai.models",
+      "user": {
+        "canonical": "/ai/models",
+        "aliases": [
+          {
+            "path": "/models",
+            "alias_kind": "prefix",
+            "alias_of": "/ai/models",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-models",
+            "product": "study-assistant"
+          },
+          {
+            "path": "/ai-config/models",
+            "alias_kind": "prefix",
+            "alias_of": "/ai/models",
+            "conformance": "backend/tests/test_ai_config_aliases.py",
+            "deprecation_id": "route-health-ai-models",
+            "product": "health-assistant/core"
+          }
+        ]
+      },
+      "note": "Model access only; admin authz is enforced inside the handler on the same path (ADR-0069)."
+    },
+    {
+      "id": "ai.tasks",
+      "settings_domain": "ai.tasks",
+      "admin_surface": "ai.tasks",
+      "user": {
+        "canonical": "/ai/tasks",
+        "aliases": [
+          {
+            "path": "/tasks",
+            "alias_kind": "prefix",
+            "alias_of": "/ai/tasks",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-tasks",
+            "product": "study-assistant"
+          },
+          {
+            "path": "/ai-config/task-assignments",
+            "alias_kind": "prefix",
+            "alias_of": "/ai/tasks",
+            "conformance": "backend/tests/test_ai_config_aliases.py",
+            "deprecation_id": "route-health-ai-tasks",
+            "product": "health-assistant/core"
+          }
+        ]
+      },
+      "note": "Model assignment only; admin authz is enforced inside the handler on the same path (ADR-0069)."
+    },
+    {
+      "id": "tools.catalog",
+      "settings_domain": "tools.catalog",
+      "user": {
+        "canonical": "/tools/catalog",
+        "aliases": [
+          {
+            "path": "/ai/tools",
+            "alias_kind": "route",
+            "alias_of": "/tools/catalog",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-ai-tools",
+            "product": "study-assistant"
+          },
+          {
+            "path": "/ai/tools",
+            "alias_kind": "prefix",
+            "alias_of": "/tools/catalog",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-career-ai-tools",
+            "product": "career-assistant"
+          },
+          {
+            "path": "/ai-assistance/tools",
+            "alias_kind": "route",
+            "alias_of": "/tools/catalog",
+            "conformance": "backend/tests/test_ai_assistance_aliases.py",
+            "deprecation_id": "route-health-tools-catalog",
+            "product": "health-assistant/core"
+          }
+        ]
+      },
+      "admin": {
+        "/admin/tools/catalog": {
+          "target_scope": "tenant"
+        }
+      }
+    },
+    {
+      "id": "tools.connectors",
+      "settings_domain": "tools.connectors",
+      "admin_surface": "tools.connectors",
+      "user": {
+        "canonical": "/tools/connectors",
+        "aliases": [
+          {
+            "path": "/mcp",
+            "alias_kind": "prefix",
+            "alias_of": "/tools/connectors",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-mcp",
+            "product": "study-assistant"
+          }
+        ]
+      },
+      "admin": {
+        "/admin/tools/connectors": {
+          "target_scope": "tenant",
+          "aliases": [
+            {
+              "path": "/ai/mcp",
+              "alias_kind": "prefix",
+              "alias_of": "/admin/tools/connectors",
+              "conformance": "backend/tests/test_api_surface.py",
+              "deprecation_id": "route-career-mcp",
+              "product": "career-assistant"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tools.web-search",
+      "settings_domain": "tools.web-search",
+      "user": {
+        "canonical": "/tools/web-search",
+        "aliases": [
+          {
+            "path": "/search-providers",
+            "alias_kind": "prefix",
+            "alias_of": "/tools/web-search",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-search-providers",
+            "product": "study-assistant"
+          }
+        ]
+      },
+      "admin": {
+        "/admin/tools/web-search": {
+          "target_scope": "tenant",
+          "aliases": [
+            {
+              "path": "/ai/web",
+              "alias_kind": "prefix",
+              "alias_of": "/admin/tools/web-search",
+              "conformance": "backend/tests/test_api_surface.py",
+              "deprecation_id": "route-career-web",
+              "product": "career-assistant"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tools.skills",
+      "settings_domain": "tools.skills",
+      "user": {
+        "canonical": "/tools/skills",
+        "subresources": [
+          "versions",
+          "diff",
+          "export",
+          "test-run"
+        ],
+        "aliases": [
+          {
+            "path": "/skills",
+            "alias_kind": "prefix",
+            "alias_of": "/tools/skills",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-skills",
+            "product": "study-assistant"
+          },
+          {
+            "path": "/ai/skill-packs",
+            "alias_kind": "route",
+            "alias_of": "/tools/skills",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-career-skill-packs",
+            "product": "career-assistant"
+          }
+        ]
+      },
+      "admin": {
+        "/admin/tools/skills": {
+          "target_scope": "tenant"
+        }
+      }
+    },
+    {
+      "id": "app.users",
+      "settings_domain": "app.users",
+      "admin_surface": "app.users",
+      "admin": {
+        "/admin/users": {
+          "target_scope": "tenant",
+          "aliases": [
+            {
+              "path": "/users",
+              "alias_kind": "prefix",
+              "alias_of": "/admin/users",
+              "conformance": "backend/tests/test_users_canonical.py",
+              "deprecation_id": "route-health-users-admin-tenant",
+              "product": "health-assistant/core"
+            }
+          ]
+        },
+        "/admin/system/users": {
+          "target_scope": "system"
+        }
+      }
+    },
+    {
+      "id": "app.audit",
+      "admin_surface": "app.audit",
+      "admin": {
+        "/admin/audit": {
+          "target_scope": "system",
+          "subresources": [
+            "export",
+            "verify"
+          ]
+        }
+      }
+    },
+    {
+      "id": "app.storage",
+      "settings_domain": "app.storage",
+      "admin_surface": "app.storage",
+      "admin": {
+        "/admin/storage": {
+          "target_scope": "tenant"
+        },
+        "/admin/system/storage": {
+          "target_scope": "system"
+        }
+      }
+    },
+    {
+      "id": "app.data",
+      "settings_domain": "app.data",
+      "admin_surface": "app.data",
+      "admin": {
+        "/admin/data": {
+          "target_scope": "tenant"
+        },
+        "/admin/system/data": {
+          "target_scope": "system"
+        }
+      }
+    }
+  ],
+  "surfaces": [
+    {
+      "key": "chat",
+      "user": {
+        "canonical": "/chat/sessions",
+        "subresources": [
+          "messages"
+        ],
+        "aliases": [
+          {
+            "path": "/ai-assistance",
+            "alias_kind": "prefix",
+            "alias_of": "/chat/sessions",
+            "conformance": "backend/tests/test_ai_assistance_aliases.py",
+            "deprecation_id": "route-health-chat",
+            "product": "health-assistant/core"
+          }
+        ]
+      }
+    },
+    {
+      "key": "identity",
+      "user": {
+        "canonical": "/me",
+        "aliases": [
+          {
+            "path": "/users/me",
+            "alias_kind": "route",
+            "alias_of": "/me",
+            "conformance": "backend/tests/test_users_canonical.py",
+            "deprecation_id": "route-health-users-me",
+            "product": "health-assistant/core"
+          }
+        ]
+      }
+    },
+    {
+      "key": "instance",
+      "user": {
+        "canonical": "/instance",
+        "subresources": [
+          "config",
+          "update-check"
+        ]
+      }
+    },
+    {
+      "key": "onboarding",
+      "user": {
+        "canonical": "/onboarding"
+      }
+    },
+    {
+      "key": "settings-values",
+      "user": {
+        "canonical": "/settings",
+        "subresources": [
+          "definitions",
+          "effective",
+          "user"
+        ]
+      },
+      "admin": {
+        "/settings/system": {
+          "target_scope": "system"
+        },
+        "/settings/tenant": {
+          "target_scope": "tenant"
+        }
+      }
+    }
+  ],
+  "products": {
+    "career-assistant": {
+      "http": "required",
+      "resources": {
+        "tools.personas": {
+          "status": "aligned",
+          "owner": "career",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user",
+            "admin-tenant"
+          ]
+        },
+        "tools.catalog": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-3",
+          "expiry": "2027-06-30",
+          "reason": "Career /ai/tools becomes the shared tools catalog.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "tools.connectors": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-3",
+          "expiry": "2027-06-30",
+          "reason": "Career /ai/mcp is an admin connector surface and moves under /admin/tools/connectors.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "admin"
+          ]
+        },
+        "tools.web-search": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-3",
+          "expiry": "2027-06-30",
+          "reason": "Career /ai/web is an admin web-search surface and moves under /admin/tools/web-search.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "admin"
+          ]
+        },
+        "tools.skills": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-3",
+          "expiry": "2027-06-30",
+          "reason": "Career /ai/skill-packs becomes the shared skills resource.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        }
+      }
+    },
+    "study-assistant": {
+      "http": "required",
+      "resources": {
+        "tools.personas": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study persona defaults move from /persona-defaults and /admin/persona-defaults to the canonical persona actions.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user",
+            "admin-tenant"
+          ]
+        },
+        "ai.providers": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study root /providers moves to /ai/providers.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "ai.models": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study root /models moves to /ai/models.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "ai.tasks": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study root /tasks moves to /ai/tasks; /tasks/defaults stays a subresource.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "tools.catalog": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study /ai/tools becomes /tools/catalog.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "tools.connectors": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study /mcp servers and charter become /tools/connectors.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "tools.web-search": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study /search-providers is a web-search provider surface and moves to /tools/web-search.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "tools.skills": {
+          "status": "pending",
+          "owner": "dev",
+          "phase": "89-2",
+          "expiry": "2027-06-30",
+          "reason": "Study /skills base plus versioning actions become /tools/skills and its subresources.",
+          "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        }
+      }
+    },
+    "health-assistant/core": {
+      "http": "required",
+      "resources": {
+        "tools.personas": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "user",
+            "admin-tenant",
+            "admin-system"
+          ]
+        },
+        "tools.catalog": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "app.users": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "admin-tenant",
+            "admin-system"
+          ]
+        },
+        "app.audit": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "admin-system"
+          ]
+        },
+        "app.storage": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "admin-system"
+          ]
+        },
+        "app.data": {
+          "status": "pending",
+          "owner": "health",
+          "phase": "89-4d",
+          "expiry": "2027-06-30",
+          "reason": "Health has no live /api/v1/admin/system/data route; the shipped surface is /api/v1/data-lifecycle/* plus the /admin/system/data-cost UI page, so the declared canonical system data path cannot be proven until that endpoint exists.",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "admin-system"
+          ]
+        },
+        "ai.providers": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "ai.models": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "ai.tasks": {
+          "status": "aligned",
+          "owner": "health",
+          "conformance": "backend/tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        }
+      }
+    },
+    "desktop-assistant": {
+      "http": "n/a",
+      "reason": "Desktop is IPC-only: no HTTP API surface, checked by IPC vocabulary; ai:* means runtime inference, not model configuration."
+    }
+  },
+  "exceptions": [
+    {
+      "product": "career-assistant",
+      "path": "/providers",
+      "reason": "Job-source catalog, not AI providers (D8: keep the path, product-specific).",
+      "owner": "dev",
+      "phase": "89-3",
+      "expiry": "2027-06-30"
+    }
+  ]
+}
