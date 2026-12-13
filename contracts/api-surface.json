@@ -485,44 +485,32 @@
           ]
         },
         "tools.catalog": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-3",
-          "expiry": "2027-06-30",
-          "reason": "Career /ai/tools becomes the shared tools catalog.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "tools.connectors": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-3",
-          "expiry": "2027-06-30",
-          "reason": "Career /ai/mcp is an admin connector surface and moves under /admin/tools/connectors.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "admin"
           ]
         },
         "tools.web-search": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-3",
-          "expiry": "2027-06-30",
-          "reason": "Career /ai/web is an admin web-search surface and moves under /admin/tools/web-search.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "admin"
           ]
         },
         "tools.skills": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-3",
-          "expiry": "2027-06-30",
-          "reason": "Career /ai/skill-packs becomes the shared skills resource.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
@@ -534,11 +522,8 @@
       "http": "required",
       "resources": {
         "tools.personas": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study persona defaults move from /persona-defaults and /admin/persona-defaults to the canonical persona actions.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user",
@@ -546,77 +531,56 @@
           ]
         },
         "ai.providers": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study root /providers moves to /ai/providers.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "ai.models": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study root /models moves to /ai/models.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "ai.tasks": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study root /tasks moves to /ai/tasks; /tasks/defaults stays a subresource.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "tools.catalog": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study /ai/tools becomes /tools/catalog.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "tools.connectors": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study /mcp servers and charter become /tools/connectors.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "tools.web-search": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study /search-providers is a web-search provider surface and moves to /tools/web-search.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
           ]
         },
         "tools.skills": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "dev",
-          "phase": "89-2",
-          "expiry": "2027-06-30",
-          "reason": "Study /skills base plus versioning actions become /tools/skills and its subresources.",
           "conformance": "tests/test_api_surface.py",
           "variants": [
             "user"
