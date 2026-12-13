@@ -51,7 +51,15 @@ from app.services.audit.audit_service import (
     log_audit_action,
 )
 
+# Product-specific configuration (summary, settings, defaults, usage and the
+# public preset surface) keeps the historical ``/ai-config`` prefix. Providers,
+# models and task assignments are canonical under ``/ai`` and stay mounted at
+# ``/ai-config`` as old-path aliases (ADR-0084); the canonical and alias routes
+# share the handler functions and dependency graph declared below.
 router = APIRouter(prefix="/ai-config", tags=["AI Configuration"])
+providers_router = APIRouter(tags=["AI Configuration"])
+assignments_router = APIRouter(tags=["AI Configuration"])
+assignments_alias_router = APIRouter(tags=["AI Configuration"])
 
 
 def verify_provider_access(provider, current_user: TokenData) -> None:
@@ -79,7 +87,9 @@ def verify_model_access(model, provider, current_user: TokenData) -> None:
 
 
 # Provider endpoints
-@router.post("/providers", response_model=AIProviderResponse, status_code=status.HTTP_201_CREATED)
+@providers_router.post(
+    "/providers", response_model=AIProviderResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_provider(
     provider_data: AIProviderCreate,
     db: AsyncSession = Depends(get_db),
@@ -108,7 +118,7 @@ async def create_provider(
     return AIProviderResponse.model_validate(provider)
 
 
-@router.get("/providers", response_model=list[AIProviderResponse])
+@providers_router.get("/providers", response_model=list[AIProviderResponse])
 async def get_providers(
     tenant_id: UUID | None = None,
     user_id: UUID | None = None,
@@ -154,7 +164,7 @@ async def get_providers(
     return [AIProviderResponse.model_validate(p) for p in providers]
 
 
-@router.get("/providers/{provider_id}", response_model=AIProviderResponse)
+@providers_router.get("/providers/{provider_id}", response_model=AIProviderResponse)
 async def get_provider(
     provider_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -175,7 +185,9 @@ async def get_provider(
     return AIProviderResponse.model_validate(provider)
 
 
-@router.get("/providers/{provider_id}/with-models", response_model=AIProviderWithModelsResponse)
+@providers_router.get(
+    "/providers/{provider_id}/with-models", response_model=AIProviderWithModelsResponse
+)
 async def get_provider_with_models(
     provider_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -198,7 +210,7 @@ async def get_provider_with_models(
     return AIProviderWithModelsResponse(**provider_dict)
 
 
-@router.put("/providers/{provider_id}", response_model=AIProviderResponse)
+@providers_router.put("/providers/{provider_id}", response_model=AIProviderResponse)
 async def update_provider(
     provider_id: UUID,
     provider_data: AIProviderUpdate,
@@ -227,7 +239,7 @@ async def update_provider(
     return AIProviderResponse.model_validate(updated)
 
 
-@router.delete("/providers/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
+@providers_router.delete("/providers/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_provider(
     provider_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -252,7 +264,7 @@ async def delete_provider(
     return None
 
 
-@router.get("/providers/{provider_id}/fetch-external-models")
+@providers_router.get("/providers/{provider_id}/fetch-external-models")
 async def fetch_external_models(
     provider_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -384,7 +396,7 @@ async def _probe_decision_provider_models(
 
 
 # Model endpoints
-@router.post(
+@providers_router.post(
     "/providers/{provider_id}/models",
     response_model=AIModelResponse,
     status_code=status.HTTP_201_CREATED,
@@ -408,7 +420,7 @@ async def create_model(
     return AIModelResponse.model_validate(model)
 
 
-@router.get("/providers/{provider_id}/models", response_model=list[AIModelResponse])
+@providers_router.get("/providers/{provider_id}/models", response_model=list[AIModelResponse])
 async def get_models_for_provider(
     provider_id: UUID,
     is_active: bool | None = True,
@@ -426,7 +438,7 @@ async def get_models_for_provider(
     return [AIModelResponse.model_validate(m) for m in models]
 
 
-@router.get("/models/{model_id}", response_model=AIModelResponse)
+@providers_router.get("/models/{model_id}", response_model=AIModelResponse)
 async def get_model(
     model_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -445,7 +457,7 @@ async def get_model(
     return AIModelResponse.model_validate(model)
 
 
-@router.put("/models/{model_id}", response_model=AIModelResponse)
+@providers_router.put("/models/{model_id}", response_model=AIModelResponse)
 async def update_model(
     model_id: UUID,
     model_data: AIModelUpdate,
@@ -466,7 +478,7 @@ async def update_model(
     return AIModelResponse.model_validate(updated)
 
 
-@router.delete("/models/{model_id}", status_code=status.HTTP_204_NO_CONTENT)
+@providers_router.delete("/models/{model_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_model(
     model_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -518,8 +530,8 @@ def _guard_fallback(task_type: str, fallback_model_id: UUID | None) -> None:
 
 
 # Task assignment endpoints
-@router.post(
-    "/task-assignments",
+@assignments_router.post(
+    "/tasks",
     response_model=AITaskAssignmentResponse,
     status_code=status.HTTP_201_CREATED,
 )
@@ -566,7 +578,7 @@ async def create_task_assignment(
     return AITaskAssignmentResponse.model_validate(assignment)
 
 
-@router.get("/task-assignments", response_model=list[AITaskAssignmentResponse])
+@assignments_router.get("/tasks", response_model=list[AITaskAssignmentResponse])
 async def get_task_assignments(
     tenant_id: UUID | None = None,
     user_id: UUID | None = None,
@@ -604,7 +616,7 @@ async def get_task_assignments(
     return [AITaskAssignmentResponse.model_validate(a) for a in assignments]
 
 
-@router.get("/task-assignments/{assignment_id}", response_model=AITaskAssignmentResponse)
+@assignments_router.get("/tasks/{assignment_id}", response_model=AITaskAssignmentResponse)
 async def get_task_assignment(
     assignment_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -627,7 +639,7 @@ async def get_task_assignment(
     return AITaskAssignmentResponse.model_validate(assignment)
 
 
-@router.put("/task-assignments/{assignment_id}", response_model=AITaskAssignmentResponse)
+@assignments_router.put("/tasks/{assignment_id}", response_model=AITaskAssignmentResponse)
 async def update_task_assignment(
     assignment_id: UUID,
     assignment_data: AITaskAssignmentUpdate,
@@ -661,7 +673,9 @@ async def update_task_assignment(
     return AITaskAssignmentResponse.model_validate(updated)
 
 
-@router.delete("/task-assignments/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
+@assignments_router.delete(
+    "/tasks/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT
+)
 async def revoke_task_assignment(
     assignment_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -685,7 +699,9 @@ async def revoke_task_assignment(
     return None
 
 
-@router.get("/task-assignments/active/{task_type}", response_model=AITaskAssignmentResponse)
+@assignments_router.get(
+    "/tasks/active/{task_type}", response_model=AITaskAssignmentResponse
+)
 async def get_active_task_assignment(
     task_type: str,
     tenant_id: UUID | None = None,
@@ -715,6 +731,47 @@ async def get_active_task_assignment(
         raise HTTPException(status_code=404, detail="No active assignment found for task type")
 
     return AITaskAssignmentResponse.model_validate(assignment)
+
+
+# Old-path aliases for the task-assignment noun rename (route kind): each alias
+# registers the same handler function, so its dependency graph is identical.
+assignments_alias_router.add_api_route(
+    "/task-assignments",
+    create_task_assignment,
+    methods=["POST"],
+    response_model=AITaskAssignmentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+assignments_alias_router.add_api_route(
+    "/task-assignments",
+    get_task_assignments,
+    methods=["GET"],
+    response_model=list[AITaskAssignmentResponse],
+)
+assignments_alias_router.add_api_route(
+    "/task-assignments/active/{task_type}",
+    get_active_task_assignment,
+    methods=["GET"],
+    response_model=AITaskAssignmentResponse,
+)
+assignments_alias_router.add_api_route(
+    "/task-assignments/{assignment_id}",
+    get_task_assignment,
+    methods=["GET"],
+    response_model=AITaskAssignmentResponse,
+)
+assignments_alias_router.add_api_route(
+    "/task-assignments/{assignment_id}",
+    update_task_assignment,
+    methods=["PUT"],
+    response_model=AITaskAssignmentResponse,
+)
+assignments_alias_router.add_api_route(
+    "/task-assignments/{assignment_id}",
+    revoke_task_assignment,
+    methods=["DELETE"],
+    status_code=status.HTTP_204_NO_CONTENT,
+)
 
 
 # Summary endpoint
@@ -966,7 +1023,7 @@ def _scope_context(scope: AIScope, current_user: TokenData) -> dict[str, Any]:
     return {"tenant_id": current_user.tenant_id, "user_id": current_user.user_id}
 
 
-@router.post(
+@providers_router.post(
     "/providers/{preset_key}/setup",
     response_model=ProviderSetupResponse,
 )
@@ -1036,7 +1093,7 @@ async def setup_provider(
     )
 
 
-@router.put(
+@providers_router.put(
     "/providers/{provider_id}/set-default",
     response_model=ProviderSetDefaultResponse,
 )

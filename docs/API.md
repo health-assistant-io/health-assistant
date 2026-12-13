@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 504 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
+> 510 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -32,7 +32,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 - [Treatments & alerts](#treatments--alerts) — `medications`, `allergies`, `vaccines`, `notifications`, `notification-rules`
 - [Catalogs & reference data](#catalogs--reference-data) — `catalogs`, `biomarkers`, `concepts`+`concept-edges`, `anatomy`, `search`+`instances`
 - [Analytics](#analytics) — `analytics` (read surface), `telemetry` (ingest seam)
-- [AI](#ai) — `ai-config`, `chat`, `tools/catalog`
+- [AI](#ai) — `ai`, `ai-config` product settings, `chat`, `tools/catalog`
 - [Integrations](#integrations) — discovery, OAuth, instances, inbound webhooks / API proxy
 - [Operations](#operations) — `task-monitor`, `ws`, `export`, `import`, `doctors`, `organizations`
 - [FHIR R4 facade](#fhir-r4-facade) — canonical interop surface (20 resource types)
@@ -1381,35 +1381,41 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 
 ## AI
 
-### `ai-config` — provider/model/task-assignment CRUD
+### `ai` — provider/model/task-assignment CRUD
 
 > See [AI_SYSTEM.md](AI_SYSTEM.md) for the factory, model resolution, and the
 > 3-table config model. Scope checks (`verify_provider_access` /
 > `verify_model_access` / `check_scope_access`) are enforced on every entry point.
+>
+> Providers, models and task assignments are canonical under `/ai`; the old
+> `/ai-config/{providers,models,task-assignments}` paths remain mounted for one
+> compatibility window and answer with `Deprecation` / `Sunset` headers.
+> Product-specific config (`summary`, `settings`, `default-for-task`, `usage`
+> and `provider-presets`) stays under `/ai-config`.
 
 | Method | Path | Auth | Body / Query | Response |
 |---|---|---|---|---|
-| `POST` | `/ai-config/providers` | `check_scope_access` | `AIProviderCreate` | `AIProviderResponse` (`201`) |
+| `POST` | `/ai/providers` | `check_scope_access` | `AIProviderCreate` | `AIProviderResponse` (`201`) |
 | `GET` | `/ai-config/provider-presets` | any | — | `ProviderPresetsResponse` (setup tile surface: enabled presets + disabled-with-reason; metadata only) |
-| `POST` | `/ai-config/providers/{preset_key}/setup` | any (USER scope) | `ProviderSetupRequest` (`api_key`, `name?`, `options{curated_ids, bind_chat, bind_vision, bind_stt}`) | `ProviderSetupResponse` — fetch-first validation; 404 unknown preset; 422 `{code, suspected_vendor, message}` on classified failure (nothing persisted); 400 SSRF-guard violation |
-| `PUT` | `/ai-config/providers/{provider_id}/set-default` | `verify_provider_access` + USER-scope owner | `ProviderSetDefaultRequest` (`model_name`, `task?="default"`) | `ProviderSetDefaultResponse` — capability-guarded; 409 cross-provider model; 422 capability/unknown-task |
-| `GET` | `/ai-config/providers` | any | `tenant_id?`, `user_id?`, `scope?`, `is_active?=true`, `include_models?=false` | `List[AIProviderResponse]` |
-| `GET` | `/ai-config/providers/{provider_id}` | `verify_provider_access` | — | `AIProviderResponse` |
-| `GET` | `/ai-config/providers/{provider_id}/with-models` | `verify_provider_access` | — | `AIProviderWithModelsResponse` |
-| `PUT` | `/ai-config/providers/{provider_id}` | `check_scope_access` | `AIProviderUpdate` | `AIProviderResponse` |
-| `DELETE` | `/ai-config/providers/{provider_id}` | `check_scope_access` | — | `204` |
-| `GET` | `/ai-config/providers/{provider_id}/fetch-external-models` | `verify_provider_access` | — | list of upstream model descriptors (SSRF-guarded; 502 on upstream failure) |
-| `POST` | `/ai-config/providers/{provider_id}/models` | `verify_provider_access` | `AIModelCreate` | `AIModelResponse` (`201`) |
-| `GET` | `/ai-config/providers/{provider_id}/models` | `verify_provider_access` | `is_active?=true` | `List[AIModelResponse]` |
-| `GET` | `/ai-config/models/{model_id}` | `verify_model_access` | — | `AIModelResponse` |
-| `PUT` | `/ai-config/models/{model_id}` | `verify_model_access` | `AIModelUpdate` | `AIModelResponse` |
-| `DELETE` | `/ai-config/models/{model_id}` | `verify_model_access` | — | `204` |
-| `POST` | `/ai-config/task-assignments` | `check_scope_access` | `AITaskAssignmentCreate` | `AITaskAssignmentResponse` (`201`) |
-| `GET` | `/ai-config/task-assignments` | any | `tenant_id?`, `user_id?`, `scope?`, `task_type?`, `include_revoked?=false` | `List[AITaskAssignmentResponse]` |
-| `GET` | `/ai-config/task-assignments/{assignment_id}` | `check_scope_access` | — | `AITaskAssignmentResponse` |
-| `PUT` | `/ai-config/task-assignments/{assignment_id}` | `check_scope_access` | `AITaskAssignmentUpdate` | `AITaskAssignmentResponse` |
-| `DELETE` | `/ai-config/task-assignments/{assignment_id}` | `check_scope_access` | — | `204` — revokes (`revoked_at`), the row is never deleted |
-| `GET` | `/ai-config/task-assignments/active/{task_type}` | any | `tenant_id?`, `user_id?` | `AITaskAssignmentResponse` |
+| `POST` | `/ai/providers/{preset_key}/setup` | any (USER scope) | `ProviderSetupRequest` (`api_key`, `name?`, `options{curated_ids, bind_chat, bind_vision, bind_stt}`) | `ProviderSetupResponse` — fetch-first validation; 404 unknown preset; 422 `{code, suspected_vendor, message}` on classified failure (nothing persisted); 400 SSRF-guard violation |
+| `PUT` | `/ai/providers/{provider_id}/set-default` | `verify_provider_access` + USER-scope owner | `ProviderSetDefaultRequest` (`model_name`, `task?="default"`) | `ProviderSetDefaultResponse` — capability-guarded; 409 cross-provider model; 422 capability/unknown-task |
+| `GET` | `/ai/providers` | any | `tenant_id?`, `user_id?`, `scope?`, `is_active?=true`, `include_models?=false` | `List[AIProviderResponse]` |
+| `GET` | `/ai/providers/{provider_id}` | `verify_provider_access` | — | `AIProviderResponse` |
+| `GET` | `/ai/providers/{provider_id}/with-models` | `verify_provider_access` | — | `AIProviderWithModelsResponse` |
+| `PUT` | `/ai/providers/{provider_id}` | `check_scope_access` | `AIProviderUpdate` | `AIProviderResponse` |
+| `DELETE` | `/ai/providers/{provider_id}` | `check_scope_access` | — | `204` |
+| `GET` | `/ai/providers/{provider_id}/fetch-external-models` | `verify_provider_access` | — | list of upstream model descriptors (SSRF-guarded; 502 on upstream failure) |
+| `POST` | `/ai/providers/{provider_id}/models` | `verify_provider_access` | `AIModelCreate` | `AIModelResponse` (`201`) |
+| `GET` | `/ai/providers/{provider_id}/models` | `verify_provider_access` | `is_active?=true` | `List[AIModelResponse]` |
+| `GET` | `/ai/models/{model_id}` | `verify_model_access` | — | `AIModelResponse` |
+| `PUT` | `/ai/models/{model_id}` | `verify_model_access` | `AIModelUpdate` | `AIModelResponse` |
+| `DELETE` | `/ai/models/{model_id}` | `verify_model_access` | — | `204` |
+| `POST` | `/ai/tasks` | `check_scope_access` | `AITaskAssignmentCreate` | `AITaskAssignmentResponse` (`201`) |
+| `GET` | `/ai/tasks` | any | `tenant_id?`, `user_id?`, `scope?`, `task_type?`, `include_revoked?=false` | `List[AITaskAssignmentResponse]` |
+| `GET` | `/ai/tasks/{assignment_id}` | `check_scope_access` | — | `AITaskAssignmentResponse` |
+| `PUT` | `/ai/tasks/{assignment_id}` | `check_scope_access` | `AITaskAssignmentUpdate` | `AITaskAssignmentResponse` |
+| `DELETE` | `/ai/tasks/{assignment_id}` | `check_scope_access` | — | `204` — revokes (`revoked_at`), the row is never deleted |
+| `GET` | `/ai/tasks/active/{task_type}` | any | `tenant_id?`, `user_id?` | `AITaskAssignmentResponse` |
 | `GET` | `/ai-config/summary` | any | `tenant_id?`, `user_id?`, `scope?` | `AIConfigSummary` |
 | `PUT` | `/ai-config/settings` | `check_scope_access` | `AIConfigUpdate` (query: `tenant_id?`, `user_id?`, `scope?=tenant`) | `204` |
 | `GET` | `/ai-config/default-for-task/{task_type}` | any | `tenant_id?`, `user_id?` | `{provider, model?}` |

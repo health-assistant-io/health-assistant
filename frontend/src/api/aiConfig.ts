@@ -253,7 +253,7 @@ export const aiConfigApi = {
 
   // Providers
   createProvider: async (data: AIProviderCreate): Promise<AIProvider> => {
-    const response = await api.post('/ai-config/providers', data);
+    const response = await api.post('/ai/providers', data);
     return response.data;
   },
 
@@ -271,37 +271,37 @@ export const aiConfigApi = {
     if (include_models) params.append('include_models', String(include_models));
     if (scope) params.append('scope', scope);
     
-    const response = await api.get(`/ai-config/providers?${params}`);
+    const response = await api.get(`/ai/providers?${params}`);
     return response.data;
   },
 
   getProvider: async (provider_id: string): Promise<AIProvider> => {
-    const response = await api.get(`/ai-config/providers/${provider_id}`);
+    const response = await api.get(`/ai/providers/${provider_id}`);
     return response.data;
   },
 
   getProviderWithModels: async (provider_id: string): Promise<AIProvider & { models: AIModel[] }> => {
-    const response = await api.get(`/ai-config/providers/${provider_id}/with-models`);
+    const response = await api.get(`/ai/providers/${provider_id}/with-models`);
     return response.data;
   },
 
   updateProvider: async (provider_id: string, data: Partial<AIProviderCreate>): Promise<AIProvider> => {
-    const response = await api.put(`/ai-config/providers/${provider_id}`, data);
+    const response = await api.put(`/ai/providers/${provider_id}`, data);
     return response.data;
   },
 
   deleteProvider: async (provider_id: string): Promise<void> => {
-    await api.delete(`/ai-config/providers/${provider_id}`);
+    await api.delete(`/ai/providers/${provider_id}`);
   },
 
   fetchExternalModels: async (provider_id: string): Promise<any[]> => {
-    const response = await api.get(`/ai-config/providers/${provider_id}/fetch-external-models`);
+    const response = await api.get(`/ai/providers/${provider_id}/fetch-external-models`);
     return response.data;
   },
 
   // Models
   createModel: async (provider_id: string, data: AIModelCreate): Promise<AIModel> => {
-    const response = await api.post(`/ai-config/providers/${provider_id}/models`, data);
+    const response = await api.post(`/ai/providers/${provider_id}/models`, data);
     return response.data;
   },
 
@@ -309,27 +309,27 @@ export const aiConfigApi = {
     const params = new URLSearchParams();
     if (is_active !== undefined) params.append('is_active', String(is_active));
     
-    const response = await api.get(`/ai-config/providers/${provider_id}/models?${params}`);
+    const response = await api.get(`/ai/providers/${provider_id}/models?${params}`);
     return response.data;
   },
 
   getModel: async (model_id: string): Promise<AIModel> => {
-    const response = await api.get(`/ai-config/models/${model_id}`);
+    const response = await api.get(`/ai/models/${model_id}`);
     return response.data;
   },
 
   updateModel: async (model_id: string, data: Partial<AIModelCreate>): Promise<AIModel> => {
-    const response = await api.put(`/ai-config/models/${model_id}`, data);
+    const response = await api.put(`/ai/models/${model_id}`, data);
     return response.data;
   },
 
   deleteModel: async (model_id: string): Promise<void> => {
-    await api.delete(`/ai-config/models/${model_id}`);
+    await api.delete(`/ai/models/${model_id}`);
   },
 
   // Task Assignments
   createTaskAssignment: async (data: AITaskAssignmentCreate): Promise<AITaskAssignment> => {
-    const response = await api.post('/ai-config/task-assignments', data);
+    const response = await api.post('/ai/tasks', data);
     return response.data;
   },
 
@@ -347,12 +347,12 @@ export const aiConfigApi = {
     if (include_revoked) params.append('include_revoked', 'true');
     if (scope) params.append('scope', scope);
     
-    const response = await api.get(`/ai-config/task-assignments?${params}`);
+    const response = await api.get(`/ai/tasks?${params}`);
     return response.data;
   },
 
   getTaskAssignment: async (assignment_id: string): Promise<AITaskAssignment> => {
-    const response = await api.get(`/ai-config/task-assignments/${assignment_id}`);
+    const response = await api.get(`/ai/tasks/${assignment_id}`);
     return response.data;
   },
 
@@ -360,12 +360,12 @@ export const aiConfigApi = {
     assignment_id: string,
     data: Partial<AITaskAssignmentCreate>
   ): Promise<AITaskAssignment> => {
-    const response = await api.put(`/ai-config/task-assignments/${assignment_id}`, data);
+    const response = await api.put(`/ai/tasks/${assignment_id}`, data);
     return response.data;
   },
 
   deleteTaskAssignment: async (assignment_id: string): Promise<void> => {
-    await api.delete(`/ai-config/task-assignments/${assignment_id}`);
+    await api.delete(`/ai/tasks/${assignment_id}`);
   },
 
   getActiveTaskAssignment: async (task_type: string, tenant_id?: string, user_id?: string): Promise<AITaskAssignment> => {
@@ -373,7 +373,7 @@ export const aiConfigApi = {
     if (tenant_id) params.append('tenant_id', tenant_id);
     if (user_id) params.append('user_id', user_id);
     
-    const response = await api.get(`/ai-config/task-assignments/active/${task_type}?${params}`);
+    const response = await api.get(`/ai/tasks/active/${task_type}?${params}`);
     return response.data;
   },
 
@@ -415,7 +415,7 @@ export const aiConfigApi = {
       options?: ProviderSetupOptionsBody;
     }
   ): Promise<ProviderSetupResult> => {
-    const response = await api.post(`/ai-config/providers/${preset_key}/setup`, body);
+    const response = await api.post(`/ai/providers/${preset_key}/setup`, body);
     return response.data;
   },
 
@@ -423,7 +423,7 @@ export const aiConfigApi = {
     provider_id: string,
     body: { model_name: string; task?: string }
   ): Promise<{ task: string; model: AIModel }> => {
-    const response = await api.put(`/ai-config/providers/${provider_id}/set-default`, body);
+    const response = await api.put(`/ai/providers/${provider_id}/set-default`, body);
     return response.data;
   },
 };

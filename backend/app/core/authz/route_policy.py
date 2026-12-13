@@ -760,6 +760,57 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.AI_USE, AccessScope.GRANT),
         delete=_p(Permission.AI_USE, AccessScope.GRANT),
     ),
+    # Plan 89-4c (ADR-0084): the canonical provider/model/assignment paths
+    # carry the exact permission/scope floor of the old ``/ai-config`` alias
+    # they replace (the old-path generic rule below stays for the alias).
+    _rule(
+        "ai-providers",
+        "/ai/providers",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-providers-item",
+        "/ai/providers/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-models",
+        "/ai/models",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-models-item",
+        "/ai/models/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-tasks",
+        "/ai/tasks",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-tasks-item",
+        "/ai/tasks/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
     _rule(
         "ai-pricing",
         "/ai/{rest:path}",

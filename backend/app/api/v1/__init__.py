@@ -19,6 +19,11 @@ from app.api.v1.endpoints.ai_assistance import (
     tools_alias_router as ai_assistance_tools_alias_router,
 )
 from app.api.v1.endpoints.ai_assistance import tools_router as ai_assistance_tools_router
+from app.api.v1.endpoints.ai_config import (
+    assignments_alias_router as ai_config_assignments_alias_router,
+)
+from app.api.v1.endpoints.ai_config import assignments_router as ai_config_assignments_router
+from app.api.v1.endpoints.ai_config import providers_router as ai_config_providers_router
 from app.api.v1.endpoints.ai_config import router as ai_config_router
 from app.api.v1.endpoints.ai_pricing import router as ai_pricing_router
 from app.api.v1.endpoints.allergies import router as allergies_router
@@ -156,6 +161,24 @@ session_gated_router.include_router(allergies_router)
 session_gated_router.include_router(medications_router)
 session_gated_router.include_router(vaccines_router)
 session_gated_router.include_router(biomarkers_router)
+# Plan 89-4c: canonical AI provider/model/assignment paths under ``/ai``. The
+# provider/model routers are included a second time at the old ``/ai-config``
+# prefix; task assignments keep their old noun through route aliases. The same
+# router objects and handler functions keep the dependency graph identical.
+session_gated_router.include_router(ai_config_providers_router, prefix="/ai")
+session_gated_router.include_router(ai_config_assignments_router, prefix="/ai")
+session_gated_router.include_router(
+    ai_config_providers_router,
+    prefix="/ai-config",
+    deprecated=True,  # gate-allow: deprecated
+)
+session_gated_router.include_router(
+    ai_config_assignments_alias_router,
+    prefix="/ai-config",
+    deprecated=True,  # gate-allow: deprecated
+)
+# Product-specific config (summary, settings, defaults, usage, presets) stays
+# at its historical prefix.
 session_gated_router.include_router(ai_config_router)
 session_gated_router.include_router(ai_pricing_router)
 session_gated_router.include_router(task_monitor_router)
