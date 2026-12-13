@@ -70,7 +70,14 @@ from app.services.proposals.hitl_resolver import (
 )
 from app.utils.prompt_guard import check_user_input_safety
 
-router = APIRouter(prefix="/ai-assistance", tags=["AI Assistance"])
+#: Chat surface — mounted at canonical ``/chat`` and (for one compatibility
+#: window) at the old-path ``/ai-assistance`` alias (ADR-0084).
+router = APIRouter(tags=["AI Assistance"])
+
+#: The AI tool catalog — canonical ``/tools/catalog``; the old-path
+#: ``/ai-assistance/tools`` path is a thin route alias to the same handler.
+tools_router = APIRouter(tags=["AI Tools"])
+tools_alias_router = APIRouter(tags=["AI Assistance"])
 
 
 async def _validate_owned_session(context: dict, current_user: TokenData, db: AsyncSession) -> None:
@@ -559,7 +566,8 @@ async def get_session_tree(
     )
 
 
-@router.get("/tools", response_model=list[AIAssistanceToolSchema])
+@tools_router.get("/catalog", response_model=list[AIAssistanceToolSchema])
+@tools_alias_router.get("/tools", response_model=list[AIAssistanceToolSchema])
 async def list_tools(
     patient_id: UUID,
     examination_id: UUID | None = None,
@@ -610,7 +618,9 @@ async def list_tools(
     except Exception as e:
         import logging
 
-        logging.getLogger(__name__).warning(f"Failed to load integration tools for /tools: {e}")
+        logging.getLogger(__name__).warning(
+            f"Failed to load integration tools for /tools/catalog: {e}"
+        )
 
     return result
 

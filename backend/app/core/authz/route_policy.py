@@ -734,6 +734,23 @@ RULES: tuple[RouteRule, ...] = (
         delete=_p(Permission.CATALOG_CREATE, AccessScope.GRANT),
     ),
     # --- AI -------------------------------------------------------------------
+    # Plan 89-4a (ADR-0084): canonical chat and tool-catalog paths carry the
+    # exact same permission/scope floor as the old-path ``/ai-assistance``
+    # alias they replace. ``/tools/catalog`` is the user-scope AI tool list.
+    _rule(
+        "chat",
+        "/chat/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_USE, AccessScope.GRANT),
+        write=_p(Permission.AI_USE, AccessScope.GRANT),
+        delete=_p(Permission.AI_USE, AccessScope.GRANT),
+    ),
+    _rule(
+        "tools-catalog",
+        "/tools/catalog",
+        _READ_METHODS,
+        read=_p(Permission.AI_USE, AccessScope.GRANT),
+    ),
     _rule(
         "ai-assistance",
         "/ai-assistance/{rest:path}",

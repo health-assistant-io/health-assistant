@@ -16,6 +16,7 @@ from app.api.public_share import ShareSecurityHeadersMiddleware
 from app.api.public_share import router as public_share_router
 from app.api.readiness import router as readiness_router
 from app.api.v1 import api_router
+from app.api.v1.deprecations import DeprecatedAliasHeadersMiddleware
 from app.catalogs.policy import (
     CatalogConflict,
     CatalogPermissionDenied,
@@ -607,6 +608,13 @@ app.include_router(api_router)
 app.include_router(public_share_router)
 # Outermost share-page headers: it must win over the global baseline CSP.
 app.add_middleware(ShareSecurityHeadersMiddleware)
+# Plan 89-4a: every old-path ``/api/v1/ai-assistance/*`` response carries the
+# exact family ``Deprecation``/``Sunset`` headers; the canonical
+# ``/api/v1/chat/*`` and ``/api/v1/tools/catalog`` paths carry neither. An
+# outermost ASGI layer (not a dependency) is required because the explicit
+# ``StreamingResponse`` the SSE endpoints return does not inherit an injected
+# response's headers.
+app.add_middleware(DeprecatedAliasHeadersMiddleware)
 # /ready is a root-level ingress probe (plan 64 §1.4) — outside the
 # versioned API on purpose (no /api prefix; the session/CSRF middleware and
 # the authz route gate only ever touch /api/* paths, so the probe needs no

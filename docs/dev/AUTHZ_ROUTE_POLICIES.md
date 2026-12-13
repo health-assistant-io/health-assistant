@@ -127,11 +127,17 @@ public docs tree.
 | Route | Class | Permission | Required scope | Rule |
 |---|---|---|---|---|
 | `DELETE /api/v1/ai-assistance/sessions/{session_id}` | `session` | `ai:use` | `grant` | `ai-assistance` |
+| `DELETE /api/v1/chat/sessions/{session_id}` | `session` | `ai:use` | `grant` | `chat` |
 | `GET /api/v1/ai-assistance/sessions` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `GET /api/v1/ai-assistance/sessions/{session_id}/messages` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `GET /api/v1/ai-assistance/sessions/{session_id}/tree` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `GET /api/v1/ai-assistance/tools` | `session` | `ai:use` | `grant` | `ai-assistance` |
+| `GET /api/v1/chat/sessions` | `session` | `ai:use` | `grant` | `chat` |
+| `GET /api/v1/chat/sessions/{session_id}/messages` | `session` | `ai:use` | `grant` | `chat` |
+| `GET /api/v1/chat/sessions/{session_id}/tree` | `session` | `ai:use` | `grant` | `chat` |
+| `GET /api/v1/tools/catalog` | `session` | `ai:use` | `grant` | `tools-catalog` |
 | `PATCH /api/v1/ai-assistance/sessions/{session_id}` | `session` | `ai:use` | `grant` | `ai-assistance` |
+| `PATCH /api/v1/chat/sessions/{session_id}` | `session` | `ai:use` | `grant` | `chat` |
 | `POST /api/v1/ai-assistance/assist` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `POST /api/v1/ai-assistance/messages/{message_id}/edit` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `POST /api/v1/ai-assistance/messages/{message_id}/regenerate` | `session` | `ai:use` | `grant` | `ai-assistance` |
@@ -141,6 +147,15 @@ public docs tree.
 | `POST /api/v1/ai-assistance/sessions/{session_id}/tasks/{proposal_id}/resolve` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `POST /api/v1/ai-assistance/stream` | `session` | `ai:use` | `grant` | `ai-assistance` |
 | `POST /api/v1/ai-assistance/transcribe` | `session` | `ai:use` | `grant` | `ai-assistance` |
+| `POST /api/v1/chat/assist` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/messages/{message_id}/edit` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/messages/{message_id}/regenerate` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/messages/{message_id}/select` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/sessions/{session_id}/persona` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/sessions/{session_id}/resume` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/sessions/{session_id}/tasks/{proposal_id}/resolve` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/stream` | `session` | `ai:use` | `grant` | `chat` |
+| `POST /api/v1/chat/transcribe` | `session` | `ai:use` | `grant` | `chat` |
 
 ### `ai_config`
 
@@ -883,6 +898,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 536 routes resolve under the central resolver; 418 session routes enforce a permission + scope at the gate.
+- 551 routes resolve under the central resolver; 433 session routes enforce a permission + scope at the gate.
 - 118 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

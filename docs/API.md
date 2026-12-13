@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 505 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
+> 504 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -32,7 +32,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 - [Treatments & alerts](#treatments--alerts) — `medications`, `allergies`, `vaccines`, `notifications`, `notification-rules`
 - [Catalogs & reference data](#catalogs--reference-data) — `catalogs`, `biomarkers`, `concepts`+`concept-edges`, `anatomy`, `search`+`instances`
 - [Analytics](#analytics) — `analytics` (read surface), `telemetry` (ingest seam)
-- [AI](#ai) — `ai-config`, `ai-assistance`
+- [AI](#ai) — `ai-config`, `chat`, `tools/catalog`
 - [Integrations](#integrations) — discovery, OAuth, instances, inbound webhooks / API proxy
 - [Operations](#operations) — `task-monitor`, `ws`, `export`, `import`, `doctors`, `organizations`
 - [FHIR R4 facade](#fhir-r4-facade) — canonical interop surface (20 resource types)
@@ -1396,28 +1396,34 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 | `DELETE` | `/ai/prices/{override_id}` | ADMIN / SYSTEM_ADMIN | — | `204` | Delete one tenant override. |
 | `GET` | `/ai/usage/costs` | ADMIN / SYSTEM_ADMIN | `window_days?=30`, `tenant_id?` | `CostsOut` | Per-provider/model call cost with priced/unpriced counts; costs stay null when unpriced. |
 
-### `ai-assistance` — chatbot, Magic Fill, HITL, transcription
+### `chat` — chatbot, Magic Fill, HITL, transcription
 
 > The chatbot is agentic with a hard human-in-the-loop wall: the AI proposes
 > actions via task cards, the user reviews them in a modal and explicitly
 > approves/cancels/rejects. The AI never writes clinical data directly. See
 > [AI_SYSTEM.md](AI_SYSTEM.md).
+>
+> **Canonical paths:** `/chat/*` and
+> `/tools/catalog`. The former `/ai-assistance/*` paths remain as deprecated
+> duplicate routes for one compatibility window; every alias response carries
+> `Deprecation: @1797033600` and `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`.
+> Clients should move to the canonical paths.
 
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
-| `POST` | `/ai-assistance/assist` | any | `AIAssistanceRequest` | `AIAssistanceResponse` | Non-streaming assistance (form filling, icons, SVG, chat). |
-| `POST` | `/ai-assistance/stream` | any | `AIAssistanceRequest` | SSE `text/event-stream` | Streaming chat. Rejects `task_type != "chat"` with 400. Stable SSE error codes: `connection`, `auth`, `rate_limit`, `timeout`, `generic`, `guard`. Per-session single-flight: a second concurrent turn on the same session is rejected with 409 before the stream starts. |
-| `GET` | `/ai-assistance/sessions` | any | query: `patient_id?` | `List[ChatSessionSchema]` | Tenant-scoped. |
-| `GET` | `/ai-assistance/sessions/{session_id}/messages` | any (ownership verified in service) | — | `List[ChatMessageSchema]` | The active-path walk, variant-decorated (`parent_id` / `variant_index` / `variant_count` / `sibling_ids`). |
-| `POST` | `/ai-assistance/messages/{message_id}/edit` | any | `{content: str, context?}` | SSE `text/event-stream` | Edit-and-resend as a branch: new user sibling under the same parent, pointer flip, fresh turn; old subtree kept as a variant. 400 on non-user targets, 404 foreign. |
-| `POST` | `/ai-assistance/messages/{message_id}/regenerate` | any | `{context?}` (optional body) | SSE `text/event-stream` | New assistant sibling under the target user message — earlier replies stay switchable variants. 400 on non-user targets. |
-| `POST` | `/ai-assistance/messages/{message_id}/select` | any | — | `List[ChatMessageSchema]` | Level-flip exactly one branch pointer; returns the re-walked decorated path. |
-| `GET` | `/ai-assistance/sessions/{session_id}/tree` | any | — | `ChatTreeSchema` | Read-only `{active_root_id, nodes[]}` branch-tree projection. |
-| `DELETE` | `/ai-assistance/sessions/{session_id}` | any (ownership verified in service) | — | `{success: true}` |  |
-| `GET` | `/ai-assistance/tools` | any | query: `patient_id` *, `examination_id?` | `List[AIAssistanceToolSchema]` | Built-in tools + integration-aggregated tools (failures logged, not raised). |
-| `POST` | `/ai-assistance/sessions/{session_id}/tasks/{proposal_id}/resolve` | any | `HitlResolutionRequest` (CONFIRMED/DISMISSED) | `{success, task}` | HITL resolution into the `proposals` row. Idempotent: repeating the recorded outcome returns the stored card (200); a conflicting decision on a terminal proposal is 409. Does NOT perform the underlying write (the frontend commits via canonical REST). |
-| `POST` | `/ai-assistance/sessions/{session_id}/resume` | any | `HitlResumeRequest` | SSE `text/event-stream` | Agent continuation after one or more HITL task cards are resolved. Guards: session ownership, target message must exist + have tasks, all tasks must be terminal. |
-| `POST` | `/ai-assistance/transcribe` | any | multipart: `file` | `{text, success}` | Speech-to-text. MIME allowlist (webm/ogg/mp4/mpeg/x-m4a/wav/x-wav/flac) + size guard (`AI_STT_MAX_AUDIO_BYTES`, default 20 MiB). Audio is **ephemeral** — never persisted. Resolves a `transcription` task assignment (model advertising `audio_input`). 415 / 400 / 413 / 502 error codes. |
+| `POST` | `/chat/assist` | any | `AIAssistanceRequest` | `AIAssistanceResponse` | Non-streaming assistance (form filling, icons, SVG, chat). |
+| `POST` | `/chat/stream` | any | `AIAssistanceRequest` | SSE `text/event-stream` | Streaming chat. Rejects `task_type != "chat"` with 400. Stable SSE error codes: `connection`, `auth`, `rate_limit`, `timeout`, `generic`, `guard`. Per-session single-flight: a second concurrent turn on the same session is rejected with 409 before the stream starts. |
+| `GET` | `/chat/sessions` | any | query: `patient_id?` | `List[ChatSessionSchema]` | Tenant-scoped. |
+| `GET` | `/chat/sessions/{session_id}/messages` | any (ownership verified in service) | — | `List[ChatMessageSchema]` | The active-path walk, variant-decorated (`parent_id` / `variant_index` / `variant_count` / `sibling_ids`). |
+| `POST` | `/chat/messages/{message_id}/edit` | any | `{content: str, context?}` | SSE `text/event-stream` | Edit-and-resend as a branch: new user sibling under the same parent, pointer flip, fresh turn; old subtree kept as a variant. 400 on non-user targets, 404 foreign. |
+| `POST` | `/chat/messages/{message_id}/regenerate` | any | `{context?}` (optional body) | SSE `text/event-stream` | New assistant sibling under the target user message — earlier replies stay switchable variants. 400 on non-user targets. |
+| `POST` | `/chat/messages/{message_id}/select` | any | — | `List[ChatMessageSchema]` | Level-flip exactly one branch pointer; returns the re-walked decorated path. |
+| `GET` | `/chat/sessions/{session_id}/tree` | any | — | `ChatTreeSchema` | Read-only `{active_root_id, nodes[]}` branch-tree projection. |
+| `DELETE` | `/chat/sessions/{session_id}` | any (ownership verified in service) | — | `{success: true}` |  |
+| `GET` | `/tools/catalog` | any | query: `patient_id` *, `examination_id?` | `List[AIAssistanceToolSchema]` | Built-in tools + integration-aggregated tools (failures logged, not raised). Canonical AI tool catalog. |
+| `POST` | `/chat/sessions/{session_id}/tasks/{proposal_id}/resolve` | any | `HitlResolutionRequest` (CONFIRMED/DISMISSED) | `{success, task}` | HITL resolution into the `proposals` row. Idempotent: repeating the recorded outcome returns the stored card (200); a conflicting decision on a terminal proposal is 409. Does NOT perform the underlying write (the frontend commits via canonical REST). |
+| `POST` | `/chat/sessions/{session_id}/resume` | any | `HitlResumeRequest` | SSE `text/event-stream` | Agent continuation after one or more HITL task cards are resolved. Guards: session ownership, target message must exist + have tasks, all tasks must be terminal. |
+| `POST` | `/chat/transcribe` | any | multipart: `file` | `{text, success}` | Speech-to-text. MIME allowlist (webm/ogg/mp4/mpeg/x-m4a/wav/x-wav/flac) + size guard (`AI_STT_MAX_AUDIO_BYTES`, default 20 MiB). Audio is **ephemeral** — never persisted. Resolves a `transcription` task assignment (model advertising `audio_input`). 415 / 400 / 413 / 502 error codes. |
 
 ---
 

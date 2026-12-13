@@ -83,6 +83,11 @@
       "owner": "catalogs"
     },
     {
+      "route": "DELETE /api/v1/chat/sessions/{session_id}",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
       "route": "DELETE /api/v1/clinical-events/types/{type_id}/biomarkers/{biomarker_id}",
       "route_class": "session",
       "owner": "clinical_events"
@@ -728,6 +733,21 @@
       "owner": "catalogs"
     },
     {
+      "route": "GET /api/v1/chat/sessions",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "GET /api/v1/chat/sessions/{session_id}/messages",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "GET /api/v1/chat/sessions/{session_id}/tree",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
       "route": "GET /api/v1/clinical-events",
       "route_class": "session",
       "owner": "clinical_events"
@@ -1283,6 +1303,11 @@
       "owner": "tenants"
     },
     {
+      "route": "GET /api/v1/tools/catalog",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
       "route": "GET /api/v1/users",
       "route_class": "session",
       "owner": "users"
@@ -1387,6 +1412,11 @@
       "route": "PATCH /api/v1/calendar/bindings/{binding_id}",
       "route_class": "session",
       "owner": "calendar"
+    },
+    {
+      "route": "PATCH /api/v1/chat/sessions/{session_id}",
+      "route_class": "session",
+      "owner": "ai_assistance"
     },
     {
       "route": "PATCH /api/v1/data-lifecycle/retention-policies/{policy_id}",
@@ -1892,6 +1922,51 @@
       "route": "POST /api/v1/catalogs/{type}/{item_id}/promote",
       "route_class": "session",
       "owner": "catalogs"
+    },
+    {
+      "route": "POST /api/v1/chat/assist",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/messages/{message_id}/edit",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/messages/{message_id}/regenerate",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/messages/{message_id}/select",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/sessions/{session_id}/persona",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/sessions/{session_id}/resume",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/sessions/{session_id}/tasks/{proposal_id}/resolve",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/stream",
+      "route_class": "session",
+      "owner": "ai_assistance"
+    },
+    {
+      "route": "POST /api/v1/chat/transcribe",
+      "route_class": "session",
+      "owner": "ai_assistance"
     },
     {
       "route": "POST /api/v1/clinical-events",

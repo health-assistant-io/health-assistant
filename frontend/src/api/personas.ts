@@ -245,7 +245,7 @@ export async function switchSessionPersona(
   payload: { persona_id: string; locale?: string },
 ): Promise<SessionPersonaSwitch> {
   const response = await api.post<SessionPersonaSwitch>(
-    `/ai-assistance/sessions/${sessionId}/persona`,
+    `/chat/sessions/${sessionId}/persona`,
     payload,
   );
   return response.data;

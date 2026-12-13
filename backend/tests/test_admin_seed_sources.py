@@ -792,6 +792,7 @@ def test_catalog_dependent_write_matcher():
     assert check("POST", "/api/v1/observations")
     assert check("POST", "/api/v1/medications")
     assert check("POST", "/api/v1/ai-assistance/sessions/s/tasks/t/resolve")
+    assert check("POST", "/api/v1/chat/sessions/s/tasks/t/resolve")
     assert check("POST", "/api/v1/integrations/instance/i/proposals/p/resolve")
     # reads and setup administration are never gated
     assert not check("GET", "/api/v1/patients")

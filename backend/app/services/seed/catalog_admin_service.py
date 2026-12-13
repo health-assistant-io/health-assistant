@@ -61,6 +61,9 @@ _CATALOG_WRITE_PREFIXES = (
     "/api/v1/clinical-events",
 )
 _CATALOG_PROPOSAL_MARKERS = (
+    # Plan 89-4a: canonical chat path + the old-path alias both resolve
+    # HITL cards, so both keep the empty-catalog write gate.
+    ("/chat/", "/tasks/", "/resolve"),
     ("/ai-assistance/", "/tasks/", "/resolve"),
     ("/integrations/", "/proposals/", "/resolve"),
 )

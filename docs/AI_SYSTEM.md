@@ -299,8 +299,8 @@ A persona is an additive overlay on the code-owned base prompt, never a replacem
 | User `/personas` | `bootstrap`, list/create/get/patch/delete, `duplicate`, `locales` (optional `version_id`), `tools`, `skills`, `preview`, `default`, `tools` catalog, `skills/catalog` (visible published skill-pack versions) |
 | Tenant `/admin/personas` | same CRUD shapes plus `duplicate`, `locales` (optional `version_id` for a draft), `publish`, `archive`, `versions`, `diff`, `restore`, `default`, `default/lock`, `tool-policy` |
 | System `/admin/system/personas` | the same admin surface at system scope |
-| Switch | `POST /ai-assistance/sessions/{session_id}/persona` (existing `ai:use @ grant` floor; the handler verifies session ownership) |
-| First message | `POST /ai-assistance/stream|assist` accepts `persona_id` for a *new* session only; an existing session keeps its pin (the switch route is the sole switch path) |
+| Switch | `POST /chat/sessions/{session_id}/persona` (existing `ai:use @ grant` floor; the handler verifies session ownership; the deprecated `/ai-assistance/...` alias answers identically) |
+| First message | `POST /chat/stream|assist` accepts `persona_id` for a *new* session only; an existing session keeps its pin (the switch route is the sole switch path) |
 
 **Authorization.** The closed catalog adds `persona:read` and `persona:write` (USER `@own`, MANAGER/ADMIN `@tenant`, SYSTEM_ADMIN `@system`). The route gate enforces the floor; the handler repeats the scope/ownership check (`system_admin_user_read=False`, so a SYSTEM_ADMIN gets no support read into a user-scope prompt). Foreign/private ids answer hidden-404: a tenant admin never sees another tenant's row, and a user never sees another user's row. Admin lists filter to the router's own scope (tenant rows for `/admin/personas`, `scope='system'` for the system router); there is no mixed list.
 
