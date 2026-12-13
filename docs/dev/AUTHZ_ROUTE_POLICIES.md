@@ -164,6 +164,9 @@ public docs tree.
 | `DELETE /api/v1/ai-config/models/{model_id}` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `DELETE /api/v1/ai-config/providers/{provider_id}` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `DELETE /api/v1/ai-config/task-assignments/{assignment_id}` | `session` | `ai:config_write` | `own` | `ai-config` |
+| `DELETE /api/v1/ai/models/{model_id}` | `session` | `ai:config_write` | `own` | `ai-models-item` |
+| `DELETE /api/v1/ai/providers/{provider_id}` | `session` | `ai:config_write` | `own` | `ai-providers-item` |
+| `DELETE /api/v1/ai/tasks/{assignment_id}` | `session` | `ai:config_write` | `own` | `ai-tasks-item` |
 | `GET /api/v1/ai-config/default-for-task/{task_type}` | `session` | `ai:config_read` | `own` | `ai-config` |
 | `GET /api/v1/ai-config/models/{model_id}` | `session` | `ai:config_read` | `own` | `ai-config` |
 | `GET /api/v1/ai-config/provider-presets` | `public` | — (auth/class mechanism) | — | `public-ai-presets` |
@@ -177,15 +180,32 @@ public docs tree.
 | `GET /api/v1/ai-config/task-assignments/active/{task_type}` | `session` | `ai:config_read` | `own` | `ai-config` |
 | `GET /api/v1/ai-config/task-assignments/{assignment_id}` | `session` | `ai:config_read` | `own` | `ai-config` |
 | `GET /api/v1/ai-config/usage` | `session` | `ai:config_read` | `own` | `ai-config` |
+| `GET /api/v1/ai/models/{model_id}` | `session` | `ai:config_read` | `own` | `ai-models-item` |
+| `GET /api/v1/ai/providers` | `session` | `ai:config_read` | `own` | `ai-providers` |
+| `GET /api/v1/ai/providers/{provider_id}` | `session` | `ai:config_read` | `own` | `ai-providers-item` |
+| `GET /api/v1/ai/providers/{provider_id}/fetch-external-models` | `session` | `ai:config_read` | `own` | `ai-providers-item` |
+| `GET /api/v1/ai/providers/{provider_id}/models` | `session` | `ai:config_read` | `own` | `ai-providers-item` |
+| `GET /api/v1/ai/providers/{provider_id}/with-models` | `session` | `ai:config_read` | `own` | `ai-providers-item` |
+| `GET /api/v1/ai/tasks` | `session` | `ai:config_read` | `own` | `ai-tasks` |
+| `GET /api/v1/ai/tasks/active/{task_type}` | `session` | `ai:config_read` | `own` | `ai-tasks-item` |
+| `GET /api/v1/ai/tasks/{assignment_id}` | `session` | `ai:config_read` | `own` | `ai-tasks-item` |
 | `POST /api/v1/ai-config/providers` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `POST /api/v1/ai-config/providers/{preset_key}/setup` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `POST /api/v1/ai-config/providers/{provider_id}/models` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `POST /api/v1/ai-config/task-assignments` | `session` | `ai:config_write` | `own` | `ai-config` |
+| `POST /api/v1/ai/providers` | `session` | `ai:config_write` | `own` | `ai-providers` |
+| `POST /api/v1/ai/providers/{preset_key}/setup` | `session` | `ai:config_write` | `own` | `ai-providers-item` |
+| `POST /api/v1/ai/providers/{provider_id}/models` | `session` | `ai:config_write` | `own` | `ai-providers-item` |
+| `POST /api/v1/ai/tasks` | `session` | `ai:config_write` | `own` | `ai-tasks` |
 | `PUT /api/v1/ai-config/models/{model_id}` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `PUT /api/v1/ai-config/providers/{provider_id}` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `PUT /api/v1/ai-config/providers/{provider_id}/set-default` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `PUT /api/v1/ai-config/settings` | `session` | `ai:config_write` | `own` | `ai-config` |
 | `PUT /api/v1/ai-config/task-assignments/{assignment_id}` | `session` | `ai:config_write` | `own` | `ai-config` |
+| `PUT /api/v1/ai/models/{model_id}` | `session` | `ai:config_write` | `own` | `ai-models-item` |
+| `PUT /api/v1/ai/providers/{provider_id}` | `session` | `ai:config_write` | `own` | `ai-providers-item` |
+| `PUT /api/v1/ai/providers/{provider_id}/set-default` | `session` | `ai:config_write` | `own` | `ai-providers-item` |
+| `PUT /api/v1/ai/tasks/{assignment_id}` | `session` | `ai:config_write` | `own` | `ai-tasks-item` |
 
 ### `ai_pricing`
 
@@ -915,6 +935,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 568 routes resolve under the central resolver; 449 session routes enforce a permission + scope at the gate.
+- 588 routes resolve under the central resolver; 469 session routes enforce a permission + scope at the gate.
 - 119 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

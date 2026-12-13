@@ -48,9 +48,24 @@
       "owner": "ai_config"
     },
     {
+      "route": "DELETE /api/v1/ai/models/{model_id}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
       "route": "DELETE /api/v1/ai/prices/{override_id}",
       "route_class": "session",
       "owner": "ai_pricing"
+    },
+    {
+      "route": "DELETE /api/v1/ai/providers/{provider_id}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "DELETE /api/v1/ai/tasks/{assignment_id}",
+      "route_class": "session",
+      "owner": "ai_config"
     },
     {
       "route": "DELETE /api/v1/allergies/catalog/{catalog_id}",
@@ -543,9 +558,54 @@
       "owner": "ai_config"
     },
     {
+      "route": "GET /api/v1/ai/models/{model_id}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
       "route": "GET /api/v1/ai/prices",
       "route_class": "session",
       "owner": "ai_pricing"
+    },
+    {
+      "route": "GET /api/v1/ai/providers",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/providers/{provider_id}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/providers/{provider_id}/fetch-external-models",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/providers/{provider_id}/models",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/providers/{provider_id}/with-models",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/tasks",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/tasks/active/{task_type}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "GET /api/v1/ai/tasks/{assignment_id}",
+      "route_class": "session",
+      "owner": "ai_config"
     },
     {
       "route": "GET /api/v1/ai/usage/costs",
@@ -1819,6 +1879,26 @@
       "owner": "ai_config"
     },
     {
+      "route": "POST /api/v1/ai/providers",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "POST /api/v1/ai/providers/{preset_key}/setup",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "POST /api/v1/ai/providers/{provider_id}/models",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "POST /api/v1/ai/tasks",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
       "route": "POST /api/v1/allergies/catalog",
       "route_class": "session",
       "owner": "allergies"
@@ -2500,9 +2580,29 @@
       "owner": "ai_config"
     },
     {
+      "route": "PUT /api/v1/ai/models/{model_id}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
       "route": "PUT /api/v1/ai/prices",
       "route_class": "session",
       "owner": "ai_pricing"
+    },
+    {
+      "route": "PUT /api/v1/ai/providers/{provider_id}",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "PUT /api/v1/ai/providers/{provider_id}/set-default",
+      "route_class": "session",
+      "owner": "ai_config"
+    },
+    {
+      "route": "PUT /api/v1/ai/tasks/{assignment_id}",
+      "route_class": "session",
+      "owner": "ai_config"
     },
     {
       "route": "PUT /api/v1/allergies/catalog/{catalog_id}",

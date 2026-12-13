@@ -224,16 +224,22 @@ async def test_get_config_summary(async_client):
 
 @pytest.mark.asyncio
 async def test_ai_config_routes_registered():
-    """Test that AI config routes are registered in the app"""
-    from app.api.v1.endpoints.ai_config import router
+    """Canonical provider/model/assignment paths live on the split routers."""
+    from app.api.v1.endpoints.ai_config import (
+        assignments_router,
+        providers_router,
+        router,
+    )
 
-    # Check router has the expected routes
-    routes = [r.path for r in router.routes]
+    provider_paths = [route.path for route in providers_router.routes]
+    assignment_paths = [route.path for route in assignments_router.routes]
+    product_paths = [route.path for route in router.routes]
 
-    assert "/providers" in str(routes)
-    assert "/models" in str(routes)
-    assert "/task-assignments" in str(routes)
-    assert "/summary" in str(routes)
+    assert "/providers" in provider_paths
+    assert "/models/{model_id}" in provider_paths
+    assert "/tasks" in assignment_paths
+    assert "/tasks/active/{task_type}" in assignment_paths
+    assert "/ai-config/summary" in product_paths
 
 
 def test_models_import():

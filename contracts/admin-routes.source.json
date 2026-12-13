@@ -1385,7 +1385,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/models",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-models"
     },
     {
       "method": "GET",
@@ -1400,7 +1405,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/models",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-models"
     },
     {
       "method": "PUT",
@@ -1415,7 +1425,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/models",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-models"
     },
     {
       "method": "GET",
@@ -1430,7 +1445,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "POST",
@@ -1445,7 +1465,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "POST",
@@ -1460,7 +1485,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "DELETE",
@@ -1475,7 +1505,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "GET",
@@ -1490,7 +1525,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "PUT",
@@ -1505,7 +1545,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "GET",
@@ -1520,7 +1565,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "GET",
@@ -1535,7 +1585,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "POST",
@@ -1550,7 +1605,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "PUT",
@@ -1565,7 +1625,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "GET",
@@ -1580,7 +1645,12 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 16
-      }
+      },
+      "variant": "user",
+      "alias_of": "/api/v1/ai/providers",
+      "alias_kind": "prefix",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-providers"
     },
     {
       "method": "PUT",
@@ -1627,7 +1697,13 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 7
-      }
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks",
+      "alias_of": "/api/v1/ai/tasks",
+      "alias_kind": "route",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-tasks"
     },
     {
       "method": "POST",
@@ -1643,7 +1719,13 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 7
-      }
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks",
+      "alias_of": "/api/v1/ai/tasks",
+      "alias_kind": "route",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-tasks"
     },
     {
       "method": "GET",
@@ -1659,7 +1741,13 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 7
-      }
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks",
+      "alias_of": "/api/v1/ai/tasks/active",
+      "alias_kind": "route",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-tasks"
     },
     {
       "method": "DELETE",
@@ -1675,7 +1763,13 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 7
-      }
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks",
+      "alias_of": "/api/v1/ai/tasks",
+      "alias_kind": "route",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-tasks"
     },
     {
       "method": "GET",
@@ -1691,7 +1785,13 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 7
-      }
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks",
+      "alias_of": "/api/v1/ai/tasks",
+      "alias_kind": "route",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-tasks"
     },
     {
       "method": "PUT",
@@ -1707,7 +1807,13 @@
         "target_phase": "3",
         "expiry": "2027-01-15",
         "baseline_count": 7
-      }
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks",
+      "alias_of": "/api/v1/ai/tasks",
+      "alias_kind": "route",
+      "deprecated": true,
+      "deprecation_id": "route-health-ai-tasks"
     },
     {
       "method": "GET",
@@ -3425,6 +3531,338 @@
       "common_resource": "tools.personas",
       "variant": "user",
       "ui_route": "/settings/personas"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai/models/{model_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/models/{model_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai/models/{model_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/providers",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/providers",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/providers/{preset_key}/setup",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai/providers/{provider_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/providers/{provider_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai/providers/{provider_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/providers/{provider_id}/fetch-external-models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/providers/{provider_id}/models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/providers/{provider_id}/models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai/providers/{provider_id}/set-default",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/providers/{provider_id}/with-models",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "AI provider/model/usage configuration is not app.anatomy_atlas or an ai.tasks assignment; ai.providers/ai.models are not declared resources",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 16
+      },
+      "variant": "user"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/tasks",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ai/tasks",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/tasks/active/{task_type}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/ai/tasks/{assignment_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/ai/tasks/{assignment_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_read",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/v1/ai/tasks/{assignment_id}",
+      "name": "ai-config",
+      "class": "session",
+      "permission": "ai:config_write",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "resource": "ai.tasks",
+      "manual_review": {
+        "reason": "Route policy resolves AI task configuration at own scope; the contract declares system/tenant/user",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 7
+      },
+      "variant": "user",
+      "common_resource": "ai.tasks"
     }
   ]
 }

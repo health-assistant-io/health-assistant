@@ -25,7 +25,8 @@ import sys
 from pathlib import Path
 
 HANDLER_DECORATOR = re.compile(
-    r"^\s*@router\.(get|post|put|patch|delete|websocket|api_route)\b", re.MULTILINE
+    r"^\s*@\w*router\.(get|post|put|patch|delete|websocket|api_route)\b",
+    re.MULTILINE,
 )
 README_COUNT = re.compile(r"exposes \*\*(\d+) resources\*\* \(([^)]+)\)")
 API_TYPES_MARKER = re.compile(r"\*\*(\d+) registered resource types:\*\*")

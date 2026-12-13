@@ -128,7 +128,7 @@ cd backend && PYTHONPATH=. python scripts/encrypt_existing_api_keys.py --dry-run
 cd backend && PYTHONPATH=. python scripts/encrypt_existing_api_keys.py
 ```
 
-**Scope checks:** every `/ai-config/providers/*` and `/ai-config/models/*` endpoint enforces USER/TENANT/SYSTEM scope via `verify_provider_access` / `verify_model_access`. The task-resolution reads (`GET /ai-config/task-assignments/active/{task_type}`, `GET /ai-config/default-for-task/{task_type}`) apply the same discipline to their caller-supplied `tenant_id`/`user_id` parameters through `check_requested_scope`: a SYSTEM_ADMIN reads any layer, every other role only its own tenant, and a non-self `user_id` is refused (403) before any resolution runs. `fetch-external-models` additionally rejects `api_base` values that point at loopback / private / link-local addresses in production (`DEBUG=False`).
+**Scope checks:** every `/ai/providers/*` and `/ai/models/*` endpoint enforces USER/TENANT/SYSTEM scope via `verify_provider_access` / `verify_model_access`. The task-resolution reads (`GET /ai/tasks/active/{task_type}`, `GET /ai-config/default-for-task/{task_type}`) apply the same discipline to their caller-supplied `tenant_id`/`user_id` parameters through `check_requested_scope`: a SYSTEM_ADMIN reads any layer, every other role only its own tenant, and a non-self `user_id` is refused (403) before any resolution runs. `fetch-external-models` additionally rejects `api_base` values that point at loopback / private / link-local addresses in production (`DEBUG=False`).
 
 ### BYOK one-click provider setup
 

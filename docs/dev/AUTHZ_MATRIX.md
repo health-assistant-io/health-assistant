@@ -83,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-568 routes across 9 principal classes.
+588 routes across 9 principal classes.
 
 ### `public` — 12 routes
 
@@ -124,7 +124,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 518 routes
+### `session` — 538 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -139,7 +139,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `DELETE /api/v1/ai-config/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/ai-config/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/ai-config/task-assignments/{assignment_id}` | `ai:config_write` | `own` | ai_config |
+| `DELETE /api/v1/ai/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/ai/prices/{override_id}` | `ai:config_write` | `own` | ai_pricing |
+| `DELETE /api/v1/ai/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
+| `DELETE /api/v1/ai/tasks/{assignment_id}` | `ai:config_write` | `own` | ai_config |
 | `DELETE /api/v1/allergies/catalog/{catalog_id}` | `catalog:create` | `grant` | allergies |
 | `DELETE /api/v1/allergies/{allergy_id}` | `clinical:delete` | `grant` | allergies |
 | `DELETE /api/v1/anatomy/figures/{slug}` | `catalog:create` | `grant` | anatomy |
@@ -237,7 +240,16 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/ai-config/task-assignments/active/{task_type}` | `ai:config_read` | `own` | ai_config |
 | `GET /api/v1/ai-config/task-assignments/{assignment_id}` | `ai:config_read` | `own` | ai_config |
 | `GET /api/v1/ai-config/usage` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/models/{model_id}` | `ai:config_read` | `own` | ai_config |
 | `GET /api/v1/ai/prices` | `ai:config_read` | `own` | ai_pricing |
+| `GET /api/v1/ai/providers` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/providers/{provider_id}` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/providers/{provider_id}/fetch-external-models` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/providers/{provider_id}/models` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/providers/{provider_id}/with-models` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/tasks` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/tasks/active/{task_type}` | `ai:config_read` | `own` | ai_config |
+| `GET /api/v1/ai/tasks/{assignment_id}` | `ai:config_read` | `own` | ai_config |
 | `GET /api/v1/ai/usage/costs` | `ai:config_read` | `own` | ai_pricing |
 | `GET /api/v1/allergies/active` | `clinical:read` | `grant` | allergies |
 | `GET /api/v1/allergies/catalog` | `catalog:read` | `grant` | allergies |
@@ -490,6 +502,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/ai-config/providers/{preset_key}/setup` | `ai:config_write` | `own` | ai_config |
 | `POST /api/v1/ai-config/providers/{provider_id}/models` | `ai:config_write` | `own` | ai_config |
 | `POST /api/v1/ai-config/task-assignments` | `ai:config_write` | `own` | ai_config |
+| `POST /api/v1/ai/providers` | `ai:config_write` | `own` | ai_config |
+| `POST /api/v1/ai/providers/{preset_key}/setup` | `ai:config_write` | `own` | ai_config |
+| `POST /api/v1/ai/providers/{provider_id}/models` | `ai:config_write` | `own` | ai_config |
+| `POST /api/v1/ai/tasks` | `ai:config_write` | `own` | ai_config |
 | `POST /api/v1/allergies/catalog` | `catalog:create` | `grant` | allergies |
 | `POST /api/v1/allergies/catalog/{catalog_id}/reprocess` | `catalog:moderate` | `grant` | allergies |
 | `POST /api/v1/allergies/patient/{patient_id}` | `clinical:write` | `grant` | allergies |
@@ -618,7 +634,11 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `PUT /api/v1/ai-config/providers/{provider_id}/set-default` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/settings` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai-config/task-assignments/{assignment_id}` | `ai:config_write` | `own` | ai_config |
+| `PUT /api/v1/ai/models/{model_id}` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/ai/prices` | `ai:config_write` | `own` | ai_pricing |
+| `PUT /api/v1/ai/providers/{provider_id}` | `ai:config_write` | `own` | ai_config |
+| `PUT /api/v1/ai/providers/{provider_id}/set-default` | `ai:config_write` | `own` | ai_config |
+| `PUT /api/v1/ai/tasks/{assignment_id}` | `ai:config_write` | `own` | ai_config |
 | `PUT /api/v1/allergies/catalog/{catalog_id}` | `catalog:create` | `grant` | allergies |
 | `PUT /api/v1/allergies/{allergy_id}` | `clinical:write` | `grant` | allergies |
 | `PUT /api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}` | `catalog:create` | `grant` | biomarkers |
@@ -718,7 +738,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 531 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 551 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

@@ -1,11 +1,13 @@
 """Deprecation response headers for the plan-89 route aliases (ADR-0084).
 
-Every old-path health alias (``/api/v1/ai-assistance/*`` chat, and the
+Every old-path health alias (``/api/v1/ai-assistance/*`` chat, the
 ``/api/v1/users/*`` identity/admin paths moved to ``/me`` and
-``/admin/users``) returns the RFC 9745 ``Deprecation`` header (an ``@``-prefixed
-unix timestamp for the canonical-path release) and an RFC 8594 ``Sunset``
-HTTP-date. The canonical ``/api/v1/chat/*``, ``/api/v1/tools/catalog``,
-``/api/v1/me`` and ``/api/v1/admin/users*`` paths carry neither.
+``/admin/users``, and the ``/api/v1/ai-config/{providers,models,
+task-assignments}`` configuration paths moved to ``/ai/*``) returns the RFC
+9745 ``Deprecation`` header (an ``@``-prefixed unix timestamp for the
+canonical-path release) and an RFC 8594 ``Sunset`` HTTP-date. The canonical
+``/api/v1/chat/*``, ``/api/v1/tools/catalog``, ``/api/v1/me``,
+``/api/v1/admin/users*`` and ``/api/v1/ai/*`` paths carry neither.
 
 A dependency that mutates the injected ``Response`` reaches JSON responses but
 not the explicit ``StreamingResponse`` the SSE endpoints return (FastAPI does
@@ -24,7 +26,16 @@ DEPRECATION_HEADER = "@1797033600"
 #: The release-anchored compatibility window close.
 SUNSET_HEADER = "Wed, 30 Jun 2027 00:00:00 GMT"
 
-_ALIAS_PREFIXES = ("/api/v1/ai-assistance", "/api/v1/users")
+_ALIAS_PREFIXES = (
+    "/api/v1/ai-assistance",
+    "/api/v1/users",
+    # Plan 89-4c: only the moved AI provider/model/task-assignment subtrees are
+    # old-path aliases. The product-specific ``/ai-config`` paths (summary,
+    # settings, default-for-task, usage, provider-presets) are not.
+    "/api/v1/ai-config/providers",
+    "/api/v1/ai-config/models",
+    "/api/v1/ai-config/task-assignments",
+)
 
 _ASGIApp = Callable[
     [
