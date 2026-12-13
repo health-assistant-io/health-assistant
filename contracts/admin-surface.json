@@ -157,9 +157,8 @@
               "force_logout"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up.py::test_role_change_requires_a_fresh_password_proof"
             }
           },
           "adoption": {
@@ -225,7 +224,8 @@
               "mfa"
             ],
             "step_up": {
-              "mode": "mechanism"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up.py::test_role_change_without_step_up_is_a_typed_403"
             }
           },
           "adoption": {
@@ -741,7 +741,8 @@
               "export"
             ],
             "step_up": {
-              "mode": "mechanism"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up.py::test_export_without_step_up_is_a_typed_403"
             },
             "bulk_erase_forbidden": true
           },
