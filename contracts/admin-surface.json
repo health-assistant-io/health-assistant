@@ -281,9 +281,8 @@
               "force_logout"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "study",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up.py::test_role_change_requires_a_fresh_password_proof"
             }
           },
           "adoption": {
