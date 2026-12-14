@@ -26,6 +26,7 @@ import hmac
 import secrets
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import anyio
@@ -135,8 +136,35 @@ def _generate_passcode(length: int) -> str:
     return "".join(secrets.choice("0123456789") for _ in range(length))
 
 
+_LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
+
+
 def _base_url() -> str:
     return (settings.APP_URL or "").rstrip("/")
+
+
+def _unreachable_origin_reason(base: str) -> str | None:
+    """Why a share link minted against ``base`` could never be opened, or None.
+
+    A share link exists to be opened on someone else's device, so an origin only
+    this host can resolve hands the clinician a dead end — and the failure is
+    discovered by the recipient, not the operator. Refuse instead (observed
+    2026-12-14: ``APP_URL=http://localhost`` produced links that opened nowhere).
+    """
+    if not base:
+        return "APP_URL is not configured"
+    try:
+        host = (urlsplit(base).hostname or "").lower()
+    except ValueError:
+        return f"APP_URL is not a valid URL ({base!r})"
+    if not host:
+        return f"APP_URL has no host ({base!r})"
+    if host in _LOOPBACK_HOSTS:
+        return (
+            f"APP_URL points at {host}, which only this machine can reach; "
+            "share links are opened on other devices"
+        )
+    return None
 
 
 def share_url(token: str) -> str:
@@ -216,6 +244,15 @@ async def create_share_link(
     now: dt.datetime | None = None,
 ) -> CreatedShareLink:
     """Render and freeze one summary snapshot; return the one-time credentials."""
+    # Deployment guard, not a test concern: the suite runs with the default
+    # loopback APP_URL and mints links for assertions, not for a clinician.
+    if settings.HA_APP_ENV not in {"test"}:
+        unreachable = _unreachable_origin_reason(_base_url())
+        if unreachable is not None:
+            raise ValidationError(
+                f"Cannot create a share link: {unreachable}. Set APP_URL to the "
+                "address other devices use to open this instance."
+            )
     if not isinstance(expiry_days, int) or not 1 <= expiry_days <= MAX_EXPIRY_DAYS:
         raise ValidationError(f"expiry_days must be between 1 and {MAX_EXPIRY_DAYS}")
     if passcode_length not in PASSCODE_LENGTHS:

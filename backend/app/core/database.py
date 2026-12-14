@@ -75,7 +75,11 @@ try:
         max_overflow=10,
         pool_pre_ping=True,
         pool_recycle=300,
-        echo=settings.DEBUG,
+        # SQL echo prints every statement with its bound parameters, and the
+        # bound parameters include clinical payloads (a frozen summary, a lab
+        # value). Allowed only off a production instance: a stray DEBUG=true
+        # there would write PHI to stdout and to whatever ships the logs.
+        echo=settings.DEBUG and settings.HA_APP_ENV != "production",
         json_serializer=json_serializer,
     )
     AsyncSessionLocal = async_sessionmaker(
