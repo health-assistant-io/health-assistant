@@ -25,10 +25,7 @@ from app.models.fhir.patient import Patient
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
-from app.services.integration.integration_actor import resolve_integration_actor
-from app.services.integration.integration_principals import (
-    active_principal_for_integration,
-)
+from tests._principal_helpers import narrow_principal
 
 
 @pytest.fixture(autouse=True)
@@ -130,9 +127,7 @@ async def _seed_medication(ctx, patient_id, text):
 
 async def _narrow(ctx, scopes):
     async with AsyncSessionLocal() as db:
-        await resolve_integration_actor(db, ctx["integration"])
-        principal = await active_principal_for_integration(db, ctx["integration"])
-        principal.scopes = scopes
+        await narrow_principal(db, ctx["integration"], scopes)
         await db.commit()
 
 

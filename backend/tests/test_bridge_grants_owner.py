@@ -230,18 +230,12 @@ async def test_list_requires_admin_reach(bridge_ctx, permission):
 @pytest.mark.asyncio
 async def test_list_refused_without_grant_permission(bridge_ctx):
     """A credential narrowed to ``patient:read`` cannot list grants."""
-    from app.services.integration.integration_actor import resolve_integration_actor
-    from app.services.integration.integration_principals import (
-        active_principal_for_integration,
-    )
+    from tests._principal_helpers import narrow_principal
 
     await _seed_grant(bridge_ctx, patient_id=bridge_ctx["patient_a"])
     integration = await _grantee_integration(bridge_ctx)
     async with AsyncSessionLocal() as db:
-        await resolve_integration_actor(db, integration)
-        principal = await active_principal_for_integration(db, integration)
-        principal.scopes = ["patient:read"]
-        db.add(principal)
+        await narrow_principal(db, integration, ["patient:read"])
         await db.commit()
     provider = HealthAssistantBridgeProvider()
 

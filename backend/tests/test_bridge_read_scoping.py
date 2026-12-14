@@ -29,10 +29,7 @@ from app.models.integration_principal import IntegrationPrincipal
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
-from app.services.integration.integration_actor import resolve_integration_actor
-from app.services.integration.integration_principals import (
-    active_principal_for_integration,
-)
+from tests._principal_helpers import narrow_principal
 
 
 def _get_request(params: dict | None = None) -> MagicMock:
@@ -124,15 +121,13 @@ async def _make_world(*, scopes: list[str], bind_foreign: bool = False) -> dict:
         )
         await db.commit()
 
-    # Provision from the manifest first (the normal lifecycle), then narrow the
-    # stored scopes to what the operator actually issued.
+    # Provision from the manifest first (the normal lifecycle), then issue a
+    # narrow credential an operator would actually hold.
     async with AsyncSessionLocal() as db:
         integration = (
             await db.execute(select(UserIntegration).where(UserIntegration.id == integration_id))
         ).scalar_one()
-        await resolve_integration_actor(db, integration)
-        principal = await active_principal_for_integration(db, integration)
-        principal.scopes = scopes
+        await narrow_principal(db, integration, scopes)
         await db.commit()
 
     return {
