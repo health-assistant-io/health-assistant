@@ -12,6 +12,7 @@ seed and cascade shapes.
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import psycopg2
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 
 from app.ai.personas.builtins import (
     BUILTIN_PERSONAS,
@@ -221,6 +222,8 @@ def test_personas_round_trip_and_rls(scratch_db):
         ("chat_messages", "metadata_json"),
         ("ai_call_logs", "persona_id"),
         ("ai_call_logs", "bound_tool_keys"),
+        ("ai_personas", "avatar"),
+        ("ai_personas", "tags"),
     ):
         exists = _scalar(
             scratch_db,
@@ -229,6 +232,20 @@ def test_personas_round_trip_and_rls(scratch_db):
             (table, column),
         )
         assert exists == 1, f"{table}.{column} missing"
+
+    # 0048 shapes: avatar is nullable JSONB; tags is NOT NULL JSONB default [].
+    assert _scalar(
+        scratch_db,
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_personas' "
+        "AND column_name = 'avatar' AND data_type = 'jsonb' AND is_nullable = 'YES'",
+    ) == 1
+    assert _scalar(
+        scratch_db,
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_personas' "
+        "AND column_name = 'tags' AND data_type = 'jsonb' AND is_nullable = 'NO'",
+    ) == 1
 
     # Seeds: three system personas and one system default.
     assert _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE scope = 'system'") == len(
@@ -239,14 +256,37 @@ def test_personas_round_trip_and_rls(scratch_db):
     )
     assert _scalar(
         scratch_db,
+        "SELECT count(*) FROM ai_personas WHERE seed_key IS NOT NULL "
+        "AND avatar IS NULL AND tags = '[]'::jsonb",
+    ) == len(BUILTIN_PERSONAS)
+    assert _scalar(
+        scratch_db,
         "SELECT count(*) FROM ai_persona_tool_rules r "
         "JOIN ai_persona_versions v ON v.id = r.version_id "
         "JOIN ai_personas p ON p.id = v.persona_id "
         "WHERE p.seed_key = 'health-ward-handoff' AND r.mode = 'deny'",
     ) == len(PROPOSE_TOOL_KEYS)
 
+    # 0048 downgrade drops the media/tags columns and keeps the seed rows.
+    _alembic("downgrade", "0047_persona_builtins", _db_url(scratch_db))
+    assert _scalar(
+        scratch_db,
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_personas' "
+        "AND column_name IN ('avatar', 'tags')",
+    ) == 0
+    seeded = _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE seed_key IS NOT NULL")
+    assert seeded == len(BUILTIN_PERSONAS)
+    _alembic("upgrade", "head", _db_url(scratch_db))
+    assert _scalar(
+        scratch_db,
+        "SELECT count(*) FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_personas' "
+        "AND column_name IN ('avatar', 'tags')",
+    ) == 2
+
     # 0047 downgrade removes the seed rows; the tables remain.
-    _alembic("downgrade", "-1", _db_url(scratch_db))
+    _alembic("downgrade", "0046_personas", _db_url(scratch_db))
     assert _scalar(scratch_db, "SELECT count(*) FROM ai_personas WHERE seed_key IS NOT NULL") == 0
     assert (
         _scalar(scratch_db, "SELECT count(*) FROM ai_persona_defaults WHERE scope = 'system'") == 0
@@ -256,8 +296,8 @@ def test_personas_round_trip_and_rls(scratch_db):
         BUILTIN_PERSONAS
     )
 
-    # 0047 + 0046 downgrade (head -> BEFORE) drops the seed rows and then the
-    # tables/additive columns.
+    # 0048..0046 downgrade (head -> BEFORE) drops the media/tags columns, the
+    # seed rows and then the tables/additive columns.
     _alembic("downgrade", BEFORE, _db_url(scratch_db))
     for table in PERSONA_TABLES:
         assert (
@@ -464,3 +504,50 @@ def test_persona_cascade_erasure(scratch_db):
         )
     finally:
         conn.close()
+
+
+def test_persona_media_tags_migration_sqlite_round_trip():
+    """0048 works on SQLite too: JSON columns, defaults, upgrade/downgrade."""
+    path = BACKEND / "alembic" / "versions" / "0048_persona_media_tags.py"
+    spec = importlib.util.spec_from_file_location("migration_0048_persona_media_tags", path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    engine = create_engine("sqlite:///:memory:")
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "CREATE TABLE ai_personas ("
+                    "id INTEGER PRIMARY KEY, key VARCHAR(80) NOT NULL)"
+                )
+            )
+            conn.execute(
+                text("INSERT INTO ai_personas (id, key) VALUES (1, 'probe')")
+            )
+            ctx = MigrationContext.configure(conn)
+            with Operations.context(ctx):
+                migration.upgrade()
+            columns = {col["name"]: col for col in inspect(conn).get_columns("ai_personas")}
+            assert "avatar" in columns and "tags" in columns
+            assert columns["avatar"]["nullable"] is True
+            assert columns["tags"]["nullable"] is False
+            row = conn.execute(
+                text("SELECT avatar, tags FROM ai_personas WHERE id = 1")
+            ).one()
+            assert row[0] is None
+            assert row[1] == "[]"
+            with Operations.context(ctx):
+                migration.downgrade()
+            columns = {col["name"] for col in inspect(conn).get_columns("ai_personas")}
+            assert "avatar" not in columns and "tags" not in columns
+            with Operations.context(ctx):
+                migration.upgrade()
+            columns = {col["name"] for col in inspect(conn).get_columns("ai_personas")}
+            assert "avatar" in columns and "tags" in columns
+    finally:
+        engine.dispose()

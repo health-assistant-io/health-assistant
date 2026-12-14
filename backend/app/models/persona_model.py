@@ -136,6 +136,8 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
     description = Column(String(160), nullable=False, server_default=text("''"))
     icon = Column(String(40), nullable=False, server_default=text("'sparkles'"))
     accent = Column(String(20), nullable=False, server_default=text("'neutral'"))
+    avatar = Column(JSONB, nullable=True)
+    tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     status = Column(persona_enum(PersonaStatus, 12), nullable=False, server_default=text("'draft'"))
     current_version_id = Column(PG_UUID(as_uuid=True), nullable=True)
     forked_from_id = Column(

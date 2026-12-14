@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Persona avatars and tags.** Scoped personas now carry an optional custom avatar
+  image data URL (PNG/JPEG/WebP, decoded ≤ 96 KiB) and up to eight authored tags
+  (trimmed, case-insensitively unique labels of 1–32 chars, optional ≤ 16-char icon
+  or ≤ 32 KiB image data URL) through user, tenant and system create/update,
+  duplicate, list/detail and bootstrap responses. Data URLs are validated for MIME,
+  base64, decoded size and magic bytes with typed 422 errors; omitted fields leave
+  the stored value, `avatar: null` clears it and `tags` replaces the list. Seeded
+  builtin personas keep no avatar and `[]` tags.
+
 ## [v0.16.1] - 2026-12-14
 
 ### Fixed

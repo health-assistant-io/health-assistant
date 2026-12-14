@@ -30,6 +30,8 @@ ai_models.capabilities :: keep-open   provider capability flags
 ai_models.settings :: keep-open   provider-specific model options
 ai_providers.settings :: keep-open   provider-specific connection options
 # --- personas (plan 87c) ---
+ai_personas.avatar :: typed-out   bounded data-URL image object (png/jpeg/webp, decoded <= 96 KiB; service-validated)
+ai_personas.tags :: typed-out   bounded authored label list (max 8; labels trimmed/unique, optional icon/image; service-validated)
 ai_persona_versions.variables_schema :: typed-out   server-projected variable allowlist (additionalProperties false per version)
 ai_persona_versions.generation_config :: typed-out   bounded generation object (stored/validated only in v1)
 ai_persona_skill_defaults.variables :: typed-out   bounded skill-variable map

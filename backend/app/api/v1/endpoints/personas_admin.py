@@ -23,7 +23,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas.audit import PERSONA_UPDATE, audit_persona
-from app.ai.personas.service import PersonaService
+from app.ai.personas.service import UNSET, PersonaService
 from app.ai.schemas.personas import (
     PersonaCreate,
     PersonaDefaultLockRequest,
@@ -206,6 +206,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             description=payload.description,
             icon=payload.icon,
             accent=payload.accent,
+            avatar=payload.avatar,
+            tags=payload.tags,
             prompt_template=payload.prompt_template,
             response_language=payload.response_language,
             language_notes=payload.language_notes,
@@ -395,6 +397,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             description=payload.description,
             icon=payload.icon,
             accent=payload.accent,
+            avatar=payload.avatar if "avatar" in payload.model_fields_set else UNSET,
+            tags=payload.tags if "tags" in payload.model_fields_set else UNSET,
             prompt_template=payload.prompt_template,
             response_language=payload.response_language,
             language_notes=payload.language_notes,
