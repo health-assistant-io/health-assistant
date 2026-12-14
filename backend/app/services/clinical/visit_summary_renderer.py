@@ -18,9 +18,11 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import html
+import re
 from typing import Any
 
 from app.core.errors import PayloadTooLargeError, RenderTimeoutError
+from app.core.i18n import normalize_locale, t
 from app.services.clinical.visit_summary_service import (
     CHANGE_ORDER,
     CHANGE_TITLES,
@@ -34,7 +36,8 @@ PDF_RENDER_TIMEOUT_SECONDS = 15
 
 _CSS = """
 @page { size: A4; margin: 18mm 16mm; }
-body { font-family: "DejaVu Sans", Arial, sans-serif; color: #1f2937; font-size: 11pt;
+body { font-family: "DejaVu Sans", "Noto Sans CJK SC", "Noto Sans", Arial, sans-serif;
+       color: #1f2937; font-size: 11pt;
        line-height: 1.45; }
 h1 { font-size: 20pt; margin: 0 0 4pt; }
 h2 { font-size: 14pt; margin: 18pt 0 6pt; border-bottom: 1px solid #d1d5db;
@@ -56,7 +59,7 @@ def _esc(value: Any) -> str:
     return html.escape("" if value is None else str(value))
 
 
-def _human_date(value: Any) -> str | None:
+def _human_date(value: Any, locale: str = "en") -> str | None:
     if not value:
         return None
     raw = str(value)
@@ -64,7 +67,15 @@ def _human_date(value: Any) -> str | None:
         parsed = dt.date.fromisoformat(raw[:10])
     except ValueError:
         return raw
-    return f"{parsed.day} {parsed.strftime('%B %Y')}"
+    resolved = normalize_locale(locale)
+    month = t(f"date.month.{parsed.month}", resolved)
+    return t(
+        "date.format",
+        resolved,
+        day=parsed.day,
+        month=month,
+        year=parsed.year,
+    )
 
 
 def _deny_url_fetcher(url: str, *args: Any, **kwargs: Any) -> None:
@@ -88,31 +99,66 @@ def _range_text(item: dict[str, Any]) -> str | None:
     return f"≤ {high} {unit}".strip()
 
 
-def _provenance(item: dict[str, Any]) -> str:
+def _status_text(value: Any, locale: str) -> str:
+    raw = str(value)
+    if normalize_locale(locale) == "en":
+        return raw
+    token = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
+    if not token:
+        return raw
+    key = f"status.{token}"
+    translated = t(key, locale)
+    return raw if translated == key else translated
+
+
+def _with_date(base: str, date: str | None) -> str:
+    return f"{base} · {date}" if date else base
+
+
+def _provenance(item: dict[str, Any], locale: str = "en") -> str:
     """Date + origin in words — never an id, a filename or a token."""
-    date = _human_date(item.get("date"))
+    date = _human_date(item.get("date"), locale)
     source_type = item.get("source_type")
     if source_type == "observation":
         if item.get("source_origin") == "examination":
-            return f"From an examination on {date}" if date else "From an examination"
-        return f"From your synced readings · {date}" if date else "From your synced readings"
+            return (
+                t("provenance.examination", locale, date=date)
+                if date
+                else t("provenance.examination_no_date", locale)
+            )
+        return _with_date(t("provenance.synced", locale), date)
     if source_type == "examination":
-        return f"From an examination on {date}" if date else "From an examination"
+        return (
+            t("provenance.examination", locale, date=date)
+            if date
+            else t("provenance.examination_no_date", locale)
+        )
     if source_type == "document":
-        document_type = item.get("document_type") or "document"
-        return f"From a {document_type} added on {date}" if date else f"From a {document_type}"
+        raw_type = item.get("document_type")
+        if not raw_type or raw_type == "document":
+            document_type = t("provenance.document_type_default", locale)
+        else:
+            document_type = str(raw_type)
+        if date:
+            return t(
+                "provenance.document_with_date",
+                locale,
+                document_type=document_type,
+                date=date,
+            )
+        return t("provenance.document_no_date", locale, document_type=document_type)
     if source_type == "medication":
-        return f"From your medication record · {date}" if date else "From your medication record"
+        return _with_date(t("provenance.medication_record", locale), date)
     if source_type == "allergy":
-        return f"From your allergy record · {date}" if date else "From your allergy record"
+        return _with_date(t("provenance.allergy_record", locale), date)
     if source_type == "vaccine":
-        return f"From your vaccine record · {date}" if date else "From your vaccine record"
+        return _with_date(t("provenance.vaccine_record", locale), date)
     if source_type == "clinical_event":
-        return f"From your record · {date}" if date else "From your record"
-    return f"Updated {date}" if date else ""
+        return _with_date(t("provenance.record", locale), date)
+    return t("provenance.updated", locale, date=date) if date else ""
 
 
-def _item_line(item: dict[str, Any]) -> str:
+def _item_line(item: dict[str, Any], locale: str = "en") -> str:
     source_type = item.get("source_type")
     title: str
     details: list[str] = []
@@ -120,108 +166,121 @@ def _item_line(item: dict[str, Any]) -> str:
     if source_type == "observation":
         value = item.get("value")
         unit = item.get("unit")
-        title = str(item.get("name") or "Observation")
+        title = str(item.get("name") or t("item.observation", locale))
         if value is not None:
             details.append(f"{value} {unit or ''}".strip())
         if item.get("status"):
-            details.append(str(item["status"]))
+            details.append(_status_text(item["status"], locale))
         range_text = _range_text(item)
         if range_text:
-            details.append(f"outside {range_text}")
+            details.append(t("detail.outside", locale, range=range_text))
     elif source_type == "examination":
-        title = str(item.get("category") or "Examination")
+        title = str(item.get("category") or t("item.examination", locale))
         if item.get("doctors"):
             details.append(", ".join(str(name) for name in item["doctors"]))
         if item.get("notes"):
             details.append(str(item["notes"]))
     elif source_type == "document":
-        title = str(item.get("document_type") or "Document")
+        raw_type = item.get("document_type")
+        if raw_type == "document":
+            raw_type = None
+        title = str(raw_type or t("item.document", locale))
         if item.get("status"):
-            details.append(str(item["status"]))
+            details.append(_status_text(item["status"], locale))
     elif source_type == "medication":
-        title = str(item.get("name") or "Medication")
+        title = str(item.get("name") or t("item.medication", locale))
         if item.get("dose"):
-            details.append(f"dose {item['dose']}")
+            details.append(t("detail.dose", locale, value=item["dose"]))
         if item.get("frequency"):
             details.append(str(item["frequency"]))
         if item.get("status"):
-            details.append(str(item["status"]))
+            details.append(_status_text(item["status"], locale))
     elif source_type == "allergy":
-        title = str(item.get("name") or "Allergy")
+        title = str(item.get("name") or t("item.allergy", locale))
         if item.get("category"):
-            details.append(str(item["category"]))
+            details.append(_status_text(item["category"], locale))
         if item.get("criticality"):
-            details.append(f"criticality {item['criticality']}")
+            details.append(
+                t(
+                    "detail.criticality",
+                    locale,
+                    value=_status_text(item["criticality"], locale),
+                )
+            )
     elif source_type == "vaccine":
-        title = str(item.get("name") or "Vaccine")
+        title = str(item.get("name") or t("item.vaccine", locale))
         if item.get("dose_number"):
-            details.append(f"dose {item['dose_number']}")
+            details.append(t("detail.dose", locale, value=item["dose_number"]))
         if item.get("status"):
-            details.append(str(item["status"]))
+            details.append(_status_text(item["status"], locale))
     elif source_type == "clinical_event":
-        title = str(item.get("title") or "Condition")
+        title = str(item.get("title") or t("item.condition", locale))
         if item.get("status"):
-            details.append(str(item["status"]))
+            details.append(_status_text(item["status"], locale))
     else:
-        title = str(item.get("title") or source_type or "Record")
+        title = str(item.get("title") or source_type or t("item.record", locale))
 
-    provenance = _provenance(item)
+    provenance = _provenance(item, locale)
     if provenance:
         details.append(provenance)
     return f'<li><span class="item-title">{_esc(title)}</span> — {_esc(" · ".join(details))}</li>'
 
 
-def _section_html(key: str, value: Any, since: str) -> str:
+def _section_html(key: str, value: Any, since: str, locale: str) -> str:
     if key == "changes_since":
-        return _changes_html(value, since)
-    parts = [f"<section><h2>{_esc(SECTION_TITLES[key])}</h2>"]
+        return _changes_html(value, since, locale)
+    parts = [f"<section><h2>{_esc(t(f'section.{key}', locale))}</h2>"]
     if not value:
-        parts.append('<p class="empty">None recorded.</p>')
+        parts.append(f'<p class="empty">{_esc(t(f"empty.{key}", locale))}</p>')
     else:
         parts.append("<ul>")
-        parts.extend(_item_line(item) for item in value)
+        parts.extend(_item_line(item, locale) for item in value)
         parts.append("</ul>")
     parts.append("</section>")
     return "".join(parts)
 
 
-def _changes_html(changes: dict[str, Any], since: str) -> str:
-    parts = [f"<section><h2>Changes since {_esc(since)}</h2>"]
+def _changes_html(changes: dict[str, Any], since: str, locale: str) -> str:
+    heading = t("summary.changes_since", locale, since=since)
+    parts = [f"<section><h2>{_esc(heading)}</h2>"]
     if not any(changes.get(key) for key in CHANGE_ORDER):
-        parts.append('<p class="empty">No changes in this period.</p>')
+        parts.append(f'<p class="empty">{_esc(t("empty.changes", locale))}</p>')
     for key in CHANGE_ORDER:
         items = changes.get(key) or []
         if not items:
             continue
-        parts.append(f"<h3>{_esc(CHANGE_TITLES[key])}</h3><ul>")
-        parts.extend(_item_line(item) for item in items)
+        parts.append(f"<h3>{_esc(t(f'change.{key}', locale))}</h3><ul>")
+        parts.extend(_item_line(item, locale) for item in items)
         parts.append("</ul>")
     parts.append("</section>")
     return "".join(parts)
 
 
-def render_summary_html(payload: dict[str, Any]) -> str:
+def render_summary_html(payload: dict[str, Any], locale: str = "en") -> str:
     """Render the payload as a self-contained HTML document."""
-    since = _esc(_human_date(payload.get("since")) or payload.get("since"))
-    generated_at = _esc(_human_date(payload.get("generated_at")) or payload.get("generated_at"))
+    loc = normalize_locale(locale)
+    since_raw = _human_date(payload.get("since"), loc) or payload.get("since") or ""
+    generated_raw = (
+        _human_date(payload.get("generated_at"), loc) or payload.get("generated_at") or ""
+    )
+    title = _esc(t("summary.title", loc))
+    meta = _esc(t("summary.meta", loc, since=since_raw, generated_at=generated_raw))
     parts = [
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">',
+        f'<!doctype html><html lang="{_esc(loc)}"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        "<title>Visit summary</title>",
+        f"<title>{title}</title>",
         f"<style>{_CSS}</style></head><body>",
-        "<h1>Visit summary</h1>",
-        f'<p class="meta">Since {since} · generated {generated_at} · '
-        f"deterministic projection (no generated narrative)</p>",
+        f"<h1>{title}</h1>",
+        f'<p class="meta">{meta}</p>',
     ]
     if not payload.get("has_data"):
         parts.append(
-            '<p class="empty-state">No records were found in this patient\'s '
-            "history for the selected period.</p>"
+            f'<p class="empty-state">{_esc(t("summary.empty.no_records", loc))}</p>'
         )
         parts.append("</body></html>")
         return "".join(parts)
     for key in SECTION_ORDER:
-        parts.append(_section_html(key, payload.get(key), since))
+        parts.append(_section_html(key, payload.get(key), since_raw, loc))
     parts.append("</body></html>")
     rendered = "".join(parts)
     if len(rendered.encode("utf-8")) > MAX_HTML_BYTES:
@@ -229,12 +288,12 @@ def render_summary_html(payload: dict[str, Any]) -> str:
     return rendered
 
 
-def render_summary_pdf(payload: dict[str, Any]) -> bytes:
+def render_summary_pdf(payload: dict[str, Any], locale: str = "en") -> bytes:
     """Render the same HTML/PDF artifact with WeasyPrint (BSD-3-Clause)."""
     from weasyprint import HTML
 
     rendered = HTML(
-        string=render_summary_html(payload),
+        string=render_summary_html(payload, locale=locale),
         url_fetcher=_deny_url_fetcher,
     ).write_pdf()
     if len(rendered) > MAX_PDF_BYTES:
@@ -243,12 +302,12 @@ def render_summary_pdf(payload: dict[str, Any]) -> bytes:
 
 
 async def render_summary_pdf_bounded(
-    payload: dict[str, Any], *, timeout: float = PDF_RENDER_TIMEOUT_SECONDS
+    payload: dict[str, Any], *, locale: str = "en", timeout: float = PDF_RENDER_TIMEOUT_SECONDS
 ) -> bytes:
     """Render the PDF off the event loop with a hard wall-clock timeout."""
     try:
         return await asyncio.wait_for(
-            asyncio.to_thread(render_summary_pdf, payload), timeout=timeout
+            asyncio.to_thread(render_summary_pdf, payload, locale), timeout=timeout
         )
     except TimeoutError as exc:
         raise RenderTimeoutError("Visit summary PDF render timed out") from exc
@@ -268,25 +327,22 @@ def render_share_snapshot(
     The wrapper adds only the expiry sentence and the fixed footer; every
     record value is escaped by :func:`render_summary_html`.
     """
-    summary = render_summary_html(payload)
-    title = "Visit summary"
+    loc = normalize_locale(locale)
+    summary = render_summary_html(payload, locale=loc)
+    base_title = t("summary.title", loc)
+    title = base_title
     if patient_name:
-        title = f"Visit summary — {patient_name}"
+        title = f"{base_title} — {patient_name}"
     escaped_title = _esc(title)
-    summary = summary.replace("<h1>Visit summary</h1>", f"<h1>{escaped_title}</h1>", 1)
     summary = summary.replace(
-        '<html lang="en">', f'<html lang="{_esc(locale)}">', 1
+        f"<h1>{_esc(base_title)}</h1>", f"<h1>{escaped_title}</h1>", 1
     )
-    expiry = _human_date(expires_at) or str(expires_at)
+    expiry = _human_date(expires_at, loc) or str(expires_at)
     banner = (
-        '<p class="share-expiry">This link expires on '
-        f"{_esc(expiry)}. It shows the summary as it was when it was created."
-        "</p>"
+        f'<p class="share-expiry">'
+        f'{_esc(t("share.expires", loc, date=expiry))}</p>'
     )
-    footer = (
-        '<footer class="share-footer">Shared from Health Assistant. '
-        "Not medical advice.</footer>"
-    )
+    footer = f'<footer class="share-footer">{_esc(t("share.footer", loc))}</footer>'
     extra_css = (
         ".share-expiry { border: 1px solid #d1d5db; border-radius: 4pt; "
         "padding: 8pt 10pt; margin: 0 0 14pt; font-size: 9.5pt; }"
@@ -301,9 +357,11 @@ def render_share_snapshot(
 
 
 __all__ = [
+    "CHANGE_TITLES",
     "MAX_HTML_BYTES",
     "MAX_PDF_BYTES",
     "PDF_RENDER_TIMEOUT_SECONDS",
+    "SECTION_TITLES",
     "render_share_snapshot",
     "render_summary_html",
     "render_summary_pdf",

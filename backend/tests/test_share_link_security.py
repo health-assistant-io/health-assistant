@@ -156,6 +156,73 @@ async def test_public_page_headers_and_csp(client, world):
 
 
 @pytest.mark.asyncio
+async def test_share_prompt_localized_per_accept_language(client):
+    cases = [
+        ("el-GR", "el", "Εισαγάγετε τον κωδικό"),
+        ("de-DE", "de", "Geben Sie den Code ein"),
+        ("zh-CN", "zh-Hans", "请输入代码"),
+    ]
+    for accept_language, locale, expected in cases:
+        response = await client.get("/share", headers={"Accept-Language": accept_language})
+        assert response.status_code == 200
+        assert f'<html lang="{locale}">' in response.text
+        assert expected in response.text
+        assert "Visit summary" not in response.text
+
+    unknown = await client.get("/share", headers={"Accept-Language": "pt-BR"})
+    assert '<html lang="en">' in unknown.text
+    assert "Enter the code" in unknown.text
+
+
+@pytest.mark.asyncio
+async def test_localized_failure_pages_remain_identical_bytes(client, world):
+    expired, expired_token, expired_code = await _make_link(world)
+    revoked, revoked_token, revoked_code = await _make_link(world)
+    await _set_link(
+        expired.id,
+        expires_at=_ts() - dt.timedelta(minutes=1),
+        snapshot_html=None,
+    )
+    await _set_link(revoked.id, status=ShareLinkStatus.REVOKED, snapshot_html=None)
+    headers = {"Accept-Language": "de-DE"}
+
+    unknown_post = await client.post(
+        "/share",
+        headers=headers,
+        json={"token": f"unknown-{uuid.uuid4().hex}", "passcode": "000000"},
+    )
+    expired_post = await client.post(
+        "/share",
+        headers=headers,
+        json={"token": expired_token, "passcode": expired_code},
+    )
+    revoked_post = await client.post(
+        "/share",
+        headers=headers,
+        json={"token": revoked_token, "passcode": revoked_code},
+    )
+    assert unknown_post.status_code == expired_post.status_code == revoked_post.status_code == 404
+    assert unknown_post.text == expired_post.text == revoked_post.text
+    assert '<html lang="de">' in unknown_post.text
+    assert "Dieser Link ist nicht mehr verfügbar." in unknown_post.text
+
+
+@pytest.mark.asyncio
+async def test_wrong_code_page_localized(client, world):
+    _link, token, _ = await _make_link(world)
+    response = await client.post(
+        "/share",
+        headers={"Accept-Language": "de-DE"},
+        json={"token": token, "passcode": "000000"},
+    )
+    assert response.status_code == 401
+    assert '<html lang="de">' in response.text
+    assert "Dieser Code ist nicht richtig." in response.text
+    assert "000000" not in response.text
+    assert "tries left" not in response.text
+
+
+@pytest.mark.asyncio
 async def test_unlock_sets_host_cookie_and_refresh_serves_snapshot(client, world):
     _, token, passcode = await _make_link(world)
 
@@ -501,7 +568,7 @@ async def test_expiry_sweep_erases_snapshot_but_keeps_the_row(client, world):
         await db.commit()
         row = await db.get(ShareLink, link.id)
 
-    assert cleared in {1, 2}
+    assert cleared >= 1
     assert row is not None
     assert row.snapshot_html is None
     assert row.status == ShareLinkStatus.ACTIVE

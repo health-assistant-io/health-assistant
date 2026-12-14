@@ -270,7 +270,61 @@ async def test_create_honours_since_and_locale(world):
         row = await db.get(ShareLink, uuid.UUID(created["id"]))
         assert '<html lang="el">' in row.snapshot_html
         assert '<html lang="en">' not in row.snapshot_html
-        assert "Visit summary" in row.snapshot_html
+        assert "Σύνοψη επίσκεψης" in row.snapshot_html
+        assert "Visit summary" not in row.snapshot_html
+
+
+@pytest.mark.asyncio
+async def test_create_clamps_locale_and_freezes_snapshot(world):
+    created = await _create(world, {"locale": "fr-FR"})
+
+    assert created["locale"] == "fr"
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ShareLink, uuid.UUID(created["id"]))
+        assert '<html lang="fr">' in row.snapshot_html
+        assert '<html lang="fr-FR">' not in row.snapshot_html
+        assert "Résumé de la consultation" in row.snapshot_html
+        assert "Partagé depuis Health Assistant" in row.snapshot_html
+
+
+@pytest.mark.asyncio
+async def test_summary_body_locale_takes_precedence_and_rejects_garbage(world):
+    provider = HealthAssistantBridgeProvider()
+    body = await provider.handle_api_request(
+        world["integration"],
+        "summary",
+        "POST",
+        _request(
+            {"format": "html", "locale": "de-DE"},
+            headers={"accept-language": "el-GR"},
+        ),
+    )
+    assert body["locale"] == "de"
+
+    from_header = await provider.handle_api_request(
+        world["integration"],
+        "summary",
+        "POST",
+        _request({"format": "html"}, headers={"accept-language": "el-GR"}),
+    )
+    assert from_header["locale"] == "el"
+
+    unknown_header = await provider.handle_api_request(
+        world["integration"],
+        "summary",
+        "POST",
+        _request({"format": "html"}, headers={"accept-language": "pt-BR"}),
+    )
+    assert unknown_header["locale"] == "en"
+
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            world["integration"],
+            "summary",
+            "POST",
+            _request({"format": "html", "locale": "not a locale!"}),
+        )
+    assert (exc.value.status_code, exc.value.code) == (422, "validation")
 
 
 @pytest.mark.asyncio

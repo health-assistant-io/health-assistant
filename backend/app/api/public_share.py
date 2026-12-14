@@ -30,6 +30,7 @@ from fastapi.responses import HTMLResponse
 
 from app.core import tenant_context
 from app.core.database import AsyncSessionLocal
+from app.core.i18n import accept_language_locale, normalize_locale, t
 from app.core.rate_limit import check_account_limit, rate_limit
 from app.services.clinical import share_link_service as shares
 
@@ -57,18 +58,21 @@ def _csp(script_nonce: str | None) -> str:
     return f"{_CSP_BASE}; {directive}"
 
 
-_GONE_BODY = (
-    "<h1>This link is no longer available.</h1>"
-    "<p>Ask the person who sent it to you for a new link.</p>"
-)
+def _gone_body(locale: str) -> str:
+    return (
+        f"<h1>{html.escape(t('share.gone.title', locale))}</h1>"
+        f"<p>{html.escape(t('share.gone.body', locale))}</p>"
+    )
+
 
 _PROMPT_TEMPLATE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<title>Visit summary</title>
+<title>{title}</title>
 <style>
-body {{ font-family: "DejaVu Sans", Arial, sans-serif; color: #1f2937; max-width: 32rem;
+body {{ font-family: "DejaVu Sans", "Noto Sans CJK SC", "Noto Sans", Arial, sans-serif;
+       color: #1f2937; max-width: 32rem;
        margin: 12vh auto; padding: 0 1rem; font-size: 16px; line-height: 1.5; }}
 h1 {{ font-size: 1.4rem; margin: 0 0 .25rem; }}
 p {{ margin: .5rem 0; }}
@@ -80,14 +84,14 @@ button {{ margin-top: 1rem; width: 100%; font-size: 1rem; padding: .75rem;
          border: 0; border-radius: 6px; background: #1f2937; color: #fff; }}
 .error {{ color: #b91c1c; }}
 </style></head><body>
-<h1>Visit summary</h1>
+<h1>{title}</h1>
 <p>{subtitle}</p>
 {error}
 <form id="share-form">
   <label for="code">{label}</label>
   <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
          pattern="[0-9]*" autofocus>
-  <button type="submit">Open</button>
+  <button type="submit">{open_label}</button>
 </form>
 <script nonce="{nonce}">
 (function () {{
@@ -116,21 +120,31 @@ button {{ margin-top: 1rem; width: 100%; font-size: 1rem; padding: .75rem;
 </body></html>"""
 
 
-def _gone_page() -> str:
-    return _PROMPT_SHELL.format(content=_GONE_BODY)
+def _gone_page(locale: str = "en") -> str:
+    loc = normalize_locale(locale)
+    return _PROMPT_SHELL.format(
+        lang=html.escape(loc),
+        title=html.escape(t("summary.title", loc)),
+        content=_gone_body(loc),
+    )
 
 
 _PROMPT_SHELL = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<title>Visit summary</title>
+<title>{title}</title>
 <style>
-body {{ font-family: "DejaVu Sans", Arial, sans-serif; color: #1f2937; max-width: 32rem;
+body {{ font-family: "DejaVu Sans", "Noto Sans CJK SC", "Noto Sans", Arial, sans-serif;
+       color: #1f2937; max-width: 32rem;
        margin: 12vh auto; padding: 0 1rem; font-size: 16px; line-height: 1.5; }}
 h1 {{ font-size: 1.4rem; margin: 0 0 .25rem; }}
 p {{ margin: .5rem 0; }}
 </style></head><body>{content}</body></html>"""
+
+
+def _page_locale(request: Request) -> str:
+    return accept_language_locale(request.headers.get("accept-language"))
 
 
 def _prompt_page(
@@ -139,16 +153,29 @@ def _prompt_page(
     error: str | None = None,
     disabled: bool = False,
     nonce: str,
+    locale: str = "en",
 ) -> str:
-    label = f"Enter the {digits}-digit code" if digits else "Enter the code"
-    subtitle = "Enter the code you were given to open this summary."
+    loc = normalize_locale(locale)
+    label = (
+        t("share.prompt.label_digits", loc, digits=digits)
+        if digits
+        else t("share.prompt.label", loc)
+    )
+    subtitle = t("share.prompt.subtitle", loc)
     error_html = f'<p class="error" role="alert">{html.escape(error)}</p>' if error else ""
     page = _PROMPT_TEMPLATE.format(
-        subtitle=subtitle, label=label, error=error_html, nonce=nonce
+        lang=html.escape(loc),
+        title=html.escape(t("summary.title", loc)),
+        subtitle=html.escape(subtitle),
+        label=html.escape(label),
+        open_label=html.escape(t("share.prompt.open", loc)),
+        error=error_html,
+        nonce=nonce,
     )
     if disabled:
         page = page.replace("<input ", '<input disabled ').replace(
-            '<button type="submit">', '<button type="submit" disabled>'
+            f'<button type="submit">{html.escape(t("share.prompt.open", loc))}</button>',
+            f'<button type="submit" disabled>{html.escape(t("share.prompt.open", loc))}</button>',
         )
     return page
 
@@ -172,17 +199,20 @@ def _prompt_response(
     error: str | None = None,
     status: int = 200,
     disabled: bool = False,
+    locale: str = "en",
 ) -> HTMLResponse:
     nonce = secrets.token_urlsafe(16)
     return _html(
-        _prompt_page(digits=digits, error=error, disabled=disabled, nonce=nonce),
+        _prompt_page(
+            digits=digits, error=error, disabled=disabled, nonce=nonce, locale=locale
+        ),
         status,
         nonce=nonce,
     )
 
 
-def _gone_response() -> HTMLResponse:
-    return _html(_gone_page(), status=404)
+def _gone_response(locale: str = "en") -> HTMLResponse:
+    return _html(_gone_page(locale=locale), status=404)
 
 
 async def _read_capped_body(request: Request) -> bytes:
@@ -308,6 +338,7 @@ def _snapshot_response(link) -> HTMLResponse | None:
 @router.get("/share", include_in_schema=False)
 async def share_root(request: Request):
     """No token in the URL (the fragment carries it); serve the cookie or prompt."""
+    page_locale = _page_locale(request)
     cookie = request.cookies.get(shares.SHARE_COOKIE_NAME)
     link_id = _link_id_from_cookie(cookie)
     if link_id is not None:
@@ -323,7 +354,7 @@ async def share_root(request: Request):
                     response = _snapshot_response(link)
                     if response is not None:
                         return response
-    return _prompt_response()
+    return _prompt_response(locale=page_locale)
 
 
 @router.post("/share", include_in_schema=False)
@@ -332,16 +363,17 @@ async def share_unlock(
     _guard=Depends(_share_unlock_guard),
 ):
     """Verify the passcode and return the frozen snapshot (one-time cookie)."""
+    page_locale = _page_locale(request)
     try:
         payload = await request.json()
     except Exception:
-        return _gone_response()
+        return _gone_response(page_locale)
     if not isinstance(payload, dict):
-        return _gone_response()
+        return _gone_response(page_locale)
     token = str(payload.get("token") or "")
     passcode = str(payload.get("passcode") or "")
     if not token:
-        return _gone_response()
+        return _gone_response(page_locale)
 
     # Short transaction #1: resolve the token and capture the hash. No pooled
     # connection survives the bcrypt wait below.
@@ -354,11 +386,9 @@ async def share_unlock(
                 link = None
             elif (locked := shares.locked_for_minutes(link)) > 0:
                 return _prompt_response(
-                    error=(
-                        "Too many wrong codes. This link is locked for "
-                        f"{locked} minutes."
-                    ),
+                    error=t("share.error.locked", page_locale, minutes=locked),
                     status=429,
+                    locale=page_locale,
                 )
             else:
                 passcode_hash = link.passcode_hash
@@ -367,7 +397,7 @@ async def share_unlock(
     if passcode_hash is None or link_id is None:
         # Unknown/dead token spends the same bcrypt budget, off the pool.
         await shares.spend_dummy_check(passcode)
-        return _gone_response()
+        return _gone_response(page_locale)
 
     matched = await shares.check_passcode(passcode, passcode_hash)
 
@@ -380,22 +410,20 @@ async def share_unlock(
                 )
             except shares.ShareUnavailableError:
                 await db.rollback()
-                return _gone_response()
+                return _gone_response(page_locale)
             except shares.ShareLockedError as exc:
                 await db.rollback()
                 return _prompt_response(
-                    error=(
-                        "Too many wrong codes. This link is locked for "
-                        f"{exc.minutes} minutes."
-                    ),
+                    error=t("share.error.locked", page_locale, minutes=exc.minutes),
                     status=429,
+                    locale=page_locale,
                 )
 
             if outcome.ok:
                 snapshot = shares.serve_snapshot(link)
                 if not snapshot:
                     await db.rollback()
-                    return _gone_response()
+                    return _gone_response(page_locale)
                 cookie = shares.make_share_cookie(link)
                 await db.commit()
                 response = _html(snapshot)
@@ -421,15 +449,22 @@ async def share_unlock(
                     link_id=locked_id,
                 )
                 return _prompt_response(
-                    error=(
-                        "Too many wrong codes. This link is locked for "
-                        f"{outcome.lockout_minutes} minutes."
+                    error=t(
+                        "share.error.locked",
+                        page_locale,
+                        minutes=outcome.lockout_minutes,
                     ),
                     status=429,
+                    locale=page_locale,
                 )
             return _prompt_response(
-                error=f"That code isn't right. {outcome.tries_left} tries left.",
+                error=t(
+                    "share.error.wrong_code",
+                    page_locale,
+                    tries=outcome.tries_left,
+                ),
                 status=401,
+                locale=page_locale,
             )
 
 
