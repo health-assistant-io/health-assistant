@@ -3588,12 +3588,16 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
     async def _share_owner(
         self, db: Any, integration: UserIntegration
     ) -> UUID:
-        """The patient an owner may mint links for: ``patient:grant`` + ADMIN
-        reach **and** the connector's human owner is the patient's owner.
+        """The patient a connector may mint/revoke links for.
 
-        A grant holder — even ADMIN-level — does not get to mint a bearer PHI
-        URL for someone else's record. The accountable user is
-        ``integration.user_id`` (never the machine principal).
+        Requires ``patient:grant`` and ADMIN reach on the patient. A record
+        linked to a user may only be shared by that user: the connector's
+        accountable human is ``integration.user_id`` (never the machine
+        principal), so a grant holder — even ADMIN-level — cannot mint a
+        bearer PHI URL for someone else's record. An unowned record
+        (``user_id IS NULL``, the normal shape on a self-hosted instance
+        where the admin creates records) has no other owner to protect, so
+        ADMIN reach alone makes the caller its custodian.
         """
         from sqlalchemy import select
 
@@ -3616,7 +3620,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 )
             )
         ).scalar_one_or_none()
-        if owner_id is None or owner_id != integration.user_id:
+        if owner_id is not None and owner_id != integration.user_id:
             raise AuthorizationError("Only the patient's owner may manage share links")
         return patient_id
 
