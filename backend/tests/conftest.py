@@ -32,6 +32,24 @@ _TRUNCATE_EXEMPT_TABLES = ("migration_state", "backup_runs")
 
 
 @pytest.fixture(scope="session", autouse=True)
+def _reachable_app_url():
+    """Pin the public origin for the suite.
+
+    Share links are minted against ``APP_URL`` and refused when it is loopback
+    (a link only the server could open). Without this, the suite's behaviour
+    depended on whichever ``.env`` the developer happened to have: a checkout
+    with ``APP_URL=http://localhost`` saw refusals, CI saw the config default.
+    Tests that need a specific origin set it on the settings object themselves.
+    """
+    from app.core.config import settings
+
+    previous = settings.APP_URL
+    settings.APP_URL = "https://health.test"
+    yield
+    settings.APP_URL = previous
+
+
+@pytest.fixture(scope="session", autouse=True)
 def run_migrations():
     """Run migrations on the test database at the beginning of the test session,
     then truncate every data table so each pytest invocation starts from a

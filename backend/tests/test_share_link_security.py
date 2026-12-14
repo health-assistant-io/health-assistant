@@ -30,6 +30,7 @@ from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import Role, UserModel
 from app.services.clinical import share_link_service as shares
+from app.services.clinical.share_link_service import _unreachable_origin_reason
 
 
 def _ts() -> dt.datetime:
@@ -515,3 +516,41 @@ def test_expiry_sweep_is_scheduled_hourly():
 
     entry = celery_app.conf.beat_schedule["prune-share-link-snapshots-hourly"]
     assert entry["task"] == "app.workers.tasks.prune_share_link_snapshots"
+
+# --- The link must be openable ------------------------------------------------
+#
+# A share link exists to be opened on someone else's device. An origin only the
+# server can resolve hands the clinician a dead end, and the operator never sees
+# it (observed 2026-12-14 on a real instance: APP_URL=http://localhost).
+
+
+
+def test_loopback_origin_is_refused() -> None:
+    for base in ("http://localhost", "http://localhost:8000", "http://127.0.0.1:8090", "http://[::1]:8090"):
+        assert _unreachable_origin_reason(base) is not None, base
+
+
+def test_missing_origin_is_refused() -> None:
+    assert _unreachable_origin_reason("") is not None
+
+
+def test_lan_and_public_origins_are_allowed() -> None:
+    for base in (
+        "http://192.168.10.21:8090",
+        "https://health.example.com",
+        "http://healthassistant.local:8090",
+        "http://10.0.0.5",
+    ):
+        assert _unreachable_origin_reason(base) is None, base
+
+
+def test_creation_refuses_a_loopback_origin(monkeypatch) -> None:
+    """The guard bites at the call site, not only in the helper."""
+    from app.core.config import settings
+    from app.services.clinical import share_link_service
+
+    monkeypatch.setattr(settings, "HA_APP_ENV", "development")
+    monkeypatch.setattr(settings, "APP_URL", "http://localhost:8000")
+    assert share_link_service._unreachable_origin_reason(
+        share_link_service._base_url()
+    ) is not None

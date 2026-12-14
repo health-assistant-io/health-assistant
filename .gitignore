@@ -138,3 +138,6 @@ secrets.json
 
 # translation manager resumable state (1.6.0)
 .translations-state/
+
+# Local agent worktrees (never committed)
+worktrees/

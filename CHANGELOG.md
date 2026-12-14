@@ -15,6 +15,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Retired route aliases now record traffic for the 89-5 zero-traffic soak.** Every old-path request increments `ha_alias_route_hits_total{alias,canonical,method}` and emits one `alias_route_hit product=health alias=… canonical=… method=…` record. Labels use the fixed alias table only — never a raw id-bearing path, query, header or user id — so the compatibility aliases can be removed on evidence after the sunset.
 
+### Fixed
+
+- **Share links reach the share page on a real install.** nginx proxies
+  everything the backend does not own to the frontend SPA, and the SPA's router
+  has no `/share` path — it renders `NotFoundPage`. The page is served by the
+  backend (`app.api.public_share`), so every share link a patient sent to a
+  clinician opened a 404 unless `APP_URL` pointed straight at the backend port,
+  which no install does. `/share` is now routed to the backend in both shipped
+  nginx configs and in the dev proxy, and a test pins the rule so a future
+  "simplify nginx" change cannot re-break the only unauthenticated clinical
+  surface.
+- **A share link that nobody could open is refused.** Links are minted against
+  `APP_URL`, so a loopback origin (`the default`) produced links that only the
+  server itself could resolve — discovered by the recipient, not the operator.
+  Creating a link now fails with an explanation until `APP_URL` names an address
+  other devices can reach. LAN instances are unaffected: their links work for
+  anyone on that network, which is the point.
+- **SQL echo is off in production even with `DEBUG=true`.** The echo prints
+  bound parameters, which include clinical payloads (a frozen summary, a lab
+  value) — a stray debug flag would have written PHI to stdout and to whatever
+  ships the logs.
+
 ## [v0.16.0] - 2026-12-14
 
 ### Added
