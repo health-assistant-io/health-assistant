@@ -11,6 +11,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.16.1] - 2026-12-14
+
+### Fixed
+
+- **Share links reach the share page on a real install.** nginx proxies
+  everything the backend does not own to the frontend SPA, and the SPA's router
+  has no `/share` path — it renders `NotFoundPage`. The page is served by the
+  backend (`app.api.public_share`), the only unauthenticated clinical surface, so
+  every share link a patient sent to a clinician opened a 404 unless `APP_URL`
+  pointed straight at the backend port, which no install does. `/share` is now
+  routed to the backend in both shipped nginx configs and in the dev proxy, and a
+  test pins the rule.
+- **A share link nobody could open is refused.** Links are minted against
+  `APP_URL`; its default is `http://localhost:8000`, so links pointed at a host
+  only the server resolves — and the recipient discovered it, not the operator.
+  Creating a link now fails with an explanation until `APP_URL` names an address
+  other devices can reach. LAN instances are unaffected: their links work for
+  anyone on that network.
+- **SQL echo is off in production even with `DEBUG=true`.** The echo prints bound
+  parameters, which include clinical payloads (a frozen summary, a lab value), so
+  a stray debug flag would have written PHI to stdout and to whatever ships the
+  logs.
+
+### Changed
+
+- The backend test suite pins a reachable `APP_URL` instead of inheriting the
+  checkout's `.env`, so a developer's loopback origin no longer changes
+  share-link behaviour between machines.
+
 ### Changed
 
 - **Retired route aliases now record traffic for the 89-5 zero-traffic soak.** Every old-path request increments `ha_alias_route_hits_total{alias,canonical,method}` and emits one `alias_route_hit product=health alias=… canonical=… method=…` record. Labels use the fixed alias table only — never a raw id-bearing path, query, header or user id — so the compatibility aliases can be removed on evidence after the sunset.
