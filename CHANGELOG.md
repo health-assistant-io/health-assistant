@@ -11,6 +11,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.16.0] - 2026-12-14
+
+### Added
+
+- **Admin AI configuration requires a step-up challenge.** Changing the AI
+  provider or model configuration is now gated behind a fresh verification, so a
+  stolen session cannot redirect prompts (and the data in them) to another
+  provider. The web UI labels the challenge so it reads as a deliberate step.
+
+### Fixed
+
+- **An integration provisioned before a capability was declared now gains it.**
+  A principal's scopes were copied once, at provisioning, so an integration
+  created before `patient:grant` was declared could never use share links or the
+  grant ledger — and there is no UI to edit a principal's scopes. Provisioning
+  now converges the stored scopes on the declared capability ceiling intersected
+  with the owner's live role, audited once per real change. Explicitly minted
+  credentials keep the scopes chosen for them; a revoked principal is never
+  resurrected, and an owner who lost a permission does not regain it.
+- **An unowned patient record can be shared.** Share links required
+  `patient.user_id` to equal the integration's owner, but records created in the
+  web UI have no linked user — the normal self-hosted shape — so sharing was
+  impossible for every one of them. A record linked to a user is still shareable
+  only by that user; an unowned record may be shared by whoever already holds
+  ADMIN reach on it. `patient:grant` is still required and a read-only
+  connection is still refused.
+
 ### Fixed
 
 - **Share links work for patients with no linked user.** On a self-hosted instance the admin creates patient records, so `Patient.user_id` is normally `NULL`; the bridge's share-link routes used to refuse every create/list/revoke for those records as "not the owner". The rule now keeps the ownership check for a patient linked to a user (a credential still cannot mint a PHI URL for someone else's record) and treats an unowned record as managed by the caller who already holds ADMIN reach, which is the gate directly above the check.
