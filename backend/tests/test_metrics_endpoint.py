@@ -109,7 +109,7 @@ def _deprecated_hit_value(alias: str, canonical: str, method: str) -> float:
 
 
 def test_deprecated_route_label_vocabulary_is_alias_canonical_method():
-    metrics.observe_deprecated_route_hit("/api/v1/users/me", "/api/v1/me", "GET")
+    metrics.observe_alias_route_hit("/api/v1/users/me", "/api/v1/me", "GET")
     samples = metrics.DEPRECATED_ROUTE_HITS.collect()[0].samples
     sample = next(
         item
@@ -183,7 +183,7 @@ async def test_alias_request_emits_one_deprecated_route_log(
     records = [
         record
         for record in caplog.records
-        if record.getMessage().startswith("deprecated_route_hit")
+        if record.getMessage().startswith("alias_route_hit")
     ]
     assert len(records) == 1
     message = records[0].getMessage()

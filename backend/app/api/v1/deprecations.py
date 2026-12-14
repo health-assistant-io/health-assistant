@@ -9,8 +9,8 @@ canonical-path release) and an RFC 8594 ``Sunset`` HTTP-date. The canonical
 ``/api/v1/chat/*``, ``/api/v1/tools/catalog``, ``/api/v1/me``,
 ``/api/v1/admin/users*`` and ``/api/v1/ai/*`` paths carry neither.
 
-Each alias request also increments ``ha_deprecated_route_hits_total`` and emits
-one structured ``deprecated_route_hit`` log record keyed by its canonical
+Each alias request also increments ``ha_alias_route_hits_total`` and emits
+one structured ``alias_route_hit`` log record keyed by its canonical
 target (plan 89-5): the soak evidence for retiring an alias is a counter, not a
 guess. Labels and logs carry only the fixed alias/canonical prefixes — never a
 raw id-bearing path, query string or body.
@@ -28,7 +28,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from app.core.metrics import observe_deprecated_route_hit
+from app.core.metrics import observe_alias_route_hit
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +58,7 @@ _ALIAS_PREFIXES = tuple(sorted(ALIAS_CANONICAL, key=len, reverse=True))
 
 
 def _match_alias(path: str) -> tuple[str, str] | None:
-    """Return ``(alias_prefix, canonical_prefix)`` for a deprecated path.
+    """Return ``(alias_prefix, canonical_prefix)`` for a retired path.
 
     The match is prefix-with-boundary: ``/api/v1/users`` matches itself and
     ``/api/v1/users/{user_id}`` but not ``/api/v1/usersfoo``. The canonical
@@ -104,9 +104,9 @@ class DeprecatedAliasHeadersMiddleware:
 
         alias, canonical = match
         method = (scope.get("method") or "UNKNOWN").upper()
-        observe_deprecated_route_hit(alias, canonical, method)
+        observe_alias_route_hit(alias, canonical, method)
         logger.info(
-            "deprecated_route_hit product=health alias=%s canonical=%s method=%s",
+            "alias_route_hit product=health alias=%s canonical=%s method=%s",
             alias,
             canonical,
             method,

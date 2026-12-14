@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Retired route aliases now record traffic for the 89-5 zero-traffic soak.** Every old-path request increments `ha_alias_route_hits_total{alias,canonical,method}` and emits one `alias_route_hit product=health alias=… canonical=… method=…` record. Labels use the fixed alias table only — never a raw id-bearing path, query, header or user id — so the compatibility aliases can be removed on evidence after the sunset.
+
 ## [v0.16.0] - 2026-12-14
 
 ### Added
