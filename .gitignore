@@ -39,6 +39,7 @@ wheels/
 .env.test
 .env.local
 .env.*.local
+.env.bak-*
 .env.*.example
 !.env.ci.example
 !.env.onprem.example
