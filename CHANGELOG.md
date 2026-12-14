@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.17.0] - 2026-12-15
+
 ### Added
 
 - **Persona avatars and tags.** Scoped personas now carry an optional custom avatar
