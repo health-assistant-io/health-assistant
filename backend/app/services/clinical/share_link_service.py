@@ -244,15 +244,12 @@ async def create_share_link(
     now: dt.datetime | None = None,
 ) -> CreatedShareLink:
     """Render and freeze one summary snapshot; return the one-time credentials."""
-    # Deployment guard, not a test concern: the suite runs with the default
-    # loopback APP_URL and mints links for assertions, not for a clinician.
-    if settings.HA_APP_ENV not in {"test"}:
-        unreachable = _unreachable_origin_reason(_base_url())
-        if unreachable is not None:
-            raise ValidationError(
-                f"Cannot create a share link: {unreachable}. Set APP_URL to the "
-                "address other devices use to open this instance."
-            )
+    unreachable = _unreachable_origin_reason(_base_url())
+    if unreachable is not None:
+        raise ValidationError(
+            f"Cannot create a share link: {unreachable}. Set APP_URL to the "
+            "address other devices use to open this instance."
+        )
     if not isinstance(expiry_days, int) or not 1 <= expiry_days <= MAX_EXPIRY_DAYS:
         raise ValidationError(f"expiry_days must be between 1 and {MAX_EXPIRY_DAYS}")
     if passcode_length not in PASSCODE_LENGTHS:
