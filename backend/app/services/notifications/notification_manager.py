@@ -852,6 +852,24 @@ class NotificationManager:
         elif trigger.tenant_id:
             targets.append({"kind": RecipientKind.TENANT.value, "id": str(trigger.tenant_id)})
 
+        payload: dict[str, Any] = {
+            "reference_id": str(trigger.reference_id) if trigger.reference_id else None,
+            "trigger_config": trigger.config,
+        }
+        config = trigger.config or {}
+        medication_name = config.get("medication_name")
+        if (
+            trigger.notification_type == NotificationType.MEDICATION_REMINDER
+            and isinstance(medication_name, str)
+            and medication_name
+            and trigger.title == f"Time to take your {medication_name}"
+            and trigger.body == f"Please take your scheduled dose of {medication_name}."
+        ):
+            payload["i18n"] = {
+                "key": "medication_reminder",
+                "params": {"medication": medication_name},
+            }
+
         await emit(
             source=NotificationSource.SCHEDULED,
             type=trigger.notification_type,
@@ -862,10 +880,7 @@ class NotificationManager:
             patient_id=trigger.patient_id,
             tenant_id=trigger.tenant_id,
             targets=targets,
-            payload={
-                "reference_id": str(trigger.reference_id) if trigger.reference_id else None,
-                "trigger_config": trigger.config,
-            },
+            payload=payload,
             source_ref={"trigger_id": str(trigger.id)},
             trigger_id=trigger.id,
             session=session,

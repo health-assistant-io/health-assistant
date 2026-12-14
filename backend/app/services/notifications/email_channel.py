@@ -33,6 +33,7 @@ from typing import Protocol
 from urllib.parse import quote
 
 from app.core.config import get_settings, is_loopback_host
+from app.core.i18n import t
 
 logger = logging.getLogger(__name__)
 
@@ -242,18 +243,22 @@ def build_results_ready_message(*, sender: str, recipient: str, frontend_url: st
     return _message(sender, recipient, "New results are available", body)
 
 
-def build_weekly_digest_message(*, sender: str, recipient: str, frontend_url: str) -> EmailMessage:
+def build_weekly_digest_message(
+    *,
+    sender: str,
+    recipient: str,
+    frontend_url: str,
+    locale: str = "en",
+) -> EmailMessage:
     """The weekly-digest notice (W2.0c / H36): sign-in only, never content.
 
     The digest itself (counts, upcoming doses/appointments) stays in the
     authenticated app. This message deliberately takes no summary argument:
     there is no way to leak a patient name, a medication or a value through it.
     """
-    body = (
-        "Your weekly Health Assistant summary is ready.\n\n"
-        f"Sign in to view it:\n{frontend_url}/login\n"
-    )
-    return _message(sender, recipient, "Your weekly health summary", body)
+    subject = t("notification.weekly_digest.email_subject", locale)
+    body = t("notification.weekly_digest.email_body", locale, url=frontend_url)
+    return _message(sender, recipient, subject, body)
 
 
 class EmailChannel:
@@ -367,7 +372,7 @@ class EmailChannel:
             )
         )
 
-    async def send_weekly_digest(self, *, recipient: str) -> None:
+    async def send_weekly_digest(self, *, recipient: str, locale: str = "en") -> None:
         """Send the PHI-free weekly-digest notice (default off, opt-in per user)."""
         config = self._require_config()
         await self.send(
@@ -375,5 +380,6 @@ class EmailChannel:
                 sender=config.sender,
                 recipient=recipient,
                 frontend_url=_frontend_url(self._settings),
+                locale=locale,
             )
         )
