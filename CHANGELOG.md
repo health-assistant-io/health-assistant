@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Share links work for patients with no linked user.** On a self-hosted instance the admin creates patient records, so `Patient.user_id` is normally `NULL`; the bridge's share-link routes used to refuse every create/list/revoke for those records as "not the owner". The rule now keeps the ownership check for a patient linked to a user (a credential still cannot mint a PHI URL for someone else's record) and treats an unowned record as managed by the caller who already holds ADMIN reach, which is the gate directly above the check.
+
 - **Existing integration principals gain newly declared capabilities.** A provisioned principal now converges on the current manifest ceiling ∩ the owner's live role on each provisioning/resolve, so a connector installed before a capability was added (for example `patient:grant` on the records bridge) stops answering `403` on the affected routes. A real scope change writes one `integration_principal.scopes_converged` audit row; a revoked principal is never resurrected, a demoted owner never regains a permission, and an explicitly minted credential keeps the scopes chosen for it.
 
 ### Changed

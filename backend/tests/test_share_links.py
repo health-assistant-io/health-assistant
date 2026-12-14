@@ -2,9 +2,11 @@
 
 The summary route returns the app-shaped projection (sections, source ids,
 counts, generated_at, locale) and re-checks patient reach before touching the
-authorization-blind cache. Share links require ``patient:grant`` + ADMIN reach
-**and** the connector's human owner; only hashes are stored, the passcode is
-returned once, and deleting the minting integration revokes the link.
+authorization-blind cache. Share links require ``patient:grant`` + ADMIN reach;
+when the patient is linked to a user that user must also be the connector's
+human owner, while an unowned patient is managed by whoever holds ADMIN reach
+(the custodian). Only hashes are stored, the passcode is returned once, and
+deleting the minting integration revokes the link.
 """
 
 from __future__ import annotations
@@ -150,6 +152,54 @@ async def _revoke(world, link_id):
     provider = HealthAssistantBridgeProvider()
     return await provider.handle_api_request(
         world["integration"], f"share-links/{link_id}", "DELETE", _request()
+    )
+
+
+async def _new_patient(world, *, user_id=None):
+    """A patient in the world tenant, unowned unless ``user_id`` is given."""
+    patient_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            Patient(
+                id=patient_id,
+                tenant_id=world["tenant_id"],
+                user_id=user_id,
+                name={"family": "Patient"},
+                gender="UNKNOWN",
+            )
+        )
+        await db.commit()
+    return patient_id
+
+
+async def _new_integration(world, *, patient_id, user_id):
+    """A bridge integration in the world tenant bound to ``patient_id``."""
+    integration_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserIntegration(
+                id=integration_id,
+                tenant_id=world["tenant_id"],
+                user_id=user_id,
+                patient_id=patient_id,
+                provider="health_assistant_bridge",
+                status=IntegrationStatus.ACTIVE,
+                user_config={},
+            )
+        )
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        return (
+            await db.execute(
+                select(UserIntegration).where(UserIntegration.id == integration_id)
+            )
+        ).scalar_one()
+
+
+async def _call(integration, path, method, body=None):
+    provider = HealthAssistantBridgeProvider()
+    return await provider.handle_api_request(
+        integration, path, method, _request(body or {})
     )
 
 
@@ -334,6 +384,141 @@ async def test_admin_grant_holder_cannot_mint_owner_link(world):
             integration, "share-links", "POST", _request({})
         )
     assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_unowned_patient_admin_can_create_link(world):
+    """An unowned record has no other owner: ADMIN reach makes the caller its custodian."""
+    patient_id = await _new_patient(world)
+    integration = await _new_integration(
+        world, patient_id=patient_id, user_id=world["owner_id"]
+    )
+
+    created = await _call(integration, "share-links", "POST")
+
+    assert created["status"] == "active"
+    assert "/share#" in created["url"]
+    async with AsyncSessionLocal() as db:
+        row = await db.get(ShareLink, uuid.UUID(created["id"]))
+        assert row.patient_id == patient_id
+        assert row.created_by_user_id == world["owner_id"]
+
+
+@pytest.mark.asyncio
+async def test_unowned_patient_read_only_reach_still_refused(world):
+    """The ADMIN gate still bites: a READ grant cannot mint a link for an unowned record."""
+    user_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserModel(
+                id=user_id,
+                email=f"reader-{user_id.hex[:6]}@test.local",
+                tenant_id=world["tenant_id"],
+                role="USER",
+            )
+        )
+        await db.commit()
+    patient_id = await _new_patient(world)
+    async with AsyncSessionLocal() as db:
+        db.add(
+            PatientAccessGrant(
+                tenant_id=world["tenant_id"],
+                patient_id=patient_id,
+                grantee_user_id=user_id,
+                permission=GrantPermission.READ,
+                source=GrantSource.ADMIN,
+                status=GrantStatus.ACTIVE,
+            )
+        )
+        await db.commit()
+    integration = await _new_integration(world, patient_id=patient_id, user_id=user_id)
+
+    with pytest.raises(AuthorizationError) as exc:
+        await _call(integration, "share-links", "POST")
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_owner_patient_create_succeeds(world):
+    """The linked user is the integration's owner: sharing is unchanged."""
+    created = await _create(world)
+    assert created["status"] == "active"
+
+
+@pytest.mark.asyncio
+async def test_patient_owned_by_a_different_user_is_refused(world):
+    """ADMIN reach alone cannot share a record that belongs to someone else."""
+    other_user_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserModel(
+                id=other_user_id,
+                email=f"other-{other_user_id.hex[:6]}@test.local",
+                tenant_id=world["tenant_id"],
+                role="ADMIN",
+            )
+        )
+        await db.commit()
+    patient_id = await _new_patient(world, user_id=other_user_id)
+    integration = await _new_integration(
+        world, patient_id=patient_id, user_id=world["owner_id"]
+    )
+
+    with pytest.raises(AuthorizationError) as exc:
+        await _call(integration, "share-links", "POST")
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_unowned_patient_list_and_revoke_follow_the_create_rule(world):
+    patient_id = await _new_patient(world)
+    integration = await _new_integration(
+        world, patient_id=patient_id, user_id=world["owner_id"]
+    )
+
+    created = await _call(integration, "share-links", "POST")
+    listed = await _call(integration, "share-links", "GET")
+    assert [item["id"] for item in listed["data"]] == [created["id"]]
+
+    revoked = await _call(integration, f"share-links/{created['id']}", "DELETE")
+    assert revoked["status"] == "revoked"
+
+
+@pytest.mark.asyncio
+async def test_unowned_patient_read_only_list_and_revoke_refused(world):
+    user_id = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            UserModel(
+                id=user_id,
+                email=f"reader2-{user_id.hex[:6]}@test.local",
+                tenant_id=world["tenant_id"],
+                role="USER",
+            )
+        )
+        await db.commit()
+    patient_id = await _new_patient(world)
+    async with AsyncSessionLocal() as db:
+        db.add(
+            PatientAccessGrant(
+                tenant_id=world["tenant_id"],
+                patient_id=patient_id,
+                grantee_user_id=user_id,
+                permission=GrantPermission.READ,
+                source=GrantSource.ADMIN,
+                status=GrantStatus.ACTIVE,
+            )
+        )
+        await db.commit()
+    integration = await _new_integration(world, patient_id=patient_id, user_id=user_id)
+
+    for path, method in (
+        ("share-links", "GET"),
+        (f"share-links/{uuid.uuid4()}", "DELETE"),
+    ):
+        with pytest.raises(AuthorizationError) as exc:
+            await _call(integration, path, method)
+        assert exc.value.status_code == 403
 
 
 @pytest.mark.asyncio
