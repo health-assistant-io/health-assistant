@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 from app.models.persona_model import (
     AIPersona,
@@ -67,11 +67,36 @@ class GenerationConfigIn(_StrictModel):
     stop: list[str] | None = Field(default=None, max_length=4)
 
 
+class PersonaAvatar(_StrictModel):
+    """Optional custom avatar image descriptor; validated by the service."""
+
+    data_url: str
+
+
+class PersonaTag(_StrictModel):
+    """Optional authored persona tag; validated and normalized by the service."""
+
+    label: str
+    icon: str | None = None
+    image_url: str | None = None
+
+    @model_serializer(mode="plain")
+    def _serialize(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {"label": self.label}
+        if self.icon is not None:
+            payload["icon"] = self.icon
+        if self.image_url is not None:
+            payload["image_url"] = self.image_url
+        return payload
+
+
 class PersonaCreate(_StrictModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=160)
     icon: str = Field(default="sparkles", max_length=40)
     accent: str = Field(default="neutral", max_length=20)
+    avatar: PersonaAvatar | None = None
+    tags: list[PersonaTag] | None = None
     prompt_template: str = ""
     response_language: str = Field(default="auto", max_length=20)
     language_notes: str = Field(default="", max_length=500)
@@ -88,6 +113,8 @@ class PersonaUpdate(_StrictModel):
     description: str | None = Field(default=None, max_length=160)
     icon: str | None = Field(default=None, max_length=40)
     accent: str | None = Field(default=None, max_length=20)
+    avatar: PersonaAvatar | None = None
+    tags: list[PersonaTag] | None = None
     prompt_template: str | None = None
     response_language: str | None = Field(default=None, max_length=20)
     language_notes: str | None = Field(default=None, max_length=500)
@@ -241,6 +268,8 @@ class PersonaRead(BaseModel):
     description: str
     icon: str
     accent: str
+    avatar: PersonaAvatar | None = None
+    tags: list[PersonaTag] = Field(default_factory=list)
     status: str
     copyable: bool
     forked_from_id: UUID | None = None
@@ -362,6 +391,8 @@ def persona_read(
         description=persona.description,
         icon=persona.icon,
         accent=persona.accent,
+        avatar=persona.avatar,
+        tags=list(persona.tags or []),
         status=persona.status,
         copyable=persona.copyable,
         forked_from_id=persona.forked_from_id,
@@ -392,6 +423,7 @@ def default_read(row: AIPersonaDefault | None) -> PersonaDefaultRead | None:
 
 __all__ = [
     "GenerationConfigIn",
+    "PersonaAvatar",
     "PersonaBootstrapResponse",
     "PersonaCreate",
     "PersonaDefaultLockRequest",
@@ -410,6 +442,7 @@ __all__ = [
     "PersonaSkillDefaultIn",
     "PersonaSkillRead",
     "PersonaSkillsUpdate",
+    "PersonaTag",
     "PersonaToolRead",
     "PersonaToolRuleIn",
     "PersonaToolRuleRead",

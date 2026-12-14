@@ -11,8 +11,11 @@ No prompt text, matched PHI or tool arguments ever enter an audit payload.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -58,6 +61,16 @@ from app.services.audit.audit_service import log_audit_action
 
 SCOPES = frozenset({"system", "tenant", "user"})
 SKILL_ACTIVATIONS = frozenset({"always", "off"})
+UNSET: Any = object()
+
+_DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
+_AVATAR_MAX_BYTES = 98304
+_AVATAR_MAX_URL_LENGTH = 200000
+_TAG_IMAGE_MAX_BYTES = 32768
+_TAG_IMAGE_MAX_URL_LENGTH = 80000
+_TAGS_MAX = 8
+_TAG_LABEL_MAX = 32
+_TAG_ICON_MAX = 16
 
 
 class PersonaError(DomainError):
@@ -162,13 +175,199 @@ def _project_variables_schema(
     return provided
 
 
+def _magic_matches(declared: str, decoded: bytes) -> bool:
+    if declared == "png":
+        return decoded.startswith(b"\x89PNG\r\n\x1a\n")
+    if declared == "jpeg":
+        return decoded.startswith(b"\xff\xd8\xff")
+    if declared == "webp":
+        return (
+            len(decoded) >= 12
+            and decoded[:4] == b"RIFF"
+            and decoded[8:12] == b"WEBP"
+        )
+    return False
+
+
+def _validate_data_url(
+    raw: Any,
+    *,
+    max_bytes: int,
+    max_length: int,
+    code_prefix: str,
+    fields: list[dict[str, Any]],
+) -> str:
+    if not isinstance(raw, str):
+        raise PersonaError(
+            f"{code_prefix}_invalid",
+            "Image must be a png, jpeg or webp base64 data URL.",
+            fields=fields,
+        )
+    data_url = raw.strip()
+    if len(data_url) > max_length:
+        raise PersonaError(
+            f"{code_prefix}_too_large",
+            "Image data URL is too large.",
+            fields=fields,
+        )
+    match = _DATA_URL_RE.fullmatch(data_url)
+    if match is None:
+        raise PersonaError(
+            f"{code_prefix}_invalid",
+            "Image must be a png, jpeg or webp base64 data URL.",
+            fields=fields,
+        )
+    declared = match.group(1)
+    payload = data_url.split(",", 1)[1]
+    try:
+        decoded = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise PersonaError(
+            f"{code_prefix}_invalid",
+            "Image data URL contains invalid base64.",
+            fields=fields,
+        ) from exc
+    if len(decoded) > max_bytes:
+        raise PersonaError(
+            f"{code_prefix}_too_large",
+            f"Decoded image must be at most {max_bytes} bytes.",
+            fields=fields,
+        )
+    if not _magic_matches(declared, decoded):
+        raise PersonaError(
+            f"{code_prefix}_type_mismatch",
+            "Image bytes do not match the declared media type.",
+            fields=fields,
+        )
+    return data_url
+
+
+def _validate_avatar(avatar: Any) -> dict[str, Any] | None:
+    if avatar is None:
+        return None
+    if hasattr(avatar, "model_dump"):
+        avatar = avatar.model_dump()
+    if not isinstance(avatar, Mapping):
+        raise PersonaError(
+            "avatar_invalid",
+            "Avatar must be an object with a data_url.",
+            fields=[{"field": "avatar"}],
+        )
+    extra = sorted(set(avatar) - {"data_url"})
+    if extra or "data_url" not in avatar:
+        raise PersonaError(
+            "avatar_invalid",
+            "Avatar must contain only data_url.",
+            fields=[{"field": "avatar"}],
+        )
+    data_url = _validate_data_url(
+        avatar.get("data_url"),
+        max_bytes=_AVATAR_MAX_BYTES,
+        max_length=_AVATAR_MAX_URL_LENGTH,
+        code_prefix="avatar",
+        fields=[{"field": "avatar"}],
+    )
+    return {"data_url": data_url}
+
+
+def _validate_tags(tags: Any) -> list[dict[str, Any]]:
+    if tags is None:
+        return []
+    if not isinstance(tags, (list, tuple)):
+        raise PersonaError(
+            "tags_invalid",
+            "Tags must be a list.",
+            fields=[{"field": "tags"}],
+        )
+    if len(tags) > _TAGS_MAX:
+        raise PersonaError(
+            "tags_too_many",
+            f"At most {_TAGS_MAX} tags are allowed.",
+            fields=[{"field": "tags"}],
+        )
+    normalized: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, raw in enumerate(tags):
+        fields: list[dict[str, Any]] = [{"field": "tags", "index": index}]
+        if hasattr(raw, "model_dump"):
+            raw = raw.model_dump()
+        if not isinstance(raw, Mapping):
+            raise PersonaError(
+                "tag_invalid",
+                "Each tag must be an object with a label.",
+                fields=fields,
+            )
+        extra = sorted(set(raw) - {"label", "icon", "image_url"})
+        if extra:
+            raise PersonaError(
+                "tag_invalid",
+                "Tag carries an unknown field.",
+                fields=fields,
+            )
+        label = raw.get("label")
+        if not isinstance(label, str):
+            raise PersonaError(
+                "tag_label_invalid",
+                f"Tag label must be 1-{_TAG_LABEL_MAX} characters.",
+                fields=fields,
+            )
+        trimmed_label = label.strip()
+        if not trimmed_label or len(trimmed_label) > _TAG_LABEL_MAX:
+            raise PersonaError(
+                "tag_label_invalid",
+                f"Tag label must be 1-{_TAG_LABEL_MAX} characters.",
+                fields=fields,
+            )
+        folded = trimmed_label.casefold()
+        if folded in seen:
+            raise PersonaError(
+                "tag_duplicate",
+                "Tag labels must be unique case-insensitively.",
+                fields=fields,
+            )
+        seen.add(folded)
+        item: dict[str, Any] = {"label": trimmed_label}
+        icon = raw.get("icon")
+        if icon is not None:
+            if not isinstance(icon, str):
+                raise PersonaError(
+                    "tag_invalid",
+                    "Tag icon must be a string.",
+                    fields=fields,
+                )
+            trimmed_icon = icon.strip()
+            if trimmed_icon:
+                if len(trimmed_icon) > _TAG_ICON_MAX:
+                    raise PersonaError(
+                        "tag_icon_too_long",
+                        f"Tag icon must be at most {_TAG_ICON_MAX} characters.",
+                        fields=fields,
+                    )
+                item["icon"] = trimmed_icon
+        image_url = raw.get("image_url")
+        if image_url is not None:
+            trimmed_image = image_url.strip() if isinstance(image_url, str) else image_url
+            if trimmed_image != "":
+                item["image_url"] = _validate_data_url(
+                    trimmed_image,
+                    max_bytes=_TAG_IMAGE_MAX_BYTES,
+                    max_length=_TAG_IMAGE_MAX_URL_LENGTH,
+                    code_prefix="tag_image",
+                    fields=fields,
+                )
+        normalized.append(item)
+    return normalized
+
+
 def _validate_metadata(
     *,
     name: str,
     description: str,
     language_notes: str,
     response_language: str,
-) -> None:
+    avatar: Any = None,
+    tags: Any = None,
+) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
     if not name or len(name) > 80:
         raise PersonaError(
             "name_invalid",
@@ -193,6 +392,7 @@ def _validate_metadata(
             "Response language must be 'auto' or a 2-20 character tag.",
             fields=[{"field": "response_language"}],
         )
+    return _validate_avatar(avatar), _validate_tags(tags)
 
 
 def _version_body(
@@ -503,6 +703,8 @@ class PersonaService:
         description: str = "",
         icon: str = "sparkles",
         accent: str = "neutral",
+        avatar: Any = None,
+        tags: Any = None,
         prompt_template: str = "",
         response_language: str = "auto",
         language_notes: str = "",
@@ -521,11 +723,13 @@ class PersonaService:
                 "Only the restricted template engine is accepted.",
                 status_code=422,
             )
-        _validate_metadata(
+        normalized_avatar, normalized_tags = _validate_metadata(
             name=name,
             description=description,
             language_notes=language_notes,
             response_language=response_language,
+            avatar=avatar,
+            tags=tags,
         )
         variables_schema = _project_variables_schema(prompt_template, {})
         rules = _coerce_tool_rules(tool_rules)
@@ -562,6 +766,8 @@ class PersonaService:
             description=description,
             icon=icon,
             accent=accent,
+            avatar=normalized_avatar,
+            tags=normalized_tags,
             status="draft",
             copyable=True,
             created_by=actor_id,
@@ -618,6 +824,8 @@ class PersonaService:
         description: str | None = None,
         icon: str | None = None,
         accent: str | None = None,
+        avatar: Any = UNSET,
+        tags: Any = UNSET,
         prompt_template: str | None = None,
         response_language: str | None = None,
         language_notes: str | None = None,
@@ -647,11 +855,15 @@ class PersonaService:
             if language_notes is not None
             else (latest.language_notes if latest else "")
         )
-        _validate_metadata(
+        next_avatar = persona.avatar if avatar is UNSET else avatar
+        next_tags = list(persona.tags or []) if tags is UNSET else tags
+        normalized_avatar, normalized_tags = _validate_metadata(
             name=next_name,
             description=next_description,
             language_notes=next_notes,
             response_language=next_language,
+            avatar=next_avatar,
+            tags=next_tags,
         )
         variables_schema = _project_variables_schema(
             next_prompt, dict(latest.variables_schema or {}) if latest else {}
@@ -705,6 +917,8 @@ class PersonaService:
             "response_language": latest.response_language if latest else "auto",
             "language_notes": latest.language_notes if latest else "",
             "tool_rules": rules,
+            "avatar": persona.avatar,
+            "tags": list(persona.tags or []),
         }
         version = await self._new_version(
             persona=persona,
@@ -730,6 +944,8 @@ class PersonaService:
             persona.icon = icon
         if accent is not None:
             persona.accent = accent
+        persona.avatar = normalized_avatar
+        persona.tags = normalized_tags
         persona.updated_by = actor_id
         after = {
             "name": next_name,
@@ -738,6 +954,8 @@ class PersonaService:
             "response_language": next_language,
             "language_notes": next_notes,
             "tool_rules": rules,
+            "avatar": normalized_avatar,
+            "tags": normalized_tags,
         }
         await audit_persona(
             self.db,
@@ -1038,6 +1256,8 @@ class PersonaService:
             description=persona.description,
             icon=persona.icon,
             accent=persona.accent,
+            avatar=persona.avatar,
+            tags=persona.tags,
             prompt_template=latest.prompt_template,
             response_language=latest.response_language,
             language_notes=latest.language_notes,
@@ -1085,4 +1305,4 @@ class PersonaService:
         )
 
 
-__all__ = ["PersonaError", "PersonaService"]
+__all__ = ["UNSET", "PersonaError", "PersonaService"]

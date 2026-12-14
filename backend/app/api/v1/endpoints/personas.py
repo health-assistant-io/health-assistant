@@ -25,7 +25,7 @@ from app.ai.personas.resolve import (
     HEALTH_PERSONA_VARIABLES,
     personas_enabled,
 )
-from app.ai.personas.service import PersonaService
+from app.ai.personas.service import UNSET, PersonaService
 from app.ai.schemas.personas import (
     PersonaBootstrapResponse,
     PersonaCreate,
@@ -462,6 +462,8 @@ async def create_persona(
         description=payload.description,
         icon=payload.icon,
         accent=payload.accent,
+        avatar=payload.avatar,
+        tags=payload.tags,
         prompt_template=payload.prompt_template,
         response_language=payload.response_language,
         language_notes=payload.language_notes,
@@ -646,6 +648,8 @@ async def update_persona(
         description=payload.description,
         icon=payload.icon,
         accent=payload.accent,
+        avatar=payload.avatar if "avatar" in payload.model_fields_set else UNSET,
+        tags=payload.tags if "tags" in payload.model_fields_set else UNSET,
         prompt_template=payload.prompt_template,
         response_language=payload.response_language,
         language_notes=payload.language_notes,

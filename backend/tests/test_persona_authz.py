@@ -7,6 +7,7 @@ no-support-read rule for a user-scope persona.
 
 from __future__ import annotations
 
+import base64
 import uuid
 
 import pytest
@@ -237,3 +238,97 @@ async def test_system_draft_is_not_user_visible(async_client: AsyncClient):
     assert response.status_code == 404, response.text
     listing = await async_client.get("/api/v1/personas", headers=headers)
     assert draft["id"] not in {row["id"] for row in listing.json()}
+
+
+@pytest.mark.asyncio
+async def test_tenant_admin_personas_carry_avatar_and_tags(async_client: AsyncClient):
+    _admin, headers = await _tenant_admin()
+    png_url = (
+        "data:image/png;base64,"
+        + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"tenant").decode()
+    )
+    webp_url = (
+        "data:image/webp;base64,"
+        + base64.b64encode(b"RIFF\x04\x00\x00\x00WEBP").decode()
+    )
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={
+            "name": _name(),
+            "prompt_template": "Tenant media overlay.",
+            "avatar": {"data_url": png_url},
+            "tags": [{"label": "Cardiology", "image_url": webp_url}],
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    row = created.json()
+    persona_id = row["id"]
+    assert row["avatar"] == {"data_url": png_url}
+    assert row["tags"] == [{"label": "Cardiology", "image_url": webp_url}]
+
+    patched = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={"avatar": None, "tags": [{"label": " Study ", "icon": "book"}]},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["avatar"] is None
+    assert patched.json()["tags"] == [{"label": "Study", "icon": "book"}]
+
+    listed = await async_client.get("/api/v1/admin/personas", headers=headers)
+    assert listed.status_code == 200, listed.text
+    listed_row = next(item for item in listed.json() if item["id"] == persona_id)
+    assert listed_row["avatar"] is None
+    assert listed_row["tags"] == [{"label": "Study", "icon": "book"}]
+
+    detail = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}", headers=headers
+    )
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["tags"] == [{"label": "Study", "icon": "book"}]
+
+
+@pytest.mark.asyncio
+async def test_system_admin_personas_carry_avatar_and_tags(async_client: AsyncClient):
+    _sysadmin, headers = await _system_admin()
+    jpeg_url = (
+        "data:image/jpeg;base64,"
+        + base64.b64encode(b"\xff\xd8\xff\xe0system").decode()
+    )
+    created = await async_client.post(
+        "/api/v1/admin/system/personas",
+        json={
+            "name": _name(),
+            "prompt_template": "System media overlay.",
+            "avatar": {"data_url": jpeg_url},
+            "tags": [{"label": "Oncology", "icon": "ribbon"}],
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    row = created.json()
+    persona_id = row["id"]
+    assert row["avatar"] == {"data_url": jpeg_url}
+    assert row["tags"] == [{"label": "Oncology", "icon": "ribbon"}]
+
+    patched = await async_client.patch(
+        f"/api/v1/admin/system/personas/{persona_id}",
+        json={"tags": [{"label": "Ward", "icon": "pulse"}]},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["avatar"] == {"data_url": jpeg_url}
+    assert patched.json()["tags"] == [{"label": "Ward", "icon": "pulse"}]
+
+    listed = await async_client.get("/api/v1/admin/system/personas", headers=headers)
+    assert listed.status_code == 200, listed.text
+    listed_row = next(item for item in listed.json() if item["id"] == persona_id)
+    assert listed_row["avatar"] == {"data_url": jpeg_url}
+    assert listed_row["tags"] == [{"label": "Ward", "icon": "pulse"}]
+
+    detail = await async_client.get(
+        f"/api/v1/admin/system/personas/{persona_id}", headers=headers
+    )
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["tags"] == [{"label": "Ward", "icon": "pulse"}]

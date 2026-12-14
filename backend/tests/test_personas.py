@@ -146,6 +146,14 @@ async def test_duplicate_drops_unavailable_tools_and_names_them(
                 actor_id=user.id,
                 name="Source",
                 tool_rules={"search_catalogs": "allow", "removed_tool": "allow"},
+                avatar={
+                    "data_url": (
+                        "data:image/png;base64,"
+                        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
+                        "z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+                    )
+                },
+                tags=[{"label": "Cardiology", "icon": "heart"}],
             )
             copy, dropped = await svc.duplicate(
                 source,
@@ -156,6 +164,8 @@ async def test_duplicate_drops_unavailable_tools_and_names_them(
             )
             assert dropped == ["removed_tool"]
             assert copy.forked_from_id == source.id
+            assert copy.avatar == source.avatar
+            assert copy.tags == source.tags
 
             rules = {
                 rule.tool_key: rule.mode
