@@ -121,7 +121,9 @@ def compose_system_prompt(
     response_language: str | None = None,
 ) -> str:
     """Compose the one system message for a turn."""
-    prompt = build_base_prompt(PRODUCT, task)
+    prompt = build_base_prompt(
+        PRODUCT, task, defense=bool(snapshot is not None and snapshot.enabled)
+    )
     if snapshot is not None and snapshot.enabled:
         overlay = persona_overlay_block(snapshot)
         if overlay:

@@ -418,6 +418,7 @@ def test_inventory_every_tenant_table_has_a_policy(owner_sync_engine):
 POLICY_CHILDREN = frozenset(
     {
         "ai_models",
+        "ai_persona_drafts",
         "ai_persona_locales",
         "ai_persona_skill_defaults",
         "ai_persona_tool_rules",
@@ -821,6 +822,52 @@ async def test_persona_children_require_writable_parent(app_session):
         )
         assert int(result.scalar_one()) >= 1
 
+    tenant_context.clear()
+
+
+async def test_persona_drafts_require_writable_parent(app_session):
+    """0049 draft rows follow the parent persona's scoped read/write wall."""
+    tenant_a = await _seed_tenant(name="rls-persona-draft-a")
+    tenant_b = await _seed_tenant(name="rls-persona-draft-b")
+    user_a = await _seed_user(tenant_a)
+    user_b = await _seed_user(tenant_a)
+    tenant_persona = await _seed_persona(scope="tenant", key="draft-tenant", tenant_id=tenant_a)
+    user_persona = await _seed_persona(
+        scope="user", key="draft-user", tenant_id=tenant_a, user_id=user_a
+    )
+    other_persona = await _seed_persona(scope="tenant", key="draft-other", tenant_id=tenant_b)
+
+    def _insert_draft(session, persona_id):
+        return session.execute(
+            text(
+                "INSERT INTO ai_persona_drafts (id, persona_id, revision, name, "
+                "description, icon, accent, tags) VALUES (:id, :persona_id, 1, "
+                "'Draft', '', 'sparkles', 'neutral', '[]'::jsonb)"
+            ),
+            {"id": str(uuid.uuid4()), "persona_id": str(persona_id)},
+        )
+
+    # The owner can stage a draft on their own persona.
+    with user_scope(tenant_a, user_a):
+        async with app_session.begin():
+            await _insert_draft(app_session, user_persona)
+    # Another user cannot read or write it.
+    with user_scope(tenant_a, user_b):
+        async with app_session.begin():
+            count = (
+                await app_session.execute(
+                    text("SELECT count(*) FROM ai_persona_drafts WHERE persona_id = :id"),
+                    {"id": str(user_persona)},
+                )
+            ).scalar_one()
+            assert int(count) == 0
+    # Tenant A can stage a draft on its own tenant persona, not tenant B's.
+    with tenant_scope(tenant_a):
+        async with app_session.begin():
+            await _insert_draft(app_session, tenant_persona)
+    with pytest.raises(DBAPIError), tenant_scope(tenant_a):
+        async with app_session.begin():
+            await _insert_draft(app_session, other_persona)
     tenant_context.clear()
 
 

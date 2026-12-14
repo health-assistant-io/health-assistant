@@ -42,6 +42,8 @@ PERSONA_TOOL_DENIED = "persona.tool_denied"
 PERSONA_SELECTED = "persona.selected"
 PERSONA_FALLBACK = "persona.fallback"
 PERSONA_SWITCH = "persona.switch"
+PERSONA_DRAFT_DISCARD = "persona.draft.discard"
+PERSONA_LOCALE_REVIEW = "persona.locale.review"
 
 ADMIN_MUTATION_ACTIONS = frozenset(
     {
@@ -53,6 +55,8 @@ ADMIN_MUTATION_ACTIONS = frozenset(
         PERSONA_DEFAULT_SET,
         PERSONA_DEFAULT_LOCK,
         PERSONA_VERSION_RESTORE,
+        PERSONA_DRAFT_DISCARD,
+        PERSONA_LOCALE_REVIEW,
     }
 )
 
@@ -151,8 +155,10 @@ __all__ = [
     "PERSONA_CREATE",
     "PERSONA_DEFAULT_LOCK",
     "PERSONA_DEFAULT_SET",
+    "PERSONA_DRAFT_DISCARD",
     "PERSONA_DUPLICATE",
     "PERSONA_FALLBACK",
+    "PERSONA_LOCALE_REVIEW",
     "PERSONA_PHI_ATTESTED",
     "PERSONA_PHI_BLOCKED",
     "PERSONA_PUBLISH",

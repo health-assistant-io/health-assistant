@@ -106,6 +106,19 @@ REDACTED_FIELDS = frozenset(
         "variables",
         "skill_variables",
         "generation_config",
+        # Persona identity/media/locale payloads (plan 247 §1): tag labels,
+        # avatar/image data URLs and locale variant text are authored text or
+        # media and never belong in an audit diff.
+        "tags",
+        "label",
+        "icon",
+        "accent",
+        "avatar",
+        "data_url",
+        "image_url",
+        "locale_variants",
+        "identity",
+        "provider_payload",
     }
 )
 

@@ -7,7 +7,6 @@ no-support-read rule for a user-scope persona.
 
 from __future__ import annotations
 
-import base64
 import uuid
 
 import pytest
@@ -18,6 +17,7 @@ from app.core.database import AsyncSessionLocal
 from app.models.enums import Role
 from app.models.persona_model import AIPersona
 from tests._auth_helpers import auth_headers, create_tenant, create_user
+from tests._persona_media import data_url as _media_url
 
 
 def _name() -> str:
@@ -117,19 +117,30 @@ async def test_tenant_admin_lifecycle_and_step_up(async_client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_step_up_is_required_for_sensitive_admin_mutations(async_client: AsyncClient):
-    _admin, headers = await _tenant_admin(step_up=False)
+    admin, headers = await _tenant_admin(step_up=True)
     created = await _create_admin_persona(async_client, headers)
     persona_id = created["id"]
+    version_id = created["current_version"]["id"]
+    # Same admin, a family with no step-up proof.
+    headers = await auth_headers(admin, step_up=False)
 
     for method, path, body in (
+        ("POST", "/api/v1/admin/personas", {"name": _name()}),
+        ("PATCH", f"/api/v1/admin/personas/{persona_id}", {"description": "x"}),
         ("POST", f"/api/v1/admin/personas/{persona_id}/publish", {}),
         ("POST", f"/api/v1/admin/personas/{persona_id}/archive", None),
+        ("POST", f"/api/v1/admin/personas/{persona_id}/restore", {"version_id": version_id}),
         ("DELETE", f"/api/v1/admin/personas/{persona_id}", None),
         ("PUT", "/api/v1/admin/personas/default", {"persona_id": persona_id}),
         (
             "POST",
             "/api/v1/admin/personas/default/lock",
             {"persona_id": persona_id, "locked": True},
+        ),
+        (
+            "PUT",
+            "/api/v1/admin/personas/tool-policy",
+            {"allowlist_mode": "open", "rules": []},
         ),
     ):
         response = await async_client.request(
@@ -243,14 +254,8 @@ async def test_system_draft_is_not_user_visible(async_client: AsyncClient):
 @pytest.mark.asyncio
 async def test_tenant_admin_personas_carry_avatar_and_tags(async_client: AsyncClient):
     _admin, headers = await _tenant_admin()
-    png_url = (
-        "data:image/png;base64,"
-        + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"tenant").decode()
-    )
-    webp_url = (
-        "data:image/webp;base64,"
-        + base64.b64encode(b"RIFF\x04\x00\x00\x00WEBP").decode()
-    )
+    png_url = _media_url("png")
+    webp_url = _media_url("webp")
     created = await async_client.post(
         "/api/v1/admin/personas",
         json={
@@ -258,23 +263,30 @@ async def test_tenant_admin_personas_carry_avatar_and_tags(async_client: AsyncCl
             "prompt_template": "Tenant media overlay.",
             "avatar": {"data_url": png_url},
             "tags": [{"label": "Cardiology", "image_url": webp_url}],
+            "phi_attestation": True,
         },
         headers=headers,
     )
     assert created.status_code == 201, created.text
     row = created.json()
     persona_id = row["id"]
-    assert row["avatar"] == {"data_url": png_url}
-    assert row["tags"] == [{"label": "Cardiology", "image_url": webp_url}]
+    assert row["avatar"]["data_url"].startswith("data:image/png;base64,")
+    assert row["tags"][0]["label"] == "Cardiology"
+    assert row["tags"][0]["image_url"].startswith("data:image/webp;base64,")
 
     patched = await async_client.patch(
         f"/api/v1/admin/personas/{persona_id}",
-        json={"avatar": None, "tags": [{"label": " Study ", "icon": "book"}]},
+        json={
+            "avatar": None,
+            "tags": [{"label": " Study ", "icon": "book"}],
+            "phi_attestation": True,
+        },
         headers=headers,
     )
     assert patched.status_code == 200, patched.text
     assert patched.json()["avatar"] is None
     assert patched.json()["tags"] == [{"label": "Study", "icon": "book"}]
+    assert patched.json()["has_draft"] is True
 
     listed = await async_client.get("/api/v1/admin/personas", headers=headers)
     assert listed.status_code == 200, listed.text
@@ -292,10 +304,7 @@ async def test_tenant_admin_personas_carry_avatar_and_tags(async_client: AsyncCl
 @pytest.mark.asyncio
 async def test_system_admin_personas_carry_avatar_and_tags(async_client: AsyncClient):
     _sysadmin, headers = await _system_admin()
-    jpeg_url = (
-        "data:image/jpeg;base64,"
-        + base64.b64encode(b"\xff\xd8\xff\xe0system").decode()
-    )
+    jpeg_url = _media_url("jpeg")
     created = await async_client.post(
         "/api/v1/admin/system/personas",
         json={
@@ -303,28 +312,32 @@ async def test_system_admin_personas_carry_avatar_and_tags(async_client: AsyncCl
             "prompt_template": "System media overlay.",
             "avatar": {"data_url": jpeg_url},
             "tags": [{"label": "Oncology", "icon": "ribbon"}],
+            "phi_attestation": True,
         },
         headers=headers,
     )
     assert created.status_code == 201, created.text
     row = created.json()
     persona_id = row["id"]
-    assert row["avatar"] == {"data_url": jpeg_url}
+    assert row["avatar"]["data_url"].startswith("data:image/jpeg;base64,")
     assert row["tags"] == [{"label": "Oncology", "icon": "ribbon"}]
 
     patched = await async_client.patch(
         f"/api/v1/admin/system/personas/{persona_id}",
-        json={"tags": [{"label": "Ward", "icon": "pulse"}]},
+        json={
+            "tags": [{"label": "Ward", "icon": "pulse"}],
+            "phi_attestation": True,
+        },
         headers=headers,
     )
     assert patched.status_code == 200, patched.text
-    assert patched.json()["avatar"] == {"data_url": jpeg_url}
+    assert patched.json()["avatar"]["data_url"].startswith("data:image/jpeg;base64,")
     assert patched.json()["tags"] == [{"label": "Ward", "icon": "pulse"}]
 
     listed = await async_client.get("/api/v1/admin/system/personas", headers=headers)
     assert listed.status_code == 200, listed.text
     listed_row = next(item for item in listed.json() if item["id"] == persona_id)
-    assert listed_row["avatar"] == {"data_url": jpeg_url}
+    assert listed_row["avatar"]["data_url"].startswith("data:image/jpeg;base64,")
     assert listed_row["tags"] == [{"label": "Ward", "icon": "pulse"}]
 
     detail = await async_client.get(

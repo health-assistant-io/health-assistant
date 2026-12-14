@@ -154,6 +154,7 @@ async def test_duplicate_drops_unavailable_tools_and_names_them(
                     )
                 },
                 tags=[{"label": "Cardiology", "icon": "heart"}],
+                phi_attestation=True,
             )
             copy, dropped = await svc.duplicate(
                 source,

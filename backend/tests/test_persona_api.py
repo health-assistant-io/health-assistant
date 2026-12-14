@@ -15,6 +15,8 @@ from httpx import AsyncClient
 
 from app.models.enums import Role
 from tests._auth_helpers import auth_headers, create_user, make_user_headers
+from tests._persona_media import data_url as _media_url
+from tests._persona_media import decode_data_url, image_bytes
 
 
 def _name(prefix: str = "Persona") -> str:
@@ -25,10 +27,9 @@ def _data_url(mime: str, raw: bytes) -> str:
     return f"data:image/{mime};base64,{base64.b64encode(raw).decode()}"
 
 
-PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"png-payload"
-PNG_URL = _data_url("png", PNG_BYTES)
-JPEG_URL = _data_url("jpeg", b"\xff\xd8\xff\xe0jpeg-payload")
-WEBP_URL = _data_url("webp", b"RIFF\x04\x00\x00\x00WEBPdata")
+PNG_URL = _media_url("png")
+JPEG_URL = _media_url("jpeg")
+WEBP_URL = _media_url("webp")
 
 
 
@@ -42,6 +43,46 @@ async def _create(client: AsyncClient, headers: dict, **overrides) -> dict:
     response = await client.post("/api/v1/personas", json=body, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+async def _seed_skill_pack(*, user_id=None) -> uuid.UUID:
+    from datetime import UTC, datetime
+
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+    from app.models.skill_pack_model import AISkillPack, AISkillPackVersion
+
+    pack_id = uuid.uuid4()
+    version_id = uuid.uuid4()
+    with tenant_context.system_scope("test"):
+        async with AsyncSessionLocal() as db:
+            db.add(
+                AISkillPack(
+                    id=pack_id,
+                    key="triage",
+                    scope="system",
+                    tenant_id=None,
+                    user_id=None,
+                    name="Triage pack",
+                    name_normalized="triage pack",
+                    description="test",
+                    status="published",
+                )
+            )
+            db.add(
+                AISkillPackVersion(
+                    id=version_id,
+                    pack_id=pack_id,
+                    version=1,
+                    instructions_template="Do triage.",
+                    content_hash="h",
+                    activation="off",
+                    capabilities=["triage"],
+                    published_at=datetime.now(UTC),
+                )
+            )
+            await db.commit()
+    return version_id
 
 
 @pytest.mark.asyncio
@@ -98,6 +139,7 @@ async def test_user_persona_round_trip(personas_on, async_client: AsyncClient):
     assert put_locales.status_code == 200, put_locales.text
     assert put_locales.json()[0]["locale"] == "el"
 
+    await _seed_skill_pack(user_id=None)
     put_skills = await async_client.put(
         f"/api/v1/personas/{persona_id}/skills",
         json={"skills": [{"skill_key": "triage", "activation": "always"}]},
@@ -304,21 +346,23 @@ async def test_user_persona_avatar_and_tags_round_trip(
         ],
     )
     persona_id = created["id"]
-    assert created["avatar"] == {"data_url": PNG_URL}
-    assert created["tags"] == [
-        {"label": "Cardiology", "icon": "heart", "image_url": WEBP_URL},
-        {"label": "Study"},
-    ]
+    # Media is canonicalized/re-encoded by the server (metadata stripped).
+    assert decode_data_url(created["avatar"]["data_url"]).startswith(b"\x89PNG")
+    assert created["tags"][0]["label"] == "Cardiology"
+    assert created["tags"][0]["icon"] == "heart"
+    assert decode_data_url(created["tags"][0]["image_url"]).startswith(b"RIFF")
+    assert created["tags"][1] == {"label": "Study"}
 
     listing = await async_client.get("/api/v1/personas", headers=headers)
     assert listing.status_code == 200, listing.text
     listed = next(row for row in listing.json() if row["id"] == persona_id)
-    assert listed["avatar"] == {"data_url": PNG_URL}
+    created_avatar = created["avatar"]
+    assert listed["avatar"] == created_avatar
     assert listed["tags"] == created["tags"]
 
     detail = await async_client.get(f"/api/v1/personas/{persona_id}", headers=headers)
     assert detail.status_code == 200, detail.text
-    assert detail.json()["avatar"] == {"data_url": PNG_URL}
+    assert detail.json()["avatar"] == created_avatar
     assert detail.json()["tags"] == created["tags"]
 
     bootstrap = await async_client.get("/api/v1/personas/bootstrap", headers=headers)
@@ -326,7 +370,7 @@ async def test_user_persona_avatar_and_tags_round_trip(
     boot_row = next(
         row for row in bootstrap.json()["personas"] if row["id"] == persona_id
     )
-    assert boot_row["avatar"] == {"data_url": PNG_URL}
+    assert boot_row["avatar"] == created_avatar
     assert boot_row["tags"] == created["tags"]
 
     # Omitting the fields leaves them intact.
@@ -336,7 +380,7 @@ async def test_user_persona_avatar_and_tags_round_trip(
         headers=headers,
     )
     assert patched.status_code == 200, patched.text
-    assert patched.json()["avatar"] == {"data_url": PNG_URL}
+    assert patched.json()["avatar"] == created_avatar
     assert patched.json()["tags"] == created["tags"]
 
     # tags replaces the stored list.
@@ -347,7 +391,7 @@ async def test_user_persona_avatar_and_tags_round_trip(
     )
     assert replaced.status_code == 200, replaced.text
     assert replaced.json()["tags"] == [{"label": "Radiology", "icon": "scan"}]
-    assert replaced.json()["avatar"] == {"data_url": PNG_URL}
+    assert replaced.json()["avatar"] == created_avatar
 
     # avatar=null clears the avatar and leaves tags untouched.
     cleared = await async_client.patch(
@@ -362,11 +406,11 @@ async def test_user_persona_avatar_and_tags_round_trip(
     # Setting a new avatar works and clearing tags replaces with [].
     reset = await async_client.patch(
         f"/api/v1/personas/{persona_id}",
-        json={"avatar": {"data_url": JPEG_URL}, "tags": []},
+        json={"avatar": {"data_url": JPEG_URL}, "tags": [], "phi_attestation": True},
         headers=headers,
     )
     assert reset.status_code == 200, reset.text
-    assert reset.json()["avatar"] == {"data_url": JPEG_URL}
+    assert decode_data_url(reset.json()["avatar"]["data_url"]).startswith(b"\xff\xd8\xff")
     assert reset.json()["tags"] == []
 
 
@@ -389,6 +433,8 @@ async def test_duplicate_copies_avatar_and_tags(personas_on, async_client: Async
     assert copied["id"] != source["id"]
     assert copied["avatar"] == source["avatar"]
     assert copied["tags"] == source["tags"]
+    assert copied["name"].endswith("(copy)")
+    assert len(copied["name"]) <= 40
 
 
 @pytest.mark.asyncio
@@ -412,12 +458,49 @@ async def test_persona_media_validation_is_typed_422(
             "avatar_invalid",
         ),
         (
-            {"avatar": {"data_url": _data_url("png", b"\xff\xd8\xff\xe0jpeg")}},
+            {
+                "avatar": {
+                    "data_url": _data_url(
+                        "png", image_bytes("jpeg")
+                    )
+                }
+            },
             "avatar_type_mismatch",
         ),
         (
             {"avatar": {"data_url": oversize_avatar}},
             "avatar_too_large",
+        ),
+        (
+            {
+                "avatar": {
+                    "data_url": _data_url(
+                        "png", image_bytes("png", size=(5000, 1))
+                    )
+                }
+            },
+            "avatar_invalid",
+        ),
+        (
+            {
+                "avatar": {
+                    "data_url": _data_url("webp", image_bytes("webp", frames=2))
+                }
+            },
+            "avatar_invalid",
+        ),
+        (
+            {
+                "tags": [
+                    {
+                        "label": "PHI tag",
+                        "image_url": _data_url(
+                            "png", image_bytes("png")
+                        ),
+                    }
+                ]
+            },
+            "phi_attestation_required",
         ),
         (
             {"tags": [{"label": "   "}]},
@@ -429,11 +512,11 @@ async def test_persona_media_validation_is_typed_422(
         ),
         (
             {"tags": [{"label": f"Tag {index}"} for index in range(9)]},
-            "tags_too_many",
+            "schema",
         ),
         (
             {"tags": [{"label": "Long icon", "icon": "x" * 17}]},
-            "tag_icon_too_long",
+            "schema",
         ),
         (
             {"tags": [{"label": "Big image", "image_url": oversize_tag_image}]},
@@ -445,12 +528,16 @@ async def test_persona_media_validation_is_typed_422(
                     {
                         "label": "Mismatch",
                         "image_url": _data_url(
-                            "png", b"\xff\xd8\xff\xe0jpeg"
+                            "png", image_bytes("jpeg")
                         ),
                     }
                 ]
             },
             "tag_image_type_mismatch",
+        ),
+        (
+            {"tags": [{"label": "Patient MRN 1234567"}]},
+            "phi_attestation_required",
         ),
     ]
     for overrides, code in cases:
@@ -460,7 +547,11 @@ async def test_persona_media_validation_is_typed_422(
             headers=headers,
         )
         assert response.status_code == 422, (overrides, response.text)
-        assert response.json()["detail"]["code"] == code, (overrides, response.json())
+        detail = response.json()["detail"]
+        if code == "schema":
+            assert isinstance(detail, list), (overrides, response.json())
+        else:
+            assert detail["code"] == code, (overrides, response.json())
 
     created = await _create(
         async_client, headers, phi_attestation=True, tags=[{"label": "Keep"}]

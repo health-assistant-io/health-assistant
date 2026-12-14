@@ -52,7 +52,7 @@ async def test_switch_pins_the_session_for_the_next_send(
     session_id = await _new_session(user, "Pin me")
 
     response = await async_client.post(
-        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        f"/api/v1/chat/sessions/{session_id}/persona",
         json={"persona_id": persona["id"], "locale": "en"},
         headers=headers,
     )
@@ -60,7 +60,7 @@ async def test_switch_pins_the_session_for_the_next_send(
     assert response.json()["persona_id"] == persona["id"]
     assert response.json()["persona_locale"] == "en"
 
-    sessions = await async_client.get("/api/v1/ai-assistance/sessions", headers=headers)
+    sessions = await async_client.get("/api/v1/chat/sessions", headers=headers)
     assert sessions.status_code == 200
     row = next(item for item in sessions.json() if item["id"] == str(session_id))
     assert row["persona_id"] == persona["id"]
@@ -76,7 +76,7 @@ async def test_foreign_session_is_hidden(personas_on, async_client: AsyncClient)
     session_id = await _new_session(owner)
 
     response = await async_client.post(
-        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        f"/api/v1/chat/sessions/{session_id}/persona",
         json={"persona_id": persona["id"]},
         headers=other_headers,
     )
@@ -115,7 +115,7 @@ async def test_pending_hitl_blocks_switch(personas_on, async_client: AsyncClient
             await db.commit()
 
     response = await async_client.post(
-        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        f"/api/v1/chat/sessions/{session_id}/persona",
         json={"persona_id": persona["id"]},
         headers=headers,
     )
@@ -147,7 +147,7 @@ async def test_deleted_and_archived_personas_are_refused(
             await service.archive(row, actor_id=user.id)
 
     deleted_response = await async_client.post(
-        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        f"/api/v1/chat/sessions/{session_id}/persona",
         json={"persona_id": deleted["id"]},
         headers=headers,
     )
@@ -155,7 +155,7 @@ async def test_deleted_and_archived_personas_are_refused(
     assert deleted_response.json()["detail"]["code"] == "persona_unavailable"
 
     archived_response = await async_client.post(
-        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        f"/api/v1/chat/sessions/{session_id}/persona",
         json={"persona_id": archived["id"]},
         headers=headers,
     )
@@ -213,3 +213,35 @@ async def test_regenerate_reuses_the_original_turn_snapshot(
             assert resolved is not None
             assert str(resolved.persona_id) == original["id"]
             assert resolved.version_id == snapshot.version_id
+
+
+@pytest.mark.asyncio
+async def test_switch_is_idempotent_and_alias_still_answers(
+    personas_on, async_client: AsyncClient
+):
+    user, headers = await make_user_headers(role=Role.USER)
+    persona = await _create_persona(async_client, headers)
+    session_id = await _new_session(user, "Idempotent switch")
+    first = await async_client.post(
+        f"/api/v1/chat/sessions/{session_id}/persona",
+        json={"persona_id": persona["id"], "locale": "en"},
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    second = await async_client.post(
+        f"/api/v1/chat/sessions/{session_id}/persona",
+        json={"persona_id": persona["id"], "locale": "en"},
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["persona_id"] == persona["id"]
+    assert second.json()["persona_locale"] == "en"
+
+    # One explicit alias-coverage test for the deprecated /ai-assistance route.
+    alias = await async_client.post(
+        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        json={"persona_id": persona["id"], "locale": "en"},
+        headers=headers,
+    )
+    assert alias.status_code == 200, alias.text
+    assert alias.json()["persona_id"] == persona["id"]

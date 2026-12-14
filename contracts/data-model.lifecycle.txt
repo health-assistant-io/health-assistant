@@ -74,6 +74,7 @@ chat_sessions        :: record       chat conversations
 chat_messages        :: record       chat content blocks; erased with the session
 # --- personas (plan 87c) ---
 ai_personas          :: record       scoped persona identity rows; user/tenant cascade, tombstoned while pinned
+ai_persona_drafts    :: transient    per-persona staged identity/media/content draft; cleared on publish/discard, cascades with persona
 ai_persona_versions  :: record       immutable persona content versions
 ai_persona_locales   :: record       immutable localized persona metadata
 ai_persona_tool_rules :: record      persona tool intent rows

@@ -77,7 +77,7 @@ async def test_message_list_returns_persona_metadata(personas_on, async_client: 
             session_id = session.id
 
     response = await async_client.get(
-        f"/api/v1/ai-assistance/sessions/{session_id}/messages", headers=headers
+        f"/api/v1/chat/sessions/{session_id}/messages", headers=headers
     )
     assert response.status_code == 200, response.text
     rows = response.json()
@@ -123,7 +123,7 @@ async def test_new_session_receives_the_first_message_persona(
     captured = _patch_stream(monkeypatch)
 
     response = await async_client.post(
-        "/api/v1/ai-assistance/stream",
+        "/api/v1/chat/stream",
         json={"task_type": "chat", "user_input": "hello", "persona_id": persona["id"]},
         headers=headers,
     )
@@ -157,7 +157,7 @@ async def test_existing_session_is_not_switched_by_the_request(
     captured = _patch_stream(monkeypatch)
 
     response = await async_client.post(
-        "/api/v1/ai-assistance/stream",
+        "/api/v1/chat/stream",
         json={
             "task_type": "chat",
             "user_input": "hello",
@@ -189,7 +189,7 @@ async def test_draft_deleted_and_foreign_personas_are_refused(
             await PersonaService(db).archive(row, actor_id=user.id, tombstone=True)
 
     deleted_response = await async_client.post(
-        "/api/v1/ai-assistance/stream",
+        "/api/v1/chat/stream",
         json={"task_type": "chat", "user_input": "hi", "persona_id": deleted["id"]},
         headers=headers,
     )
@@ -207,7 +207,7 @@ async def test_draft_deleted_and_foreign_personas_are_refused(
     tenant_user = await create_user(role=Role.USER, tenant_id=tenant_id)
     tenant_headers = await auth_headers(tenant_user)
     draft_response = await async_client.post(
-        "/api/v1/ai-assistance/stream",
+        "/api/v1/chat/stream",
         json={"task_type": "chat", "user_input": "hi", "persona_id": draft.json()["id"]},
         headers=tenant_headers,
     )
@@ -218,7 +218,7 @@ async def test_draft_deleted_and_foreign_personas_are_refused(
     _other, other_headers = await make_user_headers(role=Role.USER, tenant_id=tenant_id)
     foreign = await _create_user_persona(async_client, other_headers)
     foreign_response = await async_client.post(
-        "/api/v1/ai-assistance/stream",
+        "/api/v1/chat/stream",
         json={"task_type": "chat", "user_input": "hi", "persona_id": foreign["id"]},
         headers=tenant_headers,
     )
@@ -372,11 +372,12 @@ async def test_admin_duplicate_foreign_hidden_and_non_admin_forbidden(
 
 
 @pytest.mark.asyncio
-async def test_admin_duplicate_name_conflict_is_typed(async_client: AsyncClient):
+async def test_admin_duplicate_names_stay_legal_and_unique(async_client: AsyncClient):
     _tenant_id, _admin, headers = await _tenant_admin()
+    long_name = "Conflict " + "x" * 31
     created = await async_client.post(
         "/api/v1/admin/personas",
-        json={"name": _name("Conflict"), "prompt_template": "v1"},
+        json={"name": long_name, "prompt_template": "v1"},
         headers=headers,
     )
     assert created.status_code == 201, created.text
@@ -386,12 +387,30 @@ async def test_admin_duplicate_name_conflict_is_typed(async_client: AsyncClient)
         f"/api/v1/admin/personas/{persona_id}/duplicate", json={}, headers=headers
     )
     assert first.status_code == 200, first.text
+    assert len(first.json()["name"]) <= 40
+    assert first.json()["name"].endswith("(copy)")
 
     second = await async_client.post(
         f"/api/v1/admin/personas/{persona_id}/duplicate", json={}, headers=headers
     )
-    assert second.status_code == 409, second.text
-    assert second.json()["detail"]["code"] == "duplicate_name"
+    assert second.status_code == 200, second.text
+    assert second.json()["name"] != first.json()["name"]
+    assert len(second.json()["name"]) <= 40
+
+    explicit = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/duplicate",
+        json={"name": "Explicit Copy"},
+        headers=headers,
+    )
+    assert explicit.status_code == 200, explicit.text
+    assert explicit.json()["name"] == "Explicit Copy"
+    duplicate_explicit = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/duplicate",
+        json={"name": "Explicit Copy"},
+        headers=headers,
+    )
+    assert duplicate_explicit.status_code == 409, duplicate_explicit.text
+    assert duplicate_explicit.json()["detail"]["code"] == "duplicate_name"
 
 
 # ---------------------------------------------------------------------------
@@ -480,9 +499,11 @@ async def _seed_skill_pack(
     user_id: UUID | None,
     published: bool = True,
     pack_status: str = "published",
+    key: str | None = None,
 ) -> tuple[UUID, UUID]:
     pack_id = uuid.uuid4()
     version_id = uuid.uuid4()
+    pack_key = key or f"pack-{pack_id.hex[:8]}"
     if scope == "system":
         ctx = tenant_context.system_scope()
     elif scope == "tenant":
@@ -494,7 +515,7 @@ async def _seed_skill_pack(
             db.add(
                 AISkillPack(
                     id=pack_id,
-                    key=f"pack-{pack_id.hex[:8]}",
+                    key=pack_key,
                     scope=scope,
                     tenant_id=tenant_id,
                     user_id=user_id,
@@ -536,7 +557,7 @@ async def test_skill_catalog_is_published_and_visible_only(
         scope="tenant", tenant_id=tenant_id, user_id=None
     )
     _own_pack, own_version = await _seed_skill_pack(
-        scope="user", tenant_id=tenant_id, user_id=user.id
+        scope="user", tenant_id=tenant_id, user_id=user.id, key="triage"
     )
     # Not visible: foreign tenant, foreign user, a draft pack, and an
     # unpublished version of a published pack.
