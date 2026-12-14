@@ -36,6 +36,17 @@ HTTP_REQUESTS = Counter(
     registry=REGISTRY,
 )
 
+#: Plan 89-5 soak evidence: every request to a deprecated route alias, keyed by
+#: the fixed alias and canonical prefixes (never a raw id-bearing path) and the
+#: HTTP method. The label vocabulary is the closed set of aliases in
+#: ``app.api.v1.deprecations.ALIAS_CANONICAL``.
+DEPRECATED_ROUTE_HITS = Counter(
+    "ha_deprecated_route_hits_total",
+    "Deprecated route alias hits, by alias prefix/canonical prefix/method.",
+    ["alias", "canonical", "method"],
+    registry=REGISTRY,
+)
+
 _WINDOW_SECONDS = 300.0
 _LOCK = threading.Lock()
 _REQUESTS: deque[float] = deque()
@@ -69,6 +80,20 @@ def observe_http_request(route: str | None, method: str, status: int) -> bool:
             _FAILURES.append(now)
         _prune(now)
         return _evaluate_alert_latch()
+
+
+def observe_deprecated_route_hit(alias: str, canonical: str, method: str) -> None:
+    """Count one deprecated-alias request.
+
+    ``alias`` and ``canonical`` must be fixed prefixes from the alias map —
+    never a raw request path — so the label vocabulary stays closed and no id
+    ever becomes a label.
+    """
+    DEPRECATED_ROUTE_HITS.labels(
+        alias=alias,
+        canonical=canonical,
+        method=(method or "UNKNOWN").upper(),
+    ).inc()
 
 
 def _evaluate_alert_latch() -> bool:
@@ -108,10 +133,12 @@ def render_metrics() -> bytes:
 
 __all__ = [
     "CONTENT_TYPE_LATEST",
+    "DEPRECATED_ROUTE_HITS",
     "HTTP_REQUESTS",
     "REGISTRY",
     "error_rate",
     "error_rate_stats",
+    "observe_deprecated_route_hit",
     "observe_http_request",
     "render_metrics",
 ]
