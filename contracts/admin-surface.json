@@ -422,9 +422,8 @@
               "lock"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up_admin_surfaces.py::test_ai_config_system_write_requires_proof_and_leaves_no_row"
             }
           }
         },
@@ -553,9 +552,8 @@
               "lock"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "study",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up_admin_surfaces.py::test_ai_config_system_write_requires_proof_and_leaves_no_row"
             }
           },
           "defaulting": {
@@ -671,9 +669,8 @@
               "export"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up_admin_surfaces.py::test_audit_export_requires_its_own_proof"
             },
             "bulk_erase_forbidden": true
           },
@@ -868,9 +865,8 @@
               "update"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up_admin_surfaces.py::test_tool_connector_settings_requires_its_own_proof"
             }
           }
         }
@@ -956,14 +952,7 @@
             "destructive": [],
             "bulk_max": 50,
             "bulk_erase_forbidden": true,
-            "requires_step_up": [
-              "update"
-            ],
-            "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
-            }
+            "requires_step_up": []
           }
         }
       }
@@ -1048,14 +1037,7 @@
             "destructive": [],
             "bulk_max": 50,
             "bulk_erase_forbidden": true,
-            "requires_step_up": [
-              "update"
-            ],
-            "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
-            }
+            "requires_step_up": []
           }
         }
       }
@@ -1619,9 +1601,8 @@
               "delete"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "career",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up_admin_surfaces.py::test_persona_admin_mutation_requires_its_own_proof"
             },
             "export_caps": {
               "max_rows": 500,
@@ -1704,9 +1685,8 @@
               "delete"
             ],
             "step_up": {
-              "mode": "delta",
-              "owner": "study",
-              "expiry": "2027-02-01"
+              "mode": "mechanism",
+              "test": "backend/tests/test_step_up_admin_surfaces.py::test_persona_admin_mutation_requires_its_own_proof"
             },
             "export_caps": {
               "max_rows": 500,
