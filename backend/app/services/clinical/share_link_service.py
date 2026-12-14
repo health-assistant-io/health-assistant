@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.errors import ValidationError
+from app.core.i18n import normalize_locale
 from app.core.security import get_password_hash, verify_password
 from app.models.fhir.patient import Patient
 from app.models.share_link import ShareLink, ShareLinkStatus
@@ -244,6 +245,7 @@ async def create_share_link(
     now: dt.datetime | None = None,
 ) -> CreatedShareLink:
     """Render and freeze one summary snapshot; return the one-time credentials."""
+    locale = normalize_locale(locale)
     unreachable = _unreachable_origin_reason(_base_url())
     if unreachable is not None:
         raise ValidationError(
