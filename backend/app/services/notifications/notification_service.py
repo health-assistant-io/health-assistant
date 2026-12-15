@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.converters import to_uuid as _uuid
 from app.core.converters import utcnow as _now
 from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
+from app.core.i18n import catalog, normalize_locale, t
 from app.core.redis import publish_message
 from app.models.enums import (
     NotificationCategory,
@@ -103,6 +104,55 @@ def _compute_dedup_expires_at(ttl_seconds: int | None):
     if ttl_seconds is None:
         return None
     return _now() + timedelta(seconds=ttl_seconds)
+
+
+async def resolve_notification_locale(
+    db: AsyncSession,
+    user_id: str | UUID | None,
+    tenant_id: str | UUID | None,
+) -> str:
+    """Resolve a recipient's language: USER > TENANT > SYSTEM > ``en``."""
+    user_uuid = _uuid(user_id)
+    tenant_uuid = _uuid(tenant_id)
+    if user_uuid is None:
+        return "en"
+    try:
+        from app.services.tenancy.settings_service import SettingsService
+
+        values, _sources = await SettingsService(db).resolve_effective(user_uuid, tenant_uuid)
+    except Exception:
+        return "en"
+    return normalize_locale(values.get("localization.language"))
+
+
+def render_notification(
+    notification: Notification, locale: str | None
+) -> tuple[str | None, str | None]:
+    """Render a notification's user-facing title/body for ``locale``.
+
+    Server-composed notifications store ``payload["i18n"] = {"key",
+    "params"}`` beside their English fallback text. A missing descriptor, a
+    malformed one or an unknown catalog key returns the stored text
+    unchanged.
+    """
+    stored_title = notification.title
+    stored_body = notification.body
+    payload = notification.payload
+    descriptor = payload.get("i18n") if isinstance(payload, dict) else None
+    if not isinstance(descriptor, dict):
+        return stored_title, stored_body
+    key = descriptor.get("key")
+    if not isinstance(key, str) or not key:
+        return stored_title, stored_body
+    params = descriptor.get("params")
+    if not isinstance(params, dict):
+        params = {}
+    title_key = f"notification.{key}.title"
+    body_key = f"notification.{key}.body"
+    english = catalog("en")
+    if title_key not in english or body_key not in english:
+        return stored_title, stored_body
+    return t(title_key, locale, **params), t(body_key, locale, **params)
 
 
 async def emit(
@@ -835,6 +885,7 @@ async def get_inbox(
 
     count_stmt = select(func.count()).select_from(base.subquery())
     async with AsyncSessionLocal() as session:
+        locale = await resolve_notification_locale(session, user_uuid, tenant_uuid)
         total = (await session.execute(count_stmt)).scalar() or 0
         rows = (
             await session.execute(
@@ -842,7 +893,10 @@ async def get_inbox(
             )
         ).all()
 
-    items = [_inbox_item(recipient, notification) for recipient, notification in rows]
+    items = [
+        _inbox_item(recipient, notification, locale=locale)
+        for recipient, notification in rows
+    ]
     return items, total
 
 
@@ -1182,11 +1236,20 @@ async def _set_recipient_status(
         return (result.rowcount or 0) > 0
 
 
-def _inbox_item(recipient: NotificationRecipient, notification: Notification) -> dict:
+def _inbox_item(
+    recipient: NotificationRecipient,
+    notification: Notification,
+    *,
+    locale: str = "en",
+) -> dict:
+    rendered = notification.to_dict()
+    title, body = render_notification(notification, locale)
+    rendered["title"] = title
+    rendered["body"] = body
     return {
         "recipient_id": str(recipient.id),
         "status": recipient.status.value,
         "read_at": recipient.read_at.isoformat() if recipient.read_at else None,
         "dismissed_at": recipient.dismissed_at.isoformat() if recipient.dismissed_at else None,
-        "notification": notification.to_dict(),
+        "notification": rendered,
     }

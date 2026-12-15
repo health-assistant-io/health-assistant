@@ -366,6 +366,7 @@ async def check_missed_doses(
                 "kind": "dose_escalation",
                 "medication_id": str(missed.medication_id),
                 "scheduled_at": missed.scheduled_at.isoformat(),
+                "i18n": {"key": "missed_dose", "params": {}},
             },
             source_ref={
                 "escalation": "missed_dose",

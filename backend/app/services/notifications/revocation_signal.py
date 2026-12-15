@@ -100,6 +100,7 @@ async def emit_access_revoked(
             "subject": "connection",
             "purge": True,
             "connection_id": str(connection_id),
+            "i18n": {"key": "access_revoked", "params": {}},
         }
         source_ref: dict = {"code": ACCESS_REVOKED_CODE, "subject": "connection"}
         if retire_push_target_ids:
@@ -113,6 +114,7 @@ async def emit_access_revoked(
             "subject": "grant",
             "purge": False,
             "grant_id": str(grant_id),
+            "i18n": {"key": "access_revoked", "params": {}},
         }
         source_ref = {"code": ACCESS_REVOKED_CODE, "subject": "grant"}
     else:

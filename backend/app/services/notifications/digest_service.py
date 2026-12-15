@@ -251,6 +251,8 @@ async def _send_opt_in_email(session: AsyncSession, notification_id: UUID) -> No
     if not rows:
         return
 
+    from app.services.notifications.notification_service import resolve_notification_locale
+
     channel = EmailChannel.from_settings()
     now = datetime.now(UTC)
     for delivery, email in rows:
@@ -259,8 +261,9 @@ async def _send_opt_in_email(session: AsyncSession, notification_id: UUID) -> No
             delivery.attempted_at = now
             delivery.error = "smtp_unconfigured" if not channel.configured else "no_recipient_email"
             continue
+        locale = await resolve_notification_locale(session, delivery.user_id, delivery.tenant_id)
         try:
-            await channel.send_weekly_digest(recipient=email)
+            await channel.send_weekly_digest(recipient=email, locale=locale)
             delivery.status = NotificationStatus.SENT
             delivery.attempted_at = now
             delivery.delivered_at = now
@@ -327,7 +330,11 @@ async def run_weekly_digest(
             targets=[
                 {"kind": RecipientKind.USER.value, "id": str(patient.user_id)},
             ],
-            payload={"kind": "weekly_digest", "summary": summary},
+            payload={
+                "kind": "weekly_digest",
+                "summary": summary,
+                "i18n": {"key": "weekly_digest", "params": {}},
+            },
             source_ref={"digest": "weekly"},
             channels=(
                 NotificationChannel.IN_APP,
