@@ -6,14 +6,19 @@ import hashlib
 import io
 import random
 import uuid
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
 from httpx import AsyncClient
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from app.ai.personas.media import persona_media_key
+from app.ai.personas.media import (
+    persona_media_key,
+    reclaim_unreferenced_assets,
+    sweep_orphan_assets,
+)
 from app.ai.personas.service import PersonaService
 from app.core import tenant_context
 from app.core.database import AsyncSessionLocal
@@ -21,8 +26,15 @@ from app.models.enums import ErasureSubjectType, Role
 from app.models.persona_model import AIPersona, AIPersonaMediaAsset
 from app.models.system_setting import SystemSetting
 from app.services.data_lifecycle.erasure import run_erasure
+from app.storage.object_storage import StorageUnavailable
 from app.storage.persona_media import PersonaMediaStorage
-from tests._auth_helpers import auth_headers, create_tenant, create_user, make_user_headers
+from tests._auth_helpers import (
+    auth_headers,
+    create_tenant,
+    create_user,
+    make_user_headers,
+    sign_in,
+)
 from tests._persona_media import data_url as _data_url
 from tests._persona_media import image_bytes
 
@@ -189,15 +201,23 @@ async def test_upload_serve_assets_list_and_detail_round_trip(
 
     other = await create_user(role=Role.USER, tenant_id=user.tenant_id)
     other_headers = await auth_headers(other)
-    # Same tenant, different user: tenant-scoped media remains readable.
+    # Same tenant, different user: another user's private persona media is not readable.
     same_tenant = await async_client.get(avatar_body["url"], headers=other_headers)
-    assert same_tenant.status_code == 200, same_tenant.text
+    assert same_tenant.status_code == 404, same_tenant.text
 
     foreign_tenant = await create_tenant("Foreign Media")
     foreign_user = await create_user(role=Role.USER, tenant_id=foreign_tenant)
     foreign_headers = await auth_headers(foreign_user)
     cross = await async_client.get(avatar_body["url"], headers=foreign_headers)
     assert cross.status_code == 404
+
+    # Cookie-only browser GET works through the cookie-first auth path.
+    issued = await sign_in(user)
+    cookie_get = await async_client.get(
+        avatar_body["url"],
+        cookies={"ha_access": issued.access_token, "ha_csrf": "cookie-value"},
+    )
+    assert cookie_get.status_code == 200, cookie_get.text
 
 
 @pytest.mark.asyncio
@@ -472,7 +492,12 @@ async def test_asset_references_admin_draft_publish_duplicate_restore_and_valida
     # System admin upload + system persona carries the reference.
     sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
     sys_headers = await auth_headers(sysadmin, step_up=True)
-    sys_upload = await _upload(async_client, sys_headers, kind="avatar")
+    sys_upload = await _upload(
+        async_client,
+        sys_headers,
+        kind="avatar",
+        data=image_bytes("png", color=(210, 40, 60)),
+    )
     assert sys_upload.status_code == 200, sys_upload.text
     sys_asset = sys_upload.json()
     sys_created = await async_client.post(
@@ -494,7 +519,17 @@ async def test_asset_references_admin_draft_publish_duplicate_restore_and_valida
     foreign = await create_tenant("Sys Foreign")
     foreign_user = await create_user(role=Role.USER, tenant_id=foreign)
     foreign_headers = await auth_headers(foreign_user)
+    # Unpublished system draft media stays admin-only.
     assert (await async_client.get(sys_asset["url"], headers=foreign_headers)).status_code == 404
+    sys_published = await async_client.post(
+        f"/api/v1/admin/system/personas/{sys_created.json()['id']}/publish",
+        headers=sys_headers,
+    )
+    assert sys_published.status_code == 200, sys_published.text
+    # Published system personas are global: every tenant can load their media.
+    for url in (sys_asset["url"], sys_asset["thumb_url"]):
+        visible = await async_client.get(url, headers=foreign_headers)
+        assert visible.status_code == 200, visible.text
 
 
 @pytest.mark.asyncio
@@ -512,7 +547,14 @@ async def test_reference_aware_reclaim_on_archive_discard_and_erasure(
     assert created.status_code == 201, created.text
     persona_id = created.json()["id"]
     await async_client.post(f"/api/v1/admin/personas/{persona_id}/publish", headers=admin_headers)
-    draft_asset = (await _upload(async_client, admin_headers, kind="avatar")).json()
+    draft_asset = (
+        await _upload(
+            async_client,
+            admin_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(141, 131, 121)),
+        )
+    ).json()
     staged = await async_client.patch(
         f"/api/v1/admin/personas/{persona_id}",
         json={
@@ -569,7 +611,14 @@ async def test_reference_aware_reclaim_on_archive_discard_and_erasure(
     assert storage.get(persona_media_key(tenant_id, draft_asset["asset_id"])) is None
 
     # Archive/tombstone clears media and reclaims the unreferenced asset blob.
-    archive_asset = (await _upload(async_client, admin_headers, kind="avatar")).json()
+    archive_asset = (
+        await _upload(
+            async_client,
+            admin_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(120, 20, 220)),
+        )
+    ).json()
     archived_persona = await async_client.post(
         "/api/v1/admin/personas",
         json={
@@ -612,7 +661,14 @@ async def test_reference_aware_reclaim_on_archive_discard_and_erasure(
     erasure_tenant = await create_tenant("Erasure Media")
     author = await create_user(role=Role.USER, tenant_id=erasure_tenant)
     author_headers = await auth_headers(author)
-    erasure_asset = (await _upload(async_client, author_headers, kind="avatar")).json()
+    erasure_asset = (
+        await _upload(
+            async_client,
+            author_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(220, 120, 20)),
+        )
+    ).json()
     with tenant_context.tenant_scope(erasure_tenant):
         async with AsyncSessionLocal() as db:
             svc = PersonaService(db)
@@ -681,3 +737,315 @@ async def test_data_url_fallback_remains_supported_with_asset_rows_absent(
     assert body["avatar"]["data_url"].startswith("data:image/png;base64,")
     assert body["tags"][0]["image_url"].startswith("data:image/webp;base64,")
     assert "asset_id" not in body["avatar"]
+
+
+@pytest.mark.asyncio
+async def test_two_admins_can_read_draft_asset_while_peers_cannot(
+    personas_on, async_client: AsyncClient
+):
+    tenant_id, _admin_a, admin_a_headers = await _tenant_admin()
+    admin_b = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    admin_b_headers = await auth_headers(admin_b, step_up=True)
+    peer = await create_user(role=Role.USER, tenant_id=tenant_id)
+    peer_headers = await auth_headers(peer)
+
+    asset = (
+        await _upload(
+            async_client,
+            admin_a_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(33, 66, 99)),
+        )
+    ).json()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={
+            "name": _name("TwoAdminDraft"),
+            "avatar": {"asset_id": asset["asset_id"], "url": asset["url"]},
+            "phi_attestation": True,
+        },
+        headers=admin_a_headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    # Second admin sees the tenant admin draft and its media.
+    draft = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=admin_b_headers)
+    assert draft.status_code == 200, draft.text
+    assert (await async_client.get(asset["url"], headers=admin_b_headers)).status_code == 200
+    # A peer ordinary user cannot read the unpublished draft asset.
+    assert (await async_client.get(asset["url"], headers=peer_headers)).status_code == 404
+    published = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=admin_b_headers
+    )
+    assert published.status_code == 200, published.text
+    assert (await async_client.get(asset["url"], headers=peer_headers)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_two_system_admins_share_system_draft_asset_across_tenants(
+    personas_on, async_client: AsyncClient
+):
+    sys_a = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_a_headers = await auth_headers(sys_a, step_up=True)
+    sys_b = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_b_headers = await auth_headers(sys_b, step_up=True)
+    asset = (
+        await _upload(
+            async_client,
+            sys_a_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(77, 88, 99)),
+        )
+    ).json()
+    created = await async_client.post(
+        "/api/v1/admin/system/personas",
+        json={
+            "name": _name("TwoSysDraft"),
+            "avatar": {"asset_id": asset["asset_id"], "url": asset["url"]},
+            "phi_attestation": True,
+        },
+        headers=sys_a_headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    assert sys_a.tenant_id != sys_b.tenant_id
+    # Another system admin can read the system draft media and edit the draft.
+    assert (await async_client.get(asset["url"], headers=sys_b_headers)).status_code == 200
+    patched = await async_client.patch(
+        f"/api/v1/admin/system/personas/{persona_id}",
+        json={"description": "Updated by another system admin"},
+        headers=sys_b_headers,
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["description"] == "Updated by another system admin"
+
+
+@pytest.mark.asyncio
+async def test_system_persona_media_retained_by_reclaim_without_created_by(
+    personas_on, async_client: AsyncClient
+):
+    sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_headers = await auth_headers(sysadmin, step_up=True)
+    asset = (
+        await _upload(
+            async_client,
+            sys_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(101, 111, 121)),
+        )
+    ).json()
+    created = await async_client.post(
+        "/api/v1/admin/system/personas",
+        json={
+            "name": _name("SeedLikeSystem"),
+            "avatar": {"asset_id": asset["asset_id"], "url": asset["url"]},
+            "phi_attestation": True,
+        },
+        headers=sys_headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = UUID(created.json()["id"])
+    published = await async_client.post(
+        f"/api/v1/admin/system/personas/{persona_id}/publish", headers=sys_headers
+    )
+    assert published.status_code == 200, published.text
+    # Seed/system rows have no creating tenant user; the reference is global.
+    with tenant_context.system_scope("test-persona-media-reclaim"):
+        async with AsyncSessionLocal() as db:
+            await db.execute(
+                update(AIPersona).where(AIPersona.id == persona_id).values(created_by=None)
+            )
+            await db.commit()
+    await reclaim_unreferenced_assets(sysadmin.tenant_id, [asset["asset_id"]])
+    async with AsyncSessionLocal() as db:
+        row = (
+            (
+                await db.execute(
+                    select(AIPersonaMediaAsset).where(
+                        AIPersonaMediaAsset.tenant_id == sysadmin.tenant_id,
+                        AIPersonaMediaAsset.asset_id == asset["asset_id"],
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        assert row is not None
+    storage = PersonaMediaStorage()
+    assert storage.get(persona_media_key(sysadmin.tenant_id, asset["asset_id"])) is not None
+
+
+@pytest.mark.asyncio
+async def test_restore_reclaims_draft_only_assets(personas_on, async_client: AsyncClient):
+    tenant_id, _admin, admin_headers = await _tenant_admin()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={"name": _name("RestoreReclaim"), "prompt_template": "v1"},
+        headers=admin_headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    v1_id = created.json()["current_version"]["id"]
+    published = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=admin_headers
+    )
+    assert published.status_code == 200, published.text
+    draft_asset = (
+        await _upload(
+            async_client,
+            admin_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(141, 131, 121)),
+        )
+    ).json()
+    staged = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "avatar": {"asset_id": draft_asset["asset_id"], "url": draft_asset["url"]},
+            "phi_attestation": True,
+        },
+        headers=admin_headers,
+    )
+    assert staged.status_code == 200, staged.text
+    restored = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/restore",
+        json={"version_id": v1_id},
+        headers=admin_headers,
+    )
+    assert restored.status_code == 200, restored.text
+    async with AsyncSessionLocal() as db:
+        row = (
+            (
+                await db.execute(
+                    select(AIPersonaMediaAsset).where(
+                        AIPersonaMediaAsset.tenant_id == tenant_id,
+                        AIPersonaMediaAsset.asset_id == draft_asset["asset_id"],
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        assert row is None
+    storage = PersonaMediaStorage()
+    assert storage.get(persona_media_key(tenant_id, draft_asset["asset_id"])) is None
+
+
+@pytest.mark.asyncio
+async def test_upload_partial_storage_put_failure_cleans_up(
+    personas_on, async_client: AsyncClient, monkeypatch
+):
+    user, headers = await make_user_headers(role=Role.USER)
+    original_put = PersonaMediaStorage.put
+    written_keys: list[str] = []
+
+    def flaky_put(self, key, data, *, content_type):
+        written_keys.append(key)
+        if len(written_keys) == 2:
+            raise StorageUnavailable("synthetic partial failure")
+        return original_put(self, key, data, content_type=content_type)
+
+    monkeypatch.setattr(PersonaMediaStorage, "put", flaky_put)
+    response = await _upload(async_client, headers, kind="avatar")
+    assert response.status_code == 503, response.text
+    assert response.json()["detail"]["code"] == "media_storage_unavailable"
+    assert len(written_keys) == 2
+    storage = PersonaMediaStorage()
+    for key in written_keys:
+        assert storage.get(key) is None
+    with tenant_context.system_scope("test-persona-media-upload-cleanup"):
+        async with AsyncSessionLocal() as db:
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == user.tenant_id,
+                            AIPersonaMediaAsset.created_by == user.id,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_orphan_asset_sweep_removes_only_old_unreferenced(
+    personas_on, async_client: AsyncClient
+):
+    user, headers = await make_user_headers(role=Role.USER)
+    tenant_id = user.tenant_id
+    orphan = (
+        await _upload(
+            async_client,
+            headers,
+            kind="avatar",
+            data=image_bytes("png", color=(161, 171, 181)),
+        )
+    ).json()
+    kept = (
+        await _upload(
+            async_client,
+            headers,
+            kind="avatar",
+            data=image_bytes("jpeg", color=(181, 171, 161)),
+            filename="kept.jpg",
+            content_type="image/jpeg",
+        )
+    ).json()
+    fresh = (
+        await _upload(
+            async_client,
+            headers,
+            kind="tag",
+            data=image_bytes("webp", color=(191, 181, 171)),
+            filename="tag.webp",
+            content_type="image/webp",
+        )
+    ).json()
+    created = await async_client.post(
+        "/api/v1/personas",
+        json={
+            "name": _name("SweepKeep"),
+            "avatar": {"asset_id": kept["asset_id"], "url": kept["url"]},
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    old = datetime.now(UTC) - timedelta(hours=48)
+    with tenant_context.system_scope("test-persona-media-sweep"):
+        async with AsyncSessionLocal() as db:
+            await db.execute(
+                update(AIPersonaMediaAsset)
+                .where(
+                    AIPersonaMediaAsset.tenant_id == tenant_id,
+                    AIPersonaMediaAsset.asset_id.in_([orphan["asset_id"], kept["asset_id"]]),
+                )
+                .values(created_at=old)
+            )
+            await db.commit()
+    result = await sweep_orphan_assets()
+    assert result["removed_assets"] >= 1
+    async with AsyncSessionLocal() as db:
+        remaining = set(
+            (
+                await db.execute(
+                    select(AIPersonaMediaAsset.asset_id).where(
+                        AIPersonaMediaAsset.tenant_id == tenant_id,
+                        AIPersonaMediaAsset.asset_id.in_(
+                            [orphan["asset_id"], kept["asset_id"], fresh["asset_id"]]
+                        ),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert orphan["asset_id"] not in remaining
+        assert kept["asset_id"] in remaining
+        assert fresh["asset_id"] in remaining
+    storage = PersonaMediaStorage()
+    assert storage.get(persona_media_key(tenant_id, orphan["asset_id"])) is None
+    assert storage.get(persona_media_key(tenant_id, kept["asset_id"])) is not None

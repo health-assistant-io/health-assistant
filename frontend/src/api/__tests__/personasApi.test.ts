@@ -16,6 +16,7 @@ import {
   createPersonaForScope,
   discardPersonaDraft,
   duplicatePersonaForScope,
+  isPersonaMediaFallbackError,
   personaMediaErrorCode,
   publishPersona,
   restorePersonaVersion,
@@ -323,5 +324,28 @@ describe('persona API payload contract (no persona-module mocks)', () => {
     expect(post).toHaveBeenCalledWith('/admin/personas/p1/locales/el/review', {
       reviewed: true,
     });
+  });
+
+  it('allows fallback only for endpoint-unavailable/disabled/network errors', () => {
+    const responseError = (status: number, code?: string) => ({
+      response: { status, data: { detail: { code: code ?? 'error', message: 'x' } } },
+    });
+    expect(isPersonaMediaFallbackError({ response: { status: 0 } })).toBe(true);
+    expect(isPersonaMediaFallbackError({ code: 'ERR_NETWORK' })).toBe(true);
+    expect(isPersonaMediaFallbackError(new Error('offline'))).toBe(true);
+    for (const status of [404, 405, 501]) {
+      expect(isPersonaMediaFallbackError(responseError(status))).toBe(true);
+    }
+    for (const code of ['media_upload_disabled', 'media_disabled', 'media_storage_unavailable']) {
+      expect(isPersonaMediaFallbackError(responseError(503, code))).toBe(true);
+    }
+    // Validation/auth/rate-limit and generic server errors must surface typed.
+    for (const status of [400, 401, 403, 413, 415, 422, 429, 500, 502]) {
+      expect(isPersonaMediaFallbackError(responseError(status))).toBe(false);
+    }
+    expect(isPersonaMediaFallbackError(responseError(503, 'other'))).toBe(false);
+    expect(
+      isPersonaMediaFallbackError(new PersonaMediaUploadError('media_too_large', 'too large')),
+    ).toBe(false);
   });
 });

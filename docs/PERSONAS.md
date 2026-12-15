@@ -47,20 +47,37 @@ behavior preset, never a model.
   key is auto-generated on create), description (≤ 120) with a live character
   counter and Source / Custom / Reset-to-source indicator, inline tag chips
   (up to 8, label ≤ 32, optional icon/logo), contract icon palette, accent,
-  reply language and language notes (≤ 500). Avatar upload supports file
+  reply language and language notes (≤ 500). The description provenance
+  indicator uses the server-provided inherited source description (seed or
+  duplicate source): `Source` when unchanged, `Custom` when edited, and
+  `Reset to source` when that source exists; a hand-authored persona has no
+  source and shows `Custom` without a reset action. Avatar upload supports file
   picker, drag/drop, paste and a square crop/zoom dialog with progress and
   typed errors (PNG/JPEG/WebP, 5 MiB raw cap; server re-encodes/strips metadata
   and stores a content-addressed per-tenant asset + thumbnail; ≤ 512 px /
   ≤ 96 KiB). Tag logos use the same upload path at ≤ 128 px / ≤ 32 KiB.
   Removing clears the asset references; list/bootstrap render thumbnail URLs
-  and detail/editor the full URL through the authenticated tenant-scoped
+  and detail/editor the full URL through the authenticated
   `/api/v1/personas/media/{asset_id}` and `/thumb` routes (immutable cache
-  headers, no remote URLs). Data URLs remain the portable/import/export and
-  offline fallback, and an unavailable/failed upload or
-  `ai.personas_media_upload_enabled=false` falls back seamlessly to the client
-  data-URL encode path; `ai.personas_media_enabled` disables persona media
-  end-to-end. Contract `{asset_id, url}` avatar refs and tag `asset_id`/`url`
+  headers, no remote URLs). GET authorization is per asset: the uploader and
+  callers who can see a referencing persona may read it (own private persona,
+  published tenant persona or admin-visible tenant draft, published global
+  system persona or system-admin draft); peer users cannot read another
+  user's private persona media, and unreferenced foreign asset ids answer 404.
+  Data URLs remain the portable/import/export and offline fallback. Only an
+  explicitly unavailable/disabled upload endpoint (`404`/`405`/`501`, network
+  failure, or `503` with `media_upload_disabled`/`media_disabled`/
+  `media_storage_unavailable`) falls back to the client data-URL encode path;
+  validation, auth, rate-limit and other server errors surface as typed
+  errors. The `ai.personas_media_upload_enabled` and `ai.personas_media_enabled`
+  flags are `system_settings` DB keys (`ai.personas_media_upload_enabled`
+  disables new uploads while existing refs remain readable; `ai.personas_media_enabled`
+  disables persona media end-to-end); they are not environment variables or
+  tiered `/settings/system` keys and are changed by operator/admin DB
+  maintenance. Contract `{asset_id, url}` avatar refs and tag `asset_id`/`url`
   travel through create/update/draft/publish/duplicate/restore/list/detail.
+  Unsaved/failed uploads are reclaimed by a daily reference-aware orphan sweep
+  after a 24 h TTL.
 - **Context row:** read-only model/runtime information — "Uses your configured
   chat model / task assignment" with a link to AI settings (personas never
   choose an LLM; providers, models and task assignments live in AI settings) —
@@ -74,7 +91,10 @@ behavior preset, never a model.
 - **Compact summary rows:** Languages & locales, Tools, Tool rules and
   Generation present a current-value summary with `+N` overflow and trailing
   chevron, expand inline with `aria-expanded` and Enter/Space keyboard support,
-  and are deep-linkable via section hash. The Tools matrix can only narrow
+  and are deep-linkable via stable `#persona-section-<key>` hashes (the target
+  row opens and scrolls into view on load, hash change and toggle). Version
+  history has a stable `#persona-section-history` id in addition to the list's
+  `?history=1` deep link. The Tools matrix can only narrow
   existing tools; always-on and managed rows are shown but not editable.
   Localized metadata keeps the locale dropdown with provenance/status badges,
   inline fields (name ≤ 40, description ≤ 120, notes ≤ 500), add/remove locale
@@ -83,8 +103,15 @@ behavior preset, never a model.
   fields.
 - **Preview JSON:** a collapsed row with Show/Hide and Copy (with a live copy
   announcement) showing the contract-only persona-pack payload for the current
-  saved/draft state (no secrets or internal fields), validated against the
-  persona contract in tests.
+  draft (no secrets or internal fields), validated against the persona
+  contract in tests. Identity, prompt, tags, tool rules and locale variants
+  follow the live draft; `variables_schema` is projected from the draft prompt
+  with the backend allowlist extractor, `content_hash` is computed with the
+  backend canonical algorithm, and the create key matches backend
+  `slugify_key` (including non-ASCII names). Server-owned fields the editor
+  cannot author (`status`, `created_by`, `generation`, `skill_defaults`,
+  `template_engine`, locale provenance/review and timestamps) reflect the
+  current saved draft/version.
 - **Sticky footer:** **Save & Create** on create, **Save** / **Save changes** on
   edit, **Publish** for admin draft flows; the primary action is disabled with a
   visible explanation while invalid, submitting or in conflict; Ctrl/Cmd+S,
@@ -95,12 +122,16 @@ behavior preset, never a model.
   blocked while the form is dirty, with an actionable stale-hash error.
 - **Version history:** compare any version with the current one (`TextDiffView`)
   and restore a stored version after confirmation (restore appends a new
-  published version and discards any pending draft).
+  published version, discards any pending draft and reclaims draft-only
+  assets).
 - **Skills:** hidden in health v1 because there is no runtime skill consumer.
 
 The layout is token-driven for light/dark themes, responsive down to narrow
-viewports, keeps 44 px touch targets, reduced-motion-safe transitions, bidi
-names and keyboard/axe-clean controls, with copy in all six shipped locales.
+viewports, keeps 44 px touch targets, reduced-motion-safe transitions,
+keyboard/axe-clean controls and copy in all six shipped locales. Persona name,
+description and language-notes inputs use `dir="auto"`, and the library persona
+cards/switcher wrap persona names in `<bdi>`; authored tag labels are plain
+inline data without extra bidi isolation.
 
 ## Picker and pending identity
 

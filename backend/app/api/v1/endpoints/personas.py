@@ -224,6 +224,26 @@ async def tool_rules_for(db: AsyncSession, version_id: UUID | None) -> list[tupl
     return [(row.tool_key, row.mode) for row in result.scalars().all()]
 
 
+async def _persona_source_description(db: AsyncSession, persona: AIPersona) -> str | None:
+    """The description this persona inherited from, when it has one.
+
+    A duplicate inherits its source persona's description; a seeded system
+    persona inherits the built-in seed description. A hand-authored persona
+    has no source fallback (``None``) — the editor then reflects it as custom.
+    """
+    if persona.forked_from_id is not None:
+        source = await db.get(AIPersona, persona.forked_from_id)
+        if source is not None and source.deleted_at is None:
+            return source.description
+    if persona.seed_key:
+        from app.ai.personas.builtins import BUILTIN_PERSONAS
+
+        for spec in BUILTIN_PERSONAS:
+            if spec["seed_key"] == persona.seed_key:
+                return str(spec["description"])
+    return None
+
+
 async def persona_payload(
     db: AsyncSession,
     persona: AIPersona,
@@ -266,6 +286,7 @@ async def persona_payload(
         draft=draft,
         media_enabled=media_on,
         thumb_media=thumb_media,
+        source_description=await _persona_source_description(db, persona),
     )
 
 
@@ -1174,7 +1195,11 @@ async def _serve_persona_media(
     current_user: TokenData,
 ) -> Response:
     result = await PersonaService(db).get_media_asset(
-        tenant_id=current_user.tenant_id, asset_id=asset_id, thumb=thumb
+        tenant_id=current_user.tenant_id,
+        asset_id=asset_id,
+        thumb=thumb,
+        user_id=current_user.user_id,
+        role=current_user.role,
     )
     if result is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found")

@@ -16,6 +16,12 @@ import type {
 } from '../../../../api/personas';
 import { useAccessStore } from '../../../../store/slices/accessSlice';
 import { PersonaEditorPage } from '../PersonaEditorPage';
+import {
+  buildPersonaPackPreview,
+  draftFromPersona,
+  emptyDraft,
+  slugifyPersonaKey,
+} from '../personaEditorModel';
 
 const api = vi.hoisted(() => ({
   getPersonaForScope: vi.fn(),
@@ -48,7 +54,10 @@ const api = vi.hoisted(() => ({
   uploadPersonaMedia: vi.fn(),
 }));
 
-vi.mock('../../../../api/personas', () => api);
+vi.mock('../../../../api/personas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../api/personas')>();
+  return { ...actual, ...api };
+});
 
 const general: Persona = {
   id: 'general',
@@ -67,6 +76,8 @@ const general: Persona = {
   status: 'published',
   copyable: true,
   forked_from_id: null,
+  created_by: 'author-1',
+  source_description: 'Balanced help.',
   current_version_id: 'v1',
   has_draft: false,
   draft_revision: null,
@@ -137,6 +148,26 @@ const toolsResponse: PersonaToolsResponse = {
 };
 
 const defaultRow: PersonaDefault = { scope: 'user', persona_id: 'general', locked: false };
+
+const scrollIntoViewMock = vi.fn();
+const schemaPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../../../../contracts/personas/persona.schema.json',
+);
+const personaSchema = JSON.parse(readFileSync(schemaPath, 'utf8')) as Schema;
+const validatePersonaSchema = makeValidator(personaSchema);
+
+function expectValidPersonaPack(payload: unknown) {
+  expect(validatePersonaSchema(payload, personaSchema, '$')).toEqual([]);
+}
+
+function personaWith(overrides: Partial<Persona> = {}): Persona {
+  return {
+    ...general,
+    ...overrides,
+    current_version: overrides.current_version ?? general.current_version,
+  };
+}
 
 function setAccess(permissions: string[]) {
   useAccessStore.setState({
@@ -292,6 +323,11 @@ function makeValidator(rootSchema: Schema): Validator {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  scrollIntoViewMock.mockReset();
+  Object.defineProperty(Element.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoViewMock,
+  });
   setAccess(['persona:read', 'persona:write']);
   api.getPersonaForScope.mockResolvedValue(general);
   api.getPersonaTools.mockResolvedValue(toolsResponse);
@@ -338,6 +374,17 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
     await user.click(screen.getByRole('button', { name: 'Reset to source' }));
     expect(screen.getByLabelText('Description')).toHaveValue('Balanced help.');
     expect(screen.getByTestId('persona-description-source')).toHaveTextContent('Source');
+  });
+
+  it('shows Custom for hand-authored descriptions with no source fallback and no reset claim', async () => {
+    api.getPersonaForScope.mockResolvedValue(
+      personaWith({ source_description: null, description: 'Hand-authored copy.' }),
+    );
+    renderEditor();
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    expect(screen.getByTestId('persona-description-custom')).toHaveTextContent('Custom');
+    expect(screen.queryByTestId('persona-description-source')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset to source' })).not.toBeInTheDocument();
   });
 
   it('keeps a sticky footer state matrix with invalid/pristine/dirty/saving/saved and conflict explanations', async () => {
@@ -499,7 +546,7 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
     expect(generation).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('No custom generation settings are stored.')).toBeInTheDocument();
 
-    // Deep linkable section hash expands the target row on load.
+    // Deep linkable section hash expands the target row on load and scrolls it into view.
     const deep = renderEditor('/settings/personas/general#persona-section-generation');
     await waitFor(() =>
       expect(within(deep.container).getByRole('button', { name: /Generation/ })).toHaveAttribute(
@@ -507,6 +554,39 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
         'true',
       ),
     );
+    await waitFor(() => expect(scrollIntoViewMock).toHaveBeenCalled());
+    expect(document.getElementById('persona-section-generation')).toBeInTheDocument();
+    expect(document.getElementById('persona-section-changes')).not.toBeInTheDocument();
+  });
+
+  it('scrolls the section on toggle and supports the version-history hash id', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = {
+      ...general,
+      scope: 'tenant' as const,
+      user_id: null,
+      tenant_id: 't1',
+    };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    const rules = screen.getByRole('button', { name: /Tool rules/ });
+    await user.click(rules);
+    expect(rules).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(scrollIntoViewMock).toHaveBeenCalled());
+
+    scrollIntoViewMock.mockReset();
+    const history = renderEditor(
+      '/admin/tenant/personas/general#persona-section-history',
+      'tenant',
+    );
+    await waitFor(() =>
+      expect(within(history.container).getByTestId('persona-history-section')).toHaveFocus(),
+    );
+    await waitFor(() => expect(scrollIntoViewMock).toHaveBeenCalled());
+    expect(
+      within(history.container).getByTestId('persona-history-section').id,
+    ).toBe('persona-section-history');
   });
 
   it('opens the unsaved prompt diff from View changes', async () => {
@@ -542,13 +622,7 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
     const pre = screen.getByTestId('persona-preview-json');
     const payload = JSON.parse(pre.textContent ?? '{}');
 
-    const schemaPath = join(
-      dirname(fileURLToPath(import.meta.url)),
-      '../../../../../../contracts/personas/persona.schema.json',
-    );
-    const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as Schema;
-    const validate = makeValidator(schema);
-    expect(validate(payload, schema, '$')).toEqual([]);
+    expectValidPersonaPack(payload);
     const serialized = pre.textContent ?? '';
     for (const internal of ['draft_hash', 'seed_key', 'media_omitted', 'has_draft', 'current_version', 'api_key']) {
       expect(serialized).not.toContain(internal);
@@ -704,6 +778,226 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
       HTMLCanvasElement.prototype.getContext = originalGetContext;
       HTMLCanvasElement.prototype.toDataURL = originalToDataURL;
     }
+  });
+
+  it('surfaces typed upload errors for validation, auth, rate-limit and server failures without fallback', async () => {
+    for (const { status, code, message } of [
+      {
+        status: 422,
+        code: 'avatar_invalid',
+        message: 'The server rejected this image. Check the file type and size and try again.',
+      },
+      {
+        status: 401,
+        code: 'unauthorized',
+        message:
+          'You do not have permission to upload persona media. Sign in again or contact an administrator.',
+      },
+      {
+        status: 429,
+        code: 'rate_limited',
+        message: 'Too many uploads. Wait a moment and try again.',
+      },
+      {
+        status: 500,
+        code: 'internal_error',
+        message: 'The server could not process the upload. Try again later.',
+      },
+    ]) {
+      api.uploadPersonaMedia.mockReset();
+      api.uploadPersonaMedia.mockRejectedValue({
+        response: { status, data: { detail: { code, message } } },
+      });
+      api.updatePersonaForScope.mockClear();
+      const user = userEvent.setup();
+      const { container, unmount } = renderEditor();
+      await screen.findByPlaceholderText('e.g. Ward handoff');
+      const picker = container.querySelector('[data-as="persona-avatar-picker"]') as HTMLElement;
+      const input = picker.querySelector('input[type="file"]') as HTMLInputElement;
+      const file = new File(['fake'], 'avatar.png', { type: 'image/png' });
+      fireEvent.change(input, { target: { files: [file] } });
+      await user.click(await screen.findByRole('button', { name: 'Apply crop' }));
+      expect(await screen.findByTestId('persona-upload-error')).toHaveTextContent(message);
+      expect(picker.querySelector('img')).not.toBeInTheDocument();
+      await user.type(screen.getByPlaceholderText('e.g. Ward handoff'), '!');
+      fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+      await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
+      const payload = api.updatePersonaForScope.mock.calls[0][2];
+      expect(payload.avatar).toBeNull();
+      unmount();
+    }
+  });
+
+  it('builds schema-valid previews for dirty drafts, creates, tenant/system scopes and engines', () => {
+    const base = personaWith({
+      description: 'Balanced help.',
+      avatar: null,
+      tags: [],
+      source_description: null,
+      created_by: 'author-1',
+      current_version: {
+        ...general.current_version!,
+        prompt_template: 'Hello {{user.first_name}}',
+        language_notes: '',
+        response_language: 'auto',
+        default_locale: 'en',
+        generation_config: {},
+        skill_defaults: [],
+        tool_rules: [],
+        variables_schema: {},
+        template_engine: 'restricted',
+      },
+    });
+    const draft = draftFromPersona(base, []);
+    const pristine = buildPersonaPackPreview(draft, base, 'user');
+    expectValidPersonaPack(pristine);
+    expect(pristine.version).toMatchObject({
+      content_hash: 'f1083c3781b6153471411710ba583ffe78e296e56dfef6e58c6b6a1d06c760ee',
+    });
+    expect(pristine.persona).toMatchObject({
+      key: 'general',
+      created_by: 'author-1',
+    });
+
+    draft.name = 'Ward handoff';
+    draft.description = 'Read-only summaries';
+    draft.icon = 'heart-pulse';
+    draft.accent = 'success';
+    draft.prompt_template = 'Hello {{user.first_name}}, today is {{today}}.';
+    draft.language_notes = 'Be concise.';
+    draft.response_language = 'auto';
+    draft.default_locale = 'en';
+    draft.tool_rules = { get_patient_summary: 'allow', search_medications: 'deny' };
+    draft.tags = [{ label: 'Cardiology', icon: 'heart' }];
+    draft.locale_variants = {
+      el: {
+        name: 'Παράδοση βάρδιας',
+        description: 'Περίληψη',
+        language_notes: '',
+        source: 'authored',
+        status: 'draft',
+      },
+    };
+    const richPersona = personaWith({
+      ...base,
+      key: 'ward-handoff',
+      name: 'Ward handoff',
+      description: 'Read-only summaries',
+      icon: 'heart-pulse',
+      accent: 'success',
+      avatar: null,
+      tags: [],
+      current_version: {
+        ...base.current_version!,
+        prompt_template: 'Hello {{user.first_name}}, today is {{today}}.',
+        language_notes: 'Be concise.',
+        generation_config: { temperature: 0.7, max_tokens: 1024, stop: ['END'] },
+        skill_defaults: [
+          {
+            skill_key: 'clinical-summary',
+            skill_version_id: null,
+            activation: 'always',
+            variables: { lang: 'en' },
+            priority: 1,
+          },
+        ],
+        tool_rules: [
+          { tool_key: 'get_patient_summary', mode: 'allow' },
+          { tool_key: 'search_medications', mode: 'deny' },
+        ],
+      },
+    });
+    draft.avatar = null;
+    draft.avatar_asset = null;
+    const rich = buildPersonaPackPreview(draft, richPersona, 'user');
+    expectValidPersonaPack(rich);
+    expect(rich.version).toMatchObject({
+      content_hash: '6c52bed30e79db234eef7d7a761f33ca580be437fb8e663f8c34144640c3cb0a',
+    });
+    expect((rich.version as { variables_schema: Record<string, unknown> }).variables_schema).toMatchObject({
+      today: { type: 'string', required: false, description: '' },
+    });
+    expect((rich.persona as { tags: unknown[] }).tags).toEqual([
+      { label: 'Cardiology', icon: 'heart' },
+    ]);
+
+    const userNew = buildPersonaPackPreview(
+      { ...emptyDraft(), name: 'Ärzte Team', description: 'Neu' },
+      null,
+      'user',
+    );
+    expectValidPersonaPack(userNew);
+    expect(userNew.persona).toMatchObject({
+      key: 'arzte-team',
+      status: 'published',
+      created_by: null,
+    });
+    const tenantNew = buildPersonaPackPreview(
+      { ...emptyDraft(), name: 'Ward handoff' },
+      null,
+      'tenant',
+    );
+    expectValidPersonaPack(tenantNew);
+    expect(tenantNew.persona).toMatchObject({
+      key: 'ward-handoff',
+      status: 'draft',
+      tenant_ref: 'current-tenant',
+      user_ref: null,
+    });
+    const systemNew = buildPersonaPackPreview(
+      { ...emptyDraft(), name: '医生助手' },
+      null,
+      'system',
+    );
+    expectValidPersonaPack(systemNew);
+    expect(systemNew.persona).toMatchObject({
+      key: 'p-persona',
+      status: 'draft',
+      tenant_ref: null,
+      user_ref: null,
+    });
+
+    const systemSeed = personaWith({
+      ...base,
+      scope: 'system',
+      tenant_id: null,
+      user_id: null,
+      current_version: { ...base.current_version!, template_engine: 'jinja_sandboxed' },
+    });
+    const systemDraft = draftFromPersona(systemSeed, []);
+    const systemPreview = buildPersonaPackPreview(systemDraft, systemSeed, 'system');
+    expectValidPersonaPack(systemPreview);
+    expect((systemPreview.version as { template_engine: string }).template_engine).toBe(
+      'jinja_sandboxed',
+    );
+
+    const tenantEngine = personaWith({
+      ...base,
+      scope: 'tenant',
+      user_id: null,
+      current_version: { ...base.current_version!, template_engine: 'jinja_sandboxed' },
+    });
+    const tenantPreview = buildPersonaPackPreview(
+      draftFromPersona(tenantEngine, []),
+      tenantEngine,
+      'tenant',
+    );
+    expectValidPersonaPack(tenantPreview);
+    expect((tenantPreview.version as { template_engine: string }).template_engine).toBe(
+      'restricted',
+    );
+  });
+
+  it('matches backend slugify_key for non-ASCII and edge names', () => {
+    expect(slugifyPersonaKey('Ward Handoff')).toBe('ward-handoff');
+    expect(slugifyPersonaKey('  Ärzte  Team ')).toBe('arzte-team');
+    expect(slugifyPersonaKey('Straße')).toBe('strasse');
+    expect(slugifyPersonaKey('Ομάδα Υγείας')).toBe('p-persona');
+    expect(slugifyPersonaKey('医生助手')).toBe('p-persona');
+    expect(slugifyPersonaKey('ab')).toBe('ab');
+    expect(slugifyPersonaKey('a')).toBe('a-persona');
+    expect(slugifyPersonaKey('---')).toBe('p-persona');
+    expect(slugifyPersonaKey('A'.repeat(70))).toBe('a'.repeat(64));
   });
 
   it('removes an existing asset avatar and clears the asset ref on save', async () => {

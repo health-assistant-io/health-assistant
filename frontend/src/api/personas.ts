@@ -106,6 +106,8 @@ export interface Persona {
   status: PersonaStatus;
   copyable: boolean;
   forked_from_id: string | null;
+  created_by?: string | null;
+  source_description?: string | null;
   current_version_id: string | null;
   has_draft: boolean;
   draft_revision: number | null;
@@ -330,6 +332,37 @@ export function personaMediaErrorCode(error: unknown): string | null {
   if (detail?.code) return detail.code;
   const direct = (error as { code?: unknown })?.code;
   return typeof direct === 'string' && direct !== 'ERR_NETWORK' ? direct : null;
+}
+
+const MEDIA_FALLBACK_503_CODES = new Set([
+  'media_upload_disabled',
+  'media_disabled',
+  'media_storage_unavailable',
+]);
+
+/**
+ * Only an explicitly unavailable/disabled endpoint or a network offline
+ * condition may fall back to the client data-URL encode path. Validation,
+ * auth, rate-limit and other server errors surface as typed errors.
+ */
+export function isPersonaMediaFallbackError(error: unknown): boolean {
+  if (error instanceof PersonaMediaUploadError) return false;
+  const status = personaErrorStatus(error);
+  if (status === 0) return true;
+  if (status === 404 || status === 405 || status === 501) return true;
+  const code = personaMediaErrorCode(error);
+  if (status === 503 && code && MEDIA_FALLBACK_503_CODES.has(code)) return true;
+  if (status === null) {
+    const rawCode = (error as { code?: unknown })?.code;
+    if (
+      typeof rawCode === 'string' &&
+      ['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(rawCode)
+    ) {
+      return true;
+    }
+    return !(error as { response?: unknown })?.response;
+  }
+  return false;
 }
 
 export async function getPersonaBootstrap(sessionId?: string | null): Promise<PersonaBootstrap> {

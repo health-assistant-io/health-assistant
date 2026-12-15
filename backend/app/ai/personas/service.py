@@ -55,6 +55,7 @@ from app.ai.personas.media import (
     MediaError,
     asset_id_valid,
     assets_with_bytes,
+    authorized_media_asset_rows,
     create_or_get_asset,
     data_url_decoded_size,
     delete_stored_keys,
@@ -885,7 +886,12 @@ class PersonaService:
         return total
 
     async def _validate_media_payload(
-        self, *, tenant_id: UUID | None, avatar: Any, tags: Any
+        self,
+        *,
+        tenant_id: UUID | None,
+        avatar: Any,
+        tags: Any,
+        cross_tenant_allowed: set[str] | None = None,
     ) -> int:
         refs = extract_asset_refs(avatar, tags)
         if refs and tenant_id is None:
@@ -896,7 +902,13 @@ class PersonaService:
             )
         try:
             rows = (
-                await assets_with_bytes(self.db, tenant_id=tenant_id, avatar=avatar, tags=tags)
+                await assets_with_bytes(
+                    self.db,
+                    tenant_id=tenant_id,
+                    avatar=avatar,
+                    tags=tags,
+                    cross_tenant_allowed=cross_tenant_allowed,
+                )
                 if refs and tenant_id is not None
                 else {}
             )
@@ -993,13 +1005,25 @@ class PersonaService:
         return asset
 
     async def get_media_asset(
-        self, *, tenant_id: UUID | None, asset_id: str, thumb: bool = False
+        self,
+        *,
+        tenant_id: UUID | None,
+        asset_id: str,
+        thumb: bool = False,
+        user_id: UUID | None = None,
+        role: str | None = None,
     ) -> tuple[AIPersonaMediaAsset, bytes] | None:
         if tenant_id is None or not await persona_media_enabled(self.db):
             return None
-        from app.ai.personas.media import find_any_asset_for_kinds, read_asset_bytes
+        from app.ai.personas.media import read_asset_bytes
 
-        rows = await find_any_asset_for_kinds(self.db, tenant_id=tenant_id, asset_id=asset_id)
+        rows = await authorized_media_asset_rows(
+            self.db,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            role=role,
+            asset_id=asset_id,
+        )
         if not rows:
             return None
         # If the same canonical bytes exist for both kinds, prefer the avatar
@@ -1641,8 +1665,25 @@ class PersonaService:
                     fields=[{"field": "avatar", "categories": ["media_disabled"]}],
                 )
         else:
+            cross_tenant_allowed: set[str] | None = None
+            if persona.scope == "system":
+                cross_tenant_allowed = {
+                    asset_id for _kind, asset_id in extract_asset_refs(base_avatar, base_tags)
+                }
+                for version_row in versions:
+                    if isinstance(version_row.identity, Mapping):
+                        cross_tenant_allowed.update(
+                            asset_id
+                            for _kind, asset_id in extract_asset_refs(
+                                version_row.identity.get("avatar"),
+                                version_row.identity.get("tags"),
+                            )
+                        )
             await self._validate_media_payload(
-                tenant_id=media_tenant, avatar=normalized_avatar, tags=normalized_tags
+                tenant_id=media_tenant,
+                avatar=normalized_avatar,
+                tags=normalized_tags,
+                cross_tenant_allowed=cross_tenant_allowed,
             )
         previous_asset_ids = {
             asset_id for _kind, asset_id in extract_asset_refs(base_avatar, base_tags)
@@ -2025,13 +2066,18 @@ class PersonaService:
         next_avatar = snapshot.get("avatar", persona.avatar)
         next_tags = snapshot.get("tags", list(persona.tags or []))
         _validate_icon_accent(next_icon, next_accent)
+        media_tenant = await self._media_tenant_for(media_tenant_id or persona.tenant_id, actor_id)
         if await persona_media_enabled(self.db):
+            cross_tenant_allowed: set[str] | None = None
+            if persona.scope == "system":
+                cross_tenant_allowed = {
+                    asset_id for _kind, asset_id in extract_asset_refs(next_avatar, next_tags)
+                }
             await self._validate_media_payload(
-                tenant_id=await self._media_tenant_for(
-                    media_tenant_id or persona.tenant_id, actor_id
-                ),
+                tenant_id=media_tenant,
                 avatar=next_avatar,
                 tags=next_tags,
+                cross_tenant_allowed=cross_tenant_allowed,
             )
         identity = _identity_snapshot(
             name=next_name,
@@ -2051,9 +2097,33 @@ class PersonaService:
         target_language_notes = target.language_notes
         target_generation = dict(target.generation_config or {})
         target_default_locale = target.default_locale or "en"
+        candidate_asset_ids: set[str] = set()
         draft = await self.get_draft(persona.id)
         if draft is not None:
+            candidate_asset_ids.update(
+                asset_id for _kind, asset_id in extract_asset_refs(draft.avatar, draft.tags)
+            )
             await self.db.delete(draft)
+        staged_rows = (
+            (
+                await self.db.execute(
+                    select(AIPersonaVersion).where(
+                        AIPersonaVersion.persona_id == persona.id,
+                        AIPersonaVersion.published_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for staged in staged_rows:
+            if isinstance(staged.identity, Mapping):
+                candidate_asset_ids.update(
+                    asset_id
+                    for _kind, asset_id in extract_asset_refs(
+                        staged.identity.get("avatar"), staged.identity.get("tags")
+                    )
+                )
         await self._delete_staged_versions(persona)
         await self.db.flush()
         versions = await self.list_versions(persona.id)
@@ -2109,6 +2179,8 @@ class PersonaService:
                 status_code=409,
             ) from exc
         await self.db.refresh(created)
+        if candidate_asset_ids and media_tenant is not None:
+            await reclaim_unreferenced_assets(media_tenant, candidate_asset_ids)
         return created
 
     async def _delete_staged_versions(self, persona: AIPersona) -> None:
@@ -2555,10 +2627,25 @@ class PersonaService:
             tags_normalized=True,
         )
         if await persona_media_enabled(self.db):
+            cross_tenant_allowed: set[str] | None = None
+            if scope == "system":
+                cross_tenant_allowed = {
+                    asset_id for _kind, asset_id in extract_asset_refs(persona.avatar, persona.tags)
+                }
+                for version_row in versions:
+                    if isinstance(version_row.identity, Mapping):
+                        cross_tenant_allowed.update(
+                            asset_id
+                            for _kind, asset_id in extract_asset_refs(
+                                version_row.identity.get("avatar"),
+                                version_row.identity.get("tags"),
+                            )
+                        )
             await self._validate_media_payload(
                 tenant_id=await self._media_tenant_for(media_tenant_id or tenant_id, actor_id),
                 avatar=normalized_avatar,
                 tags=normalized_tags,
+                cross_tenant_allowed=cross_tenant_allowed,
             )
         else:
             normalized_avatar, normalized_tags = strip_media(normalized_avatar, normalized_tags)
