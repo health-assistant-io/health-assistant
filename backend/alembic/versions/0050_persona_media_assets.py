@@ -64,7 +64,7 @@ def _policies() -> None:
 def upgrade() -> None:
     bind = op.get_bind()
     op.create_table(
-        _TABLE,
+        "ai_persona_media_assets",
         sa.Column(
             "id",
             sa.UUID(),
