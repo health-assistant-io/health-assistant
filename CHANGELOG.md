@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   paging; scope/ownership-aware actions (edit/view, duplicate through the
   scoped endpoint, default/lock, publish, version history, archive/delete);
   inherited default chain display; tag chips; and no horizontal scroll. The
-  editor adopts `@neuronection/assistant-ui@^0.99.0`: avatar and tag editors
+  editor adopts `@neuronection/assistant-ui@^0.99.2`: avatar and tag editors
   (snake_case ↔ camelCase payload mapping), full contract icon/accent pickers,
   the locale dropdown editor with add/remove and source-language
   (`default_locale`) editing, reply-language combobox, locale review
@@ -48,6 +48,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (previously every update returned 422), and the admin list duplicate button
   calls the scoped duplicate endpoint instead of hand-building a create
   payload that dropped avatar/tags/skills/locales.
+- Persona writes are hardened after independent review: admin skill-pack
+  validation is scoped to the destination persona, publish rejects stale draft
+  revisions after the draft is gone, locale review resets when reviewed content
+  changes, dedicated locale/tool/skill endpoints accept PHI attestation and
+  reject duplicate locale codes, request bodies have an aggregate 1 MiB cap
+  with write rate limiting on user and admin mutations, list/bootstrap media
+  is bounded with deterministic omission metadata, and duplicate names follow
+  the request language. Picking any persona recovers a blocked
+  pinned-unavailable state; admin creates/duplicates stage drafts correctly;
+  stale locked defaults release their lock; legacy history without persona
+  metadata is no longer misattributed; and `history=1` deep links focus the
+  version section.
 
 ## [v0.17.1] - 2026-12-15
 
