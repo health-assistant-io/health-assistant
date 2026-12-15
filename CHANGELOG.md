@@ -11,6 +11,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Persona cards, avatars/tags editor and localized-metadata UX.** The persona
+  list is now a responsive card grid with search, scope/status/tag filters and
+  paging; scope/ownership-aware actions (edit/view, duplicate through the
+  scoped endpoint, default/lock, publish, version history, archive/delete);
+  inherited default chain display; tag chips; and no horizontal scroll. The
+  editor adopts `@neuronection/assistant-ui@^0.99.0`: avatar and tag editors
+  (snake_case ↔ camelCase payload mapping), full contract icon/accent pickers,
+  the locale dropdown editor with add/remove and source-language
+  (`default_locale`) editing, reply-language combobox, locale review
+  controls, discard-draft, version history diff/restore (`TextDiffView`) and
+  the publish dialog with diff, required note, dirty guard and stale-hash
+  error. Saves sync draft and baseline from the server response, PATCH omits
+  `template_engine` (fixing the 422), and the inactive health-v1 skills editor
+  is hidden.
+- **Persona picker and focused settings navigation.** The chat switcher shows
+  avatars/tags/filters/search, wires the header **Manage personas** action, and
+  computes unavailable/tool-loss row state from bootstrap data; duplicate stays
+  on the persona cards/editor (library 0.99.1 removes the picker footer
+  "New persona" and per-row copy buttons). Pending identity is shown on the
+  trigger/picker row with a Pending badge (D1) and no redundant pending strip —
+  only actionable blocked/archived/error notices remain. Settings, profile and
+  admin settings routes now unmount the primary app sidebar/header nav and
+  render exactly one settings/admin navigation with a history-aware Back to
+  app; out-of-shell admin dashboards get one focused admin header with Back to
+  admin home. Persona surfaces use design tokens (no hard-coded
+  slate/blue/emerald/amber/red palette), library inputs/buttons/comboboxes with
+  focus-visible states, reduced-motion-safe skeletons, 44 px touch targets,
+  `<bdi>` names and six-locale copy.
+
+### Fixed
+
+- Editing a user or admin persona no longer sends `template_engine` on PATCH
+  (previously every update returned 422), and the admin list duplicate button
+  calls the scoped duplicate endpoint instead of hand-building a create
+  payload that dropped avatar/tags/skills/locales.
+
 ## [v0.17.1] - 2026-12-15
 
 ### Changed

@@ -24,10 +24,16 @@ function persona(overrides: Partial<Persona> & Pick<Persona, 'id' | 'name'>): Pe
     description: '',
     icon: 'sparkles',
     accent: 'neutral',
+    avatar: null,
+    tags: [],
+    default_locale: 'en',
     status: 'published',
     copyable: true,
     forked_from_id: null,
     current_version_id: 'v1',
+    has_draft: false,
+    draft_revision: null,
+    draft_hash: null,
     created_at: null,
     updated_at: null,
     current_version: {
@@ -132,16 +138,7 @@ async function openPicker(user = userEvent.setup()) {
 
 async function expectNoAxeViolations() {
   const results = await axe(document.body);
-  // The family ChatDrawer's resize separator omits aria-valuenow (a library
-  // concern outside the persona surface); every other violation fails here.
-  const violations = results.violations.filter(
-    (violation) =>
-      violation.id !== 'aria-required-attr' ||
-      !violation.nodes.every((node) =>
-        node.target.some((target) => String(target).includes('group')),
-      ),
-  );
-  expect(violations).toEqual([]);
+  expect(results.violations).toEqual([]);
 }
 
 describe('persona accessibility (plan 87c T4/A19/A20/A21)', () => {
@@ -205,11 +202,22 @@ describe('persona accessibility (plan 87c T4/A19/A20/A21)', () => {
     await expectNoAxeViolations();
   });
 
-  it('has no axe violations for the pending strip in the drawer', async () => {
+  it('renders no pending strip (identity lives on the trigger) and has no axe violations', async () => {
     renderInDrawer(
       controller({ pendingId: ward.id, pendingName: ward.name }),
     );
     await expectNoAxeViolations();
-    expect(screen.getByTestId('persona-pending-strip')).toBeInTheDocument();
+    expect(screen.queryByTestId('persona-pending-strip')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Persona: Ward handoff. Change persona — Pending, applies from your next message',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('has no axe violations for an actionable blocked strip in the drawer', async () => {
+    renderInDrawer(controller({ blocked: true }));
+    await expectNoAxeViolations();
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose another persona to continue.');
   });
 });

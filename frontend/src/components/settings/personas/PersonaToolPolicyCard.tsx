@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,13 @@ import {
   type ToolPolicy,
   type ToolPolicyRule,
 } from '../../../api/personas';
+import {
+  Badge,
+  Button,
+  Combobox,
+  Input,
+  Skeleton,
+} from './personaUi';
 
 type Decision = 'inherit' | 'allow' | 'deny';
 
@@ -37,7 +44,7 @@ export function PersonaToolPolicyCard({ scope }: { scope: 'tenant' | 'system' })
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -66,6 +73,8 @@ export function PersonaToolPolicyCard({ scope }: { scope: 'tenant' | 'system' })
       cancelled = true;
     };
   }, [scope, t]);
+
+  useEffect(() => load(), [load]);
 
   const available = useMemo(
     () => tools.filter((tool) => tool.available && !tool.locked),
@@ -102,133 +111,149 @@ export function PersonaToolPolicyCard({ scope }: { scope: 'tenant' | 'system' })
     }
   };
 
+  const decisionOptions = useMemo(
+    () =>
+      DECISIONS.map((decision) => ({
+        value: decision,
+        label:
+          decision === 'inherit'
+            ? t('persona_editor.tool_policy_inherit')
+            : decision === 'allow'
+              ? t('persona_editor.tool_policy_allow')
+              : t('persona_editor.tool_policy_deny'),
+      })),
+    [t],
+  );
+
   return (
-    <details className="mt-6 rounded-xl border border-slate-200 dark:border-dark-border bg-white dark:bg-dark-surface">
-      <summary className="flex cursor-pointer items-center gap-2 px-5 py-4 text-sm font-semibold text-slate-900 dark:text-dark-text">
-        <ShieldCheck className="h-4 w-4" aria-hidden />
-        {t('persona_editor.tool_policy_title')}
-      </summary>
-      <div className="space-y-4 border-t border-slate-100 px-5 py-4 dark:border-dark-border">
-        <p className="text-xs text-slate-500 dark:text-dark-muted">
+    <section
+      className="mt-6 rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface)]"
+      aria-labelledby="persona-tool-policy-heading"
+      data-as="persona-tool-policy"
+    >
+      <div className="flex items-center gap-2 border-b border-[var(--as-border)] px-4 py-3 sm:px-5">
+        <ShieldCheck className="size-4 text-[var(--as-muted-fg)]" aria-hidden />
+        <h3
+          id="persona-tool-policy-heading"
+          className="text-sm font-semibold text-[var(--as-fg)]"
+        >
+          {t('persona_editor.tool_policy_title')}
+        </h3>
+      </div>
+      <div className="space-y-4 px-4 py-4 sm:px-5">
+        <p className="text-xs text-[var(--as-muted-fg)]">
           {t('persona_editor.tool_policy_hint')}
         </p>
 
         {loading && (
-          <p className="text-sm text-slate-500" role="status" aria-busy="true">
-            {t('common.loading')}
-          </p>
+          <div className="space-y-2" role="status" aria-busy="true">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <span className="sr-only">{t('common.loading')}</span>
+          </div>
         )}
 
-        {error && (
-          <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+        {!loading && error && (
+          <p
+            className="text-sm text-[var(--as-danger)]"
+            role="alert"
+          >
             {error}
           </p>
+        )}
+        {!loading && error && (
+          <Button type="button" size="sm" variant="outline" onClick={() => load()}>
+            {t('persona_editor.retry')}
+          </Button>
         )}
 
         {!loading && !error && (
           <>
-            <label className="block text-sm font-medium text-slate-700 dark:text-dark-muted">
-              {t('persona_editor.tool_policy_mode')}
-              <select
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-dark-border dark:bg-dark-border dark:text-dark-text"
-                value={mode}
-                onChange={(event) => {
-                  setSaved(false);
-                  setMode(event.target.value === 'closed' ? 'closed' : 'open');
-                }}
-              >
-                <option value="open">{t('persona_editor.tool_policy_open')}</option>
-                <option value="closed">{t('persona_editor.tool_policy_closed')}</option>
-              </select>
-            </label>
+            <Combobox
+              id="persona-tool-policy-mode"
+              label={t('persona_editor.tool_policy_mode')}
+              options={[
+                { value: 'open', label: t('persona_editor.tool_policy_open') },
+                { value: 'closed', label: t('persona_editor.tool_policy_closed') },
+              ]}
+              value={mode}
+              onChange={(value) => {
+                setSaved(false);
+                setMode(value === 'closed' ? 'closed' : 'open');
+              }}
+            />
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500 dark:border-dark-border">
-                    <th scope="col" className="py-2 pr-3 font-medium">
-                      {t('persona_editor.column_name')}
-                    </th>
-                    <th scope="col" className="py-2 pr-3 font-medium">
-                      {t('persona_editor.tool_policy_decision')}
-                    </th>
-                    <th scope="col" className="py-2 font-medium">
-                      {t('persona_editor.tool_policy_locked')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tools.map((tool) => {
-                    const row = rows[tool.tool_key] ?? { decision: 'inherit', locked: false };
-                    return (
-                      <tr key={tool.tool_key} className="border-b border-slate-50 dark:border-dark-border/50">
-                        <td className="py-2 pr-3">
-                          <span className="font-mono text-xs">{tool.tool_key}</span>
-                          {!tool.available && (
-                            <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
-                              {t('persona_editor.tools_unavailable')}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <label className="sr-only" htmlFor={`policy-${tool.tool_key}`}>
-                            {t('persona_editor.tool_policy_decision')} — {tool.tool_key}
-                          </label>
-                          <select
-                            id={`policy-${tool.tool_key}`}
-                            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-dark-border dark:bg-dark-border dark:text-dark-text"
-                            value={row.decision}
-                            onChange={(event) =>
-                              update(tool.tool_key, {
-                                decision: event.target.value as Decision,
-                              })
-                            }
-                          >
-                            {DECISIONS.map((decision) => (
-                              <option key={decision} value={decision}>
-                                {decision === 'inherit'
-                                  ? t('persona_editor.tool_policy_inherit')
-                                  : decision === 'allow'
-                                    ? t('persona_editor.tool_policy_allow')
-                                    : t('persona_editor.tool_policy_deny')}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                        <td className="py-2">
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4"
-                            checked={row.locked}
-                            disabled={row.decision === 'inherit'}
-                            aria-label={`${t('persona_editor.tool_policy_locked')} — ${tool.tool_key}`}
-                            onChange={(event) =>
-                              update(tool.tool_key, { locked: event.target.checked })
-                            }
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className="space-y-2" aria-label={t('persona_editor.tool_policy_title')}>
+              {tools.map((tool) => {
+                const row = rows[tool.tool_key] ?? { decision: 'inherit', locked: false };
+                return (
+                  <li
+                    key={tool.tool_key}
+                    className="flex flex-col gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] px-3 py-2 sm:flex-row sm:items-center"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-xs text-[var(--as-fg)]" dir="ltr">
+                          {tool.tool_key}
+                        </span>
+                        {!tool.available && (
+                          <Badge variant="warning">
+                            {t('persona_editor.tools_unavailable')}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="w-40">
+                        <Combobox
+                          id={`policy-${tool.tool_key}`}
+                          hideLabel
+                          label={`${t('persona_editor.tool_policy_decision')} — ${tool.tool_key}`}
+                          options={decisionOptions}
+                          value={row.decision}
+                          onChange={(value) =>
+                            update(tool.tool_key, {
+                              decision: value as Decision,
+                            })
+                          }
+                        />
+                      </div>
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-[var(--as-muted-fg)] max-sm:min-h-11">
+                        <Input
+                          type="checkbox"
+                          className="size-4"
+                          checked={row.locked}
+                          disabled={row.decision === 'inherit'}
+                          aria-label={`${t('persona_editor.tool_policy_locked')} — ${tool.tool_key}`}
+                          onChange={(event) =>
+                            update(tool.tool_key, { locked: event.target.checked })
+                          }
+                        />
+                        {t('persona_editor.tool_policy_locked')}
+                      </label>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
+              <Button
                 type="button"
+                size="sm"
                 onClick={() => void save()}
+                loading={saving}
                 disabled={saving}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="max-sm:min-h-11"
               >
                 {saving ? t('common.saving') : t('persona_editor.tool_policy_save')}
-              </button>
+              </Button>
               {saved && (
-                <span className="text-sm text-emerald-700 dark:text-emerald-400" role="status">
+                <span className="text-sm text-[var(--as-success)]" role="status">
                   {t('persona_editor.tool_policy_saved')}
                 </span>
               )}
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-[var(--as-muted-fg)]">
                 {t('persona_editor.tool_policy_count', {
                   count: available.length,
                   total: tools.length,
@@ -236,13 +261,13 @@ export function PersonaToolPolicyCard({ scope }: { scope: 'tenant' | 'system' })
               </span>
             </div>
             {policy && policy.rules.length > 0 && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[var(--as-muted-fg)]">
                 {t('persona_editor.tool_policy_current', { count: policy.rules.length })}
               </p>
             )}
           </>
         )}
       </div>
-    </details>
+    </section>
   );
 }

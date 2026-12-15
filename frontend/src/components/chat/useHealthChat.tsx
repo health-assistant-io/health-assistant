@@ -228,6 +228,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
     sessionId: currentSessionId,
     sending,
     hasPendingHitl,
+    navigateTo: navigate,
   });
   const personaRef = useRef(persona);
   personaRef.current = persona;

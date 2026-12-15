@@ -130,6 +130,12 @@
     "description": "The AI architecture of Health Assistant, a self-hosted health records platform. Provider-agnostic factory, OCR/NLP pipeline, agentic chatbot with human-in-the-loop proposals, per-tenant model configuration, and call-time cost provenance with tenant price overrides."
    },
    {
+    "id": "personas",
+    "file": "PERSONAS.md",
+    "title": "Personas & Scoped Behavior Presets",
+    "description": "How Health Assistant personas work: scoped user/tenant/system behavior presets, card list and filters, identity/avatar/tags editor, localized metadata with source language and review, version history and restore, admin draft/publish flow, and the chat picker's pending identity."
+   },
+   {
     "id": "extraction-pipeline",
     "file": "EXTRACTION_PIPELINE.md",
     "title": "Document Extraction Pipeline",

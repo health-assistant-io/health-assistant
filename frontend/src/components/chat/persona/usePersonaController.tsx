@@ -10,13 +10,16 @@ import React, {
 import { useTranslation } from 'react-i18next';
 
 import {
+  duplicatePersona as duplicatePersonaApi,
   getPersonaBootstrap,
   personaErrorCode,
   setPersonaDefault,
   switchSessionPersona,
   type Persona,
   type PersonaDefault,
+  type PersonaTool,
 } from '../../../api/personas';
+import { personaEditorPath, personaListPath } from '../../../config/settingsRoutes';
 
 /**
  * One persona reply. `personaName` is the app-side turn attribution used for
@@ -33,13 +36,26 @@ export interface PersonaController {
   /** The persona that owns the conversation's history; flips on the next send. */
   activeId: string | null;
   activeName: string | null;
-  /** The chosen-but-not-yet-used persona (trigger keeps `activeId` + Pending). */
+  /**
+   * The chosen-but-not-yet-used persona. D1 (plan 243): the trigger renders
+   * this pending identity + Pending badge; the effective persona/attribution
+   * flips when the next message is sent.
+   */
   pendingId: string | null;
   pendingName: string | null;
   switching: boolean;
   offline: boolean;
   /** A tombstoned/deleted persona blocks the next send until the user switches. */
   blocked: boolean;
+  /** Bootstrap tool data used to compute per-row unavailable/tool-loss state. */
+  toolCatalog?: PersonaTool[];
+  unavailableTools?: string[];
+  /** The session pin was deleted/archived and needs an explicit new choice. */
+  pinnedUnavailable?: boolean;
+  /** Library picker actions: create / manage / duplicate. */
+  onCreate?: () => void;
+  onManage?: () => void;
+  onDuplicate?: (personaId: string) => Promise<void> | void;
   listError: string | null;
   switchError: string | null;
   switchErrorCode: string | null;
@@ -92,12 +108,15 @@ interface UsePersonaControllerOptions {
   sending: boolean;
   /** A card or ask_user pause blocks the switch until it is resolved. */
   hasPendingHitl: boolean;
+  /** Router navigation hook for the picker's manage/create/duplicate actions. */
+  navigateTo?: (path: string) => void;
 }
 
 export function usePersonaController({
   sessionId,
   sending,
   hasPendingHitl,
+  navigateTo,
 }: UsePersonaControllerOptions): PersonaController {
   const { t } = useTranslation();
   const offline = !useOnlineStatus();
@@ -112,8 +131,15 @@ export function usePersonaController({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [previousId, setPreviousId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [toolCatalog, setToolCatalog] = useState<PersonaTool[]>([]);
+  const [unavailableTools, setUnavailableTools] = useState<string[]>([]);
+  const [pinnedUnavailable, setPinnedUnavailable] = useState(false);
 
-  const switchPromiseRef = useRef<Promise<boolean> | null>(null);
+  // Serialized switch chain + epoch: rapid A→B selections apply in order and
+  // stale responses are ignored instead of diverging from the server pin.
+  const switchChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const switchEpochRef = useRef(0);
+  const switchInFlightRef = useRef(false);
   const [blocked, setBlocked] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -160,9 +186,20 @@ export function usePersonaController({
       setEnabled(data.enabled);
       setPersonas(data.personas);
       setDefaultPersona(data.default ?? null);
+      setToolCatalog(data.tool_catalog ?? []);
+      setUnavailableTools(data.unavailable_tools ?? []);
 
-      const pinned = data.pinned?.persona_id ?? data.default?.persona_id ?? null;
+      const pinnedUnavailableFlag = Boolean(data.pinned_unavailable);
+      const pinnedId =
+        data.pinned?.persona_id ??
+        data.pinned_persona_id ??
+        data.default?.persona_id ??
+        null;
+      const pinned = pinnedUnavailableFlag
+        ? data.default?.persona_id ?? null
+        : pinnedId;
       serverIdRef.current = pinned;
+      setPinnedUnavailable(pinnedUnavailableFlag);
       // A local pending choice owns the trigger until the next send; a
       // background reload must not flip it early.
       if (pendingRef.current === null) {
@@ -170,9 +207,10 @@ export function usePersonaController({
       }
       if (
         data.enabled &&
-        pinned !== null &&
-        data.personas.length > 0 &&
-        !data.personas.some((persona) => persona.id === pinned)
+        (pinnedUnavailableFlag ||
+          (pinnedId !== null &&
+            data.personas.length > 0 &&
+            !data.personas.some((persona) => persona.id === pinnedId)))
       ) {
         setBlocked(true);
       } else if (pendingRef.current === null) {
@@ -202,18 +240,21 @@ export function usePersonaController({
         // applies the pending choice as soon as the id arrives.
         return Promise.resolve(true);
       }
-      if (switchPromiseRef.current !== null) {
-        return switchPromiseRef.current;
-      }
+      const epoch = ++switchEpochRef.current;
+      switchInFlightRef.current = true;
       setSwitching(true);
-      const run = (async (): Promise<boolean> => {
+      const run = switchChainRef.current.then(async (): Promise<boolean> => {
+        // A newer selection (or undo) superseded this queued request.
+        if (switchEpochRef.current !== epoch) return false;
         try {
           await switchSessionPersona(sid, { persona_id: personaId });
+          if (switchEpochRef.current !== epoch) return false;
           serverIdRef.current = personaId;
           appliedRef.current = true;
           setBlocked(false);
           return true;
         } catch (error) {
+          if (switchEpochRef.current !== epoch) return false;
           const code = personaErrorCode(error);
           setSwitchErrorCode(code);
           if (code === 'pending_hitl') {
@@ -229,13 +270,14 @@ export function usePersonaController({
           appliedRef.current = false;
           return false;
         } finally {
-          setSwitching(false);
+          if (switchEpochRef.current === epoch) {
+            switchInFlightRef.current = false;
+            setSwitching(false);
+          }
         }
-      })();
-      switchPromiseRef.current = run.finally(() => {
-        switchPromiseRef.current = null;
       });
-      return switchPromiseRef.current;
+      switchChainRef.current = run.catch(() => false);
+      return run;
     },
     [clearSwitchError, t],
   );
@@ -289,17 +331,37 @@ export function usePersonaController({
     if (pending === null) return;
     const previous = previousRef.current ?? activeRef.current;
     const wasApplied = appliedRef.current;
+    const hadInFlight = switchInFlightRef.current;
+    const epoch = ++switchEpochRef.current;
+    switchInFlightRef.current = false;
+    setSwitching(false);
     setPendingId(null);
     appliedRef.current = false;
     setPreviousId(null);
     clearSwitchError();
-    if (wasApplied && sessionIdRef.current !== null && previous !== null && previous !== pending) {
-      try {
-        await switchSessionPersona(sessionIdRef.current, { persona_id: previous });
-        serverIdRef.current = previous;
-      } catch {
-        setSwitchError(t('ai_chat.persona.undo_error'));
-      }
+    const sid = sessionIdRef.current;
+    if (
+      (wasApplied || hadInFlight) &&
+      sid !== null &&
+      previous !== null &&
+      previous !== pending
+    ) {
+      const revert = switchChainRef.current.then(async () => {
+        if (switchEpochRef.current !== epoch) return;
+        try {
+          await switchSessionPersona(sid, { persona_id: previous });
+          if (switchEpochRef.current === epoch) {
+            serverIdRef.current = previous;
+            appliedRef.current = false;
+          }
+        } catch {
+          if (switchEpochRef.current === epoch) {
+            setSwitchError(t('ai_chat.persona.undo_error'));
+          }
+        }
+      });
+      switchChainRef.current = revert.catch(() => undefined);
+      await revert;
     }
   }, [clearSwitchError, t]);
 
@@ -389,6 +451,28 @@ export function usePersonaController({
     setOpenSignal((value) => value + 1);
   }, []);
 
+  const openCreate = useCallback(() => {
+    navigateTo?.(personaEditorPath('user'));
+  }, [navigateTo]);
+
+  const openManage = useCallback(() => {
+    navigateTo?.(personaListPath('user'));
+  }, [navigateTo]);
+
+  const duplicatePersona = useCallback(
+    async (personaId: string) => {
+      clearSwitchError();
+      try {
+        const created = await duplicatePersonaApi(personaId);
+        navigateTo?.(personaEditorPath('user', created.id));
+      } catch (error) {
+        setSwitchErrorCode(personaErrorCode(error));
+        setSwitchError(tRef.current('persona_editor.duplicate_failed'));
+      }
+    },
+    [clearSwitchError, navigateTo],
+  );
+
   return {
     enabled,
     loading,
@@ -401,6 +485,12 @@ export function usePersonaController({
     switching,
     offline,
     blocked,
+    toolCatalog,
+    unavailableTools,
+    pinnedUnavailable,
+    onCreate: navigateTo ? openCreate : undefined,
+    onManage: navigateTo ? openManage : undefined,
+    onDuplicate: navigateTo ? duplicatePersona : undefined,
     listError,
     switchError,
     switchErrorCode,

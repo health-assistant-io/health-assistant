@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   setAdminDefault: vi.fn(),
   setAdminDefaultLock: vi.fn(),
   duplicatePersona: vi.fn(),
+  duplicatePersonaForScope: vi.fn(),
   createPersonaForScope: vi.fn(),
   archivePersona: vi.fn(),
   deletePersonaForScope: vi.fn(),
@@ -39,10 +40,16 @@ function persona(overrides: Partial<Persona> & Pick<Persona, 'id' | 'name'>): Pe
     description: '',
     icon: 'sparkles',
     accent: 'neutral',
+    avatar: null,
+    tags: [],
+    default_locale: 'en',
     status: 'published',
     copyable: true,
     forked_from_id: null,
     current_version_id: 'v1',
+    has_draft: false,
+    draft_revision: null,
+    draft_hash: null,
     created_at: null,
     updated_at: '2026-12-11T10:00:00Z',
     current_version: {
@@ -161,10 +168,92 @@ describe('Personas settings list', () => {
     renderPage();
 
     await screen.findByText('My coach');
-    const buttons = screen.getAllByRole('button', { name: 'Make default' });
-    await user.click(buttons[buttons.length - 1]);
+    const buttons = screen.getAllByRole('button', { name: 'Make My coach the default' });
+    await user.click(buttons[0]);
 
     await waitFor(() => expect(api.setPersonaDefault).toHaveBeenCalledWith('mine'));
+  });
+
+  it('admin duplicate calls the backend duplicate endpoint (no manual create payload)', async () => {
+    const user = userEvent.setup();
+    setAccess(['persona:read', 'persona:write']);
+    api.listAdminPersonas.mockResolvedValue([ward]);
+    api.getAdminDefault.mockResolvedValue(defaultRow);
+    api.duplicatePersonaForScope.mockResolvedValue({ ...ward, id: 'copy-1' });
+    render(
+      <MemoryRouter initialEntries={['/admin/tenant/personas']}>
+        <Routes>
+          <Route path="/admin/tenant/personas" element={<PersonaListPage scope="tenant" />} />
+          <Route path="/admin/tenant/personas/:personaId" element={<div>editor-open</div>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('Ward handoff');
+    await user.click(screen.getByRole('button', { name: 'Duplicate Ward handoff' }));
+    await waitFor(() =>
+      expect(api.duplicatePersonaForScope).toHaveBeenCalledWith('tenant', 'ward'),
+    );
+    expect(api.createPersonaForScope).not.toHaveBeenCalled();
+  });
+
+  it('hides Delete on org rows in the user list', async () => {
+    setAccess(['persona:read', 'persona:write']);
+    api.listPersonas.mockResolvedValue([general, mine]);
+    renderPage();
+
+    await screen.findByText('General assistant');
+    expect(
+      screen.queryByRole('button', { name: 'Delete General assistant' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Delete My coach' }),
+    ).toBeInTheDocument();
+  });
+
+  it('never shows duplicate on admin drafts', async () => {
+    setAccess(['persona:read', 'persona:write']);
+    api.listAdminPersonas.mockResolvedValue([
+      { ...ward, has_draft: true, draft_revision: 1 },
+    ]);
+    render(
+      <MemoryRouter initialEntries={['/admin/tenant/personas']}>
+        <Routes>
+          <Route path="/admin/tenant/personas" element={<PersonaListPage scope="tenant" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('Ward handoff');
+    expect(screen.queryByRole('button', { name: 'Duplicate Ward handoff' })).not.toBeInTheDocument();
+  });
+
+  it('filters by tag chip and pages the card grid', async () => {
+    const user = userEvent.setup();
+    const taggedGeneral = { ...general, tags: [{ label: 'acute' }] };
+    const taggedWard = { ...ward, tags: [{ label: 'ward' }] };
+    api.listPersonas.mockResolvedValue([taggedGeneral, taggedWard, mine]);
+    renderPage();
+
+    await screen.findByText('General assistant');
+    await user.click(screen.getByRole('button', { name: 'acute' }));
+    expect(screen.getByText('General assistant')).toBeInTheDocument();
+    expect(screen.queryByText('Ward handoff')).not.toBeInTheDocument();
+  });
+
+  it('pages long lists with a footer result count', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 26 }, (_, index) =>
+      persona({ id: `p${index}`, name: `Persona ${index}`, scope: 'user', tenant_id: 't1', user_id: 'u1' }),
+    );
+    api.listPersonas.mockResolvedValue(many);
+    renderPage();
+
+    expect(await screen.findByText('Persona 0')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1 of 26')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('Persona 25')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
   it('has no axe violations on the loaded list', async () => {

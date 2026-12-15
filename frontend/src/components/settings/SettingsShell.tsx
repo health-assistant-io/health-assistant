@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useAccessStore } from '../../store/slices/accessSlice';
 import type { SettingsNavItem, SettingsNavHeader, SettingsRole } from '../../config/settingsNav';
+import { getLastNonFocusedPath } from '../../config/focusedNav';
 import {
   SettingsShell as LibrarySettingsShell,
   type SettingsNavItem as LibraryNavItem,
@@ -18,8 +19,12 @@ interface SettingsShellProps {
 
 /**
  * Route glue around the library `SettingsShell`: maps the app's nav preset
- * (paths + i18n keys + role gating) onto the controlled library component
- * and renders the matched child route in the content pane.
+ * (paths + i18n keys + role gating) onto the controlled library component and
+ * renders the matched child route in the content pane.
+ *
+ * Plan 251 (ADR-0086): this is the ONE navigation visible on settings/admin
+ * routes — the app shell unmounts the primary sidebar there and the library
+ * `back` slot renders the history-aware Back to app control.
  */
 function SettingsShell({ nav, header }: SettingsShellProps) {
   const { t } = useTranslation();
@@ -48,8 +53,36 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
   // positions from the previous (longer) tab.
   const rootRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    rootRef.current?.closest('main')?.scrollTo({ top: 0 });
+    const main = rootRef.current?.closest('main');
+    if (main && typeof main.scrollTo === 'function') {
+      main.scrollTo({ top: 0 });
+    }
   }, [location.pathname]);
+
+  // Move focus into the settings navigation when the focused chrome mounts
+  // (entering settings from the app shell). Route changes inside the shell
+  // keep the user's current focus.
+  const focusedOnMount = useRef(false);
+  useEffect(() => {
+    if (focusedOnMount.current) return;
+    focusedOnMount.current = true;
+    const activeNav = rootRef.current?.querySelector<HTMLElement>(
+      '[data-as="settings-shell-navitem"][aria-current="page"]',
+    );
+    activeNav?.focus();
+  }, []);
+
+  const handleBack = useCallback(() => {
+    const target = getLastNonFocusedPath() ?? '/';
+    navigate(target);
+    // Return focus to the destination after the app shell remounts.
+    window.setTimeout(() => {
+      const navLink = document.querySelector<HTMLElement>(
+        '[data-as="sidebar-nav"] [aria-current="page"]',
+      );
+      navLink?.focus();
+    }, 0);
+  }, [navigate]);
 
   return (
     <div ref={rootRef} className="contents">
@@ -57,6 +90,12 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
         nav={items}
         active={active}
         onNavigate={(id) => navigate(id)}
+        back={{
+          label: t('settings.back_to_app', 'Back to app'),
+          onBack: handleBack,
+        }}
+        navAriaLabel={t('settings.nav_aria', 'Settings sections')}
+        navTestId="settings-nav"
         navClassName="lg:top-0 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto"
         header={
           header
