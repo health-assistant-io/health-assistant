@@ -61,6 +61,7 @@ class AllowlistMode(enum.StrEnum):
     OPEN = "open"
     CLOSED = "closed"
 
+
 class PersonaIcon(enum.StrEnum):
     SPARKLES = "sparkles"
     COMPASS = "compass"
@@ -81,6 +82,10 @@ class PersonaAccent(enum.StrEnum):
     WARNING = "warning"
     NEUTRAL = "neutral"
 
+
+class MediaKind(enum.StrEnum):
+    AVATAR = "avatar"
+    TAG = "tag"
 
 
 def persona_enum(enum_cls: type[enum.StrEnum], length: int) -> SQLEnum:

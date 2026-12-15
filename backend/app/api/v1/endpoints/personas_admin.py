@@ -23,6 +23,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas.audit import PERSONA_UPDATE, audit_persona
+from app.ai.personas.media import persona_media_enabled
 from app.ai.personas.service import UNSET, PersonaService
 from app.ai.schemas.personas import (
     PersonaCreate,
@@ -230,9 +231,17 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         check_requested_scope(current_user, tenant_id=tenant_id, system_admin_user_read=False)
         stmt = _admin_scope_filter(scope, current_user).order_by(AIPersona.name_normalized)
         rows = (await db.execute(stmt)).scalars().all()
+        media_on = await persona_media_enabled(db)
         return bound_persona_media(
             [
-                await persona_payload(db, row, prefer_current=False, include_draft=True)
+                await persona_payload(
+                    db,
+                    row,
+                    prefer_current=False,
+                    include_draft=True,
+                    media_enabled=media_on,
+                    thumb_media=True,
+                )
                 for row in rows
             ]
         )
@@ -269,6 +278,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             template_engine=payload.template_engine,
             phi_attestation=payload.phi_attestation,
             available_tool_keys=selectable_tool_keys(),
+            media_tenant_id=current_user.tenant_id,
         )
         return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
@@ -457,6 +467,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             phi_attestation=payload.phi_attestation,
             available_tool_keys=selectable_tool_keys(),
             expected_draft_revision=payload.expected_draft_revision,
+            media_tenant_id=current_user.tenant_id,
         )
         return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
@@ -471,7 +482,11 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        await PersonaService(db).discard_draft(persona, actor_id=current_user.user_id)
+        await PersonaService(db).discard_draft(
+            persona,
+            actor_id=current_user.user_id,
+            media_tenant_id=current_user.tenant_id,
+        )
         return await persona_payload(db, persona, include_draft=True)
 
     @router.delete("/{persona_id}")
@@ -484,7 +499,12 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        await PersonaService(db).archive(persona, actor_id=current_user.user_id, tombstone=True)
+        await PersonaService(db).archive(
+            persona,
+            actor_id=current_user.user_id,
+            tombstone=True,
+            media_tenant_id=current_user.tenant_id,
+        )
         return {"success": True}
 
     @router.post("/{persona_id}/publish", response_model=PersonaVersionRead)
@@ -537,6 +557,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             available_tool_keys=selectable_tool_keys(),
             phi_attestation=payload.phi_attestation if payload is not None else False,
             locale=accept_language_locale(request.headers.get("accept-language")),
+            media_tenant_id=current_user.tenant_id,
         )
         return await persona_payload(db, created, prefer_current=False, include_draft=True)
 
@@ -568,7 +589,11 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        await PersonaService(db).archive(persona, actor_id=current_user.user_id)
+        await PersonaService(db).archive(
+            persona,
+            actor_id=current_user.user_id,
+            media_tenant_id=current_user.tenant_id,
+        )
         return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.get("/{persona_id}/versions", response_model=list[PersonaVersionRead])
@@ -659,6 +684,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             persona,
             version_id=payload.version_id,
             actor_id=current_user.user_id,
+            media_tenant_id=current_user.tenant_id,
         )
         return await _version_payload(db, version)
 

@@ -41,6 +41,7 @@ PERSONA_TABLES = (
     "ai_persona_tool_rules",
     "ai_persona_skill_defaults",
     "ai_persona_defaults",
+    "ai_persona_media_assets",
     "ai_skill_packs",
     "ai_skill_pack_versions",
     "ai_skill_pack_locales",

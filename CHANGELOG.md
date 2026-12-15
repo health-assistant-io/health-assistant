@@ -13,6 +13,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Persona media uploads and content-addressed storage.** Personas now accept
+  the contract `asset_id`/`url` reference form alongside portable `data_url`
+  values, and `POST /api/v1/personas/media` (multipart `file` + `kind=avatar|tag`,
+  5 MiB raw cap, `persona_write` rate limit) validates magic/MIME/dimensions/
+  pixels/animation, strips EXIF/GPS by re-encoding, bounds uploaded avatars to
+  512 px/96 KiB and tag logos to 128 px/32 KiB (aggregate 350 KiB), generates
+  thumbnails (avatar ≤128 px, tag ≤64 px), stores per-tenant content-addressed
+  blobs + thumbnails behind the configured object store and returns
+  `PersonaMediaAssetRead`. `GET /api/v1/personas/media/{asset_id}` and `/thumb`
+  are session/tenant-scoped with immutable private cache headers, ETag and
+  nosniff; list/bootstrap/admin-list return thumbnail references with no base64
+  while detail/editor return full URLs. Asset references are validated by
+  tenant/kind and preserved across drafts, publish, duplicate sharing, version
+  snapshots and restore; reference-aware reclaim removes unreferenced assets on
+  replace/delete/archive/draft-discard/erasure while keeping shared and restore
+  snapshots (migration 0050 + RLS + lifecycle inventory). `ai.personas_media_upload_enabled`
+  disables new uploads (503 `media_upload_disabled`, existing refs readable and
+  `data_url` writes working); `ai.personas_media_enabled` disables persona media
+  end-to-end (hidden refs, disabled upload/GET, typed 422 writes). `/personas/media`
+  and daemon/CLI route inventory/OpenAPI artifacts are updated.
 - **Persona cards, avatars/tags editor and localized-metadata UX.** The persona
   list is now a responsive card grid with search, scope/status/tag filters and
   paging; scope/ownership-aware actions (edit/view, duplicate through the

@@ -11,10 +11,7 @@ No prompt text, matched PHI or tool arguments ever enter an audit payload.
 
 from __future__ import annotations
 
-import base64
-import binascii
 import hashlib
-import io
 import json
 import re
 import unicodedata
@@ -36,6 +33,7 @@ from app.ai.personas.audit import (
     PERSONA_DRAFT_DISCARD,
     PERSONA_DUPLICATE,
     PERSONA_LOCALE_REVIEW,
+    PERSONA_MEDIA_UPLOAD,
     PERSONA_PHI_ATTESTED,
     PERSONA_PHI_BLOCKED,
     PERSONA_PUBLISH,
@@ -46,6 +44,32 @@ from app.ai.personas.audit import (
 from app.ai.personas.builtins import content_hash as version_content_hash
 from app.ai.personas.builtins import normalize_name
 from app.ai.personas.catalog import resolve_bound_tools
+from app.ai.personas.media import (
+    AVATAR_LONG_EDGE,
+    AVATAR_MAX_BYTES,
+    AVATAR_MAX_URL_LENGTH,
+    MEDIA_AGGREGATE_MAX_BYTES,
+    TAG_IMAGE_LONG_EDGE,
+    TAG_IMAGE_MAX_BYTES,
+    TAG_IMAGE_MAX_URL_LENGTH,
+    MediaError,
+    asset_id_valid,
+    assets_with_bytes,
+    create_or_get_asset,
+    data_url_decoded_size,
+    delete_stored_keys,
+    extract_asset_refs,
+    normalize_data_url,
+    persona_media_enabled,
+    persona_media_upload_enabled,
+    process_upload,
+    reclaim_unreferenced_assets,
+    strip_media,
+    validate_media_reference_url,
+)
+from app.ai.personas.media import (
+    has_media as _media_module_has_media,
+)
 from app.ai.personas.phi import scan_persona_payload
 from app.ai.personas.resolve import (
     HEALTH_PERSONA_VARIABLES,
@@ -61,6 +85,7 @@ from app.models.persona_model import (
     AIPersonaDefault,
     AIPersonaDraft,
     AIPersonaLocale,
+    AIPersonaMediaAsset,
     AIPersonaSkillDefault,
     AIPersonaToolRule,
     AIPersonaVersion,
@@ -72,12 +97,6 @@ SCOPES = frozenset({"system", "tenant", "user"})
 SKILL_ACTIVATIONS = frozenset({"always", "off"})
 UNSET: Any = object()
 
-_DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
-_AVATAR_MAX_BYTES = 98304
-# Contract envelope ceilings (23-char data-URL header + base64 of the decoded cap).
-_AVATAR_MAX_URL_LENGTH = 131095
-_TAG_IMAGE_MAX_BYTES = 32768
-_TAG_IMAGE_MAX_URL_LENGTH = 43715
 _TAGS_MAX = 8
 _TAG_LABEL_MAX = 32
 _TAG_ICON_MAX = 16
@@ -85,10 +104,6 @@ _NAME_MAX = 40
 _DESCRIPTION_MAX = 120
 _LOCALE_MAX = 35
 _LOCALE_RE = re.compile(r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")
-_MEDIA_MAX_DIMENSION = 4096
-_MEDIA_MAX_PIXELS = 4096 * 4096
-_AVATAR_LONG_EDGE = 1024
-_TAG_LONG_EDGE = 256
 _SLUG_MAX = 64
 _SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 
@@ -303,78 +318,13 @@ def _project_variables_schema(template: str, schema: Mapping[str, Any] | None) -
     return provided
 
 
-def _magic_matches(declared: str, decoded: bytes) -> bool:
-    if declared == "png":
-        return decoded.startswith(b"\x89PNG\r\n\x1a\n")
-    if declared == "jpeg":
-        return decoded.startswith(b"\xff\xd8\xff")
-    if declared == "webp":
-        return len(decoded) >= 12 and decoded[:4] == b"RIFF" and decoded[8:12] == b"WEBP"
-    return False
-
-
-def _flatten_rgb(image):
-    if image.mode == "RGB":
-        return image
-    if image.mode in {"RGBA", "LA", "P"}:
-        from PIL import Image
-
-        canvas = Image.new("RGB", image.size, (255, 255, 255))
-        rgba = image.convert("RGBA")
-        canvas.paste(rgba, mask=rgba.split()[3])
-        return canvas
-    return image.convert("RGB")
-
-
-def _canonicalize_image(decoded: bytes, declared: str, *, long_edge: int) -> bytes:
-    """Decode, bound, strip metadata and re-encode canonical pixel data."""
-    from PIL import Image, ImageOps, UnidentifiedImageError
-
-    try:
-        with Image.open(io.BytesIO(decoded)) as probe:
-            width, height = probe.size
-            if (
-                width <= 0
-                or height <= 0
-                or width > _MEDIA_MAX_DIMENSION
-                or height > _MEDIA_MAX_DIMENSION
-                or width * height > _MEDIA_MAX_PIXELS
-            ):
-                raise ValueError("dimension_bomb")
-            if getattr(probe, "n_frames", 1) != 1:
-                raise ValueError("animated")
-            probe.verify()
-        with Image.open(io.BytesIO(decoded)) as source:
-            source.load()
-            if getattr(source, "n_frames", 1) != 1:
-                raise ValueError("animated")
-            oriented = ImageOps.exif_transpose(source)
-            clean = oriented.copy()
-            clean.info = {}
-            longest = max(clean.size)
-            if longest > long_edge:
-                factor = long_edge / longest
-                clean = clean.resize(
-                    (
-                        max(1, round(clean.size[0] * factor)),
-                        max(1, round(clean.size[1] * factor)),
-                    ),
-                    Image.Resampling.LANCZOS,
-                )
-            buffer = io.BytesIO()
-            if declared == "png":
-                clean.save(buffer, format="PNG", optimize=True)
-            elif declared == "jpeg":
-                clean = _flatten_rgb(clean)
-                clean.save(buffer, format="JPEG", quality=90, optimize=True)
-            else:
-                clean.save(buffer, format="WEBP", quality=90, method=4)
-            return buffer.getvalue()
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
-        raise PersonaError(
-            "avatar_invalid",
-            "Image could not be decoded or is not a single still image.",
-        ) from exc
+def _persona_error(exc: MediaError) -> PersonaError:
+    return PersonaError(
+        exc.code,
+        exc.detail,
+        fields=exc.fields,
+        status_code=exc.status_code if exc.status_code != 422 else None,
+    )
 
 
 def _validate_data_url(
@@ -384,74 +334,20 @@ def _validate_data_url(
     max_length: int,
     code_prefix: str,
     fields: list[dict[str, Any]],
-    long_edge: int = _AVATAR_LONG_EDGE,
+    long_edge: int = AVATAR_LONG_EDGE,
 ) -> str:
-    if not isinstance(raw, str):
-        raise PersonaError(
-            f"{code_prefix}_invalid",
-            "Image must be a png, jpeg or webp base64 data URL.",
-            fields=fields,
-        )
-    data_url = raw.strip()
-    if len(data_url) > max_length:
-        raise PersonaError(
-            f"{code_prefix}_too_large",
-            "Image data URL is too large.",
-            fields=fields,
-        )
-    match = _DATA_URL_RE.fullmatch(data_url)
-    if match is None:
-        raise PersonaError(
-            f"{code_prefix}_invalid",
-            "Image must be a png, jpeg or webp base64 data URL.",
-            fields=fields,
-        )
-    declared = match.group(1)
-    payload = data_url.split(",", 1)[1]
-    # Pre-decode guard: reject obviously oversized payloads before allocating
-    # the decoded buffer (plan 244 §A media contract).
-    approximate = (len(payload) * 3) // 4
-    if approximate > max_bytes + 4:
-        raise PersonaError(
-            f"{code_prefix}_too_large",
-            f"Decoded image must be at most {max_bytes} bytes.",
-            fields=fields,
-        )
     try:
-        decoded = base64.b64decode(payload, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise PersonaError(
-            f"{code_prefix}_invalid",
-            "Image data URL contains invalid base64.",
+        data_url, _canonical, _width, _height = normalize_data_url(
+            raw,
+            max_bytes=max_bytes,
+            max_length=max_length,
+            code_prefix=code_prefix,
             fields=fields,
-        ) from exc
-    if len(decoded) > max_bytes:
-        raise PersonaError(
-            f"{code_prefix}_too_large",
-            f"Decoded image must be at most {max_bytes} bytes.",
-            fields=fields,
+            long_edge=long_edge,
         )
-    if not _magic_matches(declared, decoded):
-        raise PersonaError(
-            f"{code_prefix}_type_mismatch",
-            "Image bytes do not match the declared media type.",
-            fields=fields,
-        )
-    try:
-        canonical = _canonicalize_image(decoded, declared, long_edge=long_edge)
-    except PersonaError as exc:
-        code = "avatar_invalid"
-        if code_prefix != "avatar":
-            code = f"{code_prefix}_invalid"
-        raise PersonaError(code, str(exc), fields=fields) from exc
-    if len(canonical) > max_bytes:
-        raise PersonaError(
-            f"{code_prefix}_too_large",
-            "Re-encoded image exceeds the decoded media cap.",
-            fields=fields,
-        )
-    encoded = base64.b64encode(canonical).decode("ascii")
-    return f"data:image/{declared};base64,{encoded}"
+    except MediaError as exc:
+        raise _persona_error(exc) from exc
+    return data_url
 
 
 def _validate_avatar(avatar: Any) -> dict[str, Any] | None:
@@ -459,28 +355,67 @@ def _validate_avatar(avatar: Any) -> dict[str, Any] | None:
         return None
     if hasattr(avatar, "model_dump"):
         avatar = avatar.model_dump()
+    fields = [{"field": "avatar"}]
     if not isinstance(avatar, Mapping):
         raise PersonaError(
             "avatar_invalid",
-            "Avatar must be an object with a data_url.",
-            fields=[{"field": "avatar"}],
+            "Avatar must be an object with a data_url or asset_id.",
+            fields=fields,
         )
-    extra = sorted(set(avatar) - {"data_url"})
-    if extra or "data_url" not in avatar:
+    extra = sorted(set(avatar) - {"data_url", "asset_id", "url"})
+    if extra:
         raise PersonaError(
             "avatar_invalid",
-            "Avatar must contain only data_url.",
-            fields=[{"field": "avatar"}],
+            "Avatar carries an unknown field.",
+            fields=fields,
         )
-    data_url = _validate_data_url(
-        avatar.get("data_url"),
-        max_bytes=_AVATAR_MAX_BYTES,
-        max_length=_AVATAR_MAX_URL_LENGTH,
+    asset_id = avatar.get("asset_id")
+    if asset_id is not None:
+        if not asset_id_valid(asset_id):
+            raise PersonaError(
+                "avatar_invalid",
+                "Avatar asset_id must be a 64-character lowercase hex digest.",
+                fields=fields,
+            )
+        try:
+            canonical_url = validate_media_reference_url(
+                asset_id, avatar.get("url"), code="avatar_invalid", fields=fields
+            )
+        except MediaError as exc:
+            raise _persona_error(exc) from exc
+        data_url = avatar.get("data_url")
+        if data_url is not None:
+            _validate_data_url(
+                data_url,
+                max_bytes=AVATAR_MAX_BYTES,
+                max_length=AVATAR_MAX_URL_LENGTH,
+                code_prefix="avatar",
+                fields=fields,
+                long_edge=AVATAR_LONG_EDGE,
+            )
+        return {"asset_id": asset_id, "url": canonical_url}
+    if avatar.get("url") is not None:
+        raise PersonaError(
+            "avatar_invalid",
+            "Avatar url requires asset_id.",
+            fields=fields,
+        )
+    data_url = avatar.get("data_url")
+    if data_url is None:
+        raise PersonaError(
+            "avatar_invalid",
+            "Avatar must contain data_url or asset_id.",
+            fields=fields,
+        )
+    normalized = _validate_data_url(
+        data_url,
+        max_bytes=AVATAR_MAX_BYTES,
+        max_length=AVATAR_MAX_URL_LENGTH,
         code_prefix="avatar",
-        fields=[{"field": "avatar"}],
-        long_edge=_AVATAR_LONG_EDGE,
+        fields=fields,
+        long_edge=AVATAR_LONG_EDGE,
     )
-    return {"data_url": data_url}
+    return {"data_url": normalized}
 
 
 def _validate_tags(tags: Any) -> list[dict[str, Any]]:
@@ -510,7 +445,7 @@ def _validate_tags(tags: Any) -> list[dict[str, Any]]:
                 "Each tag must be an object with a label.",
                 fields=fields,
             )
-        extra = sorted(set(raw) - {"label", "icon", "image_url"})
+        extra = sorted(set(raw) - {"label", "icon", "image_url", "asset_id", "url"})
         if extra:
             raise PersonaError(
                 "tag_invalid",
@@ -557,18 +492,53 @@ def _validate_tags(tags: Any) -> list[dict[str, Any]]:
                         fields=fields,
                     )
                 item["icon"] = trimmed_icon
-        image_url = raw.get("image_url")
-        if image_url is not None:
-            trimmed_image = image_url.strip() if isinstance(image_url, str) else image_url
-            if trimmed_image != "":
-                item["image_url"] = _validate_data_url(
-                    trimmed_image,
-                    max_bytes=_TAG_IMAGE_MAX_BYTES,
-                    max_length=_TAG_IMAGE_MAX_URL_LENGTH,
-                    code_prefix="tag_image",
+        asset_id = raw.get("asset_id")
+        if asset_id is not None:
+            if not asset_id_valid(asset_id):
+                raise PersonaError(
+                    "tag_invalid",
+                    "Tag asset_id must be a 64-character lowercase hex digest.",
                     fields=fields,
-                    long_edge=_TAG_LONG_EDGE,
                 )
+            try:
+                canonical_url = validate_media_reference_url(
+                    asset_id, raw.get("url"), code="tag_invalid", fields=fields
+                )
+            except MediaError as exc:
+                raise _persona_error(exc) from exc
+            image_url = raw.get("image_url")
+            if image_url is not None:
+                trimmed_image = image_url.strip() if isinstance(image_url, str) else image_url
+                if trimmed_image != "":
+                    _validate_data_url(
+                        trimmed_image,
+                        max_bytes=TAG_IMAGE_MAX_BYTES,
+                        max_length=TAG_IMAGE_MAX_URL_LENGTH,
+                        code_prefix="tag_image",
+                        fields=fields,
+                        long_edge=TAG_IMAGE_LONG_EDGE,
+                    )
+            item["asset_id"] = asset_id
+            item["url"] = canonical_url
+        else:
+            if raw.get("url") is not None:
+                raise PersonaError(
+                    "tag_invalid",
+                    "Tag url requires asset_id.",
+                    fields=fields,
+                )
+            image_url = raw.get("image_url")
+            if image_url is not None:
+                trimmed_image = image_url.strip() if isinstance(image_url, str) else image_url
+                if trimmed_image != "":
+                    item["image_url"] = _validate_data_url(
+                        trimmed_image,
+                        max_bytes=TAG_IMAGE_MAX_BYTES,
+                        max_length=TAG_IMAGE_MAX_URL_LENGTH,
+                        code_prefix="tag_image",
+                        fields=fields,
+                        long_edge=TAG_IMAGE_LONG_EDGE,
+                    )
         normalized.append(item)
     return normalized
 
@@ -617,14 +587,7 @@ def _validate_metadata(
 
 
 def _has_media(avatar: Any, tags: Any) -> bool:
-    if avatar:
-        return True
-    for tag in tags or ():
-        if isinstance(tag, Mapping) and tag.get("image_url"):
-            return True
-        if hasattr(tag, "image_url") and tag.image_url:
-            return True
-    return False
+    return _media_module_has_media(avatar, tags)
 
 
 def _media_hash(avatar: Any, tags: Any) -> str:
@@ -888,6 +851,172 @@ class PersonaService:
         )
         locked = result.scalars().first()
         return locked or persona
+
+    async def _media_tenant_for(self, tenant_id: UUID | None, actor_id: UUID | None) -> UUID | None:
+        if tenant_id is not None:
+            return tenant_id
+        if actor_id is None:
+            return None
+        from app.models.user_model import UserModel
+
+        value = (
+            await self.db.execute(select(UserModel.tenant_id).where(UserModel.id == actor_id))
+        ).scalar_one_or_none()
+        return value
+
+    def _media_bytes(self, avatar: Any, tags: Any, rows: Mapping[tuple[str, str], Any]) -> int:
+        total = 0
+        if isinstance(avatar, Mapping):
+            if avatar.get("asset_id"):
+                row = rows.get(("avatar", str(avatar["asset_id"])))
+                if row is not None:
+                    total += int(row.bytes)
+            elif avatar.get("data_url"):
+                total += data_url_decoded_size(str(avatar["data_url"]))
+        for tag in tags or []:
+            if not isinstance(tag, Mapping):
+                continue
+            if tag.get("asset_id"):
+                row = rows.get(("tag", str(tag["asset_id"])))
+                if row is not None:
+                    total += int(row.bytes)
+            elif tag.get("image_url"):
+                total += data_url_decoded_size(str(tag["image_url"]))
+        return total
+
+    async def _validate_media_payload(
+        self, *, tenant_id: UUID | None, avatar: Any, tags: Any
+    ) -> int:
+        refs = extract_asset_refs(avatar, tags)
+        if refs and tenant_id is None:
+            raise PersonaError(
+                "media_asset_not_found",
+                "Media asset was not found in this tenant.",
+                fields=[{"field": "avatar" if refs[0][0] == "avatar" else "tags"}],
+            )
+        try:
+            rows = (
+                await assets_with_bytes(self.db, tenant_id=tenant_id, avatar=avatar, tags=tags)
+                if refs and tenant_id is not None
+                else {}
+            )
+        except MediaError as exc:
+            raise _persona_error(exc) from exc
+        total = self._media_bytes(avatar, tags, rows)
+        if total > MEDIA_AGGREGATE_MAX_BYTES:
+            raise PersonaError(
+                "media_aggregate_too_large",
+                "Persona media exceeds the aggregate size limit.",
+                fields=[{"field": "avatar", "categories": ["media_size"]}],
+            )
+        return total
+
+    async def upload_media(
+        self,
+        *,
+        tenant_id: UUID | None,
+        actor_id: UUID | None,
+        kind: str,
+        raw: bytes,
+        content_type: str | None = None,
+    ) -> AIPersonaMediaAsset:
+        if tenant_id is None:
+            raise PersonaError(
+                "media_upload_disabled",
+                "Persona media upload is unavailable.",
+                status_code=503,
+            )
+        if not await persona_media_enabled(self.db):
+            raise PersonaError(
+                "media_disabled",
+                "Persona media is disabled.",
+                status_code=503,
+            )
+        if not await persona_media_upload_enabled(self.db):
+            raise PersonaError(
+                "media_upload_disabled",
+                "Persona media upload is disabled.",
+                status_code=503,
+            )
+        try:
+            processed = process_upload(
+                raw,
+                kind=kind,
+                declared_content_type=content_type,
+                fields=[{"field": "file"}],
+            )
+        except MediaError as exc:
+            raise _persona_error(exc) from exc
+        from app.storage.object_storage import StorageError
+
+        try:
+            asset, created = await create_or_get_asset(
+                self.db,
+                tenant_id=tenant_id,
+                actor_id=actor_id,
+                processed=processed,
+            )
+        except StorageError as exc:
+            raise PersonaError(
+                "media_storage_unavailable",
+                "Persona media storage is temporarily unavailable.",
+                status_code=503,
+            ) from exc
+        if not created:
+            return asset
+        try:
+            await log_audit_action(
+                tenant_id=tenant_id,
+                user_id=actor_id,
+                action=PERSONA_MEDIA_UPLOAD,
+                resource_type="persona",
+                resource_id=asset.id,
+                outcome="ok",
+                new_value={
+                    "asset_id": asset.asset_id,
+                    "kind": asset.kind,
+                    "width": asset.width,
+                    "height": asset.height,
+                    "bytes": asset.bytes,
+                    "content_type": asset.content_type,
+                    "sha256": asset.sha256,
+                },
+                session=self.db,
+                required=True,
+            )
+            await self.db.commit()
+        except Exception:
+            await self.db.rollback()
+            delete_stored_keys([(asset.object_key, asset.thumb_object_key)])
+            raise
+        await self.db.refresh(asset)
+        return asset
+
+    async def get_media_asset(
+        self, *, tenant_id: UUID | None, asset_id: str, thumb: bool = False
+    ) -> tuple[AIPersonaMediaAsset, bytes] | None:
+        if tenant_id is None or not await persona_media_enabled(self.db):
+            return None
+        from app.ai.personas.media import find_any_asset_for_kinds, read_asset_bytes
+
+        rows = await find_any_asset_for_kinds(self.db, tenant_id=tenant_id, asset_id=asset_id)
+        if not rows:
+            return None
+        # If the same canonical bytes exist for both kinds, prefer the avatar
+        # row for full bytes and the smallest thumbnail for ``/thumb`` so both
+        # the avatar (<=128) and tag (<=64) bounds hold.
+        if thumb:
+            ordered = sorted(
+                rows,
+                key=lambda row: (row.thumb_width * row.thumb_height, row.kind),
+            )
+        else:
+            ordered = sorted(rows, key=lambda row: (0 if row.kind == "avatar" else 1, row.kind))
+        for row in ordered:
+            data = read_asset_bytes(row, thumb=thumb)
+            if data is not None:
+                return row, data
+        return None
 
     def _stage_initial_draft(
         self,
@@ -1251,6 +1380,7 @@ class PersonaService:
         phi_attestation: bool = False,
         available_tool_keys: Iterable[str] | None = None,
         media_attestation_required: bool = True,
+        media_tenant_id: UUID | None = None,
     ) -> AIPersona:
         _scope_shape(scope, tenant_id, user_id)
         if template_engine != "restricted":
@@ -1277,6 +1407,20 @@ class PersonaService:
             avatar=avatar,
             tags=tags,
         )
+        media_on = await persona_media_enabled(self.db)
+        if not media_on:
+            if _has_media(normalized_avatar, normalized_tags):
+                raise PersonaError(
+                    "media_disabled",
+                    "Persona media is disabled.",
+                    fields=[{"field": "avatar", "categories": ["media_disabled"]}],
+                )
+        else:
+            await self._validate_media_payload(
+                tenant_id=await self._media_tenant_for(media_tenant_id or tenant_id, actor_id),
+                avatar=normalized_avatar,
+                tags=normalized_tags,
+            )
         variables_schema = _project_variables_schema(prompt_template, {})
         rules = _coerce_tool_rules(tool_rules)
         if available_tool_keys is not None:
@@ -1411,6 +1555,7 @@ class PersonaService:
         available_tool_keys: Iterable[str] | None = None,
         expected_draft_revision: int | None = None,
         media_attestation_required: bool = True,
+        media_tenant_id: UUID | None = None,
     ) -> AIPersonaVersion:
         if template_engine is not None and template_engine != "restricted":
             raise PersonaError(
@@ -1483,6 +1628,25 @@ class PersonaService:
             avatar_normalized=avatar is UNSET,
             tags_normalized=tags is UNSET,
         )
+        media_on = await persona_media_enabled(self.db)
+        media_tenant = await self._media_tenant_for(media_tenant_id or persona.tenant_id, actor_id)
+        if not media_on:
+            explicit_media = (avatar is not UNSET and _has_media(normalized_avatar, None)) or (
+                tags is not UNSET and _has_media(None, normalized_tags)
+            )
+            if explicit_media:
+                raise PersonaError(
+                    "media_disabled",
+                    "Persona media is disabled.",
+                    fields=[{"field": "avatar", "categories": ["media_disabled"]}],
+                )
+        else:
+            await self._validate_media_payload(
+                tenant_id=media_tenant, avatar=normalized_avatar, tags=normalized_tags
+            )
+        previous_asset_ids = {
+            asset_id for _kind, asset_id in extract_asset_refs(base_avatar, base_tags)
+        }
         variables_schema = _project_variables_schema(
             next_prompt, dict(latest.variables_schema or {}) if latest else {}
         )
@@ -1690,6 +1854,8 @@ class PersonaService:
                 status_code=409,
             ) from exc
         await self.db.refresh(persona)
+        if previous_asset_ids and media_tenant is not None:
+            await reclaim_unreferenced_assets(media_tenant, previous_asset_ids)
         return version
 
     async def publish(
@@ -1825,6 +1991,7 @@ class PersonaService:
         *,
         version_id: UUID,
         actor_id: UUID | None,
+        media_tenant_id: UUID | None = None,
     ) -> AIPersonaVersion:
         """Create a new published version from a stored version snapshot.
 
@@ -1858,6 +2025,14 @@ class PersonaService:
         next_avatar = snapshot.get("avatar", persona.avatar)
         next_tags = snapshot.get("tags", list(persona.tags or []))
         _validate_icon_accent(next_icon, next_accent)
+        if await persona_media_enabled(self.db):
+            await self._validate_media_payload(
+                tenant_id=await self._media_tenant_for(
+                    media_tenant_id or persona.tenant_id, actor_id
+                ),
+                avatar=next_avatar,
+                tags=next_tags,
+            )
         identity = _identity_snapshot(
             name=next_name,
             description=next_description,
@@ -1954,12 +2129,42 @@ class PersonaService:
             if staged.id != persona.current_version_id:
                 await self.db.delete(staged)
 
-    async def discard_draft(self, persona: AIPersona, *, actor_id: UUID | None) -> AIPersona:
+    async def discard_draft(
+        self,
+        persona: AIPersona,
+        *,
+        actor_id: UUID | None,
+        media_tenant_id: UUID | None = None,
+    ) -> AIPersona:
         """Clear the staged draft and drop all unpublished staged versions."""
         persona = await self._lock_persona(persona)
         draft = await self.get_draft(persona.id)
         if draft is None:
             return persona
+        candidate_asset_ids = {
+            asset_id for _kind, asset_id in extract_asset_refs(draft.avatar, draft.tags)
+        }
+        staged_rows = (
+            (
+                await self.db.execute(
+                    select(AIPersonaVersion).where(
+                        AIPersonaVersion.persona_id == persona.id,
+                        AIPersonaVersion.published_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for staged in staged_rows:
+            if staged.id != persona.current_version_id and isinstance(staged.identity, Mapping):
+                candidate_asset_ids.update(
+                    asset_id
+                    for _kind, asset_id in extract_asset_refs(
+                        staged.identity.get("avatar"), staged.identity.get("tags")
+                    )
+                )
+        media_tenant = await self._media_tenant_for(media_tenant_id or persona.tenant_id, actor_id)
         await self.db.delete(draft)
         # Every unpublished staged version belongs to this draft (each admin
         # PATCH stages a new one); remove all of them so discarded media,
@@ -1976,6 +2181,8 @@ class PersonaService:
         )
         await self.db.commit()
         await self.db.refresh(persona)
+        if candidate_asset_ids and media_tenant is not None:
+            await reclaim_unreferenced_assets(media_tenant, candidate_asset_ids)
         return persona
 
     async def review_locale(
@@ -2036,9 +2243,18 @@ class PersonaService:
         return row
 
     async def archive(
-        self, persona: AIPersona, *, actor_id: UUID | None, tombstone: bool = False
+        self,
+        persona: AIPersona,
+        *,
+        actor_id: UUID | None,
+        tombstone: bool = False,
+        media_tenant_id: UUID | None = None,
     ) -> AIPersona:
         persona = await self._lock_persona(persona)
+        media_tenant = await self._media_tenant_for(media_tenant_id or persona.tenant_id, actor_id)
+        candidate_asset_ids = {
+            asset_id for _kind, asset_id in extract_asset_refs(persona.avatar, persona.tags)
+        }
         persona.status = "archived"
         if tombstone:
             persona.deleted_at = datetime.now(UTC)
@@ -2049,7 +2265,30 @@ class PersonaService:
         persona.updated_by = actor_id
         draft = await self.get_draft(persona.id)
         if draft is not None:
+            candidate_asset_ids.update(
+                asset_id for _kind, asset_id in extract_asset_refs(draft.avatar, draft.tags)
+            )
             await self.db.delete(draft)
+        staged_rows = (
+            (
+                await self.db.execute(
+                    select(AIPersonaVersion).where(
+                        AIPersonaVersion.persona_id == persona.id,
+                        AIPersonaVersion.published_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for staged in staged_rows:
+            if staged.id != persona.current_version_id and isinstance(staged.identity, Mapping):
+                candidate_asset_ids.update(
+                    asset_id
+                    for _kind, asset_id in extract_asset_refs(
+                        staged.identity.get("avatar"), staged.identity.get("tags")
+                    )
+                )
         await self._delete_staged_versions(persona)
         versions = (
             (
@@ -2062,6 +2301,12 @@ class PersonaService:
         )
         for version in versions:
             if isinstance(version.identity, Mapping):
+                candidate_asset_ids.update(
+                    asset_id
+                    for _kind, asset_id in extract_asset_refs(
+                        version.identity.get("avatar"), version.identity.get("tags")
+                    )
+                )
                 scrubbed = dict(version.identity)
                 scrubbed["avatar"] = None
                 scrubbed["tags"] = []
@@ -2081,6 +2326,8 @@ class PersonaService:
         )
         await self.db.commit()
         await self.db.refresh(persona)
+        if candidate_asset_ids and media_tenant is not None:
+            await reclaim_unreferenced_assets(media_tenant, candidate_asset_ids)
         return persona
 
     async def set_default(
@@ -2243,6 +2490,7 @@ class PersonaService:
         available_tool_keys: Iterable[str] | None = None,
         phi_attestation: bool = False,
         locale: str | None = None,
+        media_tenant_id: UUID | None = None,
     ) -> tuple[AIPersona, list[str]]:
         _scope_shape(scope, tenant_id, user_id)
         if not persona.copyable:
@@ -2306,6 +2554,14 @@ class PersonaService:
             avatar_normalized=True,
             tags_normalized=True,
         )
+        if await persona_media_enabled(self.db):
+            await self._validate_media_payload(
+                tenant_id=await self._media_tenant_for(media_tenant_id or tenant_id, actor_id),
+                avatar=normalized_avatar,
+                tags=normalized_tags,
+            )
+        else:
+            normalized_avatar, normalized_tags = strip_media(normalized_avatar, normalized_tags)
         await self.check_phi(
             scope=scope,
             tenant_id=tenant_id,

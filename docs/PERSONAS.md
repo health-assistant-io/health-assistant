@@ -39,9 +39,15 @@ Actions respect scope and ownership:
 ## Editor
 
 - **Identity:** name (≤ 40), description (≤ 120), avatar upload (PNG/JPEG/WebP,
-  data-only, server re-encodes and strips metadata), tags (up to 8, label ≤ 32,
-  optional icon or logo), contract icon palette, accent, reply language, language
-  notes (≤ 500).
+  5 MiB raw cap, server re-encodes/strips metadata and stores a content-addressed
+  per-tenant asset + thumbnail; ≤ 512 px / ≤ 96 KiB; data URLs remain the
+  portable/import fallback), tags (up to 8, label ≤ 32, optional icon or logo
+  ≤ 128 px / ≤ 32 KiB), contract icon palette, accent, reply language, language
+  notes (≤ 500). Media is served only through the authenticated tenant-scoped
+  `/api/v1/personas/media/{asset_id}` and `/thumb` routes with immutable cache
+  headers; list/bootstrap use the thumbnail URL and detail/editor the full URL.
+  `ai.personas_media_upload_enabled` rolls back new uploads; `ai.personas_media_enabled`
+  disables persona media end-to-end.
 - **Instructions:** the restricted `{{variable}}` allowlist with a synthetic
   preview. Patient data is never used in previews.
 - **Tools:** the matrix can only narrow your existing tools; always-on and

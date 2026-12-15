@@ -130,6 +130,7 @@ _CLASSES: dict[str, LifecycleClass] = {
     "ai_persona_tool_rules": LifecycleClass.RECORD,
     "ai_persona_skill_defaults": LifecycleClass.RECORD,
     "ai_persona_defaults": LifecycleClass.RECORD,
+    "ai_persona_media_assets": LifecycleClass.RECORD,
     "ai_skill_packs": LifecycleClass.RECORD,
     "ai_skill_pack_versions": LifecycleClass.RECORD,
     "ai_skill_pack_locales": LifecycleClass.RECORD,

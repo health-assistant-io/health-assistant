@@ -43,6 +43,7 @@ from app.models.persona_enums import (
     Activation,
     LocaleSource,
     LocaleStatus,
+    MediaKind,
     PersonaAccent,
     PersonaIcon,
     PersonaScope,
@@ -62,9 +63,7 @@ ICON_VALUES = tuple(member.value for member in PersonaIcon)
 ACCENT_VALUES = tuple(member.value for member in PersonaAccent)
 _ICON_CHECK = "icon IN (" + ", ".join(f"'{value}'" for value in ICON_VALUES) + ")"
 _ACCENT_CHECK = "accent IN (" + ", ".join(f"'{value}'" for value in ACCENT_VALUES) + ")"
-_LOCALE_CODE_CHECK = (
-    "length(default_locale) BETWEEN 2 AND 35"
-)
+_LOCALE_CODE_CHECK = "length(default_locale) BETWEEN 2 AND 35"
 _LOCALE_PATTERN = r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
 
 
@@ -148,9 +147,7 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
     name = Column(String(40), nullable=False)
     name_normalized = Column(String(120), nullable=False)
     description = Column(String(120), nullable=False, server_default=text("''"))
-    icon = Column(
-        persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'")
-    )
+    icon = Column(persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'"))
     accent = Column(
         persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'")
     )
@@ -383,6 +380,58 @@ class AIPersonaDefault(Base, UUIDMixin):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
+class AIPersonaMediaAsset(Base, UUIDMixin):
+    """One content-addressed uploaded persona media asset (avatar or tag).
+
+    The canonical bytes and thumbnail live in the configured object store;
+    this row owns tenant/kind ownership, metadata and the exact keys to use
+    for serving and reference-aware reclamation.
+    """
+
+    __tablename__ = "ai_persona_media_assets"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "asset_id",
+            "kind",
+            name="uq_ai_persona_media_assets_tenant_id_asset_id_kind",
+        ),
+        CheckConstraint("kind IN ('avatar', 'tag')", name="kind_allowed"),
+        CheckConstraint("length(asset_id) = 64", name="asset_id_length"),
+        CheckConstraint("bytes > 0 AND thumb_bytes > 0", name="bytes_positive"),
+        CheckConstraint(
+            "width > 0 AND height > 0 AND thumb_width > 0 AND thumb_height > 0",
+            name="dimensions_positive",
+        ),
+    )
+
+    tenant_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("tenants.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    asset_id = Column(String(64), nullable=False)
+    kind = Column(persona_enum(MediaKind, 16), nullable=False)
+    content_type = Column(String(32), nullable=False)
+    width = Column(Integer, nullable=False)
+    height = Column(Integer, nullable=False)
+    bytes = Column(Integer, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    object_key = Column(String(512), nullable=False)
+    thumb_content_type = Column(String(32), nullable=False)
+    thumb_width = Column(Integer, nullable=False)
+    thumb_height = Column(Integer, nullable=False)
+    thumb_bytes = Column(Integer, nullable=False)
+    thumb_sha256 = Column(String(64), nullable=False)
+    thumb_object_key = Column(String(512), nullable=False)
+    created_by = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
 class AIPersonaDraft(Base, UUIDMixin):
     """Per-persona staged identity/media/locales draft (plan 244 §B).
 
@@ -419,9 +468,7 @@ class AIPersonaDraft(Base, UUIDMixin):
     )
     name = Column(String(40), nullable=False)
     description = Column(String(120), nullable=False, server_default=text("''"))
-    icon = Column(
-        persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'")
-    )
+    icon = Column(persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'"))
     accent = Column(
         persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'")
     )
