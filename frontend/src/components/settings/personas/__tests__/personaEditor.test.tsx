@@ -25,6 +25,9 @@ const api = vi.hoisted(() => ({
   publishPersona: vi.fn(),
   diffPersona: vi.fn(),
   restorePersonaVersion: vi.fn(),
+  listPersonaVersions: vi.fn(),
+  discardPersonaDraft: vi.fn(),
+  reviewPersonaLocale: vi.fn(),
   getPersonaLocales: vi.fn(),
   getPersonaLocalesForScope: vi.fn(),
   getPersonaTools: vi.fn(),
@@ -54,10 +57,16 @@ const general: Persona = {
   description: 'Balanced help.',
   icon: 'sparkles',
   accent: 'neutral',
+  avatar: null,
+  tags: [],
+  default_locale: 'en',
   status: 'published',
   copyable: true,
   forked_from_id: null,
   current_version_id: 'v1',
+  has_draft: false,
+  draft_revision: null,
+  draft_hash: null,
   created_at: null,
   updated_at: '2026-12-11T10:00:00Z',
   current_version: {
@@ -192,6 +201,22 @@ describe('Persona editor', () => {
     api.getPersonaLocalesForScope.mockResolvedValue([]);
     api.listSkillCatalog.mockResolvedValue([]);
     api.getPersonaSkills.mockResolvedValue([]);
+    api.listPersonaVersions.mockResolvedValue([]);
+    api.discardPersonaDraft.mockResolvedValue(general);
+    api.reviewPersonaLocale.mockResolvedValue({
+      id: 'loc-1',
+      locale: 'en',
+      revision: 1,
+      name: 'General assistant',
+      description: 'Balanced help.',
+      language_notes: '',
+      status: 'published',
+      source: 'authored',
+      source_hash: '',
+      reviewed_by: 'u1',
+      reviewed_at: '2026-12-12T10:00:00Z',
+      content_hash: 'h',
+    });
     api.getPersonaBootstrap.mockResolvedValue({ default: defaultRow, personas: [general] });
     api.getAdminDefault.mockRejectedValue(new Error('404'));
     api.previewPersona.mockResolvedValue({
@@ -208,7 +233,7 @@ describe('Persona editor', () => {
   it('loads the persona, tool matrix with PHI/managed rows and a synthetic preview', async () => {
     renderEditor();
 
-    expect(await screen.findByDisplayValue('General assistant')).toBeInTheDocument();
+    expect(await screen.findByPlaceholderText('e.g. Ward handoff')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Hello {{user.first_name}}')).toBeInTheDocument();
     expect(
       screen.getByText("A persona can narrow the tools you already have. It can't unlock new ones."),
@@ -224,7 +249,7 @@ describe('Persona editor', () => {
     api.updatePersonaForScope.mockResolvedValue({ ...general, name: 'General assistant 2' });
     renderEditor();
 
-    const name = await screen.findByDisplayValue('General assistant');
+    const name = await screen.findByPlaceholderText('e.g. Ward handoff');
     await user.clear(name);
     await user.type(name, 'General assistant 2');
 
@@ -236,6 +261,10 @@ describe('Persona editor', () => {
     await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
     const payload = api.updatePersonaForScope.mock.calls[0][2];
     expect(payload.name).toBe('General assistant 2');
+    expect(payload.default_locale).toBe('en');
+    expect(payload.avatar).toBeNull();
+    expect(payload.tags).toEqual([]);
+    expect(payload).not.toHaveProperty('template_engine');
   });
 
   it('blocks an empty name before calling the API', async () => {
@@ -274,7 +303,7 @@ describe('Persona editor', () => {
     });
 
     renderEditor();
-    const name = await screen.findByDisplayValue('General assistant');
+    const name = await screen.findByPlaceholderText('e.g. Ward handoff');
     await user.type(name, '!');
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
 
@@ -337,7 +366,7 @@ describe('Persona editor', () => {
     api.publishPersona.mockResolvedValue(tenantPersona.current_version);
     renderEditor('/admin/tenant/personas/general', 'tenant');
 
-    await screen.findByDisplayValue('General assistant');
+    await screen.findByPlaceholderText('e.g. Ward handoff');
     await user.click(screen.getByRole('button', { name: 'Publish' }));
     const note = await screen.findByLabelText('Change note');
     await user.type(note, 'Clarified the tone');
@@ -354,42 +383,72 @@ describe('Persona editor', () => {
     );
   });
 
-  it('admin skill picker pins the chosen version on save', async () => {
+  it('hides the inactive health skills editor (no runtime consumer in v1)', async () => {
+    const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    expect(screen.queryByText('Skills')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Add a skill')).not.toBeInTheDocument();
+  });
+
+  it('syncs draft and baseline from the save response (save-then-clean)', async () => {
+    const user = userEvent.setup();
+    api.updatePersonaForScope.mockResolvedValue({ ...general, name: 'Trimmed name' });
+    renderEditor();
+
+    const name = await screen.findByPlaceholderText('e.g. Ward handoff');
+    await user.clear(name);
+    await user.type(name, '  Trimmed name  ');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+
+    await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText('e.g. Ward handoff')).toHaveValue('Trimmed name'),
+    );
+    const beforeUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(beforeUnload);
+    expect(beforeUnload.defaultPrevented).toBe(false);
+  });
+
+  it('blocks publishing while dirty and shows the save-first explanation', async () => {
     const user = userEvent.setup();
     const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
     api.getPersonaForScope.mockResolvedValue(tenantPersona);
-    api.listSkillCatalog.mockResolvedValue([
-      {
-        id: 'p1',
-        key: 'triage',
-        name: 'Triage',
-        description: 'Triage skill',
-        scope: 'tenant',
-        status: 'published',
-        version: {
-          id: 'sv1',
-          version: 1,
-          activation: 'off',
-          capabilities: ['triage'],
-          instructions_template: 'Do triage.',
-        },
-        current: true,
-      },
-    ]);
     renderEditor('/admin/tenant/personas/general', 'tenant');
 
-    await screen.findByDisplayValue('General assistant');
-    await user.selectOptions(await screen.findByLabelText('Add a skill'), 'sv1');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
-    // Make the draft dirty so the save bar is enabled.
-    await user.type(screen.getByDisplayValue('General assistant'), '!');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const name = await screen.findByPlaceholderText('e.g. Ward handoff');
+    await user.type(name, '!');
+    await user.click(screen.getByRole('button', { name: 'Publish' }));
 
-    await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
-    const payload = api.updatePersonaForScope.mock.calls[0][2];
-    expect(payload.skill_defaults).toEqual([
-      expect.objectContaining({ skill_key: 'triage', skill_version_id: 'sv1' }),
-    ]);
+    expect(
+      await screen.findByText('Publishing is blocked: Save your changes before publishing.'),
+    ).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button', { name: 'Publish' });
+    expect(buttons[buttons.length - 1]).toBeDisabled();
+  });
+
+  it('admin can discard a staged draft', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = {
+      ...general,
+      scope: 'tenant' as const,
+      user_id: null,
+      has_draft: true,
+      draft_revision: 2,
+    };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.discardPersonaDraft.mockResolvedValue({ ...tenantPersona, has_draft: false });
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    await user.click(screen.getByRole('button', { name: 'Discard draft' }));
+    const confirmButtons = await screen.findAllByRole('button', { name: 'Discard draft' });
+    await user.click(confirmButtons[confirmButtons.length - 1]);
+    await waitFor(() =>
+      expect(api.discardPersonaDraft).toHaveBeenCalledWith('tenant', 'general'),
+    );
   });
 
   it('admin duplicate uses the scoped endpoint', async () => {
@@ -399,7 +458,7 @@ describe('Persona editor', () => {
     api.duplicatePersonaForScope.mockResolvedValue({ ...tenantPersona, id: 'copy-1' });
     renderEditor('/admin/tenant/personas/general', 'tenant');
 
-    await screen.findByDisplayValue('General assistant');
+    await screen.findByPlaceholderText('e.g. Ward handoff');
     await user.click(screen.getByRole('button', { name: 'Duplicate' }));
 
     await waitFor(() =>
@@ -408,9 +467,116 @@ describe('Persona editor', () => {
     expect(api.createPersonaForScope).not.toHaveBeenCalled();
   });
 
+  it('saves tag editor input as API snake_case tags', async () => {
+    const user = userEvent.setup();
+    renderEditor();
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    await user.click(screen.getByRole('button', { name: 'Add tag' }));
+    await user.type(await screen.findByLabelText('Label 1'), 'triage');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+
+    await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
+    const payload = api.updatePersonaForScope.mock.calls[0][2];
+    expect(payload.tags).toEqual([{ label: 'triage' }]);
+  });
+
+  it('edits localized metadata with a locale dropdown/source language and reviews a staged locale', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = {
+      ...general,
+      scope: 'tenant' as const,
+      user_id: null,
+      has_draft: true,
+      draft_revision: 2,
+    };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.getPersonaLocalesForScope.mockResolvedValue([
+      {
+        id: 'l2',
+        locale: 'el',
+        revision: 1,
+        name: 'Γενικός βοηθός',
+        description: '',
+        language_notes: '',
+        status: 'needs-review',
+        source: 'machine',
+        source_hash: '',
+        reviewed_by: null,
+        reviewed_at: null,
+        content_hash: 'lh',
+      },
+    ]);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    const localeTrigger = await screen.findByRole('button', { name: /Locale:/ });
+    await user.click(localeTrigger);
+    await user.click(await screen.findByRole('menuitemradio', { name: /Ελληνικά \(el\)/ }));
+
+    expect(screen.getAllByRole('combobox').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByDisplayValue('Γενικός βοηθός')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mark reviewed' }));
+    await waitFor(() =>
+      expect(api.reviewPersonaLocale).toHaveBeenCalledWith('tenant', 'general', 'el', true),
+    );
+  });
+
+  it('shows version history, compares a version and restores after confirmation', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = {
+      ...general,
+      scope: 'tenant' as const,
+      user_id: null,
+      current_version_id: 'v1',
+    };
+    const v1 = {
+      ...general.current_version!,
+      id: 'v1',
+      version: 1,
+      published_at: '2026-12-10T10:00:00Z',
+      content_hash: 'h1',
+    };
+    const v2 = {
+      ...general.current_version!,
+      id: 'v2',
+      version: 2,
+      published_at: null,
+      prompt_template: 'Hello {{user.first_name}} v2',
+      content_hash: 'h2',
+    };
+    api.getPersonaForScope.mockResolvedValue({ ...tenantPersona, current_version: v2 });
+    api.listPersonaVersions.mockResolvedValue([v2, v1]);
+    api.diffPersona.mockResolvedValue({
+      from_version: v1,
+      to_version: v2,
+      changed: ['prompt_template'],
+      from_hash: 'h1',
+      to_hash: 'h2',
+    });
+    api.restorePersonaVersion.mockResolvedValue(v1);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    expect(await screen.findByText('Version 1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Compare version 1' }));
+    await waitFor(() =>
+      expect(api.diffPersona).toHaveBeenCalledWith('tenant', 'general', {
+        fromVersion: 'v1',
+        toVersion: null,
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Restore version 1' }));
+    await user.click(await screen.findByRole('button', { name: 'Restore' }));
+    await waitFor(() =>
+      expect(api.restorePersonaVersion).toHaveBeenCalledWith('tenant', 'general', 'v1'),
+    );
+  });
+
   it('has no axe violations with the matrix and preview open', async () => {
     const { container } = renderEditor();
-    await screen.findByDisplayValue('General assistant');
+    await screen.findByPlaceholderText('e.g. Ward handoff');
     const results = await axe(container);
     expect(results.violations).toEqual([]);
   });

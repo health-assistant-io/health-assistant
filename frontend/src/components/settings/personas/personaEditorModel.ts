@@ -1,19 +1,24 @@
 import type { TFunction } from 'i18next';
 import {
-  Activity,
-  Brain,
-  ClipboardList,
+  BookOpen,
+  Briefcase,
+  Compass,
+  Focus,
+  GraduationCap,
   HeartPulse,
-  ShieldCheck,
+  MessageCircle,
+  Search,
   Sparkles,
-  Stethoscope,
+  WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
 
 import type {
   Persona,
+  PersonaLocale,
   PersonaScope,
   PersonaSkill,
+  PersonaTagInput,
   PersonaTool,
   PersonaWritePayload,
   ToolRuleMode,
@@ -26,20 +31,34 @@ export const PERSONA_DESCRIPTION_MAX = 120;
 export const PERSONA_NOTES_MAX = 500;
 export const PROMPT_SOFT_MAX = 4000;
 export const PROMPT_HARD_MAX = 8192;
+export const PERSONA_LOCALE_NAME_MAX = 40;
+export const PERSONA_LOCALE_DESCRIPTION_MAX = 120;
+export const PERSONA_LOCALE_NOTES_MAX = 500;
+export const PERSONA_MAX_TAGS = 8;
 
-/** Curated icon palette — mirrored by the switcher adapter. */
-export const PERSONA_ICONS: Record<string, LucideIcon> = {
-  sparkles: Sparkles,
-  stethoscope: Stethoscope,
-  clipboard: ClipboardList,
-  'clipboard-list': ClipboardList,
-  heart: HeartPulse,
-  'heart-pulse': HeartPulse,
-  activity: Activity,
-  brain: Brain,
-  shield: ShieldCheck,
-  'shield-check': ShieldCheck,
-};
+/** Contract icon vocabulary (backend `PersonaIcon` literal). */
+export const PERSONA_ICON_OPTIONS: Array<{
+  key: string;
+  icon: LucideIcon;
+  labelKey: string;
+  fallback: string;
+}> = [
+  { key: 'sparkles', icon: Sparkles, labelKey: 'persona_editor.icon_sparkles', fallback: 'Sparkles' },
+  { key: 'compass', icon: Compass, labelKey: 'persona_editor.icon_compass', fallback: 'Compass' },
+  { key: 'briefcase', icon: Briefcase, labelKey: 'persona_editor.icon_briefcase', fallback: 'Briefcase' },
+  { key: 'graduation-cap', icon: GraduationCap, labelKey: 'persona_editor.icon_graduation_cap', fallback: 'Graduation cap' },
+  { key: 'heart-pulse', icon: HeartPulse, labelKey: 'persona_editor.icon_heart_pulse', fallback: 'Heart pulse' },
+  { key: 'search', icon: Search, labelKey: 'persona_editor.icon_search', fallback: 'Search' },
+  { key: 'focus', icon: Focus, labelKey: 'persona_editor.icon_focus', fallback: 'Focus' },
+  { key: 'book-open', icon: BookOpen, labelKey: 'persona_editor.icon_book_open', fallback: 'Book open' },
+  { key: 'message-circle', icon: MessageCircle, labelKey: 'persona_editor.icon_message_circle', fallback: 'Message circle' },
+  { key: 'wand', icon: WandSparkles, labelKey: 'persona_editor.icon_wand', fallback: 'Wand' },
+];
+
+/** Curated icon map — full contract vocabulary, mirrored by the switcher. */
+export const PERSONA_ICONS: Record<string, LucideIcon> = Object.fromEntries(
+  PERSONA_ICON_OPTIONS.map((option) => [option.key, option.icon]),
+);
 
 export const PERSONA_ACCENTS = ['primary', 'ai', 'success', 'warning', 'neutral'] as const;
 export type PersonaAccent = (typeof PERSONA_ACCENTS)[number];
@@ -144,6 +163,12 @@ export type LocaleDraft = {
   name: string;
   description: string;
   language_notes: string;
+  source?: 'authored' | 'machine' | 'source' | string;
+  status?: string;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  revision?: number;
+  content_hash?: string;
 };
 
 export interface PersonaDraft {
@@ -151,6 +176,9 @@ export interface PersonaDraft {
   description: string;
   icon: string;
   accent: PersonaAccent;
+  avatar: string | null;
+  tags: PersonaTagInput[];
+  default_locale: string;
   prompt_template: string;
   response_language: string;
   language_notes: string;
@@ -164,6 +192,9 @@ export function emptyDraft(): PersonaDraft {
     description: '',
     icon: 'sparkles',
     accent: 'neutral',
+    avatar: null,
+    tags: [],
+    default_locale: 'en',
     prompt_template: '',
     response_language: 'auto',
     language_notes: '',
@@ -172,9 +203,20 @@ export function emptyDraft(): PersonaDraft {
   };
 }
 
+export type PersonaLocaleSourceRow = Pick<
+  PersonaLocale,
+  'locale' | 'name' | 'description' | 'language_notes'
+> &
+  Partial<
+    Pick<
+      PersonaLocale,
+      'source' | 'status' | 'reviewed_by' | 'reviewed_at' | 'revision' | 'content_hash'
+    >
+  >;
+
 export function draftFromPersona(
   persona: Persona,
-  locales: Array<{ locale: string; name: string; description: string; language_notes: string }> = [],
+  locales: PersonaLocaleSourceRow[] = [],
 ): PersonaDraft {
   const version = persona.current_version;
   const localeVariants: Record<string, LocaleDraft> = {};
@@ -183,6 +225,12 @@ export function draftFromPersona(
       name: locale.name,
       description: locale.description,
       language_notes: locale.language_notes,
+      ...(locale.source ? { source: locale.source } : {}),
+      ...(locale.status ? { status: locale.status } : {}),
+      reviewed_by: locale.reviewed_by ?? null,
+      reviewed_at: locale.reviewed_at ?? null,
+      ...(locale.revision !== undefined ? { revision: locale.revision } : {}),
+      ...(locale.content_hash ? { content_hash: locale.content_hash } : {}),
     };
   }
   return {
@@ -190,6 +238,14 @@ export function draftFromPersona(
     description: persona.description,
     icon: persona.icon,
     accent: accentByName(persona.accent),
+    avatar: persona.avatar?.data_url ?? null,
+    tags: (persona.tags ?? []).map((tag) => ({
+      label: tag.label,
+      ...(tag.icon ? { icon: tag.icon } : {}),
+      ...(tag.image_url ? { image_url: tag.image_url } : {}),
+    })),
+    default_locale:
+      persona.default_locale || version?.default_locale || 'en',
     prompt_template: version?.prompt_template ?? '',
     response_language: version?.response_language ?? 'auto',
     language_notes: version?.language_notes ?? '',
@@ -200,8 +256,71 @@ export function draftFromPersona(
   };
 }
 
+/**
+ * Fingerprint of editable fields only. Server-controlled locale review
+ * provenance (source/status/reviewed_at) is excluded so a review transition
+ * never leaves the editor permanently dirty.
+ */
 export function draftFingerprint(draft: PersonaDraft): string {
-  return JSON.stringify(draft);
+  const locales = Object.fromEntries(
+    Object.entries(draft.locale_variants)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([locale, value]) => [
+        locale,
+        {
+          name: value.name,
+          description: value.description,
+          language_notes: value.language_notes,
+        },
+      ]),
+  );
+  const toolRules = Object.fromEntries(
+    Object.entries(draft.tool_rules).sort(([a], [b]) => a.localeCompare(b)),
+  );
+  return JSON.stringify({
+    name: draft.name,
+    description: draft.description,
+    icon: draft.icon,
+    accent: draft.accent,
+    avatar: draft.avatar,
+    tags: draft.tags,
+    default_locale: draft.default_locale,
+    prompt_template: draft.prompt_template,
+    response_language: draft.response_language,
+    language_notes: draft.language_notes,
+    tool_rules: toolRules,
+    locale_variants: locales,
+  });
+}
+
+/** Map API snake_case tags to the library's camelCase shape. */
+export function toLibraryTag(tag: {
+  label: string;
+  icon?: string | null;
+  image_url?: string | null;
+}): {
+  label: string;
+  icon?: string;
+  imageUrl?: string;
+} {
+  return {
+    label: tag.label,
+    ...(tag.icon ? { icon: tag.icon } : {}),
+    ...(tag.image_url ? { imageUrl: tag.image_url } : {}),
+  };
+}
+
+/** Map library camelCase tags back to the API snake_case shape. */
+export function fromLibraryTag(tag: {
+  label: string;
+  icon?: string;
+  imageUrl?: string;
+}): PersonaTagInput {
+  return {
+    label: tag.label,
+    ...(tag.icon ? { icon: tag.icon } : {}),
+    ...(tag.imageUrl ? { image_url: tag.imageUrl } : {}),
+  };
 }
 
 /** True when a loaded persona can be edited through this surface. */
@@ -210,6 +329,27 @@ export function personaEditable(persona: Persona | null, scope: PersonaScope): b
   if (persona.status === 'archived') return false;
   if (scope === 'user') return persona.scope === 'user';
   return persona.scope === scope;
+}
+
+/** Delete is owner-only for a user and scope-owned for admins. */
+export function personaCanDelete(persona: Persona, scope: PersonaScope): boolean {
+  if (persona.status === 'archived') return false;
+  if (scope === 'user') return persona.scope === 'user';
+  return persona.scope === scope;
+}
+
+/**
+ * Duplicate needs a published source. Admin drafts are hidden from duplicate
+ * (the backend duplicate endpoint copies the newest published version).
+ */
+export function personaCanDuplicate(
+  persona: Persona,
+  scope: PersonaScope,
+): boolean {
+  if (!persona.copyable || persona.status === 'archived') return false;
+  if (scope !== 'user' && persona.has_draft) return false;
+  if (scope !== 'user' && !persona.current_version_id) return false;
+  return true;
 }
 
 export function scopeLabelKey(scope: PersonaScope): string {
@@ -317,6 +457,7 @@ export function draftToPayload(
     toolRulesTouched: boolean;
     localeVariantsTouched: boolean;
     phiAttestation?: boolean;
+    expectedDraftRevision?: number | null;
   },
 ): PersonaWritePayload {
   const payload: PersonaWritePayload = {
@@ -324,12 +465,20 @@ export function draftToPayload(
     description: draft.description.trim(),
     icon: draft.icon,
     accent: draft.accent,
+    avatar: draft.avatar ? { data_url: draft.avatar } : null,
+    tags: draft.tags.map((tag) => fromLibraryTag(toLibraryTag(tag))),
     prompt_template: draft.prompt_template,
+    default_locale: draft.default_locale || 'en',
     response_language: draft.response_language,
     language_notes: draft.language_notes,
-    template_engine: 'restricted',
     phi_attestation: Boolean(options.phiAttestation),
   };
+  if (
+    options.expectedDraftRevision !== undefined &&
+    options.expectedDraftRevision !== null
+  ) {
+    payload.expected_draft_revision = options.expectedDraftRevision;
+  }
   if (options.toolRulesTouched) payload.tool_rules = draft.tool_rules;
   if (options.localeVariantsTouched) {
     payload.locale_variants = Object.entries(draft.locale_variants)

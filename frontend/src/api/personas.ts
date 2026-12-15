@@ -54,6 +54,22 @@ export interface SkillCatalogEntry {
   current: boolean;
 }
 
+export interface PersonaAvatar {
+  data_url: string;
+}
+
+export interface PersonaTag {
+  label: string;
+  icon?: string | null;
+  image_url?: string | null;
+}
+
+export interface PersonaTagInput {
+  label: string;
+  icon?: string;
+  image_url?: string;
+}
+
 export interface Persona {
   id: string;
   key: string;
@@ -65,10 +81,16 @@ export interface Persona {
   description: string;
   icon: string;
   accent: string;
+  avatar: PersonaAvatar | null;
+  tags: PersonaTag[];
+  default_locale: string;
   status: PersonaStatus;
   copyable: boolean;
   forked_from_id: string | null;
   current_version_id: string | null;
+  has_draft: boolean;
+  draft_revision: number | null;
+  draft_hash: string | null;
   created_at: string | null;
   updated_at: string | null;
   current_version: PersonaVersion | null;
@@ -102,6 +124,9 @@ export interface PersonaLocale {
   language_notes: string;
   status: string;
   source: string;
+  source_hash: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
   content_hash: string;
 }
 
@@ -162,20 +187,33 @@ export interface PersonaSkillInput {
   skill_version_id: string | null;
 }
 
+/**
+ * Create/update write shape. `template_engine` is deliberately absent: the
+ * server assigns `restricted` on create (the default) and `PersonaUpdate`
+ * rejects unknown/mismatched payload drift on PATCH (plan 247 §1/§2).
+ */
 export interface PersonaWritePayload {
   name: string;
   description: string;
   icon: string;
   accent: string;
+  avatar?: PersonaAvatar | null;
+  tags?: PersonaTagInput[];
   prompt_template: string;
+  default_locale: string;
   response_language: string;
   language_notes: string;
   tool_rules?: Record<string, ToolRuleMode>;
   skill_defaults?: PersonaSkillInput[];
   locale_variants?: PersonaLocaleInput[];
   generation_config?: Record<string, unknown>;
-  template_engine?: string;
   phi_attestation?: boolean;
+  expected_draft_revision?: number;
+}
+
+/** Create-only payload; the engine may be sent explicitly but stays server-assigned. */
+export interface PersonaCreatePayload extends Omit<PersonaWritePayload, 'expected_draft_revision'> {
+  template_engine?: 'restricted';
 }
 
 export interface PersonaBootstrap {
@@ -183,6 +221,9 @@ export interface PersonaBootstrap {
   personas: Persona[];
   default: PersonaDefault | null;
   pinned: PersonaDefault | null;
+  pinned_persona_id?: string | null;
+  pinned_status?: string | null;
+  pinned_unavailable?: boolean;
   pinned_locale: string | null;
   tool_catalog: PersonaTool[];
   unavailable_tools: string[];
@@ -208,7 +249,12 @@ export type PersonaErrorCode =
   | 'duplicate_name'
   | 'phi_detected'
   | 'phi_attestation_required'
-  | 'step_up_required';
+  | 'step_up_required'
+  | 'draft_conflict'
+  | 'diff_changed'
+  | 'name_invalid'
+  | 'persona_unavailable'
+  | 'switched_admin_read_only';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
@@ -309,7 +355,7 @@ export async function getPersonaForScope(
 
 export async function createPersonaForScope(
   scope: PersonaScope,
-  payload: PersonaWritePayload,
+  payload: PersonaCreatePayload,
 ): Promise<Persona> {
   const response = await api.post<Persona>(baseFor(scope), payload);
   return response.data;
@@ -331,8 +377,14 @@ export async function deletePersonaForScope(
   await api.delete(`${baseFor(scope)}/${personaId}`);
 }
 
-export async function duplicatePersona(personaId: string): Promise<Persona> {
-  const response = await api.post<Persona>(`/personas/${personaId}/duplicate`, {});
+export async function duplicatePersona(
+  personaId: string,
+  name?: string,
+): Promise<Persona> {
+  const response = await api.post<Persona>(
+    `/personas/${personaId}/duplicate`,
+    name ? { name } : {},
+  );
   return response.data;
 }
 
@@ -340,8 +392,12 @@ export async function duplicatePersona(personaId: string): Promise<Persona> {
 export async function duplicatePersonaForScope(
   scope: PersonaScope,
   personaId: string,
+  name?: string,
 ): Promise<Persona> {
-  const response = await api.post<Persona>(`${baseFor(scope)}/${personaId}/duplicate`, {});
+  const response = await api.post<Persona>(
+    `${baseFor(scope)}/${personaId}/duplicate`,
+    name ? { name } : {},
+  );
   return response.data;
 }
 
@@ -429,13 +485,40 @@ export async function publishPersona(
   personaId: string,
   expectedHash?: string,
   changeNote?: string,
+  expectedRevision?: number | null,
 ): Promise<PersonaVersion> {
   const response = await api.post<PersonaVersion>(
     `${baseFor(scope)}/${personaId}/publish`,
     {
       expected_hash: expectedHash,
+      ...(expectedRevision !== undefined && expectedRevision !== null
+        ? { expected_revision: expectedRevision }
+        : {}),
       ...(changeNote ? { change_note: changeNote } : {}),
     },
+  );
+  return response.data;
+}
+
+/** Discard the staged admin draft and revert to published values. */
+export async function discardPersonaDraft(
+  scope: 'tenant' | 'system',
+  personaId: string,
+): Promise<Persona> {
+  const response = await api.delete<Persona>(`${baseFor(scope)}/${personaId}/draft`);
+  return response.data;
+}
+
+/** Record a server-controlled review transition on a staged locale. */
+export async function reviewPersonaLocale(
+  scope: 'tenant' | 'system',
+  personaId: string,
+  locale: string,
+  reviewed = true,
+): Promise<PersonaLocale> {
+  const response = await api.post<PersonaLocale>(
+    `${baseFor(scope)}/${personaId}/locales/${encodeURIComponent(locale)}/review`,
+    { reviewed },
   );
   return response.data;
 }
@@ -461,8 +544,14 @@ export async function listPersonaVersions(
 export async function diffPersona(
   scope: 'tenant' | 'system',
   personaId: string,
+  options?: { fromVersion?: string | null; toVersion?: string | null },
 ): Promise<PersonaDiff> {
-  const response = await api.get<PersonaDiff>(`${baseFor(scope)}/${personaId}/diff`);
+  const response = await api.get<PersonaDiff>(`${baseFor(scope)}/${personaId}/diff`, {
+    params: {
+      ...(options?.fromVersion ? { from_version: options.fromVersion } : {}),
+      ...(options?.toVersion ? { to_version: options.toVersion } : {}),
+    },
+  });
   return response.data;
 }
 

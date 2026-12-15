@@ -137,10 +137,16 @@ function persona(
     description: '',
     icon: 'sparkles',
     accent: 'neutral',
+    avatar: null,
+    tags: [],
+    default_locale: 'en',
     status: 'published',
     copyable: true,
     forked_from_id: null,
     current_version_id: 'v1',
+    has_draft: false,
+    draft_revision: null,
+    draft_hash: null,
     created_at: null,
     updated_at: null,
     current_version: {
@@ -293,7 +299,7 @@ describe('persona switch semantics (plan 87c T4)', () => {
     });
   });
 
-  it('switches on an existing conversation, keeps the trigger on the active persona + Pending, and flips after the next send', async () => {
+  it('switches on an existing conversation, shows the pending identity + Pending badge, and flips after the next send', async () => {
     const user = userEvent.setup();
     renderInterface();
     await screen.findByText('Loaded answer');
@@ -306,12 +312,11 @@ describe('persona switch semantics (plan 87c T4)', () => {
     await waitFor(() =>
       expect(mockSwitchPersona).toHaveBeenCalledWith('s1', { persona_id: 'ward' }),
     );
-    // The trigger does not flip early; it shows the active persona + Pending.
-    expect(trigger()).toHaveTextContent('General assistant');
+    // D1: the trigger shows the pending identity + Pending badge; no separate
+    // pending strip is rendered (the effective persona flips on send).
+    expect(trigger()).toHaveTextContent('Ward handoff');
     expect(trigger()).toHaveTextContent('Pending');
-    expect(screen.getByTestId('persona-pending-strip')).toHaveTextContent(
-      'Ward handoff will reply from your next message',
-    );
+    expect(screen.queryByTestId('persona-pending-strip')).not.toBeInTheDocument();
     // Draft and transcript survive the switch.
     expect(input).toHaveValue('hello');
     expect(mockGetChatSessionMessages).toHaveBeenCalledTimes(1);
@@ -356,7 +361,7 @@ describe('persona switch semantics (plan 87c T4)', () => {
     );
   });
 
-  it('undo restores the previous persona before the next send', async () => {
+  it('shows the pending identity without a redundant strip (undo lives in the controller)', async () => {
     const user = userEvent.setup();
     renderInterface();
     await screen.findByText('Loaded answer');
@@ -364,20 +369,10 @@ describe('persona switch semantics (plan 87c T4)', () => {
     await waitFor(() =>
       expect(mockSwitchPersona).toHaveBeenCalledWith('s1', { persona_id: 'ward' }),
     );
-
-    mockSwitchPersona.mockResolvedValueOnce({
-      session_id: 's1',
-      persona_id: general.id,
-      persona_locale: null,
-      persona: general,
-    });
-    await user.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() =>
-      expect(mockSwitchPersona).toHaveBeenLastCalledWith('s1', {
-        persona_id: 'general',
-      }),
-    );
+    expect(trigger()).toHaveTextContent('Ward handoff');
+    expect(trigger()).toHaveTextContent('Pending');
     expect(screen.queryByTestId('persona-pending-strip')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
   it('queues a switch during a streaming turn and applies it when the reply finishes (no abort)', async () => {
@@ -393,9 +388,11 @@ describe('persona switch semantics (plan 87c T4)', () => {
 
     await switchTo(user, 'Ward handoff');
     expect(mockSwitchPersona).not.toHaveBeenCalled();
-    expect(trigger()).toHaveTextContent('General assistant');
+    expect(trigger()).toHaveTextContent('Ward handoff');
     expect(trigger()).toHaveTextContent('Pending');
-    expect(screen.getByRole('button', { name: 'Stop and switch' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Stop and switch' }),
+    ).not.toBeInTheDocument();
 
     await act(async () => {
       captured.onMessage({ content: 'finished reply' });
@@ -408,7 +405,7 @@ describe('persona switch semantics (plan 87c T4)', () => {
     expect(trigger()).toHaveTextContent('Pending');
   });
 
-  it('Stop and switch ends the queued turn and applies the choice', async () => {
+  it('has no redundant pending strip or stop-and-switch control during a queued turn', async () => {
     const user = userEvent.setup();
     renderInterface();
     await screen.findByText('Loaded answer');
@@ -420,10 +417,10 @@ describe('persona switch semantics (plan 87c T4)', () => {
 
     await switchTo(user, 'Ward handoff');
     expect(mockSwitchPersona).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Stop and switch' }));
-    await waitFor(() =>
-      expect(mockSwitchPersona).toHaveBeenCalledWith('s1', { persona_id: 'ward' }),
-    );
+    expect(
+      screen.queryByRole('button', { name: 'Stop and switch' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('persona-pending-strip')).not.toBeInTheDocument();
   });
 
   it('blocks the switch while a HITL card is pending, then allows it after resolution', async () => {
@@ -595,6 +592,45 @@ describe('persona switch semantics (plan 87c T4)', () => {
     });
   });
 
+  it('serializes rapid switches so the server pin ends on the latest selection', async () => {
+    const user = userEvent.setup();
+    renderInterface();
+    await screen.findByText('Loaded answer');
+
+    let resolveFirst!: (value: unknown) => void;
+    const first = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+    mockSwitchPersona
+      .mockImplementationOnce(() => first)
+      .mockResolvedValueOnce({
+        session_id: 's1',
+        persona_id: general.id,
+        persona_locale: null,
+        persona: general,
+      });
+
+    await switchTo(user, 'Ward handoff');
+    await waitFor(() => expect(mockSwitchPersona).toHaveBeenCalledTimes(1));
+    expect(mockSwitchPersona).toHaveBeenLastCalledWith('s1', { persona_id: 'ward' });
+
+    await switchTo(user, 'General assistant');
+    expect(mockSwitchPersona).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveFirst({
+        session_id: 's1',
+        persona_id: ward.id,
+        persona_locale: null,
+        persona: ward,
+      });
+    });
+    await waitFor(() => expect(mockSwitchPersona).toHaveBeenCalledTimes(2));
+    expect(mockSwitchPersona).toHaveBeenLastCalledWith('s1', {
+      persona_id: general.id,
+    });
+  });
+
   it('sets the default without changing the open conversation', async () => {
     const user = userEvent.setup();
     renderInterface();
@@ -606,6 +642,7 @@ describe('persona switch semantics (plan 87c T4)', () => {
     );
     await waitFor(() => expect(mockSetDefault).toHaveBeenCalledWith('ward'));
     expect(mockSwitchPersona).not.toHaveBeenCalled();
-    expect(trigger()).toHaveTextContent('General assistant');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(trigger()).toHaveTextContent('General assistant'));
   });
 });
