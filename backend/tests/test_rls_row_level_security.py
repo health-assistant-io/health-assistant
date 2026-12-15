@@ -2258,3 +2258,118 @@ async def test_tenant_catalog_create_succeeds_under_rls(app_session):
     finally:
         tenant_context.clear()
         await _drop_probe_rows([tenant_a], [created] if created else [])
+
+
+async def test_packless_provenance_writes_follow_tenant_ownership(app_session):
+    """A tenant may write its own pack-less rows but never update or delete the
+    visible pack-less rows of a shared system catalog item or global vocabulary."""
+    from app.models import Concept
+    from app.models.biomarker_model import Unit
+
+    tenant_a = await _seed_tenant(name="rls-prov-owned")
+    concept_a = await _seed_tenant_concept(tenant_a)
+    system_concept = uuid.uuid4()
+    unit_id = uuid.uuid4()
+    system_prov = uuid.uuid4()
+    unit_prov = uuid.uuid4()
+    async with AsyncSessionLocal() as owner:
+        owner.add(
+            Concept(
+                id=system_concept,
+                slug=f"rls-system-{system_concept}",
+                name="System probe",
+                primary_kind="specialty",
+                scope="system",
+                tenant_id=None,
+            )
+        )
+        owner.add(Unit(id=unit_id, symbol=f"rls-unit-{unit_id}", name="RLS unit"))
+        await owner.flush()
+        await owner.execute(
+            text(
+                "INSERT INTO seed_item_provenance "
+                "(id, entity_type, entity_id, state, user_modified) "
+                "VALUES (:id, 'concept', :entity_id, 'active', true)"
+            ),
+            {"id": str(system_prov), "entity_id": str(system_concept)},
+        )
+        await owner.execute(
+            text(
+                "INSERT INTO seed_item_provenance "
+                "(id, entity_type, entity_id, state, user_modified) "
+                "VALUES (:id, 'unit', :entity_id, 'active', true)"
+            ),
+            {"id": str(unit_prov), "entity_id": str(unit_id)},
+        )
+        await owner.commit()
+    try:
+        with tenant_scope(tenant_a):
+            async with app_session.begin():
+                inserted = await app_session.execute(
+                    text(
+                        "INSERT INTO seed_item_provenance (id, entity_type, entity_id, state, "
+                        "user_modified) VALUES (:id, 'concept', :entity_id, 'active', true)"
+                    ),
+                    {"id": str(uuid.uuid4()), "entity_id": str(concept_a)},
+                )
+                assert inserted.rowcount == 1
+                updated = await app_session.execute(
+                    text(
+                        "UPDATE seed_item_provenance SET user_modified = true WHERE entity_id = :id"
+                    ),
+                    {"id": str(concept_a)},
+                )
+                assert updated.rowcount == 1
+                assert await _provenance_count(app_session, system_concept) == 1
+                assert await _provenance_count(app_session, unit_id) == 1
+                deleted = await app_session.execute(
+                    text("DELETE FROM seed_item_provenance WHERE id IN (:a, :b)"),
+                    {"a": str(system_prov), "b": str(unit_prov)},
+                )
+                assert deleted.rowcount == 0
+                changed = await app_session.execute(
+                    text(
+                        "UPDATE seed_item_provenance SET user_modified = false WHERE id IN (:a, :b)"
+                    ),
+                    {"a": str(system_prov), "b": str(unit_prov)},
+                )
+                assert changed.rowcount == 0
+            with pytest.raises(DBAPIError):
+                async with app_session.begin():
+                    await _insert_user_provenance(app_session, system_concept)
+            with pytest.raises(DBAPIError):
+                async with app_session.begin():
+                    await app_session.execute(
+                        text(
+                            "INSERT INTO seed_item_provenance (id, entity_type, entity_id, state, "
+                            "user_modified) VALUES (:id, 'unit', :entity_id, 'active', true)"
+                        ),
+                        {"id": str(uuid.uuid4()), "entity_id": str(unit_id)},
+                    )
+            with pytest.raises(DBAPIError):
+                async with app_session.begin():
+                    await app_session.execute(
+                        text(
+                            "INSERT INTO seed_item_provenance (id, entity_type, entity_id, state, "
+                            "user_modified) VALUES (:id, 'unknown', :entity_id, 'active', true)"
+                        ),
+                        {"id": str(uuid.uuid4()), "entity_id": str(uuid.uuid4())},
+                    )
+    finally:
+        tenant_context.clear()
+        async with AsyncSessionLocal() as owner:
+            await owner.execute(
+                text("DELETE FROM seed_item_provenance WHERE id IN (:a, :b)"),
+                {"a": str(system_prov), "b": str(unit_prov)},
+            )
+            await owner.execute(
+                text("DELETE FROM seed_item_provenance WHERE entity_id IN (:a, :b)"),
+                {"a": str(concept_a), "b": str(system_concept)},
+            )
+            await owner.execute(
+                text("DELETE FROM concepts WHERE id IN (:a, :b)"),
+                {"a": str(concept_a), "b": str(system_concept)},
+            )
+            await owner.execute(text("DELETE FROM units WHERE id = :id"), {"id": str(unit_id)})
+            await owner.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": str(tenant_a)})
+            await owner.commit()

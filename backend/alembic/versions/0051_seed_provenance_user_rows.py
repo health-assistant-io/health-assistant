@@ -16,8 +16,8 @@ A pack-less row now follows its catalog item instead:
 
 Pack-anchored rows keep the 0016 rule unchanged. Downgrade restores it.
 
-Revision ID: 0050_seed_provenance_user_rows
-Revises: 0049_persona_hardening
+Revision ID: 0051_seed_provenance_user_rows
+Revises: 0050_persona_media_assets
 Create Date: 2026-12-15
 """
 
@@ -25,13 +25,19 @@ from __future__ import annotations
 
 from alembic import op
 
-revision = "0050_seed_provenance_user_rows"
-down_revision = "0049_persona_hardening"
+revision = "0051_seed_provenance_user_rows"
+down_revision = "0050_persona_media_assets"
 branch_labels = None
 depends_on = None
 
 TABLE = "seed_item_provenance"
 POLICY = "rls_tenant_parent"
+POLICIES = (
+    "rls_seed_item_provenance_select",
+    "rls_seed_item_provenance_insert",
+    "rls_seed_item_provenance_update",
+    "rls_seed_item_provenance_delete",
+)
 
 _TENANT_CTX = "(SELECT NULLIF(current_setting('app.tenant_id', true), ''))::uuid"
 _SYSTEM_CTX = "COALESCE((SELECT NULLIF(current_setting('app.system', true), ''))::boolean, false)"
@@ -81,17 +87,28 @@ WRITE = _user_row(
 )
 
 
+def _drop_policies() -> None:
+    for name in (POLICY, *POLICIES):
+        op.execute(f"DROP POLICY IF EXISTS {name} ON {TABLE}")
+
+
 def upgrade() -> None:
-    op.execute(f"DROP POLICY IF EXISTS {POLICY} ON {TABLE}")
+    _drop_policies()
+    op.execute(f"CREATE POLICY {POLICIES[0]} ON {TABLE} FOR SELECT USING ({PACK_ANCHOR} OR {READ})")
     op.execute(
-        f"CREATE POLICY {POLICY} ON {TABLE} "
-        f"USING ({PACK_ANCHOR} OR {READ}) "
-        f"WITH CHECK ({PACK_ANCHOR} OR {WRITE})"
+        f"CREATE POLICY {POLICIES[1]} ON {TABLE} FOR INSERT WITH CHECK ({PACK_ANCHOR} OR {WRITE})"
+    )
+    op.execute(
+        f"CREATE POLICY {POLICIES[2]} ON {TABLE} FOR UPDATE "
+        f"USING ({PACK_ANCHOR} OR {WRITE}) WITH CHECK ({PACK_ANCHOR} OR {WRITE})"
+    )
+    op.execute(
+        f"CREATE POLICY {POLICIES[3]} ON {TABLE} FOR DELETE USING ({PACK_ANCHOR} OR {WRITE})"
     )
 
 
 def downgrade() -> None:
-    op.execute(f"DROP POLICY IF EXISTS {POLICY} ON {TABLE}")
+    _drop_policies()
     op.execute(
         f"CREATE POLICY {POLICY} ON {TABLE} USING ({PACK_ANCHOR}) WITH CHECK ({PACK_ANCHOR})"
     )
