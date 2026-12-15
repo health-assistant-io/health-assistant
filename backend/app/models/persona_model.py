@@ -43,6 +43,8 @@ from app.models.persona_enums import (
     Activation,
     LocaleSource,
     LocaleStatus,
+    PersonaAccent,
+    PersonaIcon,
     PersonaScope,
     PersonaStatus,
     TemplateEngine,
@@ -56,19 +58,8 @@ _SCOPE_OWNER_CHECK = (
     "OR (scope = 'tenant' AND tenant_id IS NOT NULL AND user_id IS NULL) "
     "OR (scope = 'user' AND tenant_id IS NOT NULL AND user_id IS NOT NULL)"
 )
-ICON_VALUES = (
-    "sparkles",
-    "compass",
-    "briefcase",
-    "graduation-cap",
-    "heart-pulse",
-    "search",
-    "focus",
-    "book-open",
-    "message-circle",
-    "wand",
-)
-ACCENT_VALUES = ("primary", "ai", "success", "warning", "neutral")
+ICON_VALUES = tuple(member.value for member in PersonaIcon)
+ACCENT_VALUES = tuple(member.value for member in PersonaAccent)
 _ICON_CHECK = "icon IN (" + ", ".join(f"'{value}'" for value in ICON_VALUES) + ")"
 _ACCENT_CHECK = "accent IN (" + ", ".join(f"'{value}'" for value in ACCENT_VALUES) + ")"
 _LOCALE_CODE_CHECK = (
@@ -157,8 +148,8 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
     name = Column(String(40), nullable=False)
     name_normalized = Column(String(120), nullable=False)
     description = Column(String(120), nullable=False, server_default=text("''"))
-    icon = Column(String(40), nullable=False, server_default=text("'sparkles'"))
-    accent = Column(String(20), nullable=False, server_default=text("'neutral'"))
+    icon = Column(persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'"))
+    accent = Column(persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'"))
     avatar = Column(JSONB, nullable=True)
     tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     status = Column(persona_enum(PersonaStatus, 12), nullable=False, server_default=text("'draft'"))
@@ -424,8 +415,8 @@ class AIPersonaDraft(Base, UUIDMixin):
     )
     name = Column(String(40), nullable=False)
     description = Column(String(120), nullable=False, server_default=text("''"))
-    icon = Column(String(40), nullable=False, server_default=text("'sparkles'"))
-    accent = Column(String(20), nullable=False, server_default=text("'neutral'"))
+    icon = Column(persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'"))
+    accent = Column(persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'"))
     avatar = Column(JSONB, nullable=True)
     tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     created_by = Column(
