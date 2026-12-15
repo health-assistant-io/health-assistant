@@ -68,6 +68,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `10^6/mL` (and `x10^6/mL`) now canonicalizes to `10^9/L`, `10^9/mL`
   (and `x10^9/mL`) maps to `10^12/L`, and `10^3/mL` is no longer silently
   scaled to `10^9/L`.
+- **Hand-made catalog items no longer fail with a 500 after saving.** Creating
+  a concept, medication, vaccine, allergy, event type, anatomy structure or
+  biomarker as a tenant user (web Catalogs page or the API) saved the item and
+  then answered 500: the `user_modified` provenance row for a hand-made item has
+  no source version, which the `seed_item_provenance` row-level security anchor
+  (0016) always rejected. Migration `0051_seed_provenance_user_rows` lets a
+  pack-less row follow its catalog item: visible where the item is visible,
+  writable only for the caller's tenant's items (or by the system actor), so a
+  tenant still can't freeze, alter or delete a shared system row.
 - Editing a user or admin persona no longer sends `template_engine` on PATCH
   (previously every update returned 422), and the admin list duplicate button
   calls the scoped duplicate endpoint instead of hand-building a create
