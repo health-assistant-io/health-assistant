@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tags clamp to `en`, `/summary` honours the signed body `locale` first, and
   the PDF runtime image installs Noto CJK for Chinese glyphs.
 
+- **Notification inbox and digest email follow the recipient's language.**
+  Server-composed notifications (medication reminders, missed-dose escalation,
+  weekly digest and access-revoked notices) carry an `i18n` descriptor in their
+  payload beside the stored English text; the inbox (web and bridge), the weekly
+  digest notification and the digest email render in all six shipped locales
+  from the `localization.language` tiered setting (user → tenant → system →
+  `en`), while unknown keys and legacy rows keep the stored text. Push payloads
+  never include the descriptor or its parameters.
+
 ## [v0.16.1] - 2026-12-14
 
 ### Fixed
