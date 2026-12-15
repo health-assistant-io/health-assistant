@@ -148,8 +148,12 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
     name = Column(String(40), nullable=False)
     name_normalized = Column(String(120), nullable=False)
     description = Column(String(120), nullable=False, server_default=text("''"))
-    icon = Column(persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'"))
-    accent = Column(persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'"))
+    icon = Column(
+        persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'")
+    )
+    accent = Column(
+        persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'")
+    )
     avatar = Column(JSONB, nullable=True)
     tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     status = Column(persona_enum(PersonaStatus, 12), nullable=False, server_default=text("'draft'"))
@@ -415,8 +419,12 @@ class AIPersonaDraft(Base, UUIDMixin):
     )
     name = Column(String(40), nullable=False)
     description = Column(String(120), nullable=False, server_default=text("''"))
-    icon = Column(persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'"))
-    accent = Column(persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'"))
+    icon = Column(
+        persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'")
+    )
+    accent = Column(
+        persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'")
+    )
     avatar = Column(JSONB, nullable=True)
     tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     created_by = Column(
