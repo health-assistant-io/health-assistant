@@ -199,6 +199,8 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
   const [restoringVersion, setRestoringVersion] = useState<string | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PersonaVersion | null>(null);
   const openPublishHandled = useRef(false);
+  const openHistoryHandled = useRef(false);
+  const historySectionRef = useRef<HTMLDivElement>(null);
 
   const dirty = draftFingerprint(draft) !== baseline;
   const editable = writable && personaEditable(persona, scope);
@@ -716,10 +718,18 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
 
   // Deep-link from the list's Publish/History card actions.
   useEffect(() => {
-    if (loading || !personaId || scope === 'user' || openPublishHandled.current) return;
-    if (location.search.includes('publish=1')) {
+    if (loading || !personaId || scope === 'user') return;
+    if (!openPublishHandled.current && location.search.includes('publish=1')) {
       openPublishHandled.current = true;
       void openPublish();
+    }
+    if (!openHistoryHandled.current && location.search.includes('history=1')) {
+      openHistoryHandled.current = true;
+      const section = historySectionRef.current;
+      if (section) {
+        section.scrollIntoView?.({ block: 'start' });
+        section.focus?.();
+      }
     }
   }, [loading, location.search, openPublish, personaId, scope]);
 
@@ -1534,7 +1544,12 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         )}
 
         {scope !== 'user' && personaId && (
-          <div className="mt-6">
+          <div
+            ref={historySectionRef}
+            tabIndex={-1}
+            data-testid="persona-history-section"
+            className="mt-6 focus:outline-none"
+          >
             <h3
               id="persona-versions-heading"
               className="text-sm font-semibold text-[var(--as-fg)]"

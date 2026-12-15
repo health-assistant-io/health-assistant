@@ -53,6 +53,7 @@ from app.ai.schemas.personas import (
     version_read,
 )
 from app.core.database import get_db
+from app.core.i18n import accept_language_locale
 from app.core.rate_limit import rate_limit_user
 from app.core.security import get_current_user
 from app.models.persona_model import (
@@ -67,6 +68,44 @@ from app.models.persona_model import (
 from app.models.skill_pack_model import AISkillPack, AISkillPackVersion
 from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
 from app.schemas.user import TokenData
+
+#: Aggregate request-body ceiling for persona writes: the largest valid
+#: persona payload is one 96 KiB avatar + eight 32 KiB tag logos + bounded
+#: prompt/locales/skill text (~500 KiB envelope); 1 MiB leaves headroom while
+#: stopping multi-megabyte JSON from being parsed before field validation.
+PERSONA_BODY_CAP_BYTES = 1_048_576
+
+#: Aggregate media (avatar + tag image data-URL) budget for list/bootstrap
+#: responses. Plan 253 will move media to upload assets/thumbnails; until then
+#: these projections deterministically strip heavy media once the budget is
+#: spent so one page cannot carry unbounded base64.
+PERSONA_LIST_MEDIA_BUDGET_BYTES = 1_048_576
+
+#: Shared per-user write bucket for create/update/duplicate/locale/tool/skill
+#: persona mutations (user and admin surfaces).
+PERSONA_WRITE_LIMIT = rate_limit_user(
+    "persona_write", max_requests=60, window=60, bucket="default"
+)
+
+
+async def reject_oversized_persona_body(request: Request) -> None:
+    """Reject an aggregate persona request body above the hard cap (413)."""
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > PERSONA_BODY_CAP_BYTES
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Request body too large",
+        )
+    body = await request.body()
+    if len(body) > PERSONA_BODY_CAP_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Request body too large",
+        )
 
 
 async def reject_duplicate_json_keys(request: Request) -> None:
@@ -113,7 +152,10 @@ async def reject_duplicate_json_keys(request: Request) -> None:
 router = APIRouter(
     prefix="/personas",
     tags=["Personas"],
-    dependencies=[Depends(reject_duplicate_json_keys)],
+    dependencies=[
+        Depends(reject_oversized_persona_body),
+        Depends(reject_duplicate_json_keys),
+    ],
 )
 
 NOT_FOUND = "Persona not found"
@@ -445,8 +487,45 @@ async def list_user_visible(
     return list(result.scalars().all())
 
 
+def _media_cost(row: PersonaRead) -> int:
+    cost = 0
+    if row.avatar is not None:
+        cost += len(row.avatar.data_url.encode("utf-8"))
+    for tag in row.tags:
+        if tag.image_url:
+            cost += len(tag.image_url.encode("utf-8"))
+    return cost
+
+
+def bound_persona_media(rows: list[PersonaRead]) -> list[PersonaRead]:
+    """Deterministically bound aggregate avatar/tag-image bytes in list rows."""
+    bounded: list[PersonaRead] = []
+    used = 0
+    for row in rows:
+        cost = _media_cost(row)
+        if used + cost <= PERSONA_LIST_MEDIA_BUDGET_BYTES:
+            bounded.append(row)
+            used += cost
+            continue
+        stripped_tags = [
+            tag.model_copy(update={"image_url": None}) if tag.image_url else tag
+            for tag in row.tags
+        ]
+        bounded.append(
+            row.model_copy(
+                update={
+                    "avatar": None,
+                    "tags": stripped_tags,
+                    "media_omitted": True,
+                }
+            )
+        )
+    return bounded
+
+
 async def _payload_to_read(db: AsyncSession, personas: list[AIPersona]) -> list[PersonaRead]:
-    return [await persona_payload(db, persona) for persona in personas]
+    rows = [await persona_payload(db, persona) for persona in personas]
+    return bound_persona_media(rows)
 
 
 def _service_error_from_value(exc: Exception) -> HTTPException:  # pragma: no cover - guard
@@ -544,6 +623,7 @@ async def create_persona(
     payload: PersonaCreate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     service = PersonaService(db)
     persona = await service.create(
@@ -727,6 +807,7 @@ async def update_persona(
     payload: PersonaUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -773,9 +854,11 @@ async def delete_persona(
 @router.post("/{persona_id}/duplicate", response_model=PersonaRead)
 async def duplicate_persona(
     persona_id: UUID,
+    request: Request,
     payload: PersonaDuplicateRequest | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_user_visible(db, persona_id, current_user)
     if persona is None:
@@ -788,6 +871,7 @@ async def duplicate_persona(
         actor_id=current_user.user_id,
         available_tool_keys=selectable_tool_keys(),
         phi_attestation=payload.phi_attestation if payload is not None else False,
+        locale=accept_language_locale(request.headers.get("accept-language")),
     )
     return await persona_payload(db, created)
 
@@ -819,6 +903,7 @@ async def put_locales(
     payload: PersonaLocalesUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -830,6 +915,7 @@ async def put_locales(
         actor_id=current_user.user_id,
         locale_variants=_locale_dicts(payload.locales),
         skill_defaults=current_skills,
+        phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
     )
     return await locales_for(db, version.id)
@@ -860,6 +946,7 @@ async def put_persona_tools(
     payload: PersonaToolRulesUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -872,6 +959,7 @@ async def put_persona_tools(
         tool_rules=payload.tool_rules,
         locale_variants=await locale_dicts_for(db, version_id),
         skill_defaults=await skill_dicts_for(db, version_id),
+        phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
     )
     return await get_persona_tools(persona_id, db, current_user)
@@ -896,6 +984,7 @@ async def put_persona_skills(
     payload: PersonaSkillsUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -906,6 +995,7 @@ async def put_persona_skills(
         actor_id=current_user.user_id,
         skill_defaults=_skill_dicts(payload.skills),
         locale_variants=await locale_dicts_for(db, version.id if version else None),
+        phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
     )
     return await skills_for(db, version.id)

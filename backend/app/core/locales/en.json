@@ -102,5 +102,7 @@
   "date.month.9": "September",
   "date.month.10": "October",
   "date.month.11": "November",
-  "date.month.12": "December"
+  "date.month.12": "December",
+  "persona.duplicate_suffix": " (copy)",
+  "persona.duplicate_suffix_numbered": " (copy {index})"
 }

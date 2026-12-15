@@ -53,6 +53,7 @@ from app.ai.personas.resolve import (
     resolve_turn_persona,
 )
 from app.core.errors import DomainError
+from app.core.i18n import t as _translate
 from app.models.persona_model import (
     ACCENT_VALUES,
     ICON_VALUES,
@@ -73,9 +74,10 @@ UNSET: Any = object()
 
 _DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$")
 _AVATAR_MAX_BYTES = 98304
-_AVATAR_MAX_URL_LENGTH = 200000
+# Contract envelope ceilings (23-char data-URL header + base64 of the decoded cap).
+_AVATAR_MAX_URL_LENGTH = 131095
 _TAG_IMAGE_MAX_BYTES = 32768
-_TAG_IMAGE_MAX_URL_LENGTH = 80000
+_TAG_IMAGE_MAX_URL_LENGTH = 43715
 _TAGS_MAX = 8
 _TAG_LABEL_MAX = 32
 _TAG_ICON_MAX = 16
@@ -820,6 +822,7 @@ class PersonaService:
             result[row.locale] = {
                 "source": row.source,
                 "source_hash": row.source_hash,
+                "content_hash": row.content_hash,
                 "reviewed_by": row.reviewed_by,
                 "reviewed_at": row.reviewed_at,
             }
@@ -885,6 +888,42 @@ class PersonaService:
         )
         locked = result.scalars().first()
         return locked or persona
+
+    def _stage_initial_draft(
+        self,
+        persona: AIPersona,
+        version: AIPersonaVersion,
+        *,
+        name: str,
+        description: str,
+        icon: str,
+        accent: str,
+        avatar: Any,
+        tags: Any,
+        actor_id: UUID | None,
+    ) -> None:
+        """Stage the initial unpublished admin version as the persona draft.
+
+        Admin create/duplicate produce an unpublished version 1; giving it a
+        draft row keeps has_draft/revision/discard semantics consistent with
+        every later admin edit (no orphan version 1 behind the first PATCH).
+        """
+        self.db.add(
+            AIPersonaDraft(
+                persona_id=persona.id,
+                revision=1,
+                base_version_id=None,
+                version_id=version.id,
+                name=name,
+                description=description,
+                icon=icon,
+                accent=accent,
+                avatar=avatar,
+                tags=list(tags or []),
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+        )
 
     # ------------------------------------------------------------------
     # PHI gate
@@ -1115,6 +1154,7 @@ class PersonaService:
                     priority=item.get("priority") or 0,
                 )
             )
+        seen_locales: set[str] = set()
         for variant in variants:
             if variant.get("prompt_template"):
                 raise PersonaError(
@@ -1122,9 +1162,18 @@ class PersonaService:
                     "Health v1 localizes metadata only, never the prompt.",
                 )
             locale = _validate_locale_code(str(variant.get("locale") or ""))
+            if locale.casefold() in seen_locales:
+                raise PersonaError(
+                    "locale_duplicate",
+                    "Locale codes must be unique.",
+                    fields=[{"field": "locales", "locale": locale}],
+                )
+            seen_locales.add(locale.casefold())
             variant_name = _legal_name(str(variant.get("name") or name))
+            raw_description = variant.get("description")
             variant_description = _truncate_codepoints(
-                str(variant.get("description") or description), _DESCRIPTION_MAX
+                str(raw_description) if raw_description is not None else description,
+                _DESCRIPTION_MAX,
             )
             variant_notes = str(variant.get("language_notes") or "")
             if len(variant_notes) > 500:
@@ -1145,6 +1194,20 @@ class PersonaService:
             source = str(previous.get("source") or "authored")
             if source not in {"authored", "machine"}:
                 source = "authored"
+            # Provenance/review carry over only while the locale content (and
+            # therefore its content hash) is byte-identical. Editing a reviewed
+            # machine locale resets the review and records the new source hash
+            # (origin provenance stays machine, review attestation is cleared).
+            previous_digest = previous.get("content_hash") or previous.get("source_hash")
+            unchanged = bool(previous) and previous_digest == digest
+            if unchanged:
+                source_hash = str(previous.get("source_hash") or digest)
+                reviewed_by = previous.get("reviewed_by")
+                reviewed_at = previous.get("reviewed_at")
+            else:
+                source_hash = digest
+                reviewed_by = None
+                reviewed_at = None
             self.db.add(
                 AIPersonaLocale(
                     version_id=version.id,
@@ -1156,9 +1219,9 @@ class PersonaService:
                     prompt_template=None,
                     status="published" if publish else "draft",
                     source=source,
-                    source_hash=str(previous.get("source_hash") or digest),
-                    reviewed_by=previous.get("reviewed_by"),
-                    reviewed_at=previous.get("reviewed_at"),
+                    source_hash=source_hash,
+                    reviewed_by=reviewed_by,
+                    reviewed_at=reviewed_at,
                     content_hash=digest,
                 )
             )
@@ -1301,6 +1364,18 @@ class PersonaService:
             default_locale=default_locale,
             identity=identity,
         )
+        if scope != "user":
+            self._stage_initial_draft(
+                persona,
+                version,
+                name=name,
+                description=description,
+                icon=icon,
+                accent=accent,
+                avatar=normalized_avatar,
+                tags=normalized_tags,
+                actor_id=actor_id,
+            )
         await audit_persona(
             self.db,
             action=PERSONA_CREATE,
@@ -1438,7 +1513,7 @@ class PersonaService:
         if skill_defaults is not None:
             skills = _coerce_skill_defaults(skill_defaults)
             await self._validate_skill_defaults(
-                skills, tenant_id=persona.tenant_id, user_id=persona.user_id or actor_id
+                skills, tenant_id=persona.tenant_id, user_id=persona.user_id
             )
         else:
             skills = latest_skills
@@ -1652,20 +1727,24 @@ class PersonaService:
             .with_for_update()
         )
         draft = draft_result.scalars().first()
-        if draft is not None:
-            if expected_revision is not None and draft.revision != expected_revision:
+        if expected_revision is not None:
+            # CAS is unconditional: a deleted draft is revision 0, so a stale
+            # publisher that expected a draft revision can never republish the
+            # latest version after another admin published/discarded it.
+            current_revision = draft.revision if draft is not None else 0
+            if current_revision != expected_revision:
                 raise PersonaError(
                     "draft_conflict",
                     "The persona draft changed since it was loaded.",
                     status_code=409,
-                    meta={"current_revision": draft.revision},
+                    meta={"current_revision": current_revision},
                 )
-            if version_id is not None and draft.version_id != version_id:
-                raise PersonaError(
-                    "draft_conflict",
-                    "The requested version is not the current draft.",
-                    status_code=409,
-                )
+        if draft is not None and version_id is not None and draft.version_id != version_id:
+            raise PersonaError(
+                "draft_conflict",
+                "The requested version is not the current draft.",
+                status_code=409,
+            )
         stmt = select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
         target_id = version_id or (draft.version_id if draft is not None else None)
         if target_id is not None:
@@ -2043,6 +2122,11 @@ class PersonaService:
                     "This default is locked by your organization.",
                     status_code=409,
                 )
+        replacing_stale_lock = bool(
+            current is not None
+            and current.locked
+            and current.persona_id != persona_id
+        )
         if current is None:
             current = AIPersonaDefault(
                 scope=scope,
@@ -2057,6 +2141,10 @@ class PersonaService:
             current.persona_id = persona_id
             if locked is not None:
                 current.locked = locked
+            elif replacing_stale_lock:
+                # Replacing a stale locked default must not silently transfer
+                # the lock to the new persona.
+                current.locked = False
         await audit_persona(
             self.db,
             action=PERSONA_DEFAULT_LOCK if locked is not None else PERSONA_DEFAULT_SET,
@@ -2069,6 +2157,39 @@ class PersonaService:
         await self.db.commit()
         await self.db.refresh(current)
         return current
+
+    async def _unique_key_in_scope(
+        self,
+        *,
+        scope: str,
+        tenant_id: UUID | None,
+        user_id: UUID | None,
+        base_key: str,
+    ) -> str:
+        candidate = base_key
+        index = 2
+        while True:
+            stmt = select(AIPersona.id).where(
+                AIPersona.scope == scope,
+                AIPersona.deleted_at.is_(None),
+                AIPersona.key == candidate,
+            )
+            if scope == "tenant":
+                stmt = stmt.where(AIPersona.tenant_id == tenant_id)
+            elif scope == "user":
+                stmt = stmt.where(
+                    AIPersona.tenant_id == tenant_id,
+                    AIPersona.user_id == user_id,
+                )
+            if (await self.db.execute(stmt.limit(1))).scalars().first() is None:
+                return candidate
+            suffix = f"-{index}"
+            root = (
+                _truncate_codepoints(base_key, _SLUG_MAX - len(suffix)).rstrip("-")
+                or "persona"
+            )
+            candidate = f"{root}{suffix}"
+            index += 1
 
     async def _exists_in_scope(
         self,
@@ -2102,6 +2223,7 @@ class PersonaService:
         name: str | None = None,
         available_tool_keys: Iterable[str] | None = None,
         phi_attestation: bool = False,
+        locale: str | None = None,
     ) -> tuple[AIPersona, list[str]]:
         _scope_shape(scope, tenant_id, user_id)
         if not persona.copyable:
@@ -2137,7 +2259,7 @@ class PersonaService:
                 )
             copy_name = copy_base
         else:
-            suffix = " (copy)"
+            suffix = _translate("persona.duplicate_suffix", locale)
             base = (
                 _truncate_codepoints(persona.name, _NAME_MAX - len(suffix)).strip()
                 or "Persona"
@@ -2147,7 +2269,9 @@ class PersonaService:
             while await self._exists_in_scope(
                 scope=scope, tenant_id=tenant_id, user_id=user_id, name=copy_name
             ):
-                suffix = f" (copy {index})"
+                suffix = _translate(
+                    "persona.duplicate_suffix_numbered", locale, index=index
+                )
                 base = (
                     _truncate_codepoints(persona.name, _NAME_MAX - len(suffix)).strip()
                     or "Persona"
@@ -2194,7 +2318,12 @@ class PersonaService:
             tags=normalized_tags,
         )
         created = AIPersona(
-            key=slugify_key(copy_name),
+            key=await self._unique_key_in_scope(
+                scope=scope,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                base_key=slugify_key(copy_name),
+            ),
             scope=scope,
             tenant_id=tenant_id,
             user_id=user_id,
@@ -2214,7 +2343,7 @@ class PersonaService:
         self.db.add(created)
         try:
             await self.db.flush()
-            await self._new_version(
+            version = await self._new_version(
                 persona=created,
                 version_number=1,
                 name=copy_name,
@@ -2233,6 +2362,18 @@ class PersonaService:
                 default_locale=latest.default_locale or "en",
                 identity=identity,
             )
+            if scope != "user":
+                self._stage_initial_draft(
+                    created,
+                    version,
+                    name=copy_name,
+                    description=persona.description,
+                    icon=icon,
+                    accent=accent,
+                    avatar=normalized_avatar,
+                    tags=normalized_tags,
+                    actor_id=actor_id,
+                )
             await audit_persona(
                 self.db,
                 action=PERSONA_DUPLICATE,

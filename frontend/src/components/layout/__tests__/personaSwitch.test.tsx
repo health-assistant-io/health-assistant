@@ -194,6 +194,9 @@ function bootstrap({
     personas,
     default: pinned ? { scope: 'system', persona_id: pinned, locked: false } : null,
     pinned: pinned ? { scope: 'system', persona_id: pinned, locked: false } : null,
+    pinned_persona_id: pinned,
+    pinned_status: pinned ? 'published' : null,
+    pinned_unavailable: false,
     pinned_locale: null,
     tool_catalog: [],
     unavailable_tools: [],
@@ -259,7 +262,7 @@ function composerInput() {
 
 function trigger() {
   return screen.getByRole('button', {
-    name: /Persona: (General assistant|Ward handoff|Choose a persona)/,
+    name: /^(?:Persona: (?:General assistant|Ward handoff)|Choose a persona)/,
   });
 }
 
@@ -527,18 +530,83 @@ describe('persona switch semantics (plan 87c T4)', () => {
     });
   });
 
-  it('blocks the next send on a tombstoned persona and asks for another', async () => {
-    mockGetBootstrap.mockResolvedValue(
-      bootstrap({ personas: [ward], pinned: 'gone' }),
-    );
+  it('blocks on a pinned_unavailable persona and recovers by selecting the default-only persona', async () => {
+    mockGetBootstrap.mockResolvedValue({
+      enabled: true,
+      personas: [general],
+      default: { scope: 'system', persona_id: general.id, locked: false },
+      pinned: null,
+      pinned_persona_id: 'gone',
+      pinned_status: 'deleted',
+      pinned_unavailable: true,
+      pinned_locale: null,
+      tool_catalog: [],
+      unavailable_tools: [],
+    });
+    mockSwitchPersona.mockResolvedValue({
+      session_id: 's1',
+      persona_id: general.id,
+      persona_locale: null,
+      persona: general,
+    });
     const user = userEvent.setup();
     renderInterface();
     await screen.findByText('Loaded answer');
-    expect(await screen.findByText('Choose another persona to continue.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Choose another persona to continue.'),
+    ).toBeInTheDocument();
+    // The trigger must not pretend the default is the conversation's pin.
+    expect(
+      screen.getByRole('button', { name: 'Choose a persona' }),
+    ).toBeInTheDocument();
 
     await user.type(composerInput(), 'hello');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(mockStreamAIAssistance).not.toHaveBeenCalled());
+
+    await switchTo(user, 'General assistant');
+    await waitFor(() =>
+      expect(mockSwitchPersona).toHaveBeenCalledWith('s1', {
+        persona_id: general.id,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Choose another persona to continue.'),
+      ).not.toBeInTheDocument(),
+    );
+    const captured = captureStream();
+    await user.type(composerInput(), 'hello');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(mockStreamAIAssistance).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(trigger()).toHaveTextContent('General assistant'),
+    );
+    expect(trigger()).not.toHaveTextContent('Pending');
+    await act(async () => {
+      captured.onMessage({ content: 'recovered reply' });
+      captured.onComplete();
+    });
+    expect(await screen.findByText('recovered reply')).toBeInTheDocument();
+  });
+
+  it('does not mislabel older history rows that lack persona metadata', async () => {
+    mockGetChatSessionMessages.mockResolvedValue([
+      messageRow({
+        id: 'm0',
+        content: { text: 'earlier answer' },
+      }),
+    ]);
+    const user = userEvent.setup();
+    renderInterface();
+    await screen.findByText('earlier answer');
+    await switchTo(user, 'Ward handoff');
+    await waitFor(() => expect(mockSwitchPersona).toHaveBeenCalled());
+    captureStream();
+    await user.type(composerInput(), 'next question');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(trigger()).toHaveTextContent('Ward handoff'));
+    expect(screen.queryByTestId('persona-turn-chip')).not.toBeInTheDocument();
   });
 
   it('renders per-turn chips from mixed-history persona metadata', async () => {

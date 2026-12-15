@@ -94,6 +94,8 @@ export interface Persona {
   created_at: string | null;
   updated_at: string | null;
   current_version: PersonaVersion | null;
+  /** List/bootstrap omitted heavy media to stay under the media budget. */
+  media_omitted?: boolean;
 }
 
 export interface PersonaDefault {

@@ -523,6 +523,17 @@ describe('Persona editor', () => {
     );
   });
 
+  it('focuses the version history section from the list history deep link', async () => {
+    const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    renderEditor('/admin/tenant/personas/general?history=1', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    await waitFor(() =>
+      expect(screen.getByTestId('persona-history-section')).toHaveFocus(),
+    );
+  });
+
   it('shows version history, compares a version and restores after confirmation', async () => {
     const user = userEvent.setup();
     const tenantPersona = {

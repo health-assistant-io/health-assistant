@@ -102,5 +102,7 @@
   "date.month.9": "9月",
   "date.month.10": "10月",
   "date.month.11": "11月",
-  "date.month.12": "12月"
+  "date.month.12": "12月",
+  "persona.duplicate_suffix": " (副本)",
+  "persona.duplicate_suffix_numbered": " (副本 {index})"
 }
