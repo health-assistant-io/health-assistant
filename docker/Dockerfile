@@ -66,12 +66,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libcairo2 \
     libffi8 \
     fonts-dejavu-core \
+    fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 
 # Boot smoke: the image build fails unless WeasyPrint imports and renders a
 # trivial document with the installed native libraries and fonts (no network).
-# The Greek text proves a non-ASCII font/encoding path too.
-RUN python -c "import weasyprint; weasyprint.HTML(string='<p>Σύνοψη επίσκεψης — 5,6 mmol/L</p>').write_pdf('/tmp/weasyprint-smoke.pdf')" \
+# The Greek and Chinese text prove non-ASCII and CJK font paths too.
+RUN python -c "import weasyprint; weasyprint.HTML(string='<p>Σύνοψη επίσκεψης — 5,6 mmol/L · 就诊摘要</p>').write_pdf('/tmp/weasyprint-smoke.pdf')" \
     && test -s /tmp/weasyprint-smoke.pdf \
     && rm -f /tmp/weasyprint-smoke.pdf
 

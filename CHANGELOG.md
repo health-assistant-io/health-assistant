@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.17.0] - 2026-12-15
+
 ### Added
 
 - **Persona draft staging, locale provenance and contract hardening.** Tenant/system
@@ -44,6 +46,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base64, decoded size and magic bytes with typed 422 errors; omitted fields leave
   the stored value, `avatar: null` clears it and `tags` replaces the list. Seeded
   builtin personas keep no avatar and `[]` tags.
+
+### Changed
+
+- **Visit summaries, PDFs and share pages follow the patient's language.**
+  Server-rendered visit summaries (HTML/PDF), frozen share snapshots and the
+  public share passcode/locked/gone pages now render in all six shipped locales
+  (`en`, `el`, `es`, `de`, `fr`, `zh-Hans`) from one backend catalog; unknown
+  tags clamp to `en`, `/summary` honours the signed body `locale` first, and
+  the PDF runtime image installs Noto CJK for Chinese glyphs.
 
 ## [v0.16.1] - 2026-12-14
 

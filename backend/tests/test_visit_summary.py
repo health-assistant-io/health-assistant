@@ -494,7 +494,7 @@ async def test_pdf_render_timeout_raises_typed_error(monkeypatch):
     from app.core.errors import RenderTimeoutError
     from app.services.clinical import visit_summary_renderer as renderer
 
-    def slow(_payload):
+    def slow(_payload, *_args, **_kwargs):
         import time
 
         time.sleep(0.2)

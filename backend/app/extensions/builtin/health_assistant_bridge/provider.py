@@ -3399,13 +3399,12 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
     @staticmethod
     def _summary_locale(request: Any) -> str:
-        """The app's creation locale (``Accept-Language`` first tag), or ``en``."""
+        """The app's creation locale (``Accept-Language`` first tag), clamped."""
+        from app.core.i18n import accept_language_locale
+
         raw = getattr(request, "headers", None)
         value = raw.get("accept-language") if raw is not None else None
-        if not isinstance(value, str):
-            return "en"
-        tag = value.split(",")[0].split(";")[0].strip()
-        return tag if re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", tag) else "en"
+        return accept_language_locale(value)
 
     @staticmethod
     def _summary_source(item: dict[str, Any]) -> dict[str, Any]:
@@ -3546,7 +3545,17 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         if requested_format not in {"html", "pdf"}:
             raise BridgeError(422, "validation", "format must be html or pdf.")
         patient_id = self._bound_patient_id(integration)
-        locale = self._summary_locale(request)
+        body_locale = payload.get("locale")
+        if body_locale is not None:
+            from app.core.i18n import normalize_locale
+
+            if not isinstance(body_locale, str) or not re.fullmatch(
+                r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", body_locale.strip()
+            ):
+                raise BridgeError(422, "validation", "locale must be a language tag.")
+            locale = normalize_locale(body_locale.strip())
+        else:
+            locale = self._summary_locale(request)
         since = payload.get("since")
         if not since:
             since = (datetime.datetime.now(datetime.UTC).date() - MAX_SUMMARY_WINDOW).isoformat()
@@ -3662,11 +3671,13 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
         body_locale = payload.get("locale")
         if body_locale is not None:
+            from app.core.i18n import normalize_locale
+
             if not isinstance(body_locale, str) or not re.fullmatch(
                 r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", body_locale.strip()
             ):
                 raise BridgeError(422, "validation", "locale must be a language tag.")
-            locale = body_locale.strip()
+            locale = normalize_locale(body_locale.strip())
         else:
             locale = self._summary_locale(request)
 
