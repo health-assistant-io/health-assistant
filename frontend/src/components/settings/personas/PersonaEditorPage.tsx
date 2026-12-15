@@ -528,7 +528,42 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
 
   const updateDraft = (patch: Partial<PersonaDraft>) => {
     setSaved(false);
-    setDraft((current) => ({ ...current, ...patch }));
+    const touchesSourceFields =
+      patch.name !== undefined ||
+      patch.description !== undefined ||
+      patch.language_notes !== undefined ||
+      patch.default_locale !== undefined;
+    if (touchesSourceFields) {
+      const nextSource = patch.default_locale ?? (draft.default_locale || 'en');
+      if (draft.locale_variants[nextSource]) setLocaleTouched(true);
+    }
+    setDraft((current) => {
+      const next: PersonaDraft = { ...current, ...patch };
+      const source = next.default_locale || 'en';
+      const sourceVariant = next.locale_variants[source];
+      if (sourceVariant) {
+        if (patch.default_locale !== undefined) {
+          next.name = sourceVariant.name;
+          next.description = sourceVariant.description;
+          next.language_notes = sourceVariant.language_notes;
+        } else {
+          next.locale_variants = {
+            ...next.locale_variants,
+            [source]: {
+              ...sourceVariant,
+              ...(patch.name !== undefined ? { name: patch.name } : {}),
+              ...(patch.description !== undefined
+                ? { description: patch.description }
+                : {}),
+              ...(patch.language_notes !== undefined
+                ? { language_notes: patch.language_notes }
+                : {}),
+            },
+          };
+        }
+      }
+      return next;
+    });
   };
 
   const selectedTools = useMemo(
@@ -1466,6 +1501,19 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                 });
               }}
               onChange={(locale, patch) => {
+                if (locale === draft.default_locale) {
+                  const sourcePatch: Partial<PersonaDraft> = {};
+                  if (patch.name !== undefined) sourcePatch.name = patch.name;
+                  if (patch.description !== undefined)
+                    sourcePatch.description = patch.description;
+                  if (patch.languageNotes !== undefined)
+                    sourcePatch.language_notes = patch.languageNotes;
+                  if (Object.keys(sourcePatch).length) {
+                    setLocaleTouched(true);
+                    updateDraft(sourcePatch);
+                  }
+                  return;
+                }
                 setSaved(false);
                 setLocaleTouched(true);
                 setDraft((current) => {

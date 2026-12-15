@@ -523,6 +523,30 @@ describe('Persona editor', () => {
     );
   });
 
+  it('routes source-locale row edits to persona fields and the save payload', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = {
+      ...general,
+      scope: 'tenant' as const,
+      user_id: null,
+      has_draft: true,
+      draft_revision: 2,
+    };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    const localizedName = await screen.findByLabelText('Localized name');
+    await user.clear(localizedName);
+    await user.type(localizedName, 'Care coordinator');
+
+    expect(screen.getByLabelText('Name')).toHaveValue('Care coordinator');
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
+    const payload = api.updatePersonaForScope.mock.calls[0][2];
+    expect(payload.name).toBe('Care coordinator');
+  });
+
   it('focuses the version history section from the list history deep link', async () => {
     const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
     api.getPersonaForScope.mockResolvedValue(tenantPersona);

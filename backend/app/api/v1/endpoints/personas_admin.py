@@ -64,7 +64,7 @@ from app.core.authz.scope_checks import check_requested_scope, check_scope_acces
 from app.core.database import get_db
 from app.core.i18n import accept_language_locale
 from app.core.security import get_current_user
-from app.models.persona_model import AIPersona, AIPersonaVersion
+from app.models.persona_model import AIPersona, AIPersonaDraft, AIPersonaVersion
 from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
 from app.schemas.user import TokenData
 from app.services.auth import step_up
@@ -121,9 +121,7 @@ def _guard_write(scope: str, current_user: TokenData) -> None:
 
 
 def _admin_scope_filter(scope: str, current_user: TokenData):
-    stmt = select(AIPersona).where(
-        AIPersona.scope == scope, AIPersona.deleted_at.is_(None)
-    )
+    stmt = select(AIPersona).where(AIPersona.scope == scope, AIPersona.deleted_at.is_(None))
     if scope == "tenant":
         stmt = stmt.where(AIPersona.tenant_id == current_user.tenant_id)
     return stmt
@@ -145,13 +143,25 @@ async def _get_version(
     stmt = select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
     if version_id is not None:
         stmt = stmt.where(AIPersonaVersion.id == version_id)
+    elif latest:
+        draft_id = (
+            (
+                await db.execute(
+                    select(AIPersonaDraft.version_id).where(AIPersonaDraft.persona_id == persona.id)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        target_id = draft_id or persona.current_version_id
+        if target_id is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        stmt = stmt.where(AIPersonaVersion.id == target_id)
     else:
         stmt = stmt.order_by(AIPersonaVersion.version.desc()).limit(1)
     row = (await db.execute(stmt)).scalars().first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
-    if latest and version_id is None:
-        return row
     return row
 
 
@@ -170,19 +180,21 @@ async def _policy_set(
     return (await db.execute(stmt)).scalars().first()
 
 
-async def _policy_payload(
-    db: AsyncSession, scope: str, current_user: TokenData
-) -> ToolPolicyRead:
+async def _policy_payload(db: AsyncSession, scope: str, current_user: TokenData) -> ToolPolicyRead:
     policy_set = await _policy_set(db, scope, current_user)
     if policy_set is None:
         return ToolPolicyRead(scope=scope, allowlist_mode="open", rules=[])
     rows = (
-        await db.execute(
-            select(AIToolPolicy)
-            .where(AIToolPolicy.policy_set_id == policy_set.id)
-            .order_by(AIToolPolicy.tool_key)
+        (
+            await db.execute(
+                select(AIToolPolicy)
+                .where(AIToolPolicy.policy_set_id == policy_set.id)
+                .order_by(AIToolPolicy.tool_key)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return ToolPolicyRead(
         scope=scope,
         allowlist_mode=policy_set.allowlist_mode,
@@ -215,12 +227,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         current_user: TokenData = Depends(get_current_user),
     ):
         _guard(scope, current_user)
-        check_requested_scope(
-            current_user, tenant_id=tenant_id, system_admin_user_read=False
-        )
-        stmt = _admin_scope_filter(scope, current_user).order_by(
-            AIPersona.name_normalized
-        )
+        check_requested_scope(current_user, tenant_id=tenant_id, system_admin_user_read=False)
+        stmt = _admin_scope_filter(scope, current_user).order_by(AIPersona.name_normalized)
         rows = (await db.execute(stmt)).scalars().all()
         return bound_persona_media(
             [
@@ -374,9 +382,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         else:
             policy_set.allowlist_mode = payload.allowlist_mode
             policy_set.updated_by = current_user.user_id
-        await db.execute(
-            delete(AIToolPolicy).where(AIToolPolicy.policy_set_id == policy_set.id)
-        )
+        await db.execute(delete(AIToolPolicy).where(AIToolPolicy.policy_set_id == policy_set.id))
         for rule in payload.rules:
             db.add(
                 AIToolPolicy(
@@ -409,9 +415,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     ):
         _guard(scope, current_user)
         persona = await _get_row(db, persona_id, scope, current_user)
-        return await persona_payload(
-            db, persona, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.patch("/{persona_id}", response_model=PersonaRead)
     async def update_admin_persona(
@@ -454,9 +458,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             available_tool_keys=selectable_tool_keys(),
             expected_draft_revision=payload.expected_draft_revision,
         )
-        return await persona_payload(
-            db, persona, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.delete("/{persona_id}/draft", response_model=PersonaRead)
     async def discard_admin_persona_draft(
@@ -482,9 +484,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        await PersonaService(db).archive(
-            persona, actor_id=current_user.user_id, tombstone=True
-        )
+        await PersonaService(db).archive(persona, actor_id=current_user.user_id, tombstone=True)
         return {"success": True}
 
     @router.post("/{persona_id}/publish", response_model=PersonaVersionRead)
@@ -538,9 +538,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             phi_attestation=payload.phi_attestation if payload is not None else False,
             locale=accept_language_locale(request.headers.get("accept-language")),
         )
-        return await persona_payload(
-            db, created, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, created, prefer_current=False, include_draft=True)
 
     @router.get("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
     async def get_admin_locales(
@@ -551,9 +549,9 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     ):
         """Locales for the editor, optionally for a specific (draft) version.
 
-        Without ``version_id`` the newest stored version is used so the admin
-        editor can read the draft it just created; a version that does not
-        belong to the persona is a hidden 404.
+        Without ``version_id`` the active draft's version is used, falling
+        back to the published pointer when no draft exists; a version that does
+        not belong to the persona is a hidden 404.
         """
         _guard(scope, current_user)
         persona = await _get_row(db, persona_id, scope, current_user)
@@ -571,9 +569,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         await PersonaService(db).archive(persona, actor_id=current_user.user_id)
-        return await persona_payload(
-            db, persona, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.get("/{persona_id}/versions", response_model=list[PersonaVersionRead])
     async def list_admin_versions(
@@ -601,16 +597,20 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             source = await _get_version(db, persona, from_version)
         else:
             previous = (
-                await db.execute(
-                    select(AIPersonaVersion)
-                    .where(
-                        AIPersonaVersion.persona_id == persona.id,
-                        AIPersonaVersion.version < target.version,
+                (
+                    await db.execute(
+                        select(AIPersonaVersion)
+                        .where(
+                            AIPersonaVersion.persona_id == persona.id,
+                            AIPersonaVersion.version < target.version,
+                        )
+                        .order_by(AIPersonaVersion.version.desc())
+                        .limit(1)
                     )
-                    .order_by(AIPersonaVersion.version.desc())
-                    .limit(1)
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             source = previous
         changed: list[str] = []
         if source is not None:
@@ -662,9 +662,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         )
         return await _version_payload(db, version)
 
-    @router.post(
-        "/{persona_id}/locales/{locale}/review", response_model=PersonaLocaleRead
-    )
+    @router.post("/{persona_id}/locales/{locale}/review", response_model=PersonaLocaleRead)
     async def review_admin_persona_locale(
         persona_id: UUID,
         locale: str,

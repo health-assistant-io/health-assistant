@@ -158,9 +158,18 @@ class PersonaCreate(_StrictModel):
     @classmethod
     def _unique_locales(cls, value: list[PersonaLocaleIn] | None):
         if value:
-            seen = [item.locale.casefold() for item in value]
-            if len(seen) != len(set(seen)):
-                raise ValueError("locale_variants must have unique locale codes")
+            seen: set[str] = set()
+            for item in value:
+                folded = item.locale.casefold()
+                if folded in seen:
+                    from app.ai.personas.service import PersonaError
+
+                    raise PersonaError(
+                        "locale_duplicate",
+                        "Locale codes must be unique.",
+                        fields=[{"field": "locale_variants", "locale": item.locale}],
+                    )
+                seen.add(folded)
         return value
 
     @field_validator("skill_defaults")
@@ -209,9 +218,18 @@ class PersonaUpdate(_StrictModel):
     @classmethod
     def _unique_locales(cls, value: list[PersonaLocaleIn] | None):
         if value:
-            seen = [item.locale.casefold() for item in value]
-            if len(seen) != len(set(seen)):
-                raise ValueError("locale_variants must have unique locale codes")
+            seen: set[str] = set()
+            for item in value:
+                folded = item.locale.casefold()
+                if folded in seen:
+                    from app.ai.personas.service import PersonaError
+
+                    raise PersonaError(
+                        "locale_duplicate",
+                        "Locale codes must be unique.",
+                        fields=[{"field": "locale_variants", "locale": item.locale}],
+                    )
+                seen.add(folded)
         return value
 
     @field_validator("skill_defaults")
@@ -532,9 +550,7 @@ def persona_read(
     accent = draft.accent if draft is not None else persona.accent
     avatar = draft.avatar if draft is not None else persona.avatar
     tags = list((draft.tags if draft is not None else persona.tags) or [])
-    default_locale = (
-        version.default_locale if version is not None else "en"
-    )
+    default_locale = version.default_locale if version is not None else "en"
     return PersonaRead(
         id=persona.id,
         key=persona.key,

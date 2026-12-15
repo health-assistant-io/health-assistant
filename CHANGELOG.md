@@ -59,7 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   pinned-unavailable state; admin creates/duplicates stage drafts correctly;
   stale locked defaults release their lock; legacy history without persona
   metadata is no longer misattributed; and `history=1` deep links focus the
-  version section.
+  version section. Discarding a multi-revision draft removes every unpublished
+  staged version, draft-less publish only targets the current pointer, source-
+  locale row edits sync the persona's top-level metadata, and user delete/default
+  routes share the persona write rate limit; duplicate locale validation returns
+  the typed `locale_duplicate` error on create and update too.
 
 ## [v0.17.1] - 2026-12-15
 
