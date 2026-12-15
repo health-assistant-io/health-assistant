@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.18.0] - 2026-12-15
+
+### Changed
+
+- **The notification inbox and digest email follow the recipient's language.**
+  Server-composed notifications carry a structured descriptor in their payload
+  (key + params) beside the stored English text; the inbox (web and bridge) and
+  the digest email render it in the recipient's `localization.language`
+  (user → tenant → system → `en`). Covered kinds: medication reminder,
+  missed-dose escalation, weekly digest and access revoked, in all six shipped
+  locales. The push transport stays PHI-free and English-fallback, because the
+  phone renders push copy itself from the notification type. Old rows and
+  unknown keys keep their stored text.
+
 ## [v0.17.0] - 2026-12-15
 
 ### Added
