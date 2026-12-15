@@ -351,6 +351,35 @@ describe('persona switcher adapter (plan 87c T4)', () => {
     expect(dialog.className).toContain('w-[min(22.5rem,calc(100vw_-_2rem))]');
   });
 
+  it('renders asset avatar/tag thumbs in the trigger/picker and rejects remote URLs', async () => {
+    const assetId = 'c'.repeat(64);
+    const tagAsset = 'd'.repeat(64);
+    const assetPersona = persona({
+      ...general,
+      avatar: { asset_id: assetId, url: `/api/v1/personas/media/${assetId}/thumb` },
+      tags: [
+        {
+          label: 'ward',
+          asset_id: tagAsset,
+          url: `/api/v1/personas/media/${tagAsset}/thumb`,
+        },
+      ],
+    });
+    const remotePersona = persona({
+      ...ward,
+      avatar: { url: 'https://evil.example/avatar.png' },
+      tags: [{ label: 'remote', image_url: 'https://evil.example/tag.png' }],
+    });
+    const { container } = renderSwitcher(
+      makeController({ personas: [assetPersona, remotePersona], activeId: assetPersona.id }),
+    );
+    const { dialog } = await openPicker();
+    const sources = [...dialog.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(sources).toContain(`/api/v1/personas/media/${assetId}/thumb`);
+    expect(sources).toContain(`/api/v1/personas/media/${tagAsset}/thumb`);
+    expect(container.innerHTML).not.toContain('evil.example');
+  });
+
   it('has no axe violations with the picker open', async () => {
     const { container } = renderSwitcher(makeController());
     await openPicker();

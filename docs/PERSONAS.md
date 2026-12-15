@@ -38,31 +38,69 @@ Actions respect scope and ownership:
 
 ## Editor
 
-- **Identity:** name (≤ 40), description (≤ 120), avatar upload (PNG/JPEG/WebP,
-  5 MiB raw cap, server re-encodes/strips metadata and stores a content-addressed
-  per-tenant asset + thumbnail; ≤ 512 px / ≤ 96 KiB; data URLs remain the
-  portable/import fallback), tags (up to 8, label ≤ 32, optional icon or logo
-  ≤ 128 px / ≤ 32 KiB), contract icon palette, accent, reply language, language
-  notes (≤ 500). Media is served only through the authenticated tenant-scoped
-  `/api/v1/personas/media/{asset_id}` and `/thumb` routes with immutable cache
-  headers; list/bootstrap use the thumbnail URL and detail/editor the full URL.
-  `ai.personas_media_upload_enabled` rolls back new uploads; `ai.personas_media_enabled`
-  disables persona media end-to-end.
-- **Instructions:** the restricted `{{variable}}` allowlist with a synthetic
-  preview. Patient data is never used in previews.
-- **Tools:** the matrix can only narrow your existing tools; always-on and
-  managed rows are shown but not editable.
-- **Localized metadata:** a locale dropdown with provenance/status badges, inline
-  fields (name ≤ 40, description ≤ 120, notes ≤ 500), add/remove locale, and a
-  **source language** selector (`default_locale`). Admin drafts expose the
-  server-controlled locale review transition; clients never set review fields.
-- **Version history:** compare any version with the current one (`TextDiffView`)
-  and restore a stored version after confirmation (restore appends a new
-  published version and discards any pending draft).
+The editor is one focused persona page inside the settings shell (no internal
+multi-tab workspace), keeping the **Persona** terminology: a persona is a
+behavior preset, never a model.
+
+- **Identity block:** avatar upload tile with icon/initials/accent fallback,
+  large editable name (≤ 40), immutable read-only key/ID subtitle on edit (the
+  key is auto-generated on create), description (≤ 120) with a live character
+  counter and Source / Custom / Reset-to-source indicator, inline tag chips
+  (up to 8, label ≤ 32, optional icon/logo), contract icon palette, accent,
+  reply language and language notes (≤ 500). Avatar upload supports file
+  picker, drag/drop, paste and a square crop/zoom dialog with progress and
+  typed errors (PNG/JPEG/WebP, 5 MiB raw cap; server re-encodes/strips metadata
+  and stores a content-addressed per-tenant asset + thumbnail; ≤ 512 px /
+  ≤ 96 KiB). Tag logos use the same upload path at ≤ 128 px / ≤ 32 KiB.
+  Removing clears the asset references; list/bootstrap render thumbnail URLs
+  and detail/editor the full URL through the authenticated tenant-scoped
+  `/api/v1/personas/media/{asset_id}` and `/thumb` routes (immutable cache
+  headers, no remote URLs). Data URLs remain the portable/import/export and
+  offline fallback, and an unavailable/failed upload or
+  `ai.personas_media_upload_enabled=false` falls back seamlessly to the client
+  data-URL encode path; `ai.personas_media_enabled` disables persona media
+  end-to-end. Contract `{asset_id, url}` avatar refs and tag `asset_id`/`url`
+  travel through create/update/draft/publish/duplicate/restore/list/detail.
+- **Context row:** read-only model/runtime information — "Uses your configured
+  chat model / task assignment" with a link to AI settings (personas never
+  choose an LLM; providers, models and task assignments live in AI settings) —
+  plus scope/access/default/lock/status badges and permitted quick actions in
+  the page header.
+- **Prompt:** prominent instructions editor using the restricted
+  `{{variable}}` allowlist with a synthetic preview (patient data is never used
+  in previews), a clear **Unsaved changes** state, and a **View changes** link
+  that opens the `TextDiffView` between the unsaved draft and the current
+  published version (version-history compare remains separate).
+- **Compact summary rows:** Languages & locales, Tools, Tool rules and
+  Generation present a current-value summary with `+N` overflow and trailing
+  chevron, expand inline with `aria-expanded` and Enter/Space keyboard support,
+  and are deep-linkable via section hash. The Tools matrix can only narrow
+  existing tools; always-on and managed rows are shown but not editable.
+  Localized metadata keeps the locale dropdown with provenance/status badges,
+  inline fields (name ≤ 40, description ≤ 120, notes ≤ 500), add/remove locale
+  and the **source language** selector (`default_locale`); admin drafts expose
+  the server-controlled locale review transition and clients never set review
+  fields.
+- **Preview JSON:** a collapsed row with Show/Hide and Copy (with a live copy
+  announcement) showing the contract-only persona-pack payload for the current
+  saved/draft state (no secrets or internal fields), validated against the
+  persona contract in tests.
+- **Sticky footer:** **Save & Create** on create, **Save** / **Save changes** on
+  edit, **Publish** for admin draft flows; the primary action is disabled with a
+  visible explanation while invalid, submitting or in conflict; Ctrl/Cmd+S,
+  reset/discard confirmation, saved/error/retry/conflict feedback and existing
+  dirty guards stay intact.
 - **Draft/publish (admin):** edits stage a draft; discard draft reverts to the
   published values; publish shows the prompt diff, requires a change note and is
   blocked while the form is dirty, with an actionable stale-hash error.
+- **Version history:** compare any version with the current one (`TextDiffView`)
+  and restore a stored version after confirmation (restore appends a new
+  published version and discards any pending draft).
 - **Skills:** hidden in health v1 because there is no runtime skill consumer.
+
+The layout is token-driven for light/dark themes, responsive down to narrow
+viewports, keeps 44 px touch targets, reduced-motion-safe transitions, bidi
+names and keyboard/axe-clean controls, with copy in all six shipped locales.
 
 ## Picker and pending identity
 

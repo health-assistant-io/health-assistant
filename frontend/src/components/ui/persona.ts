@@ -35,3 +35,14 @@ export {
   localeLabel,
   localeOptions,
 } from '@neuronection/assistant-ui/languages';
+export {
+  personaAvatarFromContract,
+  personaAvatarToContract,
+  personaMediaPath,
+  personaMediaSrc,
+  personaTagImageFromContract,
+  personaTagImageToContract,
+  resolvePersonaAvatarSrc,
+  safePersonaImageUrl,
+  safePersonaMediaUrl,
+} from '@neuronection/assistant-ui/persona-switcher';

@@ -256,6 +256,53 @@ describe('Personas settings list', () => {
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
+  it('renders asset avatar/tag thumb URLs, data_url rows and rejects remote URLs', async () => {
+    const assetId = 'a'.repeat(64);
+    const tagAsset = 'b'.repeat(64);
+    const assetPersona = persona({
+      id: 'asset',
+      name: 'Asset persona',
+      scope: 'user',
+      tenant_id: 't1',
+      user_id: 'u1',
+      avatar: { asset_id: assetId, url: `/api/v1/personas/media/${assetId}/thumb` },
+      tags: [
+        {
+          label: 'ward',
+          asset_id: tagAsset,
+          url: `/api/v1/personas/media/${tagAsset}/thumb`,
+        },
+      ],
+    });
+    const dataUrlPersona = persona({
+      id: 'data',
+      name: 'Data URL persona',
+      scope: 'user',
+      tenant_id: 't1',
+      user_id: 'u1',
+      avatar: { data_url: 'data:image/png;base64,iVBORw0KGgo=' },
+    });
+    const remotePersona = persona({
+      id: 'remote',
+      name: 'Remote persona',
+      scope: 'user',
+      tenant_id: 't1',
+      user_id: 'u1',
+      avatar: { url: 'https://evil.example/avatar.png' },
+      tags: [{ label: 'tag', image_url: 'https://evil.example/tag.png' }],
+    });
+    api.listPersonas.mockResolvedValue([assetPersona, dataUrlPersona, remotePersona]);
+    const { container } = renderPage();
+
+    await screen.findByText('Asset persona');
+    const sources = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(sources).toContain(`/api/v1/personas/media/${assetId}/thumb`);
+    expect(sources).toContain(`/api/v1/personas/media/${tagAsset}/thumb`);
+    expect(sources).toContain('data:image/png;base64,iVBORw0KGgo=');
+    expect(container.innerHTML).not.toContain('evil.example');
+    expect(container.querySelectorAll('img').length).toBeGreaterThanOrEqual(3);
+  });
+
   it('has no axe violations on the loaded list', async () => {
     const { container } = renderPage();
     await screen.findByText('General assistant');

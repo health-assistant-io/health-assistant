@@ -11,13 +11,17 @@ vi.mock('../axios', () => ({
 }));
 
 import {
+  PERSONA_MEDIA_RAW_MAX_BYTES,
+  PersonaMediaUploadError,
   createPersonaForScope,
   discardPersonaDraft,
   duplicatePersonaForScope,
+  personaMediaErrorCode,
   publishPersona,
   restorePersonaVersion,
   reviewPersonaLocale,
   updatePersonaForScope,
+  uploadPersonaMedia,
   type Persona,
   type PersonaLocale,
 } from '../personas';
@@ -182,6 +186,121 @@ describe('persona API payload contract (no persona-module mocks)', () => {
       expected_revision: 2,
       change_note: 'Clarified tone',
     });
+  });
+
+  it('maps contract asset refs through draft and payload without losing data_url compatibility', () => {
+    const assetId = 'a'.repeat(64);
+    const tagAssetId = 'b'.repeat(64);
+    const assetPersona = makePersona({
+      avatar: { asset_id: assetId, url: `/api/v1/personas/media/${assetId}` },
+      tags: [
+        {
+          label: 'ward',
+          asset_id: tagAssetId,
+          url: `/api/v1/personas/media/${tagAssetId}/thumb`,
+        },
+      ],
+    });
+    const draft = draftFromPersona(assetPersona);
+    expect(draft.avatar).toBeNull();
+    expect(draft.avatar_asset).toEqual({
+      asset_id: assetId,
+      url: `/api/v1/personas/media/${assetId}`,
+    });
+    expect(draft.tags).toEqual([
+      {
+        label: 'ward',
+        asset_id: tagAssetId,
+        url: `/api/v1/personas/media/${tagAssetId}`,
+      },
+    ]);
+
+    const payload = draftToPayload(draft, {
+      toolRulesTouched: false,
+      localeVariantsTouched: false,
+    });
+    expect(payload.avatar).toEqual({
+      asset_id: assetId,
+      url: `/api/v1/personas/media/${assetId}`,
+    });
+    expect(payload.tags).toEqual([
+      {
+        label: 'ward',
+        asset_id: tagAssetId,
+        url: `/api/v1/personas/media/${tagAssetId}`,
+      },
+    ]);
+    expect(payload).not.toHaveProperty('template_engine');
+  });
+
+  it('drops remote avatar/tag URLs from draft payloads', () => {
+    const remotePersona = makePersona({
+      avatar: { data_url: undefined, asset_id: 'c'.repeat(64), url: 'https://evil.example/x.png' },
+      tags: [{ label: 'remote', url: 'https://evil.example/tag.png' }],
+    });
+    const draft = draftFromPersona(remotePersona);
+    expect(JSON.stringify(draft)).not.toContain('evil.example');
+    const payload = draftToPayload(draft, {
+      toolRulesTouched: false,
+      localeVariantsTouched: false,
+    });
+    expect(JSON.stringify(payload)).not.toContain('evil.example');
+  });
+
+  it('uploads persona media as multipart FormData with kind and progress', async () => {
+    const asset = {
+      asset_id: 'd'.repeat(64),
+      kind: 'avatar' as const,
+      url: `/api/v1/personas/media/${'d'.repeat(64)}`,
+      thumb_url: `/api/v1/personas/media/${'d'.repeat(64)}/thumb`,
+      width: 128,
+      height: 128,
+      bytes: 1024,
+      content_type: 'image/webp',
+      sha256: 'd'.repeat(64),
+    };
+    const onProgress = vi.fn();
+    post.mockImplementation(async (_url: string, _body: unknown, config: { onUploadProgress?: (e: { loaded: number; total: number }) => void }) => {
+      config.onUploadProgress?.({ loaded: 50, total: 100 });
+      return { data: asset };
+    });
+    const file = new File(['abc'], 'avatar.png', { type: 'image/png' });
+    const result = await uploadPersonaMedia('avatar', file, { onProgress });
+
+    expect(result).toEqual(asset);
+    expect(post).toHaveBeenCalledTimes(1);
+    const [url, body, config] = post.mock.calls[0];
+    expect(url).toBe('/personas/media');
+    expect(body).toBeInstanceOf(FormData);
+    expect((body as FormData).get('file')).toBeInstanceOf(File);
+    expect(config.params).toEqual({ kind: 'avatar' });
+    expect(onProgress.mock.calls.map((call) => call[0])).toEqual([50, 100]);
+  });
+
+  it('pre-checks the 5 MiB raw cap before calling the endpoint', async () => {
+    const file = new File(['x'], 'huge.png', { type: 'image/png' });
+    Object.defineProperty(file, 'size', { value: PERSONA_MEDIA_RAW_MAX_BYTES + 1 });
+    const error = await uploadPersonaMedia('avatar', file).catch((caught) => caught);
+    expect(error).toBeInstanceOf(PersonaMediaUploadError);
+    expect(personaMediaErrorCode(error)).toBe('media_too_large');
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('extracts typed upload error codes from ApiError detail bodies', async () => {
+    post.mockRejectedValue({
+      response: {
+        status: 503,
+        data: {
+          detail: {
+            code: 'media_upload_disabled',
+            message: 'Persona media upload is disabled.',
+          },
+        },
+      },
+    });
+    const file = new File(['abc'], 'avatar.png', { type: 'image/png' });
+    const error = await uploadPersonaMedia('tag', file).catch((caught) => caught);
+    expect(personaMediaErrorCode(error)).toBe('media_upload_disabled');
   });
 
   it('discard, restore, duplicate and locale review use the scoped endpoints', async () => {

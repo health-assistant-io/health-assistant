@@ -22,6 +22,7 @@ import {
 } from '../../../api/personas';
 import { personaEditorPath } from '../../../config/settingsRoutes';
 import { formatDate } from '../../../lib/dateFormats';
+import { avatarDisplayFields, toLibraryTag } from '../../../lib/personaMedia';
 import { findLocaleOption, localeLabel } from '../../../lib/uiLanguages';
 import { useAccessStore } from '../../../store/slices/accessSlice';
 import {
@@ -45,7 +46,6 @@ import {
   personaCanDuplicate,
   scopeLabelKey,
   statusLabelKey,
-  toLibraryTag,
 } from './personaEditorModel';
 
 const PAGE_SIZE = 25;
@@ -205,7 +205,7 @@ export function PersonaListPage({ scope }: PersonaListPageProps) {
           scope: cardScope(persona.scope),
           icon: iconByName(persona.icon),
           accent: accentByName(persona.accent),
-          avatarUrl: persona.avatar?.data_url ?? undefined,
+          ...avatarDisplayFields(persona.avatar),
           tags: (persona.tags ?? []).map(toLibraryTag),
           isDefault,
           defaultLocked: isDefault && defaultLocked,
