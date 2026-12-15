@@ -1597,6 +1597,13 @@ def test_persona_write_routes_declare_guard_and_rate_limit():
         "async def duplicate_admin_persona(",
         "async def put_tool_policy(",
         "async def review_admin_persona_locale(",
+        "async def set_admin_default(",
+        "async def lock_admin_default(",
+        "async def discard_admin_persona_draft(",
+        "async def delete_admin_persona(",
+        "async def publish_admin_persona(",
+        "async def archive_admin_persona(",
+        "async def restore_admin_persona(",
     ):
         start = admin_source.index(fn)
         end = admin_source.find("@router", start + len(fn))
@@ -1671,6 +1678,19 @@ async def test_dedicated_user_routes_forward_phi_attestation_and_reject_duplicat
     )
     assert duplicate_create.status_code == 422, duplicate_create.text
     assert duplicate_create.json()["detail"]["code"] == "locale_duplicate"
+    duplicate_patch = await async_client.patch(
+        f"/api/v1/personas/{persona_id}",
+        json={
+            "locale_variants": [
+                {"locale": "el", "name": "A"},
+                {"locale": "EL", "name": "B"},
+            ],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert duplicate_patch.status_code == 422, duplicate_patch.text
+    assert duplicate_patch.json()["detail"]["code"] == "locale_duplicate"
 
 
 @pytest.mark.asyncio
@@ -1683,6 +1703,7 @@ async def test_discard_removes_all_staged_versions_and_publish_pins_draft_or_cur
         json={
             "name": _name("DiscardBase"),
             "prompt_template": "v1 prompt",
+            "locale_variants": [{"locale": "el", "name": "Δημοσιευμένο", "description": "π"}],
             "phi_attestation": True,
         },
         headers=headers,
@@ -1741,6 +1762,7 @@ async def test_discard_removes_all_staged_versions_and_publish_pins_draft_or_cur
         f"/api/v1/admin/personas/{persona_id}/locales", headers=headers
     )
     assert admin_locales.status_code == 200, admin_locales.text
+    assert [row["name"] for row in admin_locales.json()] == ["Δημοσιευμένο"]
     assert all(row["name"] != "Πρόχειρο ένα" for row in admin_locales.json())
     versions = await async_client.get(
         f"/api/v1/admin/personas/{persona_id}/versions", headers=headers
@@ -1797,3 +1819,96 @@ async def test_discard_removes_all_staged_versions_and_publish_pins_draft_or_cur
     assert final_detail.json()["name"] == "Version two"
     assert final_detail.json()["current_version"]["version"] == 2
     assert final_detail.json()["current_version"]["prompt_template"] == "v2 final"
+
+
+@pytest.mark.asyncio
+async def test_restore_and_archive_remove_staged_draft_versions(
+    personas_on, async_client: AsyncClient
+):
+    _tenant_id, _admin, headers = await _tenant_admin()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={
+            "name": _name("RestoreBase"),
+            "prompt_template": "v1 prompt",
+            "locale_variants": [{"locale": "el", "name": "Δημοσιευμένο"}],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    v1_id = created.json()["current_version"]["id"]
+    published_v1 = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={"expected_hash": created.json()["current_version"]["content_hash"]},
+        headers=headers,
+    )
+    assert published_v1.status_code == 200, published_v1.text
+    first = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Staged A",
+            "locale_variants": [{"locale": "el", "name": "Στάδιο Πρώτο"}],
+            "avatar": {"data_url": _media_url("png")},
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    second = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Staged B",
+            "locale_variants": [{"locale": "el", "name": "Στάδιο Δεύτερο"}],
+            "phi_attestation": True,
+            "expected_draft_revision": first.json()["draft_revision"],
+        },
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    restored = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/restore",
+        json={"version_id": v1_id},
+        headers=headers,
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["version"] == 2
+    versions = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/versions", headers=headers
+    )
+    assert versions.status_code == 200, versions.text
+    assert sorted(row["version"] for row in versions.json()) == [1, 2]
+    locales = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/locales", headers=headers
+    )
+    assert [row["name"] for row in locales.json()] == ["Δημοσιευμένο"]
+    detail = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=headers)
+    assert detail.json()["has_draft"] is False
+    assert detail.json()["avatar"] is None
+    assert detail.json()["name"] == created.json()["name"]
+
+    # Archive also clears staged versions instead of leaving draft orphans.
+    staged = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Staged C",
+            "locale_variants": [{"locale": "el", "name": "Στάδιο Γ"}],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert staged.status_code == 200, staged.text
+    archived = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/archive", headers=headers
+    )
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["has_draft"] is False
+    versions_after = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/versions", headers=headers
+    )
+    assert sorted(row["version"] for row in versions_after.json()) == [1, 2]
+    locales_after = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/locales", headers=headers
+    )
+    assert [row["name"] for row in locales_after.json()] == ["Δημοσιευμένο"]

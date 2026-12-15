@@ -1848,8 +1848,6 @@ class PersonaService:
         )
         if target is None:
             raise PersonaError("version_not_found", "Version not found.", status_code=404)
-        versions = await self.list_versions(persona.id)
-        next_version = (versions[0].version + 1) if versions else 1
         rules, skills, variants = await self._version_assets(target)
         provenance = await self._locale_provenance(target)
         snapshot = target.identity if isinstance(target.identity, Mapping) else {}
@@ -1868,23 +1866,40 @@ class PersonaService:
             avatar=next_avatar,
             tags=next_tags,
         )
+        # Snapshot the source content before clearing staged versions so
+        # restoring an unpublished staged version still copies its full data.
+        target_version_number = target.version
+        target_prompt = target.prompt_template
+        target_engine = target.template_engine
+        target_variables = dict(target.variables_schema or {})
+        target_response_language = target.response_language
+        target_language_notes = target.language_notes
+        target_generation = dict(target.generation_config or {})
+        target_default_locale = target.default_locale or "en"
+        draft = await self.get_draft(persona.id)
+        if draft is not None:
+            await self.db.delete(draft)
+        await self._delete_staged_versions(persona)
+        await self.db.flush()
+        versions = await self.list_versions(persona.id)
+        next_version = (versions[0].version + 1) if versions else 1
         created = await self._new_version(
             persona=persona,
             version_number=next_version,
             name=next_name,
             description=next_description,
-            prompt_template=target.prompt_template,
-            template_engine=target.template_engine,
-            variables_schema=dict(target.variables_schema or {}),
-            response_language=target.response_language,
-            language_notes=target.language_notes,
-            generation_config=dict(target.generation_config or {}),
+            prompt_template=target_prompt,
+            template_engine=target_engine,
+            variables_schema=target_variables,
+            response_language=target_response_language,
+            language_notes=target_language_notes,
+            generation_config=target_generation,
             tool_rules=rules,
             locale_variants=variants,
             skill_defaults=skills,
             actor_id=actor_id,
             publish=True,
-            default_locale=target.default_locale or "en",
+            default_locale=target_default_locale,
             identity=identity,
             locale_sources=provenance,
         )
@@ -1898,9 +1913,6 @@ class PersonaService:
         persona.status = "published"
         persona.current_version_id = created.id
         persona.updated_by = actor_id
-        draft = await self.get_draft(persona.id)
-        if draft is not None:
-            await self.db.delete(draft)
         await audit_persona(
             self.db,
             action=PERSONA_VERSION_RESTORE,
@@ -1910,7 +1922,7 @@ class PersonaService:
             scope=persona.scope,
             version=created.version,
             content_hash=created.content_hash,
-            changed=["restored", f"from_version:{target.version}"],
+            changed=["restored", f"from_version:{target_version_number}"],
         )
         try:
             await self.db.commit()
@@ -1924,16 +1936,8 @@ class PersonaService:
         await self.db.refresh(created)
         return created
 
-    async def discard_draft(self, persona: AIPersona, *, actor_id: UUID | None) -> AIPersona:
-        """Clear the staged draft and drop its unpublished staged version."""
-        persona = await self._lock_persona(persona)
-        draft = await self.get_draft(persona.id)
-        if draft is None:
-            return persona
-        await self.db.delete(draft)
-        # Every unpublished staged version belongs to this draft (each admin
-        # PATCH stages a new one); remove all of them so discarded media,
-        # locales and content can never reappear in admin reads or publish.
+    async def _delete_staged_versions(self, persona: AIPersona) -> None:
+        """Delete unpublished staged versions while keeping the published pointer."""
         staged_rows = (
             (
                 await self.db.execute(
@@ -1949,6 +1953,18 @@ class PersonaService:
         for staged in staged_rows:
             if staged.id != persona.current_version_id:
                 await self.db.delete(staged)
+
+    async def discard_draft(self, persona: AIPersona, *, actor_id: UUID | None) -> AIPersona:
+        """Clear the staged draft and drop all unpublished staged versions."""
+        persona = await self._lock_persona(persona)
+        draft = await self.get_draft(persona.id)
+        if draft is None:
+            return persona
+        await self.db.delete(draft)
+        # Every unpublished staged version belongs to this draft (each admin
+        # PATCH stages a new one); remove all of them so discarded media,
+        # locales and content can never reappear in admin reads or publish.
+        await self._delete_staged_versions(persona)
         await audit_persona(
             self.db,
             action=PERSONA_DRAFT_DISCARD,
@@ -2034,6 +2050,7 @@ class PersonaService:
         draft = await self.get_draft(persona.id)
         if draft is not None:
             await self.db.delete(draft)
+        await self._delete_staged_versions(persona)
         versions = (
             (
                 await self.db.execute(

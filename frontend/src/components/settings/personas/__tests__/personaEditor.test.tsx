@@ -533,18 +533,52 @@ describe('Persona editor', () => {
       draft_revision: 2,
     };
     api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.getPersonaLocalesForScope.mockResolvedValue([
+      {
+        id: 'l-en',
+        locale: 'en',
+        revision: 1,
+        name: 'General assistant',
+        description: 'Balanced help.',
+        language_notes: '',
+        status: 'draft',
+        source: 'authored',
+        source_hash: '',
+        reviewed_by: null,
+        reviewed_at: null,
+        content_hash: 'en-hash',
+      },
+    ]);
     renderEditor('/admin/tenant/personas/general', 'tenant');
 
     await screen.findByPlaceholderText('e.g. Ward handoff');
     const localizedName = await screen.findByLabelText('Localized name');
     await user.clear(localizedName);
     await user.type(localizedName, 'Care coordinator');
-
     expect(screen.getByLabelText('Name')).toHaveValue('Care coordinator');
+
+    const localizedDescription = screen.getByLabelText('Localized description');
+    await user.clear(localizedDescription);
+    await user.type(localizedDescription, 'Coordinated care');
+    expect(screen.getByLabelText('Description')).toHaveValue('Coordinated care');
+
+    const topName = screen.getByLabelText('Name');
+    await user.clear(topName);
+    await user.type(topName, 'Top edited');
+    expect(screen.getByLabelText('Localized name')).toHaveValue('Top edited');
+
     fireEvent.keyDown(window, { key: 's', ctrlKey: true });
     await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
     const payload = api.updatePersonaForScope.mock.calls[0][2];
-    expect(payload.name).toBe('Care coordinator');
+    expect(payload.name).toBe('Top edited');
+    expect(payload.description).toBe('Coordinated care');
+    expect(payload.locale_variants).toEqual([
+      expect.objectContaining({
+        locale: 'en',
+        name: 'Top edited',
+        description: 'Coordinated care',
+      }),
+    ]);
   });
 
   it('focuses the version history section from the list history deep link', async () => {

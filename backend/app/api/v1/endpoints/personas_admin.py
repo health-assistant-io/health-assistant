@@ -472,7 +472,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         await PersonaService(db).discard_draft(persona, actor_id=current_user.user_id)
-        return await persona_payload(db, persona, prefer_current=False)
+        return await persona_payload(db, persona, include_draft=True)
 
     @router.delete("/{persona_id}")
     async def delete_admin_persona(
