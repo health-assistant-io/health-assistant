@@ -1,9 +1,24 @@
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.models.enums import CodingSystem, ConceptRelationType
+from app.core.coding_systems import get_coding_system
+from app.models.enums import ConceptRelationType
+
+
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``).
+
+    The three formerly-enumerated columns are open registry ids now; a value
+    that names no registered system is refused rather than silently dropped.
+    """
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
 
 
 class AnatomyStructureBase(BaseModel):
@@ -13,12 +28,17 @@ class AnatomyStructureBase(BaseModel):
     # Write-friendly: the anatomy-class concept slug (e.g. ``organ``). Resolved
     # to ``class_concept_id`` by the service, so callers don't need the UUID.
     class_concept_slug: str | None = None
-    standard_system: CodingSystem | None = None
+    standard_system: str | None = None
     standard_code: str | None = None
     description: str | None = None
     display: dict[str, Any] | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("standard_system")
+    @classmethod
+    def _validate_standard_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class AnatomyStructureCreate(AnatomyStructureBase):
@@ -38,12 +58,17 @@ class AnatomyStructureUpdate(BaseModel):
     slug: str | None = None
     class_concept_id: UUID | None = None
     class_concept_slug: str | None = None
-    standard_system: CodingSystem | None = None
+    standard_system: str | None = None
     standard_code: str | None = None
     description: str | None = None
     display: dict[str, Any] | None = None
 
     model_config = ConfigDict(extra="forbid")
+
+    @field_validator("standard_system")
+    @classmethod
+    def _validate_standard_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class AnatomyStructureResponse(AnatomyStructureBase):

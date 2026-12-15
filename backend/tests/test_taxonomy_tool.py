@@ -57,8 +57,8 @@ async def test_search_concepts_by_alias(taxonomy_ctx):
 
     result = await search.ainvoke({"search_term": "statins"})
     data = json.loads(result)
-    assert any(c["slug"] == "atc-c10aa" for c in data), (
-        f"Alias 'statins' should find the statin medication class: {data}"
+    assert any(c["slug"] == "statins" for c in data), (
+        f"Alias 'statins' should find the statin class: {data}"
     )
 
 

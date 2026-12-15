@@ -287,6 +287,25 @@ describe('createChatTransport', () => {
     expect(mockSelect).toHaveBeenCalledWith('msg-1');
   });
 
+  it('carries the first-message persona id only when there is no session', async () => {
+    const transport = createChatTransport(
+      makeDeps({
+        getSessionId: () => null,
+        getPendingSend: () => ({ text: 'hi', images: [], personaId: 'ward' }),
+      }),
+    );
+    capture();
+
+    await transport.send({ text: '‍' });
+
+    expect(mockStream.mock.calls[0][0]).toMatchObject({
+      task_type: 'chat',
+      user_input: 'hi',
+      persona_id: 'ward',
+      context: { patient_id: 'p1', session_id: null },
+    });
+  });
+
   it('marks transient provider errors retryable and guards not', () => {
     const transport = createChatTransport(makeDeps());
     const events = collect(transport);

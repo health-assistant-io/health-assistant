@@ -25,6 +25,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from app.core import tenant_context
+from app.core.authz.permissions import Permission
 from app.core.authz.roles import permissions_for
 from app.core.database import AsyncSessionLocal
 from app.core.errors import AuthorizationError, ValidationError
@@ -37,6 +38,7 @@ from app.models.integration_principal import (
 )
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
+from app.services.auth.access import require_principal_permission
 from app.services.integration import integration_principals
 from app.services.integration.integration_actor import resolve_integration_actor
 from tests._auth_helpers import create_tenant, create_user, make_user_headers
@@ -551,3 +553,200 @@ async def test_read_only_principal_refuses_every_clinical_write_seam():
                 [SimpleNamespace(content=b"x", filename="x.pdf", external_id="doc-1")],
                 actor=actor,
             )
+
+
+async def _stored_principal(integration_id) -> IntegrationPrincipal:
+    async with AsyncSessionLocal() as session:
+        return (
+            await session.execute(
+                select(IntegrationPrincipal).where(
+                    IntegrationPrincipal.integration_id == integration_id
+                )
+            )
+        ).scalar_one()
+
+
+async def _set_stored_scopes(integration_id, scopes: list[str]) -> None:
+    async with AsyncSessionLocal() as session:
+        row = (
+            await session.execute(
+                select(IntegrationPrincipal).where(
+                    IntegrationPrincipal.integration_id == integration_id
+                )
+            )
+        ).scalar_one()
+        row.scopes = scopes
+        session.add(row)
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_live_principal_scope_subset_converges_to_the_ceiling():
+    """A subset stored scope gains every permission the ceiling declares now."""
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    patient_id = await _patient(tenant_id, owner.id)
+    integration = await _integration(
+        tenant_id, owner.id, patient_id, provider="health_assistant_bridge"
+    )
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    await _set_stored_scopes(integration.id, ["patient:read", "clinical:read"])
+
+    async with AsyncSessionLocal() as db:
+        actor = await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    assert "patient:grant" in (actor.integration_permissions or [])
+    stored = await _stored_principal(integration.id)
+    ceiling = integration_principals.derive_permissions("health_assistant_bridge")
+    assert set(stored.scopes) == {
+        permission.value for permission in permissions_for(Role.ADMIN) & ceiling
+    }
+
+
+@pytest.mark.asyncio
+async def test_stored_scope_outside_the_ceiling_is_dropped():
+    """A permission the manifest no longer declares never survives a resolve."""
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    patient_id = await _patient(tenant_id, owner.id)
+    integration = await _integration(tenant_id, owner.id, patient_id)
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    await _set_stored_scopes(integration.id, ["patient:read", "tenant:manage"])
+
+    async with AsyncSessionLocal() as db:
+        actor = await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    assert "tenant:manage" not in (actor.integration_permissions or [])
+    stored = await _stored_principal(integration.id)
+    assert "tenant:manage" not in stored.scopes
+
+
+@pytest.mark.asyncio
+async def test_revoked_principal_is_not_resurrected_by_convergence():
+    """Convergence never revives a revoked row, even with a stale scope set."""
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    patient_id = await _patient(tenant_id, owner.id)
+    integration = await _integration(tenant_id, owner.id, patient_id)
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    stored = await _stored_principal(integration.id)
+    async with AsyncSessionLocal() as db:
+        await integration_principals.revoke_principal(
+            db, tenant_id=tenant_id, principal_id=stored.id, actor_id=owner.id
+        )
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(AuthorizationError):
+            await resolve_integration_actor(db, integration)
+        assert await integration_principals.provision_for_integration(db, integration) is None
+        await db.rollback()
+
+    after = await _stored_principal(integration.id)
+    assert after.status == IntegrationPrincipalStatus.REVOKED.value
+    assert list(after.scopes) == list(stored.scopes)
+
+
+@pytest.mark.asyncio
+async def test_demoted_owner_does_not_regain_a_dropped_permission():
+    """Convergence re-intersects the owner's live role; demotion sticks."""
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    patient_id = await _patient(tenant_id, owner.id)
+    integration = await _integration(tenant_id, owner.id, patient_id)
+    async with AsyncSessionLocal() as db:
+        first = await resolve_integration_actor(db, integration)
+        await db.commit()
+    assert "catalog:moderate" in (first.integration_permissions or [])
+
+    async with AsyncSessionLocal() as db:
+        user = await db.get(UserModel, owner.id)
+        user.role = Role.USER
+        db.add(user)
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        actor = await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    assert "catalog:moderate" not in (actor.integration_permissions or [])
+    stored = await _stored_principal(integration.id)
+    assert "catalog:moderate" not in stored.scopes
+
+
+@pytest.mark.asyncio
+async def test_convergence_is_audited_once_and_not_on_a_noop_resolve():
+    """One audit row per real scope change; a later no-op resolve writes none."""
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.USER, tenant_id=tenant_id)
+    patient_id = await _patient(tenant_id, owner.id)
+    integration = await _integration(
+        tenant_id, owner.id, patient_id, provider="health_assistant_bridge"
+    )
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        await db.commit()
+    stored = await _stored_principal(integration.id)
+
+    await _set_stored_scopes(integration.id, ["patient:read"])
+
+    for _ in range(2):
+        async with AsyncSessionLocal() as db:
+            await resolve_integration_actor(db, integration)
+            await db.commit()
+
+    events = [
+        event
+        for event in await _audit_actions("integration_principal.scopes_converged")
+        if str(event.resource_id) == str(stored.id)
+    ]
+    assert len(events) == 1
+    assert "patient:grant" in events[0].new_value["scopes"]
+    assert events[0].old_value["scopes"] == ["patient:read"]
+
+
+@pytest.mark.asyncio
+async def test_observed_dec10_scope_list_converges_to_patient_grant():
+    """Regression: the real install shape gains ``patient:grant`` and passes."""
+    tenant_id = await create_tenant()
+    owner = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    patient_id = await _patient(tenant_id, owner.id)
+    integration = await _integration(
+        tenant_id, owner.id, patient_id, provider="health_assistant_bridge"
+    )
+    async with AsyncSessionLocal() as db:
+        await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    await _set_stored_scopes(
+        integration.id,
+        [
+            "patient:read",
+            "clinical:read",
+            "clinical:write",
+            "document:read",
+            "document:write",
+            "document:presign",
+            "ai:use",
+        ],
+    )
+
+    async with AsyncSessionLocal() as db:
+        actor = await resolve_integration_actor(db, integration)
+        await db.commit()
+
+    assert "patient:grant" in (actor.integration_permissions or [])
+    stored = await _stored_principal(integration.id)
+    assert "patient:grant" in stored.scopes
+    require_principal_permission(actor, Permission.PATIENT_GRANT)

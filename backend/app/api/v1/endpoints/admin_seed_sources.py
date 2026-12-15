@@ -42,17 +42,27 @@ router = APIRouter()
 _STATUS_FOR_CODE = {
     "SOURCE_NOT_FOUND": 404,
     "FORBIDDEN_SCOPE": 403,
+    "FORBIDDEN_SECRET_SLOT": 403,
+    "FORBIDDEN_OPERATOR_IMPORT": 403,
+    "TENANT_SOURCE_LIMIT": 409,
+    "THROTTLED": 429,
     "BUNDLED_IMMUTABLE": 409,
     "VERSION_NOT_PENDING": 409,
     "VERSION_NOT_APPROVED": 409,
+    "VERSION_MISMATCH": 409,
     "ALREADY_RUNNING": 409,
     "PACK_INVALID": 422,
+    "INDEX_INVALID": 422,
     "PACK_NOT_FOUND": 409,
     "SCOPE_MISMATCH": 409,
     "PRIORITY_MISMATCH": 409,
     "DIGEST_DRIFT": 409,
+    "CATALOG_REQUIRED": 409,
+    "COMPOSITION_CONFLICT": 409,
     "SECRET_MISSING": 409,
     "ADOPT_APPLY_FAILED": 409,
+    "APPLY_FAILED": 409,
+    "REVOKE_APPLY_FAILED": 409,
     "UPLOAD_TOO_LARGE": 413,
     "INVALID_KIND": 400,
     "INVALID_SCOPE": 400,
@@ -89,6 +99,7 @@ class SeedSourceCreate(BaseModel):
     subpath: str | None = None
     auth_secret_ref: str | None = None
     tenant_id: str | None = None
+    operator_import: bool = False
 
 
 class ApplyRequest(BaseModel):
@@ -97,12 +108,33 @@ class ApplyRequest(BaseModel):
     apply: bool = False
 
 
+class InstallDefaultRequest(BaseModel):
+    """The default-catalog door: preview first, then apply the exact pins.
+
+    ``apply`` defaults to true so a bodyless call keeps the one-shot install
+    (CLI/back-compat); the UI sends ``{"apply": false}`` first and then the
+    preview's ``version_id``/``digest``.
+    """
+
+    apply: bool = True
+    version_id: str | None = None
+    digest: str | None = None
+
+
 class RejectRequest(BaseModel):
     reason: str | None = None
 
 
 class AdoptRequest(BaseModel):
     seed_key: str | None = None
+
+
+class PinRequest(BaseModel):
+    """The discovered tag/digest shown in the check result (never a URL)."""
+
+    ref: str = Field(min_length=1, max_length=128)
+    digest: str | None = Field(default=None, max_length=80)
+    pack_id: str | None = Field(default=None, max_length=64)
 
 
 async def _version_view(db: AsyncSession, version) -> dict[str, Any]:
@@ -125,6 +157,7 @@ async def _version_view(db: AsyncSession, version) -> dict[str, Any]:
     view["pack_version"] = manifest.get("version")
     view["pack_scope"] = manifest.get("scope")
     view["pack_priority"] = manifest.get("priority")
+    view["pack_license"] = manifest.get("license")
     view["latest_run"] = (
         {
             "run_id": str(latest.id),
@@ -170,6 +203,7 @@ async def create_source(
             subpath=payload.subpath,
             auth_secret_ref=payload.auth_secret_ref,
             tenant_id=payload.tenant_id,
+            operator_import=payload.operator_import,
         )
         view = await sources_service.source_view(db, source)
     except (SeedSourceError, SeedTransportError) as exc:
@@ -177,6 +211,39 @@ async def create_source(
         raise _typed_error(exc) from exc
     await db.commit()
     return view
+
+
+@router.post("/install-default")
+async def install_default_catalog(
+    payload: InstallDefaultRequest | None = None,
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Install the image-baked default catalog (SYSTEM_ADMIN).
+
+    The UI previews first: ``{"apply": false}`` ensures the ``default``
+    source, syncs the baked bundle (a pending derived digest, no network) and
+    returns the read-only plan plus the target version/source — nothing is
+    approved or applied. The admin then sends ``{"apply": true}`` with the
+    preview's ``version_id``/``digest``; a changed baked pack is a typed
+    ``VERSION_MISMATCH``/``DIGEST_DRIFT`` instead of a silent different
+    install. A bodyless call still runs the whole sync → approve → apply lane
+    (CLI/back-compat). An absent baked bundle is a typed ``PACK_NOT_FOUND``
+    (nothing is fabricated).
+    """
+    try:
+        result = await sources_service.install_default(
+            db,
+            actor=current_user,
+            apply=payload.apply if payload is not None else True,
+            version_id=payload.version_id if payload is not None else None,
+            digest=payload.digest if payload is not None else None,
+        )
+    except (SeedSourceError, SeedTransportError) as exc:
+        await db.commit()
+        raise _typed_error(exc) from exc
+    await db.commit()
+    return result
 
 
 @router.post("/{source_id}/sync")
@@ -190,6 +257,56 @@ async def sync_source(
     try:
         source = await sources_service.get_source_for_actor(db, source_id, current_user)
         result = await sources_service.sync_source(db, source, actor=current_user)
+    except (SeedSourceError, SeedTransportError) as exc:
+        await db.commit()
+        raise _typed_error(exc) from exc
+    await db.commit()
+    return result
+
+
+@router.post("/{source_id}/check-updates")
+async def check_source_updates(
+    source_id: str,
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """List newer ``vYYYY.MM.DD[.N]`` tags + each tag's index digest.
+
+    SYSTEM_ADMIN only (a tenant admin gets the same hidden 404 as any
+    out-of-scope source). URL from the stored source; never a boot fetch.
+    """
+    try:
+        source = await sources_service.get_source_for_actor(db, source_id, current_user)
+        result = await sources_service.check_updates(db, source, actor=current_user)
+    except (SeedSourceError, SeedTransportError) as exc:
+        await db.commit()
+        raise _typed_error(exc) from exc
+    await db.commit()
+    return result
+
+
+@router.post("/{source_id}/pin")
+async def pin_source(
+    source_id: str,
+    payload: PinRequest,
+    current_user: TokenData = Depends(RoleChecker([Role.ADMIN, Role.SYSTEM_ADMIN])),  # noqa: B008
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Pin a discovered release tag and register its digest as pending.
+
+    SYSTEM_ADMIN only; the URL is the stored source's. The digest shown at
+    check time is asserted against the tag's index and the fetched pack.
+    """
+    try:
+        source = await sources_service.get_source_for_actor(db, source_id, current_user)
+        result = await sources_service.pin_source(
+            db,
+            source,
+            ref=payload.ref,
+            digest=payload.digest,
+            pack_id=payload.pack_id,
+            actor=current_user,
+        )
     except (SeedSourceError, SeedTransportError) as exc:
         await db.commit()
         raise _typed_error(exc) from exc

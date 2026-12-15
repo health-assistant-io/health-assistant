@@ -12,7 +12,7 @@ codes via the standard ``GET /fhir/R4/CodeSystem/{id}`` and
 ``GET /fhir/R4/ValueSet/{id}`` reads.
 
 Both resources share the id ``ha-diseases`` and the canonical system URL
-``http://hl7.org/fhir/sid/icd-10`` (the concepts' ``coding_system`` is
+resolved from the coding-system registry (the concepts' ``coding_system`` is
 ``icd10``). Adding another published vocabulary later = add another entry to
 :data:`_PUBLISHED_VOCABULARIES` (the registry iterates it).
 """
@@ -28,10 +28,12 @@ from app.facade.bundle import build_search_bundle
 from app.models.concept_model import Concept
 from app.models.enums import ConceptKind
 from app.services.catalog.concept_service import concepts_with_kind
+from app.services.coding_systems import get_coding_system
 from app.services.fhir.fhir_helpers import build_fhir_resource
 
-# The canonical FHIR system URL for the ICD-10 coding system.
-_ICD10_SYSTEM = "http://hl7.org/fhir/sid/icd-10"
+# The disease vocabulary is published under the ICD-10 registry system.
+_DISEASE_SYSTEM = get_coding_system("icd10")
+assert _DISEASE_SYSTEM is not None  # the registry ships the built-ins
 
 # Stable resource id shared by the CodeSystem + ValueSet for the disease vocab.
 _DISEASE_VOCAB_ID = "ha-diseases"
@@ -73,9 +75,9 @@ def _build_codesystem(concepts: list[Concept]) -> dict[str, Any]:
         "resourceType": "CodeSystem",
         "id": _DISEASE_VOCAB_ID,
         "url": f"urn:uuid:health-assistant:codesystem:{_DISEASE_VOCAB_ID}",
-        "identifier": [{"system": "urn:ietf:rfc:3986", "value": _ICD10_SYSTEM}],
+        "identifier": [{"system": "urn:ietf:rfc:3986", "value": _DISEASE_SYSTEM.uri}],
         "name": "HADiseasesICD10",
-        "title": "Health Assistant Disease Reference (ICD-10)",
+        "title": f"Health Assistant Disease Reference ({_DISEASE_SYSTEM.label})",
         "status": "active",
         "content": "complete",
         "count": len(concept_entries),
@@ -94,7 +96,7 @@ def _build_valueset(concepts: list[Concept]) -> dict[str, Any]:
         "name": "HADiseases",
         "title": "Health Assistant Disease Reference",
         "status": "active",
-        "compose": {"include": [{"system": _ICD10_SYSTEM, "concept": concept_refs}]},
+        "compose": {"include": [{"system": _DISEASE_SYSTEM.uri, "concept": concept_refs}]},
     }
     return build_fhir_resource("ValueSet", raw)
 

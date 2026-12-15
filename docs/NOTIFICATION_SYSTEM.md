@@ -87,9 +87,17 @@ Set `digest_key` on any spec that may fire repeatedly inside a TTL window — mo
 
 - The TTL defaults to 6 hours, clamped to `[60s, 7d]`, tunable via `settings.NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS`.
 - On a digest hit, `emit()` returns the existing row as-is — **no new row, no re-fan-out, no re-push**. After `dedup_expires_at` passes, the next emit creates a fresh row (so a daily summary can be emitted once per day, not once ever).
-- **No unique partial index** (unlike every other dedup pattern in the codebase). Postgres partial indexes can't reference `now()` in the predicate, and the TTL semantics require multiple historical rows per key. The lookup is a SELECT-then-INSERT on the non-unique composite index `ix_notification_dedup_lookup` — the race window is benign (worst case: two notifications emitted instead of one, the pre-digest behaviour).
+- **Durable claim** (W2.0c): a live key is also held by one `notification_dedup_claims` row, claimed with `INSERT … ON CONFLICT DO UPDATE … WHERE expires_at <= now()`. The historical row-per-window TTL semantics stay, but two **concurrent** passes can no longer both insert — exactly one writer wins, and the loser resolves to the winner's notification (or emits nothing if it cannot read it yet).
 
 **Worked reference**: `backend/app/extensions/builtin/dev_dummy/provider.py` declares the `notify` capability, declares **4 NotificationTypeSpecs** (alert/warning, hitl/warning, system/info, agent/critical), tags every emitted spec with the matching `type_id`, tags the elevated-HR spec with `digest_key="dev_dummy:elevated_heart_rate:patient/{uuid}"` so consecutive syncs collapse, and implements `handle_notification_action` for the Acknowledge / Dismiss buttons. Read it as a copy-paste recipe for the full type-declaration + runtime-link + digest + action-handler round-trip.
+
+### Missed-dose escalation, weekly digest and quiet hours (W2.0c)
+
+- **Escalation.** A recurring `MEDICATION_REMINDER` trigger that fired for a scheduled occurrence with no dose event after **60 minutes** emits one escalation to the patient's own account. The scheduled occurrence is recomputed from the trigger's wall clock (`config.at` + days + resolved zone), so a late fire stamp neither moves the deadline nor the key. The dedupe key is `medication:<medication_id>:<YYYYMMDDTHHMMSSZ>` (<= 64 chars, `notifications.dedup_key` width). A synced `snoozed_until` restarts the window; a taken or skipped row answers the dose (matched on `scheduled_at` **or** the action timestamps, so a row recorded late still counts). **PRN** (`as_needed`) is stored beside the FHIR `repeat` block, creates **no trigger**, and never escalates. The **prescription window** bounds every occurrence: a trigger is not created for a non-ACTIVE medication or one whose `end_date` is already past, the window is stored on the trigger config, and both the fire loop and the escalation pass skip any occurrence outside `[start_date, end_date]`; editing `status`, `start_date` or `end_date` resyncs the triggers immediately.
+- **Weekly digest.** `app.workers.tasks.run_weekly_digest` runs Sundays 09:00 UTC. It is **opt-in, default off**: only a user whose settings contain `notifications.kinds.DIGEST = true` gets one, and the kind (`digest:weekly`, label "Weekly health summary") is separate from `source:SCHEDULED`, so muting the digest never mutates medication reminders (or the reverse). One digest per linked patient per ISO week (`digest:<patient_id>:YYYY-Www`), carrying **counts only** — new results, out-of-range items, upcoming doses/appointments, expiring grants. The notification type is the dedicated `DIGEST` (the app maps it to its own channel, not security). Title/body/payload are non-identifying because the push task copies them verbatim; the detail stays in the app. Email is separately opt-in (`notifications.channels.EMAIL`, default off) and notice-only.
+- **Quiet hours.** `users.settings["notifications.quiet_hours"] = {"start": "22:00", "end": "07:00", "timezone": "Europe/Athens", "allow": ["source:SCHEDULED"]}`. Off by default; malformed or `start == end` means off. Inside the window PUSH and EMAIL are dropped, the **in-app record always exists**, and the suppression is audited (`notification.quiet_hours.suppressed`, with the kind). `SYSTEM`/`CLINICAL` alerts are **never** suppressed; `allow` is the per-kind override (H37).
+- **Kill-switch.** `NOTIFICATION_ESCALATION_ENABLED` / `NOTIFICATION_DIGEST_ENABLED` (default `true`) make their scheduled pass a no-op when false — the second, independent gate next to the app flag.
+- **PHI-free logs.** The emission path logs the notification type, id and recipient count only — never the title, body, payload or exception text (which may name a medication or carry a clinical value) — on both the no-recipient and failure paths.
 
 ### Three-layer preference filter
 
@@ -108,6 +116,7 @@ A notification fires only if it passes **all three** layers. All enforced server
 All three layers are exposed through one abstraction — the **notification kind** — owned by `backend/app/services/notifications/notification_kind_registry.py`. Every kind carries `kind_id` / `label` / `manage_url` / `mutable` / `default_enabled`:
 
 - `source:{SOURCE}` — the 6 per-source toggles.
+- `digest:weekly` — the weekly digest, a dedicated preference default **off** (stored as `notifications.kinds.DIGEST` in user settings).
 - `channel:{CHANNEL}` — the per-channel toggles (EMAIL is `mutable=false` until SMTP lands).
 - `integration:{integration_id}:{type_id}` — one per declared type per enabled integration instance.
 
@@ -129,6 +138,47 @@ stops a crash-looping client from flooding the inbox. "Known device" is the
 authoritative family record, so a family stored before migration
 `0019_session_metadata` (NULL device facts) counts as unknown — re-alerting
 beats missing a compromise.
+
+**App revocation signals** (`SECURITY_EVENT`, category `security`, severity
+`warning`): the patient's **owner** — joined on `(UserModel.id,
+UserModel.tenant_id)` so a cross-tenant `Patient.user_id` resolves to nobody —
+receives one fixed, PHI-free event when an integration is disabled/deleted, a
+grant is revoked, or a grant expires. Body is always `Access to your record
+changed`. The payload contract is intent-explicit and event-class specific:
+
+| Event class | `subject` | `purge` | id field | dedupe key |
+|---|---|---|---|---|
+| Integration disabled/deleted | `connection` | `true` | `connection_id` | `access_revoked:connection:<id>` |
+| Grant revoked/expired | `grant` | `false` | `grant_id` | `access_revoked:grant:<id>` |
+
+A grant-scoped event **never** carries `connection_id`: a share for someone
+else changing must not make the owner's own app wipe itself. The companion
+destroys local state only when `purge == true` **and** a signed probe of the
+named connection is answered with the typed `integration_revoked` refusal
+(HTTP 404 for a deleted instance, 403 for a disabled one). A plain `401
+Unauthorized` is **non-destructive**: HMAC/timestamp/replay failures mean the
+probe itself was rejected, not that the connection was revoked. The app keeps
+the credential and shows a visible reconnect instead. An emission with neither
+id is rejected, because the dedupe key would otherwise collapse two different
+revocations.
+
+**Retiring the device registration.** Deleting an integration clears the
+device's `integration_id` (migration `0042`, `ON DELETE SET NULL`) so the
+`access_revoked` notice can still reach the phone. The target is not left live
+for the 365-day retention window: the delete passes the bound target ids on
+the notice's server-only `source_ref`, deactivates the rows with the delete,
+and the push worker still delivers the one notice to those ids. Retirement is
+skipped when the row has meanwhile re-bound to a new integration (a reconnect),
+so a live connection keeps its target.
+
+**Operational note — multi-replica disable.** `integration_registry.unload`
+is in-process. Disabling a connector evicts it from the replica that served
+the admin call and reloads that replica's registry; another uvicorn worker
+keeps answering that domain until it reloads (a restart, or its own next
+`initialize`). The typed `integration_revoked` refusal is still authoritative
+where the provider is absent, but a stale replica can serve the connector
+briefly. A per-request `is_domain_disabled` check on the machine surfaces is
+the follow-up if that window is unacceptable.
 
 **Unified endpoints** (`backend/app/api/v1/endpoints/notifications.py`):
 - `GET /notifications/preferences[?integration_id=X]` — all addressable kinds + their current `enabled` state. Optional `integration_id` scopes to one instance (the per-instance tab).
@@ -274,7 +324,8 @@ Stats endpoint **serializes enum values via `.value`** (e.g. `"DELIVERED"`, `"PU
 Replaces the dead `AlertModel`/`get_alert_history` APIs. Event-driven, not polled.
 
 - A `NotificationRule` defines: `biomarker_id`, `operator` (`>`/`<`/`>=`/etc.) + `value` (or "out of normal range"), `severity`, `cooldown_minutes`, multi-recipient `targets`, optional title/body template.
-- `evaluate_and_fire(observation, ...)` is called from `fhir_service.create_observation` on every new observation.
+- **Seeded default (W2.0.6):** a patient with a linked owner gets exactly one wildcard `OUT_OF_NORMAL_RANGE` rule — `biomarker_id` null (applies to every biomarker with a reference range), targets the owner (`USER`), cooldown `0`, enabled — seeded lazily the first time an observation is evaluated. Disabling it is the supported opt-out; deleting it is not permanent (the next ingest re-seeds it). The partial unique index `uq_notification_rule_default_out_of_range` makes the seed idempotent under a concurrent first ingest.
+- `evaluate_and_fire(observation, ...)` is called from `fhir_service.create_observation` on every new observation; it ensures the default rule first, then evaluates every enabled rule (wildcard or biomarker-scoped).
 - Cooldown enforced: a rule won't re-fire for the same biomarker+patient within `cooldown_minutes`.
 - `POST /notification-rules/{id}/test` forces a fire for testing.
 
@@ -303,6 +354,13 @@ UI: `NotificationRules` component (searchable biomarker picker with normal-range
 
 ### Triggers (scheduled reminders — retained, simplified)
 
+Medication reminders are derived from the prescription's stored FHIR timing
+(`repeat.period` / `periodUnit` / `dayOfWeek`), not from `timeOfDay` alone: a
+`1 per N days` or `1 per week` prescription fires at that interval, an explicit
+`dayOfWeek` list is the schedule, and a cadence the scheduler cannot express
+(`2 per week` without days, hourly/monthly periods) creates **no** reminder.
+PRN (`as_needed`) medications never get a reminder trigger.
+
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/notifications/triggers` | Create TIME/RECURRING trigger. Optional `patient_id` (access-checked). |
@@ -311,6 +369,54 @@ UI: `NotificationRules` component (searchable biomarker picker with normal-range
 | `POST` | `/notifications/triggers/{id}/test` | Fire immediately (skips schedule). |
 
 `TriggerType.EVENT` and the legacy `biomarker_update` event hook were **removed** — use the biomarker rules engine instead.
+
+#### Channel ownership (medication reminders)
+
+A patient is **app-bound** when a confirmed push endpoint is registered
+through a bridge integration **bound to that patient**, still fresh, and the
+app reports that it schedules reminders: a `mobile_push_targets` row with
+`integration_id` set, `is_active = true`, no pending `challenge_id`,
+`reminders_enabled = true`, and `last_seen_at` within
+`NOTIFICATION_APP_BOUND_FRESHNESS_DAYS`; the joined `user_integrations` row
+must be `ACTIVE` and its `patient_id` must equal the patient. Matching only
+the user would over-suppress when one account owns two patients. The app
+sends `reminders_enabled` on every `POST /notifications/register-device`
+(heartbeat); absent means `false`, so an older app keeps server reminders.
+The same registration is the app's heartbeat: re-registering an
+**already-confirmed** device with the same device id and the same
+`endpoint_url` refreshes `last_seen_at` / `reminders_enabled` / `timezone` and
+answers `200 {confirmed: true}` without a new challenge; a changed endpoint
+URL or a pending target is still challenged. It also accepts an optional
+**`timezone`** (IANA name, validated against the tz database; unknown →
+`400 validation`) stored on the target.
+Occurrence and escalation resolution reads that device zone first for a
+patient with a confirmed, patient-bound target, then falls back to the user →
+tenant → UTC chain; this keeps the server's 09:00 occurrence (and the
+60-minute grace measured from it) identical to the device's local schedule.
+For an app-bound patient the companion app owns medication reminders: the
+scheduled trigger still fires and advances its schedule, but the server
+skips the `MEDICATION_REMINDER` fan-out and writes one PHI-free
+`audit_events` row (`action = notification.suppress_medication_reminder`,
+kind + patient id + reason code only). Result, security and system
+notification kinds are never suppressed. Suppression is opt-in per emitter:
+`emit(..., app_bound_suppressible=True)` is passed only by the scheduled
+medication-reminder path. Every other emitter (the missed-dose escalation,
+future signals) inherits the safe default of emitting. If the ownership
+check itself fails, the fence fails open: the exception class is logged (no
+exception text) and the notification is emitted. Because ownership is
+re-read on every pass, signing the app out, turning its reminders off,
+deactivating its endpoint, or letting it age past the window restores server
+reminders on the next pass. The operator flag
+`NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS` (default `true`)
+disables the rule.
+
+**Accepted risk:** before the freshness window expires, an uninstalled app
+can still suppress the patient's server reminders; the window bounds that
+exposure. The dispatch failure path deactivates a target that has not
+checked in inside the window.
+
+The operator knobs are documented in `.env.example`; the web/PWA path is
+unaffected when no app is bound.
 
 ### Biomarker rules
 
@@ -363,6 +469,8 @@ Recipient inbox state is independent: `unread` → `read` (user clicked it) or `
 3. **Redis reachable** — needed for the WebSocket fan-out AND the Celery broker. If down, the WS endpoint can't subscribe and emits can't enqueue delivery tasks.
 4. **Browser permissions** — the user must grant notification permission in their browser. The first subscription attempt prompts; subsequent attempts use the saved choice (URL bar → Permissions → Notifications → Allow).
 5. **`NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS`** (optional, default `21600` = 6h) — the TTL window for `emit(dedup_key=...)` collapsing. Tune longer for low-urgency summaries (daily digests) or shorter for fast-moving alerts. Clamped to `[60s, 7d]` regardless.
+6. **`NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS`** (optional, default `true`) — server-side medication reminders are suppressed for a patient whose companion app has a confirmed push endpoint registered through a bridge integration bound to that patient. Set `false` to keep server reminders for app-bound patients too.
+7. **`NOTIFICATION_APP_BOUND_FRESHNESS_DAYS`** (optional, default `7`, range `1–90`) — how recently a mobile push endpoint must have checked in (`last_seen_at`) to keep owning the patient's medication reminders. An older target stops suppressing server reminders and is deactivated on its next failed dispatch.
 
 ## Debugging
 
@@ -374,4 +482,4 @@ Recipient inbox state is independent: `unread` → `read` (user clicked it) or `
 | Admin "Delivered (push)" shows 0 despite deliveries | Backend must serialize enum keys via `.value` (e.g. `"DELIVERED"`), not `str(enum)` (which yields `"NotificationStatus.DELIVERED"` and breaks the frontend's status match). |
 | Recipients counter inflates per notification | That's by design — `notification_recipients` rows are cumulative inbox entries. Display **`unique_recipients`** (`COUNT(DISTINCT user_id)`) for "how many users", not `recipients` (total inbox rows). |
 | WebSocket "can't establish connection" in Firefox | Often a React StrictMode dev artifact — the cleanup aborts the in-flight WS handshake before the remount's socket opens. The second connection succeeds. Production (no StrictMode double-mount) doesn't have this. |
-| Trigger fires but no notification appears | Check the worker log for `deliver_notification` errors; verify the trigger's `tenant_id` and the resolved targets — PATIENT specs with no linked `user_id` resolve to nobody. |
+| Trigger fires but no notification appears | Check the worker log for `deliver_notification` errors; verify the trigger's `tenant_id` and the resolved targets — PATIENT specs with no linked `user_id` resolve to nobody. For a `MEDICATION_REMINDER`, check whether the patient is app-bound: `mobile_push_targets` has an active, confirmed row with `integration_id`, so the device owns the reminder (see Channel ownership above). |

@@ -5,6 +5,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import io.ktor.utils.io.writeString
 import io.ktor.utils.io.writer
@@ -147,6 +148,24 @@ class BridgeClientTest {
         val resp = c.syncData(SyncPayload(clientVersion = "0.1", sourceSystem = "test"))
         assertEquals(2, calls)
         assertTrue(resp.success)
+        c.close()
+    }
+
+    @Test
+    fun `requestMapping with an empty list sends an explicit empty array`() = runBlocking {
+        val secret = "test-secret-16chars!"
+        var sentBody: String? = null
+        val c = bridge(secret) { req ->
+            assertEquals("POST", req.method.value)
+            sentBody = (req.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+            respond("{\"mappings\":[]}")
+        }
+        val resp = c.requestMapping(emptyList())
+        // `unmapped_metrics` is required; encoding must not drop it as a
+        // defaulted empty list (the handler builds MapRequestPayload(**data)
+        // and 400s on `{}`).
+        assertEquals("""{"unmapped_metrics":[]}""", sentBody)
+        assertTrue(resp.mappings.isEmpty())
         c.close()
     }
 

@@ -12,7 +12,8 @@ from app.models.base import (
     UUIDMixin,
     VersionedMixin,
 )
-from app.models.enums import ClinicalEventStatus, CodingSystem, ScheduleKind
+from app.models.coding_system import CodingSystemType
+from app.models.enums import ClinicalEventStatus, ScheduleKind
 from app.services.fhir.fhir_helpers import build_fhir_resource, build_meta, fhir_isoformat
 
 
@@ -240,7 +241,7 @@ class ClinicalEvent(
     event_metadata = Column(JSONB, nullable=True, default=dict)
 
     # FHIR / Standard coding
-    coding_system = Column(Enum(CodingSystem), nullable=True)
+    coding_system = Column(CodingSystemType, nullable=True)
     code = Column(String(100), nullable=True)
 
     # Integration provenance / dedup (workstream B.1). When both fields are

@@ -186,7 +186,7 @@ describe('FacetChip', () => {
   });
 
   describe('single kind', () => {
-    it('shows the selected option label on the trigger', () => {
+    it('marks the selected option in the popover', () => {
       render(
         <FacetChip<Item>
           facet={singleFacet}
@@ -197,7 +197,11 @@ describe('FacetChip', () => {
           showActivePills={false}
         />,
       );
-      expect(screen.getByText('Lipids')).toBeInTheDocument();
+      fireEvent.click(screen.getByText('Source'));
+      expect(screen.getByText('Lipids').closest('[role="radio"]')).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
     });
 
     it('calls onToggleOption with the chosen value', () => {

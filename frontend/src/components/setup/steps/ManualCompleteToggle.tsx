@@ -57,7 +57,7 @@ export const ManualCompleteToggle: React.FC<Props> = ({
       onChanged?.();
     } catch (err) {
       console.error('Failed to toggle manual completion', err);
-      toast.error('Failed to update step.');
+      toast.error(t('setup.manual_toggle_failed', 'Failed to update step.'));
     } finally {
       setBusy(false);
     }

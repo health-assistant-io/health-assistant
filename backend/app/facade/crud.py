@@ -947,6 +947,15 @@ async def create(
     db.add(obj)
     await db.flush()  # assign id without committing
 
+    # BUG-016: a facade-written Observation must land on a catalog biomarker
+    # (LOINC first, then name/alias; tenant before global) or carry a visible
+    # mapping-gap flag. Runs after flush so the row id exists and before
+    # commit so the flag is persisted with the row.
+    if entry.resource_type == "Observation":
+        from app.services.fhir.fhir_service import map_observation_for_facade
+
+        await map_observation_for_facade(db, obj)
+
     # Best-effort Provenance.
     if entry.resource_type != "Provenance":
         await record_provenance(
@@ -1030,6 +1039,15 @@ async def update(
     for key, value in orm_dict.items():
         if hasattr(obj, key):
             setattr(obj, key, value)
+
+    # BUG-016: re-resolve the biomarker on update (the code may have changed).
+    # Clearing first makes a changed code re-map instead of keeping a stale id;
+    # an unresolvable code is flagged rather than silently left unattributed.
+    if entry.resource_type == "Observation":
+        from app.services.fhir.fhir_service import map_observation_for_facade
+
+        obj.biomarker_id = None
+        await map_observation_for_facade(db, obj)
 
     # Bump version if versioned.
     if entry.versioned and hasattr(obj, "version"):

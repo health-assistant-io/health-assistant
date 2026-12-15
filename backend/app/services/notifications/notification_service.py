@@ -23,7 +23,7 @@ import logging
 from collections.abc import Iterable, Sequence
 from datetime import timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.converters import to_uuid as _uuid
 from app.core.converters import utcnow as _now
 from app.core.database import DATABASE_AVAILABLE, AsyncSessionLocal
+from app.core.i18n import catalog, normalize_locale, t
 from app.core.redis import publish_message
 from app.models.enums import (
     NotificationCategory,
@@ -50,7 +51,11 @@ from app.models.notification import (
     NotificationSubscription,
 )
 from app.models.user_model import UserModel
-from app.services.notifications.notification_kind_registry import is_immutable_type, resolve_kind
+from app.services.notifications.notification_kind_registry import (
+    DIGEST_PREFERENCE_KEY,
+    is_immutable_type,
+    resolve_kind,
+)
 from app.services.notifications.notification_targets import resolve_targets
 
 logger = logging.getLogger(__name__)
@@ -101,6 +106,55 @@ def _compute_dedup_expires_at(ttl_seconds: int | None):
     return _now() + timedelta(seconds=ttl_seconds)
 
 
+async def resolve_notification_locale(
+    db: AsyncSession,
+    user_id: str | UUID | None,
+    tenant_id: str | UUID | None,
+) -> str:
+    """Resolve a recipient's language: USER > TENANT > SYSTEM > ``en``."""
+    user_uuid = _uuid(user_id)
+    tenant_uuid = _uuid(tenant_id)
+    if user_uuid is None:
+        return "en"
+    try:
+        from app.services.tenancy.settings_service import SettingsService
+
+        values, _sources = await SettingsService(db).resolve_effective(user_uuid, tenant_uuid)
+    except Exception:
+        return "en"
+    return normalize_locale(values.get("localization.language"))
+
+
+def render_notification(
+    notification: Notification, locale: str | None
+) -> tuple[str | None, str | None]:
+    """Render a notification's user-facing title/body for ``locale``.
+
+    Server-composed notifications store ``payload["i18n"] = {"key",
+    "params"}`` beside their English fallback text. A missing descriptor, a
+    malformed one or an unknown catalog key returns the stored text
+    unchanged.
+    """
+    stored_title = notification.title
+    stored_body = notification.body
+    payload = notification.payload
+    descriptor = payload.get("i18n") if isinstance(payload, dict) else None
+    if not isinstance(descriptor, dict):
+        return stored_title, stored_body
+    key = descriptor.get("key")
+    if not isinstance(key, str) or not key:
+        return stored_title, stored_body
+    params = descriptor.get("params")
+    if not isinstance(params, dict):
+        params = {}
+    title_key = f"notification.{key}.title"
+    body_key = f"notification.{key}.body"
+    english = catalog("en")
+    if title_key not in english or body_key not in english:
+        return stored_title, stored_body
+    return t(title_key, locale, **params), t(body_key, locale, **params)
+
+
 async def emit(
     *,
     source: NotificationSource,
@@ -124,6 +178,7 @@ async def emit(
     session: AsyncSession | None = None,
     dedup_key: str | None = None,
     dedup_ttl_seconds: int | None = None,
+    app_bound_suppressible: bool = False,
 ) -> Notification | None:
     """Create a notification event and fan it out to its recipients.
 
@@ -152,9 +207,16 @@ async def emit(
       Defaults to ``settings.NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS``
       (6h), capped at 7d.
 
+    Channel ownership (W2.0.7): silence is opt-in. Only a caller that sets
+    ``app_bound_suppressible=True`` allows a ``MEDICATION_REMINDER`` for an
+    app-bound patient to be suppressed — the scheduled reminder path does;
+    every other emitter (escalation, future kinds) defaults to emitting. If
+    the ownership check itself fails, the fence fails open and the
+    notification is emitted (a DB error must not drop a reminder).
+
     Returns the created ``Notification`` (or the existing one on a
-    digest hit, or ``None`` when the DB is unavailable or the write
-    failed).
+    digest hit, or ``None`` when the DB is unavailable, the emission is
+    suppressed, or the write failed).
     """
     if not DATABASE_AVAILABLE:
         logger.warning("Notification emit skipped: database unavailable")
@@ -164,6 +226,39 @@ async def emit(
     patient_uuid = _uuid(patient_id)
     sender_uuid = _uuid(sender_user_id)
     trigger_uuid = _uuid(trigger_id)
+
+    from app.services.notifications.notification_manager import NotificationManager
+
+    try:
+        if session is None:
+            suppressed = await NotificationManager.should_suppress_medication_reminder(
+                notification_type=type,
+                patient_id=patient_uuid,
+                tenant_id=tenant_uuid,
+                app_bound_suppressible=app_bound_suppressible,
+                session=None,
+            )
+        else:
+            # A failed check must not poison the caller's shared worker
+            # session: run it inside a savepoint so the emission can continue.
+            async with session.begin_nested():
+                suppressed = await NotificationManager.should_suppress_medication_reminder(
+                    notification_type=type,
+                    patient_id=patient_uuid,
+                    tenant_id=tenant_uuid,
+                    app_bound_suppressible=app_bound_suppressible,
+                    session=session,
+                )
+    except Exception as exc:
+        # Fail open: never drop a notification because the ownership check
+        # failed. Class name only — no exception text (may carry SQL/ids).
+        logger.error(
+            "Channel-ownership check failed (%s); emitting notification",
+            exc.__class__.__name__,
+        )
+        suppressed = False
+    if suppressed:
+        return None
 
     owns_session = session is None
 
@@ -186,9 +281,49 @@ async def emit(
         )
         return (await s.execute(stmt)).scalars().first()
 
+    async def _claim_dedup(s: AsyncSession, notification_id: UUID) -> bool:
+        """Durably claim ``(tenant, key)``; False when another writer owns it.
+
+        ``ON CONFLICT DO UPDATE … WHERE expires_at <= now()`` is the whole
+        arity: a live claim is untouched (no row returned → this writer
+        loses), while an expired one is re-claimed by exactly one writer.
+        Only called when a dedup key *and* a positive TTL were supplied.
+        """
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+        from app.models.notification import NotificationDedupClaim
+
+        now = _now()
+        expires_at = now + timedelta(seconds=resolved_ttl)
+        stmt = (
+            pg_insert(NotificationDedupClaim)
+            .values(
+                id=uuid4(),
+                tenant_id=tenant_uuid,
+                dedup_key=dedup_key,
+                notification_id=notification_id,
+                expires_at=expires_at,
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                constraint="uq_notification_dedup_claims_tenant_key",
+                set_={
+                    "notification_id": notification_id,
+                    "expires_at": expires_at,
+                    "updated_at": now,
+                },
+                where=NotificationDedupClaim.expires_at <= now,
+            )
+            .returning(NotificationDedupClaim.id)
+        )
+        return (await s.execute(stmt)).first() is not None
+
     async def _write(
         s: AsyncSession,
-    ) -> tuple[Notification, set[UUID], list[tuple[UUID, UUID, NotificationChannel]]]:
+    ) -> tuple[
+        Notification | None, set[UUID], list[tuple[UUID, UUID, NotificationChannel]]
+    ]:
         # Short-circuit on digest hit — return the existing row + an
         # empty fan-out set (we don't re-announce or re-push).
         existing = await _find_existing_dedup(s)
@@ -224,9 +359,11 @@ async def emit(
         # ``payload`` parameter as local for the whole closure (UnboundLocalError
         # on the earlier ``_create_communication`` reference).
         effective_payload = dict(payload or {})
+        kind_id: str | None = None
         try:
             kind_meta = await resolve_kind(s, source, type, source_ref, severity)
             if kind_meta is not None:
+                kind_id = kind_meta.kind_id
                 effective_payload["preferences"] = {
                     "kind_id": kind_meta.kind_id,
                     "label": kind_meta.label,
@@ -256,18 +393,46 @@ async def emit(
         s.add(notification)
         await s.flush()  # populate notification.id
 
+        # Durable dedupe (W2.0c): the check-then-insert above is racy, so the
+        # claim row decides the winner. The loser drops its uncommitted event
+        # and resolves to the winner's row (or, in the vanishing window where
+        # that row is not yet readable, emits nothing rather than a duplicate).
+        if (
+            dedup_key is not None
+            and tenant_uuid is not None
+            and resolved_ttl is not None
+            and not await _claim_dedup(s, notification.id)
+        ):
+            await s.delete(notification)
+            await s.flush()
+            existing = await _find_existing_dedup(s)
+            logger.info(
+                "Notification dedup claim lost for key=%s → %s",
+                dedup_key,
+                existing.id if existing is not None else "no visible row; skipping",
+            )
+            return existing, set(), []
+
         resolved = await resolve_targets(s, tenant_uuid, targets)
 
         # Apply per-user per-source/channel preferences (USER > TENANT >
-        # SYSTEM > default). Users who opted out of the source entirely are
+        # SYSTEM > default) and the per-user quiet-hours window (W2.0c:
+        # PUSH/EMAIL suppressed, IN_APP always kept; the suppression is
+        # audited below). Users who opted out of the source entirely are
         # dropped; users who opted out of a channel drop just that channel.
-        user_channels = await _resolve_user_channel_preferences(
+        user_channels, quiet_suppressed = await _resolve_user_channel_preferences(
             s,
             resolved,
             source,
             channels,
             ignore_source_mute=is_immutable_type(type),
+            kind_id=kind_id,
+            type_=type,
         )
+        if quiet_suppressed:
+            await _audit_quiet_hours(
+                s, tenant_uuid, notification.id, quiet_suppressed, kind_id=kind_id
+            )
 
         to_queue: list[tuple[UUID, UUID, NotificationChannel]] = []
         for user_id in resolved:
@@ -311,19 +476,36 @@ async def emit(
         # logged for admin visibility — but they get no inbox row + no delivery.
         return notification, resolved, to_queue
 
+    notification: Notification | None = None
+    user_ids: set[UUID] = set()
     try:
         if owns_session:
             async with AsyncSessionLocal() as session:
                 notification, user_ids, to_queue = await _write(session)
                 await session.commit()
-                await session.refresh(notification)
+                if notification is not None:
+                    await session.refresh(notification)
         else:
             notification, user_ids, to_queue = await _write(session)
             await session.commit()
-            await session.refresh(notification)
+            if notification is not None:
+                await session.refresh(notification)
+
+        if notification is None:
+            # Another writer owns this dedup key and its row is not readable
+            # from this transaction yet; emitting nothing is correct.
+            return None
 
         if not user_ids:
-            logger.info("Notification emitted with no resolved recipients: %s", title)
+            # PHI-free log contract: type, notification id and recipient
+            # count only. The title/body/payload may name a medication or
+            # carry a clinical value.
+            logger.info(
+                "Notification emitted with no resolved recipients: type=%s id=%s recipients=%d",
+                type.value,
+                notification.id,
+                len(user_ids),
+            )
 
         # Real-time fan-out + push dispatch happen AFTER commit so we never
         # announce a row that failed to persist.
@@ -332,8 +514,33 @@ async def emit(
 
         return notification
     except Exception as exc:
-        logger.exception("Failed to emit notification %r: %s", title, exc)
+        # Same PHI-free contract: never interpolate the title/body/payload
+        # (or the exception text, which may echo a bound value). The class
+        # name is the diagnostic; the type and ids locate the event.
+        logger.error(
+            "Failed to emit notification: type=%s id=%s recipients=%d error=%s",
+            type.value,
+            notification.id if notification is not None else None,
+            len(user_ids),
+            exc.__class__.__name__,
+        )
         return None
+
+
+async def purge_expired_dedup_claims(session: AsyncSession) -> int:
+    """Delete expired dedupe claims (transient rows; TTL-bounded).
+
+    Called by the scheduled passes so the claim table cannot grow without
+    bound. Returns the number of rows removed.
+    """
+    from sqlalchemy import delete
+
+    from app.models.notification import NotificationDedupClaim
+
+    result = await session.execute(
+        delete(NotificationDedupClaim).where(NotificationDedupClaim.expires_at <= _now())
+    )
+    return result.rowcount or 0
 
 
 def _infer_recipient_meta(
@@ -376,6 +583,7 @@ async def _has_push_subscription(session: AsyncSession, user_id: UUID) -> bool:
         and_(
             MobilePushTarget.user_id == user_id,
             MobilePushTarget.is_active.is_(True),
+            MobilePushTarget.challenge_id.is_(None),
         )
     )
     return (await session.execute(mobile_stmt)).first() is not None
@@ -388,8 +596,10 @@ async def _resolve_user_channel_preferences(
     channels: Sequence[NotificationChannel],
     *,
     ignore_source_mute: bool = False,
-) -> dict[UUID, list[NotificationChannel]]:
-    """For each user, return the channels they actually want for ``source``.
+    kind_id: str | None = None,
+    type_: NotificationType | None = None,
+) -> tuple[dict[UUID, list[NotificationChannel]], dict[UUID, list[NotificationChannel]]]:
+    """Resolve each user's channels, then apply that user's quiet hours.
 
     Reads the tiered settings store (USER > TENANT > SYSTEM > default) and
     filters out:
@@ -398,21 +608,37 @@ async def _resolve_user_channel_preferences(
       ``ignore_source_mute`` is set (safety-critical types cannot be
       silenced by muting the whole source; channel choices still apply)
     * channels disabled per-user (``notifications.channels.<CHANNEL> = false``)
+    * PUSH/EMAIL inside a configured quiet-hours window (W2.0c). The window
+      never removes IN_APP: the in-app record always exists, and the caller
+      audits the suppression. Security/system/clinical alerts are never
+      suppressed; a kind in the window's ``allow`` list is delivered (H37
+      per-kind override).
 
-    Returns ``{user_id: [channels they should receive on]}``. Users who
+    Returns ``(channels_by_user, quiet_suppressed_by_user)``. Users who
     opted out of the source entirely map to an empty list.
 
     Channel defaults: IN_APP=True, PUSH=True, EMAIL=False (no SMTP wired).
     Source defaults: True for all sources.
     """
     if not user_ids:
-        return {}
+        return {}, {}
 
     from app.models.system_setting import SystemSetting
     from app.models.tenant_model import TenantModel
     from app.models.user_model import UserModel
+    from app.services.notifications.quiet_hours import (
+        suppress_channels,
+        window_from_user_settings,
+    )
 
-    source_key = f"notifications.sources.{source.value}"
+    if type_ == NotificationType.DIGEST:
+        # The digest has its own opt-in preference, default off. It must not
+        # read (or be muted by) the SCHEDULED source its row originates from.
+        source_key = DIGEST_PREFERENCE_KEY
+        source_default = False
+    else:
+        source_key = f"notifications.sources.{source.value}"
+        source_default = True
     channel_keys = {f"notifications.channels.{c.value}" for c in channels}
     relevant_keys = {source_key} | channel_keys
 
@@ -466,10 +692,14 @@ async def _resolve_user_channel_preferences(
         return default
 
     out: dict[UUID, list[NotificationChannel]] = {}
+    quiet: dict[UUID, list[NotificationChannel]] = {}
+    now = _now()
     for uid, user_settings_raw, tenant_id in user_rows:
         user_settings = user_settings_raw or {}
 
-        if not ignore_source_mute and not resolve(source_key, True, user_settings, tenant_id):
+        if not ignore_source_mute and not resolve(
+            source_key, source_default, user_settings, tenant_id
+        ):
             out[uid] = []
             continue
 
@@ -483,8 +713,52 @@ async def _resolve_user_channel_preferences(
                 tenant_id,
             )
         ]
+        kept, suppressed = suppress_channels(
+            kept,
+            window_from_user_settings(user_settings),
+            now,
+            source=source,
+            kind_id=kind_id,
+        )
         out[uid] = kept
-    return out
+        if suppressed:
+            quiet[uid] = suppressed
+    return out, quiet
+
+
+async def _audit_quiet_hours(
+    session: AsyncSession,
+    tenant_id: UUID | None,
+    notification_id: UUID,
+    suppressed: dict[UUID, list[NotificationChannel]],
+    *,
+    kind_id: str | None = None,
+) -> None:
+    """Record that quiet hours removed non-in-app channels (W2.0c / H37).
+
+    Ids, the notification kind and channel names only — never notification
+    content. Best-effort: the in-app record is the safety floor, so a failed
+    audit write must not turn a suppressed push into an emission failure.
+    """
+    from app.services.audit.audit_service import log_audit_action
+
+    await log_audit_action(
+        tenant_id=tenant_id,
+        user_id=None,
+        action="notification.quiet_hours.suppressed",
+        resource_type="notification",
+        resource_id=notification_id,
+        outcome="ok",
+        new_value={
+            "kind_id": kind_id,
+            "recipients": len(suppressed),
+            "channels": sorted(
+                {channel.value for channel_list in suppressed.values() for channel in channel_list}
+            ),
+        },
+        required=False,
+        session=session,
+    )
 
 
 async def _create_communication(
@@ -611,6 +885,7 @@ async def get_inbox(
 
     count_stmt = select(func.count()).select_from(base.subquery())
     async with AsyncSessionLocal() as session:
+        locale = await resolve_notification_locale(session, user_uuid, tenant_uuid)
         total = (await session.execute(count_stmt)).scalar() or 0
         rows = (
             await session.execute(
@@ -618,7 +893,10 @@ async def get_inbox(
             )
         ).all()
 
-    items = [_inbox_item(recipient, notification) for recipient, notification in rows]
+    items = [
+        _inbox_item(recipient, notification, locale=locale)
+        for recipient, notification in rows
+    ]
     return items, total
 
 
@@ -958,11 +1236,20 @@ async def _set_recipient_status(
         return (result.rowcount or 0) > 0
 
 
-def _inbox_item(recipient: NotificationRecipient, notification: Notification) -> dict:
+def _inbox_item(
+    recipient: NotificationRecipient,
+    notification: Notification,
+    *,
+    locale: str = "en",
+) -> dict:
+    rendered = notification.to_dict()
+    title, body = render_notification(notification, locale)
+    rendered["title"] = title
+    rendered["body"] = body
     return {
         "recipient_id": str(recipient.id),
         "status": recipient.status.value,
         "read_at": recipient.read_at.isoformat() if recipient.read_at else None,
         "dismissed_at": recipient.dismissed_at.isoformat() if recipient.dismissed_at else None,
-        "notification": notification.to_dict(),
+        "notification": rendered,
     }

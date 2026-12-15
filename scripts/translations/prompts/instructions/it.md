@@ -31,7 +31,18 @@
   di clic`; `text dump` -> `testo non strutturato`; `human-gated` -> `solo dopo
   la sua approvazione`; `reasons over data` -> `analizza i suoi dati`.
 
-## 4. Terminology
+## 4. Address, Numbers, Dates and Punctuation
+
+- Address the reader with the formal `Lei` consistently (or `tu` only if a
+  repository-local file selects it); keep verb agreement and possessives
+  consistent with that choice.
+- Use a dot for thousands and a comma as the decimal separator: `1.000`,
+  `1,5`, `10,5 %`.
+- Write dates as `25 novembre 2026` and times as `10:30`.
+- Use Italian sentence case and punctuation; use «…» or “…” consistently for
+  quotes and do not copy English title case or dash-heavy phrasing.
+
+## 5. Terminology
 - Retain established technical terms where natural: `self-hosted`, `local-first`,
   `browser`, `desktop`, `web app`, `OCR`, `embeddings`, `API`, `Docker`,
   `markdown`, `streaming`, `hotkey`, `keyring`.

@@ -80,6 +80,7 @@ export const MAIN_NAV: MainNavItem[] = [
       { path: '/admin/system/tenants', labelKey: 'admin.system_tenants', section: 'admin.system_administration', roles: ['SYSTEM_ADMIN'], permissions: ['tenant:read'] },
       { path: '/admin/system/users', labelKey: 'admin.users', roles: ['SYSTEM_ADMIN'], permissions: ['user:read'] },
       { path: '/admin/system/settings', labelKey: 'admin.system_settings', roles: ['SYSTEM_ADMIN'], permissions: ['settings:read'] },
+      { path: '/admin/system/personas', labelKey: 'persona_editor.nav', roles: ['SYSTEM_ADMIN'], permissions: ['persona:read'] },
       { path: '/admin/system/seed-sources', labelKey: 'seed_sources.nav', section: 'admin.system_administration', roles: ['SYSTEM_ADMIN'], permissions: ['seed_source:read'] },
       // ── Tenant section ──
       // user:read is ADMIN-side (ADR 0054 baseline) — MANAGER loses the
@@ -87,6 +88,7 @@ export const MAIN_NAV: MainNavItem[] = [
       // MANAGER surface too.
       { path: '/admin/tenant/users', labelKey: 'admin.users', section: 'admin.tenant_management', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['user:read'] },
       { path: '/admin/tenant/settings', labelKey: 'admin.tenant_settings', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['settings:read'] },
+      { path: '/admin/tenant/personas', labelKey: 'persona_editor.nav', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['persona:read'] },
       { path: '/admin/tenant/security', labelKey: 'admin.security_policy', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['settings:read'] },
       { path: '/admin/tenant/access', labelKey: 'admin.access_management', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['patient:grant', 'settings:read'] },
       { path: '/admin/tenant/seed-sources', labelKey: 'seed_sources.nav', section: 'admin.tenant_management', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['seed_source:read'] },

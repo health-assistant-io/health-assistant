@@ -3,7 +3,9 @@
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+from app.core.timezones import valid_timezone
 
 
 def validate_password_bytes(value: str) -> str:
@@ -78,12 +80,65 @@ class PasswordResetRequest(BaseModel):
         return validate_password_bytes(value)
 
 
+class UserBulkUpdate(BaseModel):
+    """Bounded bulk account update (plan 88b task 1).
+
+    The hard server cap is 50 ids (the contract's ``bulk_max``); erasure is
+    never a bulk action. At least one field must change, otherwise the row
+    set is a no-op and the request is refused.
+    """
+
+    user_ids: list[UUID] = Field(..., min_length=1, max_length=50)
+    role: str | None = Field(default=None, description="New role for every id.")
+    is_active: bool | None = Field(default=None, description="Activate/deactivate every id.")
+
+    @field_validator("user_ids")
+    @classmethod
+    def _no_duplicates(cls, value: list[UUID]) -> list[UUID]:
+        if len(set(value)) != len(value):
+            raise ValueError("user_ids must not contain duplicates")
+        return value
+
+    @model_validator(mode="after")
+    def _requires_a_change(self) -> "UserBulkUpdate":
+        if self.role is None and self.is_active is None:
+            raise ValueError("provide role or is_active")
+        return self
+
+
 class UserUpdate(BaseModel):
     """User update schema"""
 
     email: EmailStr | None = None
     role: str | None = None
     settings: dict[str, Any] | None = None
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        zone = valid_timezone(value)
+        if zone is None:
+            raise ValueError("timezone must be a valid IANA timezone name")
+        return zone
+
+
+class TimezoneUpdate(BaseModel):
+    """Self-service body for ``PATCH /api/v1/me/timezone``."""
+
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        zone = valid_timezone(value)
+        if zone is None:
+            raise ValueError("timezone must be a valid IANA timezone name")
+        return zone
 
 
 class UserResponse(PublicUser):
@@ -99,6 +154,14 @@ class UserResponse(PublicUser):
     role: str = Field(default="user", description="User role: admin, manager, or user")
     tenant_id: UUID
     settings: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("settings", mode="before")
+    @classmethod
+    def _settings_not_none(cls, value: Any) -> Any:
+        return {} if value is None else value
+    timezone: str | None = Field(
+        default=None, description="IANA zone for reminder wall-clock times."
+    )
     mfa_enabled: bool = Field(
         default=False, description="MFA is active (TOTP or at least one passkey)."
     )

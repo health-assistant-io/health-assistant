@@ -48,6 +48,18 @@
   ]
  },
  {
+  "category": "Operations",
+  "icon": "Wrench",
+  "items": [
+   {
+    "id": "operations-page",
+    "file": "user/operations.md",
+    "title": "Install, Update & Restore",
+    "description": "The product-specific install, update, rollback, backup and restore commands for a self-hosted instance, with the canonical cross-VM runbook and health's throwaway-target restore rule."
+   }
+  ]
+ },
+ {
   "category": "Core Systems",
   "icon": "Server",
   "items": [
@@ -68,6 +80,12 @@
     "file": "TAXONOMY.md",
     "title": "Taxonomy & Knowledge Graph",
     "description": "The unified medical taxonomy and knowledge graph in Health Assistant, a self-hosted health records platform. Multi-kind concepts, polymorphic edges, and cross-domain graph traversal."
+   },
+   {
+    "id": "coding-systems",
+    "file": "CODING_SYSTEMS.md",
+    "title": "Coding Systems",
+    "description": "The app-owned coding-system registry in Health Assistant, a self-hosted health records platform. Registry fields, FHIR system URIs, seed-pack validation, and how to add a system with one row and its licence notice."
    },
    {
     "id": "clinical-events",
@@ -112,10 +130,22 @@
     "description": "The AI architecture of Health Assistant, a self-hosted health records platform. Provider-agnostic factory, OCR/NLP pipeline, agentic chatbot with human-in-the-loop proposals, per-tenant model configuration, and call-time cost provenance with tenant price overrides."
    },
    {
+    "id": "personas",
+    "file": "PERSONAS.md",
+    "title": "Personas & Scoped Behavior Presets",
+    "description": "How Health Assistant personas work: scoped user/tenant/system behavior presets, card list and filters, identity/avatar/tags editor, localized metadata with source language and review, version history and restore, admin draft/publish flow, and the chat picker's pending identity."
+   },
+   {
     "id": "extraction-pipeline",
     "file": "EXTRACTION_PIPELINE.md",
     "title": "Document Extraction Pipeline",
     "description": "The document extraction pipeline of Health Assistant, a self-hosted health records platform. Every extraction trigger, the OCR and two-pass NLP stages, reference-range and unit rules, catalog auto-creation for unknown biomarkers, state versus numeric results, and the behaviour and recovery for each failure case."
+   },
+   {
+    "id": "extraction-gaps",
+    "file": "EXTRACTION_GAPS.md",
+    "title": "Extraction Limitations & Known Gaps",
+    "description": "The known limitations of document extraction in Health Assistant, a self-hosted health records platform: state/numeric contracts, de-duplication, provenance, tenant catalog scope, prompt size, prompt-injection handling, and stuck-task recovery, each with an owner and a status."
    }
   ]
  },
@@ -176,6 +206,12 @@
     "file": "MOBILE_SYNC.md",
     "title": "Mobile Sync (Android)",
     "description": "How the self-hosted, open-source Health Assistant Android app reads Health Connect data (heart rate, steps, weight, SpO2, sleep) and pushes it through the Bridge integration to your server — offline-first, privacy-first, no third-party cloud."
+   },
+   {
+    "id": "health-connect-type-map",
+    "file": "HEALTH_CONNECT_TYPE_MAP.md",
+    "title": "Health Connect type map",
+    "description": "The contract between the Android app's Health Connect reader and the server catalog: one row per type with its slug, code, coding system, value type, canonical unit, and the categorical state codes for sleep stages, exercise types and menstrual flow."
    },
    {
     "id": "cloud-calendars-dev",

@@ -39,6 +39,8 @@ The header `X-Api-Signature` is the hex HMAC-SHA256 of the canonical string keye
 
 The server rejects a request when `abs(server_now - timestamp) > 300` seconds (±5 min). The timestamp is folded into the MAC, so a captured signature can't be replayed after the window closes — capturing the headers alone isn't enough to forge a future request.
 
+Inside that window the proxy also fingerprints every verified request as `sha256(signature‖timestamp)` and `SETNX`es it in Redis for 10 minutes; a second identical delivery answers **HTTP 401 `replay`**. A legitimate retry of a *different* body (or a fresh `X-Api-Timestamp`) has a different fingerprint and is accepted, so bump the timestamp when retrying.
+
 ## Which endpoints are gated
 
 | Endpoint | Signed when `api_secret` set? | Why |

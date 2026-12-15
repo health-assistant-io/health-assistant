@@ -2,6 +2,7 @@ import logging
 import os
 
 from celery import Celery
+from celery.schedules import crontab
 from celery.signals import worker_process_init
 
 from app.core.config import settings
@@ -32,7 +33,12 @@ celery_app = Celery(
     "health_assistant_workers",
     broker=settings.REDIS_URL,
     backend=settings.REDIS_URL,
-    include=["app.workers.tasks", "app.workers.ai_tasks", "app.workers.lifecycle"],
+    include=[
+        "app.workers.tasks",
+        "app.workers.ai_tasks",
+        "app.workers.lifecycle",
+        "app.workers.ops_tasks",
+    ],
 )
 
 celery_app.conf.update(
@@ -53,6 +59,16 @@ celery_app.conf.update(
             "task": "app.workers.tasks.check_notification_triggers",
             "schedule": 60.0,  # 1 minute
         },
+        "check-missed-dose-escalations-every-5-minutes": {
+            "task": "app.workers.tasks.check_missed_dose_escalations",
+            "schedule": 300.0,  # 5 minutes — 60-min grace, one row per dose
+        },
+        "weekly-digest-sundays": {
+            "task": "app.workers.tasks.run_weekly_digest",
+            # Sunday 09:00 UTC — one digest per linked patient per ISO week;
+            # the dedup key makes a manual re-run idempotent.
+            "schedule": crontab(hour=9, minute=0, day_of_week="sun"),
+        },
         "sync-active-integrations-every-minute": {
             "task": "app.workers.tasks.sync_active_integrations",
             "schedule": 60.0,  # 1 minute
@@ -64,6 +80,14 @@ celery_app.conf.update(
         "expire-patient-access-grants-every-15-minutes": {
             "task": "app.workers.tasks.expire_patient_access_grants",
             "schedule": 900.0,  # 15 minutes — read paths are safe regardless
+        },
+        "prune-visit-summary-cache-hourly": {
+            "task": "app.workers.tasks.prune_visit_summary_cache",
+            "schedule": 3600.0,  # hourly — 24 h TTL, on-read prune is the fast path
+        },
+        "prune-share-link-snapshots-hourly": {
+            "task": "app.workers.tasks.prune_share_link_snapshots",
+            "schedule": 3600.0,  # hourly — expiry erases the frozen PHI body
         },
         "expire-access-elevations-every-15-minutes": {
             "task": "app.workers.tasks.expire_access_elevations",
@@ -85,6 +109,10 @@ celery_app.conf.update(
             "task": "app.workers.tasks.sync_seed_sources",
             "schedule": 21600.0,  # 6 hours — remote packs are digest-pinned
             #   and approval-gated; startup never fetches (ADR 0056 Phase 3)
+        },
+        "check-backup-health-hourly": {
+            "task": "app.workers.ops_tasks.check_backup_health",
+            "schedule": 3600.0,  # hourly — stale is >48h, alert once per transition
         },
     },
 )

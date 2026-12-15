@@ -24,6 +24,7 @@ import type { PendingChatAttachment, TaskInfo, ToolCallInfo } from '../../types/
 import { TERMINAL_HITL_STATUSES } from '../ai/hitl/registry';
 import { createChatTransport, type HealthChatTransport } from './chatTransport';
 import { resolveStreamErrorMessage } from './streamErrors';
+import { usePersonaController, PersonaControllerProvider } from './persona/usePersonaController';
 import { useChatStream, type ChatMessageView } from '../ui/chat';
 
 /**
@@ -41,6 +42,10 @@ export interface ChatRow {
   tasks?: TaskInfo[];
   /** Loaded from server history — suppresses HITL auto-resume. */
   fromHistory?: boolean;
+  /** App-side turn attribution (plan 87 §5): the persona that produced this
+   * turn. A chip shows when it differs from the conversation's current
+   * persona. Server turns may also carry it in `metadata_json.persona`. */
+  personaName?: string;
   /** Branch decoration (family contract, plan 13 H2). */
   parentId?: string | null;
   variantIndex?: number;
@@ -58,6 +63,9 @@ const SEND_SENTINEL = '‍';
 const EMPTY_EXTRAS = { citations: [] as string[], tasks: [] as TaskInfo[] };
 
 function toRow(m: Awaited<ReturnType<typeof getChatSessionMessages>>[number]): ChatRow {
+  const personaMeta = (
+    m as { metadata_json?: { persona?: { persona_name?: string | null } } }
+  ).metadata_json?.persona;
   return {
     id: m.id,
     role: m.role,
@@ -72,6 +80,7 @@ function toRow(m: Awaited<ReturnType<typeof getChatSessionMessages>>[number]): C
     citations: m.citations,
     tasks: m.tasks,
     fromHistory: true,
+    personaName: personaMeta?.persona_name ?? undefined,
     parentId: m.parent_id,
     variantIndex: m.variant_index,
     variantCount: m.variant_count,
@@ -112,10 +121,16 @@ export function useHealthChat(options: UseHealthChatOptions) {
   const busyRef = useRef(false);
   const resumedRowIds = useRef<Set<string>>(new Set());
   const committedTurnRef = useRef<number | null>(null);
-  const pendingSendRef = useRef<{ text: string; images: string[] } | null>(null);
+  const pendingSendRef = useRef<{
+    text: string;
+    images: string[];
+    personaId?: string | null;
+  } | null>(null);
   /** The intent of the in-flight turn (plan 13 H2): branched turns commit by
    * refetching the re-walked server rows instead of the local append. */
   const turnIntentRef = useRef<'send' | 'edit' | 'regenerate' | 'resume'>('send');
+  /** Persona attribution for the turn currently streaming (plan 87 §5). */
+  const turnPersonaNameRef = useRef<string | undefined>(undefined);
   const rowsRef = useRef<ChatRow[]>([]);
   rowsRef.current = rows;
   const { addFiles } = useChatAttachments((m: string) => toast.warning(m));
@@ -195,6 +210,29 @@ export function useHealthChat(options: UseHealthChatOptions) {
   const sendingRef = useRef(sending);
   sendingRef.current = sending;
 
+  const hasPendingHitl = React.useMemo(() => {
+    const tasks = [
+      ...liveExtras.tasks,
+      ...rows.flatMap((row) => row.tasks ?? []),
+    ];
+    return (
+      stream.status === 'interrupted' ||
+      tasks.some((task) => !TERMINAL_HITL_STATUSES.has(task.status))
+    );
+  }, [liveExtras.tasks, rows, stream.status]);
+
+  const persona = usePersonaController({
+    sessionId: currentSessionId,
+    sending,
+    hasPendingHitl,
+    navigateTo: navigate,
+  });
+  const personaRef = useRef(persona);
+  personaRef.current = persona;
+
+  // Legacy history rows without server-side persona metadata stay
+  // unattributed (no chip). Guessing the current active persona would
+  // mislabel mixed-persona conversations from before attribution existed.
   const fetchSessions = useCallback(async () => {
     try {
       const patient = usePatientStore.getState().currentPatient;
@@ -238,6 +276,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
     setRows([]);
     currentSessionIdRef.current = null;
     setCurrentSessionId(null);
+    personaRef.current.resetForNewChat();
     // Null the shared pointer SYNCHRONOUSLY with the click: leaving it to
     // the sync-back effect keeps a one-commit window where the store still
     // names the abandoned session and the store-sync effect reloads it
@@ -309,6 +348,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
       const messageId = await resolveServerRowId(row);
       busyRef.current = true;
       turnIntentRef.current = 'resume';
+      turnPersonaNameRef.current = personaRef.current.activeName ?? undefined;
       setLiveExtras(EMPTY_EXTRAS);
       transportRef.current?.beginResume(messageId ?? undefined);
       await streamSend(SEND_SENTINEL);
@@ -345,13 +385,22 @@ export function useHealthChat(options: UseHealthChatOptions) {
       const hasImages = pendingAttachments.some((a) => a.status === 'ready');
       const text = overrideContent ?? draft;
       if ((!text.trim() && !overrideContent && !hasImages) || sendingRef.current) return;
+      if (personaRef.current.blocked) return;
+      const gate = await personaRef.current.beforeSend();
+      if (!gate.ok) return;
+      const turnPersonaName = gate.persona?.name ?? personaRef.current.activeName ?? undefined;
+      turnPersonaNameRef.current = turnPersonaName;
       const images = pendingAttachments
         .filter((a) => a.status === 'ready' && a.dataUrl)
         .map((a) => a.dataUrl as string);
       const messageContent = overrideContent ? overrideContent : text.trim();
       if (!overrideContent) setDraft('');
       setPendingAttachments([]);
-      pendingSendRef.current = { text: messageContent, images };
+      pendingSendRef.current = {
+        text: messageContent,
+        images,
+        personaId: gate.persona?.id ?? null,
+      };
       turnIntentRef.current = 'send';
       busyRef.current = true;
       setLiveExtras(EMPTY_EXTRAS);
@@ -362,6 +411,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
           role: 'user',
           content: messageContent,
           ...(images.length ? { images } : {}),
+          personaName: turnPersonaName,
         },
       ]);
       await streamSend(messageContent.trim() !== '' ? messageContent : SEND_SENTINEL);
@@ -377,6 +427,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
       if (content.trim() === '' || sendingRef.current || busyRef.current) return;
       pendingSendRef.current = { text: content, images: [] };
       turnIntentRef.current = 'edit';
+      turnPersonaNameRef.current = personaRef.current.activeName ?? undefined;
       busyRef.current = true;
       setLiveExtras(EMPTY_EXTRAS);
       transportRef.current?.beginEdit(messageId);
@@ -391,6 +442,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
     async (messageId: string) => {
       if (sendingRef.current || busyRef.current) return;
       turnIntentRef.current = 'regenerate';
+      turnPersonaNameRef.current = personaRef.current.activeName ?? undefined;
       busyRef.current = true;
       setLiveExtras(EMPTY_EXTRAS);
       transportRef.current?.beginRegenerate(messageId);
@@ -473,6 +525,8 @@ export function useHealthChat(options: UseHealthChatOptions) {
       if (!sessionId) return;
       try {
         const data = await getChatSessionMessages(sessionId);
+        // Legacy rows without metadata stay unattributed instead of being
+        // relabelled with the current active persona.
         const rows = data.map(toRow);
         // Un-mark the trailing rows of THIS turn (from the last user row
         // on) so auto-resume still fires for cards it emitted — the H1
@@ -513,6 +567,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
       id: `local-a-${Date.now()}`,
       role: 'assistant',
       content: stream.text ?? '',
+      personaName: turnPersonaNameRef.current,
       toolCalls: stream.toolCalls.map((call) => ({
         name: call.name,
         args: call.args,
@@ -592,6 +647,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
     viewMessages,
     stream,
     sending,
+    persona,
     draft,
     setDraft,
     pendingAttachments,
@@ -627,7 +683,13 @@ export function HealthChatProvider({
   ...options
 }: UseHealthChatOptions & { children: React.ReactNode }) {
   const chat = useHealthChat(options);
-  return <HealthChatContext.Provider value={chat}>{children}</HealthChatContext.Provider>;
+  return (
+    <HealthChatContext.Provider value={chat}>
+      <PersonaControllerProvider controller={chat.persona}>
+        {children}
+      </PersonaControllerProvider>
+    </HealthChatContext.Provider>
+  );
 }
 
 export function useHealthChatContext(): HealthChat {

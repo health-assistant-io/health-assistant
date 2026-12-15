@@ -4,6 +4,9 @@ name: Family convergence
 # config parity, prefixed-only env, migrations home, no legacy markers,
 # packaging shape, contract gates. Script must stay byte-identical across
 # family repos (sha-checked by the family wiring verifier).
+# The path lists include .github/** and .gitea/** because the script
+# greps both trees for the `-m contract` pytest marker: a CI-config
+# change must re-run the gate that reads it.
 
 on:
   push:
@@ -13,6 +16,8 @@ on:
       - 'frontend/**'
       - 'scripts/**'
       - 'docker/**'
+      - '.github/**'
+      - '.gitea/**'
       - 'docs/**'
       - 'README.md'
       - 'pyproject.toml'
@@ -26,6 +31,8 @@ on:
       - 'frontend/**'
       - 'scripts/**'
       - 'docker/**'
+      - '.github/**'
+      - '.gitea/**'
       - 'docs/**'
       - 'README.md'
       - 'pyproject.toml'
@@ -35,13 +42,16 @@ on:
       - '.github/workflows/family-convergence.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   converge:
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - name: Gate self-test (plan 23 D4)
         run: bash scripts/check-family-convergence.selftest.sh
       - name: Extension structure probe (blocking, plan 32 Phase 9)
@@ -55,7 +65,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
       - name: Gate self-test (planted red hosts)
         run: bash scripts/check-no-legacy.sh --self-test
       - name: Run the repo-specific no-legacy gate
@@ -71,7 +81,7 @@ jobs:
     # failed on `connection to server at "localhost" ... refused`).
     services:
       postgres:
-        image: timescale/timescaledb:latest-pg16
+        image: timescale/timescaledb:2.32.0-pg16@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7
         env:
           POSTGRES_DB: neuronection_health_test
           POSTGRES_USER: neuronection_health_owner
@@ -93,8 +103,8 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install backend dependencies
         run: uv sync --frozen
       - name: Run the vendored contract fixtures + semantics

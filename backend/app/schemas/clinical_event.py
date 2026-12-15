@@ -4,17 +4,27 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.coding_systems import get_coding_system
 from app.models.enums import (
     CatalogRelationType,
     CatalogType,
     ClinicalEventStatus,
-    CodingSystem,
     ConceptKind,
     MetadataFieldType,
     ScheduleKind,
 )
 from app.schemas.biomarker import BiomarkerResponse
 from app.schemas.concept import ConceptResponse
+
+
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``)."""
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
 
 
 class EventObservationLinkBase(BaseModel):
@@ -177,8 +187,13 @@ class ClinicalEventBase(BaseModel):
     resolved_date: datetime | None = None
     occurrences: list[dict[str, Any]] = Field(default_factory=list)
     event_metadata: dict[str, Any] = Field(default_factory=dict)
-    coding_system: CodingSystem | None = None
+    coding_system: str | None = None
     code: str | None = None
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class ClinicalEventCreate(ClinicalEventBase):
@@ -203,10 +218,15 @@ class ClinicalEventUpdate(BaseModel):
     resolved_date: datetime | None = None
     occurrences: list[dict[str, Any]] | None = None
     event_metadata: dict[str, Any] | None = None
-    coding_system: CodingSystem | None = None
+    coding_system: str | None = None
     code: str | None = None
     examinations: list[EventExaminationLinkBase] | None = None
     observations: list[EventObservationLinkBase] | None = None
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class ClinicalEventResponse(ClinicalEventBase):

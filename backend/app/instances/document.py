@@ -1,8 +1,13 @@
 """Document instance search.
 
-Tenant- (+ optional patient-) scoped ILIKE over ``filename``. Excludes
-soft-deleted rows (``deleted_at IS NULL`` — documents carry ``SoftDeleteMixin``
-per the FHIR facade tombstone behavior). Self-registers.
+Tenant- (+ optional patient-) scoped ILIKE over ``filename`` and
+``extracted_text``. Excludes soft-deleted rows (``deleted_at IS NULL`` —
+documents carry ``SoftDeleteMixin`` per the FHIR facade tombstone behavior).
+Self-registers.
+
+The ``extracted_text`` leg is what makes a word *inside* a letter findable;
+the W3.0.5 migration adds matching ``pg_trgm`` GIN indexes so the query stays
+index-served at the bridge's 3-character minimum.
 
 Note: the existing ``GET /documents`` endpoint lacks a ``patient_id`` filter
 (audit gap — cross-patient read within a tenant). This search function ALWAYS
@@ -12,7 +17,7 @@ never leaks across patients even when an admin browses tenant-wide.
 
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.instances._helpers import ilike_pattern
@@ -31,7 +36,10 @@ async def search(
     stmt = select(DocumentModel).where(
         DocumentModel.tenant_id == tenant_id,
         DocumentModel.deleted_at.is_(None),
-        DocumentModel.filename.ilike(pat),
+        or_(
+            DocumentModel.filename.ilike(pat),
+            DocumentModel.extracted_text.ilike(pat),
+        ),
     )
     if patient_id is not None:
         stmt = stmt.where(DocumentModel.patient_id == patient_id)

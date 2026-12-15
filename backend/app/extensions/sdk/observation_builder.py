@@ -366,9 +366,15 @@ class ObservationBuilder:
 
         # For STATE / string observations the numeric raw_value/normalized_value
         # are not meaningful — leave them None so analytics never tries to
-        # chart a string on a numeric axis.
+        # chart a string on a numeric axis. For numeric values the builder only
+        # records provenance (``raw_value``): the biomarker catalog's preferred
+        # unit is the only authoritative conversion target, and it is resolved at
+        # the ingest chokepoint
+        # (``app.services.biomarkers.observation_normalizer``) where the mapped
+        # biomarker is known. Copying the raw value into ``normalized_value``
+        # here charted g/L against g/dL (BUG-008).
         raw_value = self._value if self._value is not None else None
-        normalized_value = self._value if self._value is not None else None
+        normalized_value = None
 
         return ObservationCreate(
             tenant_id=self.tenant_id,

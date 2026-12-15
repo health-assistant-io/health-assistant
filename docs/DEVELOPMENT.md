@@ -152,7 +152,14 @@ The `pytest` suite tests the FastAPI backend endpoints asynchronously.
 
 # With coverage
 ./backend/run-tests.sh --coverage
+
+# One file (plain or tests/-prefixed form both work)
+./backend/run-tests.sh test_x.py
 ```
+
+`run-tests.sh` also accepts `tests/test_x.py` and a directory
+(`tests/` or a subdirectory such as `fixtures`); both file forms resolve to
+the same file.
 
 ### Frontend
 
@@ -169,15 +176,17 @@ pnpm run lint
 
 ### Internationalization (i18n)
 
-The UI ships `en` (source of truth) and `el`, catalogued in
-`frontend/src/locales/en.json` and `frontend/src/locales/el.json` (one
-`common` namespace, flat file per locale). The manager is the family tool,
-kept byte-identical to `dev/templates/scripts/translations/` by the wiring
+The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,
+catalogued as one nested-namespace JSON file per locale under
+`frontend/src/locales/` (`en.json`, `el.json`, …). The manager is the family
+tool, kept byte-identical to the family translation template by the wiring
 drift gate — edit `scripts/translations/translations.toml`, never the script.
 
 ```bash
 # CI gate: fails on a missing, empty or orphan key in any shipped locale
 python3 scripts/translations/check_translations.py
+# H3-substitute Chinese gate (Traditional characters, 您/你 mixing, placeholders)
+node scripts/check-zh-hans.mjs --self-test && node scripts/check-zh-hans.mjs
 # inside frontend/: pnpm i18n · pnpm i18n:review · pnpm i18n:fix
 
 # LLM flows (-fix/-review) need TRANSLATION_API_KEY / TRANSLATION_MODEL in .env;
@@ -188,8 +197,9 @@ python3 scripts/translations/check_translations.py
 Rules that keep the catalogue honest:
 
 - Every `t('key')` must exist in `en.json`; `frontend/src/tests/i18n.audit.test.ts`
-  enforces that plus `en`/`el` key parity, identical interpolation
-  placeholders, and a **floor for every dynamic family** (a
+  enforces that plus CLDR-complete key parity for every shipped locale
+  (`es`/`fr` add `_many`, `zh-Hans` carries `_other` only), identical
+  interpolation placeholders, and a **floor for every dynamic family** (a
   ``t(`prefix.${value}`)`` shape must match catalogue keys or be listed as
   deliberately value-driven).
 - Every key the **backend** emits for rendered copy — catalog `label_key`,
@@ -223,6 +233,10 @@ Rules that keep the catalogue honest:
   resources, the language menus, `translations.toml` and the backend
   `localization.language` enum together, so a locale cannot be registered on
   one side only.
+- A `zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant` browser tag resolves to `zh-Hans` (the
+  only Chinese catalogue). `TraditionalChineseNotice` shows the signed H14
+  copy once, with an English switch and a labelled dismiss; dismissal and an
+  explicit language choice persist in `localStorage`.
 - Do not pass an English default (`t('key', 'English')`) for a string that
   should be translated — add the key instead. A missing key renders the raw
   key string in the UI.
@@ -247,9 +261,9 @@ Rules that keep the catalogue honest:
 
 ## Seed System
 
-All reference/catalog data (medications, clinical event types, allergies, anatomy, the taxonomy, the default biomarker catalog, biomarker panel memberships) ships as the **bundled seed pack** (`backend/data/seeds/`). Boot re-checks the pack digest and applies it through the pack planner/applier **only when the digest changed** (or nothing applied it yet) — audited, one transaction per stage, with provenance, precedence, deferred-reference retries and retirement (see [SEEDING_AND_DEMOS.md §0b](SEEDING_AND_DEMOS.md)). The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first (e.g. `concepts` before `concept_edges`; `body_parts` before `concept_edges` which resolve anatomy slugs).
+All reference/catalog data (medications, clinical event types, allergies, anatomy, the taxonomy, the default biomarker catalog, biomarker panel memberships) ships as a **seed pack**. Its **one authoring home is the published seeds repository** (`health-assistant-seeds`); the app carries no second catalog copy and resolves the home through `seed_content_home` (`HA_SEEDS_DIR`, then the image-baked `HA_SEED_BUNDLE_DIR`, then a sibling checkout). The image bakes the published, lock-verified pack at `/app/seed_bundle`, pinned by `backend/seed_bundle.lock.json` to `v2026.12.04.3`, and the build fails closed on a wrong or absent lock. Boot writes **no** catalog rows — it seeds only the app-required vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`); the SYSTEM_ADMIN install of the image-baked `default` source (`install-default`) applies it through the planner/applier lane (audited, one transaction per stage, provenance, precedence, deferred-reference retries and retirement — see [SEEDING_AND_DEMOS.md §0b](SEEDING_AND_DEMOS.md)). The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first (e.g. `concepts` before `concept_edges`; `body_parts` before `concept_edges` which resolve anatomy slugs).
 
-Each stage returns a standard stats contract `{added, updated, skipped, errors}` and is **idempotent** — re-runs reconcile existing rows to the JSON (including a concept's multi-kind tags), so editing a seed file and restarting is the normal way to evolve catalog data. Seed files live under `backend/data/seeds/` and use a standard `{metadata, items}` envelope.
+Each stage returns a standard stats contract `{added, updated, skipped, errors}` and is **idempotent** — re-runs reconcile existing rows to the JSON (including a concept's multi-kind tags), so editing the pack and re-applying is the normal way to evolve catalog data. Seed files use a standard `{metadata, items}` envelope.
 
 To re-run a single stage against a running DB (without restarting the app):
 ```bash
@@ -274,20 +288,19 @@ transaction.)
 
 **Exporting an instance back to seeds** — the inverse of seeding. Build the
 canonical taxonomy/anatomy/catalog in a running instance (UI + AI), then
-snapshot it into `data/seeds/`. `SeedExportService`
-(`backend/app/services/seed/seed_export_service.py`) emits the slug-keyed format
-for all seed files; output is deterministic so `git diff` is clean.
+snapshot it into the seeds repository pack. `SeedExportService`
+(`backend/app/services/seed/seed_export_service.py`) emits the identity-keyed
+format for all seed files; output is deterministic so the diff is clean.
 ```bash
 python scripts/export_seeds.py --dry-run           # preview counts
-python scripts/export_seeds.py                     # global -> data/seeds (backed up)
+python scripts/export_seeds.py                     # global -> resolved loose home (backed up)
 python scripts/export_seeds.py --source TENANT_ID  # a template tenant as source
-python scripts/unpack_seeds_zip.py seeds.zip       # unpack a downloaded ZIP (backup + extract)
+python scripts/unpack_seeds_zip.py seeds.zip --dir <loose-tree>  # unpack a downloaded ZIP
 ```
 There's also a UI path for instances on another machine: the **Export seeds**
 button in the Catalogs workspace toolbar (`/catalogs`, SYSTEM_ADMIN-gated)
 downloads a ZIP, which you transfer to the dev machine and unpack. See
-[SEEDING_AND_DEMOS.md §7](SEEDING_AND_DEMOS.md#7-exporting-an-instance-back-to-seeds)
-and [`backend/data/seeds/README.md`](../backend/data/seeds/README.md).
+[SEEDING_AND_DEMOS.md §7](SEEDING_AND_DEMOS.md#7-exporting-an-instance-back-to-seeds).
 
 See [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) for the anatomy graph, demo data, and screenshot-friendly frozen-date seeding.
 
@@ -295,7 +308,7 @@ See [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) for the anatomy graph, demo dat
 
 The clinical events system is metadata-driven. To add new clinical event categories or types:
 
-1.  **Edit the Seed File**: Add the new configuration to `backend/data/seeds/clinical_event_types.json`.
+1.  **Edit the Seed File**: Add the new configuration to the seeds repository pack's `items/clinical_event_types/clinical_event_types.json`.
     -   Each item declares a `category_slug` (resolves to an `event_category` concept) and a `metadata_schema`.
     -   The `metadata_schema` is **validated** by the typed Pydantic model (`app/schemas/clinical_event.py:MetadataSchema`) on seed load and on API create — a malformed field raises a precise error instead of silently rendering nothing.
 2.  **Sync with Database**:
@@ -468,9 +481,9 @@ async def my_evaluator(db, user: TokenData, scope: dict) -> StepResult:
     )
 ```
 
-Add it to the right registry tuple — `ROLE_CHECKLISTS[Role.ADMIN]` for role steps, `ENTITY_CHECKLISTS["patient"]` for patient-entity steps. The endpoint, schema, and frontend pick it up automatically (the wizard is data-driven). Guided multi-page steps use `"external_config"` with a `payload_hint={"sub_steps": [{"id", "done", "route"}, …]}` — the frontend's `GuidedExternalStep` renders the checklist with no frontend code. Add the step's title/description to both `frontend/src/locales/en.json` and `frontend/src/locales/el.json` under `setup.steps` / `setup.step_desc` (step description keys use `__` where the step id has a `.`); `inline_form` steps also register a section component in `components/setup/sections/registry.ts`. Finish with `python3 scripts/translations/check_translations.py` — it fails on any locale gap. Patient-entity steps run after `check_patient_access` (`USER` → own patient only).
+Add it to the right registry tuple — `ROLE_CHECKLISTS[Role.ADMIN]` for role steps, `ENTITY_CHECKLISTS["patient"]` for patient-entity steps. The endpoint, schema, and frontend pick it up automatically (the wizard is data-driven). Guided multi-page steps use `"external_config"` with a `payload_hint={"sub_steps": [{"id", "done", "route"}, …]}` — the frontend's `GuidedExternalStep` renders the checklist with no frontend code. Add the step's title/description to `frontend/src/locales/en.json` and every shipped locale file under `setup.steps` / `setup.step_desc` (step description keys use `__` where the step id has a `.`); `inline_form` steps also register a section component in `components/setup/sections/registry.ts`. Finish with `python3 scripts/translations/check_translations.py` — it fails on any locale gap. Patient-entity steps run after `check_patient_access` (`USER` → own patient only).
 
-Key files: `setup_checklist_service.py` (evaluator registries + extension-catalog builder), `schemas/setup_checklist.py`, `api/v1/endpoints/setup_checklist.py`, `services/fhir/fhir_extensions.py`, `data/seeds/omb_race_ethnicity.json`; frontend: `pages/Setup/RoleSetupWizard.tsx`, `pages/Patients/PatientSetupWizard.tsx`, `components/setup/**` (drawer, layout, stepper, step renderers, inline sections + registry), `services/setupService.ts`, `types/setup.ts`.
+Key files: `setup_checklist_service.py` (evaluator registries + extension-catalog builder), `schemas/setup_checklist.py`, `api/v1/endpoints/setup_checklist.py`, `services/fhir/fhir_extensions.py`, the seeds pack's `items/omb_race_ethnicity/omb_race_ethnicity.json`; frontend: `pages/Setup/RoleSetupWizard.tsx`, `pages/Patients/PatientSetupWizard.tsx`, `components/setup/**` (drawer, layout, stepper, step renderers, inline sections + registry), `services/setupService.ts`, `types/setup.ts`.
 
 ### Adding a new notification source
 
@@ -506,3 +519,25 @@ The bell, WebSocket fan-out, inbox, admin feed, delivery log, and detail modals 
 ### Taxonomy internals (schema + naming)
 
 The taxonomy schema is part of the Alembic baseline (`alembic/versions/0001_baseline.py`). Legacy link tables (`biomarker_relationships`, `biomarker_event_correlations`, `anatomy_relations`) were folded into `concept_edges` — biomarker↔biomarker → `CORRELATES_WITH`, biomarker↔event-type → `MONITORS` (with `correlation_type`/`description` on the edge's `properties` JSONB); the clinical-event binding endpoints and the recommended-biomarker insight query `concept_edges`. Concept FK naming is pinned by `backend/tests/test_concept_fk_naming_convention.py`.
+
+## Translation coverage laws
+
+The family i18n contract is not only "every key is translated". These laws
+cover the failure modes a dictionary gate cannot see; each is enforced or
+audited in CI:
+
+- **Unreachable key** — a key can be complete in every locale and still never
+  render. `scripts/translations/inventory.py --check` fails when a catalogue
+  key has no static consumer.
+- **Server-emitted keys** — backend labels render as raw keys in the UI unless
+  the key exists in the frontend catalogue; `tests/test_frontend_i18n_keys.py`
+  pins every server-emitted key.
+- **Dynamic family** — a `t(`prefix.${value}`)` shape must match catalogue keys
+  or be declared value-driven, or the family silently empties out; the audit
+  lists each dynamic family and its allowed values.
+- **Hardcoded copy** — copy that never calls `t()` is invisible to every
+  dictionary gate; it carries an explicit budget and a documented list until a
+  lint rule can gate it (`docs/STATUS.md`).
+- **Locale registry** — the shipped-locale list drifts between i18n, menus, the
+  gate config and the backend enum; `SHIPPED_LOCALES` is the one source and
+  `i18n.registry.test.ts` pins the resources, TOML, enum and UI map to it.

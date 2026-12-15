@@ -3,15 +3,21 @@ import contextlib
 import datetime
 import logging
 import re
+import secrets
 from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.ai.schemas.nlp import MetricMappingRequest
+from app.core.authz.permissions import Permission
+from app.core.config import settings
+from app.core.errors import DomainError
 from app.extensions.sdk import BaseHealthProvider, BridgeError
 from app.extensions.sdk.observation_builder import ObservationBuilder
-from app.models.enums import IntegrationSyncStream
+from app.models.enums import ExtractionOrigin, IntegrationSyncStream
 from app.models.user_integration import UserIntegration
 from app.schemas.fhir.observation import ObservationCreate
 
@@ -19,6 +25,19 @@ logger = logging.getLogger(__name__)
 
 # Per-request document upload byte cap for the bridge's /documents path.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+#: BRG-005: hard cap on the number of records one ``POST /sync`` may carry
+#: (flat ``records`` plus every examination's nested records). A larger batch
+#: is rejected with HTTP 413 ``payload_too_large`` rather than processed in one
+#: transaction under the 40 MiB body cap.
+MAX_SYNC_RECORDS = 1000
+
+#: BRG-012: the only proposal-kind resolver the bridge credential may
+#: resolve. ``record_only`` is the resolver of the read-only ``ask_user`` card
+#: (``app/extensions/hitl-proposal-kinds.json``): resolution records the answer
+#: and writes no record. Every other resolver names a write path, so a leaked
+#: bridge secret must not resolve it — the guard denies by default.
+HITL_BRIDGE_READ_ONLY_PROPOSAL_RESOLVERS = frozenset({"record_only"})
 
 # The closed feature-flag vocabulary the signed status handshake serves as
 # ``bridge_features`` (flags, not semver math, drive client gating). Single
@@ -28,6 +47,24 @@ BRIDGE_FEATURES: list[str] = [
     "ai_assistant",  # /ai/* chat paths (R7 P1)
     "ai_streaming",  # POST /ai/chat/stream SSE (R7 P2)
 ]
+
+#: The operator kill-switch surfaces reported on ``/status.surface_flags``.
+#: Unlike ``bridge_features`` (always-on capabilities), these are the runtime
+#: flag values, so a client can gate a route before its first request.
+#: An older server omits the key entirely; clients then fall back to a 404
+#: ``feature_disabled`` probe rather than guessing.
+BRIDGE_SURFACE_FLAGS: dict[str, str] = {
+    "timeline": "BRIDGE_TIMELINE_ENABLED",
+    "search": "BRIDGE_SEARCH_ENABLED",
+    "summary": "BRIDGE_SUMMARY_ENABLED",
+    "share_links": "BRIDGE_SHARE_ENABLED",
+    "grants": "BRIDGE_GRANTS_ENABLED",
+}
+
+
+def enabled_bridge_surfaces(settings: Any) -> list[str]:
+    """The kill-switch surface names currently turned on for this server."""
+    return [name for name, flag in BRIDGE_SURFACE_FLAGS.items() if getattr(settings, flag, False)]
 
 
 def _flatten_reference_range(raw: Any) -> dict[str, float] | None:
@@ -74,6 +111,75 @@ def _relative_score(value: float | None, low: float | None, high: float | None) 
         return 0.5
     score = (value - low) / (high - low)
     return max(0.0, min(1.0, score))
+
+
+def _outcome_buckets(items: Any) -> list[dict[str, Any]]:
+    """Group ingest-report entries into ``[{code, count}]`` buckets.
+
+    The sync response is a machine surface: the engine's structs carry a
+    display string, a patient id and (for duplicates) a timestamp — none of
+    which may cross the wire. Only the metric code and its count do.
+    """
+    counts: dict[str | None, int] = {}
+    for item in items:
+        code = item.get("code") if isinstance(item, dict) else getattr(item, "code", None)
+        counts[code] = counts.get(code, 0) + 1
+    return [{"code": code, "count": count} for code, count in counts.items()]
+
+
+def _sync_outcome(report: Any) -> dict[str, list[dict[str, Any]]]:
+    """The three outcome buckets a ``/sync`` answer carries."""
+    rejected = _outcome_buckets(report.rejections)
+    uncovered = report.rejected - len(report.rejections)
+    if uncovered > 0:
+        rejected.append({"code": None, "count": uncovered})
+    return {
+        "rejected": rejected,
+        "mapping_gaps": _outcome_buckets(report.mapping_gaps),
+        "possible_duplicates": _outcome_buckets(report.possible_duplicates),
+    }
+
+
+def _sync_debug_summary(sync_payload: Any) -> dict[str, Any]:
+    """Counts/codes only — never values, notes or record bodies.
+
+    ``/sync`` carries PHI (blood pressure, glucose, clinical notes). The debug
+    sink may record the shape of the batch (how many records of each type, how
+    many carried an id or a coded value), but a log line must never be a copy
+    of the patient's data (W1 exit evaluation; BRG-014).
+    """
+    flat = list(sync_payload.records or [])
+    exams = list(sync_payload.examinations or [])
+    nested = [record for exam in exams for record in (exam.records or [])]
+    all_records = flat + nested
+    record_types: dict[str, int] = {}
+    for record in all_records:
+        record_types[record.type] = record_types.get(record.type, 0) + 1
+    return {
+        "client_version": sync_payload.client_version,
+        "source_system": sync_payload.source_system,
+        "records": len(all_records),
+        "examinations": len(exams),
+        "record_types": record_types,
+        "with_external_id": sum(1 for record in all_records if record.external_id),
+        "with_coded_value": sum(1 for record in all_records if record.value_codeable_concept),
+    }
+
+
+def _sync_failure_detail(exc: BaseException) -> dict[str, str]:
+    """Machine-only failure identity — never the raw exception text.
+
+    SQLAlchemy/asyncpg exceptions embed the SQL statement and its bound
+    parameters (values, notes, ids). A server log, the debug sink and
+    ``integration_sync_logs.error_message`` therefore get only the exception
+    class and the stable charter code.
+    """
+    from app.extensions.errors import machine_error_detail
+
+    return {
+        "code": machine_error_detail(exc)["code"],
+        "error_type": type(exc).__name__,
+    }
 
 
 def _active_rows(rows: Any) -> list[Any]:
@@ -198,11 +304,17 @@ class ClientRecord(BaseModel):
     name: str
     value: float | None = None
     value_string: str | None = None
+    value_codeable_concept: dict[str, Any] | None = Field(
+        None, description="FHIR valueCodeableConcept for STATE biomarkers"
+    )
     unit: str | None = None
     timestamp: str | None = None
     reference_range: dict[str, float] | None = None
     interpretation: str | None = None
     performer: str | None = None
+    external_id: str | None = Field(
+        None, description="Per-emitted-row stable id (the client computes it)"
+    )
 
 
 class ClientExaminationRecord(BaseModel):
@@ -275,6 +387,35 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
         "_extraction_logs",
     ),
     ("GET", "documents", "_list_documents_all"),
+    # --- W3.0: bridge write + search surfaces (kill-switched) ---
+    ("POST", "documents", "_upload_document_standalone"),
+    (
+        "PATCH",
+        re.compile(r"^documents/(?P<doc_id>[^/]+)$"),
+        "_update_document",
+    ),
+    (
+        "PUT",
+        re.compile(r"^examinations/(?P<exam_id>[^/]+)$"),
+        "_update_examination",
+    ),
+    ("POST", "search", "_search"),
+    ("POST", "timeline", "_read_timeline"),
+    ("GET", "grants", "_list_grants"),
+    (
+        "DELETE",
+        re.compile(r"^grants/(?P<grant_id>[^/]+)$"),
+        "_revoke_grant",
+    ),
+    # --- W3.4: deterministic summary + frozen share links (kill-switched) ---
+    ("POST", "summary", "_read_summary"),
+    ("GET", "share-links", "_list_share_links"),
+    ("POST", "share-links", "_create_share_link"),
+    (
+        "DELETE",
+        re.compile(r"^share-links/(?P<link_id>[^/]+)$"),
+        "_revoke_share_link",
+    ),
     ("GET", "ai/sessions", "_ai_list_sessions"),
     ("POST", "ai/chat", "_ai_chat"),
     ("POST", "ai/chat/stream", "_ai_chat_stream"),
@@ -341,6 +482,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ),
     # --- Phase 3: clinical-record read paths (patient-scoped) ---
     ("GET", "medications", "_read_medications"),
+    ("GET", "doses", "_read_doses"),
     ("GET", "allergies", "_read_allergies"),
     ("GET", "vaccines", "_read_vaccines"),
     ("GET", "clinical-events", "_read_clinical_events"),
@@ -353,6 +495,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ("GET", "changes", "_changes_since"),
     # --- Phase 6: clinical-record mutations (patient-scoped to the bound instance) ---
     ("POST", "medications", "_create_medication"),
+    ("POST", "dose-events", "_create_dose_event"),
     (
         "PUT",
         re.compile(r"^medications/(?P<medication_id>[^/]+)$"),
@@ -440,6 +583,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ),
     # --- Phase 8: native push device registration (owner-scoped) ---
     ("POST", "notifications/register-device", "_register_push_device"),
+    ("POST", "notifications/confirm-device", "_confirm_push_device"),
     (
         "DELETE",
         re.compile(r"^notifications/register-device/(?P<device_id>[^/]+)$"),
@@ -447,6 +591,82 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ),
     ("GET", "devices", "_list_push_devices"),
 ]
+
+
+#: W3.0.11: new-surface kill-switches. The dispatcher checks these before
+#: the read guard/handler and answers 404 ``feature_disabled`` when the flag
+#: is off. Only the new routes are gated — the pre-existing document reads
+#: and exam read/create/delete stay live regardless.
+_ROUTE_FEATURE_FLAGS: dict[str, str] = {
+    "_upload_document_standalone": "BRIDGE_DOCUMENT_WRITES_ENABLED",
+    "_update_document": "BRIDGE_DOCUMENT_WRITES_ENABLED",
+    "_update_examination": "BRIDGE_EXAM_UPDATE_ENABLED",
+    "_search": "BRIDGE_SEARCH_ENABLED",
+    "_read_timeline": "BRIDGE_TIMELINE_ENABLED",
+    "_list_grants": "BRIDGE_GRANTS_ENABLED",
+    "_revoke_grant": "BRIDGE_GRANTS_ENABLED",
+    "_read_summary": "BRIDGE_SUMMARY_ENABLED",
+    "_list_share_links": "BRIDGE_SHARE_ENABLED",
+    "_create_share_link": "BRIDGE_SHARE_ENABLED",
+    "_revoke_share_link": "BRIDGE_SHARE_ENABLED",
+}
+
+
+#: BRG-013: every route that reads a patient's record must resolve the
+#: integration's scoped principal and require the matching read permission.
+#: Keyed by handler so the dispatch table above stays the single source of
+#: route truth. A handler absent from this map is either a write, an
+#: owner-scoped surface (notifications/inbox/devices), a catalog address book
+#: (`_read_biomarkers`/`_read_doctors` are gated too — see below), or the
+#: liveness probe. The 403/404 distinction is owned by
+#: :meth:`HealthAssistantBridgeProvider._authorize_patient_read`.
+PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
+    # Clinical record (the bound patient's data).
+    "_read_observations_latest": Permission.CLINICAL_READ,
+    "_read_observations": Permission.CLINICAL_READ,
+    "_read_examinations": Permission.CLINICAL_READ,
+    "_read_examination_detail": Permission.CLINICAL_READ,
+    "_examination_extraction_status": Permission.CLINICAL_READ,
+    "_extraction_logs": Permission.CLINICAL_READ,
+    "_read_medications": Permission.CLINICAL_READ,
+    "_read_doses": Permission.CLINICAL_READ,
+    "_read_allergies": Permission.CLINICAL_READ,
+    "_read_vaccines": Permission.CLINICAL_READ,
+    "_read_clinical_events": Permission.CLINICAL_READ,
+    "_read_clinical_event_detail": Permission.CLINICAL_READ,
+    "_changes_since": Permission.CLINICAL_READ,
+    # Cross-entity search (document hits additionally require DOCUMENT_READ,
+    # enforced in the handler).
+    "_search": Permission.CLINICAL_READ,
+    # Merged timeline: CLINICAL_READ gates the route; the handler additionally
+    # checks DOCUMENT_READ and omits document items when it is absent.
+    "_read_timeline": Permission.CLINICAL_READ,
+    # Outbound grants (owner share management). Listing requires the grant
+    # permission; the handler additionally requires ADMIN-level patient reach.
+    # Revoke is a write and carries its own permission + ADMIN + grantor check
+    # in the handler, so it is not in this map.
+    "_list_grants": Permission.PATIENT_GRANT,
+    # Deterministic visit summary. The service is authorization-blind; the
+    # handler re-checks the bound patient's reach before touching the cache.
+    "_read_summary": Permission.CLINICAL_READ,
+    # Share links are owner artifacts minted with a URL: all three routes need
+    # ``patient:grant`` + ADMIN reach, never a read permission (a leaked
+    # ``clinical:read`` credential must not create a bearer PHI URL). The
+    # create/list/revoke handlers add the ADMIN + ownership check.
+    "_list_share_links": Permission.PATIENT_GRANT,
+    # Documents attached to the bound patient.
+    "_list_documents": Permission.DOCUMENT_READ,
+    "_list_documents_all": Permission.DOCUMENT_READ,
+    "_read_document_detail": Permission.DOCUMENT_READ,
+    "_read_document_text": Permission.DOCUMENT_READ,
+    "_send_document_content": Permission.DOCUMENT_READ,
+    "_send_document_preview": Permission.DOCUMENT_READ,
+    "_document_extraction_status": Permission.DOCUMENT_READ,
+    # Read-only catalogs the bridge exposes. Not patient-scoped rows, but a
+    # narrowed credential must still hold a read permission to enumerate them.
+    "_read_biomarkers": Permission.CLINICAL_READ,
+    "_read_doctors": Permission.PATIENT_READ,
+}
 
 
 class HealthAssistantBridgeProvider(BaseHealthProvider):
@@ -491,10 +711,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 continue
             if isinstance(pattern, str):
                 if path == pattern:
+                    self._enforce_route_flag(handler_name)
+                    await self._guard_patient_read(handler_name, integration)
                     return await getattr(self, handler_name)(integration, request=request)
                 continue
             match = pattern.match(path)
             if match is not None:
+                self._enforce_route_flag(handler_name)
+                await self._guard_patient_read(handler_name, integration)
                 return await getattr(self, handler_name)(
                     integration, request=request, **match.groupdict()
                 )
@@ -502,6 +726,30 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         raise NotImplementedError(
             f"Path '{path}' with method '{method}' is not supported by the bridge API."
         )
+
+    @staticmethod
+    def route_template(path: str, method: str) -> str | None:
+        """BRG-030: the templated route for a request (never a raw id).
+
+        Used by the proxy's audit ledger so one call is attributable to a
+        route pattern (``ai/sessions/{session_id}/messages``) without logging
+        any path parameter.
+        """
+        # The signed schema artifact is a documented virtual route (BRG-028):
+        # served by the proxy, deliberately absent from ``_ROUTES``.
+        if method == "GET" and path == "schema":
+            return "schema"
+        for route_method, pattern, _handler in _ROUTES:
+            if route_method != method:
+                continue
+            if isinstance(pattern, str):
+                if path == pattern:
+                    return pattern
+                continue
+            if pattern.match(path) is not None:
+                template = pattern.pattern.removeprefix("^").removesuffix("$")
+                return re.sub(r"\(\?P<(\w+)>[^)]*\)", r"{\1}", template)
+        return None
 
     async def _api_status(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """``GET /status``: server version, feature flags, latest SDK versions.
@@ -556,6 +804,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             # simply omits `bridge_features` and the app degrades.
             "server_version": settings.VERSION,
             "bridge_features": list(BRIDGE_FEATURES),
+            # Runtime kill-switch values, so a paired client resolves the whole
+            # surface in one request instead of discovering it by 404s. The
+            # key is absent on servers older than this signal.
+            "surface_flags": enabled_bridge_surfaces(settings),
         }
 
     async def _api_map(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
@@ -570,7 +822,13 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         return await self._handle_map_request(integration, map_request)
 
     async def _api_sync(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
-        """``POST /sync``: push client records into the platform."""
+        """``POST /sync``: push client records into the platform.
+
+        BRG-001: a failed ingest is an error response (4xx/5xx + the typed
+        envelope), never a 200 with ``success: false`` — SDK retry matrices
+        branch on status, so a swallowed failure was never retried. BRG-005:
+        at most :data:`MAX_SYNC_RECORDS` records per call.
+        """
         # The client pushes data here
         try:
             payload_data = await request.json()
@@ -578,42 +836,79 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         except (TypeError, ValueError, RuntimeError) as e:
             raise BridgeError(400, "validation", "Invalid Sync payload format.") from e
 
-        await self.log_debug_payload(
-            integration,
-            f"Sync Payload ({sync_payload.source_system})",
-            payload_data,
+        total_records = len(sync_payload.records or []) + sum(
+            len(exam.records or []) for exam in (sync_payload.examinations or [])
         )
+        if total_records > MAX_SYNC_RECORDS:
+            raise BridgeError(
+                413,
+                "payload_too_large",
+                f"At most {MAX_SYNC_RECORDS} records per /sync request "
+                f"(received {total_records}). Split the batch.",
+            )
+
+        debug_summary = _sync_debug_summary(sync_payload)
 
         # Use universal parsing logic
         builder = self.create_observation_builder(integration)
 
         try:
+            from app.services.integration.integration_ingest import IngestReport
+
+            ingest_report = IngestReport()
             inserted_count = await self._process_and_save_sync_data(
-                integration, sync_payload, builder
+                integration, sync_payload, builder, report=ingest_report
             )
 
             # Update the cursor if provided by the client
             if sync_payload.cursor:
                 self.set_cursor(integration, IntegrationSyncStream.TELEMETRY, sync_payload.cursor)
 
+            outcome = _sync_outcome(ingest_report)
+            debug_summary.update(
+                {
+                    "inserted": inserted_count,
+                    "rejected": sum(bucket["count"] for bucket in outcome["rejected"]),
+                    "mapping_gaps": sum(
+                        bucket["count"] for bucket in outcome["mapping_gaps"]
+                    ),
+                    "possible_duplicates": sum(
+                        bucket["count"] for bucket in outcome["possible_duplicates"]
+                    ),
+                }
+            )
+            await self.log_debug_payload(
+                integration,
+                f"Sync Outcome ({sync_payload.source_system})",
+                debug_summary,
+            )
+
             return {
                 "success": True,
                 "metrics_synced": inserted_count,
                 "message": "Data synchronized successfully",
+                **outcome,
             }
+        except (BridgeError, DomainError, ValueError):
+            # Typed client errors keep their own status/code — BridgeError and
+            # DomainError are mapped by the proxy; a bare ValueError is its 400.
+            raise
         except Exception as e:
             # Machine surface: typed code + capped, authored detail — never
-            # the raw exception string (audit 2026-10-18 F22). The full
-            # traceback is in the log line above.
+            # the raw exception string (audit 2026-10-18 F22). The exception
+            # text (and a traceback's final line) can carry SQL bind values,
+            # so even the log line carries only the class + stable code. A
+            # failed ingest is a 500, not a 200 (BRG-001).
             from app.extensions.errors import machine_error_detail
 
-            logger.exception("[%s] Sync failed", self.domain)
             failure = machine_error_detail(e)
-            return {
-                "success": False,
-                "error_code": failure["code"],
-                "error": failure["detail"],
-            }
+            logger.error(
+                "[%s] Sync failed (type=%s code=%s)",
+                self.domain,
+                type(e).__name__,
+                failure["code"],
+            )
+            raise BridgeError(500, failure["code"], failure["detail"]) from e
 
     def _bound_patient_id(self, integration: UserIntegration):
         """The one patient this instance can act on. Every read/create MUST
@@ -628,6 +923,51 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 400, "validation", "Bridge instance is not bound to a patient."
             ) from None
         return UUID(str(pid))
+
+    async def _guard_patient_read(self, handler_name: str, integration: UserIntegration) -> None:
+        """BRG-013: gate a patient-scoped read on the principal's own scope."""
+        permission = PATIENT_SCOPED_READ_PERMISSIONS.get(handler_name)
+        if permission is not None:
+            await self._authorize_patient_read(integration, permission)
+
+    @staticmethod
+    def _enforce_route_flag(handler_name: str) -> None:
+        """W3.0.11: a new surface's kill-switch is a 404, never a silent 200."""
+        flag = _ROUTE_FEATURE_FLAGS.get(handler_name)
+        if flag and not getattr(settings, flag, False):
+            raise BridgeError(404, "feature_disabled", "This endpoint is disabled on this server.")
+
+    async def _authorize_patient_read(
+        self, integration: UserIntegration, permission: Permission
+    ) -> None:
+        """Resolve the principal once and enforce both layers of the read scope.
+
+        The HMAC secret authenticates the *instance*; it must not outlive a
+        narrowed or revoked principal. This resolves the integration's scoped
+        principal (never the owner's whole role), requires the handler's read
+        permission (a missing scope is a 403), and verifies the bound patient
+        is still inside the credential's reach (a patient outside it answers
+        404 — the same as a missing row, so existence does not leak). Reads
+        that pass through a service (``/doses``) re-check at that seam; this
+        guard is the uniform first gate for every route in
+        :data:`PATIENT_SCOPED_READ_PERMISSIONS`.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError, NotFoundError
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.auth.access import check_patient_access, require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, permission)
+            try:
+                await check_patient_access(
+                    patient_id, actor, db, required=GrantPermission.READ
+                )
+            except AuthorizationError as exc:
+                raise NotFoundError("Patient not found") from exc
 
     @staticmethod
     def _read_envelope(data: Any, cursor: str | None = None) -> dict[str, Any]:
@@ -1136,11 +1476,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         credential authenticates the call; the patient filter on
         ``_bound_document`` enforces isolation."""
         import mimetypes
+        from urllib.parse import quote
 
         from fastapi.responses import Response
 
         from app.core.database import AsyncSessionLocal
+        from app.services.documents.document_service import sanitize_upload_filename
         from app.storage.documents import DocumentStorage
+        from app.storage.object_storage import safe_download_filename
 
         async with AsyncSessionLocal() as db:
             d = await self._bound_document(db, integration, doc_id)
@@ -1150,10 +1493,17 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             content = await storage.aread(d)
         if content is None:
             raise BridgeError(404, "not_found", "Document file not found.")
+        safe_name = safe_download_filename(
+            sanitize_upload_filename(filename, fallback="document")
+        )
+        disposition = (
+            f'inline; filename="{safe_name}"; '
+            f"filename*=UTF-8''{quote(safe_name, safe='')}"
+        )
         return Response(
             content=content,
             media_type=content_type or "application/octet-stream",
-            headers={"Content-Disposition": f'inline; filename="{filename}"'},
+            headers={"Content-Disposition": disposition},
         )
 
     async def _send_document_preview(
@@ -1262,6 +1612,40 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 for m in res.scalars().all()
             ]
         return self._read_envelope(items)
+
+    async def _read_doses(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``GET /doses`` — the bound patient's reported dose actions.
+
+        Optional ``?from=``/``?to=`` bound ``scheduled_at`` (ISO 8601, inclusive)
+        and ``?limit=`` caps the page. Oldest scheduled first so the app's
+        daily view and adherence math read one consistent order.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.services.clinical.dose_event_service import list_dose_events
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        def _parse(raw: str | None) -> datetime.datetime | None:
+            if not raw:
+                return None
+            try:
+                value = datetime.datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            except (TypeError, ValueError) as exc:
+                raise BridgeError(400, "validation", "Invalid dose timestamp.") from exc
+            return value if value.tzinfo is not None else value.replace(tzinfo=datetime.UTC)
+
+        patient_id = self._bound_patient_id(integration)
+        try:
+            limit = max(1, min(int(request.query_params.get("limit", "500")), 1000))
+        except (TypeError, ValueError):
+            limit = 500
+        start = _parse(request.query_params.get("from"))
+        end = _parse(request.query_params.get("to"))
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            rows = await list_dose_events(
+                db, actor, patient_id, start=start, end=end, limit=limit
+            )
+        return self._read_envelope([row.to_dict() for row in rows])
 
     async def _read_allergies(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """`GET /allergies` — the bound patient's allergy-intolerance instances.
@@ -1962,6 +2346,47 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             raise BridgeError(400, "validation", "status must be 'confirmed' or 'dismissed'")
         async with AsyncSessionLocal() as db:
             svc, actor, _session = await self._ai_owned_session(db, integration, session_id)
+
+            # BRG-012: a bridge secret must not self-approve a write. The
+            # resolution itself records an outcome (the client committed any
+            # write through REST first), but only read-only cards (`ask_user`,
+            # resolver `record_only`) may be resolved over the machine
+            # credential; every write-kind card must be resolved in the app.
+            # The guard denies by default: a malformed id, a proposal that is
+            # not visible to this session/tenant/user, and a row with an
+            # unknown resolver are all refusals, never a fall-through.
+            from app.services.proposals import proposal_service
+
+            try:
+                proposal_uuid = UUID(str(proposal_id))
+            except (TypeError, ValueError) as exc:
+                raise BridgeError(
+                    400,
+                    "validation",
+                    "proposal_id must be a UUID",
+                ) from exc
+            row, _message = await proposal_service.get_chat_proposal(
+                db,
+                proposal_id=proposal_uuid,
+                session_id=UUID(session_id),
+                tenant_id=integration.tenant_id,
+                user_id=actor.user_id,
+            )
+            if row is None:
+                raise BridgeError(
+                    404,
+                    "not_found",
+                    "Task proposal not found for this session.",
+                )
+            resolver = row.kind.resolver if row.kind is not None else None
+            if resolver not in HITL_BRIDGE_READ_ONLY_PROPOSAL_RESOLVERS:
+                raise BridgeError(
+                    403,
+                    "hitl_write_forbidden",
+                    "Write proposals must be resolved in the app; the bridge "
+                    "credential may only answer read-only cards.",
+                )
+
             try:
                 task = await resolve_chat_task(
                     svc,
@@ -2086,16 +2511,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         return {"text": text, "success": bool(text)}
 
     async def _changes_since(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
-        """`GET /changes?since=<ISO>&types=<csv>&limit=` — unified delta for
+        """`GET /changes?since=<cursor>&types=<csv>&limit=` — unified delta for
         two-way incremental sync. One round-trip replaces N per-type reads;
         powers the app's pull-to-refresh + the 15-min wake-up poll.
 
-        Each requested type is queried by ``updated_at > since`` AND the bound
-        patient + tenant + ``deleted_at IS NULL``. The response carries the
-        per-type arrays inside ``data`` plus a ``cursor`` (the
-        ``max(updated_at)`` across the batch) for the next poll. If nothing
-        changed, ``cursor`` is ``null`` and the client should re-use the same
-        ``since`` next time.
+        Each requested type is queried by ``(updated_at, id) > since`` AND the
+        bound patient + tenant + ``deleted_at IS NULL``. BRG-002: when a type
+        hits ``limit`` the read fetches one extra row, returns ``truncated``
+        for that type and holds the cursor at the last delivered row (a
+        ``"<updated_at>|<id>"`` keyset token) instead of advancing past rows it
+        did not return. The client echoes the cursor as the next ``since``; a
+        plain ISO ``since`` is still accepted. No row is ever skipped (at the
+        cost of re-delivering a boundary row when several types truncate at
+        once).
 
         **Limitation:** soft-deletes (medications/allergies/etc.) and hard-
         deletes (examinations/documents) are NOT represented — the client must
@@ -2104,7 +2532,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         Types (CSV): ``medications``, ``allergies``, ``vaccines``,
         ``clinical_events``, ``documents``, ``examinations``. Default: all six.
         """
-        from sqlalchemy import select
+        from sqlalchemy import and_, or_, select
 
         from app.core.database import AsyncSessionLocal
         from app.models.clinical_event import ClinicalEvent
@@ -2117,11 +2545,23 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         patient_id = self._bound_patient_id(integration)
         qp = request.query_params
 
-        # Parse `since` (default: last 7 days — bounded first-pull window).
+        # Parse `since`: either a plain ISO timestamp (backward compatible) or
+        # the compound "<updated_at>|<id>" cursor returned by a truncated read.
         since_str = qp.get("since")
+        since_id: UUID | None = None
         if since_str:
+            token = str(since_str).strip()
+            iso_part = token
+            if "|" in token:
+                iso_part, _, id_part = token.partition("|")
+                try:
+                    since_id = UUID(id_part)
+                except ValueError:
+                    raise BridgeError(
+                        400, "validation", f"Invalid 'since' cursor: {since_str}"
+                    ) from None
             try:
-                since = datetime.datetime.fromisoformat(since_str.replace("Z", "+00:00"))
+                since = datetime.datetime.fromisoformat(iso_part.replace("Z", "+00:00"))
                 if since.tzinfo is None:
                     since = since.replace(tzinfo=datetime.UTC)
             except ValueError:
@@ -2135,6 +2575,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             limit = min(int(qp.get("limit", "500")), 2000)
         except (TypeError, ValueError):
             limit = 500
+        limit = max(limit, 1)
 
         types_param = qp.get("types", "")
         requested = (
@@ -2157,187 +2598,128 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 f"Unknown /changes types: {sorted(unknown)}. Valid: {list(ALL_TYPES)}",
             )
 
+        def after_keyset(model: Any) -> Any:
+            if since_id is None:
+                return model.updated_at > since
+            return or_(
+                model.updated_at > since,
+                and_(model.updated_at == since, model.id > since_id),
+            )
+
+        # type-key → (model, serializer). Serialized shapes are unchanged.
+        sources = {
+            "medications": (
+                Medication,
+                lambda m: {
+                    "id": str(m.id),
+                    "updated_at": m.updated_at.isoformat() if m.updated_at else None,
+                    "status": m.status.value if hasattr(m.status, "value") else m.status,
+                    "code_text": (m.code or {}).get("text") if isinstance(m.code, dict) else None,
+                    "start_date": m.start_date.isoformat() if m.start_date else None,
+                },
+            ),
+            "allergies": (
+                AllergyIntolerance,
+                lambda a: {
+                    "id": str(a.id),
+                    "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+                    "clinical_status": a.clinical_status.value
+                    if hasattr(a.clinical_status, "value")
+                    else a.clinical_status,
+                    "code_text": (a.code or {}).get("text") if isinstance(a.code, dict) else None,
+                },
+            ),
+            "vaccines": (
+                PatientImmunization,
+                lambda v: {
+                    "id": str(v.id),
+                    "updated_at": v.updated_at.isoformat() if v.updated_at else None,
+                    "status": v.status.value if hasattr(v.status, "value") else v.status,
+                    "administered_at": v.administered_at.isoformat()
+                    if v.administered_at
+                    else None,
+                },
+            ),
+            "clinical_events": (
+                ClinicalEvent,
+                lambda e: {
+                    "id": str(e.id),
+                    "updated_at": e.updated_at.isoformat() if e.updated_at else None,
+                    "status": e.status.value if hasattr(e.status, "value") else e.status,
+                    "title": e.title,
+                    "onset_date": e.onset_date.isoformat() if e.onset_date else None,
+                },
+            ),
+            "documents": (
+                DocumentModel,
+                lambda d: {
+                    "id": str(d.id),
+                    "updated_at": d.updated_at.isoformat() if d.updated_at else None,
+                    "filename": d.filename,
+                    "status": d.status,
+                    "examination_id": str(d.examination_id) if d.examination_id else None,
+                },
+            ),
+            "examinations": (
+                ExaminationModel,
+                lambda e: {
+                    "id": str(e.id),
+                    "updated_at": e.updated_at.isoformat() if e.updated_at else None,
+                    "examination_date": e.examination_date.isoformat()
+                    if e.examination_date
+                    else None,
+                    "extraction_status": e.extraction_status,
+                },
+            ),
+        }
+
         data: dict[str, list[dict[str, Any]]] = {}
-        max_updated: datetime.datetime | None = None
+        truncated: dict[str, bool] = dict.fromkeys(to_query, False)
+        delivered_max: tuple[datetime.datetime, UUID] | None = None
+        truncated_bound: tuple[datetime.datetime, UUID] | None = None
 
         async with AsyncSessionLocal() as db:
-            if "medications" in to_query:
+            for key in ALL_TYPES:
+                if key not in to_query:
+                    continue
+                model, serialize = sources[key]
                 res = await db.execute(
-                    select(Medication)
+                    select(model)
                     .where(
-                        Medication.tenant_id == integration.tenant_id,
-                        Medication.patient_id == patient_id,
-                        Medication.updated_at > since,
-                        Medication.deleted_at.is_(None),
+                        model.tenant_id == integration.tenant_id,
+                        model.patient_id == patient_id,
+                        after_keyset(model),
+                        model.deleted_at.is_(None),
                     )
-                    .order_by(Medication.updated_at.asc())
-                    .limit(limit)
+                    .order_by(model.updated_at.asc(), model.id.asc())
+                    .limit(limit + 1)
                 )
                 rows = res.scalars().all()
-                if rows:
-                    data["medications"] = [
-                        {
-                            "id": str(m.id),
-                            "updated_at": m.updated_at.isoformat() if m.updated_at else None,
-                            "status": m.status.value if hasattr(m.status, "value") else m.status,
-                            "code_text": (m.code or {}).get("text")
-                            if isinstance(m.code, dict)
-                            else None,
-                            "start_date": m.start_date.isoformat() if m.start_date else None,
-                        }
-                        for m in rows
-                    ]
-                    max_updated = max(r.updated_at for r in rows) if rows else max_updated
+                if len(rows) > limit:
+                    truncated[key] = True
+                    rows = rows[:limit]
+                if not rows:
+                    continue
+                data[key] = [serialize(r) for r in rows]
+                last = (rows[-1].updated_at, rows[-1].id)
+                delivered_max = last if delivered_max is None else max(delivered_max, last)
+                if truncated[key]:
+                    truncated_bound = last if truncated_bound is None else min(truncated_bound, last)
 
-            if "allergies" in to_query:
-                res = await db.execute(
-                    select(AllergyIntolerance)
-                    .where(
-                        AllergyIntolerance.tenant_id == integration.tenant_id,
-                        AllergyIntolerance.patient_id == patient_id,
-                        AllergyIntolerance.updated_at > since,
-                        AllergyIntolerance.deleted_at.is_(None),
-                    )
-                    .order_by(AllergyIntolerance.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["allergies"] = [
-                        {
-                            "id": str(a.id),
-                            "updated_at": a.updated_at.isoformat() if a.updated_at else None,
-                            "clinical_status": a.clinical_status.value
-                            if hasattr(a.clinical_status, "value")
-                            else a.clinical_status,
-                            "code_text": (a.code or {}).get("text")
-                            if isinstance(a.code, dict)
-                            else None,
-                        }
-                        for a in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "vaccines" in to_query:
-                res = await db.execute(
-                    select(PatientImmunization)
-                    .where(
-                        PatientImmunization.tenant_id == integration.tenant_id,
-                        PatientImmunization.patient_id == patient_id,
-                        PatientImmunization.updated_at > since,
-                        PatientImmunization.deleted_at.is_(None),
-                    )
-                    .order_by(PatientImmunization.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["vaccines"] = [
-                        {
-                            "id": str(v.id),
-                            "updated_at": v.updated_at.isoformat() if v.updated_at else None,
-                            "status": v.status.value if hasattr(v.status, "value") else v.status,
-                            "administered_at": v.administered_at.isoformat()
-                            if v.administered_at
-                            else None,
-                        }
-                        for v in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "clinical_events" in to_query:
-                res = await db.execute(
-                    select(ClinicalEvent)
-                    .where(
-                        ClinicalEvent.tenant_id == integration.tenant_id,
-                        ClinicalEvent.patient_id == patient_id,
-                        ClinicalEvent.updated_at > since,
-                        ClinicalEvent.deleted_at.is_(None),
-                    )
-                    .order_by(ClinicalEvent.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["clinical_events"] = [
-                        {
-                            "id": str(e.id),
-                            "updated_at": e.updated_at.isoformat() if e.updated_at else None,
-                            "status": e.status.value if hasattr(e.status, "value") else e.status,
-                            "title": e.title,
-                            "onset_date": e.onset_date.isoformat() if e.onset_date else None,
-                        }
-                        for e in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "documents" in to_query:
-                res = await db.execute(
-                    select(DocumentModel)
-                    .where(
-                        DocumentModel.tenant_id == integration.tenant_id,
-                        DocumentModel.patient_id == patient_id,
-                        DocumentModel.updated_at > since,
-                        DocumentModel.deleted_at.is_(None),
-                    )
-                    .order_by(DocumentModel.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["documents"] = [
-                        {
-                            "id": str(d.id),
-                            "updated_at": d.updated_at.isoformat() if d.updated_at else None,
-                            "filename": d.filename,
-                            "status": d.status,
-                            "examination_id": str(d.examination_id) if d.examination_id else None,
-                        }
-                        for d in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-            if "examinations" in to_query:
-                res = await db.execute(
-                    select(ExaminationModel)
-                    .where(
-                        ExaminationModel.tenant_id == integration.tenant_id,
-                        ExaminationModel.patient_id == patient_id,
-                        ExaminationModel.updated_at > since,
-                        ExaminationModel.deleted_at.is_(None),
-                    )
-                    .order_by(ExaminationModel.updated_at.asc())
-                    .limit(limit)
-                )
-                rows = res.scalars().all()
-                if rows:
-                    data["examinations"] = [
-                        {
-                            "id": str(e.id),
-                            "updated_at": e.updated_at.isoformat() if e.updated_at else None,
-                            "examination_date": e.examination_date.isoformat()
-                            if e.examination_date
-                            else None,
-                            "extraction_status": e.extraction_status,
-                        }
-                        for e in rows
-                    ]
-                    batch_max = max(r.updated_at for r in rows)
-                    max_updated = max(max_updated or batch_max, batch_max)
-
-        # Cursor advances only if we found at least one updated row. The client
-        # uses the returned cursor as the next poll's `since`; null cursor =
-        # nothing new, client should re-use the same `since`.
-        cursor = max_updated.isoformat() if max_updated else None
+        # Hold the cursor at the earliest undelivered boundary so no row is
+        # skipped; only advance to the batch max when nothing was truncated.
+        if truncated_bound is not None:
+            cursor = f"{truncated_bound[0].isoformat()}|{truncated_bound[1]}"
+        elif delivered_max is not None:
+            cursor = delivered_max[0].isoformat()
+        else:
+            cursor = None
         return {
             "data": data,
             "cursor": cursor,
             "cached_at": datetime.datetime.now(datetime.UTC).isoformat(),
-            "since": since.isoformat(),
+            "since": str(since_str) if since_str else since.isoformat(),
+            "truncated": truncated,
         }
 
     async def _delete_examination(
@@ -2514,8 +2896,13 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         returns the same row (no re-write, no OCR re-dispatch)."""
         import base64
 
+        from fastapi import HTTPException
+
         from app.core.database import AsyncSessionLocal
-        from app.services.documents.document_service import ingest_document_bytes
+        from app.services.documents.document_service import (
+            ingest_document_bytes,
+            validate_upload_magic,
+        )
 
         patient_id = self._bound_patient_id(integration)
         payload = await request.json()
@@ -2534,6 +2921,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 "validation",
                 f"Upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB cap.",
             )
+        try:
+            validate_upload_magic(filename, content)
+        except HTTPException as exc:
+            raise BridgeError(400, "validation", str(exc.detail)) from exc
         include_in_extraction = bool(payload.get("include_in_extraction", False))
         from app.services.integration.integration_actor import resolve_integration_actor
 
@@ -2561,6 +2952,797 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             "status": doc.status,
             "progress": doc.progress,
         }
+
+    async def _upload_document_standalone(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """`POST /documents` — patient-only standalone upload (W3.0.1).
+
+        Reuses ``document_service.upload_document`` (the REST upload seam) so
+        the same extension allowlist, storage write, OCR dispatch and audit
+        path apply. The patient is pinned server-side from the bound
+        instance; a client ``patient_id`` is ignored. 25 MiB cap → 413.
+        """
+        import base64
+        import io
+
+        from fastapi import HTTPException
+        from starlette.datastructures import Headers, UploadFile
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.audit.audit_service import log_audit_action
+        from app.services.auth.access import check_patient_access, require_principal_permission
+        from app.services.documents.document_service import (
+            sanitize_upload_filename,
+            upload_document,
+            validate_upload_magic,
+        )
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        payload = await request.json()
+        client_id = payload.get("id") or payload.get("client_request_id")
+        filename = sanitize_upload_filename(payload.get("filename"), fallback="upload.bin")
+        data_b64 = payload.get("data")
+        if not data_b64:
+            raise BridgeError(400, "validation", "Missing base64 'data' field.")
+        try:
+            content = base64.b64decode(data_b64, validate=True)
+        except (TypeError, ValueError):
+            raise BridgeError(400, "validation", "Invalid base64 'data'.") from None
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise BridgeError(
+                413,
+                "payload_too_large",
+                f"Upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB cap.",
+            )
+        try:
+            validate_upload_magic(filename, content)
+        except HTTPException as exc:
+            raise BridgeError(400, "validation", str(exc.detail)) from exc
+        include_in_extraction = bool(payload.get("include_in_extraction", False))
+        content_type = payload.get("content_type") or "application/octet-stream"
+        upload = UploadFile(
+            file=io.BytesIO(content),
+            filename=filename,
+            headers=Headers({"content-type": content_type}),
+        )
+
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.DOCUMENT_WRITE)
+            await check_patient_access(
+                patient_id, actor, db, required=GrantPermission.WRITE
+            )
+            try:
+                doc = await upload_document(
+                    upload,
+                    str(patient_id),
+                    integration.user_id,
+                    integration.tenant_id,
+                    db,
+                    None,
+                    include_in_extraction,
+                    principal=actor,
+                    source_integration_id=integration.id,
+                    external_id=client_id,
+                )
+            except HTTPException as exc:
+                if exc.status_code >= 500:
+                    raise
+                code = "payload_too_large" if exc.status_code == 413 else "validation"
+                raise BridgeError(exc.status_code, code, str(exc.detail)) from exc
+            await log_audit_action(
+                required=True,
+                tenant_id=integration.tenant_id,
+                user_id=integration.user_id,
+                action="create_document",
+                resource_type="Document",
+                resource_id=str(doc.id),
+                new_value={
+                    "patient_id": str(patient_id),
+                    "include_in_extraction": include_in_extraction,
+                },
+            )
+        return {
+            "id": str(doc.id),
+            "external_id": client_id,
+            "filename": doc.filename,
+            "status": doc.status,
+            "progress": doc.progress,
+        }
+
+    async def _update_examination(
+        self, integration: UserIntegration, exam_id: str, request: Any
+    ) -> dict[str, Any]:
+        """`PUT /examinations/{id}` — notes/date edit (W3.0.2).
+
+        Reuses the REST ``update_examination`` service path (audit included).
+        The bridge payload is narrowed to the editable fields, so an
+        integration cannot move the examination to another patient. The
+        response is the full examination detail, so ``CLINICAL_READ`` is
+        required as well; both permissions are checked before the write, so a
+        write-only credential never edits and then fails the read.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.schemas.examination import ExaminationUpdate
+        from app.services.auth.access import require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        allowed = {
+            key: payload[key]
+            for key in ("notes", "patient_notes", "examination_date")
+            if key in payload
+        }
+        if not allowed:
+            raise BridgeError(400, "validation", "No updatable fields supplied.")
+        try:
+            data = ExaminationUpdate(**allowed)
+        except (TypeError, ValueError) as e:
+            raise BridgeError(400, "validation", "Invalid examination payload.") from e
+        async with AsyncSessionLocal() as db:
+            await self._bound_examination(db, integration, exam_id)
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.CLINICAL_WRITE)
+            require_principal_permission(actor, Permission.CLINICAL_READ)
+            from app.api.v1.endpoints.examinations import (
+                update_examination as update_examination_endpoint,
+            )
+
+            await update_examination_endpoint(exam_id, data, actor, db)
+        return await self._read_examination_detail(integration, exam_id, request)
+
+    async def _update_document(
+        self, integration: UserIntegration, doc_id: str, request: Any
+    ) -> dict[str, Any]:
+        """`PATCH /documents/{id}` — metadata correction (W3.0.3).
+
+        Reuses the REST ``update_document_endpoint`` seam (audit + extraction
+        re-trigger included). The bound-document loader runs first so a
+        cross-patient id is a 404 before any side effect; a client cannot
+        move the row to another patient (``DocumentUpdate`` has no
+        ``patient_id`` and an ``examination_id`` must be reachable too).
+        """
+        from fastapi import HTTPException
+
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError, NotFoundError, ValidationError
+        from app.schemas.document import DocumentUpdate
+        from app.services.auth.access import require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        allowed_fields = {"examination_id", "include_in_extraction"}
+        unsupported = set(payload) - allowed_fields
+        if unsupported:
+            raise BridgeError(422, "validation", "Unsupported document field.")
+        if not payload:
+            raise BridgeError(400, "validation", "No updatable fields supplied.")
+        try:
+            data = DocumentUpdate(**payload)
+        except (TypeError, ValueError) as e:
+            raise BridgeError(400, "validation", "Invalid document payload.") from e
+        async with AsyncSessionLocal() as db:
+            await self._bound_document(db, integration, doc_id)
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.DOCUMENT_WRITE)
+            if data.examination_id is not None:
+                await self._bound_examination(db, integration, str(data.examination_id))
+            from app.api.v1.endpoints.documents import (
+                update_document_endpoint as update_document_endpoint,
+            )
+
+            try:
+                await update_document_endpoint(doc_id, data, actor, db)
+            except HTTPException as exc:
+                if exc.status_code >= 500:
+                    raise
+                if exc.status_code == 404:
+                    raise NotFoundError(str(exc.detail)) from exc
+                if exc.status_code == 403:
+                    raise AuthorizationError(str(exc.detail)) from exc
+                raise ValidationError(str(exc.detail)) from exc
+            d = await self._bound_document(db, integration, doc_id)
+            return await self._document_summary(d)
+
+    async def _search(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """`POST /search` — cross-entity patient search (W3.0.4).
+
+        The query travels in the signed JSON body, never the URL: uvicorn's
+        access log records the request line, so a query string would leak
+        search terms to every log/proxy that sees it. Body: ``{q, types,
+        limit}``. Always scoped to the bound patient + tenant. The bridge
+        requires a 3-character query (a trigram index cannot serve 2); the web
+        REST stays at 2. Document hits additionally require ``DOCUMENT_READ``:
+        a clinical-read-only credential gets the clinical hits and no document
+        rows rather than a failed search.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError
+        from app.services.auth.access import require_principal_permission
+        from app.services.instances.instance_search_service import search_instances
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        q = str(payload.get("q") or "").strip()
+        if len(q) < 3:
+            raise BridgeError(422, "validation", "Search query must be at least 3 characters.")
+        types_raw = payload.get("types")
+        if isinstance(types_raw, list):
+            types = [str(t).strip() for t in types_raw if str(t).strip()]
+        elif isinstance(types_raw, str):
+            types = [t.strip() for t in types_raw.split(",") if t.strip()]
+        else:
+            types = None
+        try:
+            limit = int(payload.get("limit", 5))
+        except (TypeError, ValueError):
+            limit = 5
+        limit = max(1, min(limit, 20))
+        patient_id = self._bound_patient_id(integration)
+        async with AsyncSessionLocal() as db:
+            hits = await search_instances(
+                db=db,
+                tenant_id=integration.tenant_id,
+                patient_id=patient_id,
+                q=q,
+                types=types,
+                limit_per_type=limit,
+            )
+            if any(hit.get("type") == "document" for hit in hits):
+                actor = await resolve_integration_actor(db, integration)
+                try:
+                    require_principal_permission(actor, Permission.DOCUMENT_READ)
+                except AuthorizationError:
+                    hits = [hit for hit in hits if hit.get("type") != "document"]
+        return {"results": hits}
+
+    async def _read_timeline(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """`POST /timeline` — merged, cursor-paginated patient timeline (W3.0.6).
+
+        Filters travel in the signed JSON body — ``{cursor, type, from, to,
+        limit}`` — never the URL, so uvicorn's access log cannot record care
+        dates or the cursor's embedded record id.
+
+        The route maps to ``CLINICAL_READ``. Documents are a second permission
+        layer: the handler re-authorises ``DOCUMENT_READ`` before merging and
+        omits document items when it is absent (a clinical-read-only credential
+        still gets the 200 clinical timeline; a document-read-only credential
+        fails the map's ``CLINICAL_READ`` with 403). ``cursor`` is opaque;
+        ``type`` / ``from`` / ``to`` are optional filters.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import AuthorizationError, ValidationError
+        from app.services.clinical.timeline_service import (
+            DEFAULT_LIMIT,
+            MAX_LIMIT,
+            build_timeline,
+        )
+
+        patient_id = self._bound_patient_id(integration)
+        payload = await request.json()
+
+        # The map already enforced CLINICAL_READ. Document items are a second
+        # permission layer: a credential without DOCUMENT_READ still gets the
+        # clinical timeline, just without document rows.
+        include_documents = True
+        try:
+            await self._authorize_patient_read(integration, Permission.DOCUMENT_READ)
+        except AuthorizationError:
+            include_documents = False
+
+        try:
+            limit = max(1, min(int(payload.get("limit", DEFAULT_LIMIT)), MAX_LIMIT))
+        except (TypeError, ValueError):
+            limit = DEFAULT_LIMIT
+        try:
+            async with AsyncSessionLocal() as db:
+                page = await build_timeline(
+                    db,
+                    tenant_id=integration.tenant_id,
+                    patient_id=patient_id,
+                    cursor=payload.get("cursor"),
+                    types=payload.get("type") or payload.get("types"),
+                    from_=payload.get("from"),
+                    to=payload.get("to"),
+                    limit=limit,
+                    include_documents=include_documents,
+                )
+        except ValidationError as exc:
+            raise BridgeError(400, "validation", str(exc)) from exc
+        return self._read_envelope(page["items"], page["next_cursor"])
+
+    async def _grantee_labels(self, db: Any, grants: list[Any]) -> dict[Any, str]:
+        """Resolve display labels for the grant ledger (owner-visible only)."""
+        from sqlalchemy import select
+
+        from app.models.doctor_model import DoctorModel
+        from app.models.user_model import UserModel
+
+        labels: dict[Any, str] = {}
+        user_ids = {g.grantee_user_id for g in grants if g.grantee_user_id is not None}
+        doctor_ids = {g.grantee_doctor_id for g in grants if g.grantee_doctor_id is not None}
+        if user_ids:
+            rows = await db.execute(
+                select(UserModel.id, UserModel.full_name, UserModel.email).where(
+                    UserModel.id.in_(user_ids)
+                )
+            )
+            for user_id, full_name, email in rows.all():
+                labels[user_id] = full_name or email
+        if doctor_ids:
+            rows = await db.execute(
+                select(DoctorModel.id, DoctorModel.name).where(DoctorModel.id.in_(doctor_ids))
+            )
+            for doctor_id, name in rows.all():
+                labels[doctor_id] = name
+        return labels
+
+    @staticmethod
+    def _grant_summary(grant: Any, label: str | None) -> dict[str, Any]:
+        """One outbound grant as the owner sees it — no PHI beyond the web app."""
+        return {
+            "id": str(grant.id),
+            "grantee_label": label,
+            "grantee_user_id": str(grant.grantee_user_id) if grant.grantee_user_id else None,
+            "grantee_doctor_id": str(grant.grantee_doctor_id) if grant.grantee_doctor_id else None,
+            "permission": grant.permission.value
+            if hasattr(grant.permission, "value")
+            else grant.permission,
+            "source": grant.source.value if hasattr(grant.source, "value") else grant.source,
+            "status": grant.status.value if hasattr(grant.status, "value") else grant.status,
+            "granted_at": grant.granted_at.isoformat() if grant.granted_at else None,
+            "expires_at": grant.expires_at.isoformat() if grant.expires_at else None,
+        }
+
+    async def _list_grants(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """`GET /grants` — the bound patient's outbound grant ledger (W3.0.7).
+
+        Patient-scoped via ``list_patient_grants(tenant_id, patient_id)``; a
+        grant for any other patient — same tenant included — never appears.
+        Grant management is a privileged surface: the credential must hold
+        ``PATIENT_GRANT`` (a read-only credential does not) and ADMIN-level
+        reach on the bound patient, matching the web owner/ADMIN surface.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.auth.access import (
+            check_patient_access,
+            require_principal_permission,
+        )
+        from app.services.auth.patient_grants import list_patient_grants
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.PATIENT_GRANT)
+            await check_patient_access(
+                patient_id, actor, db, required=GrantPermission.ADMIN
+            )
+            grants = await list_patient_grants(db, integration.tenant_id, patient_id)
+            labels = await self._grantee_labels(db, grants)
+            items = [
+                self._grant_summary(
+                    grant,
+                    labels.get(grant.grantee_user_id) or labels.get(grant.grantee_doctor_id),
+                )
+                for grant in grants
+            ]
+        return self._read_envelope(items)
+
+    async def _revoke_grant(
+        self, integration: UserIntegration, request: Any, grant_id: str
+    ) -> dict[str, Any]:
+        """`DELETE /grants/{id}` — revoke one of the bound patient's grants.
+
+        A destructive write needs the grant-management permission (a
+        ``patient:read`` credential cannot perform it) and ADMIN-level reach on
+        the bound patient. The move itself goes through ``revoke_grant`` so the
+        grantor rules from the web path apply too.
+
+        Idempotent: a grant already settled (revoked/expired/declined) is
+        returned unchanged. Tenant- and patient-scoped: another patient's grant
+        (same tenant included) is a hidden 404. Newly settled grants write an
+        audit row whose payload is id-shaped (no free text, no PHI).
+        """
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.patient_access_grant import (
+            GrantPermission,
+            GrantStatus,
+            PatientAccessGrant,
+        )
+        from app.services.auth.access import (
+            check_patient_access,
+            require_principal_permission,
+        )
+        from app.services.auth.patient_grants import revoke_grant
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        try:
+            resolved_id = UUID(str(grant_id))
+        except (TypeError, ValueError):
+            raise BridgeError(404, "not_found", "Access grant not found.") from None
+
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            require_principal_permission(actor, Permission.PATIENT_GRANT)
+            await check_patient_access(
+                patient_id, actor, db, required=GrantPermission.ADMIN
+            )
+            grant = (
+                await db.execute(
+                    select(PatientAccessGrant).where(
+                        PatientAccessGrant.id == resolved_id,
+                        PatientAccessGrant.tenant_id == integration.tenant_id,
+                        PatientAccessGrant.patient_id == patient_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if grant is None:
+                raise BridgeError(404, "not_found", "Access grant not found.")
+            settled = {GrantStatus.REVOKED, GrantStatus.EXPIRED, GrantStatus.DECLINED}
+            if grant.status not in settled:
+                # The service owns the transition, audit row and notification.
+                grant = await revoke_grant(db, grant.id, actor)
+            labels = await self._grantee_labels(db, [grant])
+            summary = self._grant_summary(
+                grant,
+                labels.get(grant.grantee_user_id) or labels.get(grant.grantee_doctor_id),
+            )
+        return summary
+
+    @staticmethod
+    def _summary_locale(request: Any) -> str:
+        """The app's creation locale (``Accept-Language`` first tag), clamped."""
+        from app.core.i18n import accept_language_locale
+
+        raw = getattr(request, "headers", None)
+        value = raw.get("accept-language") if raw is not None else None
+        return accept_language_locale(value)
+
+    @staticmethod
+    def _summary_source(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "kind": item.get("source_type"),
+            "id": item.get("source_id"),
+            "date": item.get("date"),
+            "label": item.get("source_origin") or item.get("source_type"),
+        }
+
+    @classmethod
+    def _summary_item(cls, item: dict[str, Any], *, verb: str | None = None) -> dict[str, Any]:
+        """One app-shaped item; ``source.id`` is always present for provenance."""
+        reference = item.get("reference_range")
+        range_payload = None
+        if isinstance(reference, dict) and (
+            reference.get("low") is not None or reference.get("high") is not None
+        ):
+            range_payload = {"low": reference.get("low"), "high": reference.get("high")}
+        status = item.get("status")
+        if isinstance(status, str):
+            status = status.lower()
+            if status not in {"high", "low", "normal"}:
+                status = "none"
+        else:
+            status = "none"
+        out: dict[str, Any] = {
+            "label": item.get("name")
+            or item.get("title")
+            or item.get("category")
+            or item.get("document_type")
+            or "Record",
+            "value": item.get("value"),
+            "unit": item.get("unit"),
+            "status": status,
+            "range": range_payload,
+            "date": item.get("date"),
+            "source": cls._summary_source(item),
+        }
+        if verb is not None:
+            out["verb"] = verb
+        return out
+
+    @classmethod
+    def _summary_payload(
+        cls,
+        payload: dict[str, Any],
+        *,
+        display_name: str | None,
+        locale: str,
+        requested_format: str,
+    ) -> dict[str, Any]:
+        """Map the deterministic service projection onto the app contract (§10)."""
+        change_verbs = {
+            "observations": "new_result",
+            "examinations": "new_visit",
+            "documents": "new_document",
+            "medications": "started",
+            "allergies": "new_allergy",
+            "vaccines": "new_vaccine",
+        }
+        changes = []
+        raw_changes = payload.get("changes_since") or {}
+        for kind in payload.get("change_order") or tuple(raw_changes):
+            for item in raw_changes.get(kind) or []:
+                changes.append(cls._summary_item(item, verb=change_verbs.get(kind, kind)))
+        changes.sort(key=lambda row: str(row.get("date") or ""), reverse=True)
+
+        def section(kind: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+            return {"kind": kind, "items": items}
+
+        sections = [
+            section("changes", changes),
+            section(
+                "conditions",
+                [cls._summary_item(item) for item in payload.get("active_conditions") or []],
+            ),
+            section(
+                "medications",
+                [cls._summary_item(item) for item in payload.get("current_medications") or []],
+            ),
+            section(
+                "allergies",
+                [cls._summary_item(item) for item in payload.get("allergies") or []],
+            ),
+            section(
+                "vaccines",
+                [cls._summary_item(item) for item in payload.get("vaccines") or []],
+            ),
+            section(
+                "results",
+                [cls._summary_item(item) for item in payload.get("out_of_range_results") or []],
+            ),
+            section(
+                "visits",
+                [cls._summary_item(item) for item in payload.get("recent_visits") or []],
+            ),
+        ]
+        return {
+            "patient": {"display_name": display_name},
+            "since": payload.get("since"),
+            "generated_at": payload.get("generated_at"),
+            "locale": locale,
+            "format": requested_format,
+            "has_data": bool(payload.get("has_data")),
+            "diff_unavailable": False,
+            "sections": sections,
+            "counts": {},
+        }
+
+    async def _read_summary(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``POST /summary`` — the deterministic projection the app renders.
+
+        Body ``{since, format}`` (never a query string: access logs record the
+        request line). The service is authorization-blind, so the route
+        re-checks the principal's ``CLINICAL_READ`` and the bound patient's
+        live reach **before** touching the cache.
+        """
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import ValidationError
+        from app.models.fhir.patient import Patient
+        from app.services.auth.patient_grants import patient_display_name
+        from app.services.clinical.visit_summary_service import MAX_SUMMARY_WINDOW
+        from app.services.clinical.visit_summary_service import (
+            get_or_render_visit_summary as get_or_render,
+        )
+
+        payload = await request.json()
+        if request.query_params:
+            raise BridgeError(
+                422, "validation", "Summary parameters travel in the signed body, not the URL."
+            )
+        if not isinstance(payload, dict):
+            raise BridgeError(422, "validation", "Invalid summary payload.")
+        requested_format = str(payload.get("format") or "html").lower()
+        if requested_format not in {"html", "pdf"}:
+            raise BridgeError(422, "validation", "format must be html or pdf.")
+        patient_id = self._bound_patient_id(integration)
+        body_locale = payload.get("locale")
+        if body_locale is not None:
+            from app.core.i18n import normalize_locale
+
+            if not isinstance(body_locale, str) or not re.fullmatch(
+                r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", body_locale.strip()
+            ):
+                raise BridgeError(422, "validation", "locale must be a language tag.")
+            locale = normalize_locale(body_locale.strip())
+        else:
+            locale = self._summary_locale(request)
+        since = payload.get("since")
+        if not since:
+            since = (datetime.datetime.now(datetime.UTC).date() - MAX_SUMMARY_WINDOW).isoformat()
+
+        # Ownership before the cache: a revoked/narrowed principal must not
+        # receive a cached artifact it asked for a moment earlier.
+        await self._authorize_patient_read(integration, Permission.CLINICAL_READ)
+
+        async with AsyncSessionLocal() as db:
+            try:
+                _content, raw = await get_or_render(
+                    db,
+                    tenant_id=integration.tenant_id,
+                    patient_id=patient_id,
+                    since=since,
+                    render_format="html",
+                    include_payload=True,
+                )
+            except ValidationError as exc:
+                raise BridgeError(422, "validation", str(exc)) from exc
+            patient = (
+                await db.execute(
+                    select(Patient.name).where(
+                        Patient.id == patient_id,
+                        Patient.tenant_id == integration.tenant_id,
+                        Patient.deleted_at.is_(None),
+                    )
+                )
+            ).scalar_one_or_none()
+        if raw is None:
+            raise BridgeError(500, "summary_unavailable", "Summary could not be assembled.")
+        return self._summary_payload(
+            raw,
+            display_name=patient_display_name(patient),
+            locale=locale,
+            requested_format=requested_format,
+        )
+
+    async def _share_owner(
+        self, db: Any, integration: UserIntegration
+    ) -> UUID:
+        """The patient a connector may mint/revoke links for.
+
+        Requires ``patient:grant`` and ADMIN reach on the patient. A record
+        linked to a user may only be shared by that user: the connector's
+        accountable human is ``integration.user_id`` (never the machine
+        principal), so a grant holder — even ADMIN-level — cannot mint a
+        bearer PHI URL for someone else's record. An unowned record
+        (``user_id IS NULL``, the normal shape on a self-hosted instance
+        where the admin creates records) has no other owner to protect, so
+        ADMIN reach alone makes the caller its custodian.
+        """
+        from sqlalchemy import select
+
+        from app.core.errors import AuthorizationError
+        from app.models.fhir.patient import Patient
+        from app.models.patient_access_grant import GrantPermission
+        from app.services.auth.access import check_patient_access, require_principal_permission
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        patient_id = self._bound_patient_id(integration)
+        actor = await resolve_integration_actor(db, integration)
+        require_principal_permission(actor, Permission.PATIENT_GRANT)
+        await check_patient_access(patient_id, actor, db, required=GrantPermission.ADMIN)
+        owner_id = (
+            await db.execute(
+                select(Patient.user_id).where(
+                    Patient.id == patient_id,
+                    Patient.tenant_id == integration.tenant_id,
+                    Patient.deleted_at.is_(None),
+                )
+            )
+        ).scalar_one_or_none()
+        if owner_id is not None and owner_id != integration.user_id:
+            raise AuthorizationError("Only the patient's owner may manage share links")
+        return patient_id
+
+    async def _list_share_links(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``GET /share-links`` — dates and status only, no token/prefix."""
+        from app.core.database import AsyncSessionLocal
+        from app.services.clinical.share_link_service import link_summary, list_share_links
+
+        async with AsyncSessionLocal() as db:
+            patient_id = await self._share_owner(db, integration)
+            rows = await list_share_links(
+                db, tenant_id=integration.tenant_id, patient_id=patient_id
+            )
+            items = [link_summary(row) for row in rows]
+        return self._read_envelope(items)
+
+    async def _create_share_link(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """``POST /share-links`` — freeze a snapshot, return the code once."""
+        from app.core.database import AsyncSessionLocal
+        from app.core.errors import ValidationError
+        from app.services.clinical.share_link_service import (
+            DEFAULT_EXPIRY_DAYS,
+            DEFAULT_PASSCODE_LENGTH,
+            LOCKOUT_MINUTES,
+            create_share_link,
+            link_summary,
+        )
+
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise BridgeError(422, "validation", "Invalid share-link payload.")
+        try:
+            expiry_days = int(payload.get("expiry_days", DEFAULT_EXPIRY_DAYS))
+            passcode_length = int(payload.get("passcode_length", DEFAULT_PASSCODE_LENGTH))
+        except (TypeError, ValueError) as exc:
+            raise BridgeError(422, "validation", "expiry_days and passcode_length must be integers.") from exc
+
+        body_locale = payload.get("locale")
+        if body_locale is not None:
+            from app.core.i18n import normalize_locale
+
+            if not isinstance(body_locale, str) or not re.fullmatch(
+                r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", body_locale.strip()
+            ):
+                raise BridgeError(422, "validation", "locale must be a language tag.")
+            locale = normalize_locale(body_locale.strip())
+        else:
+            locale = self._summary_locale(request)
+
+        async with AsyncSessionLocal() as db:
+            patient_id = await self._share_owner(db, integration)
+            try:
+                created = await create_share_link(
+                    db,
+                    tenant_id=integration.tenant_id,
+                    patient_id=patient_id,
+                    created_by_user_id=integration.user_id,
+                    created_by_integration_id=integration.id,
+                    expiry_days=expiry_days,
+                    passcode_length=passcode_length,
+                    since=payload.get("since"),
+                    locale=locale,
+                )
+            except ValidationError as exc:
+                raise BridgeError(422, "validation", str(exc)) from exc
+            await db.commit()
+            summary = link_summary(created.link)
+        return {
+            **summary,
+            "max_attempts": created.link.max_attempts,
+            "lockout_minutes": LOCKOUT_MINUTES,
+            "since": created.since,
+            "locale": created.locale,
+            "url": created.url,
+            "passcode": created.passcode,
+        }
+
+    async def _revoke_share_link(
+        self, integration: UserIntegration, request: Any, link_id: str
+    ) -> dict[str, Any]:
+        """``DELETE /share-links/{id}`` — revoke immediately (idempotent)."""
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.share_link import ShareLink
+        from app.services.clinical.share_link_service import link_summary, revoke_share_link
+
+        try:
+            resolved_id = UUID(str(link_id))
+        except (TypeError, ValueError):
+            raise BridgeError(404, "not_found", "Share link not found.") from None
+
+        async with AsyncSessionLocal() as db:
+            patient_id = await self._share_owner(db, integration)
+            link = (
+                await db.execute(
+                    select(ShareLink).where(
+                        ShareLink.id == resolved_id,
+                        ShareLink.tenant_id == integration.tenant_id,
+                        ShareLink.patient_id == patient_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if link is None:
+                raise BridgeError(404, "not_found", "Share link not found.")
+            await revoke_share_link(
+                db, link=link, revoked_by_user_id=integration.user_id
+            )
+            await db.commit()
+            summary = link_summary(link)
+        return summary
 
     async def _create_examination(
         self, integration: UserIntegration, request: Any
@@ -2671,7 +3853,16 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 biomarker_id=biomarker_id,
             ).set_effective_date(dt)
 
-            if record.type == "quantitative" and record.value is not None:
+            codeable = record.value_codeable_concept or {}
+            codings = codeable.get("coding") or []
+            first_coding = codings[0] if codings and isinstance(codings[0], dict) else {}
+            if first_coding.get("code") and first_coding.get("system"):
+                obs_builder.set_value_codeable_concept(
+                    first_coding["code"],
+                    first_coding["system"],
+                    first_coding.get("display"),
+                )
+            elif record.type == "quantitative" and record.value is not None:
                 obs_builder.set_value(record.value, record.unit or "", record.unit or "")
             elif record.type == "categorical" and record.value_string:
                 obs_builder.set_value_string(record.value_string)
@@ -2686,6 +3877,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 obs_builder.set_interpretation(record.interpretation)
 
             obs = obs_builder.build()
+
+            if record.external_id:
+                obs.external_id = record.external_id
 
             # Ensure the performer explicitly links to this integration instance so it appears in the UI
             obs.performer = [
@@ -2703,6 +3897,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     obs.examination_id = (
                         UUID(examination_id) if isinstance(examination_id, str) else examination_id
                     )
+                # Bridge-supplied examination records are client/user data, not
+                # AI extraction output: stamp MANUAL explicitly (BUG-007) so a
+                # later re-extraction of this examination preserves them.
+                obs.origin = ExtractionOrigin.MANUAL
 
             observations.append(obs)
 
@@ -2772,8 +3970,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         integration: UserIntegration,
         sync_payload: SyncPayload,
         builder: ObservationBuilder,
+        report: Any | None = None,
     ) -> int:
-        """Helper to process and save observations and examinations to DB."""
+        """Helper to process and save observations and examinations to DB.
+
+        ``report`` is an optional ``IngestReport`` out-param: when given, the
+        funnel's outcome (written/updated/deduped/rejected/gaps/duplicates) is
+        merged into it so ``/sync`` can return the per-code outcome buckets.
+        """
         if not sync_payload.records and not sync_payload.examinations:
             return 0
 
@@ -2924,6 +4128,8 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                         instance_name=integration.instance_name,
                     )
                     count += ingest_report.written
+                    if report is not None:
+                        report.merge(ingest_report)
                     if ingest_report.deduped:
                         logger.info(
                             "bridge sync: %d duplicate observation(s) skipped for %s",
@@ -2955,14 +4161,19 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 await db.commit()
             except Exception as e:
                 await db.rollback()
-                logger.error("Error saving data from bridge: %s", e)
+                failure = _sync_failure_detail(e)
+                logger.error(
+                    "Error saving data from bridge (type=%s code=%s)",
+                    failure["error_type"],
+                    failure["code"],
+                )
 
                 if integration.is_debug_enabled:
                     try:
                         await self.log_debug_payload(
                             integration,
                             "Bridge Save Error",
-                            {"error": str(e)},
+                            failure,
                             level="error",
                         )
                     except Exception as log_err:
@@ -2976,7 +4187,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     started_at=start_time,
                     completed_at=datetime.datetime.now(datetime.UTC),
                     error_class="io",
-                    error_message=str(e),
+                    error_message=f"{failure['error_type']}: {failure['code']}",
                 )
                 db.add(sync_log)
                 await db.commit()
@@ -3261,6 +4472,33 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 external_id=client_id,
             )
         return self._medication_to_dict(m)
+
+    async def _create_dose_event(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """``POST /dose-events`` — record a taken/skipped/snoozed dose.
+
+        Idempotent on ``client_uuid``: a replay returns the row the outbox
+        already wrote (200), never a 409. The patient is the instance's bound
+        patient — a payload ``patient_id`` cannot widen it. A patient outside
+        the principal's reach answers 404 (no existence leak).
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.schemas.dose_event import DoseEventCreate
+        from app.services.clinical.dose_event_service import create_dose_event
+        from app.services.integration.integration_actor import resolve_integration_actor
+
+        payload = await request.json()
+        patient_id = self._bound_patient_id(integration)
+        payload["patient_id"] = str(patient_id)
+        try:
+            data = DoseEventCreate(**payload)
+        except (TypeError, ValueError) as e:
+            raise BridgeError(400, "validation", "Invalid dose-event payload.") from e
+        async with AsyncSessionLocal() as db:
+            actor = await resolve_integration_actor(db, integration)
+            row, _created = await create_dose_event(db, actor, data, source="app")
+        return row.to_dict()
 
     async def _update_medication(
         self, integration: UserIntegration, medication_id: str, request: Any
@@ -3583,9 +4821,14 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
     async def _notification_inbox(
         self, integration: UserIntegration, request: Any
     ) -> dict[str, Any]:
-        """`GET /notifications/inbox` — the owner's inbox. Optional filters
-        mirror the PWA: ``?status=``, ``?category=``, ``?source=``,
-        ``?patient_id=``, ``?limit=`` (default 50), ``?offset=``."""
+        """`GET /notifications/inbox` — the bound patient's inbox slice.
+
+        BRG-010: the bridge credential is pinned to one patient, so the inbox
+        is forced to that patient; a caller-supplied ``?patient_id=`` is
+        ignored (it previously let the credential read any patient the owner
+        could see). Optional filters ``?status=``, ``?category=``, ``?source=``,
+        ``?limit=`` (default 50), ``?offset=``.
+        """
         from app.core.database import AsyncSessionLocal
         from app.services.notifications.notification_service import get_inbox
 
@@ -3598,14 +4841,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             offset = max(int(qp.get("offset", "0")), 0)
         except (TypeError, ValueError):
             offset = 0
-        patient_id = qp.get("patient_id")
-        if patient_id:
-            try:
-                from uuid import UUID
-
-                patient_id = UUID(patient_id)
-            except ValueError:
-                raise BridgeError(400, "validation", f"Invalid patient_id: {patient_id}") from None
+        patient_id = self._bound_patient_id(integration)
         async with AsyncSessionLocal():
             items, total = await get_inbox(
                 integration.user_id,
@@ -3807,55 +5043,218 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
 
     # --- Phase 8: native push device registration -------------------------
 
+    @staticmethod
+    def _validate_push_endpoint(platform: str, endpoint_url: str) -> None:
+        """Reject a malformed or dangerous registration target (no SSRF surface).
+
+        UnifiedPush is an HTTPS URL the device controls; FCM is an opaque
+        registration token. Both are length-capped so a registration cannot
+        smuggle a huge payload into the column.
+        """
+        if platform == "unifiedpush":
+            parsed = urlparse(endpoint_url)
+            if parsed.scheme != "https" or not parsed.hostname:
+                raise BridgeError(
+                    400,
+                    "validation",
+                    "endpoint_url must be an https URL for the unifiedpush platform.",
+                )
+            if len(endpoint_url) > 2048:
+                raise BridgeError(400, "validation", "endpoint_url is too long (2048 char cap).")
+        else:
+            if len(endpoint_url) > 4096:
+                raise BridgeError(
+                    400, "validation", "FCM registration token is too long (4096 char cap)."
+                )
+
     async def _register_push_device(
         self, integration: UserIntegration, request: Any
-    ) -> dict[str, Any]:
-        """`POST /notifications/register-device` — register / re-register the
-        calling mobile install for native push. Owner-scoped (the integration
-        owner receives the push, not the bound patient — multi-patient
-        guardians get one inbox per owner).
+    ) -> Any:
+        """`POST /notifications/register-device` — challenge-gated registration.
 
-        Payload:
-        - ``device_id`` (str, required) — client-generated stable per-install id.
-        - ``platform`` (``unifiedpush`` | ``fcm``, required).
-        - ``endpoint_url`` (str, required) — UnifiedPush distributor endpoint
-          OR the FCM registration token.
-        - ``encryption_pubkey`` (str, optional) — HPKE public key for E2E
-          encryption (reserved; v2 ships plaintext-over-HTTPS).
-        - ``app_version``, ``user_agent`` (optional) — for the device list.
-
-        Re-registering the same ``(user, device)`` upserts (e.g. when the
-        user picks a new UnifiedPush distributor). The row is therefore
-        stable across app upgrades.
+        A caller-supplied ``endpoint_url`` on the bridge credential could let a
+        leaked secret redirect the owner's notifications, so the endpoint is
+        not trusted on registration alone. The row is stored **pending**,
+        bound to this integration, with a one-time random ``challenge_id``; the
+        server pushes ``{"type":"endpoint_challenge","challenge":<id>}`` (no
+        PHI) to that endpoint and answers ``202 {pending, challenge_id}``. The
+        endpoint becomes a delivery target only after the caller proves it
+        received the challenge via ``POST /notifications/confirm-device``.
+        Re-registering an **already-confirmed** endpoint with the same device
+        id and the same endpoint URL is a capability heartbeat: it refreshes
+        ``last_seen_at`` / ``reminders_enabled`` / ``timezone`` and returns
+        ``200 {confirmed: true}`` without a challenge. A changed endpoint URL
+        (a new endpoint) and a pending target still take the challenge path.
+        See ``mobile_push_service.register_device``.
         """
-        from app.services.notifications.mobile_push_service import register_device
-
-        payload = await request.json()
-        device_id = payload.get("device_id")
-        platform = payload.get("platform")
-        endpoint_url = payload.get("endpoint_url")
-        if not device_id:
-            raise BridgeError(400, "validation", "'device_id' is required.")
-        if not platform:
-            raise BridgeError(400, "validation", "'platform' is required ('unifiedpush' or 'fcm').")
-        if not endpoint_url:
-            raise BridgeError(400, "validation", "'endpoint_url' is required.")
+        from sqlalchemy import select
 
         from app.core.database import AsyncSessionLocal
+        from app.models.notification import MobilePushTarget
+        from app.services.notifications.mobile_push_service import (
+            register_device,
+            send_fcm,
+            send_unifiedpush,
+        )
 
+        payload = await request.json()
+        device_id = (payload.get("device_id") or "").strip()
+        platform = (payload.get("platform") or "").strip().lower()
+        endpoint_url = (payload.get("endpoint_url") or "").strip()
+        if not device_id:
+            raise BridgeError(400, "validation", "'device_id' is required.")
+        if len(device_id) > 255:
+            raise BridgeError(400, "validation", "'device_id' is too long (255 char cap).")
+        if platform not in ("unifiedpush", "fcm"):
+            raise BridgeError(
+                400, "validation", "'platform' is required ('unifiedpush' or 'fcm')."
+            )
+        if not endpoint_url:
+            raise BridgeError(400, "validation", "'endpoint_url' is required.")
+        self._validate_push_endpoint(platform, endpoint_url)
+        reminders_enabled = payload.get("reminders_enabled", False)
+        if reminders_enabled is None:
+            reminders_enabled = False
+        if not isinstance(reminders_enabled, bool):
+            raise BridgeError(400, "validation", "'reminders_enabled' must be a boolean.")
+
+        # Additive timezone contract: the app reports the IANA zone it
+        # schedules in, so the server resolves the same wall clock. An
+        # unknown zone is a typed 400, never stored as-is.
+        from app.core.timezones import valid_timezone
+
+        raw_timezone = payload.get("timezone")
+        timezone = None
+        if raw_timezone is not None:
+            if not isinstance(raw_timezone, str):
+                raise BridgeError(400, "validation", "'timezone' must be an IANA zone name.")
+            timezone = valid_timezone(raw_timezone)
+            if timezone is None:
+                raise BridgeError(400, "validation", "'timezone' is not a known IANA zone.")
+
+        challenge = secrets.token_urlsafe(32)
         async with AsyncSessionLocal() as db:
+            existing = (
+                await db.execute(
+                    select(MobilePushTarget).where(
+                        MobilePushTarget.user_id == integration.user_id,
+                        MobilePushTarget.device_id == device_id,
+                        MobilePushTarget.tenant_id == integration.tenant_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            # Heartbeat: a confirmed target re-registering the exact same
+            # endpoint refreshes its capabilities without a new challenge.
+            # Any endpoint change (or a pending row) stays challenge-gated —
+            # a leaked credential must never make a new URL trusted.
+            is_heartbeat = (
+                existing is not None
+                and existing.is_active is True
+                and existing.challenge_id is None
+                and existing.endpoint_url == endpoint_url
+            )
             target = await register_device(
                 db,
                 user_id=integration.user_id,
                 tenant_id=integration.tenant_id,
+                integration_id=integration.id,
                 device_id=device_id,
                 platform=platform,
                 endpoint_url=endpoint_url,
+                challenge_id=None if is_heartbeat else challenge,
                 encryption_pubkey=payload.get("encryption_pubkey"),
-                app_version=payload.get("app_version"),
-                user_agent=payload.get("user_agent"),
+                app_version=(payload.get("app_version") or None),
+                user_agent=(payload.get("user_agent") or None),
+                reminders_enabled=reminders_enabled,
+                timezone=timezone,
             )
-        return target.to_dict()
+
+        if is_heartbeat:
+            return JSONResponse(
+                status_code=200,
+                content={
+                    "confirmed": True,
+                    "pending": False,
+                    "device_id": target.device_id,
+                    "platform": target.platform,
+                },
+            )
+
+        # Deliver the one-time challenge to the endpoint (reuses the same
+        # sender the notification fan-out uses). Best-effort: a transient
+        # sender failure leaves the row pending and the client can re-register.
+        challenge_payload = {"type": "endpoint_challenge", "challenge": challenge}
+        try:
+            if target.platform == "unifiedpush":
+                await send_unifiedpush(target, challenge_payload)
+            else:
+                await send_fcm(target, challenge_payload)
+        except Exception as e:  # never fail registration on a push error
+            logger.warning(
+                "Push challenge delivery to device %s failed: %s", target.device_id, e
+            )
+
+        return JSONResponse(
+            status_code=202,
+            content={"pending": True, "challenge_id": challenge},
+        )
+
+    async def _confirm_push_device(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """`POST /notifications/confirm-device` — activate a pending endpoint.
+
+        Body ``{challenge_id}``. The challenge is single-use and scoped to this
+        integration: an endpoint registered by another instance, a replay, or a
+        random value answers ``409 challenge_invalid``. A match clears the
+        challenge and marks the row active so the notification fan-out can
+        reach it.
+        """
+        from sqlalchemy import update
+
+        from app.core.database import AsyncSessionLocal
+        from app.models.notification import MobilePushTarget
+
+        payload = await request.json()
+        challenge = (payload.get("challenge_id") or "").strip()
+        if not challenge:
+            raise BridgeError(400, "validation", "'challenge_id' is required.")
+
+        now = datetime.datetime.now(datetime.UTC)
+        async with AsyncSessionLocal() as db:
+            res = await db.execute(
+                update(MobilePushTarget)
+                .where(
+                    MobilePushTarget.tenant_id == integration.tenant_id,
+                    MobilePushTarget.integration_id == integration.id,
+                    MobilePushTarget.challenge_id == challenge,
+                )
+                .values(
+                    is_active=True,
+                    challenge_id=None,
+                    last_seen_at=now,
+                    updated_at=now,
+                )
+                .returning(
+                    MobilePushTarget.id,
+                    MobilePushTarget.device_id,
+                    MobilePushTarget.platform,
+                )
+            )
+            row = res.first()
+            if row is None:
+                await db.rollback()
+                raise BridgeError(
+                    409,
+                    "challenge_invalid",
+                    "Unknown or already-used endpoint challenge.",
+                )
+            await db.commit()
+        return {
+            "confirmed": True,
+            "device_id": row.device_id,
+            "platform": row.platform,
+        }
 
     async def _unregister_push_device(
         self, integration: UserIntegration, device_id: str, request: Any

@@ -16,6 +16,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.core.timezones import valid_timezone
+
 _ROLE_VALUES = {"USER", "MANAGER", "ADMIN"}
 
 
@@ -26,6 +28,7 @@ class TenantBase(BaseModel):
     slug: str | None = Field(default=None, max_length=80)
     description: str | None = Field(default=None)
     settings: dict[str, Any] = Field(default_factory=dict)
+    timezone: str | None = Field(default=None, max_length=64)
 
 
 class TenantCreate(TenantBase):
@@ -41,6 +44,17 @@ class TenantUpdate(BaseModel):
     slug: str | None = Field(default=None, max_length=80)
     description: str | None = None
     settings: dict[str, Any] | None = None
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        zone = valid_timezone(value)
+        if zone is None:
+            raise ValueError("timezone must be a valid IANA timezone name")
+        return zone
 
 
 class HardDeleteConfirm(BaseModel):
@@ -143,6 +157,7 @@ class InviteResponse(BaseModel):
     tenant_id: UUID
     role: str
     expires_in_days: int
+    email_sent: bool = False
 
 
 class SwitchTenantResponse(BaseModel):

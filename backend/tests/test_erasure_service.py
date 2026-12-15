@@ -177,6 +177,9 @@ async def _seed_patient_graph(db, tmp_path: Path) -> dict:
         patient_id=patient.id,
         examination_id=examination.id,
         vaccine_code={"text": "Vaccine"},
+        # FHIR R4 Immunization.occurrence[x] is 1..1: an undated record is not
+        # exportable, and the write service rejects it.
+        administered_at=datetime(2026, 1, 15, 9, 0, tzinfo=UTC),
     )
     device = DeviceModel(
         tenant_id=tenant.id, patient_id=patient.id, device_name=[{"name": "Watch"}]

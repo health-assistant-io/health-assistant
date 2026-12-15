@@ -14,6 +14,7 @@ from app.services.analytics.types import (
     UserModel,
     select,
 )
+from app.services.biomarkers.observation_normalizer import is_unit_unconverted
 
 
 async def get_dashboard_data(
@@ -215,8 +216,14 @@ async def get_dashboard_data(
                 val = obs.value_quantity.get("value") if obs.value_quantity else obs.value_string
 
             if val is not None:
-                # Basic interpretation
-                status = await _get_observation_status(name, val, obs)
+                # Basic interpretation. A row the unit chokepoint could not
+                # convert (BUG-008) keeps its printed unit: never score it
+                # against the preferred-unit standard ranges.
+                status = (
+                    "Unknown"
+                    if is_unit_unconverted(obs)
+                    else await _get_observation_status(name, val, obs)
+                )
 
                 unique_labs[name] = {
                     "name": name,

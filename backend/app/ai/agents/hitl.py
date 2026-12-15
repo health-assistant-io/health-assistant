@@ -461,6 +461,7 @@ async def resume_after_hitl(
 
     from app.ai.agents.chat_agent import (
         build_chat_tools,
+        filter_chat_tools,
         reconstruct_history,
         stream_events_as_sse,
     )
@@ -469,6 +470,13 @@ async def resume_after_hitl(
         chat_engine_iter,
         resume_interrupted_chat_graph,
     )
+    from app.ai.personas.compose import compose_system_prompt, prompt_hash
+    from app.ai.personas.resolve import (
+        personas_enabled,
+        rehydrate_snapshot,
+        resolve_turn_persona,
+    )
+    from app.ai.personas.service import PersonaService
     from app.models.chat_model import ChatSession as _ChatSession
     from app.services.chat.chat_branching import card_thread_key
 
@@ -539,14 +547,58 @@ async def resume_after_hitl(
 
     patient_id = str(session.patient_id) if session.patient_id else None
     # Resume turns don't carry exam context.
-    tools = await build_chat_tools(
+    all_tools = await build_chat_tools(
         db, tenant_id, patient_id, user_id, examination_id=None, label="resume"
     )
+
+    snapshot = None
+    bound_keys: list[str] | None = None
+    if await personas_enabled(db):
+        snapshot = await rehydrate_snapshot(
+            db,
+            target.metadata_json if target is not None else None,
+            session=session,
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+        if snapshot is None:
+            snapshot = await resolve_turn_persona(
+                db, session=session, tenant_id=tenant_id, user_id=user_id
+            )
+        if snapshot is not None and snapshot.enabled:
+            if snapshot.bound_tool_keys:
+                # Frozen at card-create time: reuse the exact set, never
+                # re-resolve a resumed turn against mutable defaults.
+                bound_keys = list(snapshot.bound_tool_keys)
+                tools = filter_chat_tools(all_tools, bound_keys)
+            else:
+                binding = await PersonaService(db).resolve_tools(
+                    snapshot,
+                    tenant_id=tenant_id,
+                    tool_names=[tool.name for tool in all_tools],
+                )
+                snapshot.bound_tool_keys = tuple(binding["bound"])
+                snapshot.tool_policy_hash = binding["tool_policy_hash"]
+                bound_keys = list(binding["bound"])
+                tools = filter_chat_tools(all_tools, bound_keys)
+        else:
+            tools = all_tools
+    else:
+        tools = all_tools
 
     llm = await ai_provider_service.get_llm("chat", tenant_id=tenant_id, user_id=user_id)
     llm_with_tools = llm.bind_tools(tools) if tools else llm
 
-    system_prompt = build_resume_system_prompt()
+    if snapshot is not None and snapshot.enabled:
+        system_prompt = compose_system_prompt(
+            task="resume",
+            snapshot=snapshot,
+            bound_tool_keys=bound_keys,
+            full_tool_keys=[tool.name for tool in all_tools],
+        )
+        snapshot = snapshot.with_prompt_hash(prompt_hash(system_prompt, summary))
+    else:
+        system_prompt = build_resume_system_prompt()
     history = await reconstruct_history(
         chat_session_service, session_id, user_id, tenant_id, system_prompt, summary
     )
@@ -580,6 +632,8 @@ async def resume_after_hitl(
             tenant_id=tenant_id,
             thread_id=resume_thread_id,
             turn_parent_id=continuation_parent_id,
+            bound_tool_keys=bound_keys,
+            persona_snapshot=snapshot,
         )
         if resume_thread_id is not None
         else None
@@ -606,6 +660,8 @@ async def resume_after_hitl(
         tenant_id=tenant_id,
         thread_id=resume_thread_id,
         turn_parent_id=continuation_parent_id,
+        bound_tool_keys=bound_keys,
+        persona_snapshot=snapshot,
     )
     async for frame in stream_events_as_sse(loop):
         yield frame

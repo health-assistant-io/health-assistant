@@ -203,6 +203,37 @@ class Notification(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
         }
 
 
+class NotificationDedupClaim(Base, UUIDMixin, TenantMixin, TimestampMixin):
+    """Durable dedupe claim for a ``(tenant_id, dedup_key)`` emission (W2.0c).
+
+    The lookup-then-insert digest collapse in :func:`emit` is racy: two
+    concurrent passes can both miss each other and insert twice. This row is
+    the durable sent marker — one row per live key, claimed with
+    ``INSERT … ON CONFLICT DO UPDATE … WHERE expires_at <= now()`` so exactly
+    one writer wins and an expired window can be re-claimed. It carries ids
+    only (no content); retention is transient — the owners purge expired rows
+    on each scheduled pass.
+    """
+
+    __tablename__ = "notification_dedup_claims"
+
+    dedup_key = Column(String(64), nullable=False)
+    notification_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("notifications.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "dedup_key",
+            name="uq_notification_dedup_claims_tenant_key",
+        ),
+    )
+
+
 class NotificationRecipient(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
     """Per-user inbox state for a notification (the fan-out result).
 
@@ -362,6 +393,26 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     # (user_id, device_id) pair identifies a single device end-to-end.
     device_id = Column(String(255), nullable=False)
 
+    # The integration instance that registered this endpoint. Delivery is by
+    # owner (a user may have several integrations), but the challenge handshake
+    # scopes a pending endpoint to exactly this instance so another leaked
+    # bridge credential cannot confirm it. NULL for rows registered before
+    # the challenge handshake existed — and after their integration is deleted:
+    # SET NULL (not CASCADE) keeps the device reachable for the revocation
+    # notice that must still be delivered to it.
+    integration_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("user_integrations.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    # Non-NULL while the endpoint is *pending*: the server pushed this one-time
+    # challenge to ``endpoint_url`` and only a caller that received it can
+    # confirm the endpoint. Confirmation clears it; delivery and
+    # ``_has_push_subscription`` require it NULL.
+    challenge_id = Column(String(64), nullable=True)
+
     # ``unifiedpush`` (HTTP POST to a user-chosen distributor endpoint) or
     # ``fcm`` (Firebase Cloud Messaging). Stored as a free-form string — the
     # dispatch task switches on it; we deliberately do NOT bind this to a
@@ -382,8 +433,22 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
     # App/client metadata for the "Where am I signed in" list.
     app_version = Column(String(64), nullable=True)
     user_agent = Column(String(512), nullable=True)
+    # IANA zone the device schedules its local reminders in (W2 timezone
+    # contract). The server uses it for this patient's reminder/escalation
+    # occurrences when present; absent falls back to user → tenant → UTC.
+    timezone = Column(String(64), nullable=True)
 
     is_active = Column(Boolean, default=True, nullable=False)
+    # The app reports whether its local medication reminders are currently on.
+    # False (the default, and what an older app that omits the field
+    # registers) means the server must keep emitting medication reminders:
+    # a bound device that schedules nothing must never create a silent gap.
+    reminders_enabled = Column(
+        Boolean,
+        default=False,
+        nullable=False,
+        server_default="false",
+    )
     last_seen_at = Column(
         DateTime(timezone=True),
         nullable=True,
@@ -402,7 +467,9 @@ class MobilePushTarget(Base, UUIDMixin, TenantMixin, TimestampMixin):
             "encryption_pubkey": ("set" if self.encryption_pubkey else None),
             "app_version": self.app_version,
             "user_agent": self.user_agent,
+            "timezone": self.timezone,
             "is_active": self.is_active,
+            "reminders_enabled": self.reminders_enabled,
             "last_seen_at": self.last_seen_at.isoformat() if self.last_seen_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
@@ -436,6 +503,11 @@ Index(
     "ix_mobile_push_targets_user_active",
     MobilePushTarget.user_id,
     MobilePushTarget.is_active,
+)
+Index(
+    "ix_mobile_push_targets_integration_challenge",
+    MobilePushTarget.integration_id,
+    MobilePushTarget.challenge_id,
 )
 UniqueConstraint(
     MobilePushTarget.user_id,

@@ -60,13 +60,23 @@ export const getObservationStatus = (o: Observation | null | undefined): string 
   const val = o.normalized_value ?? o.raw_value ?? o.value_quantity?.value;
   let min: number | null | undefined;
   let max: number | null | undefined;
-  const range = o.lab_reference_range;
-  if (range && typeof range === 'object') {
-    min = (range as any).min ?? (range as any).low?.value;
-    max = (range as any).max ?? (range as any).high?.value;
+  // The backend resolved this range through the single resolver (printed lab
+  // range → stratified catalog row → default). Trust it directly so the badge
+  // cannot disagree with the API. The client-side resolution below is only a
+  // display fallback for responses that predate the field.
+  const resolved = o.resolved_reference_range;
+  if (resolved) {
+    min = resolved.min ?? null;
+    max = resolved.max ?? null;
+  } else {
+    const range = o.lab_reference_range;
+    if (range && typeof range === 'object') {
+      min = (range as any).min ?? (range as any).low?.value;
+      max = (range as any).max ?? (range as any).high?.value;
+    }
+    if (min == null) min = o.biomarker_reference_range_min;
+    if (max == null) max = o.biomarker_reference_range_max;
   }
-  if (min == null) min = o.biomarker_reference_range_min;
-  if (max == null) max = o.biomarker_reference_range_max;
   return computeStatus(val, min, max, codeableText(o.interpretation));
 };
 

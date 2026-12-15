@@ -429,6 +429,11 @@ class FhirServerProvider(BaseHealthProvider):
 
         async with AsyncSessionLocal() as db:
             await map_observations_to_biomarkers(db, orm_obs)
+            from app.services.biomarkers.blood_pressure import (
+                group_blood_pressure_readings,
+            )
+
+            group_blood_pressure_readings(orm_obs)
             for obs in orm_obs:
                 if not obs.performer:
                     obs.performer = [

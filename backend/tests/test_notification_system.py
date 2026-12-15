@@ -301,6 +301,13 @@ async def _make_biomarker(tenant_id, low=70.0, high=100.0) -> BiomarkerDefinitio
     return bio
 
 
+async def _disable_default_rule(tenant, patient) -> None:
+    """Isolate a test to its authored rule(s); W2.0.6 seeds a wildcard default."""
+    rule = await notification_rule_service.ensure_default_rule(tenant, patient.id)
+    if rule is not None:
+        await notification_rule_service.update_rule(rule.id, {"enabled": False}, tenant)
+
+
 @pytest.mark.asyncio
 async def test_rule_threshold_match_fires(monkeypatch):
     monkeypatch.setattr(notification_service, "publish_message", AsyncMock())
@@ -309,6 +316,7 @@ async def test_rule_threshold_match_fires(monkeypatch):
     user = await _make_user(tenant, email_suffix="rule")
     patient = await _make_patient(tenant, user_id=user.id)
     bio = await _make_biomarker(tenant, low=70, high=100)
+    await _disable_default_rule(tenant, patient)
 
     await notification_rule_service.create_rule(
         {
@@ -406,6 +414,7 @@ async def test_rule_cooldown_suppresses_second_fire(monkeypatch):
     user = await _make_user(tenant, email_suffix="cd")
     patient = await _make_patient(tenant, user_id=user.id)
     bio = await _make_biomarker(tenant)
+    await _disable_default_rule(tenant, patient)
 
     await notification_rule_service.create_rule(
         {

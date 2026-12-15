@@ -9,9 +9,10 @@
  *      (plural-aware: `key_one` + `key_other` also satisfy it);
  *   2. a key that resolves to an object (a mis-nested catalogue entry) fails —
  *      i18next renders the key, not the object, so it is a user-visible bug;
- *   3. `el.json` has exactly the `en.json` key set — no gaps, no orphans;
- *   4. interpolation placeholders match between the two locales, so a Greek
- *      string can never drop or invent a `{{variable}}`.
+ *   3. every shipped locale declares the source key set, CLDR-aware: `es`/`fr`
+ *      add `_many`, `zh-Hans` has `_other` only (no `_one`);
+ *   4. interpolation placeholders match between every locale and the source;
+ *   5. no locale has an empty value.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,12 +20,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import en from '../locales/en.json';
-import el from '../locales/el.json';
+import { SHIPPED_LOCALES, SOURCE_LOCALE } from '../lib/locales';
 
 type Node = Record<string, unknown>;
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LOCALES = { el } as Record<string, Node>;
+const LOCALES_DIR = join(SRC, 'locales');
+const TARGET_LOCALES = SHIPPED_LOCALES.filter((locale) => locale !== SOURCE_LOCALE);
 
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'tests', '__tests__']);
 
@@ -123,8 +125,57 @@ function placeholders(value: string): string[] {
   return [...value.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]).sort();
 }
 
+// The CLDR categories the family translation manager requires per locale
+// (`check_translations.py` PLURAL_CATEGORIES). es/fr select `many`; Chinese
+// selects only `other`, so it carries no `_one` key.
+const PLURAL_CATEGORIES: Record<string, readonly string[]> = {
+  en: ['one', 'other'],
+  el: ['one', 'other'],
+  de: ['one', 'other'],
+  es: ['one', 'many', 'other'],
+  fr: ['one', 'many', 'other'],
+  'zh-Hans': ['other'],
+};
+const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
+
 const EN = flatten(en as Node);
 const EN_KEYS = new Set(EN.keys());
+
+const LOCALES: Record<string, Node> = Object.fromEntries(
+  TARGET_LOCALES.map((locale) => [
+    locale,
+    JSON.parse(readFileSync(join(LOCALES_DIR, `${locale}.json`), 'utf8')) as Node,
+  ]),
+);
+
+/** A plural family exists only when the source has both `_one` and `_other`. */
+function pluralFamilyBases(sourceKeys: Set<string>): Set<string> {
+  const bases = new Set<string>();
+  for (const key of sourceKeys) {
+    if (!key.endsWith('_one')) continue;
+    const base = key.slice(0, -'_one'.length);
+    if (sourceKeys.has(`${base}_other`)) bases.add(base);
+  }
+  return bases;
+}
+
+/** The target key set this locale must declare, CLDR-aware. */
+function expectedKeys(locale: string): Set<string> {
+  const required = PLURAL_CATEGORIES[locale];
+  const bases = pluralFamilyBases(EN_KEYS);
+  const familyKeys = new Set<string>();
+  for (const base of bases) {
+    for (const suffix of PLURAL_SUFFIXES) {
+      const key = `${base}_${suffix}`;
+      if (EN_KEYS.has(key)) familyKeys.add(key);
+    }
+  }
+
+  const expected = new Set<string>();
+  for (const key of EN_KEYS) if (!familyKeys.has(key)) expected.add(key);
+  for (const base of bases) for (const category of required) expected.add(`${base}_${category}`);
+  return expected;
+}
 
 describe('i18n audit — code keys resolve and locales stay in sync', () => {
   it('resolves every static t() key in en.json', () => {
@@ -174,10 +225,11 @@ describe('i18n audit — code keys resolve and locales stay in sync', () => {
     expect(stale.sort()).toEqual([]);
   });
 
-  it.each(Object.keys(LOCALES))('%s declares exactly the source key set', (locale) => {
+  it.each(Object.keys(LOCALES))('%s declares the CLDR-complete source key set', (locale) => {
     const target = new Set(flatten(LOCALES[locale]).keys());
-    const missing = [...EN_KEYS].filter((key) => !target.has(key));
-    const extra = [...target].filter((key) => !EN_KEYS.has(key));
+    const expected = expectedKeys(locale);
+    const missing = [...expected].filter((key) => !target.has(key));
+    const extra = [...target].filter((key) => !expected.has(key));
     expect(missing.sort()).toEqual([]);
     expect(extra.sort()).toEqual([]);
   });

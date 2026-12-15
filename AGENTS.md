@@ -31,7 +31,7 @@ core/
 ```bash
 # Backend (needs the dev DB up: docker/docker-compose.dev-db.yml)
 ./scripts/run-dev.sh                          # honcho: backend + worker + beat + flower + frontend
-cd backend && ./run-tests.sh [tests/test_x.py] # pytest (async; requires the migrated test DB)
+cd backend && ./run-tests.sh [test_x.py]      # pytest (async; requires the migrated test DB)
 cd backend && ruff check && ruff format        # lint/format
 bash scripts/install.selftest.sh              # install path (offline; no Docker daemon)
 # Frontend
@@ -40,6 +40,9 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
 - Backend tests: `backend/pyproject.toml` `[tool.pytest.ini_options]`
   (`asyncio_mode=auto`, `.env.test`). Real Postgres test DB required
   (`conftest.py` runs `alembic upgrade head`).
+- `./run-tests.sh` accepts `test_x.py`, `tests/test_x.py` and a directory
+  (`tests/` or a subdirectory such as `fixtures`); the plain and prefixed
+  file forms resolve to the same file.
 - `PYTHONPATH=.` from `backend/` — the extension subsystem is an ordinary
   `app.*` package (`app/extensions/`).
 
@@ -61,14 +64,18 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
   Neuronection assistants) — extend the library rather than forking it; its
   repo documents the contribution flow.
 - **Translations ship complete, in the same change**: `frontend/src/locales/en.json`
-  is the source of truth and `el.json` must match it key-for-key
+  is the source of truth and every shipped locale (`el`, `es`, `de`, `fr`,
+  `zh-Hans`) must match it CLDR-complete — `es`/`fr` add `_many`, `zh-Hans`
+  carries `_other` only
   (`python3 scripts/translations/check_translations.py` — the family manager,
   CI-gated). Four walls guard it: that gate (dictionary ↔ dictionary),
   `frontend/src/tests/i18n.audit.test.ts` (static `t()` keys + dynamic
   families), `backend/tests/test_frontend_i18n_keys.py` (keys the backend
   emits: labels, settings options, setup steps, seeded event copy), and
   `scripts/translations/inventory.py --check` (reachability — no key that
-  nothing renders). Never leave
+  nothing renders). `scripts/check-zh-hans.mjs` is the H3-substitute Chinese
+  gate (Traditional characters, 您/你 mixing, placeholders, untranslated
+  strings, absent/empty catalogue). Never leave
   an English `defaultValue` where a key belongs: a missing key renders the raw
   key to the user. See `docs/DEVELOPMENT.md § Internationalization`.
 

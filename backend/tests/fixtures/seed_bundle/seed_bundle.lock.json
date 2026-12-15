@@ -1,0 +1,23 @@
+{
+  "contract": "seed-bundle-lock",
+  "schema": 1,
+  "repository": "https://example.invalid/health-assistant-seeds.git",
+  "ref": "v2026.12.04.1",
+  "commit": "0000000000000000000000000000000000000000",
+  "pack": {
+    "id": "neuronection-seed-bundle-fixture",
+    "version": "1.0.0",
+    "published_digest": "sha256:48f876efb3333e8aea99e5f71285d5278417c27ee4a53605890b6e3f646dd9b8",
+    "derived_digest": "sha256:dbbbace30a4ffceb2bb491967eb8a71f9fa06372e507dd9e2fec1bfd93eb8a07"
+  },
+  "files": [
+    {
+      "path": "items/medications.json",
+      "sha256": "c45c35612d2a77d80ada3fd1b278f249492916734e6c17631ad062955216b7a0"
+    },
+    {
+      "path": "items/allergies.json",
+      "sha256": "57a3394e0d37f24d12970a44a6f66712f019a856f08d9ce9871a1b84f528e7a0"
+    }
+  ]
+}

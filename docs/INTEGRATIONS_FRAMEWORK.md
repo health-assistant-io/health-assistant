@@ -117,9 +117,12 @@ Adding a connector is an **extension plus rows, never a migration**:
    registration + canonical units), `ingest_documents` (the canonical document
    pipeline, OCR via the AI gateway) and `ingest_appointments` (examinations +
    clinical events). Dedup keys are the 2026-07 convention: documents/exams/
-   events use `source_integration_id` + `external_id`; observations and
-   telemetry rows dedup on their natural key (patient, timestamp, metric
-   identity/value or device).
+   events/observations use `source_integration_id` + `external_id` (a
+   corrected observation with the same identity updates its row; a replayed
+   one writes nothing); observations without an upstream id fall back to their
+   natural key and flag a same-time/same-code row with another value as a
+   `possible_duplicate`; telemetry rows dedup on their natural key (patient,
+   timestamp, metric identity/value or device).
 6. Failures are typed: raise the charter codes (`auth`, `rate-limited`,
    `net-denied`, `protocol`, …). `run_sync` writes an
    `IntegrationSyncLog` row with `error_class` and updates

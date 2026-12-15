@@ -21,6 +21,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 
@@ -120,4 +121,19 @@ Index(
     "ix_notification_rule_patient",
     NotificationRule.patient_id,
     NotificationRule.enabled,
+)
+# W2.0.6: at most one seeded "any out-of-range result" rule per tenant/patient.
+# The partial index is the concurrency arbiter for the lazy ensure — two first
+# observations for the same patient cannot create two defaults. It deliberately
+# does not constrain a user-authored per-biomarker rule (a non-null
+# ``biomarker_id`` fails the predicate).
+Index(
+    "uq_notification_rule_default_out_of_range",
+    NotificationRule.tenant_id,
+    NotificationRule.patient_id,
+    unique=True,
+    postgresql_where=text(
+        "rule_type = 'OUT_OF_NORMAL_RANGE' AND biomarker_id IS NULL "
+        "AND patient_id IS NOT NULL"
+    ),
 )

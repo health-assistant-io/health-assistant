@@ -18,6 +18,7 @@ from app.extensions.builtin.health_assistant_bridge.provider import HealthAssist
 from app.models.biomarker_model import BiomarkerDefinition, Unit
 from app.models.enums import CatalogScope
 from app.models.fhir.patient import Patient
+from app.models.integration_principal import IntegrationPrincipal
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
@@ -38,6 +39,9 @@ async def _purge_catalog_data(
     tids = [t for t in tenant_ids if t]
     async with AsyncSessionLocal() as db:
         if tids:
+            await db.execute(
+                delete(IntegrationPrincipal).where(IntegrationPrincipal.tenant_id.in_(tids))
+            )
             await db.execute(delete(UserIntegration).where(UserIntegration.tenant_id.in_(tids)))
             await db.execute(
                 delete(BiomarkerDefinition).where(BiomarkerDefinition.tenant_id.in_(tids))

@@ -55,6 +55,23 @@ async def test_handle_api_request_status(provider, integration_mock):
     assert "ai_assistant" in result["bridge_features"]
     assert "ai_streaming" in result["bridge_features"]
     assert "exam_enrichment" in result["bridge_features"]
+    # Runtime kill-switch surface: present (empty by default) so a paired
+    # client resolves every gated route in this one request.
+    assert result["surface_flags"] == []
+
+
+@pytest.mark.asyncio
+async def test_status_reports_enabled_surface_flags(provider, integration_mock, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_TIMELINE_ENABLED", True)
+    monkeypatch.setattr(settings, "BRIDGE_SUMMARY_ENABLED", True)
+
+    result = await provider.handle_api_request(
+        integration=integration_mock, path="status", method="GET", request=MagicMock()
+    )
+
+    assert result["surface_flags"] == ["timeline", "summary"]
 
 
 @pytest.mark.asyncio
@@ -110,8 +127,11 @@ async def test_handle_api_request_sync(mock_save, provider, integration_mock):
     side_effect=RuntimeError("db password=super-secret DSN /srv/private"),
 )
 async def test_handle_api_request_sync_failure_is_typed(mock_save, provider, integration_mock):
-    """F22: ``POST /sync`` is a machine surface. A failure answers a typed
-    code + stable detail instead of echoing the raw exception string."""
+    """F22 + BRG-001: ``POST /sync`` is a machine surface. A failure is a typed
+    non-2xx error (code + stable detail), not a 200 with ``success: false``, and
+    never echoes the raw exception string."""
+    from app.extensions.sdk import BridgeError
+
     request_mock = AsyncMock()
     request_mock.json.return_value = {
         "client_version": "1.0",
@@ -121,16 +141,43 @@ async def test_handle_api_request_sync_failure_is_typed(mock_save, provider, int
         ],
     }
 
-    result = await provider.handle_api_request(
-        integration=integration_mock, path="sync", method="POST", request=request_mock
-    )
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration_mock, path="sync", method="POST", request=request_mock
+        )
 
-    assert result == {
-        "success": False,
-        "error_code": "io",
-        "error": "Internal processing error.",
+    assert exc.value.status_code == 500
+    assert exc.value.code == "io"
+    assert "super-secret" not in str(exc.value)
+
+
+@pytest.mark.asyncio
+@patch(
+    "app.extensions.builtin.health_assistant_bridge.provider.HealthAssistantBridgeProvider._process_and_save_sync_data"
+)
+async def test_handle_api_request_sync_rejects_over_cap(mock_save, provider, integration_mock):
+    """BRG-005: a batch beyond MAX_SYNC_RECORDS answers 413 before any write."""
+    from app.extensions.builtin.health_assistant_bridge.provider import MAX_SYNC_RECORDS
+    from app.extensions.sdk import BridgeError
+
+    request_mock = AsyncMock()
+    request_mock.json.return_value = {
+        "client_version": "1.0",
+        "source_system": "test",
+        "records": [
+            {"type": "quantitative", "name": f"M{i}", "value": 1.0}
+            for i in range(MAX_SYNC_RECORDS + 1)
+        ],
     }
-    assert "super-secret" not in str(result)
+
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration_mock, path="sync", method="POST", request=request_mock
+        )
+
+    assert exc.value.status_code == 413
+    assert exc.value.code == "payload_too_large"
+    mock_save.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -431,6 +478,11 @@ async def test_read_observations_latest_scopes_to_bound_patient(provider, integr
     mock_session_local, _ = _mock_session_local()
     with (
         patch("app.core.database.AsyncSessionLocal", mock_session_local),
+        patch.object(
+            provider,
+            "_authorize_patient_read",
+            new=AsyncMock(return_value=None),
+        ),
         patch(
             "app.extensions.builtin.health_assistant_bridge.provider.list_observations_latest",
             create=True,

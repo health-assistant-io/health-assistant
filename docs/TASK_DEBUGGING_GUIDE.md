@@ -164,8 +164,8 @@ Expected shape:
 ```
 
 If `provider` is `null` or `is_active: false`, configure it via
-`/ai-config/providers` + `/ai-config/task-assignments` (or the AI Configuration
-admin page). See [AI_SYSTEM.md](AI_SYSTEM.md).
+`/ai/providers` + `/ai/tasks` (or the AI Configuration admin page; the old
+`/ai-config` paths remain for one compatibility window). See [AI_SYSTEM.md](AI_SYSTEM.md).
 
 ---
 
@@ -196,7 +196,7 @@ What to look for:
 | `ocr_start` stage with no completion log | Upstream provider hang or 5xx | Check provider status page; verify API key |
 | `FileNotFoundError` (any stage) | Source file moved/deleted/permissions | Verify `HA_UPLOAD_DIR`; restore file; retry |
 | `pydicom` error / DICOM processing failure | pydicom couldn't read the `.dcm` | File corrupt; re-upload |
-| Upstream `401 Unauthorized` | AI provider API key invalid | Rotate key in `/ai-config/providers/{id}` |
+| Upstream `401 Unauthorized` | AI provider API key invalid | Rotate key in `/ai/providers/{id}` |
 | Upstream `429 Too Many Requests` | Provider rate limit | Reduce concurrency or upgrade plan |
 | `RuntimeError: Event loop is closed` | Per-task engine reuse bug | Ensure workers run current code (audit A7 fixed) |
 | No log lines at all for the task_id | Worker didn't pick it up | Step 2 (worker alive? beat scheduling?) |
@@ -279,7 +279,7 @@ LIMIT 50;
 | Many rows stuck at `0%`, no error logged | Celery worker not running | Step 2 |
 | `config_check` error in logs | AI provider inactive or assignment missing | Step 3 |
 | `FileNotFoundError` in logs | Source file missing from `HA_UPLOAD_DIR` | Restore file or delete the document row |
-| `upstream 401 Unauthorized` | AI provider API key invalid | Rotate key in `/ai-config/providers/{id}` |
+| `upstream 401 Unauthorized` | AI provider API key invalid | Rotate key in `/ai/providers/{id}` |
 | `upstream 429 Too Many Requests` | Provider rate limit | Reduce concurrency or upgrade plan |
 | DICOM `pydicom` error | File not valid DICOM | Re-upload; convert to images first |
 | Row marked `failed` immediately on retry | Validation/concurrency error | Read the structured `data.error_message` |

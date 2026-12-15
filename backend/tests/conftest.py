@@ -1,6 +1,7 @@
 import os
 import re
 import tempfile
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -12,6 +13,15 @@ from httpx import ASGITransport, AsyncClient
 # explicitly configured one.
 os.environ.setdefault("HA_UPLOAD_DIR", tempfile.mkdtemp(prefix="ha-test-uploads-"))
 
+# The catalog authoring home is the seeds repository; the suite runs offline
+# against a committed frozen snapshot (never the real published catalog and
+# never a sibling checkout). Set before Settings/app imports so every reader
+# resolves through ``seed_content_home``. Tests that exercise the resolver or
+# the baked bundle override/clear this explicitly.
+os.environ.setdefault(
+    "HA_SEEDS_DIR", str(Path(__file__).resolve().parent / "fixtures" / "seed_catalog")
+)
+
 from app.core.authz.enforce import get_optional_session_user
 from app.core.security import get_current_user
 from app.main import app
@@ -19,6 +29,24 @@ from app.main import app
 # The data tables the truncate pass must NOT clear (ops-owned state): the
 # migration head marker alembic writes for /ready, and the backup ledger.
 _TRUNCATE_EXEMPT_TABLES = ("migration_state", "backup_runs")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _reachable_app_url():
+    """Pin the public origin for the suite.
+
+    Share links are minted against ``APP_URL`` and refused when it is loopback
+    (a link only the server could open). Without this, the suite's behaviour
+    depended on whichever ``.env`` the developer happened to have: a checkout
+    with ``APP_URL=http://localhost`` saw refusals, CI saw the config default.
+    Tests that need a specific origin set it on the settings object themselves.
+    """
+    from app.core.config import settings
+
+    previous = settings.APP_URL
+    settings.APP_URL = "https://health.test"
+    yield
+    settings.APP_URL = previous
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -178,6 +206,19 @@ def run_migrations():
         conn.commit()
     finally:
         conn.close()
+
+    # Persona built-ins are migration data too; the truncate above wipes them,
+    # so re-seed through the same idempotent function before any test runs.
+    from sqlalchemy import create_engine
+
+    from app.ai.personas.builtins import seed_builtins
+
+    seed_engine = create_engine(settings.HA_DATABASE_URL.replace("+asyncpg", "+psycopg2"))
+    try:
+        with seed_engine.begin() as seed_conn:
+            seed_builtins(seed_conn)
+    finally:
+        seed_engine.dispose()
 
     # LangGraph's checkpoint tables are runtime-managed (not in the migration
     # lane): ``AsyncPostgresSaver.setup()`` creates them with
@@ -341,6 +382,8 @@ _AUDIT_WRITE_MODULES: tuple[str, ...] = (
     "app.core.authz.enforce",
     "app.services.auth.patient_grants",
     "app.services.tenancy.tenant_admin_service",
+    "app.ai.providers.service",
+    "app.ai.providers.setup",
 )
 
 
@@ -364,3 +407,35 @@ def stub_audit_write():
     finally:
         for p in patches:
             p.stop()
+
+
+# --- Persona fixtures (plan 87c T2) ---------------------------------------
+
+
+async def _set_personas_enabled(value: bool) -> None:
+    from app.core.database import AsyncSessionLocal
+    from app.models.system_setting import SystemSetting
+
+    async with AsyncSessionLocal() as db:
+        await SystemSetting.set_value(db, "ai.personas_enabled", value)
+
+
+@pytest_asyncio.fixture
+async def personas_on():
+    """Turn the ``ai.personas_enabled`` flag on for one test, then off."""
+    await _set_personas_enabled(True)
+    try:
+        yield
+    finally:
+        await _set_personas_enabled(False)
+
+
+@pytest_asyncio.fixture
+async def persona_scope():
+    """A fresh tenant + active user for persona tests."""
+    from app.models.enums import Role
+    from tests._auth_helpers import create_tenant, create_user
+
+    tenant_id = await create_tenant("Persona Test Tenant")
+    user = await create_user(role=Role.USER, tenant_id=tenant_id, full_name="Ada Lovelace")
+    return tenant_id, user

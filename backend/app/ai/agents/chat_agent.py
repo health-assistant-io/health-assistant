@@ -18,7 +18,7 @@ Public surface:
 
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from typing import Any
 from uuid import UUID
 
@@ -46,15 +46,20 @@ async def build_chat_tools(
     user_id: UUID | None,
     examination_id: str | None = None,
     label: str = "chat",
+    bound_tool_keys: Iterable[str] | None = None,
 ) -> list[Any]:
     """Assemble the built-in chatbot tools + any integration tools.
 
     Returns an empty list when patient/tenant context is missing (the chatbot
     runs tool-less in that case). Integration-tool load failures are logged
     and swallowed — built-ins still work.
+
+    ``bound_tool_keys`` (plan 87c §4.6.3) filters the assembled surface to the
+    persona-resolved bound set. A hidden built-in is never bound; the executor
+    re-checks the same set.
     """
     if not (patient_id and tenant_id):
-        return []
+        return filter_chat_tools([], bound_tool_keys)
 
     exam_id = UUID(examination_id) if examination_id else None
     tools = get_tools(db, tenant_id, UUID(patient_id), examination_id=exam_id, user_id=user_id)
@@ -67,7 +72,15 @@ async def build_chat_tools(
         logger.warning(
             f"Failed to load integration tools for {label} (continuing with built-ins): {e}"
         )
-    return tools
+    return filter_chat_tools(tools, bound_tool_keys)
+
+
+def filter_chat_tools(tools: list[Any], bound_tool_keys: Iterable[str] | None) -> list[Any]:
+    """Filter an assembled tool list to the persona-resolved bound set."""
+    if bound_tool_keys is None:
+        return tools
+    bound = {str(key) for key in bound_tool_keys}
+    return [tool for tool in tools if getattr(tool, "name", None) in bound]
 
 
 # ---------------------------------------------------------------------------

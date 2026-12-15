@@ -30,6 +30,9 @@ class TenantModel(Base, UUIDMixin, AuditMixin, VersionedMixin, TimestampMixin):
         server_default="true",
         index=True,
     )
+    # Default IANA zone for reminder wall-clock times when the user has
+    # none set (BUG-004). NULL means UTC.
+    timezone = Column(String(64), nullable=True)
     owner_id = Column(
         ForeignKey("users.id", ondelete="SET NULL", use_alter=True),
         nullable=True,
@@ -46,6 +49,7 @@ class TenantModel(Base, UUIDMixin, AuditMixin, VersionedMixin, TimestampMixin):
             "is_active": self.is_active,
             "owner_id": self.owner_id,
             "settings": self.settings,
+            "timezone": self.timezone,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

@@ -5,9 +5,8 @@ principal context exists: the contextvars sit at their closed default, and
 under row-level security a closed context answers zero rows. Unwrapped, the
 boot sequence broke at head: the first-run setup-token count always read 0
 (every boot re-announced setup, and the stale-token clear never ran), the
-stuck-examination cleanup matched nothing, the bundled seed apply could not
-read its NULL-tenant (system) source rows or write new ones, and the demo
-seeder could not seed its tenant.
+stuck-examination cleanup matched nothing, and the demo seeder could not
+seed its tenant.
 
 Every step here therefore plants an explicit
 ``tenant_context.system_scope("boot:<step>")`` around its database work and
@@ -94,19 +93,24 @@ async def cleanup_stuck_examinations() -> int:
             return count
 
 
-async def apply_bundled_seed_pack() -> dict | None:
-    """Apply the bundled seed pack when its digest changed (ADR 0056).
+async def seed_system_vocabularies() -> dict[str, dict[str, int]]:
+    """Keep the three app-only vocabularies current (plan 80 §5.10).
 
-    The bundled pack is the trusted source: boot applies it only when the
-    digest changed (or nothing applied it yet). The applier owns its
-    per-stage transactions and writes provenance + run history + audit.
-    Returns the outcome stats, or ``None`` when the digest is unchanged.
+    Retention policies, proposal kinds and AI task definitions are
+    configuration, not catalog content: boot seeds them and writes **no**
+    catalog rows. The default catalog is an admin-installed source
+    (``default``); boot never applies it. Roles are migration/config, so
+    there is no role seeder.
     """
     from app.core import tenant_context
-    from app.services.seed.bundled_source import apply_bundled_on_boot
+    from app.core.database import AsyncSessionLocal
+    from app.services.seed.service import SeedService
 
-    with tenant_context.system_scope("boot:seed-apply"):
-        return await apply_bundled_on_boot()
+    with tenant_context.system_scope("boot:seed-system"):
+        async with AsyncSessionLocal() as db:
+            stats = await SeedService().seed_system(db)
+            await db.commit()
+            return stats
 
 
 async def initialize_integration_registry() -> None:
@@ -123,16 +127,37 @@ async def initialize_integration_registry() -> None:
 async def seed_demo_data(database_url: str | None = None) -> None:
     """Seed the demo tenant + user + clinical data (§13 guards apply).
 
-    Called only when ``instance_settings.demo_mode`` is true — the seeder
-    itself re-checks both §13 guards (target database named ``*_demo`` +
-    instance ``demo_mode=true``) and raises :class:`~scripts.seed_demo.Refusal`
-    otherwise. Idempotent, so re-running on every boot is cheap.
+    Demo mode is **exempt** from the "boot writes no catalog rows" rule: the
+    demo database is disposable and must show a populated product, so the
+    authoring catalog is seeded first, then the demo tenant/user/clinical
+    data. The seeder itself re-checks both §13 guards (target database named
+    ``*_demo`` + instance ``demo_mode=true``) and raises
+    :class:`~scripts.seed_demo.Refusal` otherwise. Idempotent, so re-running
+    on every boot is cheap.
     """
     from app.core import tenant_context
+    from app.core.config import settings
+    from app.core.database import AsyncSessionLocal
+    from app.services.seed.service import SeedService
+    from scripts.seed_demo import ensure_demo_target
     from scripts.seed_demo import seed as _seed_demo
 
+    url = database_url or settings.HA_DATABASE_URL
+    if url is None:
+        raise RuntimeError("demo mode requires HA_DATABASE_URL")
+    # §13 target guard before any write: a ``demo_mode=true`` instance pointed
+    # at a non-``*_demo`` database must not receive a single catalog row. The
+    # demo seeder re-checks both guards, but that is too late for a catalog it
+    # would have committed first.
+    ensure_demo_target(url)
+
+    with tenant_context.system_scope("boot:demo-catalog"):
+        async with AsyncSessionLocal() as db:
+            await SeedService().seed_catalog(db, include_figures=False)
+            await db.commit()
+
     with tenant_context.system_scope("boot:demo-seed"):
-        await _seed_demo(database_url=database_url)
+        await _seed_demo(database_url=url)
 
 
 async def prepare_first_run_setup_token() -> None:

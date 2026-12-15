@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.processors.nlp import get_nlp_extractor_from_db
 from app.ai.schemas.nlp import UnknownMedicationExtract
 from app.core.authz.permissions import Permission
+from app.models.enums import ExtractionOrigin
 from app.models.fhir.medication import Medication, MedicationCatalog
 from app.models.patient_access_grant import GrantPermission
 from app.schemas.medication import (
@@ -118,7 +119,10 @@ async def add_patient_medication(
     # Handle both schema field 'frequency' and internal 'timing'
     timing_data = getattr(data, "timing", None)
     if not timing_data and hasattr(data, "frequency"):
-        # Map our internal frequency schema to FHIR timing
+        # Map our internal frequency schema to FHIR timing. ``as_needed`` is
+        # not a FHIR Timing field; it is stored beside ``repeat`` so the
+        # scheduler/escalation/digest can read the PRN rule (W2.0c), and the
+        # FHIR projection lifts it to dosage[].asNeededBoolean.
         freq = data.frequency
         if freq:
             timing_data = {
@@ -130,6 +134,8 @@ async def add_patient_medication(
                     "timeOfDay": freq.time_of_day,
                 }
             }
+            if freq.as_needed:
+                timing_data["as_needed"] = True
 
     # ``intent`` is Optional on the schema so the ORM column default
     # (STATEMENT) applies when a caller doesn't specify it; pull it out
@@ -141,6 +147,7 @@ async def add_patient_medication(
         **dump,
         patient_id=patient_id,
         tenant_id=current_user.tenant_id,
+        origin=ExtractionOrigin.MANUAL,
         subject={"reference": f"Patient/{patient_id}"},
         created_by=current_user.user_id,
         source_integration_id=source_integration_id,
@@ -185,6 +192,9 @@ async def add_patient_medication(
             medication_name=new_record.code.get("text", "medication"),
             timing_data=timing_data,
             tenant_id=current_user.tenant_id,
+            start_date=new_record.start_date,
+            end_date=new_record.end_date,
+            status=new_record.status,
         )
 
     return new_record
@@ -239,6 +249,7 @@ async def update_patient_medication(
         return None
 
     update_data = data.model_dump(exclude_unset=True)
+    provided = set(update_data)
 
     # Handle the 'code' field specifically if it's updated
     if update_data.get("code"):
@@ -261,11 +272,17 @@ async def update_patient_medication(
                 "timeOfDay": freq.time_of_day,
             }
         }
+        # A PRN flag survives an edit, and editing a PRN medication back to a
+        # scheduled one removes it (the mapping replaces the whole timing).
+        if freq.as_needed:
+            timing_data["as_needed"] = True
         record.frequency = timing_data
         del update_data["frequency"]
 
     for key, value in update_data.items():
         setattr(record, key, value)
+
+    record.origin = ExtractionOrigin.MANUAL
 
     # FHIR validation gate (audit: write-time gate coverage). Verifies the
     # mutated Medication still projects to a valid MedicationStatement /
@@ -274,14 +291,20 @@ async def update_patient_medication(
     await db.commit()
     await db.refresh(record)
 
-    # Sync triggers if timing or name changed
-    if timing_data or "code" in data.model_dump(exclude_unset=True):
+    # Resync the triggers on every field the schedule depends on — including
+    # status and the prescription window, so completing a course (or moving
+    # its end date) removes the reminder immediately rather than at the next
+    # escalation pass.
+    if timing_data or provided & {"code", "status", "start_date", "end_date"}:
         await NotificationManager.sync_medication_triggers(
             patient_id=record.patient_id,
             medication_id=record.id,
             medication_name=record.code.get("text", "medication"),
             timing_data=record.frequency,
             tenant_id=tenant_id,
+            start_date=record.start_date,
+            end_date=record.end_date,
+            status=record.status,
         )
 
     return record

@@ -1,11 +1,11 @@
 minimumReleaseAgeExclude:
-  - '@neuronection/assistant-ui@0.60.0 || 0.61.0 || 0.64.0 || 0.64.1 || 0.65.0 || 0.67.0 || 0.81.0 || 0.82.0 || 0.86.0 || 0.88.0 || 0.90.0 || 0.91.1'
+  - '@neuronection/assistant-ui@0.60.0 || 0.61.0 || 0.64.0 || 0.64.1 || 0.65.0 || 0.67.0 || 0.81.0 || 0.82.0 || 0.86.0 || 0.88.0 || 0.90.0 || 0.91.1 || 0.94.1 || 0.95.0 || 0.96.0 || 0.97.0 || 0.99.0 || 0.99.1 || 0.99.2'
 
 overrides:
   brace-expansion@1: 1.1.21
   brace-expansion@2: 2.1.7
   brace-expansion@5: 5.0.12
-  dompurify: 3.4.17
+  dompurify: ^3.5.0
   fast-uri: 3.1.9
   follow-redirects: 1.16.2
   katex: 0.19.1

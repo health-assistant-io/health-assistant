@@ -64,7 +64,7 @@ from app.services.audit.audit_service import (
     OUTCOME_OK,
     log_audit_action,
 )
-from app.services.auth import passkeys
+from app.services.auth import passkeys, step_up
 from app.services.tenancy.tenant_admin_service import TenantAdminService
 
 router = APIRouter(prefix="/admin/tenants", tags=["admin-tenants"])
@@ -191,6 +191,7 @@ async def hard_delete_tenant(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     tid = _coerce_uuid(tenant_id)
+    await step_up.enforce(current_user, step_up.StepUpAction.DELETE)
     await _svc(db).hard_delete_tenant(
         tid, confirm_name=body.confirm_name, actor_id=current_user.user_id
     )
@@ -224,6 +225,7 @@ async def switch_into_tenant(
             detail="Cannot switch tenants while already in a switched session. Exit first.",
         )
     tid = _coerce_uuid(tenant_id)
+    await step_up.enforce(current_user, step_up.StepUpAction.TENANT_SWITCH)
     result = await _svc(db).switch_into_tenant(tid, actor=current_user)
     set_session_cookies(
         response,
@@ -291,6 +293,7 @@ async def update_tenant_user(
 ) -> TenantUserResponse:
     tid = _coerce_uuid(tenant_id)
     uid = _coerce_uuid(user_id, field="user_id")
+    await step_up.enforce(current_user, step_up.StepUpAction.ROLE_CHANGE)
     user = await _svc(db).update_tenant_user(tid, uid, payload, actor_id=current_user.user_id)
     return await _tenant_user_response(user)
 
@@ -322,6 +325,7 @@ async def set_tenant_user_mfa(
     """
     tid = _coerce_uuid(tenant_id)
     uid = _coerce_uuid(user_id, field="user_id")
+    await step_up.enforce(current_user, step_up.StepUpAction.MFA_CHANGE)
     if current_user.role != Role.SYSTEM_ADMIN.value and str(current_user.tenant_id) != str(tid):
         await log_audit_action(
             required=True,

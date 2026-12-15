@@ -51,14 +51,14 @@ core/
 - **tenants**: Multi-tenant isolation (id, name, settings)
 - **users**: Identity & Auth (id, tenant_id, email, role, settings)
 - **fhir_organizations**: Hierarchical grouping (id, tenant_id, name, org_type, part_of_id, created_at, updated_at, deleted_at)
-- **fhir_patients**: Clinical profiles (id, tenant_id, user_id, name, gender, birth_date, mrn)
+- **fhir_patients**: Clinical profiles (id, tenant_id, user_id, name, gender, sex_at_birth (optional clinical sex; reference ranges stratify on it and fall back to gender only while unset), birth_date, mrn)
 - **clinical_event_types**: Blueprint for specific journeys. Contains `metadata_schema` for dynamic field rendering, `schedule_kind` for calendar rendering, and a NOT NULL `category_concept_id` FK → `concepts.id` (event_category). See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md) for the seed JSON schema and field reference.
 - **clinical_events**: Longitudinal health journeys (patient_id, type_id, status, `event_metadata`). Episodes live in the child table `clinical_event_occurrences` (the former JSONB `occurrences` column is gone — one source of truth). See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md).
 - **event_examination_links**: Many-to-many relationship between events and examinations with clinical reasoning.
 - **examinations**: Clinical visit containers (id, patient_id, organization_id, examination_date, notes, patient_notes, `category_concept_id` FK → `concepts.id`)
 - **doctors**: Care team profiles (id, tenant_id, user_id, name, `specialty_concept_id` FK → `concepts.id`, license_number, contact_info)
 - **documents**: File tracking (id, owner_id, filename, file_path, status, progress, extracted_text, entities, `category_concept_id` FK → `concepts.id`)
-- **fhir_observations**: Biomarkers/Vitals (id, `patient_id` FK → `fhir_patients.id` ON DELETE CASCADE, `document_id` FK → `documents.id` ON DELETE SET NULL, biomarker_id, raw_value, normalized_value, relative_score, effective_datetime). Stores numeric results in `value_quantity`, free-text in `value_string`, and categorical STATE biomarker values in `value_codeableConcept`. Multi-state panels use `component[]`.
+- **fhir_observations**: Biomarkers/Vitals (id, `patient_id` FK → `fhir_patients.id` ON DELETE CASCADE, `document_id` FK → `documents.id` ON DELETE SET NULL, `source_integration_id` + `external_id` integration identity (partial unique index — a corrected result updates its row), biomarker_id, raw_value, normalized_value, relative_score, `meta_data` write-path flags (e.g. `unit_unconverted`), `reading_id` (nullable key grouping the rows of ONE reading — a blood-pressure panel or its separate systolic/diastolic rows; rows are never merged), effective_datetime, `origin` = `ai|manual|verified|rejected`). Stores numeric results in `value_quantity` (preferred unit), free-text in `value_string`, and categorical STATE biomarker values in `value_codeableConcept`. Multi-state panels use `component[]`.
 - **units**: Smart units with conversion logic (id, symbol, quantity_type, conversion_multiplier)
 - **biomarker_definitions**: Global catalog (id, slug, coding_system, code, name, aliases, preferred_unit_id, `class_concept_id` FK → `concepts.id`, `value_type` discriminator `quantity|state`, `supports_multi_state` for component[] panels). STATE biomarkers carry an `allowed_states` join set with `is_normal` flags. See [STATE_BIOMARKERS.md](STATE_BIOMARKERS.md).
 - **biomarker_states**: Universal catalog of categorical biomarker values (Positive/Negative/Detected/...) drawn from HL7 v3-ObservationInterpretation, SNOMED CT, and FHIR DataAbsentReason. Referenced by STATE biomarkers via `biomarker_allowed_states`.
@@ -69,7 +69,7 @@ core/
 - **notifications**: Immutable notification **event** (1 row per emission). Source/category/severity/type, title/body/payload, nullable `patient_id`/`tenant_id` for system broadcasts, optional `communication_id` + `trigger_id`.
 - **notification_recipients**: Inbox state (N rows, 1 per resolved user). `user_id`, `status` (unread/read/dismissed). Indexed `(user_id, status)`.
 - **notification_deliveries**: Per-channel delivery log (N rows per recipient). `channel` (IN_APP/PUSH/EMAIL/SMS), `status` (pending/sent/delivered/failed), timestamps, error.
-- **notification_rules**: Event-driven biomarker threshold rules — replaces the removed `alerts` table. Evaluated on observation ingestion (`fhir_service.create_observation` → `evaluate_and_fire`).
+- **notification_rules**: Event-driven biomarker threshold rules — replaces the removed `alerts` table. Evaluated on observation ingestion (`fhir_service.create_observation` → `evaluate_and_fire`). One seeded wildcard `OUT_OF_NORMAL_RANGE` rule per patient/owner is ensured lazily on first evaluation (W2.0.6).
 - **notification_subscriptions**: Web Push (VAPID) credentials per user. Dead-endpoint self-pruning on HTTP 410/404.
 - **user_integrations** + **integration_credentials** + **integration_sync_state**: connector framework. `user_integrations.user_config` is **configuration only**; sealed secrets live in `integration_credentials` (one slot per `(instance, kind)` — `oauth2|api_key|signed`, the at-rest cipher wrapper in `sealed_blob`, its key fingerprint in `kid`, `scopes`, access/refresh expiry, `rotated_at`/`revoked_at`), and cursors + sync health live in `integration_sync_state` (`stream` = `observations|documents|appointments|labs|telemetry`, `cursor_key` for provider-scoped sub-cursors, `cursor_kind` = `timestamp|page_token|etag|commit`, `cursor_value`, `last_success_at`/`last_error_at`/`last_error_class`, `consecutive_failures`, `next_retry_at`). Backoff is data: the beat reads `next_retry_at`. Every connector write goes through `services/integrations/integration_ingest.py`.
 - **proposals** + **proposal_kinds**: the one HITL proposal store. Every AI-proposed write — chat cards, extension `pull_hitl_proposals` specs, automation jobs — is one row: `source` (`chat|extension|automation`, CHECK-mirrored) + `source_ref` (chat message / integration instance / job) + `ordinal` (card order), `kind_id` FK → the seeded `proposal_kinds` vocabulary, `status` (the seven-state machine `proposed|approved|rejected|applied|failed|expired|superseded`), the versioned card document (`payload` + `payload_schema_version`), the user-approved `final_payload`, a tenant-unique `dedup_key`, the state timestamps and the audit-grade `resolution_trace`. `proposal_kinds` is seeded at boot from `contracts/hitl-proposal-kinds.json` (canonical in the shared family contract set, vendored at `backend/app/extensions/`); a new kind is a contract entry plus a row, never DDL.
@@ -112,9 +112,12 @@ truth and every migration matches it exactly.
   that mix system/global rows with tenant rows (seeded taxonomy, catalogs,
   global doctors, system audit events). The hypertable tenancy is the
   documented Timescale delta — a named cleanup job owns it.
-- **Tombstones**: hard delete is the default. `deleted_at` exists only on the
-  FHIR-R4-exposed resources, where a deleted resource must answer
-  `410 Gone`; the set is pinned by `tests/test_schema_parameters.py` and
+- **Tombstones**: hard delete is the default. `deleted_at` exists on the
+  FHIR-R4-exposed resources, where a deleted resource must answer `410 Gone`,
+  and on `ai_personas`: a persona is archived + tombstoned so an
+  existing conversation keeps its pinned version while a new chat can no
+  longer select it; the hard-delete path is only the user/tenant FK cascade.
+  The set is pinned by `tests/test_schema_parameters.py` and
   `tests/test_data_lifecycle.py` (the latter also pins `SoftDeleteMixin`
   usage itself).
 - **Lifecycle + vocabulary inventories**: every table is classified
@@ -160,6 +163,47 @@ truth and every migration matches it exactly.
   [INSTALL.md → Upgrading from v0.8.0](./INSTALL.md#upgrading-from-v080).
 
 #### Migration notes (newest first)
+
+**2026-12-12 — `0044_share_links` (frozen visit-summary share links).**
+Adds `share_links` (tenant-RLS): SHA-256 token hash, bcrypt passcode hash,
+expiry, status, the accountable owner + minting integration, the frozen
+`snapshot_html` rendered at creation, and the global lockout counters
+(`max_attempts` 20 lifetime, 5 per rolling hour, `locked_until`). The public
+page at `/share` serves the stored snapshot only; expired, revoked, unknown and
+wrong-token requests render identical bytes. Disabling/deleting an integration
+or a terminal auth failure revokes its links in the same transaction.
+Lifecycle: `record` (owner artifact, erased with the patient/tenant).
+Downgrade drops the table.
+
+**2026-12-12 — `0045_share_link_phi_clear` (share-link PHI clearing).**
+Makes `share_links.snapshot_html` nullable. Revocation clears the body in the
+same transaction and an hourly sweep clears expired bodies, while the metadata
+row (id, dates, status) survives for the owner's list and the neutral gone
+page. Downgrade refuses to restore `NOT NULL` while cleared rows exist.
+
+**2026-12-12 — `0043_visit_summary_cache` (deterministic visit summary).**
+Adds `patient_summary_state` (one `summary_dirty_at` watermark per patient) and
+`visit_summary_cache` (rendered HTML/PDF keyed by
+`tenant_id, patient_id, since, format, narrative_version`, 24 h TTL), both
+tenant-RLS. Triggers on observations, examinations, documents, medications,
+allergies, vaccines, clinical events/occurrences and dose events bump the
+watermark in the write transaction; reference-table triggers
+(`biomarker_definitions`, `biomarker_allowed_states`, `doctors`,
+`examination_doctors`) cover the range, state and clinician-name inputs the
+projection reads. Grant transitions delete the
+patient's cache rows. No LLM narrative: the service is a deterministic
+projection; source ids stay in the payload and the artifact shows date + origin
+in words, never ids or document filenames. Lifecycle: state `operational`,
+cache `transient` (1-day retention row). Downgrade drops the triggers, the
+function and both tables.
+
+**2026-12-09 — `0029_extraction_origin` (preserve manual edits on re-extraction).**
+Adds a non-null `origin` vocabulary to `fhir_observations` and
+`fhir_medications` (`ai|manual|verified|rejected`, server default `ai`, CHECK
+`origin_vocabulary`). Re-extraction now replaces only `ai` rows; `manual`,
+`verified` and `rejected` rows are user decisions and survive. Existing rows
+are backfilled `ai` (the pre-fix behaviour treated every row as extraction
+output). Downgrade drops the CHECK and the column from both tables.
 
 **2026-11-10 — `0014_audit_chain` (audit tamper-evidence).**
 Adds the hash chain to `audit_events` — `chain_key` (`"system"` for the

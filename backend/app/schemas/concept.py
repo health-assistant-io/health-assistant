@@ -7,7 +7,18 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.coding_systems import get_coding_system
 from app.models.enums import ConceptKind
+
+
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``)."""
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
 
 
 def _validate_kind_values(kinds: list[str]) -> list[str]:
@@ -52,6 +63,11 @@ class ConceptBase(BaseModel):
 class ConceptCreate(ConceptBase):
     tenant_scoped: bool = False
 
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
+
     @field_validator("kind", "primary_kind", mode="before")
     @classmethod
     def _validate_single_kinds(cls, v):
@@ -83,6 +99,11 @@ class ConceptUpdate(BaseModel):
         if v is None:
             return None
         return _validate_kind_values(v)
+
+    @field_validator("coding_system")
+    @classmethod
+    def _validate_coding_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
     @field_validator("primary_kind", mode="before")
     @classmethod

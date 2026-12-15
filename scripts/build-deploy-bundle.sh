@@ -11,8 +11,8 @@
 #                template (docker/.env.example — the contract's bundle
 #                location for it) and the operator runbook (docker/README.md)
 #     scripts/   the bundle-owned installer surface (install.sh, update.sh,
-#                upgrade-check.sh), the host backup/restore helpers and the
-#                lib-docker.sh they all source
+#                upgrade-check.sh), the host backup/restore helpers, and the
+#                lib-docker.sh + lib-family.sh they all source
 #     installer.json
 #                the product's installer-contract config (byte-identical to
 #                the family contract copy) — read by install.sh/update.sh,
@@ -60,7 +60,7 @@ info()  { echo -e "${GREEN}==>${NC} $*"; }
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly PRODUCT="health"
-readonly CONTRACT_VERSION="1"
+readonly CONTRACT_VERSION="2"
 
 # The complete, allowlisted bundle surface. Everything an operator (or the
 # release workflow) can extract is on this list — the source-free guard
@@ -69,6 +69,7 @@ readonly CONTRACT_VERSION="1"
 readonly BUNDLE_MEMBERS=(
   docker/docker-compose.standalone.yml
   docker/docker-compose.prod.yml
+  docker/docker-compose.override.example.yml
   docker/nginx.conf
   docker/nginx-TLS.conf
   docker/init-db.sql
@@ -82,6 +83,7 @@ readonly BUNDLE_MEMBERS=(
   scripts/restore.sh
   scripts/uninstall.sh
   scripts/lib-docker.sh
+  scripts/lib-family.sh
   installer.json
 )
 
@@ -150,6 +152,9 @@ mkdir -p "$BUNDLE_ROOT"
 
 for member in "${BUNDLE_MEMBERS[@]}"; do
   src="$REPO_ROOT/$(bundle_source "$member")"
+  if [ ! -f "$src" ] && [ "$member" = "docker/docker-compose.override.example.yml" ]; then
+    continue
+  fi
   [ -f "$src" ] || die "allowlisted bundle member missing from the repo: $member"
   mkdir -p "$BUNDLE_ROOT/$(dirname "$member")"
   cp -p "$src" "$BUNDLE_ROOT/$member"
@@ -273,6 +278,11 @@ manifest = {
     },
     "sha256sums": dict(sorted(members.items())),
 }
+if os.environ.get("MIN_UPGRADE_FROM"):
+    upgrade = {"minUpgradeFrom": os.environ["MIN_UPGRADE_FROM"]}
+    if os.environ.get("UNSUPPORTED_REASON"):
+        upgrade["unsupportedReason"] = os.environ["UNSUPPORTED_REASON"]
+    manifest["upgrade"] = upgrade
 
 with open(os.environ["MANIFEST"], "w") as fh:
     json.dump(manifest, fh, indent=2)

@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "schemaVersionNote": "Derived from versions.schemaRevision; monotone, bumped only when a breaking shape change would otherwise be invisible to a client.",
   "id": "health-assistant-bridge",
   "title": "Health Assistant Bridge sub-API schema",
   "bridge": {
@@ -9,11 +10,24 @@
     "apiVersion": "extension/v1",
     "kindVersion": 1
   },
+  "versions": {
+    "bridge": "2.0.0",
+    "schema": "2.0.0",
+    "schemaRevision": 1,
+    "sdk": {
+      "kotlin": "0.6.0",
+      "python": "1.4.0",
+      "ts": "1.4.0"
+    }
+  },
+  "deprecations": [],
   "generatedFrom": "backend/app/extensions/builtin/health_assistant_bridge/provider.py::_ROUTES",
   "generator": "backend/scripts/export_bridge_schema.py",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "basePath": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}",
   "publishRoute": "/api/v1/integrations/health_assistant_bridge/schema",
+  "signedRoute": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}/schema",
+  "openapiRoute": "schema/openapi.json",
   "auth": {
     "scheme": "hmac-sha256",
     "canonical": "METHOD\\n<path>[?query]\\n<timestamp>\\n<raw_body>",
@@ -46,20 +60,43 @@
       }
     },
     "codes": {
+      "challenge_invalid": [
+        409
+      ],
+      "feature_disabled": [
+        404
+      ],
       "hitl_conflict": [
         409
+      ],
+      "hitl_write_forbidden": [
+        403
+      ],
+      "integration_revoked": [
+        403,
+        404
       ],
       "not_found": [
         404
       ],
+      "payload_too_large": [
+        413
+      ],
+      "replay": [
+        401
+      ],
       "stt_failed": [
         502
+      ],
+      "summary_unavailable": [
+        500
       ],
       "turn_conflict": [
         409
       ],
       "validation": [
-        400
+        400,
+        422
       ]
     },
     "mappings": {
@@ -204,6 +241,21 @@
             "type": "string"
           },
           "description": "Closed feature-flag vocabulary — see top-level handshake.featureFlags"
+        },
+        "surface_flags": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Operator kill-switch surfaces currently enabled; absent on older servers"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off."
         }
       },
       "required": [
@@ -226,6 +278,13 @@
             "exam_enrichment",
             "ai_assistant",
             "ai_streaming"
+          ],
+          "surface_flags": [
+            "timeline",
+            "search",
+            "summary",
+            "share_links",
+            "grants"
           ]
         }
       ],
@@ -252,14 +311,19 @@
           "status": "active",
           "server_time": 1794936000
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ReadEnvelope": {
       "type": "object",
       "properties": {
         "data": {
           "type": "array",
-          "items": {}
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "One row of the route's responseItem component"
+          }
         },
         "cursor": {
           "type": [
@@ -277,7 +341,15 @@
         "data",
         "cached_at"
       ],
-      "description": "The universal read-path envelope; data items are the route's responseItem shape"
+      "description": "The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json)",
+      "examples": [
+        {
+          "data": [],
+          "cursor": null,
+          "cached_at": "2026-10-16T09:24:00+00:00"
+        }
+      ],
+      "x-sdk": true
     },
     "ReferenceRange": {
       "type": "object",
@@ -300,6 +372,32 @@
         {
           "low": 60.0,
           "high": 100.0
+        }
+      ],
+      "x-sdk": true
+    },
+    "SyncOutcomeCount": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "count"
+      ],
+      "description": "One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id.",
+      "examples": [
+        {
+          "code": "8867-4",
+          "count": 1
         }
       ],
       "x-sdk": true
@@ -327,7 +425,28 @@
             "string",
             "null"
           ],
-          "description": "Present on the success:false failure answer (the sync handler never raises)"
+          "description": "Present on the failure answer, which is now a non-2xx status (4xx/5xx) with the typed error envelope"
+        },
+        "rejected": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SyncOutcomeCount"
+          },
+          "description": "Rows dropped before they could be stored, grouped by metric code"
+        },
+        "mapping_gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SyncOutcomeCount"
+          },
+          "description": "Rows stored raw because no catalog mapping applied, grouped by metric code"
+        },
+        "possible_duplicates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SyncOutcomeCount"
+          },
+          "description": "Rows kept alongside a same-time/same-code reading with another value, grouped by metric code"
         }
       },
       "required": [
@@ -337,7 +456,10 @@
         {
           "success": true,
           "metrics_synced": 3,
-          "message": "Data synchronized successfully"
+          "message": "Data synchronized successfully",
+          "rejected": [],
+          "mapping_gaps": [],
+          "possible_duplicates": []
         }
       ],
       "x-sdk": true
@@ -513,7 +635,8 @@
           "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
           "updated_at": "2026-10-16T09:30:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "SessionRenameRequest": {
       "type": "object",
@@ -766,7 +889,8 @@
           ],
           "notes": "Fasting panel"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationCreated": {
       "type": "object",
@@ -789,7 +913,8 @@
           "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
           "external_id": "report-8841"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationSummary": {
       "type": "object",
@@ -889,7 +1014,8 @@
           "created_at": "2026-09-30T08:16:00+00:00",
           "updated_at": "2026-09-30T08:20:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationObservation": {
       "type": "object",
@@ -1024,7 +1150,8 @@
           "biomarker_reference_range_max": 170.0,
           "document_id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationClinicalEvent": {
       "type": "object",
@@ -1061,7 +1188,8 @@
           "status": "active",
           "reason": "Low serum iron"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExaminationDetail": {
       "type": "object",
@@ -1185,6 +1313,7 @@
         "id"
       ],
       "description": "The summary card fields plus the results/doctors/medications/journeys sections (sections and counts both exclude soft-deleted rows)",
+      "x-sdk": true,
       "examples": [
         {
           "id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0",
@@ -1361,7 +1490,8 @@
           "file_size": 482133,
           "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentUploadRequest": {
       "type": "object",
@@ -1400,7 +1530,8 @@
           "content_type": "application/pdf",
           "include_in_extraction": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentUploadResult": {
       "type": "object",
@@ -1444,7 +1575,65 @@
           "status": "pending",
           "progress": 0
         }
-      ]
+      ],
+      "x-sdk": true
+    },
+    "ExaminationUpdateRequest": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "patient_notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "examination_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 date"
+        }
+      },
+      "description": "The bridge's narrowed examination edit (W3.0.2): notes, patient notes and date only. patient_id is not accepted, so an edit can never move the examination to another patient.",
+      "examples": [
+        {
+          "notes": "Corrected note",
+          "patient_notes": "Patient wording",
+          "examination_date": "2026-09-09"
+        }
+      ],
+      "x-sdk": true
+    },
+    "DocumentUpdateRequest": {
+      "type": "object",
+      "properties": {
+        "examination_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "include_in_extraction": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "description": "The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape.",
+      "examples": [
+        {
+          "include_in_extraction": true
+        }
+      ],
+      "x-sdk": true
     },
     "DocumentText": {
       "type": "object",
@@ -1480,7 +1669,8 @@
           "status": "completed",
           "truncated": false
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExtractionJob": {
       "type": "object",
@@ -1501,7 +1691,8 @@
           "job_id": "7a8b9c0d-1e2f-4031-8273-84a5b6c7d8e1",
           "message": "Extraction started."
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DocumentExtractionStatus": {
       "type": "object",
@@ -1538,7 +1729,8 @@
           "progress": 100,
           "error_message": null
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExamDocumentStatus": {
       "type": "object",
@@ -1579,7 +1771,8 @@
           "progress": 100,
           "include_in_extraction": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ExamExtractionStatus": {
       "type": "object",
@@ -1623,7 +1816,686 @@
           "error_message": null,
           "documents": []
         }
-      ]
+      ],
+      "x-sdk": true
+    },
+    "SearchRequest": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "description": "Free-text query; the bridge requires at least 3 characters"
+        },
+        "types": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Comma-separated entity types; omit to search all"
+        },
+        "limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Max hits per entity type (1-20)"
+        }
+      },
+      "required": [
+        "q"
+      ],
+      "description": "Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it.",
+      "examples": [
+        {
+          "q": "ferritin",
+          "types": "document,medication",
+          "limit": 5
+        }
+      ],
+      "x-sdk": true
+    },
+    "TimelineRequest": {
+      "type": "object",
+      "properties": {
+        "cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Opaque continuation cursor from the previous page"
+        },
+        "type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Comma-separated entity types; omit to merge every kind"
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 lower bound (inclusive)"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 upper bound (inclusive)"
+        },
+        "limit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Page size (1-100; default 50)"
+        }
+      },
+      "description": "Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id.",
+      "examples": [
+        {
+          "cursor": null,
+          "type": "observation,document",
+          "from": "2026-01-01T00:00:00+00:00",
+          "to": "2026-12-31T23:59:59+00:00",
+          "limit": 20
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummaryRequest": {
+      "type": "object",
+      "properties": {
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO date anchor; omitted = the last 12 months (the maximum window)"
+        },
+        "format": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "html | pdf; the payload is format-independent"
+        }
+      },
+      "description": "Bridge visit-summary request (W3.4). The anchor travels in the signed body, never the URL, so uvicorn's access log cannot record it.",
+      "examples": [
+        {
+          "since": "2026-01-01",
+          "format": "html"
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummarySource": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "description": "observation | examination | document | medication | allergy | vaccine | clinical_event"
+        },
+        "id": {
+          "type": "string",
+          "description": "Source row id — every number/item traces to one"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "examples": [
+        {
+          "kind": "observation",
+          "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+          "date": "2026-11-03",
+          "label": "synced"
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummaryItem": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string",
+          "description": "Formatted value; quantified results may arrive as JSON numbers, text results as strings"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "high | low | normal | none"
+        },
+        "range": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "low": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "high": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "verb": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "$ref": "#/components/SummarySource"
+        }
+      },
+      "required": [
+        "label",
+        "status",
+        "source"
+      ],
+      "examples": [
+        {
+          "label": "Potassium",
+          "value": "6.2",
+          "unit": "mmol/L",
+          "status": "high",
+          "range": {
+            "low": 3.5,
+            "high": 5.1
+          },
+          "date": "2026-11-03",
+          "source": {
+            "kind": "observation",
+            "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+            "date": "2026-11-03",
+            "label": "synced"
+          }
+        }
+      ],
+      "x-sdk": true
+    },
+    "SummaryResponse": {
+      "type": "object",
+      "properties": {
+        "patient": {
+          "type": "object",
+          "properties": {
+            "display_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "since": {
+          "type": "string"
+        },
+        "generated_at": {
+          "type": "string"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "has_data": {
+          "type": "boolean"
+        },
+        "diff_unavailable": {
+          "type": "boolean"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "description": "changes | conditions | medications | allergies | vaccines | results | visits"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/SummaryItem"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "items"
+            ]
+          }
+        },
+        "counts": {
+          "type": "object",
+          "description": "Only counts the server actually computed; empty otherwise"
+        }
+      },
+      "required": [
+        "patient",
+        "since",
+        "generated_at",
+        "locale",
+        "sections",
+        "counts"
+      ],
+      "examples": [
+        {
+          "patient": {
+            "display_name": "Maria Owner"
+          },
+          "since": "2026-01-01",
+          "generated_at": "2026-12-12T09:14:00+00:00",
+          "locale": "en",
+          "format": "html",
+          "has_data": true,
+          "diff_unavailable": false,
+          "sections": [
+            {
+              "kind": "changes",
+              "items": []
+            },
+            {
+              "kind": "results",
+              "items": []
+            }
+          ],
+          "counts": {}
+        }
+      ],
+      "x-sdk": true
+    },
+    "ShareLinkCreateRequest": {
+      "type": "object",
+      "properties": {
+        "expiry_days": {
+          "type": "integer",
+          "description": "1-30 days; default 7, maximum 30"
+        },
+        "passcode_length": {
+          "type": "integer",
+          "description": "6 (default) or 8 digits; the server generates it"
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO date anchor; same 12-month window as POST /summary"
+        },
+        "locale": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Language tag used for the frozen artifact"
+        }
+      },
+      "examples": [
+        {
+          "expiry_days": 7,
+          "passcode_length": 6,
+          "since": "2026-09-12",
+          "locale": "el"
+        }
+      ],
+      "x-sdk": true
+    },
+    "ShareLinkSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "status": {
+          "type": "string",
+          "description": "active | expired | revoked | locked"
+        },
+        "max_attempts": {
+          "type": "integer"
+        },
+        "lockout_minutes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ],
+      "description": "Owner-facing row — never a token or token prefix.",
+      "examples": [
+        {
+          "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "created_at": "2026-12-12T09:14:00+00:00",
+          "expires_at": "2026-12-19T09:14:00+00:00",
+          "status": "active",
+          "max_attempts": 20,
+          "lockout_minutes": 15
+        }
+      ],
+      "x-sdk": true
+    },
+    "ShareLinkCreated": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "status": {
+          "type": "string"
+        },
+        "max_attempts": {
+          "type": "integer"
+        },
+        "lockout_minutes": {
+          "type": "integer"
+        },
+        "since": {
+          "type": "string",
+          "description": "The anchor actually used for the frozen snapshot"
+        },
+        "locale": {
+          "type": "string",
+          "description": "The locale actually used for the frozen snapshot"
+        },
+        "url": {
+          "type": "string",
+          "description": "The share URL — the one-time token is in the fragment"
+        },
+        "passcode": {
+          "type": "string",
+          "description": "The one-time 6/8-digit code; shown exactly once"
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "url",
+        "passcode",
+        "since",
+        "locale"
+      ],
+      "description": "Creation answer. The passcode is returned once and never re-readable.",
+      "examples": [
+        {
+          "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+          "created_at": "2026-12-12T09:14:00+00:00",
+          "expires_at": "2026-12-19T09:14:00+00:00",
+          "status": "active",
+          "max_attempts": 20,
+          "lockout_minutes": 15,
+          "since": "2026-09-12",
+          "locale": "el",
+          "url": "https://health.example/share#only-in-the-fragment",
+          "passcode": "482913"
+        }
+      ],
+      "x-sdk": true
+    },
+    "SearchHit": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "examination | medication | observation | document | event | allergy | vaccine"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "examples": [
+        {
+          "type": "document",
+          "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+          "label": "panel-2026-09-30.pdf",
+          "subtitle": "completed",
+          "date": null
+        }
+      ],
+      "x-sdk": true
+    },
+    "SearchResponse": {
+      "type": "object",
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/SearchHit"
+          }
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "description": "Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits.",
+      "examples": [
+        {
+          "results": [
+            {
+              "type": "medication",
+              "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+              "label": "Ferrous sulfate",
+              "subtitle": "ACTIVE",
+              "date": null
+            }
+          ]
+        }
+      ],
+      "x-sdk": true
+    },
+    "TimelineItem": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "observation | examination | document | clinical_event | dose"
+        },
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601 sort key — newest first"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "date"
+      ],
+      "description": "One merged timeline row (W3.0.6). Newest first, ordered on (date, type, id) so equal timestamps stay stable across page requests. Document rows are omitted unless the credential holds document:read.",
+      "examples": [
+        {
+          "type": "observation",
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+          "title": "Serum Iron",
+          "subtitle": "62.0 ug/dL",
+          "date": "2026-09-30T08:15:00+00:00"
+        }
+      ],
+      "x-sdk": true
+    },
+    "GrantSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "grantee_label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Owner-visible display label"
+        },
+        "grantee_user_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "grantee_doctor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "permission": {
+          "type": "string",
+          "description": "read | write | admin"
+        },
+        "source": {
+          "type": "string",
+          "description": "admin | care_team | patient | guardian"
+        },
+        "status": {
+          "type": "string",
+          "description": "pending | active | revoked | expired | declined"
+        },
+        "granted_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO 8601"
+        }
+      },
+      "required": [
+        "id",
+        "permission",
+        "source",
+        "status"
+      ],
+      "description": "One outbound patient access grant (W3.0.7), patient-scoped and id-shaped — the same fields the owner sees in the web Access tab, with no grantee PHI beyond the display label.",
+      "examples": [
+        {
+          "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+          "grantee_label": "Dr Ada Lovelace",
+          "grantee_user_id": null,
+          "grantee_doctor_id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+          "permission": "read",
+          "source": "patient",
+          "status": "active",
+          "granted_at": "2026-10-01T10:00:00+00:00",
+          "expires_at": "2026-11-01T10:00:00+00:00"
+        }
+      ],
+      "x-sdk": true
     },
     "ExtractionLogEntry": {
       "type": "object",
@@ -1692,7 +2564,8 @@
           "data": {},
           "created_at": "2026-09-30T08:17:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "CodeableConcept": {
       "type": "object",
@@ -1731,7 +2604,8 @@
           ],
           "text": "Serum Iron"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Quantity": {
       "type": "object",
@@ -1766,7 +2640,8 @@
           "value": 62.0,
           "unit": "ug/dL"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ObservationPoint": {
       "type": "object",
@@ -2046,7 +2921,8 @@
           "document_id": null,
           "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "BiomarkerSummary": {
       "type": "object",
@@ -2129,7 +3005,8 @@
           "value_type": "quantitative",
           "info": "Serum iron reflects …"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Medication": {
       "type": "object",
@@ -2245,7 +3122,231 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-01T10:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
+    },
+    "MedicationDoseEvent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "tenant_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "patient_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "medication_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scheduled_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "taken | skipped | snoozed"
+        },
+        "taken_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "skipped_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "snoozed_until": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Synced grace window; never local-only"
+        },
+        "actor_user_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "actor_integration_principal_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_uuid": {
+          "type": "string",
+          "description": "Outbox identity — unique per tenant; a replay returns this row"
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "medication_id",
+        "scheduled_at",
+        "status",
+        "client_uuid"
+      ],
+      "description": "One reported dose action (taken/skipped/snoozed)",
+      "examples": [
+        {
+          "id": "7c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "taken",
+          "taken_at": "2026-12-10T09:04:00+02:00",
+          "skipped_at": null,
+          "snoozed_until": null,
+          "actor_user_id": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+          "actor_integration_principal_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+          "source": "app",
+          "note": null,
+          "client_uuid": "outbox-2026-12-10-0900",
+          "created_at": "2026-12-10T09:04:01+00:00",
+          "updated_at": "2026-12-10T09:04:01+00:00"
+        }
+      ],
+      "x-sdk": true
+    },
+    "DoseEventCreateRequest": {
+      "additionalProperties": false,
+      "description": "DoseEventCreate as the bridge accepts it; patient_id is pinned server-side to the bound patient",
+      "properties": {
+        "medication_id": {
+          "format": "uuid",
+          "title": "Medication Id",
+          "type": "string"
+        },
+        "scheduled_at": {
+          "format": "date-time",
+          "title": "Scheduled At",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/components/DoseEventStatus",
+          "default": "taken"
+        },
+        "taken_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Taken At"
+        },
+        "skipped_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped At"
+        },
+        "snoozed_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snoozed Until"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "client_uuid": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Client Uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "medication_id",
+        "scheduled_at",
+        "client_uuid"
+      ],
+      "type": "object",
+      "x-extracted": "app.schemas.dose_event + bridge patient pin",
+      "examples": [
+        {
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "snoozed",
+          "snoozed_until": "2026-12-10T09:30:00+02:00",
+          "note": "Snoozed until after breakfast",
+          "client_uuid": "outbox-2026-12-10-0900"
+        }
+      ],
+      "x-sdk": true
     },
     "Allergy": {
       "type": "object",
@@ -2360,7 +3461,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-01T10:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "Vaccine": {
       "type": "object",
@@ -2467,7 +3569,8 @@
           "created_at": "2025-10-05T09:00:00+00:00",
           "updated_at": "2025-10-05T09:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ClinicalEventSummary": {
       "type": "object",
@@ -2595,7 +3698,8 @@
           "created_at": "2026-09-30T08:20:00+00:00",
           "updated_at": "2026-09-30T08:20:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ClinicalEventDetail": {
       "type": "object",
@@ -2784,7 +3888,15 @@
       "required": [
         "id"
       ],
-      "description": "The model's full to_dict() — type_details/occurrences/examinations/observations/anatomy_links included"
+      "description": "The model's full to_dict() — type_details/occurrences/examinations/observations/anatomy_links included",
+      "x-sdk": true,
+      "examples": [
+        {
+          "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE"
+        }
+      ]
     },
     "Doctor": {
       "type": "object",
@@ -2870,7 +3982,8 @@
           "office_number": "3B",
           "office_details": "Meridian Clinics, floor 3"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DoctorCreateRequest": {
       "type": "object",
@@ -2919,7 +4032,8 @@
           "specialty": "Hematology",
           "email": "a.osei@meridian.example"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DoctorUpdateRequest": {
       "type": "object",
@@ -2967,7 +4081,8 @@
           "email": "a.osei@meridian.example"
         }
       ],
-      "description": "At least one updatable field; others are ignored"
+      "description": "At least one updatable field; others are ignored",
+      "x-sdk": true
     },
     "DeleteResult": {
       "type": "object",
@@ -2994,7 +4109,8 @@
           "deleted": true,
           "message": "Medication deleted."
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ChangesResponse": {
       "type": "object",
@@ -3184,7 +4300,7 @@
             "string",
             "null"
           ],
-          "description": "max(updated_at) across the batch — null means re-use the same since"
+          "description": "Opaque next-poll cursor. Plain ISO when nothing truncated; '<updated_at>|<id>' when a type was truncated (echo it as since)"
         },
         "cached_at": {
           "type": "string"
@@ -3192,12 +4308,37 @@
         "since": {
           "type": "string",
           "description": "The effective window start (default: last 7 days)"
+        },
+        "truncated": {
+          "type": "object",
+          "properties": {
+            "medications": {
+              "type": "boolean"
+            },
+            "allergies": {
+              "type": "boolean"
+            },
+            "vaccines": {
+              "type": "boolean"
+            },
+            "clinical_events": {
+              "type": "boolean"
+            },
+            "documents": {
+              "type": "boolean"
+            },
+            "examinations": {
+              "type": "boolean"
+            }
+          },
+          "description": "Per requested type: true when more rows remain past the limit. The cursor is held at the last delivered row so no row is skipped (BRG-002)."
         }
       },
       "required": [
         "data",
         "cached_at",
-        "since"
+        "since",
+        "truncated"
       ],
       "description": "Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically",
       "examples": [
@@ -3215,9 +4356,18 @@
           },
           "cursor": "2026-10-01T10:00:00+00:00",
           "cached_at": "2026-10-01T10:05:00+00:00",
-          "since": "2026-09-24T10:05:00+00:00"
+          "since": "2026-09-24T10:05:00+00:00",
+          "truncated": {
+            "medications": false,
+            "allergies": false,
+            "vaccines": false,
+            "clinical_events": false,
+            "documents": false,
+            "examinations": false
+          }
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationEnvelope": {
       "type": "object",
@@ -3301,7 +4451,8 @@
           "source_ref": null,
           "created_at": "2026-10-16T09:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationItem": {
       "type": "object",
@@ -3354,7 +4505,8 @@
             "created_at": "2026-10-16T09:00:00+00:00"
           }
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "InboxResponse": {
       "type": "object",
@@ -3413,7 +4565,8 @@
           "cached_at": "2026-10-16T09:05:00+00:00",
           "total": 1
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "UnreadCount": {
       "type": "object",
@@ -3429,7 +4582,8 @@
         {
           "unread_count": 3
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "ReadAllResult": {
       "type": "object",
@@ -3450,7 +4604,8 @@
           "status": "success",
           "marked_read": 3
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "StatusAck": {
       "type": "object",
@@ -3466,7 +4621,8 @@
         {
           "status": "success"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationKind": {
       "type": "object",
@@ -3508,7 +4664,8 @@
           "default_enabled": true,
           "enabled": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "PreferenceToggleRequest": {
       "type": "object",
@@ -3525,7 +4682,8 @@
         {
           "enabled": false
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "PreferenceToggleResult": {
       "type": "object",
@@ -3565,7 +4723,8 @@
           "label": "Threshold alerts",
           "mutable": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "NotificationTrigger": {
       "type": "object",
@@ -3653,7 +4812,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-01T10:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "TriggerCreateRequest": {
       "type": "object",
@@ -3699,7 +4859,8 @@
           "severity": "warning",
           "cooldown_minutes": 720
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "TriggerCreateResult": {
       "type": "object",
@@ -3745,7 +4906,8 @@
           "value": 60.0,
           "enabled": true
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceRegistrationRequest": {
       "type": "object",
@@ -3774,6 +4936,14 @@
         },
         "user_agent": {
           "type": "string"
+        },
+        "reminders_enabled": {
+          "type": "boolean",
+          "description": "The app's local medication reminders switch; re-sent on every register/heartbeat. Absent = false (older app)."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA zone the device schedules reminders in (for example Europe/Athens). Unknown zones are rejected with 400."
         }
       },
       "required": [
@@ -3787,9 +4957,81 @@
           "platform": "unifiedpush",
           "endpoint_url": "https://push.example/endpoint/abc",
           "app_version": "2.1.0",
-          "user_agent": "HealthAssistant-Android/2.1.0"
+          "user_agent": "HealthAssistant-Android/2.1.0",
+          "reminders_enabled": true,
+          "timezone": "Europe/Athens"
         }
-      ]
+      ],
+      "x-sdk": true
+    },
+    "DeviceRegistrationPending": {
+      "type": "object",
+      "properties": {
+        "pending": {
+          "type": "boolean"
+        },
+        "challenge_id": {
+          "type": "string",
+          "description": "One-time challenge pushed to the endpoint; echo it to confirm"
+        }
+      },
+      "required": [
+        "pending",
+        "challenge_id"
+      ],
+      "description": "202: the endpoint was stored pending and the server pushed a one-time challenge to it; call POST /notifications/confirm-device to activate",
+      "examples": [
+        {
+          "pending": true,
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        }
+      ],
+      "x-sdk": true
+    },
+    "DeviceConfirmRequest": {
+      "type": "object",
+      "properties": {
+        "challenge_id": {
+          "type": "string",
+          "description": "The challenge_id returned by register-device"
+        }
+      },
+      "required": [
+        "challenge_id"
+      ],
+      "examples": [
+        {
+          "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"
+        }
+      ],
+      "x-sdk": true
+    },
+    "DeviceConfirmResult": {
+      "type": "object",
+      "properties": {
+        "confirmed": {
+          "type": "boolean"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "confirmed",
+        "device_id",
+        "platform"
+      ],
+      "examples": [
+        {
+          "confirmed": true,
+          "device_id": "install-7f2a",
+          "platform": "unifiedpush"
+        }
+      ],
+      "x-sdk": true
     },
     "MobilePushTarget": {
       "type": "object",
@@ -3872,7 +5114,8 @@
           "created_at": "2026-10-01T10:00:00+00:00",
           "updated_at": "2026-10-16T09:00:00+00:00"
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "DeviceDeleteResult": {
       "type": "object",
@@ -3896,7 +5139,8 @@
           "deleted": true,
           "message": "Device unregistered."
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "SessionListResponse": {
       "type": "object",
@@ -3922,7 +5166,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "MessagesResponse": {
       "type": "object",
@@ -3952,7 +5197,8 @@
             }
           ]
         }
-      ]
+      ],
+      "x-sdk": true
     },
     "StreamFrame": {
       "type": "object",
@@ -3965,7 +5211,13 @@
       "required": [
         "event"
       ],
-      "description": "Union discriminator: every stream frame is one JSON object carried as `data: <json>`, keyed by `event`"
+      "description": "Union discriminator: every stream frame is one JSON object carried as `data: <json>`, keyed by `event`",
+      "x-sdk-opaque": true,
+      "examples": [
+        {
+          "event": "example"
+        }
+      ]
     },
     "FlowStartedFrame": {
       "type": "object",
@@ -4456,7 +5708,18 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "MedicationRecordCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "MedicationRecordCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "status": "ACTIVE",
+          "intent": "order",
+          "dosage": "1 tablet daily"
+        }
+      ]
     },
     "AllergyCreateRequest": {
       "properties": {
@@ -4569,7 +5832,17 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "AllergyIntoleranceCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "AllergyIntoleranceCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Penicillin"
+          },
+          "clinical_status": "ACTIVE",
+          "criticality": "LOW"
+        }
+      ]
     },
     "VaccineCreateRequest": {
       "properties": {
@@ -4694,7 +5967,16 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "PatientImmunizationCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "PatientImmunizationCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          },
+          "status": "completed"
+        }
+      ]
     },
     "ClinicalEventCreateRequest": {
       "properties": {
@@ -4773,13 +6055,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -4835,7 +6118,15 @@
       ],
       "type": "object",
       "x-extracted": "app.schemas base + bridge idempotency envelope",
-      "description": "ClinicalEventCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)"
+      "description": "ClinicalEventCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient)",
+      "x-sdk": true,
+      "examples": [
+        {
+          "title": "Iron-deficiency workup",
+          "status": "ACTIVE",
+          "onset_date": "2026-09-30T00:00:00+00:00"
+        }
+      ]
     },
     "MedicationUpdateRequest": {
       "properties": {
@@ -4952,7 +6243,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model MedicationRecordUpdate"
+      "description": "Extracted from the live payload model MedicationRecordUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "dosage": "2 tablets daily"
+        }
+      ]
     },
     "AllergyUpdateRequest": {
       "properties": {
@@ -5084,7 +6381,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model AllergyIntoleranceUpdate"
+      "description": "Extracted from the live payload model AllergyIntoleranceUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "clinical_status": "RESOLVED"
+        }
+      ]
     },
     "VaccineUpdateRequest": {
       "properties": {
@@ -5199,7 +6502,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model PatientImmunizationUpdate"
+      "description": "Extracted from the live payload model PatientImmunizationUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "note": "Booster due 2026-10"
+        }
+      ]
     },
     "ClinicalEventUpdateRequest": {
       "properties": {
@@ -5309,13 +6618,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -5362,7 +6672,13 @@
       },
       "type": "object",
       "x-extracted": true,
-      "description": "Extracted from the live payload model ClinicalEventUpdate"
+      "description": "Extracted from the live payload model ClinicalEventUpdate",
+      "x-sdk": true,
+      "examples": [
+        {
+          "status": "RESOLVED"
+        }
+      ]
     },
     "ClinicalEventOccurrenceRequest": {
       "description": "Payload for ``POST /clinical-events/{id}/occurrences``.\n\n``occurred_at`` is required (an occurrence without a timestamp is meaningless\nand the column is NOT NULL). ``intensity`` is an optional 1..10 scale for\npain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/\n'severe'); ``anatomy_id`` optionally ties the episode to a body site.",
@@ -5453,7 +6769,15 @@
         "occurred_at"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "occurred_at": "2026-10-05T12:00:00+00:00",
+          "title": "Follow-up draw",
+          "severity": "mild"
+        }
+      ]
     },
     "MapRequest": {
       "properties": {
@@ -5810,6 +7134,20 @@
           "default": null,
           "title": "Value String"
         },
+        "value_codeable_concept": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "FHIR valueCodeableConcept for STATE biomarkers",
+          "title": "Value Codeable Concept"
+        },
         "unit": {
           "anyOf": [
             {
@@ -5872,6 +7210,19 @@
           ],
           "default": null,
           "title": "Performer"
+        },
+        "external_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Per-emitted-row stable id (the client computes it)",
+          "title": "External Id"
         }
       },
       "required": [
@@ -6172,7 +7523,15 @@
         "code"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Penicillin"
+          }
+        }
+      ]
     },
     "AllergyIntoleranceUpdate": {
       "properties": {
@@ -6303,7 +7662,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "clinical_status": "RESOLVED"
+        }
+      ]
     },
     "ClinicalEventCreate": {
       "properties": {
@@ -6387,13 +7752,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -6453,7 +7819,14 @@
         "title"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "title": "Iron-deficiency workup"
+        }
+      ]
     },
     "ClinicalEventOccurrenceCreate": {
       "description": "Payload for ``POST /clinical-events/{id}/occurrences``.\n\n``occurred_at`` is required (an occurrence without a timestamp is meaningless\nand the column is NOT NULL). ``intensity`` is an optional 1..10 scale for\npain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/\n'severe'); ``anatomy_id`` optionally ties the episode to a body site.",
@@ -6544,7 +7917,13 @@
         "occurred_at"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "occurred_at": "2026-10-05T12:00:00+00:00"
+        }
+      ]
     },
     "ClinicalEventUpdate": {
       "properties": {
@@ -6654,13 +8033,14 @@
         "coding_system": {
           "anyOf": [
             {
-              "$ref": "#/components/CodingSystem"
+              "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Coding System"
         },
         "code": {
           "anyOf": [
@@ -6706,7 +8086,120 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "status": "RESOLVED"
+        }
+      ]
+    },
+    "DoseEventCreate": {
+      "additionalProperties": false,
+      "description": "One reported dose action from the app's offline outbox.",
+      "properties": {
+        "patient_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Patient Id"
+        },
+        "medication_id": {
+          "format": "uuid",
+          "title": "Medication Id",
+          "type": "string"
+        },
+        "scheduled_at": {
+          "format": "date-time",
+          "title": "Scheduled At",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/components/DoseEventStatus",
+          "default": "taken"
+        },
+        "taken_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Taken At"
+        },
+        "skipped_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped At"
+        },
+        "snoozed_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snoozed Until"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "client_uuid": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Client Uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "medication_id",
+        "scheduled_at",
+        "client_uuid"
+      ],
+      "type": "object",
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "scheduled_at": "2026-12-10T09:00:00+02:00",
+          "status": "taken",
+          "client_uuid": "outbox-2026-12-10-0900"
+        }
+      ]
     },
     "ExaminationCreate": {
       "properties": {
@@ -6947,7 +8440,15 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "examination_date": "2026-09-30T08:15:00+00:00",
+          "lab_name": "Meridian Labs",
+          "category": "Blood Test"
+        }
+      ]
     },
     "MapRequestPayload": {
       "properties": {
@@ -6963,7 +8464,18 @@
         "unmapped_metrics"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "unmapped_metrics": [
+            {
+              "name": "Serum iron",
+              "code": null
+            }
+          ]
+        }
+      ]
     },
     "MapResponsePayload": {
       "properties": {
@@ -6979,7 +8491,18 @@
         "mappings"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "mappings": [
+            {
+              "original_name": "Serum iron",
+              "action": "map_to_existing"
+            }
+          ]
+        }
+      ]
     },
     "MedicationRecordCreate": {
       "properties": {
@@ -7132,7 +8655,15 @@
         "code"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Ferrous sulfate"
+          }
+        }
+      ]
     },
     "MedicationRecordUpdate": {
       "properties": {
@@ -7248,7 +8779,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "dosage": "2 tablets daily"
+        }
+      ]
     },
     "PatientImmunizationCreate": {
       "properties": {
@@ -7389,7 +8926,15 @@
         "vaccine_code"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "vaccine_code": {
+            "text": "Influenza vaccine"
+          }
+        }
+      ]
     },
     "PatientImmunizationUpdate": {
       "properties": {
@@ -7503,7 +9048,13 @@
         }
       },
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "note": "Booster due 2026-10"
+        }
+      ]
     },
     "SyncPayload": {
       "properties": {
@@ -7563,7 +9114,14 @@
         "source_system"
       ],
       "type": "object",
-      "x-extracted": true
+      "x-extracted": true,
+      "x-sdk": true,
+      "examples": [
+        {
+          "client_version": "2.1.0",
+          "source_system": "myhealth"
+        }
+      ]
     },
     "ImmunizationStatus": {
       "description": "FHIR R4 Immunization.status (closed value set).",
@@ -7572,7 +9130,11 @@
         "entered-in-error",
         "not-done"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "completed"
+      ]
     },
     "VaccineCodeableConcept": {
       "description": "Carried on the patient-instance ``vaccine_code`` JSONB.",
@@ -7614,7 +9176,13 @@
       "required": [
         "text"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "text": "Influenza vaccine"
+        }
+      ]
     },
     "MedicationStatus": {
       "enum": [
@@ -7628,7 +9196,11 @@
         "ON_HOLD",
         "UNKNOWN"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "ACTIVE"
+      ]
     },
     "MedicationTiming": {
       "properties": {
@@ -7705,7 +9277,13 @@
           "title": "Display"
         }
       },
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "type": "daily"
+        }
+      ]
     },
     "MedicationIntent": {
       "description": "Discriminator for whether a Medication row is a MedicationStatement\n(what the patient is taking) or a MedicationRequest (what was prescribed).\n\nUsed by the R4 facade to route a single ``fhir_medications`` row to either\n``/fhir/R4/MedicationStatement`` or ``/fhir/R4/MedicationRequest``. Audit\nitems C11 + C12: one table serves both FHIR resources.",
@@ -7715,7 +9293,11 @@
         "plan",
         "proposal"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "statement"
+      ]
     },
     "MedicationRecordResponse": {
       "properties": {
@@ -7898,7 +9480,18 @@
         "id",
         "tenant_id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "code": {
+            "text": "Ferrous sulfate"
+          },
+          "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+          "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+          "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877"
+        }
+      ]
     },
     "ObservationResponse": {
       "properties": {
@@ -8118,6 +9711,31 @@
           "default": null,
           "title": "Lab Reference Range"
         },
+        "resolved_reference_range": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Reference Range"
+        },
+        "reference_range_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reference Range Source"
+        },
         "relative_score": {
           "anyOf": [
             {
@@ -8179,7 +9797,30 @@
         "code",
         "id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "status": "final",
+          "code": {
+            "text": "Serum Iron"
+          },
+          "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
+        }
+      ]
+    },
+    "DoseEventStatus": {
+      "description": "The closed dose-action vocabulary (the app's three actions).",
+      "enum": [
+        "taken",
+        "skipped",
+        "snoozed"
+      ],
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "taken"
+      ]
     },
     "ClinicalEventStatus": {
       "enum": [
@@ -8188,15 +9829,11 @@
         "ON_HOLD",
         "UNKNOWN"
       ],
-      "type": "string"
-    },
-    "CodingSystem": {
-      "enum": [
-        "loinc",
-        "snomed",
-        "custom"
-      ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "ACTIVE"
+      ]
     },
     "EventExaminationLinkBase": {
       "properties": {
@@ -8221,7 +9858,13 @@
       "required": [
         "examination_id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"
+        }
+      ]
     },
     "EventObservationLinkBase": {
       "properties": {
@@ -8246,7 +9889,13 @@
       "required": [
         "observation_id"
       ],
-      "type": "object"
+      "type": "object",
+      "x-sdk": true,
+      "examples": [
+        {
+          "observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"
+        }
+      ]
     },
     "AllergyCategory": {
       "enum": [
@@ -8256,7 +9905,11 @@
         "BIOLOGIC",
         "OTHER"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "FOOD"
+      ]
     },
     "AllergyClinicalStatus": {
       "enum": [
@@ -8264,7 +9917,11 @@
         "INACTIVE",
         "RESOLVED"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "ACTIVE"
+      ]
     },
     "AllergyCriticality": {
       "enum": [
@@ -8272,7 +9929,11 @@
         "HIGH",
         "UNABLE_TO_ASSESS"
       ],
-      "type": "string"
+      "type": "string",
+      "x-sdk": true,
+      "examples": [
+        "LOW"
+      ]
     }
   },
   "routes": [
@@ -8368,6 +10029,21 @@
     },
     {
       "method": "DELETE",
+      "path": "grants/{grant_id}",
+      "pattern": "^grants/(?P<grant_id>[^/]+)$",
+      "handler": "_revoke_grant",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "grant_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "component": "GrantSummary"
+    },
+    {
+      "method": "DELETE",
       "path": "medications/{medication_id}",
       "pattern": "^medications/(?P<medication_id>[^/]+)$",
       "handler": "_delete_medication",
@@ -8410,6 +10086,21 @@
         }
       ],
       "component": "DeleteResult"
+    },
+    {
+      "method": "DELETE",
+      "path": "share-links/{link_id}",
+      "pattern": "^share-links/(?P<link_id>[^/]+)$",
+      "handler": "_revoke_share_link",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "link_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "component": "ShareLinkSummary"
     },
     {
       "method": "DELETE",
@@ -8471,7 +10162,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Allergy"
     },
     {
@@ -8486,7 +10177,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "BiomarkerSummary"
     },
     {
@@ -8527,7 +10218,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ClinicalEventSummary"
     },
     {
@@ -8551,7 +10242,7 @@
       "pattern": "devices",
       "handler": "_list_push_devices",
       "auth": "hmac",
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "MobilePushTarget"
     },
     {
@@ -8566,7 +10257,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Doctor"
     },
     {
@@ -8585,7 +10276,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "DocumentSummary"
     },
     {
@@ -8673,6 +10364,29 @@
     },
     {
       "method": "GET",
+      "path": "doses",
+      "pattern": "doses",
+      "handler": "_read_doses",
+      "auth": "hmac",
+      "query": [
+        {
+          "name": "from",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "string"
+        },
+        {
+          "name": "to",
+          "type": "string"
+        }
+      ],
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "MedicationDoseEvent"
+    },
+    {
+      "method": "GET",
       "path": "examinations",
       "pattern": "examinations",
       "handler": "_read_examinations",
@@ -8683,7 +10397,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ExaminationSummary"
     },
     {
@@ -8714,7 +10428,7 @@
           "description": "Segment captured by the dispatch regex"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "DocumentSummary"
     },
     {
@@ -8749,6 +10463,15 @@
     },
     {
       "method": "GET",
+      "path": "grants",
+      "pattern": "grants",
+      "handler": "_list_grants",
+      "auth": "hmac",
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "GrantSummary"
+    },
+    {
+      "method": "GET",
       "path": "medications",
       "pattern": "medications",
       "handler": "_read_medications",
@@ -8759,7 +10482,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Medication"
     },
     {
@@ -8782,10 +10505,6 @@
           "type": "string"
         },
         {
-          "name": "patient_id",
-          "type": "string"
-        },
-        {
           "name": "source",
           "type": "string"
         },
@@ -8802,7 +10521,7 @@
       "pattern": "notifications/preferences",
       "handler": "_notification_preferences",
       "auth": "hmac",
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "NotificationKind"
     },
     {
@@ -8821,7 +10540,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "NotificationTrigger"
     },
     {
@@ -8856,7 +10575,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ObservationPoint"
     },
     {
@@ -8871,8 +10590,17 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "ObservationPoint"
+    },
+    {
+      "method": "GET",
+      "path": "share-links",
+      "pattern": "share-links",
+      "handler": "_list_share_links",
+      "auth": "hmac",
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "ShareLinkSummary"
     },
     {
       "method": "GET",
@@ -8898,7 +10626,7 @@
           "type": "string"
         }
       ],
-      "envelope": "ReadEnvelope",
+      "envelopeComponent": "ReadEnvelope",
       "responseItem": "Vaccine"
     },
     {
@@ -8918,6 +10646,24 @@
         "$ref": "#/components/SessionRenameRequest"
       },
       "component": "SessionRenameResult"
+    },
+    {
+      "method": "PATCH",
+      "path": "documents/{doc_id}",
+      "pattern": "^documents/(?P<doc_id>[^/]+)$",
+      "handler": "_update_document",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "doc_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "request": {
+        "$ref": "#/components/DocumentUpdateRequest"
+      },
+      "component": "DocumentSummary"
     },
     {
       "method": "PATCH",
@@ -9066,6 +10812,17 @@
     },
     {
       "method": "POST",
+      "path": "documents",
+      "pattern": "documents",
+      "handler": "_upload_document_standalone",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/DocumentUploadRequest"
+      },
+      "component": "DocumentUploadResult"
+    },
+    {
+      "method": "POST",
       "path": "documents/{doc_id}/extract",
       "pattern": "^documents/(?P<doc_id>[^/]+)/extract$",
       "handler": "_trigger_document_extraction",
@@ -9078,6 +10835,17 @@
         }
       ],
       "component": "ExtractionJob"
+    },
+    {
+      "method": "POST",
+      "path": "dose-events",
+      "pattern": "dose-events",
+      "handler": "_create_dose_event",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/DoseEventCreateRequest"
+      },
+      "component": "MedicationDoseEvent"
     },
     {
       "method": "POST",
@@ -9132,6 +10900,17 @@
     },
     {
       "method": "POST",
+      "path": "notifications/confirm-device",
+      "pattern": "notifications/confirm-device",
+      "handler": "_confirm_push_device",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/DeviceConfirmRequest"
+      },
+      "component": "DeviceConfirmResult"
+    },
+    {
+      "method": "POST",
       "path": "notifications/read-all",
       "pattern": "notifications/read-all",
       "handler": "_notification_read_all",
@@ -9147,7 +10926,8 @@
       "request": {
         "$ref": "#/components/DeviceRegistrationRequest"
       },
-      "component": "MobilePushTarget"
+      "component": "DeviceRegistrationPending",
+      "successStatus": 202
     },
     {
       "method": "POST",
@@ -9162,6 +10942,39 @@
     },
     {
       "method": "POST",
+      "path": "search",
+      "pattern": "search",
+      "handler": "_search",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/SearchRequest"
+      },
+      "component": "SearchResponse"
+    },
+    {
+      "method": "POST",
+      "path": "share-links",
+      "pattern": "share-links",
+      "handler": "_create_share_link",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/ShareLinkCreateRequest"
+      },
+      "component": "ShareLinkCreated"
+    },
+    {
+      "method": "POST",
+      "path": "summary",
+      "pattern": "summary",
+      "handler": "_read_summary",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/SummaryRequest"
+      },
+      "component": "SummaryResponse"
+    },
+    {
+      "method": "POST",
       "path": "sync",
       "pattern": "sync",
       "handler": "_api_sync",
@@ -9170,6 +10983,18 @@
         "$ref": "#/components/SyncRequest"
       },
       "component": "SyncResponse"
+    },
+    {
+      "method": "POST",
+      "path": "timeline",
+      "pattern": "timeline",
+      "handler": "_read_timeline",
+      "auth": "hmac",
+      "request": {
+        "$ref": "#/components/TimelineRequest"
+      },
+      "envelopeComponent": "ReadEnvelope",
+      "responseItem": "TimelineItem"
     },
     {
       "method": "POST",
@@ -9235,6 +11060,24 @@
         "$ref": "#/components/DoctorUpdateRequest"
       },
       "component": "Doctor"
+    },
+    {
+      "method": "PUT",
+      "path": "examinations/{exam_id}",
+      "pattern": "^examinations/(?P<exam_id>[^/]+)$",
+      "handler": "_update_examination",
+      "auth": "hmac",
+      "pathParams": [
+        {
+          "name": "exam_id",
+          "type": "string",
+          "description": "Segment captured by the dispatch regex"
+        }
+      ],
+      "request": {
+        "$ref": "#/components/ExaminationUpdateRequest"
+      },
+      "component": "ExaminationDetail"
     },
     {
       "method": "PUT",

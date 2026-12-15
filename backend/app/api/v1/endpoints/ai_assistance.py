@@ -28,6 +28,9 @@ from app.ai.assistance.turns import (
     sse_keep_alive,
     stream_error_frame,
 )
+from app.ai.personas.audit import PERSONA_SWITCH, audit_persona
+from app.ai.personas.service import PersonaService
+from app.ai.providers.service import PHIProviderNotAllowedError
 from app.ai.schemas.assistance import (
     AIAssistanceRequest,
     AIAssistanceResponse,
@@ -41,6 +44,16 @@ from app.ai.schemas.assistance import (
     ChatTreeSchema,
     HitlResolutionRequest,
     HitlResumeRequest,
+)
+from app.ai.schemas.personas import (
+    SessionPersonaSwitchRequest,
+    SessionPersonaSwitchResponse,
+)
+from app.api.v1.endpoints.personas import (
+    latest_version as persona_latest_version,
+)
+from app.api.v1.endpoints.personas import (
+    persona_payload,
 )
 from app.core.config import settings
 from app.core.database import get_db
@@ -57,7 +70,14 @@ from app.services.proposals.hitl_resolver import (
 )
 from app.utils.prompt_guard import check_user_input_safety
 
-router = APIRouter(prefix="/ai-assistance", tags=["AI Assistance"])
+#: Chat surface — mounted at canonical ``/chat`` and (for one compatibility
+#: window) at the old-path ``/ai-assistance`` alias (ADR-0084).
+router = APIRouter(tags=["AI Assistance"])
+
+#: The AI tool catalog — canonical ``/tools/catalog``; the old-path
+#: ``/ai-assistance/tools`` path is a thin route alias to the same handler.
+tools_router = APIRouter(tags=["AI Tools"])
+tools_alias_router = APIRouter(tags=["AI Assistance"])
 
 
 async def _validate_owned_session(context: dict, current_user: TokenData, db: AsyncSession) -> None:
@@ -92,6 +112,51 @@ async def _validate_patient_context(
         await check_patient_access(pid, current_user, db)
 
 
+async def _persona_for_new_session(
+    db: AsyncSession, persona_id: UUID, current_user: TokenData
+):
+    """The switch endpoint's persona guards, shared with first-message pinning.
+
+    A foreign/private id is a hidden 404; a tombstoned or draft/archived
+    persona is a typed 409 (``persona_unavailable``/``persona_forbidden``),
+    and a persona with no published version is unavailable.
+    """
+    persona = await PersonaService(db).get_visible(
+        persona_id,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        include_deleted=True,
+    )
+    if persona is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Persona not found")
+    if persona.deleted_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "persona_unavailable",
+                "message": "This persona is no longer available.",
+            },
+        )
+    if persona.status != "published":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "persona_forbidden",
+                "message": "This persona is not available for new conversations.",
+            },
+        )
+    version = await persona_latest_version(db, persona)
+    if version is None or version.published_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "persona_unavailable",
+                "message": "This persona has no published version.",
+            },
+        )
+    return persona, version
+
+
 @router.post("/assist", response_model=AIAssistanceResponse)
 async def assist_user(
     request: AIAssistanceRequest,
@@ -102,6 +167,12 @@ async def assist_user(
     """Get AI-driven assistance for various tasks (form filling, chat, etc.)"""
     await _validate_patient_context(request.context, current_user, db)
     await _validate_owned_session(request.context, current_user, db)
+    has_session = bool((request.context or {}).get("session_id"))
+    if request.persona_id is not None and not has_session and request.task_type == "chat":
+        # First-message persona: validated before the session is created. An
+        # existing session ignores the field — POST /sessions/{id}/persona is
+        # the only switch path.
+        await _persona_for_new_session(db, request.persona_id, current_user)
     service = AIAssistanceService(db)
 
     try:
@@ -114,6 +185,7 @@ async def assist_user(
             tenant_id=current_user.tenant_id,
             user_id=current_user.user_id,
             images=request.images,
+            persona_id=request.persona_id if not has_session else None,
         )
 
         return AIAssistanceResponse(
@@ -125,6 +197,11 @@ async def assist_user(
             message=result.get("message"),
             success=True,
         )
+    except PHIProviderNotAllowedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from exc
     except Exception:
         import logging
 
@@ -154,6 +231,12 @@ async def assist_user_stream(
 
     await _validate_patient_context(request.context, current_user, db)
     await _validate_owned_session(request.context, current_user, db)
+    has_session = bool((request.context or {}).get("session_id"))
+    if request.persona_id is not None and not has_session:
+        # First-message persona guard (hidden-404/409 before the stream opens;
+        # an SSE guard frame cannot carry an HTTP status). Existing sessions
+        # keep their pin — the explicit switch endpoint is the only switch path.
+        await _persona_for_new_session(db, request.persona_id, current_user)
     service = AIAssistanceService(db)
 
     context_session = (request.context or {}).get("session_id")
@@ -180,6 +263,7 @@ async def assist_user_stream(
                     user_id=current_user.user_id,
                     stream=True,
                     images=request.images,
+                    persona_id=request.persona_id if not has_session else None,
                 )
             ):
                 yield frame
@@ -264,6 +348,71 @@ async def rename_session(
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found")
     return session
+
+
+@router.post(
+    "/sessions/{session_id}/persona",
+    response_model=SessionPersonaSwitchResponse,
+)
+async def switch_session_persona(
+    session_id: UUID,
+    payload: SessionPersonaSwitchRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+):
+    """Pin (or switch) the conversation's persona (plan 87c §4.8.1).
+
+    The switch applies to the next send; prior turns keep the persona
+    snapshot recorded on their messages. Guards: a foreign session is a
+    hidden 404, a card or paused ask_user interrupt blocks the switch with
+    ``409 pending_hitl`` (the rules of an in-flight turn must not change),
+    and a deleted/draft/archived persona is refused. The row-level visibility
+    check is the same one the picker uses, so a user cannot pin another
+    tenant's or another user's private persona.
+    """
+    service = ChatSessionService(db)
+    session = await service.get_owned_session(
+        session_id, current_user.user_id, current_user.tenant_id
+    )
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Chat session not found"
+        )
+    if await service.has_pending_hitl(
+        session_id, current_user.user_id, current_user.tenant_id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "pending_hitl",
+                "message": "Resolve or dismiss the pending card before switching personas.",
+            },
+        )
+    persona, version = await _persona_for_new_session(db, payload.persona_id, current_user)
+    await service.set_session_persona(
+        session,
+        persona_id=persona.id,
+        persona_locale=payload.locale,
+    )
+    await audit_persona(
+        db,
+        action=PERSONA_SWITCH,
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        resource_id=persona.id,
+        scope=persona.scope,
+        version=version.version,
+        content_hash=version.content_hash,
+        required=False,
+    )
+    await db.commit()
+    await db.refresh(session)
+    return SessionPersonaSwitchResponse(
+        session_id=session.id,
+        persona_id=persona.id,
+        persona_locale=session.persona_locale,
+        persona=await persona_payload(db, persona),
+    )
 
 
 async def _branch_turn_stream(
@@ -417,7 +566,8 @@ async def get_session_tree(
     )
 
 
-@router.get("/tools", response_model=list[AIAssistanceToolSchema])
+@tools_router.get("/catalog", response_model=list[AIAssistanceToolSchema])
+@tools_alias_router.get("/tools", response_model=list[AIAssistanceToolSchema])
 async def list_tools(
     patient_id: UUID,
     examination_id: UUID | None = None,
@@ -468,7 +618,9 @@ async def list_tools(
     except Exception as e:
         import logging
 
-        logging.getLogger(__name__).warning(f"Failed to load integration tools for /tools: {e}")
+        logging.getLogger(__name__).warning(
+            f"Failed to load integration tools for /tools/catalog: {e}"
+        )
 
     return result
 

@@ -31,7 +31,10 @@ from app.core.seed_pack import (
 from scripts.seed_pack import cmd_digest, cmd_pack, cmd_validate
 
 BACKEND = Path(__file__).resolve().parents[1]
-SEEDS_DIR = BACKEND / "data" / "seeds"
+# The catalog now lives in the seeds repository; the suite pins a committed
+# frozen snapshot so these parser/build properties stay offline and independent
+# of the published catalog's item counts.
+SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _manifest(**overrides) -> dict:
@@ -78,9 +81,11 @@ def _pack(manifest: dict, files: dict[str, object]):
 # --- coverage matrix -------------------------------------------------------
 
 
-def test_coverage_matrix_covers_every_shipped_seed_file():
-    """Every ``data/seeds/*.json`` is a registered pack item — the matrix is
-    the whole truth; the bundled build refuses unregistered files."""
+def test_coverage_matrix_covers_every_fixture_seed_file():
+    """Every fixture ``*.json`` is a registered pack item — the matrix is the
+    whole truth; the bundled build refuses unregistered files. (The published
+    repository pack is covered by the lock gate; the fixture is the offline
+    stand-in for this property.)"""
     shipped = {path.name for path in SEEDS_DIR.glob("*.json")}
     assert shipped == {item.filename for item in REGISTRY}
 
@@ -94,6 +99,7 @@ def test_coverage_matrix_tenant_capability_split():
         "diseases",
         "body_parts",
         "biomarker_states",
+        "clinical_event_types",
         "default_catalog",
         "concept_edges",
         "biomarker_panels",
@@ -101,7 +107,7 @@ def test_coverage_matrix_tenant_capability_split():
     } == GLOBAL_ONLY_STAGES
     for item in REGISTRY:
         if item.tenant_ok:
-            assert item.stage in {"medications", "vaccines", "allergies", "clinical_event_types"}
+            assert item.stage in {"medications", "vaccines", "allergies"}
 
 
 def test_app_only_stages_are_never_pack_items():
@@ -271,7 +277,7 @@ def test_parse_pack_dispatches_stages_and_collections():
     assert parsed.stage_items("medications")[0]["seed_key"] == "medication:aspirin"
     assert parsed.stage_items("default_catalog") == []
     assert set(parsed.stage_data("default_catalog")) == {"units", "biomarkers"}
-    assert parsed.digest == pack_digest(manifest)
+    assert parsed.digest == pack_digest(manifest, files)
     assert parsed.files["items/medications.json"].stage == "medications"
 
 
@@ -302,7 +308,7 @@ def test_bundled_build_is_deterministic_and_digest_stable():
     second_manifest, second_files = build_bundled_pack(SEEDS_DIR)
     assert json.dumps(first_manifest, sort_keys=True) == json.dumps(second_manifest, sort_keys=True)
     assert first_files == second_files
-    assert pack_digest(first_manifest) == pack_digest(second_manifest)
+    assert pack_digest(first_manifest, first_files) == pack_digest(second_manifest, second_files)
 
 
 def test_bundled_load_parses_every_stage():
@@ -312,7 +318,8 @@ def test_bundled_load_parses_every_stage():
     assert parsed.stage_items("medications")
     assert all("seed_key" in item for item in parsed.stage_items("medications"))
     assert set(omb_picklist(SEEDS_DIR)) == {"races", "ethnicities", "languages"}
-    assert parsed.digest == pack_digest(parsed.manifest)
+    manifest, files = build_bundled_pack(SEEDS_DIR)
+    assert parsed.digest == pack_digest(manifest, files)
 
 
 def test_bundled_build_refuses_unregistered_and_missing_files(tmp_path):
@@ -331,7 +338,7 @@ def test_bundled_build_refuses_unregistered_and_missing_files(tmp_path):
     assert stray.value.errors[0].code == "ITEM_TYPE_UNKNOWN"
 
 
-def test_bundled_default_seeds_dir_is_the_repo_copy():
+def test_bundled_default_seeds_dir_is_the_resolved_home():
     assert bundled_seeds_dir() == SEEDS_DIR
 
 

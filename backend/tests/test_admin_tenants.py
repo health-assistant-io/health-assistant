@@ -88,6 +88,7 @@ def _tenant_row(
     is_active=True,
     owner_id=None,
     settings=None,
+    timezone=None,
 ):
     """A fake TenantModel row with the fields the response schema reads."""
     fake = MagicMock()
@@ -98,6 +99,7 @@ def _tenant_row(
     fake.is_active = is_active
     fake.owner_id = owner_id
     fake.settings = settings or {}
+    fake.timezone = timezone
     fake.created_at = datetime.now(UTC)
     fake.updated_at = datetime.now(UTC)
     return fake
@@ -479,7 +481,10 @@ async def test_endpoint_hard_delete_requires_confirmation_body(async_client):
     async def _boom(*args, **kwargs):
         raise HTTPException(status_code=400, detail="nope")
 
-    with patch.object(TenantAdminService, "hard_delete_tenant", new=_boom):
+    with (
+        patch.object(TenantAdminService, "hard_delete_tenant", new=_boom),
+        patch("app.api.v1.endpoints.admin_tenants.step_up.enforce", new=AsyncMock()),
+    ):
         resp = await async_client.request(
             "DELETE",
             f"/api/v1/admin/tenants/{tenant_id}",
@@ -498,7 +503,8 @@ async def test_endpoint_switch_blocks_if_already_switched(async_client):
         original_user_id=uuid.uuid4(),
     )
     app.dependency_overrides[get_current_user] = lambda: switched
-    resp = await async_client.post(f"/api/v1/admin/tenants/{uuid.uuid4()}/switch")
+    with patch("app.api.v1.endpoints.admin_tenants.step_up.enforce", new=AsyncMock()):
+        resp = await async_client.post(f"/api/v1/admin/tenants/{uuid.uuid4()}/switch")
     assert resp.status_code == 400
     app.dependency_overrides = {}
 

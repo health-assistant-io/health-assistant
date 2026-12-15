@@ -1,4 +1,4 @@
-from sqlalchemy import CheckConstraint, Column, Date, Enum, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, Column, Date, Enum, ForeignKey, Index, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -11,7 +11,13 @@ from app.models.base import (
     UUIDMixin,
     VersionedMixin,
 )
-from app.models.enums import CatalogScope, MedicationIntent, MedicationStatus
+from app.models.enums import (
+    EXTRACTION_ORIGIN_VALUES,
+    CatalogScope,
+    ExtractionOrigin,
+    MedicationIntent,
+    MedicationStatus,
+)
 from app.services.fhir.fhir_helpers import (
     _enum_value,
     _normalize_timing,
@@ -19,6 +25,9 @@ from app.services.fhir.fhir_helpers import (
     build_meta,
     fhir_isoformat,
 )
+from app.services.notifications.medication_timing import fhir_timing, is_as_needed
+
+_ORIGIN_IN = ", ".join(f"'{value}'" for value in EXTRACTION_ORIGIN_VALUES)
 
 
 class MedicationCatalog(Base, UUIDMixin, TimestampMixin, AuditMixin):
@@ -168,6 +177,19 @@ class Medication(
         nullable=False,
     )
 
+    # Provenance of the row: AI extraction output vs a user decision
+    # (BUG-007). Re-extraction replaces only ``ai`` rows.
+    origin = Column(
+        Enum(
+            ExtractionOrigin,
+            native_enum=False,
+            values_callable=lambda obj: [e.value for e in obj],
+        ),
+        nullable=False,
+        default=ExtractionOrigin.AI,
+        server_default=text("'ai'"),
+    )
+
     # Discriminator: is this a MedicationStatement (what the patient takes)
     # or a MedicationRequest (what was prescribed)? Default is statement.
     # One table serves both FHIR resources via the R4 facade.
@@ -222,6 +244,7 @@ class Medication(
     external_id = Column(String(255), nullable=True, index=True)
 
     __table_args__ = (
+        CheckConstraint(f"origin IN ({_ORIGIN_IN})", name="origin_vocabulary"),
         # FHIR sort: MedicationStatement?_sort=startdate, MedicationRequest?_sort=authoredon
         Index("ix_fhir_medications_start_date", "start_date"),
     )
@@ -273,7 +296,10 @@ class Medication(
         if self.dosage:
             dose_entry["text"] = self.dosage
         if self.frequency:
-            dose_entry["timing"] = _normalize_timing(self.frequency)
+            dose_entry["timing"] = _normalize_timing(fhir_timing(self.frequency))
+        if is_as_needed(self.frequency):
+            # FHIR carries PRN on the Dosage, not on its Timing.
+            dose_entry["asNeededBoolean"] = True
         if dose_entry:
             dosage.append(dose_entry)
 
@@ -326,7 +352,9 @@ class Medication(
         if self.dosage:
             dose_entry["text"] = self.dosage
         if self.frequency:
-            dose_entry["timing"] = _normalize_timing(self.frequency)
+            dose_entry["timing"] = _normalize_timing(fhir_timing(self.frequency))
+        if is_as_needed(self.frequency):
+            dose_entry["asNeededBoolean"] = True
         if dose_entry:
             dosage.append(dose_entry)
 

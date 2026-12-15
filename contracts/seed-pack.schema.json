@@ -1,10 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://health-assistant.io/contracts/seed-pack.schema.json",
+  "$id": "https://neuronection.com/contracts/seed-pack.schema.json",
   "title": "Seed pack manifest",
-  "description": "App-owned contract (ADR 0056) for a seed pack: one manifest plus hashed item files. A pack is the delivery unit for bundled, imported and exported seed data. Items reference the immutable seed_key (never slug/name); codes are attributes; slug is display-only (ADR 0055). This file describes the manifest; item files keep today's per-entity shapes from backend/data/seeds/*.json — each is an envelope: a metadata object plus list collections (items[] for the entity files, units[]/biomarkers[] for default_catalog.json, races[]/ethnicities[]/languages[] for the OMB picklist). Packs are data only: parsed and validated, never executed or imported as code.",
+  "description": "Family contract (ADR 0056) for a seed pack: one manifest plus hashed item files. A pack is the delivery unit for bundled, imported and exported seed data. Items reference the immutable seed_key (never slug/name); codes are attributes; slug is display-only (ADR 0055). This schema covers the generic manifest; item-file envelopes and their validators are app-owned adapters (health entity envelopes, career ats_presets/endpoint_descriptors). Packs are data only: parsed and validated, never executed or imported as code.",
   "type": "object",
-  "required": ["id", "schema_version", "version", "license", "scope", "priority", "item_files"],
+  "required": [
+    "id",
+    "schema_version",
+    "version",
+    "license",
+    "scope",
+    "priority",
+    "item_files"
+  ],
   "additionalProperties": false,
   "properties": {
     "id": {
@@ -14,7 +22,9 @@
     },
     "schema_version": {
       "type": "string",
-      "enum": ["1.0"],
+      "enum": [
+        "1.0"
+      ],
       "description": "Pack format version the manifest was written for. A newer major than the app supports is a typed validation error, not a silent skip."
     },
     "version": {
@@ -24,19 +34,37 @@
     },
     "license": {
       "type": "string",
-      "enum": ["Apache-2.0", "CC-BY-4.0", "CC-BY-SA-4.0", "CC0-1.0", "MIT"],
+      "enum": [
+        "Apache-2.0",
+        "CC-BY-4.0",
+        "CC-BY-SA-4.0",
+        "CC0-1.0",
+        "MIT"
+      ],
       "description": "Content license; surfaced in the approval UI. The app validator (backend/app/core/seed_pack.py LICENSE_ALLOWLIST) is authoritative and emits LICENSE_NOT_ALLOWED; this enum must stay in parity with it (pinned by tests/test_seed_pack_schema.py)."
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "catalog",
+        "supplement",
+        "overlay"
+      ],
+      "description": "Optional pack role. catalog = the complete identity set (system, priority 0); supplement = an additive system pack (priority 100-199); overlay = tenant-scope (priority 200+). Absent means catalog and is never written into the canonical bytes; terminology is a repository lane, never a role."
     },
     "scope": {
       "type": "string",
-      "enum": ["system", "tenant"],
+      "enum": [
+        "system",
+        "tenant"
+      ],
       "description": "system packs write canonical (tenant_id NULL) rows; tenant packs write tenant overlays and may only target tenant-ownable types (the entity capability matrix is enforced by the apply engine)."
     },
     "priority": {
       "type": "integer",
       "minimum": 0,
       "maximum": 999,
-      "description": "Apply precedence, ascending: bundled (0) < curated remote (100) < tenant overlay (200+). The 0-999 range is schema-checked; the scope bands (system packs 0-199, tenant packs 200-999) are cross-field and enforced by the app validator (PRIORITY_SCOPE_MISMATCH), which is authoritative for them; equal priority with different content is a typed conflict at apply time."
+      "description": "Apply precedence, ascending: default catalog (0) < supplements and curated remote (100-199) < tenant overlay (200+). The 0-999 range is schema-checked; the scope bands (system packs 0-199, tenant packs 200-999) are cross-field and enforced by the app validator (PRIORITY_SCOPE_MISMATCH), which is authoritative for them; equal priority with different content is a typed conflict at apply time."
     },
     "min_app_version": {
       "type": "string",
@@ -50,7 +78,10 @@
     },
     "replaces": {
       "type": "array",
-      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._/-]{0,119}$" },
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._/-]{0,119}$"
+      },
       "maxItems": 500,
       "uniqueItems": true,
       "description": "seed_keys this pack retires/repoints (rename merge: new UUID, curated edges repointed, patient FKs untouched). Retire only applies where no other active approved source still provides the item."
@@ -62,7 +93,10 @@
       "uniqueItems": true,
       "items": {
         "type": "object",
-        "required": ["path", "sha256"],
+        "required": [
+          "path",
+          "sha256"
+        ],
         "additionalProperties": false,
         "properties": {
           "path": {
@@ -74,6 +108,58 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$",
             "description": "Digest of the item file bytes; the source lane pins versions by digest (UNIQUE(source_id, digest) at the source layer)."
+          }
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "description": "Licence/attribution files that must travel with the pack (NOTICE, THIRD-PARTY-NOTICES, per-terminology licence). Paths are pack-relative, outside items/, sha256-pinned.",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?!items/)",
+            "maxLength": 200
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "third_party": {
+      "type": "array",
+      "maxItems": 20,
+      "description": "Third-party terminology carried by the pack's items: system id, its licence, and the notice file that must travel with it.",
+      "items": {
+        "type": "object",
+        "required": [
+          "system",
+          "license",
+          "notice"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "system": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,63}$"
+          },
+          "license": {
+            "type": "string"
+          },
+          "notice": {
+            "type": "string",
+            "maxLength": 200
           }
         }
       }

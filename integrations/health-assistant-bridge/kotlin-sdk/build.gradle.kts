@@ -23,6 +23,7 @@ kotlin {
 }
 
 dependencies {
+    api("io.healthassistant:bridge-models:0.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
     implementation("io.ktor:ktor-client-core:3.5.2")
     implementation("io.ktor:ktor-client-cio:3.5.2")

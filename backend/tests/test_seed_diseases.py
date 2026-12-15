@@ -26,7 +26,7 @@ from tests.seed_utils import seed_with_commit
 
 
 def _seed_items():
-    path = Path(__file__).parent.parent / "data" / "seeds" / "diseases.json"
+    path = Path(__file__).parent / "fixtures" / "seed_catalog" / "diseases.json"
     return json.load(open(path))["items"]
 
 

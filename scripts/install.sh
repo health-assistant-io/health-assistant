@@ -65,11 +65,14 @@ print_help() {
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
 source "$SCRIPT_DIR/lib-docker.sh"
+
 
 # ── flags ───────────────────────────────────────────────────────────────────
 ENV_ONLY=0 NO_PULL=0 NO_WAIT=0 AUTO_PORTS=0 NO_PORTS=0 RESET=0 RESET_YES=0 RESET_ALL=0
 NO_TOKEN=0 IMAGE_TAG_ARG="" HTTP_PORT_ARG="" APP_URL_FLAG="" BIND_ARG="" ALLOW_ROOT="${ALLOW_ROOT:-}"
+case "${ALLOW_ROOT:-}" in 1|true|TRUE|yes|YES) ALLOW_ROOT=1 ;; *) ALLOW_ROOT="" ;; esac
 IMAGE_ARGS=()   # --image values (KEY=REF), resolved after the config load
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -127,6 +130,8 @@ if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
 fi
 
 check_cwd
+take_install_lock "$(cd "$SCRIPT_DIR/.." && pwd)"
+
 check_docker
 # The standalone stack relies on compose-spec features (service_completed_
 # successfully, profiles) — the v1 fallback lib-docker.sh tolerates elsewhere
@@ -465,6 +470,7 @@ else
     echo -e "${GREEN}Generated fresh per-instance secrets (values not printed).${NC}"
     ENV_WAS_FRESH=1
 fi
+normalize_env_inline_comments
 
 # ── persist the resolved pins (only when they change) ───────────────────────
 # Pins — digest or tag — live in the compose files' immutable override vars
@@ -711,5 +717,7 @@ fi
 echo
 echo -e "${YELLOW}Next steps:${NC}"
 echo "  * Backups: bash scripts/backup.sh (set BACKUP_DESTINATION in ${ENV_FILE} for off-host copies — T1)"
-echo "  * Updates: extract the new release bundle over ${INSTALL_DIR}, then bash scripts/update.sh"
+write_install_state "$(pwd)" "${HTTP_PORT}" "${MANIFEST_VERSION:-}"
+echo "  * Updates: curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --dir ${INSTALL_DIR}"
+echo "             (asks before upgrading; --upgrade for automation; low-level: scripts/update.sh)"
 echo "  * Rollback: the previous pin is kept by update.sh; data restores via scripts/restore.sh"

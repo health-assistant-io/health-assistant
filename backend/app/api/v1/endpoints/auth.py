@@ -25,6 +25,7 @@ Family contract (identity-auth §7/§8/§12) on the Class S base (§17):
    login errors per §7.
 """
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -88,6 +89,7 @@ from app.services.auth.auth_session_service import (
     revoke_family,
     sha256_hex,
 )
+from app.services.notifications.email_channel import EmailChannel, EmailError
 from app.services.tenancy.tenant_service import create_tenant, get_tenant
 from app.services.tenancy.user_service import (
     bump_token_version,
@@ -102,6 +104,7 @@ from app.services.tenancy.user_service import (
 )
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+logger = logging.getLogger(__name__)
 
 # §7: login failures are always generic (no user enumeration).
 GENERIC_LOGIN_ERROR = "Invalid email or password"
@@ -1080,11 +1083,33 @@ async def create_invite(
     await token_store.register_invite(
         invite_jti_value, int(timedelta(days=expires_days).total_seconds())
     )
+
+    # Best-effort delivery: a configured SMTP server mails the single-use
+    # link; otherwise (or on a typed delivery failure) the caller still gets
+    # the copy-paste token in the response. The token is never logged.
+    email_sent = False
+    if email:
+        try:
+            channel = EmailChannel.from_settings()
+            await channel.send_invite(
+                recipient=email,
+                invite_token=token,
+                tenant_id=target_tenant,
+                role=role,
+                expires_days=expires_days,
+            )
+            email_sent = True
+        except EmailError as exc:
+            logger.warning(
+                "Invite email not sent (%s); returning the copy-paste token", type(exc).__name__
+            )
+
     return {
         "invite_token": token,
         "tenant_id": target_tenant,
         "role": role,
         "expires_in_days": expires_days,
+        "email_sent": email_sent,
     }
 
 

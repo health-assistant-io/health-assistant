@@ -243,6 +243,13 @@ def fhir_observation_to_create(
     if reference_range is not None:
         kwargs["reference_range"] = reference_range
 
+    # Stable upstream identity: the FHIR resource id is the source system's
+    # result identity, so a corrected result (same id, new value) updates its
+    # row instead of appending a duplicate (BUG-014).
+    source_id = fhir_obs.get("id")
+    if isinstance(source_id, str) and source_id:
+        kwargs["external_id"] = source_id[:255]
+
     try:
         return ObservationCreate(**kwargs)
     except Exception as e:

@@ -83,10 +83,12 @@ export const FilterBar = <T,>({
         // state) so clicks inside one burst are not collapsed. The rest are
         // single-shot replacements.
         if (facet.kind === 'multi' && current.kind === 'multi' && value.kind === 'multi') {
-          for (const option of value.values.filter((v) => !current.values.includes(v))) {
+          const next = fromLibraryValue(value);
+          if (next.kind !== 'multi') return;
+          for (const option of next.values.filter((v) => !current.values.includes(v))) {
             filter.toggle(facetId, option);
           }
-          for (const option of current.values.filter((v) => !value.values.includes(v))) {
+          for (const option of current.values.filter((v) => !next.values.includes(v))) {
             filter.toggle(facetId, option);
           }
           return;

@@ -262,7 +262,9 @@ const CollapsibleStepCard: React.FC<{
             {title}
           </p>
           {!isExpanded && subTotal > 0 && (
-            <p className="text-[10px] text-gray-400">{subDone}/{subTotal} done</p>
+            <p className="text-[10px] text-gray-400">
+              {t('setup.step_done', { done: subDone, total: subTotal })}
+            </p>
           )}
           {!isExpanded && step.optional && subTotal === 0 && (
             <p className="text-[10px] text-gray-400">{t('setup.optional', 'optional')}</p>

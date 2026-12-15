@@ -12,10 +12,10 @@ locale = "en"
 [dictionaries]
 dir = "frontend/src/locales"
 format = "json"
-locales = ["el"]
-# Keep in sync with the app's locale registry:
-#   frontend/src/lib/uiLanguages.ts (UI_LANGUAGES = pickLanguages(['en', 'el']))
-#   frontend/src/i18n.ts (resources: en, el)
+locales = ["el", "es", "de", "fr", "zh-Hans"]
+# Keep in sync with the app's locale registry (frontend/src/lib/locales.ts):
+#   frontend/src/lib/uiLanguages.ts (UI_LANGUAGES, one per SHIPPED_LOCALES)
+#   frontend/src/i18n.ts (resources: one per shipped locale)
 
 [prompts]
 dir = "scripts/translations/prompts"
@@ -33,3 +33,15 @@ fail_on_extra = true
 
 [locales.el]
 name = "Greek"
+
+[locales.es]
+name = "Spanish"
+
+[locales.de]
+name = "German"
+
+[locales.fr]
+name = "French"
+
+[locales.zh-Hans]
+name = "Chinese (Simplified)"

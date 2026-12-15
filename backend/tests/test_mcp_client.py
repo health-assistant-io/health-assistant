@@ -42,7 +42,17 @@ from app.extensions.sdk.secrets import (
 
 @pytest.fixture(autouse=True)
 def _mcp_settings(monkeypatch):
-    """Provide deterministic MCP settings + a Fernet key for all tests."""
+    """Provide deterministic MCP settings + a Fernet key for all tests.
+
+    The values are patched **in place on the settings singleton**, never by
+    clearing ``get_settings``'s cache: a cleared cache leaves
+    ``app.core.config.settings`` and ``get_settings()`` pointing at different
+    objects, so every later test that patches ``settings`` patches a dead
+    object (this exact leak made the W2.0c kill-switch tests fail only in the
+    full suite). ``monkeypatch`` restores the attributes afterwards.
+    """
+    from app.core.config import settings
+
     key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa="  # valid Fernet key
     monkeypatch.setenv("HA_DATA_KEY", key)
     monkeypatch.setenv("MCP_STDIO_ALLOWED_COMMANDS", "npx,uvx,python,python3,node")
@@ -53,10 +63,29 @@ def _mcp_settings(monkeypatch):
     monkeypatch.setenv("INTEGRATION_MAX_TOOLS_PER_SESSION", "20")
     monkeypatch.setenv("MCP_PER_INSTANCE_CONCURRENCY", "4")
     monkeypatch.setenv("MCP_ALLOW_INSECURE_HTTP", "False")
-    # Clear the cached settings so the new env vars take effect.
-    from app.core.config import get_settings
+    # The same values on the object both `settings` importers and
+    # `get_settings()` callers read.
+    monkeypatch.setattr(settings, "HA_DATA_KEY", key)
+    monkeypatch.setattr(settings, "MCP_STDIO_ALLOWED_COMMANDS", "npx,uvx,python,python3,node")
+    monkeypatch.setattr(settings, "MCP_MAX_SERVERS_PER_USER", 5)
+    monkeypatch.setattr(settings, "MCP_MAX_TOTAL_STDIO", 20)
+    monkeypatch.setattr(settings, "MCP_REQUEST_TIMEOUT", 30)
+    monkeypatch.setattr(settings, "MCP_TOOL_RESULT_MAX_BYTES", 65536)
+    monkeypatch.setattr(settings, "INTEGRATION_MAX_TOOLS_PER_SESSION", 20)
+    monkeypatch.setattr(settings, "MCP_PER_INSTANCE_CONCURRENCY", 4)
+    monkeypatch.setattr(settings, "MCP_ALLOW_INSECURE_HTTP", False)
 
-    get_settings.cache_clear()
+
+def test_settings_singleton_identity_survives_this_module():
+    """The autouse fixture must not divide ``settings`` from ``get_settings()``.
+
+    A regression here silently breaks every later test that patches the
+    module-level settings object (the W2.0c full-suite failure).
+    """
+    import app.core.config as config
+
+    assert config.get_settings() is config.settings
+
 
 
 # --------------------------------------------------------------------------- security

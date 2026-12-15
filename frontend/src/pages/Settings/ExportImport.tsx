@@ -18,6 +18,7 @@ import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
+import { useAccessStore } from '../../store/slices/accessSlice';
 import { Modal } from '../../components/ui/Modal';
 import { ActiveTaskBadge } from '../../components/ui/ActiveTaskBadge';
 import {
@@ -87,8 +88,9 @@ const ExportImport: React.FC = () => {
   const pollTimers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
 
   const role = user?.role;
-  const canUseGroupScope = role === 'MANAGER' || role === 'ADMIN' || role === 'SYSTEM_ADMIN';
-  const canUseSystemScope = role === 'ADMIN' || role === 'SYSTEM_ADMIN';
+  const permissions = useAccessStore((s) => s.permissions);
+  const canUseGroupScope = permissions.has('export:group');
+  const canUseSystemScope = permissions.has('export:system');
   const canUseAiConfig = role === 'SYSTEM_ADMIN';
 
   const fetchExportJobs = useCallback(async (showSpinner = true) => {

@@ -34,6 +34,14 @@ from app.models.fhir.vaccine import PatientImmunization
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
+from tests._principal_helpers import narrow_principal
+
+
+@pytest.fixture(autouse=True)
+def _enable_exam_update(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "BRIDGE_EXAM_UPDATE_ENABLED", True)
 
 
 @pytest_asyncio.fixture
@@ -684,3 +692,137 @@ async def test_create_medication_rejects_missing_required_code(bridge_with_two_p
             method="POST",
             request=_post_request({"dosage": "10mg"}),  # no code
         )
+
+
+# --- W3.0.2: examination notes/date edit -----------------------------------
+
+
+@pytest.mark.asyncio
+async def test_update_examination_notes_and_date(bridge_with_two_patients):
+    """`PUT /examinations/{id}` edits notes + date through the REST seam."""
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    created = await provider.handle_api_request(
+        integration=integration,
+        path="examinations",
+        method="POST",
+        request=_post_request(
+            {
+                "id": f"exam-{uuid.uuid4()}",
+                "date": "2026-08-08",
+                "notes": "initial",
+            }
+        ),
+    )
+    updated = await provider.handle_api_request(
+        integration=integration,
+        path=f"examinations/{created['id']}",
+        method="PUT",
+        request=_post_request(
+            {
+                "notes": "corrected note",
+                "patient_notes": "patient wording",
+                "examination_date": "2026-09-09",
+            }
+        ),
+    )
+    assert updated["id"] == created["id"]
+    assert updated["notes"] == "corrected note"
+    assert updated["patient_notes"] == "patient wording"
+    assert updated["examination_date"] == "2026-09-09"
+
+
+@pytest.mark.asyncio
+async def test_update_examination_cross_patient_404(bridge_with_two_patients):
+    """A patient_b examination is invisible to the patient_a integration."""
+    import datetime
+
+    from app.models.examination_model import ExaminationModel
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    foreign = uuid.uuid4()
+    async with AsyncSessionLocal() as db:
+        db.add(
+            ExaminationModel(
+                id=foreign,
+                tenant_id=ctx["tenant_id"],
+                patient_id=ctx["patient_b"],
+                examination_date=datetime.date(2026, 8, 8),
+            )
+        )
+        await db.commit()
+    with pytest.raises(ValueError):
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"examinations/{foreign}",
+            method="PUT",
+            request=_post_request({"notes": "should not apply"}),
+        )
+
+
+@pytest.mark.asyncio
+async def test_update_examination_requires_clinical_write(bridge_with_two_patients):
+    """A narrowed clinical-read-only principal cannot edit an examination."""
+    from app.core.errors import AuthorizationError
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    created = await provider.handle_api_request(
+        integration=integration,
+        path="examinations",
+        method="POST",
+        request=_post_request({"date": "2026-08-08"}),
+    )
+    # Provisioning happened on the create; issue a clinical-read-only credential.
+    async with AsyncSessionLocal() as db:
+        await narrow_principal(db, integration, ["clinical:read"])
+        await db.commit()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"examinations/{created['id']}",
+            method="PUT",
+            request=_post_request({"notes": "denied"}),
+        )
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_update_examination_write_only_403_and_unchanged(bridge_with_two_patients):
+    """The PUT response is a full read, so CLINICAL_READ is required too."""
+    from app.core.errors import AuthorizationError
+    from app.models.examination_model import ExaminationModel
+
+    ctx = bridge_with_two_patients
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    created = await provider.handle_api_request(
+        integration=integration,
+        path="examinations",
+        method="POST",
+        request=_post_request({"date": "2026-08-08", "notes": "original"}),
+    )
+    async with AsyncSessionLocal() as db:
+        await narrow_principal(db, integration, ["clinical:write"])
+        await db.commit()
+
+    with pytest.raises(AuthorizationError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"examinations/{created['id']}",
+            method="PUT",
+            request=_post_request({"notes": "must not persist"}),
+        )
+    assert exc.value.status_code == 403
+    async with AsyncSessionLocal() as db:
+        exam = (
+            await db.execute(
+                select(ExaminationModel).where(ExaminationModel.id == uuid.UUID(created["id"]))
+            )
+        ).scalar_one()
+        assert exam.notes == "original"

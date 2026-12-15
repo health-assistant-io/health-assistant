@@ -65,6 +65,9 @@ import { TERMINAL_HITL_STATUSES } from '../ai/hitl/registry';
 import { ActiveTaskBadge } from '../ui/ActiveTaskBadge';
 import { ChatAttachmentPicker, ChatAttachmentPreviewRail } from '../ai/ChatAttachmentPicker';
 import { ChatMessageImages } from '../ai/ChatMessageImages';
+import { HealthPersonaSwitcher } from '../chat/persona/HealthPersonaSwitcher';
+import { PersonaPendingStrip } from '../chat/persona/PersonaPendingStrip';
+import { PersonaTurnChip } from '../chat/persona/PersonaTurnChip';
 
 const AssistantAvatar: React.FC = () => (
   <span
@@ -404,6 +407,8 @@ const AIChatInterfaceInner: React.FC<Props> = ({
       row.role === 'assistant' && row.parentId
         ? chat.rows.find((r) => r.id === row.parentId)
         : undefined;
+    const showPersonaChip =
+      Boolean(row.personaName) && row.personaName !== chat.persona.activeName;
     return (
       <ChatMessage
         key={view.id}
@@ -466,10 +471,19 @@ const AIChatInterfaceInner: React.FC<Props> = ({
           regenerate: t('ai_chat.tooltips.regenerate'),
         }}
       >
-        {row.role === 'assistant' ? (
+        {showPersonaChip || row.role === 'assistant' ? (
           <>
-            {renderToolCards(row.toolCalls)}
-            {renderTasks(row)}
+            {showPersonaChip ? (
+              <div className="not-prose mb-2">
+                <PersonaTurnChip name={row.personaName as string} />
+              </div>
+            ) : null}
+            {row.role === 'assistant' ? (
+              <>
+                {renderToolCards(row.toolCalls)}
+                {renderTasks(row)}
+              </>
+            ) : null}
           </>
         ) : null}
       </ChatMessage>
@@ -556,16 +570,22 @@ const AIChatInterfaceInner: React.FC<Props> = ({
       {!hideHeader && (
         <div className={`flex flex-col shrink-0 ${isFullScreen ? 'bg-white dark:bg-dark-surface text-gray-900 dark:text-white' : ''}`}>
           <div className={`px-4 md:px-6 py-3 md:py-4 flex items-center justify-between ${isFullScreen ? 'border-b border-gray-100 dark:border-dark-border' : 'bg-indigo-600 text-white'}`}>
-            <div className="flex items-center space-x-2 md:space-x-3">
+            <div className="flex items-center space-x-2 md:space-x-3 min-w-0">
               <div className={`p-1.5 md:p-2 rounded-lg md:rounded-xl ${isFullScreen ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400' : 'bg-white/20 text-white'}`}>
                 <Sparkles className="w-4 h-4 md:w-5 md:h-5" />
               </div>
-              <div className={isFullScreen ? 'hidden md:block' : ''}>
+              <div className={`min-w-0 ${isFullScreen ? 'hidden md:block' : ''}`}>
                 <h2 className="text-xs md:text-sm font-black uppercase tracking-[0.2em]">
                   {t('ai_chat.header.title')}
                 </h2>
                 {!isFullScreen && <p className="text-[8px] md:text-[10px] opacity-70 font-bold uppercase tracking-widest">{t('ai_chat.header.subtitle')}</p>}
                 {isFullScreen && <p className="text-[8px] md:text-[10px] text-gray-500 dark:text-dark-muted font-bold uppercase tracking-widest">{t('ai_chat.header.subtitle')}</p>}
+              </div>
+              <div className={`min-w-0 ${isFullScreen ? 'hidden md:block' : ''}`}>
+                <HealthPersonaSwitcher
+                  surface={isFullScreen ? 'page' : 'drawer'}
+                  size={isFullScreen ? 'md' : 'sm'}
+                />
               </div>
             </div>
 
@@ -919,15 +939,50 @@ const ChatComposerBar: React.FC<{ textareaRef: React.Ref<HTMLTextAreaElement> }>
     <ChatComposer
       value={chat.draft}
       onValueChange={chat.setDraft}
-      onSubmit={() => void chat.submit()}
-      canSubmit={chat.draft.trim() !== '' || chat.pendingAttachments.some((a) => a.status === 'ready')}
+      onSubmit={() => {
+        if (chat.draft.trim() === '/persona') {
+          chat.setDraft('');
+          chat.persona.requestOpen();
+          return;
+        }
+        void chat.submit();
+      }}
+      canSubmit={
+        !chat.persona.blocked &&
+        (chat.draft.trim() !== '' ||
+          chat.pendingAttachments.some((a) => a.status === 'ready'))
+      }
       sending={chat.sending}
       placeholder={t('ai_chat.input.placeholder')}
       ariaLabel={t('ai_chat.input.placeholder')}
+      commands={
+        chat.persona.enabled
+          ? {
+              trigger: '/',
+              items: [
+                {
+                  id: 'persona',
+                  label: t('ai_chat.persona.command'),
+                  hint: t('ai_chat.persona.command_hint'),
+                },
+              ],
+              onSelect: (id, token) => {
+                if (id !== 'persona') return;
+                chat.setDraft(
+                  (
+                    chat.draft.slice(0, token.start) + chat.draft.slice(token.end)
+                  ).trimStart(),
+                );
+                chat.persona.requestOpen();
+              },
+            }
+          : undefined
+      }
       labels={{
         send: t('ai_chat.tooltips.send'),
         stop: t('ai_chat.tooltips.stop'),
         dropFiles: t('ai_chat.attachments.drop'),
+        commands: t('ai_chat.persona.commands'),
       }}
       textareaRef={textareaRef}
       toolbarStart={
@@ -957,7 +1012,17 @@ const ChatComposerBar: React.FC<{ textareaRef: React.Ref<HTMLTextAreaElement> }>
           />
         ) : undefined
       }
-      suggestions={dictationStrip}
+      suggestions={
+        <>
+          <PersonaPendingStrip
+            sending={chat.sending}
+            onStop={() => void chat.stream.stop()}
+            onSwitchDefault={() => void chat.persona.selectDefault()}
+            onOpen={() => chat.persona.requestOpen()}
+          />
+          {dictationStrip}
+        </>
+      }
       onAttachFiles={chat.handleFilesAdded}
     />
   );

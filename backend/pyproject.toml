@@ -28,6 +28,7 @@ dependencies = [
     "openai>=2.54",
     "pdf2image>=1.17",
     "pillow>=13.0.0",
+    "prometheus-client==0.26.0",
     # pydicom decode backends — loaded dynamically by pydicom via entry
     # points (never imported directly); without them DICOM decoding fails.
     "pydicom>=3.0",
@@ -52,6 +53,8 @@ dependencies = [
     # (app/ai/decide/) behind the DecisionEngine seam; alignment gate SDK_RE.
     "typesafe-sdk>=0.7,<0.8",
     "uvicorn>=0.52",
+    # PDF rendering for the deterministic visit summary (BSD-3-Clause).
+    "weasyprint>=62",
     # WebAuthn/passkey ceremonies (program 12C2) — server-side attestation
     # and assertion verification; a virtual authenticator drives the tests.
     "webauthn>=3.0,<4",
@@ -124,6 +127,8 @@ extend-exclude = [
     "app/storage/object_storage_migrate.py",
     "app/ai/model_pricing.py",
     "app/ai/model_pricing_data.py",
+    "app/ai/personas/policy.py",
+    "app/ai/personas/render.py",
     "tests/cloud_conformance.py",
 ]
 
@@ -162,6 +167,8 @@ extend-immutable-calls = [
 # accommodation; the byok gate's R1 guards the data, not ruff).
 exclude = [
   "app/ai/providers/presets_data.py",
+  "app/ai/personas/policy.py",
+  "app/ai/personas/render.py",
   "app/extensions/polite_http.py",
   "app/extensions/contract.py",
   "app/extensions/conformance.py",
@@ -188,4 +195,7 @@ markers = [
     # identity-auth §18 contract cases — the drift gate against the family
     # test kit (CI runs `pytest -m contract` as an explicit step).
     "contract: implements an identity-auth §18 contract case (family drift gate)",
+    # seed-repo ring-3 lane cases — the shared planner/applier scenario table
+    # (plan 80 P2.5; CI runs `pytest -m seed_contract` as an explicit step).
+    "seed_contract: implements a seed-repo ring-3 lane contract case",
 ]

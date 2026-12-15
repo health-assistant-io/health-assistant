@@ -26,7 +26,7 @@ from typing import Any, ClassVar
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.seed_pack.bundled import load_bundled_pack
+from app.core.seed_pack.bundled import load_bundled_pack, seed_item_bytes
 from app.services.seed.allergies import AllergySeedMixin
 from app.services.seed.anatomy import AnatomySeedMixin
 from app.services.seed.catalogs import CatalogSeedMixin
@@ -68,8 +68,8 @@ class SeedService(
         "clinical_event_types",  # standalone
         "allergies",  # standalone
         "body_parts",  # after concepts (resolves anatomy_class)
-        "anatomy_figures",  # after body_parts (binary figures — bundled-only,
-        #   copied from data/seeds/anatomy_figures/, never a pack item in v1)
+        "anatomy_figures",  # after body_parts (binary figures — static app
+        #   assets under backend/data/anatomy_figures/, never a pack item in v1)
         "biomarker_states",  # standalone — universal state catalog (no deps)
         "default_catalog",  # after concepts (biomarker_class)
         "concept_edges",  # after concepts + diseases + body_parts + vaccines
@@ -97,8 +97,12 @@ class SeedService(
     _DATA_STAGES: ClassVar[frozenset[str]] = frozenset({"default_catalog"})
     """Stages whose seeder takes the parsed pack's whole collections mapping."""
 
-    def __init__(self, tenant_id=None):
-        self.seeds_dir = Path(__file__).parent.parent.parent.parent / "data" / "seeds"
+    def __init__(self, tenant_id=None, seeds_dir: Path | None = None):
+        # ``None`` resolves the one catalog home through
+        # ``app.core.seed_pack.bundled.seed_content_home`` (the seeds
+        # repository pack, the dev checkout or the baked bundle). An explicit
+        # directory is for the CLIs/tests, never a second module-owned path.
+        self.seeds_dir = seeds_dir
         self.tenant_id = tenant_id
         """The tenant overlay lane: ``None`` seeds system rows; a tenant id
         seeds that tenant's overlay rows (ADR 0056 tenant packs — set by the
@@ -106,6 +110,10 @@ class SeedService(
         stay ``None``)."""
         self.item_errors: list[dict[str, str | None]] = []
         """Per-item failures of the last stage run (run-item attribution)."""
+        self.stage_errors: list[dict[str, str | None]] = []
+        """Stage-level failures of the last stage run — the stage wrote
+        nothing and the applier must fail the run instead of recording plan
+        entries (and their provenance) for rows that were never created."""
         self.unresolved_refs: list[dict[str, Any]] = []
         """Per-item unresolved references of the last stage run (the
         applier persists them as ``seed_deferred_refs`` rows)."""
@@ -120,6 +128,15 @@ class SeedService(
                 "error": str(exc),
             }
         )
+
+    def note_stage_error(self, stage: str, exc: BaseException) -> None:
+        """Record one stage-level failure (the stage aborted before writing).
+
+        Unlike :meth:`note_item_error` this is not attributable to a single
+        plan entry — the applier rolls the stage back, fails the run and
+        writes no run items/provenance/deferred refs for it.
+        """
+        self.stage_errors.append({"stage": stage, "error": str(exc)})
 
     def note_unresolved_ref(
         self, stage: str, item: Any, ref: str, *, key: str | None = None
@@ -143,15 +160,14 @@ class SeedService(
         Retained for tooling and non-pack side inputs; the JSON item path
         flows through the bundled pack instead.
         """
-        file_path = self.seeds_dir / filename
-        if not file_path.exists():
-            logger.warning(f"Seed file not found: {file_path}")
+        raw = seed_item_bytes(filename, self.seeds_dir)
+        if raw is None:
+            logger.warning("Seed file not found in the catalog home: %s", filename)
             return None
         try:
-            with open(file_path) as f:
-                return json.load(f)
+            return json.loads(raw)
         except Exception as e:
-            logger.error(f"Failed to load {file_path}: {e}")
+            logger.error(f"Failed to load {filename} from the catalog home: {e}")
             return None
 
     async def _table_exists(self, session: AsyncSession, table_name: str) -> bool:
@@ -165,32 +181,27 @@ class SeedService(
 
         return await session.run_sync(check)
 
-    async def seed_all(
+    async def seed_catalog(
         self,
         session: AsyncSession,
         pack: Any | None = None,
+        *,
+        include_figures: bool = True,
     ) -> dict[str, dict[str, int]]:
-        """Run every seed stage in declared dependency order.
+        """Run the catalog stages (never the app-only system vocabularies).
 
-        Parses the bundled pack once (validated manifest + hashed item files)
-        and dispatches each stage's parsed items to its seeder; app-only
-        stages (retention policies, proposal kinds, AI task defs) seed from
-        their registries, and the binary figure stage reads its side inputs
-        from the seeds directory. ``pack`` accepts a pre-parsed
-        :class:`~app.core.seed_pack.ParsedPack` (the Phase-9B applier's
-        non-bundled packs); the caller owns the session and the transaction —
-        nothing here commits.
-
-        Returns ``{stage_name: stats}``. Order is explicit in
-        :attr:`_SEED_STAGE_NAMES` so dependencies (e.g. ``biomarker_class``
-        concepts must exist before the default catalog; ``body_parts`` before
-        ``concept_edges`` that resolve anatomy slugs) are reviewable in one
-        place rather than scattered across call sites.
+        ``include_figures=False`` skips the static-asset figure stage for a
+        caller that cannot write objects (the demo boot seeds content without
+        the figure images). The caller owns the session and the transaction.
         """
         if pack is None:
             pack = load_bundled_pack(self.seeds_dir)
         out: dict[str, dict[str, int]] = {}
         for name in self._SEED_STAGE_NAMES:
+            if name in self._SYSTEM_STAGE_NAMES:
+                continue
+            if name == "anatomy_figures" and not include_figures:
+                continue
             logger.info("Seeding %s...", name)
             fn = getattr(self, f"seed_{name}")
             if name in self._ITEM_STAGES:
@@ -200,4 +211,29 @@ class SeedService(
             else:
                 out[name] = await fn(session)
             logger.info("Seeded %s: %s", name, out[name])
+        return out
+
+    async def seed_all(
+        self,
+        session: AsyncSession,
+        pack: Any | None = None,
+    ) -> dict[str, dict[str, int]]:
+        """Run every seed stage in declared dependency order.
+
+        The three app-only vocabularies run first, then the catalog stages.
+        Parses the authoring pack once (validated manifest + hashed item
+        files) and dispatches each stage's parsed items to its seeder; the
+        binary figure stage reads its static app assets. ``pack`` accepts a
+        pre-parsed :class:`~app.core.seed_pack.ParsedPack` (the applier's
+        non-bundled packs); the caller owns the session and the transaction —
+        nothing here commits.
+
+        Returns ``{stage_name: stats}``. Order is explicit in
+        :attr:`_SEED_STAGE_NAMES` so dependencies (e.g. ``biomarker_class``
+        concepts must exist before the default catalog; ``body_parts`` before
+        ``concept_edges`` that resolve anatomy slugs) are reviewable in one
+        place rather than scattered across call sites.
+        """
+        out = await self.seed_system(session)
+        out.update(await self.seed_catalog(session, pack, include_figures=True))
         return out

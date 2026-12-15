@@ -2,14 +2,19 @@
   "product": "health",
   "title": "Health Assistant",
   "repo": "health-assistant-io/health-assistant",
-  "repoDir": "health-assistant/core",
   "targetPath": "scripts/bootstrap.sh",
-  "phase": "P4",
   "bundlePrefix": "health-compose",
   "bootstrapAsset": "health-bootstrap",
   "envPrefix": "HEALTH",
   "imageEnv": "IMAGE_TAG",
-  "imageKeys": ["backend", "frontend"],
+  "imageKeys": [
+    "backend",
+    "frontend"
+  ],
+  "envFile": ".env",
+  "dbService": "postgres",
+  "backupLedger": "postgres",
+  "restoreMode": "throwaway-target",
   "defaultDirName": "health-assistant",
   "defaultPort": 8090,
   "healthPath": "/health",
@@ -18,7 +23,21 @@
   "minRamGb": 8,
   "docsUrl": "https://health-assistant.io/docs",
   "installUrl": "https://neuronection.com/install/health.sh",
-  "contractVersion": "1",
-  "installFlags": ["no-pull", "no-wait", "auto-ports", "no-ports", "http-port", "app-url", "bind", "env-only", "reset", "yes", "image-tag", "no-token"],
-  "cookiePrefix": "ha_"
+  "contractVersion": "2",
+  "installFlags": [
+    "no-pull",
+    "no-wait",
+    "auto-ports",
+    "no-ports",
+    "http-port",
+    "app-url",
+    "bind",
+    "env-only",
+    "reset",
+    "yes",
+    "image-tag",
+    "no-token"
+  ],
+  "cookiePrefix": "ha_",
+  "sensitiveBackups": true
 }

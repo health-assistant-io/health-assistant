@@ -8,6 +8,7 @@ transaction (ADR 0056).
 """
 
 import logging
+from typing import ClassVar
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +16,28 @@ logger = logging.getLogger(__name__)
 
 
 class SystemSeedMixin:
+    _SYSTEM_STAGE_NAMES: ClassVar[tuple[str, ...]] = (
+        "retention_policies",
+        "proposal_kinds",
+        "ai_task_defs",
+    )
+    """The three app-only vocabularies boot keeps current (plan 80 §5.10).
+
+    They are configuration, not catalog content: no pack item, no admin
+    approval. Roles are migration/config — there is no role seeder.
+    """
+
+    async def seed_system(self, session: AsyncSession) -> dict[str, dict[str, int]]:
+        """Run the three app-only stages in dependency order.
+
+        The caller owns the session and the transaction; nothing here commits.
+        """
+        out: dict[str, dict[str, int]] = {}
+        for name in self._SYSTEM_STAGE_NAMES:
+            out[name] = await getattr(self, f"seed_{name}")(session)
+            logger.info("Seeded %s: %s", name, out[name])
+        return out
+
     async def seed_ai_task_defs(self, session: AsyncSession) -> dict[str, int]:
         """Upsert the AI task vocabulary from the one TaskDef registry.
 

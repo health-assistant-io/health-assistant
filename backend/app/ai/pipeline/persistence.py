@@ -22,16 +22,17 @@ import logging
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.schemas.nlp import KnownBiomarkerExtract
 from app.models.biomarker_model import BiomarkerDefinition, Unit
 from app.models.document_model import DocumentModel
-from app.models.enums import CodingSystem, QuantityType
+from app.models.enums import CodingSystem, ExtractionOrigin, QuantityType
 from app.models.fhir.medication import Medication, MedicationCatalog, MedicationStatus
 from app.models.fhir.patient import Observation
 from app.services.biomarkers.reference_ranges import correct_one_sided_range
+from app.services.biomarkers.unit_conversion import UNIT_UNCONVERTED
 from app.services.fhir.fhir_helpers import (
     FhirSerializationError,
     _normalize_interpretation,
@@ -41,6 +42,12 @@ from app.services.fhir.fhir_helpers import (
 logger = logging.getLogger(__name__)
 
 _OBS_CATEGORY_SYSTEM = "http://terminology.hl7.org/CodeSystem/observation-category"
+
+_PROTECTED_ORIGINS = (
+    ExtractionOrigin.MANUAL,
+    ExtractionOrigin.VERIFIED,
+    ExtractionOrigin.REJECTED,
+)
 
 
 def _fhir_observation_category(concept=None) -> list[dict[str, Any]]:
@@ -89,14 +96,58 @@ async def persist_results(
     # rollback, restoring the prior Observations + Medications. The outer
     # transaction stays open for the caller to handle the error.
     async with db.begin_nested():
-        # Clear existing
-        await db.execute(delete(Observation).where(Observation.examination_id == exam.id))
-        await db.execute(delete(Medication).where(Medication.examination_id == exam.id))
+        tenant_id = exam.tenant_id
 
-        # Refresh maps
-        bio_res = await db.execute(select(BiomarkerDefinition))
+        # Diff and merge (BUG-007): only model-origin rows are replaced. A
+        # manual correction, a verified row, or a rejected suggestion is a
+        # user decision and must survive re-extraction.
+        existing_obs = (
+            (await db.execute(select(Observation).where(Observation.examination_id == exam.id)))
+            .scalars()
+            .all()
+        )
+        existing_meds = (
+            (await db.execute(select(Medication).where(Medication.examination_id == exam.id)))
+            .scalars()
+            .all()
+        )
+        protected_obs = [o for o in existing_obs if o.origin in _PROTECTED_ORIGINS]
+        protected_meds = [m for m in existing_meds if m.origin in _PROTECTED_ORIGINS]
+        protected_obs_keys = {_observation_merge_key(o.code, o.biomarker_id) for o in protected_obs}
+        protected_med_keys = {_medication_merge_key(m.code) for m in protected_meds}
+
+        await db.execute(
+            delete(Observation).where(
+                Observation.examination_id == exam.id,
+                Observation.origin == ExtractionOrigin.AI,
+            )
+        )
+        await db.execute(
+            delete(Medication).where(
+                Medication.examination_id == exam.id,
+                Medication.origin == ExtractionOrigin.AI,
+            )
+        )
+
+        # Refresh maps — catalog reads are tenant-scoped: a foreign tenant's
+        # slug/name must never win the bind (BUG-003).
+        bio_res = await db.execute(
+            select(BiomarkerDefinition).where(
+                or_(
+                    BiomarkerDefinition.tenant_id == tenant_id,
+                    BiomarkerDefinition.tenant_id.is_(None),
+                )
+            )
+        )
         bio_map = {b.slug: b for b in bio_res.scalars().all()}
-        med_res = await db.execute(select(MedicationCatalog))
+        med_res = await db.execute(
+            select(MedicationCatalog).where(
+                or_(
+                    MedicationCatalog.tenant_id == tenant_id,
+                    MedicationCatalog.tenant_id.is_(None),
+                )
+            )
+        )
         med_map = {m.name.lower(): m for m in med_res.scalars().all()}
         unit_res = await db.execute(select(Unit))
         unit_map = {u.symbol.lower(): u for u in unit_res.scalars().all()}
@@ -110,13 +161,20 @@ async def persist_results(
             tzinfo=datetime.UTC,
         )
 
+        skipped_obs = 0
+        skipped_meds = 0
+
         # Save Biomarkers
         for b in parsed_data.known_biomarkers:
+            target = bio_map.get(b.matched_slug)
+            if _biomarker_merge_key(target, b.name) in protected_obs_keys:
+                skipped_obs += 1
+                continue
             source_doc_id = find_source_doc(b.name, docs_with_text)
             await save_observation(
                 db,
                 b,
-                bio_map.get(b.matched_slug),
+                target,
                 unit_map,
                 exam,
                 patient_ref,
@@ -130,6 +188,9 @@ async def persist_results(
                 (bio for bio in bio_map.values() if bio.name.lower() == b.raw_name.lower()),
                 None,
             )
+            if _biomarker_merge_key(target, b.raw_name) in protected_obs_keys:
+                skipped_obs += 1
+                continue
             source_doc_id = find_source_doc(b.raw_name, docs_with_text)
 
             wrapped = KnownBiomarkerExtract(
@@ -156,6 +217,9 @@ async def persist_results(
         # Save Medications
         for m in parsed_data.known_medications + parsed_data.unknown_medications:
             name = m.name if hasattr(m, "name") else m.raw_name
+            if _medication_merge_key({"text": name}) in protected_med_keys:
+                skipped_meds += 1
+                continue
             mapped_name = med_name_map.get(name, name)
             catalog_item = med_map.get(mapped_name.lower())
             db.add(
@@ -164,6 +228,7 @@ async def persist_results(
                     tenant_id=exam.tenant_id,
                     examination_id=exam.id,
                     status=MedicationStatus.ACTIVE,
+                    origin=ExtractionOrigin.AI,
                     code={
                         "text": name,
                         "catalog_id": str(catalog_item.id) if catalog_item else None,
@@ -174,7 +239,53 @@ async def persist_results(
                     start_date=exam.examination_date,
                 )
             )
+
+        logger.info(
+            "Re-extraction merge for exam %s: observations replaced=%d kept=%d skipped=%d; "
+            "medications replaced=%d kept=%d skipped=%d",
+            exam.id,
+            len(existing_obs) - len(protected_obs),
+            len(protected_obs),
+            skipped_obs,
+            len(existing_meds) - len(protected_meds),
+            len(protected_meds),
+            skipped_meds,
+        )
     # end begin_nested — savepoint released cleanly, outer txn continues
+
+
+def _observation_merge_key(code: dict[str, Any] | None, biomarker_id) -> str:
+    """Identity used to match an existing observation to a new suggestion."""
+    if biomarker_id is not None:
+        return f"bio:{biomarker_id}"
+    return f"text:{((code or {}).get('text') or '').strip().lower()}"
+
+
+def _biomarker_merge_key(target, name: str) -> str:
+    """Identity of an extracted biomarker before a row exists."""
+    if target is not None:
+        return f"bio:{target.id}"
+    return f"text:{(name or '').strip().lower()}"
+
+
+def _medication_merge_key(code: dict[str, Any] | None) -> str:
+    """Identity used to match an existing medication to a new suggestion."""
+    return f"text:{((code or {}).get('text') or '').strip().lower()}"
+
+
+def _preferred_unit_symbol(target_bio, units_by_symbol: dict[str, Unit]) -> str | None:
+    """Preferred unit symbol for one biomarker, via the relationship or the cache."""
+    unit = getattr(target_bio, "preferred_unit", None)
+    symbol = getattr(unit, "symbol", None)
+    if isinstance(symbol, str) and symbol:
+        return symbol
+    preferred_unit_id = getattr(target_bio, "preferred_unit_id", None)
+    if not preferred_unit_id:
+        return None
+    for candidate in units_by_symbol.values():
+        if str(candidate.id) == str(preferred_unit_id):
+            return candidate.symbol
+    return None
 
 
 def find_source_doc(text_to_find: str, docs: list[DocumentModel]) -> UUID | None:
@@ -240,6 +351,7 @@ async def save_observation(
             patient_id=exam.patient_id,
             tenant_id=exam.tenant_id,
             status="final",
+            origin=ExtractionOrigin.AI,
             code={"coding": coding, "text": b.name},
             subject={"reference": patient_ref},
             effective_datetime=effective_date,
@@ -283,14 +395,22 @@ async def save_observation(
         return
 
     # --- QUANTITY biomarker branch (the numeric path) ----------------------
-    raw_unit_id = None
-    # Default normalized_value to the raw value; refined below if we have
-    # enough unit information to convert. The previous code only normalized
-    # when the biomarker had a preferred unit *different* from the matched
-    # unit, leaving auto-created biomarkers (no preferred unit) with mixed-
-    # unit trends across labs. Now we always normalize at least to the
-    # base SI unit so trends are consistent.
-    normalized_val = val_float
+    # BUG-008: one unit chokepoint. Convert the value AND the printed reference
+    # range to the biomarker's preferred unit with the same factor; keep the raw
+    # pair as provenance. No conversion declared -> keep the printed unit and
+    # mark the row ``unit_unconverted`` instead of guessing.
+    from app.services.biomarkers.unit_conversion import normalize_measurement
+
+    preferred_symbol = _preferred_unit_symbol(target_bio, units_by_symbol)
+    measurement = normalize_measurement(
+        value=val_float,
+        unit=unit_symbol,
+        preferred_unit=preferred_symbol,
+        analyte=(target_bio.slug if target_bio else b.matched_slug),
+        low=b.reference_range_min,
+        high=b.reference_range_max,
+    )
+    normalized_val = measurement.value if measurement.reason is None else None
 
     # --- relative_score ---------------------------------------------------
     # Mirror ObservationBuilder.build() (integrations path): the value's
@@ -305,53 +425,37 @@ async def save_observation(
     # corroborate the inversion. Two-sided ranges pass through untouched.
     relative_score: float | None = None
     ref_min, ref_max = correct_one_sided_range(
-        b.reference_range_min, b.reference_range_max, val_float, b.interpretation_flag
+        measurement.low, measurement.high, measurement.value, b.interpretation_flag
     )
-    if (ref_min, ref_max) != (b.reference_range_min, b.reference_range_max):
+    if (ref_min, ref_max) != (measurement.low, measurement.high):
         logger.warning(
             "Corrected inverted one-sided reference range for %s: "
             "min=%s/max=%s -> min=%s/max=%s (interpretation=%s, value=%s)",
             b.matched_slug,
-            b.reference_range_min,
-            b.reference_range_max,
+            measurement.low,
+            measurement.high,
             ref_min,
             ref_max,
             b.interpretation_flag,
-            val_float,
+            measurement.value,
         )
-    if val_float is not None and ref_min is not None and ref_max is not None and ref_max > ref_min:
-        relative_score = (val_float - ref_min) / (ref_max - ref_min)
+    if (
+        measurement.value is not None
+        and ref_min is not None
+        and ref_max is not None
+        and ref_max > ref_min
+    ):
+        relative_score = (measurement.value - ref_min) / (ref_max - ref_min)
         relative_score = max(0.0, min(1.0, relative_score))
     elif ref_min is not None or ref_max is not None:
         # Incomplete range — middle score, matches ObservationBuilder.
         relative_score = 0.5
 
+    raw_unit_id = None
     if unit_symbol:
         unit_lower = unit_symbol.lower()
         if unit_lower in units_by_symbol:
-            matched_unit = units_by_symbol[unit_lower]
-            raw_unit_id = matched_unit.id
-            # Convert raw value -> base SI unit. matched_unit.conversion_multiplier
-            # is "multiply this unit's value by this number to get the base unit".
-            base_value = val_float * matched_unit.conversion_multiplier
-            # Express normalized_value in the biomarker's preferred unit
-            # (fall back to base SI when no preferred unit is set, so trends
-            # are at least consistent across labs reporting in different raw
-            # units). The previous code skipped normalization entirely when
-            # no preferred_unit_id was set, AND used the wrong direction
-            # (raw * raw_mult = base, then labeled it as-preferred).
-            preferred_unit: Unit | None = None
-            if target_bio and target_bio.preferred_unit_id:
-                # Look up the preferred Unit object. units_by_symbol is the
-                # only Unit collection passed in; scan it once (small set).
-                for u in units_by_symbol.values():
-                    if str(u.id) == str(target_bio.preferred_unit_id):
-                        preferred_unit = u
-                        break
-            if preferred_unit is not None and preferred_unit.conversion_multiplier:
-                normalized_val = base_value / preferred_unit.conversion_multiplier
-            else:
-                normalized_val = base_value
+            raw_unit_id = units_by_symbol[unit_lower].id
         else:
             new_unit = Unit(
                 symbol=unit_symbol,
@@ -367,6 +471,18 @@ async def save_observation(
     lab_ref_range = (
         {"min": ref_min, "max": ref_max} if ref_min is not None or ref_max is not None else None
     )
+    meta_data = None
+    if measurement.reason is not None:
+        # An unconvertible unit is never scored: the printed range may not even
+        # share the value's unit, so a score would be a guess.
+        relative_score = None
+        meta_data = {
+            UNIT_UNCONVERTED: True,
+            "unit_unconverted_reason": measurement.reason,
+            "unit_unconverted_source_unit": measurement.unit,
+        }
+    stored_value = measurement.value if measurement.reason is None else val_float
+    stored_unit = measurement.unit or unit_symbol
     coding = []
     if target_bio:
         coding.append(
@@ -385,10 +501,11 @@ async def save_observation(
         patient_id=exam.patient_id,
         tenant_id=exam.tenant_id,
         status="final",
+        origin=ExtractionOrigin.AI,
         code={"coding": coding, "text": b.name},
         subject={"reference": patient_ref},
         effective_datetime=effective_date,
-        value_quantity={"value": val_float, "unit": unit_symbol},
+        value_quantity={"value": stored_value, "unit": stored_unit},
         biomarker_id=biomarker_id,
         raw_value=val_float,
         raw_unit_id=raw_unit_id,
@@ -398,6 +515,7 @@ async def save_observation(
         method=b.method,
         interpretation=_normalize_interpretation(b.interpretation_flag),
         category=_fhir_observation_category(target_bio.class_concept if target_bio else None),
+        meta_data=meta_data,
     )
     # Write-time FHIR gate: never persist an Observation that cannot be
     # projected to valid FHIR. Skip-and-log so one bad row can't abort the

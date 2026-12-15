@@ -541,7 +541,7 @@ async def seed_clinical_data(session, tenant_id: UUID, patient_id: UUID, user_id
         tenant_dir.mkdir(parents=True, exist_ok=True)
 
         project_root = Path(backend_dir).parent
-        sample_pdf = project_root / "backend" / "data" / "seeds" / "sample_blood_panel.pdf"
+        sample_pdf = project_root / "backend" / "data" / "demo" / "sample_blood_panel.pdf"
 
         if sample_pdf.exists():
             pdf_content = sample_pdf.read_bytes()

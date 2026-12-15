@@ -11,6 +11,7 @@ from app.services.auth.access import check_patient_access
 from app.services.fhir.fhir_service import (
     create_observation,
     delete_observation,
+    enrich_observation_payload,
     get_observation,
     list_observations,
     update_observation,
@@ -132,6 +133,10 @@ async def get_observation_endpoint(
     observation = await get_observation(observation_id, current_user.tenant_id)
     if not observation:
         raise HTTPException(status_code=404, detail="Observation not found")
+
+    # The response carries the API-resolved range + provenance (BUG-015), so
+    # the UI renders the same range the status was computed from.
+    observation = await enrich_observation_payload(db, observation)
 
     # API-M2 (audit 2026-08): restricted roles may only read observations of
     # reachable patients (own + grants) — same gate as PUT.

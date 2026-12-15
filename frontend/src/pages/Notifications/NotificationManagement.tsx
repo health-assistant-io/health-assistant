@@ -29,13 +29,12 @@ import { NotificationRules } from '../../components/notifications/NotificationRu
 import { AdminNotificationCenter } from '../../components/notifications/AdminNotificationCenter';
 import { NotificationItem } from '../../components/notifications/NotificationItem';
 import { NotificationDetailModal } from '../../components/notifications/NotificationDetailModal';
-import { NotificationSettings } from '../../components/notifications/NotificationSettings';
 import { BulkActionBar } from '../../components/notifications/BulkActionBar';
 import { useAuthStore } from '../../store/slices/authSlice';
 
-type Tab = 'inbox' | 'all' | 'rules' | 'triggers' | 'admin' | 'settings';
+type Tab = 'inbox' | 'all' | 'rules' | 'triggers' | 'admin';
 
-const VALID_TABS: Tab[] = ['inbox', 'all', 'rules', 'triggers', 'admin', 'settings'];
+const VALID_TABS: Tab[] = ['inbox', 'all', 'rules', 'triggers', 'admin'];
 
 export default function NotificationManagement() {
   const { t, i18n } = useTranslation();
@@ -235,7 +234,7 @@ export default function NotificationManagement() {
     }
   };
   const handleDeleteTrigger = async (id: string) => {
-    if (!confirm('Delete this reminder trigger?')) return;
+    if (!confirm(t('notifications.triggers_delete_confirm'))) return;
     try {
       await notificationService.deleteTrigger(id);
       setTriggers((prev) => prev.filter((t) => t.id !== id));
@@ -252,7 +251,6 @@ export default function NotificationManagement() {
     { id: 'all', label: t('notifications.all', { defaultValue: 'All' }) },
     { id: 'rules', label: t('notifications.rules_tab', { defaultValue: 'Biomarker Rules' }) },
     { id: 'triggers', label: t('notifications.triggers', { defaultValue: 'Reminders' }) },
-    { id: 'settings', label: t('notifications.settings_tab', { defaultValue: 'Settings' }) },
     ...(isAdmin ? [{ id: 'admin' as Tab, label: t('notifications.admin_tab', { defaultValue: 'Admin' }) }] : []),
   ];
 
@@ -287,12 +285,12 @@ export default function NotificationManagement() {
         showBackButton={true}
       />
 
-      {activeTab !== 'settings' && (
+      {
       <StickyToolbar
         actions={
           <>
             <button
-              onClick={() => navigate('/notifications/settings')}
+              onClick={() => navigate('/settings/notifications')}
               className="flex items-center px-3 py-2 border rounded-lg text-xs font-bold transition-colors bg-white dark:bg-dark-surface text-gray-600 dark:text-dark-muted border-gray-200 dark:border-dark-border hover:text-blue-600 dark:hover:text-blue-400 shadow-xs"
             >
               <Settings className="w-3.5 h-3.5 mr-1.5" />
@@ -324,7 +322,7 @@ export default function NotificationManagement() {
           </>
         }
       />
-      )}
+      }
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1 p-1 bg-gray-100 dark:bg-dark-border rounded-xl w-fit">
@@ -434,11 +432,10 @@ export default function NotificationManagement() {
           loading={loading}
           onTest={handleTestTrigger}
           onDelete={handleDeleteTrigger}
+          onCreate={() => navigate('/medications')}
         />
       ) : activeTab === 'rules' ? (
         <NotificationRules />
-      ) : activeTab === 'settings' ? (
-        <NotificationSettings />
       ) : activeTab === 'admin' ? (
         <AdminNotificationCenter />
       ) : (
@@ -555,11 +552,13 @@ function TriggersTab({
   loading,
   onTest,
   onDelete,
+  onCreate,
 }: {
   triggers: NotificationTrigger[];
   loading: boolean;
   onTest: (id: string) => void;
   onDelete: (id: string) => void;
+  onCreate: () => void;
 }) {
   const { t } = useTranslation();
   if (loading && triggers.length === 0) {
@@ -574,12 +573,33 @@ function TriggersTab({
     return (
       <div className="py-20 text-center bg-white dark:bg-dark-surface rounded-2xl border-2 border-dashed border-gray-100 dark:border-dark-border">
         <Clock className="w-12 h-12 text-gray-200 mx-auto mb-4" />
-        <p className="text-gray-400">{t('notifications.triggers_empty')}</p>
+        <p className="text-gray-400 mb-2">{t('notifications.triggers_empty')}</p>
+        <p className="text-xs text-gray-400 mb-4 max-w-md mx-auto">{t('notifications.triggers_create_hint')}</p>
+        <button
+          type="button"
+          onClick={onCreate}
+          className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
+        >
+          <Bell className="w-4 h-4 mr-1.5" />
+          {t('notifications.triggers_create')}
+        </button>
       </div>
     );
   }
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-gray-500 dark:text-dark-muted">{t('notifications.triggers_create_hint')}</p>
+        <button
+          type="button"
+          onClick={onCreate}
+          className="inline-flex items-center px-3 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700 transition-colors"
+        >
+          <Bell className="w-3.5 h-3.5 mr-1.5" />
+          {t('notifications.triggers_create')}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {triggers.map((trig) => (
         <div
           key={trig.id}
@@ -634,6 +654,7 @@ function TriggersTab({
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }

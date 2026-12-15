@@ -4,7 +4,7 @@ Health Assistant is a self-hosted, open-source health records platform. You own 
 
 ## Quick Start — Docker (recommended)
 
-Docker is the fastest way to get up and running. Everything (UI, API, task monitor) is served behind a single built-in Nginx proxy on port 80. You'll need: **Docker** with **Docker Compose v2** (Linux or WSL2) and **Python 3** + **openssl** (used once, by the installer, to generate your keys). The stack wants about 8 GB of RAM.
+Docker is the fastest way to get up and running. Everything (UI, API, task monitor) is served behind a single built-in Nginx proxy; the host publishes port 8090 by default. You'll need: **Docker** with **Docker Compose v2** (Linux or WSL2) and **Python 3** + **openssl** (used once, by the installer, to generate your keys). The stack wants about 8 GB of RAM.
 
 ### One-line install (recommended — no clone, no build)
 
@@ -126,9 +126,9 @@ Working from a clone runs the same installer against the repo layout:
 4. **Verify it's working:**
 
    ```bash
-   curl http://localhost/health
+   curl http://localhost:8090/health
    # Expected: {"status":"healthy",...}
-   curl http://localhost/ready
+   curl http://localhost:8090/ready
    # Expected: {"status":"ready",...}
    ```
 
@@ -176,6 +176,11 @@ The compose files pull **pre-built images** — there is no `build:` step. The r
 ghcr.io/health-assistant-io/health-assistant/health-assistant-backend
 ghcr.io/health-assistant-io/health-assistant/health-assistant-frontend
 ```
+
+Each image is published as one **multi-arch manifest** for `linux/amd64` and
+`linux/arm64`; the digest pin resolves to the host's architecture, so an arm64
+host (Raspberry Pi, Ampere/Graviton VM) pulls the native image with no
+`--platform` override.
 
 Four `.env` variables redirect the images without editing the compose file:
 
@@ -231,7 +236,7 @@ docker compose --env-file .env -f docker/docker-compose.standalone.yml up -d
 
 Health data must never cross the network in cleartext. The standalone nginx flavor ships HTTP-only for local/VPN use — for any internet-facing deployment pick ONE:
 
-1. **In-stack TLS (`nginx-TLS.conf`):** copy `docker/nginx-TLS.conf`, replace `SERVER_NAME` with your domain, mount your certificate (`fullchain.pem` + `privkey.pem`) as shown in the file header, and mount it over `nginx.conf`. Obtain the certificate on the host with certbot webroot:
+1. **In-stack TLS (`nginx-TLS.conf`):** copy `docker/nginx-TLS.conf`, replace `SERVER_NAME` with your domain, provide your certificate (`fullchain.pem` + `privkey.pem`) as shown in the file header, copy `docker/docker-compose.override.example.yml` to `docker/docker-compose.override.yml`, uncomment the TLS ports/volumes there, and mount `nginx-TLS.conf` over `nginx.conf`. The scripts merge the override automatically; do not edit the bundled `docker-compose.standalone.yml` (an upgrade replaces it). Obtain the certificate on the host with certbot webroot:
 
    ```bash
    sudo apt install certbot
@@ -245,6 +250,42 @@ In both cases set **`HA_COOKIE_SECURE=true`** so the `ha_access` / `ha_refresh` 
 ## Updates
 
 ### Docker (recommended)
+
+Re-running the install one-liner updates in place: it reads the installed
+`manifest.json`, prints current → latest, and asks before upgrading (default
+**No**). Answer `y`, or pass `--upgrade` for a non-interactive run (scripts,
+cron, Ansible):
+
+```bash
+curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --upgrade
+```
+
+The pre-upgrade snapshot includes `.env` (mode 600). The first upgrade takes its
+snapshot with the *installed* release's `backup.sh`, so a release that predates
+the env-in-archive change may not include `.env` — take a manual backup
+(`scripts/backup.sh`) or verify the archive before relying on it. Snapshots from
+this release do. It is local and may be
+unencrypted when no key is configured (the installer warns), while scheduled and
+off-host backups keep the strict PHI encryption policy. Set
+`BACKUP_AGE_RECIPIENT` (private key off-host) or `BACKUP_ENCRYPTION_KEY` to
+encrypt the snapshot too.
+`BACKUP_KEEP=N` prunes older local archives after a successful run (remote
+copies are never pruned).
+Install the nightly schedule with `scripts/install-backup-scheduler.sh`
+(user-level systemd timer or crontab, no root) once
+`BACKUP_ENCRYPTION_KEY`/`BACKUP_AGE_RECIPIENT` and `BACKUP_DESTINATION` are
+set; see [backup & migration](BACKUP_AND_MIGRATION.md#scheduling-opt-in-user-level).
+New installs write snapshots to `${XDG_DATA_HOME:-~/.local/share}/neuronection/health/backups`;
+an existing `<install>/backups` is kept, and `BACKUP_DIR` overrides either.
+
+Either path takes a backup first (`scripts/backup.sh`; skip with
+`--no-backup`), stops if the backup fails, verifies and extracts the new
+bundle over the install directory (the bundle carries no `.env`), places the
+new `manifest.json`, and runs the new release's `scripts/update.sh` — pins
+move, the stack is recreated and `/health` + `/ready` are awaited, with the
+previous pins kept for rollback. The previous tree is kept at `<install>.old`;
+re-run the one-liner with `--rollback` to swap it back. With no terminal it prints the `--upgrade`
+command instead of prompting and re-runs the current installer.
 
 An update moves the image pins to a new release — deliberately, with the
 previous pins kept for rollback. Download the new release bundle (the
@@ -274,11 +315,11 @@ one-time post-upgrade actions.
 bash scripts/update.sh --image backend=<previous pin> --image frontend=<previous pin>
 ```
 
-Restore data from the pre-upgrade backup with `scripts/restore.sh` when the
+Restore data from the pre-upgrade backup into a throwaway target with `scripts/restore.sh --target <new-db> --yes` (add `--with-env` to place the archived env beside `.env`) when the
 release changed the schema. The installer/updater never migrates data
 itself — migrations run in the one-shot `migrate` service at stack start.
 
-The application runs its seed pipeline on every boot, so catalog/taxonomy/anatomy entries reconcile automatically — no manual re-seed step after an update. If a release ships a new Alembic migration it applies on container start; check [CHANGELOG.md](../CHANGELOG.md) for any one-time post-upgrade actions (e.g. the `encrypt_existing_api_keys.py` backfill called out in the security checklist). v0.9.0 is the exception: its migration chain was squash-replaced, so a pre-0.9 database is refused — see [Upgrading from v0.8.0](#upgrading-from-v080).
+The application seeds only its **system vocabularies** on every boot (retention policies, proposal kinds, AI task definitions). It does **not** apply the clinical catalog at boot: install the shipped default from **Admin → Seed sources → Install default catalog** (or the wizard's Catalog step), or run `python scripts/seed_admin.py apply --default`, then let the migration service run at stack start. If a release ships a new Alembic migration it applies on container start; check [CHANGELOG.md](../CHANGELOG.md) for any one-time post-upgrade actions (e.g. the `encrypt_existing_api_keys.py` backfill called out in the security checklist). v0.9.0 is the exception: its migration chain was squash-replaced, so a pre-0.9 database is refused — see [Upgrading from v0.8.0](#upgrading-from-v080).
 
 ### Upgrading from v0.8.0
 
@@ -369,7 +410,7 @@ Port conflict — the stack cannot start:
 
 | Port | Variable | Default |
 |---|---|---|
-| 80 | `HTTP_PORT` | 80 — the single public port (nginx) |
+| 8090 | `HTTP_PORT` | 8090 — the single public port (nginx) |
 | 5432 | `POSTGRES_PORT` | 5432 (loopback) |
 | 6379 | `REDIS_PORT` | 6379 (loopback) |
 | 8000 | `BACKEND_PORT` | 8000 (loopback) |
@@ -475,15 +516,34 @@ The `admin@example.com` / `securepassword` values are **placeholders** — repla
 
 ### First-run seeding & catalogs
 
-The application runs an ordered seed pipeline on every boot (`SeedService.seed_all()` — see [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md)) that idempotently upserts: **concepts** (taxonomy), diseases, medications, vaccines, clinical event types, allergies, the **anatomy graph** (54 body structures + topology edges), **concept edges** (including specialty→organ links), the **default biomarker catalog** (units + standard lab-test definitions), and **biomarker panels**. No manual action is required for any of these.
+A fresh instance boots with **no clinical catalog rows**. Boot seeds only the
+app-required vocabularies (`SeedService.seed_system()` — retention policies,
+proposal kinds, AI task definitions); that is configuration, not catalog
+content. The clinical catalog is an admin action:
 
-The anatomy graph ships as `backend/data/seeds/anatomy_structures.json` (nodes) and `backend/data/seeds/concept_edges.json` (edges) — powering the Anatomy Explorer UI and body-location selection in clinical events.
+* **Admin → Seed sources → Install default catalog** installs the pinned
+  default pack shipped in the image through the normal approve/apply lane
+  (the setup wizard's Catalog step offers the same action). The admin sees the
+  pack's version, digest and notices before installing, and an *update
+  available* banner when a newer image ships a newer baked pack.
+* The CLI runs the same service:
+  `python scripts/seed_admin.py status` then
+  `python scripts/seed_admin.py apply --default` (or `apply --pack <path>`
+  for an imported pack; `--dry-run`/`--json` are supported). Nothing is ever
+  auto-installed at boot.
+* Until a catalog is active, catalog-dependent clinical writes answer
+  `409 CATALOG_REQUIRED`. The setup wizard and the Sources page show the CTA;
+  development and test instances warn and continue, and demo mode is exempt.
+* Imported catalogs, supplements and tenant overlays use the same Sources
+  lane, grouped by pack role.
 
-The standalone `scripts/seed_default_catalog.py` / `scripts/seed_anatomy.py` CLIs can **force a re-seed** outside the startup pipeline, and specialized deployments can import custom anatomy expansion packs — see [Optional: anatomy expansion packs](#optional-anatomy-expansion-packs).
+The standalone `scripts/seed_default_catalog.py` / `scripts/seed_anatomy.py`
+CLIs can **force a re-seed** for a specialized deployment, and custom anatomy
+expansion packs can be imported — see [Optional: anatomy expansion packs](#optional-anatomy-expansion-packs).
 
 ### Optional: anatomy expansion packs
 
-The base anatomy catalog (54 nodes) ships with the app and is seeded automatically on every boot. For specialized deployments (e.g. ophthalmology, neurology) you can import custom anatomy packs:
+The base anatomy catalog (54 nodes) ships with the app as part of the pinned default pack and is **not applied at boot**: install the default catalog from Admin → Sources (or run `scripts/seed_anatomy.py`). For specialized deployments (e.g. ophthalmology, neurology) you can import custom anatomy packs:
 
 ```bash
 docker compose --env-file .env -f docker/docker-compose.standalone.yml exec backend \

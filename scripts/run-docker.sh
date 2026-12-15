@@ -1,4 +1,6 @@
 #!/bin/bash
+# LEGACY (2026-12-02): source-checkout deploy path. The supported self-host
+# path is the release bundle + scripts/install.sh; kept for source users.
 
 # Health Assistant Docker Startup Script
 #

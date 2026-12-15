@@ -3,9 +3,16 @@
 // schema; hand-edits are overwritten by regeneration (plan 32 ADR-0040 D11).
 
 export type BridgeErrorCode =
+  "challenge_invalid" |
+  "feature_disabled" |
   "hitl_conflict" |
+  "hitl_write_forbidden" |
+  "integration_revoked" |
   "not_found" |
+  "payload_too_large" |
+  "replay" |
   "stt_failed" |
+  "summary_unavailable" |
   "turn_conflict" |
   "validation";
 
@@ -28,9 +35,16 @@ export type StreamEventName =
   "tool_call";
 
 export const BRIDGE_ERROR_CODES = [
+  "challenge_invalid",
+  "feature_disabled",
   "hitl_conflict",
+  "hitl_write_forbidden",
+  "integration_revoked",
   "not_found",
+  "payload_too_large",
+  "replay",
   "stt_failed",
+  "summary_unavailable",
   "turn_conflict",
   "validation",
 ] as const;
@@ -51,6 +65,102 @@ export const STREAM_EVENT_NAMES = [
 
 export const BRIDGE_FEATURE_FLAGS = ["exam_enrichment","ai_assistant","ai_streaming"] as const;
 
+export interface Allergy {
+  id: string;
+  clinical_status?: string | null;
+  verification_status?: string | null;
+  category?: string | null;
+  criticality?: string | null;
+  code?: Record<string, unknown>;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  last_occurrence?: string | null;
+  note?: string | null;
+  reactions?: Record<string, unknown>[];
+  source_integration_id?: string | null;
+  external_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export type AllergyCategory = "FOOD" | "MEDICATION" | "ENVIRONMENT" | "BIOLOGIC" | "OTHER";
+
+export type AllergyClinicalStatus = "ACTIVE" | "INACTIVE" | "RESOLVED";
+
+export interface AllergyCreateRequest {
+/** AllergyIntoleranceCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient) */
+  clinical_status?: AllergyClinicalStatus;
+  verification_status?: string;
+  category?: AllergyCategory | null;
+  criticality?: AllergyCriticality | null;
+  code: Record<string, unknown>;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  last_occurrence?: string | null;
+  note?: string | null;
+  reactions?: Record<string, unknown>[];
+  id?: string;
+  client_request_id?: string;
+}
+
+export type AllergyCriticality = "LOW" | "HIGH" | "UNABLE_TO_ASSESS";
+
+export interface AllergyIntoleranceCreate {
+  patient_id?: string | null;
+  clinical_status?: AllergyClinicalStatus;
+  verification_status?: string;
+  category?: AllergyCategory | null;
+  criticality?: AllergyCriticality | null;
+  code: Record<string, unknown>;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  last_occurrence?: string | null;
+  note?: string | null;
+  reactions?: Record<string, unknown>[];
+  external_id?: string | null;
+}
+
+export interface AllergyIntoleranceUpdate {
+  clinical_status?: AllergyClinicalStatus | null;
+  verification_status?: string | null;
+  category?: AllergyCategory | null;
+  criticality?: AllergyCriticality | null;
+  code?: Record<string, unknown> | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  last_occurrence?: string | null;
+  note?: string | null;
+  reactions?: Record<string, unknown>[] | null;
+}
+
+export interface AllergyUpdateRequest {
+/** Extracted from the live payload model AllergyIntoleranceUpdate */
+  clinical_status?: AllergyClinicalStatus | null;
+  verification_status?: string | null;
+  category?: AllergyCategory | null;
+  criticality?: AllergyCriticality | null;
+  code?: Record<string, unknown> | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  last_occurrence?: string | null;
+  note?: string | null;
+  reactions?: Record<string, unknown>[] | null;
+}
+
+export interface BiomarkerSummary {
+  id: string;
+  name: string;
+  slug?: string | null;
+  code?: string | null;
+  coding_system?: string | null;
+  unit?: string | null;
+  is_telemetry?: boolean;
+  reference_range_min?: number | null;
+  reference_range_max?: number | null;
+  value_type?: string | null;
+  info?: string | null;
+}
+
 export interface BridgeStatus {
   status: string;
   server_time?: number | null;
@@ -61,6 +171,16 @@ export interface BridgeStatus {
   frontend_base_url?: string | null;
   server_version?: string | null;
   bridge_features?: string[];
+  surface_flags?: string[] | null;
+}
+
+export interface ChangesResponse {
+/** Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically */
+  data: Record<string, unknown>;
+  cursor?: string | null;
+  cached_at: string;
+  since: string;
+  truncated: Record<string, unknown>;
 }
 
 export interface ChatMessage {
@@ -70,6 +190,13 @@ export interface ChatMessage {
   tasks?: Record<string, unknown>[];
   citations?: Record<string, unknown>[];
   created_at?: string | null;
+}
+
+export interface ChatSessionSummary {
+  id: string;
+  title?: string | null;
+  patient_id?: string | null;
+  updated_at?: string | null;
 }
 
 export interface ChatTurnRequest {
@@ -114,11 +241,174 @@ export interface ClientRecord {
   name: string;
   value?: number | null;
   value_string?: string | null;
+  value_codeable_concept?: Record<string, unknown> | null;
   unit?: string | null;
   timestamp?: string | null;
   reference_range?: Record<string, unknown> | null;
   interpretation?: string | null;
   performer?: string | null;
+  external_id?: string | null;
+}
+
+export interface ClinicalEventCreate {
+  patient_id: string;
+  type_id?: string | null;
+  status?: ClinicalEventStatus;
+  title: string;
+  description?: string | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  occurrences?: Record<string, unknown>[];
+  event_metadata?: Record<string, unknown>;
+  coding_system?: string | null;
+  code?: string | null;
+  examinations?: EventExaminationLinkBase[] | null;
+  observations?: EventObservationLinkBase[] | null;
+  external_id?: string | null;
+}
+
+export interface ClinicalEventCreateRequest {
+/** ClinicalEventCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient) */
+  type_id?: string | null;
+  status?: ClinicalEventStatus;
+  title: string;
+  description?: string | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  occurrences?: Record<string, unknown>[];
+  event_metadata?: Record<string, unknown>;
+  coding_system?: string | null;
+  code?: string | null;
+  examinations?: EventExaminationLinkBase[] | null;
+  observations?: EventObservationLinkBase[] | null;
+  id?: string;
+  client_request_id?: string;
+}
+
+export interface ClinicalEventDetail {
+/** The model's full to_dict() — type_details/occurrences/examinations/observations/anatomy_links included */
+  id: string;
+  patient_id?: string | null;
+  tenant_id?: string | null;
+  type_id?: string | null;
+  type_name?: string | null;
+  type_slug?: string | null;
+  type_icon?: string | null;
+  type_color?: string | null;
+  status?: string | null;
+  title?: string | null;
+  description?: string | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  coding_system?: string | null;
+  code?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  type_details?: Record<string, unknown> | null;
+  occurrences?: Record<string, unknown>[];
+  event_metadata?: Record<string, unknown>;
+  schedule_kind?: string | null;
+  source_integration_id?: string | null;
+  external_id?: string | null;
+  examinations?: Record<string, unknown>[];
+  observations?: Record<string, unknown>[];
+  anatomy_links?: Record<string, unknown>[];
+}
+
+export interface ClinicalEventOccurrenceCreate {
+/** Payload for ``POST /clinical-events/{id}/occurrences``. */
+/**  */
+/** ``occurred_at`` is required (an occurrence without a timestamp is meaningless */
+/** and the column is NOT NULL). ``intensity`` is an optional 1..10 scale for */
+/** pain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/ */
+/** 'severe'); ``anatomy_id`` optionally ties the episode to a body site. */
+  occurred_at: string;
+  title?: string | null;
+  severity?: string | null;
+  intensity?: number | null;
+  notes?: string | null;
+  anatomy_id?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface ClinicalEventOccurrenceRequest {
+/** Payload for ``POST /clinical-events/{id}/occurrences``. */
+/**  */
+/** ``occurred_at`` is required (an occurrence without a timestamp is meaningless */
+/** and the column is NOT NULL). ``intensity`` is an optional 1..10 scale for */
+/** pain-style journeys; ``severity`` is a free-text ordinal ('mild'/'moderate'/ */
+/** 'severe'); ``anatomy_id`` optionally ties the episode to a body site. */
+  occurred_at: string;
+  title?: string | null;
+  severity?: string | null;
+  intensity?: number | null;
+  notes?: string | null;
+  anatomy_id?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export type ClinicalEventStatus = "ACTIVE" | "RESOLVED" | "ON_HOLD" | "UNKNOWN";
+
+export interface ClinicalEventSummary {
+  id: string;
+  patient_id?: string | null;
+  tenant_id?: string | null;
+  type_id?: string | null;
+  type_name?: string | null;
+  type_slug?: string | null;
+  type_icon?: string | null;
+  type_color?: string | null;
+  status?: string | null;
+  title?: string | null;
+  description?: string | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  coding_system?: string | null;
+  code?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ClinicalEventUpdate {
+  type_id?: string | null;
+  status?: ClinicalEventStatus | null;
+  title?: string | null;
+  description?: string | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  occurrences?: Record<string, unknown>[] | null;
+  event_metadata?: Record<string, unknown> | null;
+  coding_system?: string | null;
+  code?: string | null;
+  examinations?: EventExaminationLinkBase[] | null;
+  observations?: EventObservationLinkBase[] | null;
+}
+
+export interface ClinicalEventUpdateRequest {
+/** Extracted from the live payload model ClinicalEventUpdate */
+  type_id?: string | null;
+  status?: ClinicalEventStatus | null;
+  title?: string | null;
+  description?: string | null;
+  onset_date?: string | null;
+  resolved_date?: string | null;
+  occurrences?: Record<string, unknown>[] | null;
+  event_metadata?: Record<string, unknown> | null;
+  coding_system?: string | null;
+  code?: string | null;
+  examinations?: EventExaminationLinkBase[] | null;
+  observations?: EventObservationLinkBase[] | null;
+}
+
+export interface CodeableConcept {
+  coding?: Record<string, unknown>[];
+  text?: string | null;
+}
+
+export interface DeleteResult {
+  id?: string | null;
+  deleted?: boolean;
+  message?: string | null;
 }
 
 export interface DeltaFrame {
@@ -126,6 +416,310 @@ export interface DeltaFrame {
   event: "delta";
   text: string;
   kind?: string;
+}
+
+export interface DeviceConfirmRequest {
+  challenge_id: string;
+}
+
+export interface DeviceConfirmResult {
+  confirmed: boolean;
+  device_id: string;
+  platform: string;
+}
+
+export interface DeviceDeleteResult {
+  device_id?: string;
+  deleted?: boolean;
+  message?: string | null;
+}
+
+export interface DeviceRegistrationPending {
+/** 202: the endpoint was stored pending and the server pushed a one-time challenge to it; call POST /notifications/confirm-device to activate */
+  pending: boolean;
+  challenge_id: string;
+}
+
+export interface DeviceRegistrationRequest {
+  device_id: string;
+  platform: "unifiedpush" | "fcm";
+  endpoint_url: string;
+  encryption_pubkey?: string;
+  app_version?: string;
+  user_agent?: string;
+  reminders_enabled?: boolean;
+  timezone?: string;
+}
+
+export interface Doctor {
+  id: string;
+  name: string;
+  specialty_concept_id?: string | null;
+  specialty?: string | null;
+  license_number?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  telecom?: Record<string, unknown>[];
+  address?: Record<string, unknown>[];
+  office_number?: string | null;
+  office_details?: string | null;
+}
+
+export interface DoctorCreateRequest {
+  name: string;
+  specialty?: string;
+  license_number?: string;
+  email?: string;
+  phone?: string;
+  telecom?: Record<string, unknown>[];
+  address?: Record<string, unknown>[];
+  office_number?: string;
+  office_details?: string;
+}
+
+export interface DoctorUpdateRequest {
+/** At least one updatable field; others are ignored */
+  name?: string;
+  specialty?: string;
+  license_number?: string;
+  email?: string;
+  phone?: string;
+  telecom?: Record<string, unknown>[];
+  address?: Record<string, unknown>[];
+  office_number?: string;
+  office_details?: string;
+}
+
+export interface DocumentExtractionStatus {
+  id: string;
+  status?: string | null;
+  progress?: number | null;
+  error_message?: string | null;
+}
+
+export interface DocumentSummary {
+  id: string;
+  filename?: string | null;
+  status?: string | null;
+  progress?: number | null;
+  external_id?: string | null;
+  created_at?: string | null;
+  content_type?: string | null;
+  file_size?: number | null;
+  examination_id?: string | null;
+}
+
+export interface DocumentText {
+  id: string;
+  extracted_text?: string | null;
+  status?: string | null;
+  truncated: boolean;
+}
+
+export interface DocumentUpdateRequest {
+/** The bridge's document metadata correction (W3.0.3): link/unlink an examination or toggle extraction inclusion only. Status, progress, extracted_text and entities are rejected with 422; patient_id is not part of the shape. */
+  examination_id?: string | null;
+  include_in_extraction?: boolean | null;
+}
+
+export interface DocumentUploadRequest {
+  id?: string;
+  client_request_id?: string;
+  filename?: string;
+  data: string;
+  content_type?: string;
+  include_in_extraction?: boolean;
+}
+
+export interface DocumentUploadResult {
+  id: string;
+  external_id?: string | null;
+  filename?: string | null;
+  status?: string | null;
+  progress?: number | null;
+}
+
+export interface DoseEventCreate {
+/** One reported dose action from the app's offline outbox. */
+  patient_id?: string | null;
+  medication_id: string;
+  scheduled_at: string;
+  status?: DoseEventStatus;
+  taken_at?: string | null;
+  skipped_at?: string | null;
+  snoozed_until?: string | null;
+  note?: string | null;
+  client_uuid: string;
+}
+
+export interface DoseEventCreateRequest {
+/** DoseEventCreate as the bridge accepts it; patient_id is pinned server-side to the bound patient */
+  medication_id: string;
+  scheduled_at: string;
+  status?: DoseEventStatus;
+  taken_at?: string | null;
+  skipped_at?: string | null;
+  snoozed_until?: string | null;
+  note?: string | null;
+  client_uuid: string;
+}
+
+export type DoseEventStatus = "taken" | "skipped" | "snoozed";
+
+export interface EventExaminationLinkBase {
+  examination_id: string;
+  reason?: string | null;
+}
+
+export interface EventObservationLinkBase {
+  observation_id: string;
+  notes?: string | null;
+}
+
+export interface ExamDocumentStatus {
+  id: string;
+  filename?: string | null;
+  status?: string | null;
+  progress?: number | null;
+  include_in_extraction?: boolean;
+}
+
+export interface ExamExtractionStatus {
+  id: string;
+  extraction_status?: string | null;
+  extraction_progress?: number | null;
+  error_message?: string | null;
+  documents?: ExamDocumentStatus[];
+}
+
+export interface ExaminationClinicalEvent {
+  id?: string | null;
+  title?: string | null;
+  status?: string | null;
+  reason?: string | null;
+}
+
+export interface ExaminationCreate {
+  patient_id?: string | null;
+  examination_date?: string | null;
+  notes?: string | null;
+  patient_notes?: string | null;
+  category?: string | null;
+  category_concept_id?: string | null;
+  organization_id?: string | null;
+  source_integration_id?: string | null;
+  external_id?: string | null;
+  auto_extract_metadata?: boolean | null;
+  doctor_ids?: string[] | null;
+  diagnoses?: string[] | null;
+  impressions?: string | null;
+  extraction_status?: string | null;
+  extraction_progress?: number | null;
+  error_message?: string | null;
+  medications?: MedicationRecordResponse[] | null;
+  observations?: ObservationResponse[] | null;
+}
+
+export interface ExaminationCreateRequest {
+  id?: string;
+  client_request_id?: string;
+  date?: string;
+  lab_name?: string;
+  notes?: string | null;
+  patient_notes?: string | null;
+  category?: string;
+  diagnoses?: string[];
+  impressions?: string | null;
+}
+
+export interface ExaminationCreated {
+  id: string;
+  external_id?: string | null;
+}
+
+export interface ExaminationDetail {
+/** The summary card fields plus the results/doctors/medications/journeys sections (sections and counts both exclude soft-deleted rows) */
+  id: string;
+  examination_date?: string | null;
+  notes?: string | null;
+  patient_notes?: string | null;
+  extraction_status?: string | null;
+  extraction_progress?: number | null;
+  diagnoses?: string[];
+  category?: string | null;
+  lab_name?: string | null;
+  observation_count?: number;
+  medication_count?: number;
+  document_count?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+  impressions?: string | null;
+  error_message?: string | null;
+  external_id?: string | null;
+  observations?: ExaminationObservation[];
+  doctors?: Doctor[];
+  medications?: Medication[];
+  clinical_events?: ExaminationClinicalEvent[];
+}
+
+export interface ExaminationObservation {
+  id?: string | null;
+  effective_datetime?: string | null;
+  code?: Record<string, unknown>;
+  raw_value?: number | null;
+  normalized_value?: number | null;
+  normalized_unit?: string | null;
+  value_string?: string | null;
+  reference_range?: ReferenceRange | null;
+  interpretation?: string | null;
+  relative_score?: number | null;
+  biomarker_id?: string | null;
+  biomarker_slug?: string | null;
+  biomarker_value_type?: string | null;
+  biomarker_reference_range_min?: number | null;
+  biomarker_reference_range_max?: number | null;
+  document_id?: string | null;
+}
+
+export interface ExaminationSummary {
+  id: string;
+  examination_date?: string | null;
+  notes?: string | null;
+  patient_notes?: string | null;
+  extraction_status?: string | null;
+  extraction_progress?: number | null;
+  diagnoses?: string[];
+  category?: string | null;
+  lab_name?: string | null;
+  observation_count?: number;
+  medication_count?: number;
+  document_count?: number;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ExaminationUpdateRequest {
+/** The bridge's narrowed examination edit (W3.0.2): notes, patient notes and date only. patient_id is not accepted, so an edit can never move the examination to another patient. */
+  notes?: string | null;
+  patient_notes?: string | null;
+  examination_date?: string | null;
+}
+
+export interface ExtractionJob {
+  job_id: string;
+  message: string;
+}
+
+export interface ExtractionLogEntry {
+  id: string;
+  task_name?: string | null;
+  task_id?: string | null;
+  resource_id?: string | null;
+  level?: string | null;
+  stage?: string | null;
+  message?: string | null;
+  data?: Record<string, unknown>;
+  created_at?: string | null;
 }
 
 export interface FlowFailedFrame {
@@ -154,6 +748,28 @@ export interface FlowStartedFrame {
   steps?: Record<string, unknown>[];
 }
 
+export interface GrantSummary {
+/** One outbound patient access grant (W3.0.7), patient-scoped and id-shaped — the same fields the owner sees in the web Access tab, with no grantee PHI beyond the display label. */
+  id: string;
+  grantee_label?: string | null;
+  grantee_user_id?: string | null;
+  grantee_doctor_id?: string | null;
+  permission: string;
+  source: string;
+  status: string;
+  granted_at?: string | null;
+  expires_at?: string | null;
+}
+
+export type ImmunizationStatus = "completed" | "entered-in-error" | "not-done";
+
+export interface InboxResponse {
+  data: NotificationItem[];
+  cursor?: string | null;
+  cached_at: string;
+  total: number;
+}
+
 export interface InterruptFrame {
 /** Health payload — the run paused at an ask_user interrupt (resumable via POST /ai/sessions/{id}/resume); deliberately NOT the family flow_interrupted broadcast stop */
   event: "interrupt";
@@ -164,8 +780,16 @@ export interface MapRequest {
   unmapped_metrics: MetricMappingRequest[];
 }
 
+export interface MapRequestPayload {
+  unmapped_metrics: MetricMappingRequest[];
+}
+
 export interface MapResponse {
 /** Extracted from the live payload model MapResponsePayload */
+  mappings: MappedMetric[];
+}
+
+export interface MapResponsePayload {
   mappings: MappedMetric[];
 }
 
@@ -179,10 +803,160 @@ export interface MappedMetric {
   new_biomarker_coding_system?: string | null;
 }
 
+export interface Medication {
+  id: string;
+  status?: string | null;
+  intent?: string | null;
+  code?: Record<string, unknown>;
+  start_date?: string | null;
+  end_date?: string | null;
+  dosage?: string | null;
+  frequency?: Record<string, unknown>;
+  reason?: string | null;
+  note?: string | null;
+  examination_id?: string | null;
+  source_integration_id?: string | null;
+  external_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface MedicationCreateRequest {
+/** MedicationRecordCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient) */
+  status?: MedicationStatus;
+  code: Record<string, unknown>;
+  examination_id?: string | null;
+  intent?: MedicationIntent | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  dosage?: string | null;
+  frequency?: MedicationTiming | null;
+  reason?: string | null;
+  note?: string | null;
+  timing?: Record<string, unknown> | null;
+  id?: string;
+  client_request_id?: string;
+}
+
+export interface MedicationDoseEvent {
+/** One reported dose action (taken/skipped/snoozed) */
+  id: string;
+  tenant_id?: string | null;
+  patient_id?: string | null;
+  medication_id: string | null;
+  scheduled_at: string | null;
+  status: string | null;
+  taken_at?: string | null;
+  skipped_at?: string | null;
+  snoozed_until?: string | null;
+  actor_user_id?: string | null;
+  actor_integration_principal_id?: string | null;
+  source?: string | null;
+  note?: string | null;
+  client_uuid: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export type MedicationIntent = "statement" | "order" | "plan" | "proposal";
+
+export interface MedicationRecordCreate {
+  status?: MedicationStatus;
+  code: Record<string, unknown>;
+  patient_id?: string | null;
+  examination_id?: string | null;
+  intent?: MedicationIntent | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  dosage?: string | null;
+  frequency?: MedicationTiming | null;
+  reason?: string | null;
+  note?: string | null;
+  timing?: Record<string, unknown> | null;
+  external_id?: string | null;
+}
+
+export interface MedicationRecordResponse {
+  status?: MedicationStatus;
+  code: Record<string, unknown>;
+  patient_id: string;
+  examination_id?: string | null;
+  intent?: MedicationIntent | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  dosage?: string | null;
+  frequency?: MedicationTiming | null;
+  reason?: string | null;
+  note?: string | null;
+  id: string;
+  tenant_id: string;
+  source_integration_id?: string | null;
+  external_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface MedicationRecordUpdate {
+  status?: MedicationStatus | null;
+  code?: Record<string, unknown> | null;
+  examination_id?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  dosage?: string | null;
+  frequency?: MedicationTiming | null;
+  reason?: string | null;
+  note?: string | null;
+}
+
+export type MedicationStatus = "ACTIVE" | "INACTIVE" | "COMPLETED" | "CANCELLED" | "ENTERED_IN_ERROR" | "INTENDED" | "STOPPED" | "ON_HOLD" | "UNKNOWN";
+
+export interface MedicationTiming {
+  type?: string;
+  frequency?: number | null;
+  period?: number | null;
+  period_unit?: string | null;
+  days_of_week?: string[];
+  time_of_day?: string[];
+  as_needed?: boolean;
+  display?: string | null;
+}
+
+export interface MedicationUpdateRequest {
+/** Extracted from the live payload model MedicationRecordUpdate */
+  status?: MedicationStatus | null;
+  code?: Record<string, unknown> | null;
+  examination_id?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  dosage?: string | null;
+  frequency?: MedicationTiming | null;
+  reason?: string | null;
+  note?: string | null;
+}
+
+export interface MessagesResponse {
+  data: ChatMessage[];
+}
+
 export interface MetricMappingRequest {
 /** Extracted from the live payload model MetricMappingRequest */
   name: string;
   code?: string | null;
+}
+
+export interface MobilePushTarget {
+  id: string;
+  user_id?: string;
+  device_id: string;
+  platform: string;
+  endpoint_url: string;
+  encryption_pubkey?: string | null;
+  app_version?: string | null;
+  user_agent?: string | null;
+  is_active?: boolean;
+  last_seen_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface NodeFinishedFrame {
@@ -196,6 +970,178 @@ export interface NodeStartedFrame {
 /** Family core */
   event: "node_started";
   node: string;
+}
+
+export interface NotificationEnvelope {
+/** The immutable notification event (model to_dict; open to additional fields) */
+  id: string;
+  patient_id?: string | null;
+  trigger_id?: string | null;
+  communication_id?: string | null;
+  source?: string;
+  type?: string;
+  category?: string;
+  severity?: string;
+  title: string;
+  body?: string | null;
+  payload?: Record<string, unknown>;
+  source_ref?: string | null;
+  created_at?: string | null;
+}
+
+export interface NotificationItem {
+  recipient_id: string;
+  status?: string;
+  read_at?: string | null;
+  dismissed_at?: string | null;
+  notification?: NotificationEnvelope;
+}
+
+export interface NotificationKind {
+  kind_id: string;
+  label: string;
+  group?: string;
+  manage_url?: string;
+  mutable?: boolean;
+  default_enabled?: boolean;
+  enabled?: boolean;
+}
+
+export interface NotificationTrigger {
+  id: string;
+  rule_type: string;
+  biomarker_id?: string | null;
+  operator?: string | null;
+  value?: number | null;
+  severity?: string | null;
+  enabled?: boolean;
+  cooldown_minutes?: number | null;
+  title_template?: string | null;
+  body_template?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ObservationPoint {
+/** One merged read row — FHIR and telemetry normalize to this same shape (field-for-field Observation.to_dict projection) */
+  id?: string | null;
+  tenant_id?: string | null;
+  status?: string | null;
+  category?: string | null;
+  code?: CodeableConcept | null;
+  subject?: Record<string, unknown> | null;
+  effective_datetime?: string | null;
+  value_quantity?: Quantity | null;
+  value_string?: string | null;
+  value_codeable_concept?: CodeableConcept | null;
+  reference_range?: ReferenceRange | null;
+  interpretation?: string | null;
+  component?: Record<string, unknown>[] | null;
+  comment?: string | null;
+  performer?: Record<string, unknown>[] | null;
+  biomarker_id?: string | null;
+  biomarker_slug?: string | null;
+  biomarker_info?: string | null;
+  biomarker_aliases?: string[];
+  biomarker_value_type?: string | null;
+  biomarker_supports_multi_state?: boolean;
+  biomarker_reference_range_min?: number | null;
+  biomarker_reference_range_max?: number | null;
+  raw_value?: number | null;
+  normalized_value?: number | null;
+  lab_reference_range?: string | null;
+  normalized_unit?: string | null;
+  relative_score?: number | null;
+  method?: string | null;
+  examination_id?: string | null;
+  document_id?: string | null;
+  patient_id?: string | null;
+}
+
+export interface ObservationResponse {
+  status: string;
+  category?: Record<string, unknown>[] | null;
+  code: Record<string, unknown>;
+  effective_datetime?: string | null;
+  value_quantity?: Record<string, unknown> | null;
+  value_string?: string | null;
+  reference_range?: Record<string, unknown>[] | null;
+  interpretation?: string | null;
+  biomarker_id?: string | null;
+  biomarker_slug?: string | null;
+  biomarker_info?: string | null;
+  biomarker_aliases?: string[] | null;
+  biomarker_reference_range_min?: number | null;
+  biomarker_reference_range_max?: number | null;
+  raw_value?: number | null;
+  normalized_value?: number | null;
+  normalized_unit?: string | null;
+  lab_reference_range?: Record<string, unknown> | null;
+  resolved_reference_range?: Record<string, unknown> | null;
+  reference_range_source?: string | null;
+  relative_score?: number | null;
+  method?: string | null;
+  document_id?: string | null;
+  examination_id?: string | null;
+  id: string;
+}
+
+export interface PatientImmunizationCreate {
+  patient_id?: string | null;
+  vaccine_catalog_id?: string | null;
+  examination_id?: string | null;
+  status?: ImmunizationStatus;
+  vaccine_code: VaccineCodeableConcept;
+  administered_at?: string | null;
+  dose_number?: string | null;
+  lot_number?: string | null;
+  manufacturer?: string | null;
+  location?: string | null;
+  note?: string | null;
+  external_id?: string | null;
+}
+
+export interface PatientImmunizationUpdate {
+  examination_id?: string | null;
+  status?: ImmunizationStatus | null;
+  vaccine_code?: VaccineCodeableConcept | null;
+  administered_at?: string | null;
+  dose_number?: string | null;
+  lot_number?: string | null;
+  manufacturer?: string | null;
+  location?: string | null;
+  note?: string | null;
+}
+
+export interface PreferenceToggleRequest {
+  enabled: boolean;
+}
+
+export interface PreferenceToggleResult {
+  status: string;
+  kind_id: string;
+  enabled: boolean;
+  label?: string | null;
+  mutable?: boolean | null;
+}
+
+export interface Quantity {
+  value?: number | null;
+  unit?: string | null;
+  system?: string | null;
+  code?: string | null;
+}
+
+export interface ReadAllResult {
+  status: string;
+  marked_read: number;
+}
+
+export interface ReadEnvelope<T = Record<string, unknown>> {
+/** The universal read-path envelope returned by the 15 list routes; ``data`` items are the route's responseItem component (B1.1: typed as a generic object here, itemised per route in openapi.json) */
+  data: T[];
+  cursor?: string | null;
+  cached_at: string;
 }
 
 export interface ReferenceRange {
@@ -220,10 +1166,34 @@ export interface ResumeRequest {
   message_id?: string;
 }
 
+export interface SearchHit {
+  type: string;
+  id: string;
+  label?: string | null;
+  subtitle?: string | null;
+  date?: string | null;
+}
+
+export interface SearchRequest {
+/** Bridge search request (W3.0.4). The query travels in the signed body, never the URL, so uvicorn's access log cannot record it. */
+  q: string;
+  types?: string | null;
+  limit?: number | null;
+}
+
+export interface SearchResponse {
+/** Bridge search answer (W3.0.4). Always scoped to the bound patient and tenant; a clinical-read-only credential gets no document hits. */
+  results: SearchHit[];
+}
+
 export interface SessionFrame {
 /** Health payload */
   event: "session";
   session_id: string;
+}
+
+export interface SessionListResponse {
+  data: ChatSessionSummary[];
 }
 
 export interface SessionRenameRequest {
@@ -236,8 +1206,93 @@ export interface SessionRenameResult {
   updated_at?: string | null;
 }
 
+export interface ShareLinkCreateRequest {
+  expiry_days?: number;
+  passcode_length?: number;
+  since?: string | null;
+  locale?: string | null;
+}
+
+export interface ShareLinkCreated {
+/** Creation answer. The passcode is returned once and never re-readable. */
+  id: string;
+  created_at?: string | null;
+  expires_at?: string | null;
+  status: string;
+  max_attempts?: number;
+  lockout_minutes?: number;
+  since: string;
+  locale: string;
+  url: string;
+  passcode: string;
+}
+
+export interface ShareLinkSummary {
+/** Owner-facing row — never a token or token prefix. */
+  id: string;
+  created_at?: string | null;
+  expires_at?: string | null;
+  status: string;
+  max_attempts?: number;
+  lockout_minutes?: number;
+}
+
+export interface StatusAck {
+  status: string;
+}
+
 export interface SuccessAck {
   success: boolean;
+}
+
+export interface SummaryItem {
+  label: string;
+  value?: string;
+  unit?: string | null;
+  status: string;
+  range?: Record<string, unknown> | null;
+  date?: string | null;
+  verb?: string | null;
+  source: SummarySource;
+}
+
+export interface SummaryRequest {
+/** Bridge visit-summary request (W3.4). The anchor travels in the signed body, never the URL, so uvicorn's access log cannot record it. */
+  since?: string | null;
+  format?: string | null;
+}
+
+export interface SummaryResponse {
+  patient: Record<string, unknown>;
+  since: string;
+  generated_at: string;
+  locale: string;
+  format?: string;
+  has_data?: boolean;
+  diff_unavailable?: boolean;
+  sections: Record<string, unknown>[];
+  counts: Record<string, unknown>;
+}
+
+export interface SummarySource {
+  kind: string;
+  id: string;
+  date?: string | null;
+  label?: string | null;
+}
+
+export interface SyncOutcomeCount {
+/** One outcome bucket: the metric code (null when the row carried none) and how many rows it covers. Never a display text, timestamp or patient id. */
+  code: string | null;
+  count: number;
+}
+
+export interface SyncPayload {
+  client_version: string;
+  source_system: string;
+  cursor?: string | null;
+  records?: ClientRecord[] | null;
+  examinations?: ClientExaminationRecord[] | null;
 }
 
 export interface SyncRequest {
@@ -254,12 +1309,33 @@ export interface SyncResponse {
   metrics_synced?: number | null;
   message?: string | null;
   error?: string | null;
+  rejected?: SyncOutcomeCount[];
+  mapping_gaps?: SyncOutcomeCount[];
+  possible_duplicates?: SyncOutcomeCount[];
 }
 
 export interface TaskFrame {
 /** Health payload */
   event: "task";
   task: Record<string, unknown>;
+}
+
+export interface TimelineItem {
+/** One merged timeline row (W3.0.6). Newest first, ordered on (date, type, id) so equal timestamps stay stable across page requests. Document rows are omitted unless the credential holds document:read. */
+  type: string;
+  id: string;
+  title?: string | null;
+  subtitle?: string | null;
+  date: string | null;
+}
+
+export interface TimelineRequest {
+/** Bridge timeline request (W3.0.6). Filters travel in the signed body, never the URL, so uvicorn's access log cannot record care dates or the cursor's embedded record id. */
+  cursor?: string | null;
+  type?: string | null;
+  from?: string | null;
+  to?: string | null;
+  limit?: number | null;
 }
 
 export interface ToolCallFrame {
@@ -282,6 +1358,90 @@ export interface TranscribeRequest {
 export interface TranscriptionResult {
   text: string | null;
   success: boolean;
+}
+
+export interface TriggerCreateRequest {
+  rule_type: string;
+  biomarker_id?: string;
+  operator?: string;
+  value?: number;
+  severity?: string;
+  enabled?: boolean;
+  cooldown_minutes?: number;
+  title_template?: string;
+  body_template?: string;
+}
+
+export interface TriggerCreateResult {
+  id: string;
+  rule_type: string;
+  biomarker_id?: string | null;
+  operator?: string | null;
+  value?: number | null;
+  enabled?: boolean;
+}
+
+export interface UnreadCount {
+  unread_count: number;
+}
+
+export interface UnsignedStatus {
+/** The tokenless liveness probe answer (pre-pairing; leaks nothing else) */
+  status: string;
+  server_time: number;
+}
+
+export interface Vaccine {
+  id: string;
+  status?: string | null;
+  vaccine_code?: Record<string, unknown>;
+  administered_at?: string | null;
+  dose_number?: string | null;
+  lot_number?: string | null;
+  manufacturer?: string | null;
+  location?: string | null;
+  note?: string | null;
+  examination_id?: string | null;
+  source_integration_id?: string | null;
+  external_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface VaccineCodeableConcept {
+/** Carried on the patient-instance ``vaccine_code`` JSONB. */
+  text: string;
+  coding?: Record<string, unknown>[] | null;
+  catalog_id?: string | null;
+}
+
+export interface VaccineCreateRequest {
+/** PatientImmunizationCreate as the bridge accepts it (id/client_request_id aliased to external_id; patient_id pinned server-side to the bound patient) */
+  vaccine_catalog_id?: string | null;
+  examination_id?: string | null;
+  status?: ImmunizationStatus;
+  vaccine_code: VaccineCodeableConcept;
+  administered_at?: string | null;
+  dose_number?: string | null;
+  lot_number?: string | null;
+  manufacturer?: string | null;
+  location?: string | null;
+  note?: string | null;
+  id?: string;
+  client_request_id?: string;
+}
+
+export interface VaccineUpdateRequest {
+/** Extracted from the live payload model PatientImmunizationUpdate */
+  examination_id?: string | null;
+  status?: ImmunizationStatus | null;
+  vaccine_code?: VaccineCodeableConcept | null;
+  administered_at?: string | null;
+  dose_number?: string | null;
+  lot_number?: string | null;
+  manufacturer?: string | null;
+  location?: string | null;
+  note?: string | null;
 }
 
 export type BridgeStreamEvent =

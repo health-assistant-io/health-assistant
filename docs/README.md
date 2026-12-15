@@ -9,6 +9,7 @@ guides for the architecture and API.
 - [Introduction](../README.md)
 - [Visual tour](SCREENSHOTS.md)
 - [Self-hosted installation](INSTALL.md)
+- [Operations: install, update and restore](user/operations.md)
 - [Getting started guide](GETTING_STARTED_GUIDE.md)
 - [Guided onboarding](SETUP_WIZARD.md)
 - [Architecture](ARCHITECTURE.md)

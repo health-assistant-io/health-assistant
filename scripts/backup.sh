@@ -41,20 +41,23 @@
 #   OnCalendar=*-*-* 03:15:00
 # or plain cron:  15 3 * * * cd /opt/health-assistant && scripts/backup.sh
 set -euo pipefail
+umask 077
 
 print_help() {
     sed -n '3,/^[^#]/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'
     exit 0
 }
-case "${1:-}" in -h|--help) print_help ;; esac
+CHECK_ONLY=0
+case "${1:-}" in -h|--help) print_help ;; --check) CHECK_ONLY=1 ;; esac
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT_DIR="${1:-$ROOT/backups}"
-mkdir -p "$OUT_DIR"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
 source "$SCRIPT_DIR/lib-docker.sh"
+
+# The lock helper is defined in lib-docker.sh, so it must be sourced first.
+if [ "$CHECK_ONLY" -eq 0 ]; then take_install_lock "$ROOT"; fi
+if [ "$CHECK_ONLY" -eq 1 ]; then OUT_DIR="$ROOT/backups"; else OUT_DIR="${1:-$ROOT/backups}"; fi
 
 check_cwd
 check_docker
@@ -66,6 +69,13 @@ if [[ -f "$ROOT/.env" ]]; then
   while IFS='=' read -r key value; do
     [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
     if [[ -z "${!key:-}" ]]; then
+      # Old templates shipped `KEY=value # note`; bash keeps the note in the
+      # value and Compose then rejects a service command line. A migration.
+      case "$key" in
+        HA_APP_ENV|DEBUG|CELERY_WORKER_CONCURRENCY|CELERY_MAX_TASKS_PER_CHILD)
+          value="${value%% #*}"
+          value="$(printf '%s' "$value" | sed 's/[[:space:]]*$//')" ;;
+      esac
       export "$key=$value"
     fi
   done < <(grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$ROOT/.env")
@@ -84,10 +94,57 @@ COMPOSE_FILE="${HA_COMPOSE_FILE:-docker/docker-compose.standalone.yml}"
 PROJECT="${HA_COMPOSE_PROJECT:-$(resolve_compose_project)}"
 read -r -a COMPOSE_BIN <<< "$DOCKER_COMPOSE_CMD" # "docker compose" → two words
 COMPOSE=("${COMPOSE_BIN[@]}" --env-file "$ROOT/.env" -f "$COMPOSE_FILE")
+if [[ "$COMPOSE_FILE" == *standalone* && -f "$ROOT/docker/docker-compose.override.yml" ]]; then
+  COMPOSE+=(-f "$ROOT/docker/docker-compose.override.yml")
+fi
 
 STORAGE_BACKEND="${HA_OBJECT_STORAGE_BACKEND:-}"
 CLOUD="${HA_CLOUD_PROFILE:-}"
 DESTINATION="${BACKUP_DESTINATION:-}"
+
+# Destination values may be signed URLs (a bearer credential). Echo and
+# ledger only the redacted form; the uploader still receives the raw value.
+redact_destination() { printf '%s' "${1%%\?*}"; }
+
+# --check is a posture probe, never a backup: it must not mkdir, dump,
+# archive, upload, write a ledger row or prune. The bootstrap calls it before
+# the upgrade prompt.
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  if ! "${COMPOSE[@]}" ps --status running --services 2>/dev/null | grep -qx postgres; then
+    echo "backup check: the postgres service is not running — start the stack first." >&2
+    exit 2
+  fi
+  if [[ -n "${BACKUP_ENCRYPTION_KEY:-}" ]]; then
+    echo "backup check: encryption key is set (openssl)"
+    exit 0
+  fi
+  if command -v age >/dev/null 2>&1 && [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; then
+    echo "backup check: age recipient is set"
+    exit 0
+  fi
+  if [[ -n "${BACKUP_DESTINATION:-}" && -z "${BACKUP_ENCRYPTION_KEY:-}" ]] \
+      && ! { command -v age >/dev/null 2>&1 && [[ -n "${BACKUP_AGE_RECIPIENT:-}" ]]; }; then
+    echo "backup check: BACKUP_DESTINATION is set without encryption — the upload would be refused." >&2
+    exit 2
+  fi
+  if [[ "${BACKUP_ALLOW_UNENCRYPTED:-}" == "1" ]]; then
+    echo "backup check: BACKUP_ALLOW_UNENCRYPTED=1 (local-only; not acceptable off-host)" >&2
+    exit 0
+  fi
+  echo "backup check: no backup encryption configured." >&2
+  echo "  Set BACKUP_ENCRYPTION_KEY, or install age and set BACKUP_AGE_RECIPIENT," >&2
+  echo "  then re-run the upgrade." >&2
+  exit 2
+fi
+
+if [ -z "${1:-}" ]; then
+  if [ -n "${BACKUP_DIR:-}" ]; then
+    OUT_DIR="$BACKUP_DIR"
+  elif [ ! -d "$ROOT/backups" ]; then
+    OUT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/neuronection/health/backups"
+  fi
+fi
+mkdir -p "$OUT_DIR"
 
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -126,7 +183,7 @@ SQL
 
 fail_run() {
   ERROR_CLASS="$1"
-  ledger "failed" "$BYTES" "$DESTINATION" "$CHECKSUM" "$ERROR_CLASS" || true
+  ledger "failed" "$BYTES" "$(redact_destination "$DESTINATION")" "$CHECKSUM" "$ERROR_CLASS" || true
   echo "==> backup FAILED ($ERROR_CLASS)" >&2
   exit 1
 }
@@ -144,7 +201,7 @@ else
   echo "refusing: no encryption configured (health/PHI backups are encrypted: required — ADR-0063)." >&2
   echo "Set BACKUP_ENCRYPTION_KEY (recommended) or BACKUP_AGE_RECIPIENT (+ age)." >&2
   echo "Local-only convenience runs may set BACKUP_ALLOW_UNENCRYPTED=1 to override." >&2
-  ledger "refused" "0" "$DESTINATION" "" "encryption_required" || true
+  ledger "refused" "0" "$(redact_destination "$DESTINATION")" "" "encryption_required" || true
   exit 2
 fi
 
@@ -163,10 +220,34 @@ else
   echo "==> Object storage backend '${STORAGE_BACKEND:-${CLOUD}}': object bytes are provider-durable; skipping the uploads volume"
 fi
 
+# ─── 3b. Env snapshot ────────────────────────────────────────────────────────
+echo "==> Archiving .env (mode 600; key redacted when encrypted with it)"
+if [[ -f "$ROOT/.env" ]]; then
+  if [[ "$ENCRYPTION" == openssl-* ]]; then
+    sed '/^BACKUP_ENCRYPTION_KEY=/d' "$ROOT/.env" > "$WORK/env"
+    printf '\n# BACKUP_ENCRYPTION_KEY is not archived; supply it from your vault on restore.\n' >> "$WORK/env"
+  else
+    cp "$ROOT/.env" "$WORK/env"
+  fi
+  chmod 600 "$WORK/env"
+fi
+
 # ─── 4. Manifest + archive ───────────────────────────────────────────────────
+if [[ -f "$ROOT/installer.json" ]]; then
+  echo "==> Archiving installer.json"
+  cp "$ROOT/installer.json" "$WORK/installer.json"
+  chmod 644 "$WORK/installer.json"
+fi
+
 CONTENTS='"database.dump (pg_dump custom format)"'
 if [[ -f "$WORK/uploads.tar.gz" ]]; then
   CONTENTS+=' , "uploads.tar.gz (HA_UPLOAD_DIR volume)"'
+fi
+if [[ -f "$WORK/installer.json" ]]; then
+  CONTENTS+=', "installer.json"'
+fi
+if [[ -f "$WORK/env" ]]; then
+  CONTENTS+=', "env (.env, mode 600)"'
 fi
 cat > "$WORK/manifest.json" <<EOF
 {
@@ -180,11 +261,11 @@ cat > "$WORK/manifest.json" <<EOF
 EOF
 
 ARCHIVE_NAME="health-assistant-$STAMP.tar.gz"
-if [[ -f "$WORK/uploads.tar.gz" ]]; then
-  tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" ./database.dump ./manifest.json ./uploads.tar.gz
-else
-  tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" ./database.dump ./manifest.json
-fi
+FILES=(./database.dump ./manifest.json)
+[[ -f "$WORK/installer.json" ]] && FILES+=(./installer.json)
+[[ -f "$WORK/uploads.tar.gz" ]] && FILES+=(./uploads.tar.gz)
+[[ -f "$WORK/env" ]] && FILES+=(./env)
+tar czf "$WORK/$ARCHIVE_NAME" -C "$WORK" "${FILES[@]}"
 
 # ─── 5. Encrypt ──────────────────────────────────────────────────────────────
 case "$ENCRYPTION" in
@@ -211,7 +292,13 @@ CHECKSUM="$(sha256sum "$WORK/$ARCHIVE_NAME" | awk '{print $1}')"
 BYTES="$(stat -c %s "$WORK/$ARCHIVE_NAME")"
 
 mv "$WORK/$ARCHIVE_NAME" "$FINAL_DESTINATION"
+chmod 600 "$FINAL_DESTINATION"
 echo "==> Archive: $FINAL_DESTINATION ($BYTES bytes, sha256 $CHECKSUM)"
+
+if [[ -n "$DESTINATION" && "$ENCRYPTION" == none* ]]; then
+  echo "refusing to upload an unencrypted archive: configure BACKUP_ENCRYPTION_KEY or age." >&2
+  fail_run "unencrypted-remote"
+fi
 
 # ─── 7. Off-host upload (T1 requires an off-host target — ADR-0063 §2) ──────
 if [[ -n "$DESTINATION" ]]; then
@@ -221,7 +308,7 @@ if [[ -n "$DESTINATION" ]]; then
     azure://*) [[ "$TOOL" == "auto" ]] && { command -v azcopy >/dev/null 2>&1 && TOOL=azcopy || TOOL=rclone; } ;;
     *) [[ "$TOOL" == "auto" ]] && TOOL=rclone ;;
   esac
-  echo "==> Uploading off-host to $DESTINATION (tool: $TOOL)"
+  echo "==> Uploading off-host to $(redact_destination "$DESTINATION") (tool: $TOOL)"
   case "$TOOL" in
     aws)
       # s3://bucket/prefix — aws cli reads credentials from env/instance profile
@@ -246,10 +333,20 @@ else
   echo "    off-host target (s3://…, azure://…, rclone remote:path) for T1." >&2
 fi
 
-ledger "success" "$BYTES" "$FINAL_DESTINATION" "$CHECKSUM" "" \
+
+# Optional local retention: BACKUP_KEEP=N prunes older archives in OUT_DIR
+# after a successful run (never remote copies, never the newest N).
+if [[ "${BACKUP_KEEP:-}" =~ ^[0-9]+$ ]] && [ "$BACKUP_KEEP" -gt 0 ]; then
+  echo "==> Pruning local archives (keep $BACKUP_KEEP)"
+  ls -1t "$OUT_DIR"/health-assistant-*.tar.gz* 2>/dev/null | tail -n +$((BACKUP_KEEP + 1)) | while IFS= read -r old; do
+    rm -f "$old" && echo "    removed $(basename "$old")"
+  done
+fi
+
+ledger "success" "$BYTES" "$(redact_destination "$FINAL_DESTINATION")" "$CHECKSUM" "" \
   || echo "    (the run itself succeeded — fix the ledger writer)" >&2
 
-echo "==> Done: $ARCHIVE_NAME → $FINAL_DESTINATION"
+echo "==> Done: $ARCHIVE_NAME → $(redact_destination "$FINAL_DESTINATION")"
 echo "    Restore (throwaway target, never the live DB): decrypt if needed, then"
 echo "      scripts/restore.sh <plain.tar.gz> --target ${DB_NAME}_restored --yes"
 echo "    Ledger row written to backup_runs (stale runs > 2× interval should alert)."

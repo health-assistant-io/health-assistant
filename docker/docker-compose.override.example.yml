@@ -1,0 +1,19 @@
+# Local override — copy to docker/docker-compose.override.yml and edit the copy.
+#
+# Never edit the bundled docker-compose.standalone.yml: an upgrade replaces it.
+# This file is merged automatically by the install, update, backup and restore
+# scripts when it exists, and it is not part of the release bundle, so it
+# survives upgrades. It can also be passed explicitly:
+#   docker compose -f docker/docker-compose.standalone.yml \
+#                  -f docker/docker-compose.override.yml up -d
+#
+# TLS example — provide the certificates and the TLS server block first
+# (copy nginx-TLS.conf into docker/ and edit SERVER_NAME):
+#
+# services:
+#   nginx:
+#     ports:
+#       - "443:443"
+#     volumes:
+#       - ./certs:/etc/nginx/certs:ro
+#       - ./nginx-TLS.conf:/etc/nginx/conf.d/default.conf:ro

@@ -1,0 +1,54 @@
+default_stages: [pre-commit]
+# Local-only hooks: no remote hook repo and no autoupdate. The setup script is
+# opt-in because core.hooksPath is shared by every worktree in this clone.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (staged backend)
+        entry: bash scripts/pre-commit-ruff.sh check
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: true
+
+      - id: mypy
+        name: mypy (backend, repo config)
+        entry: bash scripts/pre-commit-mypy.sh
+        language: system
+        files: ^backend/.*\.py$
+        pass_filenames: false
+
+      - id: frontend-lint
+        name: frontend lint
+        entry: pnpm --dir frontend run lint
+        language: system
+        files: ^frontend/.*\.(ts|tsx|js|jsx)$
+        pass_filenames: false
+
+      - id: frontend-typecheck
+        name: frontend typecheck
+        entry: pnpm --dir frontend exec tsc --noEmit
+        language: system
+        files: ^frontend/.*\.(ts|tsx)$
+        pass_filenames: false
+
+      - id: i18n
+        name: translation catalogs
+        entry: pnpm --dir frontend run i18n
+        language: system
+        files: ^frontend/.*(i18n|locale)
+        pass_filenames: false
+
+      - id: zh-hans
+        name: zh-Hans mechanical gate
+        entry: node scripts/check-zh-hans.mjs
+        language: system
+        files: ^frontend/.*(i18n|locale)
+        pass_filenames: false
+
+      - id: commit-msg
+        name: conventional commit message
+        entry: python3 scripts/check-commit-msg.py
+        language: system
+        stages: [commit-msg]
+        pass_filenames: true

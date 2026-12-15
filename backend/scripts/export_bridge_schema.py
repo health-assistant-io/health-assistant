@@ -45,7 +45,14 @@ BRIDGE_DIR = REPO_ROOT / "app" / "extensions" / "builtin" / "health_assistant_br
 SCHEMA_DIR = BRIDGE_DIR / "schema"
 SCHEMA_FILE = SCHEMA_DIR / "bridge-api.schema.json"
 FIXTURES_FILE = SCHEMA_DIR / "fixtures.json"
-SCHEMA_VERSION = 1
+OPENAPI_FILE = SCHEMA_DIR / "openapi.json"
+CONFORMANCE_MATRIX_FILE = SCHEMA_DIR / "conformance-matrix.json"
+
+#: Monotone wire-schema revision. Bumped only when a breaking shape change
+#: would otherwise be invisible to a client that keys off ``schemaVersion``.
+#: ``schemaVersion`` is derived from this value (and the version block), never
+#: authored independently.
+SCHEMA_REVISION = 1
 
 sys.path.insert(0, str(REPO_ROOT))
 
@@ -101,6 +108,7 @@ def _pydantic_models():
         ClinicalEventOccurrenceCreate,
         ClinicalEventUpdate,
     )
+    from app.schemas.dose_event import DoseEventCreate
     from app.schemas.examination import ExaminationCreate
     from app.schemas.medication import MedicationRecordCreate, MedicationRecordUpdate
     from app.schemas.vaccine import PatientImmunizationCreate, PatientImmunizationUpdate
@@ -115,6 +123,7 @@ def _pydantic_models():
         ClientExaminationRecord,
         MedicationRecordCreate,
         MedicationRecordUpdate,
+        DoseEventCreate,
         AllergyIntoleranceCreate,
         AllergyIntoleranceUpdate,
         PatientImmunizationCreate,
@@ -267,6 +276,15 @@ def _bridge_error_vocabulary(provider_cls):
             codes.setdefault(code, [])
             if status not in codes[code]:
                 codes[code].append(status)
+    # Proxy-enforced codes (no provider BridgeError site): the BRG-011 replay
+    # guard in integration_api_proxy answers 401 `replay`, and the instance
+    # resolution answers 404 (deleted) / 403 (disabled) `integration_revoked`
+    # so the client can tell a genuine revocation from a generic 401/404.
+    for code, statuses in {"replay": [401], "integration_revoked": [403, 404]}.items():
+        codes.setdefault(code, [])
+        for status in statuses:
+            if status not in codes[code]:
+                codes[code].append(status)
     return {code: sorted(statuses) for code, statuses in sorted(codes.items())}
 
 
@@ -372,6 +390,16 @@ def _authored_components(extracted):
             "bridge_features": _arr(
                 _s(), "Closed feature-flag vocabulary — see top-level handshake.featureFlags"
             ),
+            "surface_flags": {
+                "anyOf": [
+                    _arr(
+                        _s(),
+                        "Operator kill-switch surfaces currently enabled; absent on older servers",
+                    ),
+                    {"type": "null"},
+                ],
+                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
+            },
         },
         required=["status"],
         example={
@@ -383,6 +411,7 @@ def _authored_components(extracted):
             "frontend_base_url": "http://localhost:3000",
             "server_version": "1.7.0",
             "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming"],
+            "surface_flags": ["timeline", "search", "summary", "share_links", "grants"],
         },
     )
     c["UnsignedStatus"] = _obj(
@@ -395,12 +424,27 @@ def _authored_components(extracted):
     # --- read envelope ----------------------------------------------------
     c["ReadEnvelope"] = _obj(
         {
-            "data": _arr({}),
+            "data": _arr(
+                {
+                    "type": "object",
+                    "additionalProperties": True,
+                    "description": "One row of the route's responseItem component",
+                },
+            ),
             "cursor": _nullable(_s("Opaque pagination/continuation cursor; per-route semantics")),
             "cached_at": _s("ISO 8601 read timestamp"),
         },
         required=["data", "cached_at"],
-        description="The universal read-path envelope; data items are the route's responseItem shape",
+        description=(
+            "The universal read-path envelope returned by the 15 list routes; "
+            "``data`` items are the route's responseItem component (B1.1: typed "
+            "as a generic object here, itemised per route in openapi.json)"
+        ),
+        example={
+            "data": [],
+            "cursor": None,
+            "cached_at": "2026-10-16T09:24:00+00:00",
+        },
     )
 
     # --- map / sync -------------------------------------------------------
@@ -409,17 +453,51 @@ def _authored_components(extracted):
         description="Flat {low, high} reference range (the bridge flattens the FHIR list shape on every read)",
         example={"low": 60.0, "high": 100.0},
     )
+    c["SyncOutcomeCount"] = _obj(
+        {
+            "code": _nullable(_s()),
+            "count": {"type": "integer"},
+        },
+        required=["code", "count"],
+        description=(
+            "One outcome bucket: the metric code (null when the row carried none) "
+            "and how many rows it covers. Never a display text, timestamp or patient id."
+        ),
+        example={"code": "8867-4", "count": 1},
+    )
     c["SyncResponse"] = _obj(
         {
             "success": {"type": "boolean"},
             "metrics_synced": _nullable({"type": "integer"}),
             "message": _nullable(_s()),
             "error": _nullable(
-                _s("Present on the success:false failure answer (the sync handler never raises)")
+                _s(
+                    "Present on the failure answer, which is now a non-2xx status "
+                    "(4xx/5xx) with the typed error envelope"
+                )
+            ),
+            "rejected": _arr(
+                {"$ref": "#/components/SyncOutcomeCount"},
+                "Rows dropped before they could be stored, grouped by metric code",
+            ),
+            "mapping_gaps": _arr(
+                {"$ref": "#/components/SyncOutcomeCount"},
+                "Rows stored raw because no catalog mapping applied, grouped by metric code",
+            ),
+            "possible_duplicates": _arr(
+                {"$ref": "#/components/SyncOutcomeCount"},
+                "Rows kept alongside a same-time/same-code reading with another value, grouped by metric code",
             ),
         },
         required=["success"],
-        example={"success": True, "metrics_synced": 3, "message": "Data synchronized successfully"},
+        example={
+            "success": True,
+            "metrics_synced": 3,
+            "message": "Data synchronized successfully",
+            "rejected": [],
+            "mapping_gaps": [],
+            "possible_duplicates": [],
+        },
     )
 
     # --- AI ---------------------------------------------------------------
@@ -752,6 +830,36 @@ def _authored_components(extracted):
             "progress": 0,
         },
     )
+    c["ExaminationUpdateRequest"] = _obj(
+        {
+            "notes": _nullable(_s()),
+            "patient_notes": _nullable(_s()),
+            "examination_date": _nullable(_s("ISO 8601 date")),
+        },
+        description=(
+            "The bridge's narrowed examination edit (W3.0.2): notes, patient "
+            "notes and date only. patient_id is not accepted, so an edit can "
+            "never move the examination to another patient."
+        ),
+        example={
+            "notes": "Corrected note",
+            "patient_notes": "Patient wording",
+            "examination_date": "2026-09-09",
+        },
+    )
+    c["DocumentUpdateRequest"] = _obj(
+        {
+            "examination_id": _nullable(_s()),
+            "include_in_extraction": _nullable({"type": "boolean"}),
+        },
+        description=(
+            "The bridge's document metadata correction (W3.0.3): link/unlink "
+            "an examination or toggle extraction inclusion only. Status, "
+            "progress, extracted_text and entities are rejected with 422; "
+            "patient_id is not part of the shape."
+        ),
+        example={"include_in_extraction": True},
+    )
     c["DocumentText"] = _obj(
         {
             "id": _s(),
@@ -822,6 +930,316 @@ def _authored_components(extracted):
             "extraction_progress": 100,
             "error_message": None,
             "documents": [],
+        },
+    )
+    c["SearchRequest"] = _obj(
+        {
+            "q": _s("Free-text query; the bridge requires at least 3 characters"),
+            "types": _nullable(
+                _s("Comma-separated entity types; omit to search all")
+            ),
+            "limit": _nullable(
+                {"type": "integer", "description": "Max hits per entity type (1-20)"}
+            ),
+        },
+        required=["q"],
+        description=(
+            "Bridge search request (W3.0.4). The query travels in the signed "
+            "body, never the URL, so uvicorn's access log cannot record it."
+        ),
+        example={"q": "ferritin", "types": "document,medication", "limit": 5},
+    )
+    c["TimelineRequest"] = _obj(
+        {
+            "cursor": _nullable(_s("Opaque continuation cursor from the previous page")),
+            "type": _nullable(
+                _s("Comma-separated entity types; omit to merge every kind")
+            ),
+            "from": _nullable(_s("ISO 8601 lower bound (inclusive)")),
+            "to": _nullable(_s("ISO 8601 upper bound (inclusive)")),
+            "limit": _nullable(
+                {"type": "integer", "description": "Page size (1-100; default 50)"}
+            ),
+        },
+        description=(
+            "Bridge timeline request (W3.0.6). Filters travel in the signed "
+            "body, never the URL, so uvicorn's access log cannot record care "
+            "dates or the cursor's embedded record id."
+        ),
+        example={
+            "cursor": None,
+            "type": "observation,document",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-12-31T23:59:59+00:00",
+            "limit": 20,
+        },
+    )
+    c["SummaryRequest"] = _obj(
+        {
+            "since": _nullable(
+                _s("ISO date anchor; omitted = the last 12 months (the maximum window)")
+            ),
+            "format": _nullable(_s("html | pdf; the payload is format-independent")),
+        },
+        description=(
+            "Bridge visit-summary request (W3.4). The anchor travels in the "
+            "signed body, never the URL, so uvicorn's access log cannot record it."
+        ),
+        example={"since": "2026-01-01", "format": "html"},
+    )
+    c["SummarySource"] = _obj(
+        {
+            "kind": _s("observation | examination | document | medication | allergy | vaccine | clinical_event"),
+            "id": _s("Source row id — every number/item traces to one"),
+            "date": _nullable(_s("ISO 8601")),
+            "label": _nullable(_s()),
+        },
+        required=["kind", "id"],
+        example={
+            "kind": "observation",
+            "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+            "date": "2026-11-03",
+            "label": "synced",
+        },
+    )
+    c["SummaryItem"] = _obj(
+        {
+            "label": _s(),
+            "value": _s(
+                "Formatted value; quantified results may arrive as JSON numbers, "
+                "text results as strings"
+            ),
+            "unit": _nullable(_s()),
+            "status": _s("high | low | normal | none"),
+            "range": _nullable(
+                _obj(
+                    {
+                        "low": _nullable({"type": "number"}),
+                        "high": _nullable({"type": "number"}),
+                    }
+                )
+            ),
+            "date": _nullable(_s("ISO 8601")),
+            "verb": _nullable(_s()),
+            "source": {"$ref": "#/components/SummarySource"},
+        },
+        required=["label", "status", "source"],
+        example={
+            "label": "Potassium",
+            "value": "6.2",
+            "unit": "mmol/L",
+            "status": "high",
+            "range": {"low": 3.5, "high": 5.1},
+            "date": "2026-11-03",
+            "source": {
+                "kind": "observation",
+                "id": "0b5c7d9e-1f23-4a45-b6c7-d8e9f0a1b2c3",
+                "date": "2026-11-03",
+                "label": "synced",
+            },
+        },
+    )
+    c["SummaryResponse"] = _obj(
+        {
+            "patient": _obj({"display_name": _nullable(_s())}),
+            "since": _s(),
+            "generated_at": _s(),
+            "locale": _s(),
+            "format": _s(),
+            "has_data": {"type": "boolean"},
+            "diff_unavailable": {"type": "boolean"},
+            "sections": _arr(
+                _obj(
+                    {
+                        "kind": _s("changes | conditions | medications | allergies | vaccines | results | visits"),
+                        "items": _arr({"$ref": "#/components/SummaryItem"}),
+                    },
+                    required=["kind", "items"],
+                )
+            ),
+            "counts": _open("Only counts the server actually computed; empty otherwise"),
+        },
+        required=[
+            "patient",
+            "since",
+            "generated_at",
+            "locale",
+            "sections",
+            "counts",
+        ],
+        example={
+            "patient": {"display_name": "Maria Owner"},
+            "since": "2026-01-01",
+            "generated_at": "2026-12-12T09:14:00+00:00",
+            "locale": "en",
+            "format": "html",
+            "has_data": True,
+            "diff_unavailable": False,
+            "sections": [
+                {"kind": "changes", "items": []},
+                {"kind": "results", "items": []},
+            ],
+            "counts": {},
+        },
+    )
+    c["ShareLinkCreateRequest"] = _obj(
+        {
+            "expiry_days": {
+                "type": "integer",
+                "description": "1-30 days; default 7, maximum 30",
+            },
+            "passcode_length": {
+                "type": "integer",
+                "description": "6 (default) or 8 digits; the server generates it",
+            },
+            "since": _nullable(
+                _s("ISO date anchor; same 12-month window as POST /summary")
+            ),
+            "locale": _nullable(_s("Language tag used for the frozen artifact")),
+        },
+        example={"expiry_days": 7, "passcode_length": 6, "since": "2026-09-12", "locale": "el"},
+    )
+    c["ShareLinkSummary"] = _obj(
+        {
+            "id": _s(),
+            "created_at": _nullable(_s("ISO 8601")),
+            "expires_at": _nullable(_s("ISO 8601")),
+            "status": _s("active | expired | revoked | locked"),
+            "max_attempts": {"type": "integer"},
+            "lockout_minutes": {"type": "integer"},
+        },
+        required=["id", "status"],
+        description="Owner-facing row — never a token or token prefix.",
+        example={
+            "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+            "created_at": "2026-12-12T09:14:00+00:00",
+            "expires_at": "2026-12-19T09:14:00+00:00",
+            "status": "active",
+            "max_attempts": 20,
+            "lockout_minutes": 15,
+        },
+    )
+    c["ShareLinkCreated"] = _obj(
+        {
+            "id": _s(),
+            "created_at": _nullable(_s("ISO 8601")),
+            "expires_at": _nullable(_s("ISO 8601")),
+            "status": _s(),
+            "max_attempts": {"type": "integer"},
+            "lockout_minutes": {"type": "integer"},
+            "since": _s("The anchor actually used for the frozen snapshot"),
+            "locale": _s("The locale actually used for the frozen snapshot"),
+            "url": _s("The share URL — the one-time token is in the fragment"),
+            "passcode": _s("The one-time 6/8-digit code; shown exactly once"),
+        },
+        required=["id", "status", "url", "passcode", "since", "locale"],
+        description="Creation answer. The passcode is returned once and never re-readable.",
+        example={
+            "id": "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a",
+            "created_at": "2026-12-12T09:14:00+00:00",
+            "expires_at": "2026-12-19T09:14:00+00:00",
+            "status": "active",
+            "max_attempts": 20,
+            "lockout_minutes": 15,
+            "since": "2026-09-12",
+            "locale": "el",
+            "url": "https://health.example/share#only-in-the-fragment",
+            "passcode": "482913",
+        },
+    )
+    c["SearchHit"] = _obj(
+        {
+            "type": _s(
+                "examination | medication | observation | document | event | allergy | vaccine"
+            ),
+            "id": _s(),
+            "label": _nullable(_s()),
+            "subtitle": _nullable(_s()),
+            "date": _nullable(_s("ISO 8601")),
+        },
+        required=["type", "id"],
+        example={
+            "type": "document",
+            "id": "5e6f7081-92a3-44b5-86c7-d8e9f0a1b2c3",
+            "label": "panel-2026-09-30.pdf",
+            "subtitle": "completed",
+            "date": None,
+        },
+    )
+    c["SearchResponse"] = _obj(
+        {
+            "results": _arr({"$ref": "#/components/SearchHit"}),
+        },
+        required=["results"],
+        description=(
+            "Bridge search answer (W3.0.4). Always scoped to the bound patient "
+            "and tenant; a clinical-read-only credential gets no document hits."
+        ),
+        example={
+            "results": [
+                {
+                    "type": "medication",
+                    "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+                    "label": "Ferrous sulfate",
+                    "subtitle": "ACTIVE",
+                    "date": None,
+                }
+            ]
+        },
+    )
+    c["TimelineItem"] = _obj(
+        {
+            "type": _s(
+                "observation | examination | document | clinical_event | dose"
+            ),
+            "id": _s(),
+            "title": _nullable(_s()),
+            "subtitle": _nullable(_s()),
+            "date": _nullable(_s("ISO 8601 sort key — newest first")),
+        },
+        required=["type", "id", "date"],
+        description=(
+            "One merged timeline row (W3.0.6). Newest first, ordered on "
+            "(date, type, id) so equal timestamps stay stable across page "
+            "requests. Document rows are omitted unless the credential holds "
+            "document:read."
+        ),
+        example={
+            "type": "observation",
+            "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+            "title": "Serum Iron",
+            "subtitle": "62.0 ug/dL",
+            "date": "2026-09-30T08:15:00+00:00",
+        },
+    )
+    c["GrantSummary"] = _obj(
+        {
+            "id": _s(),
+            "grantee_label": _nullable(_s("Owner-visible display label")),
+            "grantee_user_id": _nullable(_s()),
+            "grantee_doctor_id": _nullable(_s()),
+            "permission": _s("read | write | admin"),
+            "source": _s("admin | care_team | patient | guardian"),
+            "status": _s("pending | active | revoked | expired | declined"),
+            "granted_at": _nullable(_s("ISO 8601")),
+            "expires_at": _nullable(_s("ISO 8601")),
+        },
+        required=["id", "permission", "source", "status"],
+        description=(
+            "One outbound patient access grant (W3.0.7), patient-scoped and "
+            "id-shaped — the same fields the owner sees in the web Access tab, "
+            "with no grantee PHI beyond the display label."
+        ),
+        example={
+            "id": "4d5e6f70-8192-43a4-b5c6-d7e8f9a0b1c2",
+            "grantee_label": "Dr Ada Lovelace",
+            "grantee_user_id": None,
+            "grantee_doctor_id": "be2f3041-5263-4475-98d9-eaf012b3c4d5",
+            "permission": "read",
+            "source": "patient",
+            "status": "active",
+            "granted_at": "2026-10-01T10:00:00+00:00",
+            "expires_at": "2026-11-01T10:00:00+00:00",
         },
     )
     c["ExtractionLogEntry"] = _obj(
@@ -1016,6 +1434,68 @@ def _authored_components(extracted):
             "updated_at": "2026-10-01T10:00:00+00:00",
         },
     )
+    c["MedicationDoseEvent"] = _obj(
+        {
+            "id": _s(),
+            "tenant_id": _nullable(_s()),
+            "patient_id": _nullable(_s()),
+            "medication_id": _nullable(_s()),
+            "scheduled_at": _nullable(_s()),
+            "status": _nullable(_s("taken | skipped | snoozed")),
+            "taken_at": _nullable(_s()),
+            "skipped_at": _nullable(_s()),
+            "snoozed_until": _nullable(_s("Synced grace window; never local-only")),
+            "actor_user_id": _nullable(_s()),
+            "actor_integration_principal_id": _nullable(_s()),
+            "source": _nullable(_s()),
+            "note": _nullable(_s()),
+            "client_uuid": _s("Outbox identity — unique per tenant; a replay returns this row"),
+            "created_at": _nullable(_s()),
+            "updated_at": _nullable(_s()),
+        },
+        required=["id", "medication_id", "scheduled_at", "status", "client_uuid"],
+        description="One reported dose action (taken/skipped/snoozed)",
+        example={
+            "id": "7c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
+            "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+            "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "taken",
+            "taken_at": "2026-12-10T09:04:00+02:00",
+            "skipped_at": None,
+            "snoozed_until": None,
+            "actor_user_id": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+            "actor_integration_principal_id": "6f1a2b3c-4d5e-4f60-a7b8-c9d0e1f2a3b4",
+            "source": "app",
+            "note": None,
+            "client_uuid": "outbox-2026-12-10-0900",
+            "created_at": "2026-12-10T09:04:01+00:00",
+            "updated_at": "2026-12-10T09:04:01+00:00",
+        },
+    )
+    dose_create = copy.deepcopy(ex["DoseEventCreate"])
+    dose_props = dose_create.get("properties", {})
+    dose_props.pop("patient_id", None)
+    dose_create["required"] = [
+        r for r in dose_create.get("required", []) if r != "patient_id"
+    ]
+    dose_create["description"] = (
+        "DoseEventCreate as the bridge accepts it; patient_id is pinned "
+        "server-side to the bound patient"
+    )
+    dose_create["x-extracted"] = "app.schemas.dose_event + bridge patient pin"
+    dose_create["examples"] = [
+        {
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "snoozed",
+            "snoozed_until": "2026-12-10T09:30:00+02:00",
+            "note": "Snoozed until after breakfast",
+            "client_uuid": "outbox-2026-12-10-0900",
+        }
+    ]
+    c["DoseEventCreateRequest"] = dose_create
     c["Allergy"] = _obj(
         {
             "id": _s(),
@@ -1287,12 +1767,30 @@ def _authored_components(extracted):
                 description="Only requested types with changes appear",
             ),
             "cursor": _nullable(
-                _s("max(updated_at) across the batch — null means re-use the same since")
+                _s(
+                    "Opaque next-poll cursor. Plain ISO when nothing truncated; "
+                    "'<updated_at>|<id>' when a type was truncated (echo it as since)"
+                )
             ),
             "cached_at": _s(),
             "since": _s("The effective window start (default: last 7 days)"),
+            "truncated": _obj(
+                {
+                    "medications": {"type": "boolean"},
+                    "allergies": {"type": "boolean"},
+                    "vaccines": {"type": "boolean"},
+                    "clinical_events": {"type": "boolean"},
+                    "documents": {"type": "boolean"},
+                    "examinations": {"type": "boolean"},
+                },
+                description=(
+                    "Per requested type: true when more rows remain past the "
+                    "limit. The cursor is held at the last delivered row so no "
+                    "row is skipped (BRG-002)."
+                ),
+            ),
         },
-        required=["data", "cached_at", "since"],
+        required=["data", "cached_at", "since", "truncated"],
         description="Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically",
         example={
             "data": {
@@ -1309,6 +1807,14 @@ def _authored_components(extracted):
             "cursor": "2026-10-01T10:00:00+00:00",
             "cached_at": "2026-10-01T10:05:00+00:00",
             "since": "2026-09-24T10:05:00+00:00",
+            "truncated": {
+                "medications": False,
+                "allergies": False,
+                "vaccines": False,
+                "clinical_events": False,
+                "documents": False,
+                "examinations": False,
+            },
         },
     )
 
@@ -1526,6 +2032,20 @@ def _authored_components(extracted):
             "encryption_pubkey": _s("Optional HPKE public key (reserved)"),
             "app_version": _s(),
             "user_agent": _s(),
+            "reminders_enabled": {
+                "type": "boolean",
+                "description": (
+                    "The app's local medication reminders switch; re-sent on every "
+                    "register/heartbeat. Absent = false (older app)."
+                ),
+            },
+            "timezone": {
+                "type": "string",
+                "description": (
+                    "IANA zone the device schedules reminders in (for example "
+                    "Europe/Athens). Unknown zones are rejected with 400."
+                ),
+            },
         },
         required=["device_id", "platform", "endpoint_url"],
         example={
@@ -1534,7 +2054,35 @@ def _authored_components(extracted):
             "endpoint_url": "https://push.example/endpoint/abc",
             "app_version": "2.1.0",
             "user_agent": "HealthAssistant-Android/2.1.0",
+            "reminders_enabled": True,
+            "timezone": "Europe/Athens",
         },
+    )
+    c["DeviceRegistrationPending"] = _obj(
+        {
+            "pending": {"type": "boolean"},
+            "challenge_id": _s("One-time challenge pushed to the endpoint; echo it to confirm"),
+        },
+        required=["pending", "challenge_id"],
+        description=(
+            "202: the endpoint was stored pending and the server pushed a one-time "
+            "challenge to it; call POST /notifications/confirm-device to activate"
+        ),
+        example={"pending": True, "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"},
+    )
+    c["DeviceConfirmRequest"] = _obj(
+        {"challenge_id": _s("The challenge_id returned by register-device")},
+        required=["challenge_id"],
+        example={"challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w"},
+    )
+    c["DeviceConfirmResult"] = _obj(
+        {
+            "confirmed": {"type": "boolean"},
+            "device_id": _s(),
+            "platform": _s(),
+        },
+        required=["confirmed", "device_id", "platform"],
+        example={"confirmed": True, "device_id": "install-7f2a", "platform": "unifiedpush"},
     )
     c["MobilePushTarget"] = _obj(
         {
@@ -1872,7 +2420,7 @@ def _stream_frames():
 
 
 def _envelope_response(item_component):
-    return {"envelope": "ReadEnvelope", "responseItem": item_component}
+    return {"envelopeComponent": "ReadEnvelope", "responseItem": item_component}
 
 
 def _build_routes(provider, ex, authored):
@@ -1903,6 +2451,7 @@ def _build_routes(provider, ex, authored):
             "ClinicalEventUpdate": "ClinicalEventUpdateRequest",
             "ClinicalEventOccurrenceCreate": "ClinicalEventOccurrenceRequest",
             "MedicationRecordUpdate": "MedicationUpdateRequest",
+            "DoseEventCreate": "DoseEventCreateRequest",
             "AllergyIntoleranceUpdate": "AllergyUpdateRequest",
             "PatientImmunizationUpdate": "VaccineUpdateRequest",
         }
@@ -1937,7 +2486,7 @@ def _build_routes(provider, ex, authored):
         qp = query_params.get(handler, [])
         if qp:
             entry["query"] = [{"name": n, "type": "string"} for n in qp]
-        req = request_component(method, template, handler) or handler_requests.get(handler)
+        req = handler_requests.get(handler) or request_component(method, template, handler)
         if req is not None:
             entry["request"] = {"$ref": f"#/components/{req}"}
         elif method in ("POST", "PUT", "PATCH") and (method, template) not in empty_body:
@@ -1962,13 +2511,23 @@ def _handler_request_overrides():
         "_ai_rename_session": "SessionRenameRequest",
         "_ai_resolve_task": "ResolveTaskRequest",
         "_ai_transcribe": "TranscribeRequest",
-        "_create_examination": "ExaminationCreateRequest",
+        # `_create_examination` deliberately has no override: the published
+        # request model is `ExaminationCreate` and every generated SDK type
+        # carries that name. An override here silently renames it.
         "_upload_document": "DocumentUploadRequest",
+        "_upload_document_standalone": "DocumentUploadRequest",
+        "_update_examination": "ExaminationUpdateRequest",
+        "_update_document": "DocumentUpdateRequest",
+        "_search": "SearchRequest",
+        "_read_timeline": "TimelineRequest",
+        "_read_summary": "SummaryRequest",
+        "_create_share_link": "ShareLinkCreateRequest",
         "_create_doctor": "DoctorCreateRequest",
         "_update_doctor": "DoctorUpdateRequest",
         "_notification_set_preference": "PreferenceToggleRequest",
         "_notification_create_trigger": "TriggerCreateRequest",
         "_register_push_device": "DeviceRegistrationRequest",
+        "_confirm_push_device": "DeviceConfirmRequest",
     }
 
 
@@ -2004,6 +2563,17 @@ def _response_table(authored):
         ("GET", "examinations/{exam_id}/status"): comp("ExamExtractionStatus"),
         ("GET", "examinations/{exam_id}/logs"): {"array": "ExtractionLogEntry"},
         ("GET", "documents"): env("DocumentSummary"),
+        ("POST", "documents"): comp("DocumentUploadResult"),
+        ("PATCH", "documents/{doc_id}"): comp("DocumentSummary"),
+        ("PUT", "examinations/{exam_id}"): comp("ExaminationDetail"),
+        ("POST", "search"): comp("SearchResponse"),
+        ("POST", "timeline"): env("TimelineItem"),
+        ("GET", "grants"): env("GrantSummary"),
+        ("DELETE", "grants/{grant_id}"): comp("GrantSummary"),
+        ("POST", "summary"): comp("SummaryResponse"),
+        ("GET", "share-links"): env("ShareLinkSummary"),
+        ("POST", "share-links"): comp("ShareLinkCreated"),
+        ("DELETE", "share-links/{link_id}"): comp("ShareLinkSummary"),
         ("GET", "ai/sessions"): comp("SessionListResponse"),
         ("POST", "ai/chat"): comp("ChatTurnResult"),
         ("POST", "ai/chat/stream"): {
@@ -2033,6 +2603,7 @@ def _response_table(authored):
         ("GET", "documents/{doc_id}/text"): comp("DocumentText"),
         ("GET", "documents/{doc_id}/extract/status"): comp("DocumentExtractionStatus"),
         ("GET", "medications"): env("Medication"),
+        ("GET", "doses"): env("MedicationDoseEvent"),
         ("GET", "allergies"): env("Allergy"),
         ("GET", "vaccines"): env("Vaccine"),
         ("GET", "clinical-events"): env("ClinicalEventSummary"),
@@ -2040,6 +2611,7 @@ def _response_table(authored):
         ("GET", "doctors"): env("Doctor"),
         ("GET", "changes"): comp("ChangesResponse"),
         ("POST", "medications"): comp("Medication"),
+        ("POST", "dose-events"): comp("MedicationDoseEvent"),
         ("PUT", "medications/{medication_id}"): comp("Medication"),
         ("DELETE", "medications/{medication_id}"): comp("DeleteResult"),
         ("POST", "allergies"): comp("Allergy"),
@@ -2064,7 +2636,11 @@ def _response_table(authored):
         ("POST", "notifications/triggers"): comp("TriggerCreateResult"),
         ("DELETE", "notifications/triggers/{trigger_id}"): comp("DeleteResult"),
         ("PATCH", "notifications/{recipient_id}/{action}"): comp("StatusAck"),
-        ("POST", "notifications/register-device"): comp("MobilePushTarget"),
+        ("POST", "notifications/register-device"): {
+            **comp("DeviceRegistrationPending"),
+            "successStatus": 202,
+        },
+        ("POST", "notifications/confirm-device"): comp("DeviceConfirmResult"),
         ("DELETE", "notifications/register-device/{device_id}"): comp("DeviceDeleteResult"),
         ("GET", "devices"): env("MobilePushTarget"),
     }
@@ -2081,6 +2657,13 @@ def _route_examples():
     the conformance tests."""
     return {
         ("POST", "map"): {"unmapped_metrics": [{"name": "Serum iron", "code": None}]},
+        ("POST", "timeline"): {
+            "cursor": None,
+            "type": "observation,document",
+            "from": "2026-01-01T00:00:00+00:00",
+            "to": "2026-12-31T23:59:59+00:00",
+            "limit": 20,
+        },
         ("POST", "sync"): {
             "client_version": "2.1.0",
             "source_system": "myhealth",
@@ -2095,7 +2678,25 @@ def _route_examples():
                     "unit": "ug/dL",
                     "timestamp": "2026-09-30T08:15:00+00:00",
                     "reference_range": {"low": 60.0, "high": 170.0},
-                }
+                    "external_id": "health-connect:serum-iron:2026-09-30T08:15:00Z",
+                },
+                {
+                    "type": "categorical",
+                    "code": "94500-6",
+                    "coding_system": "loinc",
+                    "name": "SARS-CoV-2 PCR",
+                    "value_codeable_concept": {
+                        "coding": [
+                            {
+                                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",
+                                "code": "POS",
+                                "display": "Positive",
+                            }
+                        ]
+                    },
+                    "timestamp": "2026-09-30T08:15:00+00:00",
+                    "external_id": "health-connect:sars-cov-2:2026-09-30T08:15:00Z",
+                },
             ],
             "examinations": [
                 {
@@ -2133,6 +2734,24 @@ def _route_examples():
             "content_type": "application/pdf",
             "include_in_extraction": True,
         },
+        ("POST", "documents"): {
+            "id": "standalone-8841",
+            "filename": "referral.pdf",
+            "data": "JVBERi0xLjQK",
+            "content_type": "application/pdf",
+            "include_in_extraction": False,
+        },
+        ("PATCH", "documents/{doc_id}"): {"include_in_extraction": True},
+        ("PUT", "examinations/{exam_id}"): {
+            "notes": "Corrected note",
+            "patient_notes": "Patient wording",
+            "examination_date": "2026-09-09",
+        },
+        ("POST", "search"): {
+            "q": "ferritin",
+            "types": "document,medication",
+            "limit": 5,
+        },
         ("POST", "ai/chat"): {
             "message": "How did my sleep change this week?",
             "session_id": "9c1b2c3d-4e5f-4061-8273-84a5b6c7d8e9",
@@ -2162,6 +2781,14 @@ def _route_examples():
             "start_date": "2026-10-01T00:00:00+00:00",
         },
         ("PUT", "medications/{medication_id}"): {"dosage": "2 tablets daily"},
+        ("POST", "dose-events"): {
+            "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+            "scheduled_at": "2026-12-10T09:00:00+02:00",
+            "status": "snoozed",
+            "snoozed_until": "2026-12-10T09:30:00+02:00",
+            "note": "Snoozed until after breakfast",
+            "client_uuid": "outbox-2026-12-10-0900",
+        },
         ("POST", "allergies"): {
             "id": "allergy-9",
             "code": {"text": "Penicillin"},
@@ -2217,11 +2844,47 @@ def _route_examples():
             "app_version": "2.1.0",
             "user_agent": "HealthAssistant-Android/2.1.0",
         },
+        ("POST", "notifications/confirm-device"): {
+            "challenge_id": "vT9kQ2pXc0aR4mZ7sL1nB6hJ3fD8gY5w",
+        },
     }
 
 
 def _error_fixtures():
     return [
+        {
+            "status": 404,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "feature_disabled",
+                    "message": "This endpoint is disabled on this server.",
+                }
+            },
+            "note": "W3.0.11 — the new surface's kill-switch is off; only that route 404s",
+        },
+        {
+            "status": 404,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "integration_revoked",
+                    "message": "This integration no longer exists.",
+                }
+            },
+            "note": "W3 — the integration instance was deleted; the app may purge local data",
+        },
+        {
+            "status": 403,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "integration_revoked",
+                    "message": "This integration is disabled.",
+                }
+            },
+            "note": "W3 — the integration instance exists but is not ACTIVE; same stable code, 403",
+        },
         {
             "status": 404,
             "typed": True,
@@ -2260,6 +2923,61 @@ def _error_fixtures():
             "body": {"detail": {"code": "stt_failed", "message": "Upstream transcription failed."}},
         },
         {
+            "status": 500,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "summary_unavailable",
+                    "message": "Summary could not be assembled.",
+                }
+            },
+            "note": "W3.4 — the deterministic projection produced no payload",
+        },
+        {
+            "status": 413,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "payload_too_large",
+                    "message": "At most 1000 records per /sync request (received 1500). Split the batch.",
+                }
+            },
+            "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS",
+        },
+        {
+            "status": 409,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "challenge_invalid",
+                    "message": "Unknown or already-used endpoint challenge.",
+                }
+            },
+            "note": "POST /notifications/confirm-device — the challenge is unknown, already used, or belongs to another integration (single-use, integration-scoped)",
+        },
+        {
+            "status": 403,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "hitl_write_forbidden",
+                    "message": "Write proposals must be resolved in the app; the bridge credential may only answer read-only cards.",
+                }
+            },
+            "note": "BRG-012 — HITL resolution of a write-kind proposal is refused over the bridge credential",
+        },
+        {
+            "status": 401,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "replay",
+                    "message": "This signed request was already processed.",
+                }
+            },
+            "note": "BRG-011 — an identical signed request (same signature + timestamp) replayed inside the 10-minute window",
+        },
+        {
             "status": 400,
             "typed": False,
             "body": {"detail": "No updatable fields supplied."},
@@ -2280,10 +2998,78 @@ def _error_fixtures():
     ]
 
 
+_CONFORMANCE_LEVELS = {
+    "L0": "absent",
+    "L1": "fixture decodes into a generated type",
+    "L2": "L1 plus a client method returns the typed component or ReadEnvelope<T>",
+    "L3": "L2 plus request round-trip (encode → schema-valid)",
+}
+
+
+def _component_levels(components, routes):
+    """Per-component conformance level derived from the route table."""
+    response_components = set()
+    roundtrip_components = set()
+    for route in routes:
+        responses = set()
+        if route.get("component"):
+            responses.add(route["component"])
+        if route.get("responseItem"):
+            responses.add(route["responseItem"])
+        if route.get("envelopeComponent"):
+            responses.add(route["envelopeComponent"])
+        responses.update(route.get("oneOf") or [])
+        if route.get("array"):
+            responses.add(route["array"])
+        response_components |= responses
+        request_ref = (route.get("request") or {}).get("$ref")
+        if request_ref and responses:
+            roundtrip_components.add(request_ref.rsplit("/", 1)[1])
+            roundtrip_components |= responses
+    levels = {}
+    for name in components:
+        if name in roundtrip_components:
+            levels[name] = "L3"
+        elif name in response_components:
+            levels[name] = "L2"
+        else:
+            levels[name] = "L1"
+    return levels
+
+
+def _build_conformance(components, routes, request_examples):
+    """The `fixtures.conformance` block: one decode/request/level per
+    component, derived from the same examples the matrix reports."""
+    levels = _component_levels(components, routes)
+    entries = {}
+    for name in sorted(components):
+        entries[name] = {
+            "decode": components[name]["examples"][0],
+            "request": request_examples.get(name),
+            "level": levels[name],
+        }
+    return {"levels": _CONFORMANCE_LEVELS, "components": entries}
+
+
+def _build_conformance_matrix(conformance, schema_version):
+    """Component-by-SDK matrix; B1.4 diffs it, B1.1 produces it."""
+    components = conformance["components"]
+    return {
+        "schemaVersion": schema_version,
+        "componentCount": len(components),
+        "levels": conformance["levels"],
+        "components": {
+            name: {"kotlin": entry["level"], "python": entry["level"], "ts": entry["level"]}
+            for name, entry in components.items()
+        },
+    }
+
+
 def _build_fixtures(provider, components, routes):
     by_key = {(r["method"], r["path"]): r for r in routes}
     examples = _route_examples()
     out_routes = {}
+    request_examples = {}
     for (method, template), route in sorted(by_key.items()):
         entry = {"auth": route["auth"]}
         if "query" in route:
@@ -2291,17 +3077,22 @@ def _build_fixtures(provider, components, routes):
         req_example = examples.get((method, template))
         if req_example is not None:
             entry["requestExample"] = req_example
+            request_ref = (route.get("request") or {}).get("$ref")
+            if request_ref:
+                request_examples[request_ref.rsplit("/", 1)[1]] = req_example
         if route.get("stream"):
             continue
         out_routes[f"{method} {template}"] = entry
     return {
         "meta": {
-            "schemaVersion": SCHEMA_VERSION,
+            "schemaVersion": _bridge_versions(_bridge_identity()["version"])["schemaRevision"],
             "bridge": _bridge_identity(),
+            "synthetic": True,
             "note": "The cross-SDK fixture wall (D23: implementations may differ, outputs may not) — one set, consumed by the python/ts/kotlin conformance suites. Generated from the schema; request/response examples are the component examples these entries reference.",
         },
         "routes": out_routes,
         "componentExamples": _component_examples(components, by_key),
+        "conformance": _build_conformance(components, routes, request_examples),
         "errors": _error_fixtures(),
         "stream": {
             "route": "POST ai/chat/stream",
@@ -2328,15 +3119,27 @@ def _component_examples(components, by_key):
         ),
         ("GET", "ai/sessions/{session_id}/messages", None, "MessagesResponse"),
         ("GET", "ai/sessions", None, "SessionListResponse"),
-        ("POST", "examinations", "ExaminationCreateRequest", "ExaminationCreated"),
+        # Keep the published request model: the committed contract and every
+        # generated SDK type name is `ExaminationCreate`. Pointing the route
+        # at a differently-named model silently drops typed coverage in
+        # Python, TS and Kotlin (the conformance matrix catches it).
+        ("POST", "examinations", "ExaminationCreate", "ExaminationCreated"),
         ("GET", "examinations", None, "ExaminationSummary"),
         ("GET", "examinations/{exam_id}", None, "ExaminationDetail"),
         ("GET", "observations", None, "ObservationPoint"),
         ("GET", "observations/latest", None, "ObservationPoint"),
         ("GET", "biomarkers", None, "BiomarkerSummary"),
         ("GET", "documents", None, "DocumentSummary"),
+        ("POST", "documents", "DocumentUploadRequest", "DocumentUploadResult"),
+        ("PATCH", "documents/{doc_id}", "DocumentUpdateRequest", "DocumentSummary"),
+        ("PUT", "examinations/{exam_id}", "ExaminationUpdateRequest", "ExaminationDetail"),
+        ("POST", "search", "SearchRequest", "SearchResponse"),
+        ("POST", "timeline", "TimelineRequest", "TimelineItem"),
+        ("GET", "grants", None, "GrantSummary"),
+        ("DELETE", "grants/{grant_id}", None, "GrantSummary"),
         ("GET", "documents/{doc_id}/text", None, "DocumentText"),
         ("GET", "medications", None, "Medication"),
+        ("GET", "doses", None, "MedicationDoseEvent"),
         ("GET", "allergies", None, "Allergy"),
         ("GET", "vaccines", None, "Vaccine"),
         ("GET", "clinical-events", None, "ClinicalEventSummary"),
@@ -2355,10 +3158,17 @@ def _component_examples(components, by_key):
         ("GET", "notifications/triggers", None, "NotificationTrigger"),
         ("POST", "notifications/triggers", "TriggerCreateRequest", "TriggerCreateResult"),
         ("PATCH", "notifications/{recipient_id}/{action}", None, "StatusAck"),
-        ("POST", "notifications/register-device", "DeviceRegistrationRequest", "MobilePushTarget"),
+        (
+            "POST",
+            "notifications/register-device",
+            "DeviceRegistrationRequest",
+            "DeviceRegistrationPending",
+        ),
+        ("POST", "notifications/confirm-device", "DeviceConfirmRequest", "DeviceConfirmResult"),
         ("GET", "devices", None, "MobilePushTarget"),
         ("DELETE", "medications/{medication_id}", None, "DeleteResult"),
         ("POST", "medications", "MedicationCreateRequest", "Medication"),
+        ("POST", "dose-events", "DoseEventCreateRequest", "MedicationDoseEvent"),
         ("PUT", "medications/{medication_id}", "MedicationUpdateRequest", "Medication"),
         ("POST", "doctors", "DoctorCreateRequest", "Doctor"),
     ]
@@ -2396,55 +3206,237 @@ def _bridge_identity():
     }
 
 
+def _sdk_package_version(path: Path, pattern: str) -> str:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(pattern, text, re.MULTILINE)
+    assert match, f"cannot derive a version from {path.relative_to(REPO_ROOT)}"
+    return match.group(1)
+
+
+def _bridge_versions(manifest_version: str) -> dict:
+    """The one version matrix served by ``/schema`` (BRG-026, plan B1.5/B1.6).
+
+    ``bridge`` tracks the extension manifest; ``sdk`` is derived from each
+    satellite manifest until the publish tooling makes this block the source
+    of truth (B1.5). ``schemaVersion`` is derived from ``schemaRevision``.
+    """
+    sdk_root = REPO_ROOT.parent / "integrations" / "health-assistant-bridge"
+    return {
+        "bridge": manifest_version,
+        "schema": f"{manifest_version.split('.', 1)[0]}.0.0",
+        "schemaRevision": SCHEMA_REVISION,
+        "sdk": {
+            "kotlin": _sdk_package_version(
+                sdk_root / "kotlin-sdk" / "build.gradle.kts",
+                r'^version\s*=\s*"([^"]+)"',
+            ),
+            "python": _sdk_package_version(
+                sdk_root / "python-sdk" / "pyproject.toml",
+                r'^version\s*=\s*"([^"]+)"',
+            ),
+            "ts": _sdk_package_version(
+                sdk_root / "ts-sdk" / "package.json",
+                r'^\s*"version"\s*:\s*"([^"]+)"',
+            ),
+        },
+    }
+
+
+#: Components whose shape is a base/discriminator rather than a decodable
+#: payload. They are published (a client must know them) but carry no
+#: generated model — the explicit opt-out the generators accept in place of
+#: ``examples[0]``. Only these get a synthesised example; every other
+#: component must carry an authored one, so a new untyped component fails.
+_OPAQUE_COMPONENTS = {"StreamFrame"}
+
+
+#: Authored examples for components whose shape is derived/extracted (the
+#: extractor cannot invent a payload). A component absent here without its own
+#: ``examples[0]`` fails generation — the §4.1 gate stays reachable.
+_AUTHORED_COMPONENT_EXAMPLES = {
+    "ClinicalEventDetail": {
+        "id": "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+        "title": "Iron-deficiency workup",
+        "status": "ACTIVE",
+    },
+    "MedicationCreateRequest": {
+        "code": {"text": "Ferrous sulfate"},
+        "status": "ACTIVE",
+        "intent": "order",
+        "dosage": "1 tablet daily",
+    },
+    "AllergyCreateRequest": {
+        "code": {"text": "Penicillin"},
+        "clinical_status": "ACTIVE",
+        "criticality": "LOW",
+    },
+    "VaccineCreateRequest": {
+        "vaccine_code": {"text": "Influenza vaccine"},
+        "status": "completed",
+    },
+    "ClinicalEventCreateRequest": {
+        "title": "Iron-deficiency workup",
+        "status": "ACTIVE",
+        "onset_date": "2026-09-30T00:00:00+00:00",
+    },
+    "MedicationUpdateRequest": {"dosage": "2 tablets daily"},
+    "AllergyUpdateRequest": {"clinical_status": "RESOLVED"},
+    "VaccineUpdateRequest": {"note": "Booster due 2026-10"},
+    "ClinicalEventUpdateRequest": {"status": "RESOLVED"},
+    "ClinicalEventOccurrenceRequest": {
+        "occurred_at": "2026-10-05T12:00:00+00:00",
+        "title": "Follow-up draw",
+        "severity": "mild",
+    },
+    "AllergyIntoleranceCreate": {"code": {"text": "Penicillin"}},
+    "AllergyIntoleranceUpdate": {"clinical_status": "RESOLVED"},
+    "ClinicalEventCreate": {
+        "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+        "title": "Iron-deficiency workup",
+    },
+    "ClinicalEventOccurrenceCreate": {"occurred_at": "2026-10-05T12:00:00+00:00"},
+    "ClinicalEventUpdate": {"status": "RESOLVED"},
+    "ExaminationCreate": {
+        "examination_date": "2026-09-30T08:15:00+00:00",
+        "lab_name": "Meridian Labs",
+        "category": "Blood Test",
+    },
+    "MapRequestPayload": {"unmapped_metrics": [{"name": "Serum iron", "code": None}]},
+    "MapResponsePayload": {
+        "mappings": [{"original_name": "Serum iron", "action": "map_to_existing"}]
+    },
+    "MedicationRecordCreate": {"code": {"text": "Ferrous sulfate"}},
+    "MedicationRecordUpdate": {"dosage": "2 tablets daily"},
+    "DoseEventCreate": {
+        "medication_id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+        "scheduled_at": "2026-12-10T09:00:00+02:00",
+        "status": "taken",
+        "client_uuid": "outbox-2026-12-10-0900",
+    },
+    "DoseEventStatus": "taken",
+    "PatientImmunizationCreate": {"vaccine_code": {"text": "Influenza vaccine"}},
+    "PatientImmunizationUpdate": {"note": "Booster due 2026-10"},
+    "SyncPayload": {"client_version": "2.1.0", "source_system": "myhealth"},
+    "ImmunizationStatus": "completed",
+    "VaccineCodeableConcept": {"text": "Influenza vaccine"},
+    "MedicationStatus": "ACTIVE",
+    "MedicationTiming": {"type": "daily"},
+    "MedicationIntent": "statement",
+    "MedicationRecordResponse": {
+        "code": {"text": "Ferrous sulfate"},
+        "patient_id": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+        "id": "9c0d1e2f-3041-4253-86b7-c8d9e0f1a2b3",
+        "tenant_id": "9d8c7b6a-5f4e-4031-82d3-c2b1a0998877",
+    },
+    "ObservationResponse": {
+        "status": "final",
+        "code": {"text": "Serum Iron"},
+        "id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1",
+    },
+    "ClinicalEventStatus": "ACTIVE",
+    "EventExaminationLinkBase": {"examination_id": "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f9a0"},
+    "EventObservationLinkBase": {"observation_id": "3c4d5e6f-7081-4293-a4b5-c6d7e8f9a0b1"},
+    "AllergyCategory": "FOOD",
+    "AllergyClinicalStatus": "ACTIVE",
+    "AllergyCriticality": "LOW",
+}
+
+
+def _synthetic_example(component: dict, components: dict, depth: int = 0):
+    """A deterministic, schema-valid example for an ``x-sdk-opaque`` frame.
+
+    Non-opaque components must carry an authored example; only opaque frames
+    (a union discriminator with no model) get one synthesised here.
+    """
+    if depth > 12:
+        return None
+    if component.get("enum"):
+        return component["enum"][0]
+    if "$ref" in component:
+        name = component["$ref"].rsplit("/", 1)[1]
+        return _synthetic_example(components[name], components, depth + 1)
+    if isinstance(component.get("anyOf"), list):
+        for branch in component["anyOf"]:
+            if branch == {"type": "null"}:
+                continue
+            value = _synthetic_example(branch, components, depth + 1)
+            if value is not None:
+                return value
+        return None
+    kind = component.get("type")
+    if isinstance(kind, list):
+        kind = next((t for t in kind if t != "null"), None)
+    if kind == "string":
+        return "example"
+    if kind == "integer":
+        return 0
+    if kind == "number":
+        return 0.0
+    if kind == "boolean":
+        return False
+    if kind == "array":
+        items = component.get("items")
+        if not isinstance(items, dict) or not items:
+            return []
+        value = _synthetic_example(items, components, depth + 1)
+        return [] if value is None else [value]
+    if kind == "object" or "properties" in component:
+        out = {}
+        required = component.get("required", [])
+        for field in required:
+            prop = (component.get("properties") or {}).get(field)
+            if prop is None:
+                return None
+            value = _synthetic_example(prop, components, depth + 1)
+            if value is None:
+                return None
+            out[field] = value
+        return out
+    return None
+
+
+def _ensure_component_examples(components: dict) -> None:
+    """Enforce the §4.1 example contract.
+
+    Every non-opaque component must carry an authored ``examples[0]`` (inline
+    or in ``_AUTHORED_COMPONENT_EXAMPLES``); an unknown new component with
+    neither fails generation. Only ``x-sdk-opaque`` frames get a synthesised
+    example, because they carry no model to author.
+    """
+    for name in _AUTHORED_COMPONENT_EXAMPLES:
+        assert name in components, f"authored example for unknown component: {name}"
+    opaque_names = [n for n in components if n in _OPAQUE_COMPONENTS]
+    assert opaque_names, "no x-sdk-opaque component declared"
+    for name, component in components.items():
+        if name in _OPAQUE_COMPONENTS:
+            component["x-sdk-opaque"] = True
+            if not component.get("examples"):
+                example = _synthetic_example(component, components)
+                assert example is not None, f"cannot synthesise opaque example for {name}"
+                component["examples"] = [example]
+            continue
+        if component.get("examples"):
+            continue
+        if name not in _AUTHORED_COMPONENT_EXAMPLES:
+            raise AssertionError(
+                f"component {name} has no authored examples[0] and no x-sdk-opaque marker"
+            )
+        component["examples"] = [_AUTHORED_COMPONENT_EXAMPLES[name]]
+
+
 def build_schema():
     provider_mod = _load_provider()
 
     extracted = _extracted_components()
     components = _authored_components(extracted)
 
-    # Mark the SDK-model-layer scope (the payloads the official client SDKs
-    # traffic + typed errors + stream event types — D11's generated layers).
-    frame_names = (
-        "FlowStarted",
-        "NodeStarted",
-        "NodeFinished",
-        "Delta",
-        "ToolCall",
-        "FlowFinished",
-        "FlowFailed",
-        "Citation",
-        "Task",
-        "Interrupt",
-        "Session",
-    )
-    for name in (
-        *(
-            "BridgeStatus",
-            "MetricMappingRequest",
-            "MapRequest",
-            "MappedMetric",
-            "MapResponse",
-            "ClientRecord",
-            "ReferenceRange",
-            "ClientExaminationRecord",
-            "SyncRequest",
-            "SyncResponse",
-            "ChatTurnRequest",
-            "ChatTurnResult",
-            "ChatMessage",
-            "SessionRenameRequest",
-            "SessionRenameResult",
-            "ResumeRequest",
-            "ResolveTaskRequest",
-            "ResolveTaskResult",
-            "TranscribeRequest",
-            "TranscriptionResult",
-            "SuccessAck",
-        ),
-        *(f"{n}Frame" for n in frame_names),
-    ):
-        assert name in components, f"x-sdk component missing: {name}"
-        components[name]["x-sdk"] = True
+    # B1.1: every component is part of the generated model layer. The only
+    # exceptions are shapes that are not a decodable payload (the stream
+    # union discriminator), which carry an explicit x-sdk-opaque marker.
+    for name, component in components.items():
+        if name in _OPAQUE_COMPONENTS:
+            continue
+        component["x-sdk"] = True
 
     routes = _build_routes(provider_mod, extracted, components)
     errors = _bridge_error_vocabulary(provider_mod.HealthAssistantBridgeProvider)
@@ -2539,6 +3531,10 @@ def build_schema():
         }
     ]
 
+    # B1.1: every component carries a synthetic example (or the opaque
+    # marker) so the generators can type and round-trip all of them.
+    _ensure_component_examples(components)
+
     # Structural sanity: every internal ref must resolve.
     def _walk(node):
         if isinstance(node, dict):
@@ -2553,16 +3549,28 @@ def build_schema():
 
     _walk(components)
 
+    identity = _bridge_identity()
+    versions = _bridge_versions(identity["version"])
     schema = {
-        "schemaVersion": SCHEMA_VERSION,
+        # Derived from the version matrix below (never an authored literal):
+        # the monotone wire revision a client compares across releases.
+        "schemaVersion": versions["schemaRevision"],
+        "schemaVersionNote": (
+            "Derived from versions.schemaRevision; monotone, bumped only when a "
+            "breaking shape change would otherwise be invisible to a client."
+        ),
         "id": "health-assistant-bridge",
         "title": "Health Assistant Bridge sub-API schema",
-        "bridge": _bridge_identity(),
+        "bridge": identity,
+        "versions": versions,
+        "deprecations": [],
         "generatedFrom": "backend/app/extensions/builtin/health_assistant_bridge/provider.py::_ROUTES",
         "generator": "backend/scripts/export_bridge_schema.py",
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "basePath": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}",
         "publishRoute": "/api/v1/integrations/health_assistant_bridge/schema",
+        "signedRoute": "/api/v1/integrations/health_assistant_bridge/api/{integration_id}/schema",
+        "openapiRoute": "schema/openapi.json",
         "auth": {
             "scheme": "hmac-sha256",
             "canonical": "METHOD\\n<path>[?query]\\n<timestamp>\\n<raw_body>",
@@ -2614,6 +3622,151 @@ def build_schema():
     return schema, fixtures
 
 
+def _rewrite_component_refs(node):
+    """Deep-copy a schema node, rewriting the family's non-standard
+    ``#/components/<Name>`` refs to OpenAPI ``#/components/schemas/<Name>``."""
+    if isinstance(node, dict):
+        out = {}
+        for key, value in node.items():
+            if key == "$ref" and isinstance(value, str) and value.startswith("#/components/"):
+                out[key] = value.replace("#/components/", "#/components/schemas/", 1)
+            else:
+                out[key] = _rewrite_component_refs(value)
+        return out
+    if isinstance(node, list):
+        return [_rewrite_component_refs(value) for value in node]
+    return node
+
+
+def _openapi_response_schema(route, components):
+    """The OpenAPI response body + media type for one route descriptor."""
+    if route.get("binary"):
+        return {"type": "string", "format": "binary"}, "application/octet-stream"
+    if route.get("stream"):
+        return {"type": "string", "description": "Server-sent event stream"}, "text/event-stream"
+    if route.get("component"):
+        return {"$ref": f"#/components/schemas/{route['component']}"}, "application/json"
+    if route.get("responseItem"):
+        envelope = copy.deepcopy(components["ReadEnvelope"])
+        envelope["properties"]["data"]["items"] = {
+            "$ref": f"#/components/schemas/{route['responseItem']}"
+        }
+        return envelope, "application/json"
+    if route.get("oneOf"):
+        return {
+            "oneOf": [{"$ref": f"#/components/schemas/{name}"} for name in route["oneOf"]]
+        }, "application/json"
+    if route.get("array"):
+        return {
+            "type": "array",
+            "items": {"$ref": f"#/components/schemas/{route['array']}"},
+        }, "application/json"
+    raise AssertionError(f"route {route['method']} {route['path']} has no response shape")
+
+
+def _openapi_projection(schema: dict) -> dict:
+    """Project the bridge schema onto OpenAPI 3.1 from the same in-memory dict.
+
+    This is a published *projection*, not a second source: the component dict,
+    route table and version matrix are the ones served by ``/schema``. Ref
+    syntax is rewritten here only, so the bridge artifact keeps its compact
+    ``#/components/<Name>`` form.
+    """
+    components = schema["components"]
+    paths: dict[str, dict] = {}
+    for route in schema["routes"]:
+        path_key = "/" + route["path"]
+        body_schema, media_type = _openapi_response_schema(route, components)
+        response_status = str(route.get("successStatus", 200))
+        operation = {
+            "operationId": route["handler"],
+            "summary": f"{route['method']} {route['path']}",
+            "responses": {
+                response_status: {
+                    "description": "The route's typed answer",
+                    "content": {media_type: {"schema": body_schema}},
+                },
+            },
+        }
+        parameters = []
+        for param in route.get("pathParams", []):
+            parameters.append(
+                {
+                    "name": param["name"],
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": param.get("type", "string")},
+                }
+            )
+        for param in route.get("query", []):
+            parameters.append(
+                {
+                    "name": param["name"],
+                    "in": "query",
+                    "required": False,
+                    "schema": {"type": param.get("type", "string")},
+                }
+            )
+        if parameters:
+            operation["parameters"] = parameters
+        if route.get("request"):
+            operation["requestBody"] = {
+                "required": True,
+                "content": {
+                    "application/json": {"schema": _rewrite_component_refs(route["request"])}
+                },
+            }
+        if route.get("auth") == "liveness-or-hmac":
+            # The unsigned liveness probe stays callable without the HMAC pair.
+            operation["security"] = [{}, {"bridgeHmac": []}]
+        else:
+            operation["security"] = [{"bridgeHmac": []}]
+        methods = paths.setdefault(path_key, {})
+        methods[route["method"].lower()] = operation
+
+    return {
+        "openapi": "3.1.0",
+        "info": {
+            "title": schema["title"],
+            "description": (
+                "OpenAPI 3.1 projection of the Health Assistant Bridge sub-API. "
+                "Generated from bridge-api.schema.json; a projection, not a second source."
+            ),
+            "version": schema["versions"]["bridge"],
+            "x-bridge-versions": schema["versions"],
+        },
+        "servers": [
+            {
+                "url": schema["basePath"],
+                "variables": {
+                    "integration_id": {
+                        "default": "00000000-0000-0000-0000-000000000000",
+                        "description": "The integration instance UUID",
+                    }
+                },
+            }
+        ],
+        "paths": paths,
+        "components": {
+            "schemas": {
+                name: _rewrite_component_refs(component) for name, component in components.items()
+            },
+            "securitySchemes": {
+                "bridgeHmac": {
+                    "type": "apiKey",
+                    "in": "header",
+                    "name": "X-Api-Signature",
+                    "description": (
+                        "Hex HMAC-SHA256 over METHOD\\n<path>[?query]\\n<timestamp>\\n<raw_body>; "
+                        "sent with X-Api-Timestamp (epoch seconds, ±300 s)."
+                    ),
+                }
+            },
+        },
+        "x-bridge-schema-revision": schema["schemaVersion"],
+    }
+
+
 def _render(doc) -> str:
     return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
 
@@ -2632,19 +3785,34 @@ def main() -> int:
     args = parser.parse_args()
 
     schema, fixtures = build_schema()
-    rendered = {"schema": _render(schema), "fixtures": _render(fixtures)}
+    openapi = _openapi_projection(schema)
+    matrix = _build_conformance_matrix(fixtures["conformance"], schema["schemaVersion"])
+    rendered = {
+        "schema": _render(schema),
+        "fixtures": _render(fixtures),
+        "openapi": _render(openapi),
+        "conformance-matrix": _render(matrix),
+    }
 
     if args.update or not SCHEMA_FILE.is_file():
         SCHEMA_DIR.mkdir(parents=True, exist_ok=True)
         SCHEMA_FILE.write_text(rendered["schema"], encoding="utf-8")
         FIXTURES_FILE.write_text(rendered["fixtures"], encoding="utf-8")
+        OPENAPI_FILE.write_text(rendered["openapi"], encoding="utf-8")
+        CONFORMANCE_MATRIX_FILE.write_text(rendered["conformance-matrix"], encoding="utf-8")
         print(
-            f"bridge schema written ({len(schema['routes'])} routes, {len(schema['components'])} components)"
+            f"bridge schema written ({len(schema['routes'])} routes, "
+            f"{len(schema['components'])} components)"
         )
         return 0
 
     problems = []
-    for path, key in ((SCHEMA_FILE, "schema"), (FIXTURES_FILE, "fixtures")):
+    for path, key in (
+        (SCHEMA_FILE, "schema"),
+        (FIXTURES_FILE, "fixtures"),
+        (OPENAPI_FILE, "openapi"),
+        (CONFORMANCE_MATRIX_FILE, "conformance-matrix"),
+    ):
         committed = path.read_text(encoding="utf-8")
         if committed != rendered[key]:
             diff = "\n".join(

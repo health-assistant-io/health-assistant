@@ -11,6 +11,25 @@ const mockEditChatMessageStream = vi.hoisted(() => vi.fn());
 const mockRegenerateChatMessageStream = vi.hoisted(() => vi.fn());
 const mockSelectChatMessage = vi.hoisted(() => vi.fn());
 const mockGetChatTree = vi.hoisted(() => vi.fn());
+const mockGetPersonaBootstrap = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({
+    enabled: false,
+    personas: [],
+    default: null,
+    pinned: null,
+    pinned_locale: null,
+    tool_catalog: [],
+    unavailable_tools: [],
+  }),
+);
+
+vi.mock('../../../api/personas', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../api/personas')>();
+  return {
+    ...actual,
+    getPersonaBootstrap: mockGetPersonaBootstrap,
+  };
+});
 
 vi.mock('../../../services/aiAssistanceService', async (importOriginal) => {
   const actual = await importOriginal<

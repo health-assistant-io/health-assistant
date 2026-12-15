@@ -178,7 +178,7 @@ async def test_medication_round_trip_via_generic(async_client: AsyncClient):
 
     body = {
         "name": f"Ibuprofen {s}",
-        "coding_system": "RxNorm",
+        "coding_system": "rxnorm",
         "code": f"rx-{s}",
         "class_concept_slug": class_slug,
         "description": "an NSAID",
@@ -232,7 +232,7 @@ async def test_allergy_round_trip_via_generic(async_client: AsyncClient):
     s = _suffix()
     body = {
         "name": f"Peanut {s}",
-        "coding_system": "SNOMED",
+        "coding_system": "snomed",
         "code": f"sn-{s}",
         "category": "FOOD",
         "description": "legume allergen",
@@ -502,7 +502,7 @@ async def test_anatomy_round_trip_via_generic(async_client: AsyncClient):
             "medication",
             lambda s: {
                 "name": f"Parity Med {s}",
-                "coding_system": "RxNorm",
+                "coding_system": "rxnorm",
                 "code": f"pm-{s}",
                 "description": "parity",
                 "side_effects": ["dizziness"],
@@ -513,7 +513,7 @@ async def test_anatomy_round_trip_via_generic(async_client: AsyncClient):
             "allergy",
             lambda s: {
                 "name": f"Parity Allergen {s}",
-                "coding_system": "SNOMED",
+                "coding_system": "snomed",
                 "code": f"pa-{s}",
                 "category": "ENVIRONMENT",
                 "typical_reactions": ["sneezing"],
@@ -779,6 +779,37 @@ async def test_readonly_and_unknown_fields_are_422(
         assert forbidden in detail
 
 
+@pytest.mark.parametrize(
+    ("generic_type", "base_payload"),
+    [
+        ("medication", {"name": "CS Med"}),
+        ("allergy", {"name": "CS Allergen", "category": "FOOD"}),
+        ("vaccine", {"name": "CS Vaccine"}),
+        ("concept", {"name": "CS Concept", "kinds": ["symptom"], "tenant_scoped": True}),
+    ],
+)
+@pytest.mark.asyncio
+async def test_unknown_coding_system_is_refused(
+    async_client: AsyncClient, generic_type, base_payload
+):
+    """The coding-system columns are registry-backed: a value no registry row
+    names is a typed 422 at the write boundary, never a free string that
+    later breaks the canonical export."""
+    _, admin = await _tenant_and_headers("ADMIN")
+    s = _suffix()
+    payload = {
+        **base_payload,
+        "name": f"{base_payload['name']} {s}",
+        "coding_system": "not-a-system",
+        "code": f"cs-{s}",
+    }
+    if generic_type == "concept":
+        payload["slug"] = f"{PREFIX}-cs-{s}"
+    resp = await async_client.post(f"/api/v1/catalogs/{generic_type}", json=payload, headers=admin)
+    assert resp.status_code == 422, resp.text
+    assert "not a registered coding system" in str(resp.json()["detail"])
+
+
 @pytest.mark.asyncio
 async def test_domain_route_rejects_readonly_fields(async_client: AsyncClient):
     _, admin = await _tenant_and_headers("ADMIN")
@@ -809,7 +840,7 @@ async def test_medication_duplicate_code_409_both_doors(async_client: AsyncClien
     s = _suffix()
     first = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"First {s}", "coding_system": "RxNorm", "code": f"dup-{s}"},
+        json={"name": f"First {s}", "coding_system": "rxnorm", "code": f"dup-{s}"},
         headers=admin,
     )
     assert first.status_code == 201, first.text
@@ -817,7 +848,7 @@ async def test_medication_duplicate_code_409_both_doors(async_client: AsyncClien
     # Same code, same tenant — via the generic door and the domain door.
     generic = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"Second {s}", "coding_system": "RxNorm", "code": f"dup-{s}"},
+        json={"name": f"Second {s}", "coding_system": "rxnorm", "code": f"dup-{s}"},
         headers=admin,
     )
     assert generic.status_code == 409, generic.text
@@ -826,7 +857,7 @@ async def test_medication_duplicate_code_409_both_doors(async_client: AsyncClien
 
     domain = await async_client.post(
         "/api/v1/medications/catalog",
-        json={"name": f"Third {s}", "coding_system": "RxNorm", "code": f"dup-{s}"},
+        json={"name": f"Third {s}", "coding_system": "rxnorm", "code": f"dup-{s}"},
         headers=admin,
     )
     assert domain.status_code == 409, domain.text
@@ -834,7 +865,7 @@ async def test_medication_duplicate_code_409_both_doors(async_client: AsyncClien
     # Updating the first row onto the colliding code of a sibling row → 409.
     second = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"Fourth {s}", "coding_system": "RxNorm", "code": f"dup2-{s}"},
+        json={"name": f"Fourth {s}", "coding_system": "rxnorm", "code": f"dup2-{s}"},
         headers=admin,
     )
     conflict_update = await async_client.put(
@@ -1034,13 +1065,13 @@ async def test_code_collision_is_per_tenant_and_rows_invisible_cross_tenant(
 
     a = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"A {s}", "coding_system": "RxNorm", "code": f"iso-{s}"},
+        json={"name": f"A {s}", "coding_system": "rxnorm", "code": f"iso-{s}"},
         headers=admin_a,
     )
     assert a.status_code == 201
     b = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"B {s}", "coding_system": "RxNorm", "code": f"iso-{s}"},
+        json={"name": f"B {s}", "coding_system": "rxnorm", "code": f"iso-{s}"},
         headers=admin_b,
     )
     assert b.status_code == 201, "another tenant's code must not block a create"
@@ -1107,13 +1138,13 @@ async def test_system_tenant_code_overlay_is_allowed(async_client: AsyncClient):
 
     system_row = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"System {s}", "coding_system": "RxNorm", "code": code},
+        json={"name": f"System {s}", "coding_system": "rxnorm", "code": code},
         headers=sysadmin,
     )
     assert system_row.status_code == 201, system_row.text
     overlay = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"Overlay {s}", "coding_system": "RxNorm", "code": code},
+        json={"name": f"Overlay {s}", "coding_system": "rxnorm", "code": code},
         headers=admin_a,
     )
     assert overlay.status_code == 201, overlay.text
@@ -1503,13 +1534,13 @@ async def test_demote_with_colliding_code_is_409_field_code(async_client: AsyncC
     code = f"demote-{s}"
     tenant_row = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"Tenant Row {s}", "coding_system": "RxNorm", "code": code},
+        json={"name": f"Tenant Row {s}", "coding_system": "rxnorm", "code": code},
         headers=admin_a,
     )
     assert tenant_row.status_code == 201, tenant_row.text
     system_row = await async_client.post(
         "/api/v1/catalogs/medication",
-        json={"name": f"System Row {s}", "coding_system": "RxNorm", "code": code},
+        json={"name": f"System Row {s}", "coding_system": "rxnorm", "code": code},
         headers=sysadmin_same_tenant,
     )
     assert system_row.status_code == 201, system_row.text

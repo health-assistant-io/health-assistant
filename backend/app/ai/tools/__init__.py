@@ -26,6 +26,7 @@ from app.ai.tools import (  # noqa: F401
     system,
     taxonomy,
 )
+from app.ai.tools.envelope import apply_data_envelopes
 from app.ai.tools.registry import ToolContext, get_factories
 
 
@@ -41,6 +42,10 @@ def get_tools(
     Each registered domain factory is invoked with a :class:`ToolContext` and
     its closure-bound tools are concatenated. Replaces the old
     ``ChatbotTools(db, tenant_id, patient_id, examination_id).get_tools()``.
+
+    Catalog/pack-text tools are returned wrapped in the non-instructional data
+    envelope at this boundary (see :mod:`app.ai.tools.envelope`), so every
+    catalog result reaches the model labelled as data.
     """
     ctx = ToolContext(
         db=db,
@@ -52,7 +57,7 @@ def get_tools(
     tools: list[Any] = []
     for factory in get_factories().values():
         tools.extend(factory(ctx))
-    return tools
+    return apply_data_envelopes(tools)
 
 
 __all__ = ["ToolContext", "get_tools"]

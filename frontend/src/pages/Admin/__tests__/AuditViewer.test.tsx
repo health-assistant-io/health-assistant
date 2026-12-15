@@ -90,9 +90,9 @@ function seedAccess(roles: string[]) {
   });
 }
 
-function renderViewer() {
+function renderViewer(initialEntries: string[] = ['/admin/audit']) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <AuditViewer />
     </MemoryRouter>
   );
@@ -140,6 +140,16 @@ describe('AuditViewer (admin audit surface, ADR 0054 phase 3 UI)', () => {
     // The redaction marker renders as redacted, never the raw marker value.
     await user.click(screen.getAllByTestId('audit-row-toggle')[1]);
     expect(screen.getByText('admin.audit.redacted')).toBeInTheDocument();
+  });
+
+  it('honours a deep-linked filtered audit tab', async () => {
+    renderViewer(['/admin/audit?resource_type=patient&action=read_patient']);
+
+    await screen.findAllByTestId('audit-row');
+    const calls = vi.mocked(listAuditEvents).mock.calls;
+    const last = calls[calls.length - 1]![0]!;
+    expect(last.resource_type).toBe('patient');
+    expect(last.action).toBe('read_patient');
   });
 
   it('passes filters to the list call', async () => {

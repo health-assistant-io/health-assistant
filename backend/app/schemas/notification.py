@@ -6,8 +6,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.core.timezones import valid_timezone
 from app.models.enums import (
     NotificationCategory,
     NotificationChannel,
@@ -195,6 +196,31 @@ class TriggerCreate(BaseModel):
     body: str | None = None
     reference_id: UUID | None = None
     enabled: bool = True
+    timezone: str | None = Field(
+        default=None,
+        max_length=64,
+        description="IANA zone for the wall-clock time; defaults to the user/tenant zone.",
+    )
+
+    @field_validator("timezone")
+    @classmethod
+    def _valid_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        zone = valid_timezone(value)
+        if zone is None:
+            raise ValueError("timezone must be a valid IANA timezone name")
+        return zone
+
+    @model_validator(mode="after")
+    def _valid_config_timezone(self) -> TriggerCreate:
+        zone = self.config.get("timezone")
+        if zone is not None:
+            canonical = valid_timezone(zone)
+            if canonical is None:
+                raise ValueError("config.timezone must be a valid IANA timezone name")
+            self.config["timezone"] = canonical
+        return self
 
 
 class SubscribeRequest(BaseModel):

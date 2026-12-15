@@ -197,6 +197,13 @@ export default defineConfig({
         target: process.env.VITE_BACKEND_URL || 'http://localhost:8000',
         ws: true,
         changeOrigin: true,
+      },
+      // The public share page is rendered by the backend (app.api.public_share);
+      // the SPA router has no /share path. Without this the dev server answers a
+      // share link with NotFoundPage, mirroring the nginx rule in docker/.
+      '/share': {
+        target: process.env.VITE_BACKEND_URL || 'http://localhost:8000',
+        changeOrigin: true,
       }
     }
   },

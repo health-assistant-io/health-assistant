@@ -1,0 +1,6 @@
+{
+  "readme": "README.md",
+  "translations": "scripts/translations/translations.toml",
+  "catalog": "backend/data/catalogs/languages.json",
+  "intro": "The interface ships in {count} languages; choose one in Settings → Language."
+}

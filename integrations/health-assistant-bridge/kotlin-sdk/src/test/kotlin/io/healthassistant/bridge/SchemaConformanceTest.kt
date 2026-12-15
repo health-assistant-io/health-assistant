@@ -1,22 +1,18 @@
 package io.healthassistant.bridge
 
 // Schema conformance wall (plan 32 ADR-0040 D11 — the bridge goes
-// schema-first). The Kotlin model layer stays hand-maintained (no family-
-// internal Kotlin codegen — the recorded follow-up path is a Kotlin
-// codegen target when a second consumer demands it); THIS test is the wall:
-// every shape Models.kt covers must deserialize the schema's example
-// payloads — the same fixtures.json the python/ts suites consume
-// (implementations may differ, outputs may not). SigningParityTest and
-// BridgeClientTest are untouched and remain the transport walls.
+// schema-first). Since B1.2 the Kotlin model layer is generated from the
+// schema, so this test no longer carries a hand list or a coverage floor:
+// it decodes every component example through the generated
+// `ConformanceRegistry`, whose size must equal the schema component count.
+// SigningParityTest and BridgeClientTest remain the transport walls.
 
+import io.healthassistant.bridge.models.ConformanceRegistry
 import java.io.File
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -56,8 +52,15 @@ class SchemaConformanceTest {
 
     private fun components(): JsonObject = schema["components"]!!.jsonObject
 
-    private fun exampleOf(component: String): JsonObject =
-        components()[component]!!.jsonObject["examples"]!!.jsonArray[0].jsonObject
+    private fun typedComponentCount(): Int =
+        components().values.count {
+            it.jsonObject["x-sdk"]?.jsonPrimitive?.booleanOrNull == true
+        }
+
+    private fun opaqueComponentCount(): Int =
+        components().values.count {
+            it.jsonObject["x-sdk-opaque"]?.jsonPrimitive?.booleanOrNull == true
+        }
 
     private fun componentExampleEntries(): List<Triple<String, String, String?>> {
         // (route, responseComponent, requestComponent) — the fixture wall
@@ -73,58 +76,6 @@ class SchemaConformanceTest {
         return entries
     }
 
-    /** Models.kt coverage: response component → serializer. Entries absent
-     *  here are shapes the Kotlin SDK does not model (envelope wrappers,
-     *  request-only payloads the client builds inline) — they stay covered
-     *  by the python/ts suites and the backend validator. */
-    @Suppress("UNCHECKED_CAST")
-    private fun responseCoverage(): Map<String, KSerializer<out Any>> = mapOf(
-        "BridgeStatus" to BridgeStatus.serializer(),
-        "MapResponse" to MapResponsePayload.serializer(),
-        "SyncResponse" to SyncResponse.serializer(),
-        "ChatTurnResult" to ChatTurnResult.serializer(),
-        "ChatMessage" to ChatMessage.serializer(),
-        "SessionRenameResult" to SessionRenameResult.serializer(),
-        "TranscriptionResult" to TranscriptionResult.serializer(),
-        "StatusAck" to StatusAck.serializer(),
-        "ReadAllResult" to ReadAllResult.serializer(),
-        "UnreadCount" to UnreadCount.serializer(),
-        "NotificationKind" to NotificationKind.serializer(),
-        "PreferenceToggleResult" to PreferenceToggleResult.serializer(),
-        "NotificationTrigger" to NotificationTrigger.serializer(),
-        "MobilePushTarget" to MobilePushTarget.serializer(),
-        "DeleteResult" to DeleteResult.serializer(),
-        "Medication" to Medication.serializer(),
-        "Allergy" to Allergy.serializer(),
-        "Vaccine" to Vaccine.serializer(),
-        "ClinicalEventSummary" to ClinicalEvent.serializer(),
-        "Doctor" to Doctor.serializer(),
-        "ObservationPoint" to ObservationPoint.serializer(),
-        "BiomarkerSummary" to BiomarkerSummary.serializer(),
-        "DocumentSummary" to DocumentSummary.serializer(),
-        "DocumentText" to DocumentText.serializer(),
-        "ExaminationSummary" to ExaminationSummary.serializer(),
-        "ExaminationDetail" to ExaminationDetail.serializer(),
-    )
-
-    /** Envelope-flavored fixture entries: the component rides the universal
-     *  read envelope (data/cursor/cached_at) on its route. */
-    private fun envelopedComponents(): Set<String> =
-        setOf(
-            "ObservationPoint",
-            "BiomarkerSummary",
-            "DocumentSummary",
-            "DocumentText",
-            "Medication",
-            "Allergy",
-            "Vaccine",
-            "ClinicalEventSummary",
-            "Doctor",
-            "NotificationKind",
-            "NotificationTrigger",
-            "MobilePushTarget",
-        )
-
     @Test
     fun `schema and fixtures are present and versioned`() {
         assertEquals(1, schema["schemaVersion"]!!.jsonPrimitive.content.toInt())
@@ -134,36 +85,33 @@ class SchemaConformanceTest {
     }
 
     @Test
-    fun `covered models deserialize the schema example payloads`() {
-        val coverage = responseCoverage()
-        val enveloped = envelopedComponents()
+    fun `generated registry covers every schema component`() {
+        // The registry is generated with one entry per component (null for the
+        // opaque StreamFrame); a dropped component must fail here rather than
+        // shrink the wall silently.
+        assertEquals(components().size, ConformanceRegistry.serializers.size)
+        assertEquals(
+            components().size,
+            ConformanceRegistry.typedCount + opaqueComponentCount(),
+        )
+        assertEquals(typedComponentCount(), ConformanceRegistry.typedCount)
+        assertEquals(components().keys, ConformanceRegistry.serializers.keys)
+    }
+
+    @Test
+    fun `every generated model deserializes its schema example`() {
         var covered = 0
-        for ((route, component, _request) in componentExampleEntries()) {
-            val serializer = coverage[component] ?: continue
-            covered++
-            val payload = exampleOf(component)
-            val wire = if (component in enveloped) {
-                buildJsonObject {
-                    put("data", JsonArray(listOf(payload)))
-                    put("cursor", JsonNull)
-                    put("cached_at", JsonPrimitive("2026-10-17T09:00:00+00:00"))
-                }
-            } else {
-                payload
-            }
+        for ((name, element) in components()) {
+            val serializer = ConformanceRegistry.serializers[name] ?: continue
+            val example = element.jsonObject["examples"]!!.jsonArray.first()
             @Suppress("UNCHECKED_CAST")
-            val itemSerializer = serializer as KSerializer<Any>
-            val decoded: Any = if (component in enveloped) {
-                json.decodeFromString(ReadEnvelope.serializer(itemSerializer), wire.toString())
-                    .data.single()
-            } else {
-                json.decodeFromString(itemSerializer, wire.toString())
-            }
-            assertNotNull(decoded, "$route ($component) decoded to null")
+            val typed = serializer as KSerializer<Any>
+            val decoded = json.decodeFromString(typed, example.toString())
+            assertNotNull(decoded, "$name decoded to null")
+            covered++
         }
-        // The wall must not silently shrink — Models.kt covers this many
-        // fixture shapes today.
-        assertTrue(covered >= 20, "kotlin fixture coverage regressed: $covered")
+        // No literal floor: the registry and the schema examples are the gate.
+        assertEquals(ConformanceRegistry.typedCount, covered)
     }
 
     @Test

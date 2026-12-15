@@ -1,7 +1,8 @@
 import { format as dateFnsFormat, formatDistanceToNow } from 'date-fns';
 import i18n from 'i18next';
 
-import { dateLocaleFor } from './dateLocale';
+import { dateLocaleFor, dateLocaleKey } from './dateLocale';
+import type { DateLocaleKey } from './dateLocale';
 
 /**
  * One place for date formatting.
@@ -27,17 +28,66 @@ export type DateStyle =
   | 'time';
 
 /** Display patterns per locale; `en` is the fallback for a new locale. */
-const DISPLAY_PATTERNS: Record<DateStyle, Record<'en' | 'el', string>> = {
-  short: { en: 'MMM d', el: 'd MMM' },
-  medium: { en: 'MMM d, yyyy', el: 'd MMM yyyy' },
-  dateTime: { en: 'MMM d, yyyy HH:mm', el: 'd MMM yyyy HH:mm' },
-  shortDateTime: { en: 'MMM d, HH:mm', el: 'd MMM HH:mm' },
-  long: { en: 'MMMM d, yyyy', el: 'd MMMM yyyy' },
-  full: { en: 'EEEE, MMMM d, yyyy', el: 'EEEE, d MMMM yyyy' },
-  monthYear: { en: 'MMMM yyyy', el: 'MMMM yyyy' },
-  weekdayShort: { en: 'eee', el: 'eee' },
-  weekdayLong: { en: 'EEEE', el: 'EEEE' },
-  time: { en: 'HH:mm', el: 'HH:mm' },
+const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
+  short: {
+    en: 'MMM d',
+    el: 'd MMM',
+    es: 'd MMM',
+    de: 'd. MMM',
+    fr: 'd MMM',
+    'zh-Hans': 'M月d日',
+  },
+  medium: {
+    en: 'MMM d, yyyy',
+    el: 'd MMM yyyy',
+    es: 'd MMM yyyy',
+    de: 'd. MMM yyyy',
+    fr: 'd MMM yyyy',
+    'zh-Hans': 'yyyy年M月d日',
+  },
+  dateTime: {
+    en: 'MMM d, yyyy HH:mm',
+    el: 'd MMM yyyy HH:mm',
+    es: 'd MMM yyyy HH:mm',
+    de: 'd. MMM yyyy HH:mm',
+    fr: 'd MMM yyyy HH:mm',
+    'zh-Hans': 'yyyy年M月d日 HH:mm',
+  },
+  shortDateTime: {
+    en: 'MMM d, HH:mm',
+    el: 'd MMM HH:mm',
+    es: 'd MMM HH:mm',
+    de: 'd. MMM HH:mm',
+    fr: 'd MMM HH:mm',
+    'zh-Hans': 'M月d日 HH:mm',
+  },
+  long: {
+    en: 'MMMM d, yyyy',
+    el: 'd MMMM yyyy',
+    es: "d 'de' MMMM 'de' yyyy",
+    de: 'd. MMMM yyyy',
+    fr: 'd MMMM yyyy',
+    'zh-Hans': 'yyyy年M月d日',
+  },
+  full: {
+    en: 'EEEE, MMMM d, yyyy',
+    el: 'EEEE, d MMMM yyyy',
+    es: "EEEE, d 'de' MMMM 'de' yyyy",
+    de: 'EEEE, d. MMMM yyyy',
+    fr: 'EEEE d MMMM yyyy',
+    'zh-Hans': 'yyyy年M月d日 EEEE',
+  },
+  monthYear: {
+    en: 'MMMM yyyy',
+    el: 'MMMM yyyy',
+    es: "MMMM 'de' yyyy",
+    de: 'MMMM yyyy',
+    fr: 'MMMM yyyy',
+    'zh-Hans': 'yyyy年M月',
+  },
+  weekdayShort: { en: 'eee', el: 'eee', es: 'eee', de: 'eee', fr: 'eee', 'zh-Hans': 'eee' },
+  weekdayLong: { en: 'EEEE', el: 'EEEE', es: 'EEEE', de: 'EEEE', fr: 'EEEE', 'zh-Hans': 'EEEE' },
+  time: { en: 'HH:mm', el: 'HH:mm', es: 'HH:mm', de: 'HH:mm', fr: 'HH:mm', 'zh-Hans': 'HH:mm' },
 };
 
 export const DATE_SHORT: DateStyle = 'short';
@@ -64,8 +114,7 @@ export function uiLocale(): string {
 }
 
 function patternFor(style: DateStyle): string {
-  const base = uiLocale().split('-')[0] as 'en' | 'el';
-  return DISPLAY_PATTERNS[style][base] ?? DISPLAY_PATTERNS[style].en;
+  return DISPLAY_PATTERNS[style][dateLocaleKey(uiLocale())] ?? DISPLAY_PATTERNS[style].en;
 }
 
 export function formatDate(date: Date | number, style: DateStyle): string {

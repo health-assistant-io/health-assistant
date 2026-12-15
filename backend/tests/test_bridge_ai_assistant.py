@@ -7,7 +7,8 @@ routing, the owner/patient isolation envelope, and the resolve contract."""
 import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
@@ -17,7 +18,9 @@ from app.ai.assistance import turns as turns_mod
 from app.core.database import AsyncSessionLocal
 from app.extensions.builtin.health_assistant_bridge.provider import HealthAssistantBridgeProvider
 from app.models.chat_model import ChatMessage, ChatSession
+from app.models.enums import ProposalStatus
 from app.models.fhir.patient import Patient
+from app.models.proposal import Proposal
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
@@ -130,6 +133,7 @@ async def ai_ctx():
         await db.flush()
         await db.commit()
         proposal_id = str(uuid.uuid4())
+        read_proposal_id = str(uuid.uuid4())
         from app.services.chat.chat_session_service import ChatSessionService
 
         message = await ChatSessionService(db).save_message(
@@ -145,7 +149,16 @@ async def ai_ctx():
                     "status": "proposed",
                     "proposed_payload": {"title": "Hyperlipidemia follow-up"},
                     "context": {"patient_id": str(patient_a)},
-                }
+                },
+                {
+                    "schema_version": 1,
+                    "proposal_id": read_proposal_id,
+                    "task_type": "ask_user",
+                    "title": "Any new symptoms?",
+                    "status": "proposed",
+                    "proposed_payload": {"question": "Any new symptoms this week?"},
+                    "context": {"patient_id": str(patient_a)},
+                },
             ],
             citations=[{"source": "biomarker:ldl", "label": "LDL trend"}],
         )
@@ -155,6 +168,7 @@ async def ai_ctx():
             "session_b": session_b.id,
             "message_a": message.id,
             "proposal_id": proposal_id,
+            "read_proposal_id": read_proposal_id,
         }
 
 
@@ -162,6 +176,13 @@ async def _load_integration(integration_id) -> UserIntegration:
     async with AsyncSessionLocal() as db:
         res = await db.execute(select(UserIntegration).where(UserIntegration.id == integration_id))
         return res.scalar_one()
+
+
+async def _proposal_status(proposal_id) -> ProposalStatus:
+    async with AsyncSessionLocal() as db:
+        row = await db.get(Proposal, uuid.UUID(str(proposal_id)))
+    assert row is not None
+    return row.status
 
 
 @pytest.mark.asyncio
@@ -462,9 +483,10 @@ async def test_ai_resolve_records_dismissal_and_appends_note(ai_ctx):
     integration = await _load_integration(ctx["integration_id"])
     provider = HealthAssistantBridgeProvider()
 
+    # A read-only (`ask_user`) card may be resolved over the bridge.
     result = await provider.handle_api_request(
         integration=integration,
-        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
         method="POST",
         request=_post_request({"status": "dismissed"}),
     )
@@ -490,7 +512,7 @@ async def test_ai_resolve_records_dismissal_and_appends_note(ai_ctx):
     # Repeating the recorded outcome is idempotent (plan 5 W4): 200 again.
     repeated = await provider.handle_api_request(
         integration=integration,
-        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+        path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
         method="POST",
         request=_post_request({"status": "dismissed"}),
     )
@@ -500,10 +522,108 @@ async def test_ai_resolve_records_dismissal_and_appends_note(ai_ctx):
     with pytest.raises(ValueError):
         await provider.handle_api_request(
             integration=integration,
-            path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+            path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
             method="POST",
             request=_post_request({"status": "confirmed"}),
         )
+
+
+@pytest.mark.asyncio
+async def test_ai_resolve_refuses_write_kind_over_bridge(ai_ctx):
+    """BRG-012: a bridge secret must not self-approve a write-kind card."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = ai_ctx
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+
+    for status in ("confirmed", "dismissed"):
+        with pytest.raises(BridgeError) as exc:
+            await provider.handle_api_request(
+                integration=integration,
+                path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['proposal_id']}/resolve",
+                method="POST",
+                request=_post_request({"status": status}),
+            )
+        assert exc.value.status_code == 403
+        assert exc.value.code == "hitl_write_forbidden"
+
+    assert await _proposal_status(ctx["proposal_id"]) == ProposalStatus.PROPOSED
+
+
+@pytest.mark.asyncio
+async def test_ai_resolve_rejects_a_malformed_proposal_id(ai_ctx):
+    """A malformed id is a 400, never a bypass of the BRG-012 write guard."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = ai_ctx
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"ai/sessions/{ctx['session_a']}/tasks/not-a-uuid/resolve",
+            method="POST",
+            request=_post_request({"status": "dismissed"}),
+        )
+
+    assert exc.value.status_code == 400
+    assert exc.value.code == "validation"
+    assert await _proposal_status(ctx["read_proposal_id"]) == ProposalStatus.PROPOSED
+    assert await _proposal_status(ctx["proposal_id"]) == ProposalStatus.PROPOSED
+
+
+@pytest.mark.asyncio
+async def test_ai_resolve_refuses_an_unknown_proposal(ai_ctx):
+    """An unknown/foreign proposal is a 404 and changes no task state."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = ai_ctx
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+
+    with pytest.raises(BridgeError) as exc:
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"ai/sessions/{ctx['session_a']}/tasks/{uuid.uuid4()}/resolve",
+            method="POST",
+            request=_post_request({"status": "dismissed"}),
+        )
+
+    assert exc.value.status_code == 404
+    assert exc.value.code == "not_found"
+    assert await _proposal_status(ctx["read_proposal_id"]) == ProposalStatus.PROPOSED
+    assert await _proposal_status(ctx["proposal_id"]) == ProposalStatus.PROPOSED
+
+
+@pytest.mark.asyncio
+async def test_ai_resolve_refuses_a_row_with_no_known_resolver(ai_ctx):
+    """A row whose resolver is None is denied by default (403), not skipped."""
+    from app.extensions.sdk import BridgeError
+
+    ctx = ai_ctx
+    integration = await _load_integration(ctx["integration_id"])
+    provider = HealthAssistantBridgeProvider()
+    fake_row = SimpleNamespace(kind=SimpleNamespace(resolver=None))
+
+    with (
+        patch(
+            "app.services.proposals.proposal_service.get_chat_proposal",
+            new=AsyncMock(return_value=(fake_row, None)),
+        ),
+        pytest.raises(BridgeError) as exc,
+    ):
+        await provider.handle_api_request(
+            integration=integration,
+            path=f"ai/sessions/{ctx['session_a']}/tasks/{ctx['read_proposal_id']}/resolve",
+            method="POST",
+            request=_post_request({"status": "dismissed"}),
+        )
+
+    assert exc.value.status_code == 403
+    assert exc.value.code == "hitl_write_forbidden"
+    assert await _proposal_status(ctx["read_proposal_id"]) == ProposalStatus.PROPOSED
 
 
 @pytest.mark.asyncio

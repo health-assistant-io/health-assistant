@@ -3,10 +3,15 @@
 ``manifest`` holds the validator (typed error vocabulary, path safety,
 caps, the item-type coverage matrix checks and :func:`parse_pack`);
 ``items`` holds the coverage-matrix registry and the parsed-pack dispatch;
-``bundled`` wraps ``backend/data/seeds`` as the trusted bundled pack. The
-contract files live at ``contracts/seed-pack.schema.json`` +
-``contracts/seed-pack.fixtures.json``; ``backend/scripts/seed_pack.py`` is
-the CLI (``validate`` / ``digest`` / ``pack``).
+``canonical`` holds the family digest law (``pack_digest`` /
+``derive_manifest``); ``bundled`` resolves the one authoring home
+(``seed_content_home`` — the seeds repository pack, the dev checkout or the
+image-baked bundle; the image-baked default is read by
+``app.services.seed.default_source``). The contract files live at
+``contracts/seed-pack.schema.json`` + ``contracts/seed-pack.fixtures.json``;
+``backend/scripts/seed_pack.py`` is the CLI (``validate`` / ``digest`` /
+``pack``) and ``backend/scripts/vendor_seed_bundle.py`` pins/bakes the image
+bundle.
 """
 
 from app.core.seed_pack.bundled import (
@@ -14,6 +19,8 @@ from app.core.seed_pack.bundled import (
     BUNDLED_LICENSE,
     BUNDLED_PACK_ID,
     BUNDLED_PACK_VERSION,
+    SeedContentHome,
+    SeedContentHomeError,
     SeedPackInvalid,
     build_bundled_pack,
     bundled_seeds_dir,
@@ -21,8 +28,11 @@ from app.core.seed_pack.bundled import (
     bundled_stage_items,
     load_bundled_pack,
     omb_picklist,
+    seed_content_home,
+    seed_item_bytes,
     write_bundled_pack,
 )
+from app.core.seed_pack.canonical import canonical_json, derive_manifest, pack_digest
 from app.core.seed_pack.items import (
     APP_ONLY_FILENAMES,
     BUNDLED_ONLY_BINARY,
@@ -35,7 +45,6 @@ from app.core.seed_pack.items import (
     classify,
     item_type_error,
     iter_seed_keys,
-    pack_digest,
     parse_item_file,
 )
 from app.core.seed_pack.manifest import (
@@ -55,17 +64,24 @@ from app.core.seed_pack.manifest import (
     MAX_ITEM_FILES,
     MAX_JSON_DEPTH,
     MAX_JSON_NODES,
+    MAX_NOTICES,
+    MAX_OPERATOR_LICENSE_CHARS,
     MAX_PACK_TOTAL_BYTES,
     MAX_REPLACES_KEYS,
+    MAX_THIRD_PARTY,
+    NOTICE_KNOWN_FIELDS,
+    PACK_ROLES,
     PACK_SCHEMA_VERSION,
     PRIORITY_MAX,
     PRIORITY_MIN,
     SYSTEM_PRIORITY_MAX,
     TENANT_PRIORITY_MIN,
+    THIRD_PARTY_KNOWN_FIELDS,
     PackError,
     content_digest,
     current_app_version,
     item_path_error,
+    load_notice_files,
     load_pack_dir,
     parse_pack,
     semver_tuple,
@@ -94,14 +110,20 @@ __all__ = [
     "MAX_ITEM_FILE_BYTES",
     "MAX_JSON_DEPTH",
     "MAX_JSON_NODES",
+    "MAX_NOTICES",
+    "MAX_OPERATOR_LICENSE_CHARS",
     "MAX_PACK_TOTAL_BYTES",
     "MAX_REPLACES_KEYS",
+    "MAX_THIRD_PARTY",
+    "NOTICE_KNOWN_FIELDS",
+    "PACK_ROLES",
     "PACK_SCHEMA_VERSION",
     "PRIORITY_MAX",
     "PRIORITY_MIN",
     "REGISTRY",
     "SYSTEM_PRIORITY_MAX",
     "TENANT_PRIORITY_MIN",
+    "THIRD_PARTY_KNOWN_FIELDS",
     "_ITEM_PATH_RE",
     "_PACK_ID_RE",
     "_SEED_KEY_RE",
@@ -111,23 +133,30 @@ __all__ = [
     "PackError",
     "ParsedItemFile",
     "ParsedPack",
+    "SeedContentHome",
+    "SeedContentHomeError",
     "SeedPackInvalid",
     "build_bundled_pack",
     "bundled_seeds_dir",
     "bundled_stage_data",
     "bundled_stage_items",
+    "canonical_json",
     "classify",
     "content_digest",
     "current_app_version",
+    "derive_manifest",
     "item_path_error",
     "item_type_error",
     "iter_seed_keys",
     "load_bundled_pack",
+    "load_notice_files",
     "load_pack_dir",
     "omb_picklist",
     "pack_digest",
     "parse_item_file",
     "parse_pack",
+    "seed_content_home",
+    "seed_item_bytes",
     "semver_tuple",
     "validate_item_file",
     "validate_manifest",

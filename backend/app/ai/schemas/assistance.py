@@ -2,13 +2,27 @@
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.coding_systems import get_coding_system
 from app.models.enums import (
-    CodingSystem,
     ConceptRelationType,
     HitlTaskStatus,
 )
+
+
+def _registered_or_none(value: str | None) -> str | None:
+    """Normalize a coding-system reference to its registry id (or ``None``).
+
+    The value may be a registry id (``mondo``) or a FHIR ``system`` URI; a
+    value that names no registered system is refused rather than stored blind.
+    """
+    if value is None:
+        return value
+    system = get_coding_system(value)
+    if system is None:
+        raise ValueError(f"{value!r} is not a registered coding system")
+    return system.id
 
 
 class AIAssistanceRequest(BaseModel):
@@ -32,6 +46,14 @@ class AIAssistanceRequest(BaseModel):
         default_factory=dict,
         description="Additional context for the AI (e.g., patient_id, session_id)",
     )
+    persona_id: UUID | None = Field(
+        None,
+        description=(
+            "Persona to pin on a *new* chat session (plan 89 follow-up). Only "
+            "applied when the request creates the session; an existing session "
+            "keeps its pin and must use POST /sessions/{id}/persona to switch."
+        ),
+    )
 
 
 class ChatMessageSchema(BaseModel):
@@ -42,6 +64,10 @@ class ChatMessageSchema(BaseModel):
     citations: list[str] | None = None
     tasks: list[dict[str, Any]] | None = None
     created_at: Any
+    # Per-turn persona attribution/snapshot (ids/hashes/skill-version ids only,
+    # never prompt text). The history view reads ``metadata_json.persona`` to
+    # render the mixed-history turn chip (plan 89 follow-up).
+    metadata_json: dict[str, Any] | None = None
     # Branch decoration (family contract, plan 11 §6): tree edge + variant
     # position among siblings. Attached in-memory by the service walk.
     parent_id: UUID | None = None
@@ -56,6 +82,8 @@ class ChatSessionSchema(BaseModel):
     id: UUID
     title: str | None = None
     patient_id: UUID | None = None
+    persona_id: UUID | None = None
+    persona_locale: str | None = None
     updated_at: Any
 
     model_config = ConfigDict(from_attributes=True, arbitrary_types_allowed=True)
@@ -251,11 +279,16 @@ class AnatomyImportNode(BaseModel):
             "'organ-part', 'tissue', 'joint', or 'other-anatomy'"
         ),
     )
-    standard_system: CodingSystem | None = Field(
-        None, description="Typically LOINC, SNOMED, or CUSTOM"
+    standard_system: str | None = Field(
+        None, description="A registered coding-system id (e.g. 'loinc', 'snomed', 'mondo')"
     )
     standard_code: str | None = Field(None, description="The official identifier code")
     description: str | None = Field(None, description="Brief description")
+
+    @field_validator("standard_system")
+    @classmethod
+    def _validate_standard_system(cls, value: str | None) -> str | None:
+        return _registered_or_none(value)
 
 
 class AnatomyImportEdge(BaseModel):

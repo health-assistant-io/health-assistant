@@ -98,11 +98,13 @@ class SoftDeleteMixin:
     """Tombstone column — the declared exception to the hard-delete default.
 
     Hard delete is the rule (constitution rule 10, plan 6 §2.4). ``deleted_at``
-    exists on exactly one class of table: the FHIR R4-exposed resources, where
-    the spec requires a deleted resource to answer ``410 Gone`` (not ``404``)
-    forever, so the resource's existence must survive its deletion. The set is
-    pinned by ``tests/test_schema_doctrine.py`` — adding or removing a
-    tombstone table is a doctrine decision, not an incidental model edit.
+    exists on the FHIR R4-exposed resources, where the spec requires a deleted
+    resource to answer ``410 Gone`` (not ``404``) forever, so the resource's
+    existence must survive its deletion, and on ``ai_personas`` (plan 87c),
+    where a tombstone lets an existing conversation keep its pinned version
+    while a new chat can no longer select it. The set is pinned by
+    ``tests/test_schema_doctrine.py`` — adding or removing a tombstone table
+    is a doctrine decision, not an incidental model edit.
 
     Tables that need proof-of-existence without a tombstone (``audit_events``,
     integration-proposal resolution traces, export/import job records) achieve

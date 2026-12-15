@@ -17,9 +17,10 @@ Post-fix contract pinned here:
    ``(value - min) / (max - min)`` clamped to ``[0.0, 1.0]``.
 2. Incomplete reference range (only min OR only max) → ``relative_score = 0.5``
    (middle default, matches ObservationBuilder).
-3. ``normalized_value`` is now expressed in the biomarker's *preferred* unit.
-   If no preferred unit is set, it falls back to the base SI unit so trends
-   are at least consistent across labs reporting in different raw units.
+3. ``normalized_value`` is expressed in the biomarker's *preferred* unit via
+   the declared conversion table. With no preferred unit there is no declared
+   target, so the printed unit and value are kept as-is (never guess a base
+   unit — BUG-008).
  4. Issue #159: one-sided reference ranges follow the printed-side convention
     (upper limit "< 10" → max-only, lower limit "> X" → min-only) and a bound
     the model stored on the wrong side is corrected at write time when the
@@ -310,13 +311,13 @@ async def test_c8_normalized_value_direction_is_raw_to_preferred():
 
 
 @pytest.mark.asyncio
-async def test_c8_normalized_value_when_no_preferred_unit_falls_back_to_base():
-    """Auto-created biomarkers (no preferred unit) used to get normalized_value
-    == raw_value, mixing units across labs. The fix falls back to the base SI
-    unit so trends are at least consistent.
+async def test_c8_no_preferred_unit_keeps_the_raw_unit_instead_of_guessing():
+    """Auto-created biomarkers (no preferred unit) have no declared conversion
+    target. The chokepoint keeps the printed unit and the raw value as
+    ``normalized_value`` (which equals the raw number here) rather than assuming
+    a base SI unit — guessing is what silently corrupted trends (BUG-008).
 
-    Setup: raw "g/dL" (mult 1000 → base mg/dL). Value 2 g/dL. No preferred.
-    Expected: normalized = 2 * 1000 = 2000 (base mg/dL).
+    Setup: raw "g/dL", no preferred unit. Expected: nothing is converted.
     """
     db = MagicMock()
     db.add = MagicMock()
@@ -340,10 +341,9 @@ async def test_c8_normalized_value_when_no_preferred_unit_falls_back_to_base():
     )
 
     obs = _intercept_obs(db)
-    assert obs.normalized_value == pytest.approx(2000.0), (
-        "Without a preferred unit, normalized_value should fall back to base SI "
-        "(2000 mg/dL), not the raw value (2 g/dL) — otherwise trends mix units."
-    )
+    assert obs.value_quantity == {"value": 2.0, "unit": "g/dL"}
+    assert obs.normalized_value == pytest.approx(2.0)
+    assert obs.meta_data is None, "no target unit is not a conversion failure"
 
 
 # ---------------------------------------------------------------------------

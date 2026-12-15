@@ -9,8 +9,9 @@ Three variants, all extracted verbatim from the (former) monolithic
     multiple-proposals + resolution-feedback).
   * :data:`RESUME_SYSTEM_PROMPT`      — continuation turn after HITL resolution
     (shorter, but still carries the core rules + resolution guidance).
-  * :data:`GENERAL_CHAT_SYSTEM_PROMPT` — non-streaming ``_general_chat`` (no
-    DEFENSE_PREAMBLE; biomarker/telemetry + citations + HITL).
+  * :data:`GENERAL_CHAT_SYSTEM_PROMPT` — non-streaming ``_general_chat``
+    (flag-off text; biomarker/telemetry + citations + HITL). The
+    flag-on composition prepends ``DEFENSE_PREAMBLE`` (plan 87c H8).
 
 The per-context suffix block (exam / biomarker / medication / tab) is shared
 via :func:`_append_context_suffix`.
@@ -259,6 +260,32 @@ def build_resume_system_prompt() -> str:
     """Continuation-turn system prompt (no per-context suffix — resume turns
     don't carry exam/biomarker/medication context)."""
     return RESUME_SYSTEM_PROMPT
+
+
+#: The code-owned base prompt per turn shape (plan 87c §4.5.1). Persona and
+#: skill text are additive overlays; these constants remain authoritative.
+#: ``BASE_GENERAL`` is the flag-on variant with the required defense preamble
+#: (plan 87c H8); the flag-off path keeps the original text byte-identically.
+BASE_STREAM = CHAT_SYSTEM_PROMPT
+BASE_GENERAL = f"{DEFENSE_PREAMBLE}\n\n{GENERAL_CHAT_SYSTEM_PROMPT}"
+BASE_GENERAL_FLAG_OFF = GENERAL_CHAT_SYSTEM_PROMPT
+BASE_RESUME = RESUME_SYSTEM_PROMPT
+
+
+def build_base_prompt(product: str, task: str, *, defense: bool = False) -> str:
+    """Return the code-owned base prompt for one chat turn shape.
+
+    ``product`` is accepted so the composer seam is product-shaped; health has
+    one prompt family for all of its chat surfaces. ``defense`` selects the
+    flag-on general-chat preamble (H8); flag-off stays byte-identical.
+    """
+    del product  # health's three bases are shared by the one chat product
+    if task == "resume":
+        return BASE_RESUME
+    if task == "general":
+        return BASE_GENERAL if defense else BASE_GENERAL_FLAG_OFF
+    return BASE_STREAM
+
 
 
 def session_title_prompt(user_input: str) -> str:

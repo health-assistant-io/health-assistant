@@ -81,6 +81,10 @@ _CLASSES: dict[str, LifecycleClass] = {
     "fhir_patients": LifecycleClass.RECORD,
     "fhir_observations": LifecycleClass.RECORD,
     "fhir_medications": LifecycleClass.RECORD,
+    "medication_dose_events": LifecycleClass.RECORD,
+    "patient_summary_state": LifecycleClass.OPERATIONAL,
+    "visit_summary_cache": LifecycleClass.TRANSIENT,
+    "share_links": LifecycleClass.RECORD,
     "fhir_allergy_intolerances": LifecycleClass.RECORD,
     "fhir_diagnostic_reports": LifecycleClass.RECORD,
     "fhir_communications": LifecycleClass.RECORD,
@@ -116,6 +120,22 @@ _CLASSES: dict[str, LifecycleClass] = {
     "anatomy_figures": LifecycleClass.RECORD,
     "chat_sessions": LifecycleClass.RECORD,
     "chat_messages": LifecycleClass.RECORD,
+    # --- personas (plan 87c) ------------------------------------------------
+    # Content and defaults are record rows: erased with their user/tenant
+    # (FK cascade) and tombstoned rather than hard-deleted while pinned.
+    "ai_personas": LifecycleClass.RECORD,
+    "ai_persona_drafts": LifecycleClass.TRANSIENT,
+    "ai_persona_versions": LifecycleClass.RECORD,
+    "ai_persona_locales": LifecycleClass.RECORD,
+    "ai_persona_tool_rules": LifecycleClass.RECORD,
+    "ai_persona_skill_defaults": LifecycleClass.RECORD,
+    "ai_persona_defaults": LifecycleClass.RECORD,
+    "ai_persona_media_assets": LifecycleClass.RECORD,
+    "ai_skill_packs": LifecycleClass.RECORD,
+    "ai_skill_pack_versions": LifecycleClass.RECORD,
+    "ai_skill_pack_locales": LifecycleClass.RECORD,
+    "ai_tool_policy_sets": LifecycleClass.RECORD,
+    "ai_tool_policies": LifecycleClass.RECORD,
     "notification_rules": LifecycleClass.RECORD,
     "notification_triggers": LifecycleClass.RECORD,
     # --- user-owned configuration -------------------------------------------
@@ -148,6 +168,9 @@ _CLASSES: dict[str, LifecycleClass] = {
     "notification_recipients": LifecycleClass.OPERATIONAL,
     "notification_deliveries": LifecycleClass.OPERATIONAL,
     "notification_subscriptions": LifecycleClass.OPERATIONAL,
+    # TTL-bounded dedupe claims (W2.0c): re-claimable after expiry, purged by
+    # the scheduled passes — prunable at will.
+    "notification_dedup_claims": LifecycleClass.TRANSIENT,
     "mobile_push_targets": LifecycleClass.OPERATIONAL,
     "integration_sync_logs": LifecycleClass.OPERATIONAL,
     "integration_debug_logs": LifecycleClass.OPERATIONAL,

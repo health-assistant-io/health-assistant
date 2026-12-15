@@ -1,0 +1,39 @@
+name: Restore drill
+
+# The backup/restore path only fails visibly on a real restore. This drill
+# creates throwaway TimescaleDB containers, seeds the live-shaped source,
+# dumps it, and restores into an empty target through scripts/restore.sh.
+# No secrets and no production data: everything is synthetic and disposable.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 1'  # weekly, Monday 04:00 UTC
+  pull_request:
+    paths:
+      - 'scripts/restore.sh'
+      - 'scripts/backup.sh'
+      - 'scripts/test-restore-scratch.sh'
+      - 'backend/alembic/**'
+      - 'docker/init-*.sql'
+      - 'docker/docker-compose.standalone.yml'
+      - '.github/workflows/restore-drill.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: '3.12'
+      - name: Install backend dependencies
+        run: cd backend && uv sync --frozen
+      - name: Restore drill (throwaway containers)
+        run: bash scripts/test-restore-scratch.sh

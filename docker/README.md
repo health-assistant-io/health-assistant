@@ -17,8 +17,9 @@ source-free deployment bundle built from exactly this directory's deployment
 surface: both compose flavors, the nginx configs, the postgres init scripts,
 the env template (`docker/.env.example`), this README, and the bundle-owned
 installer surface under `scripts/` (`install.sh`, `update.sh`,
-`upgrade-check.sh`, `backup.sh`/`restore.sh` and the `lib-docker.sh` they
-source) plus `installer.json` (the product's installer-contract config).
+`upgrade-check.sh`, `backup.sh`/`restore.sh` and the `lib-docker.sh` +
+`lib-family.sh` they source) plus `installer.json` (the product's
+installer-contract config, contract version 2).
 Extract it anywhere and run `bash scripts/install.sh` from the extracted
 root — no source checkout, no build. The release also attaches
 `manifest.json` (the two image **digest refs** the release published — what
@@ -49,7 +50,8 @@ Ops scripts (repo `scripts/`): `run-docker.sh` (dev stack),
 `install.sh` / `update.sh` (standalone first deploy / release update —
 bundle-owned; `update-docker.sh` is a compatibility alias forwarding to
 `update.sh`), `upgrade-check.sh` (update pre-flight), `lib-docker.sh`
-(shared helpers), `reset-dev-db.sh` (dev volume reset), `backup.sh` /
+(product helpers) and `lib-family.sh` (shared installer primitives, vendored
+from the family template), `reset-dev-db.sh` (dev volume reset), `backup.sh` /
 `restore.sh` (instance backup + restore — see the
 [restore drill](#backup--restore-drill) below).
 
@@ -281,6 +283,9 @@ python3 scripts/setup_env.py          # or copy .env.example → .env and edit
 # 2. Images: standalone deploys pre-built images from REGISTRY/REPOSITORY/
 #    IMAGE_TAG (defaults follow the release workflow's publish target).
 #    For a from-source full stack use docker-compose.dev.yml instead.
+#    Published images are one multi-arch manifest (linux/amd64 + linux/arm64):
+#    a digest pin resolves to the host's architecture, so arm64 hosts pull the
+#    native image without a --platform override.
 # 3. Bring it up (+ scheduled same-host backups — a convenience copy, NOT
 #    disaster recovery; T1 off-host backups run scripts/backup.sh from a
 #    host timer):
@@ -331,10 +336,13 @@ loopback. Health data, login credentials and bearer tokens must never cross
 the network in cleartext (audit 2026-08 CFG-H2). For internet-facing
 deployments:
 
-1. Mount `nginx-TLS.conf` over `nginx.conf` (uncomment the commented
-   volume + 443 lines in the compose file) and provide certs at
+1. Copy `docker/docker-compose.override.example.yml` to
+   `docker/docker-compose.override.yml`, uncomment the TLS volume + 443 lines
+   there, and mount `nginx-TLS.conf` over `nginx.conf`. Provide certs at
    `docker/certs/fullchain.pem` + `privkey.pem` (certbot webroot renewals
-   answer on port 80 via `/.well-known/acme-challenge/`).
+   answer on port 80 via `/.well-known/acme-challenge/`). The scripts merge the
+   override automatically; do not edit the bundled compose (an upgrade replaces
+   it).
 2. Set `SERVER_NAME` in the conf to your domain.
 3. HSTS, TLSv1.2/1.3 and a 60 MB body cap are preconfigured.
 

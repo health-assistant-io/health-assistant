@@ -127,15 +127,15 @@ def test_b15_doctors_list_endpoint_has_no_try_except_wrapper():
 
 
 def test_j9_lifespan_aborts_in_production():
-    """The lifespan startup must re-raise catalog-seeding failures in prod
-    so the app refuses to boot. Static contract: the lifespan source must
+    """The lifespan startup must re-raise system-vocabulary seeding failures in
+    prod so the app refuses to boot. Static contract: the lifespan source must
     contain a fail_soft / _abort_or_warn style gate."""
     from app.main import lifespan
 
     src = inspect.getsource(lifespan)
     # The fix introduces a prod-vs-dev gate. Either name is fine; what
-    # matters is that the gate exists and the catalog-seeding except
-    # block routes through it.
+    # matters is that the gate exists and the seeding except block routes
+    # through it.
     assert "fail_soft" in src or "_abort_or_warn" in src, (
         "lifespan must gate startup failures on APP_ENV — fail-soft in dev, "
         "abort (re-raise) in production."
@@ -143,13 +143,16 @@ def test_j9_lifespan_aborts_in_production():
 
 
 def test_j9_lifespan_routes_seeding_failures_through_gate():
-    """The catalog-seeding try/except must call _abort_or_warn (or
-    equivalent), not just log."""
+    """The system-vocabulary seeding try/except must call _abort_or_warn (or
+    equivalent), not just log. Boot no longer seeds the catalog, so the label
+    is the current one; only the routed failure identity changed."""
     from app.main import lifespan
 
     src = inspect.getsource(lifespan)
-    # Find the catalog-seeding except block.
-    assert "Catalog seeding" in src, (
-        "Expected a labeled 'Catalog seeding' failure routed through the abort-or-warn gate."
+    # Boot seeds the app-only vocabularies (not the catalog) and routes a
+    # failure through the abort-or-warn gate.
+    assert "System vocabulary seeding" in src, (
+        "Expected a labeled 'System vocabulary seeding' failure routed through "
+        "the abort-or-warn gate."
     )
     assert "Integration registry initialization" in src

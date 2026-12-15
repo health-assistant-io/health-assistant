@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   systemSettingsNav,
   tenantSettingsNav,
+  userSettingsNav,
 } from '../config/settingsNav';
 import { AI_TABS } from '../pages/Settings/AIConfig';
 import { TOOLS_TAB_SECTIONS } from '../pages/Settings/ToolsConfig';
@@ -27,8 +28,10 @@ const map = mapJson as {
         id: string;
         group: string;
         admin?: boolean;
+        scope?: string;
         sections?: { id: string; domains: string[]; status?: string }[];
       }[];
+      target_tabs?: string[];
     }
   >;
 };
@@ -105,5 +108,63 @@ describe('settings-map contract', () => {
     expect(
       tenantSettingsNav.filter((item) => item.to.endsWith('/tools')).length,
     ).toBe(1);
+  });
+
+  it('declares the persona tabs and target order (plan 87c T5)', () => {
+    const personas = declared.find((tab) => tab.id === 'personas');
+    expect(personas).toBeDefined();
+    expect(personas!.group).toBe('tools');
+    expect(personas!.scope).toBe('user');
+    expect(personas!.admin).toBeUndefined();
+    expect(declaredSections('personas')).toEqual(['personas']);
+    expect((personas!.sections ?? [])[0].domains).toEqual(['tools.personas']);
+
+    const admin = declared.find((tab) => tab.id === 'personas-admin');
+    expect(admin).toBeDefined();
+    expect(admin!.group).toBe('tools');
+    expect(admin!.admin).toBe(true);
+    expect(admin!.scope).toBe('tenant + system');
+    expect(declaredSections('personas-admin')).toEqual(['personas']);
+
+    const product = map.products['health-assistant/core'];
+    expect(product.target_tabs).toEqual([
+      'general',
+      'user-nav',
+      'ai-config',
+      'personas',
+      'data',
+      'tools',
+      'personas-admin',
+      'integrations',
+      'anatomy-atlas',
+      'admin-system',
+    ]);
+  });
+
+  it('keeps tools.personas out of the ai tab (INV-1)', () => {
+    const ai = declared.find((tab) => tab.id === 'ai-config');
+    for (const section of ai!.sections ?? []) {
+      expect(section.domains).not.toContain('tools.personas');
+    }
+    const tools = declared.find((tab) => tab.id === 'tools');
+    for (const section of tools!.sections ?? []) {
+      expect(section.domains).not.toContain('tools.personas');
+    }
+  });
+
+  it('marks the health persona domain aligned and exposes the nav entries', () => {
+    const personas = map.domains?.find((entry) => entry.id === 'tools.personas');
+    expect(personas).toBeDefined();
+    expect(personas!.adopters?.['health-assistant/core']).toBe('aligned (plan 87c T5)');
+
+    expect(
+      userSettingsNav.some((item) => item.to === '/settings/personas'),
+    ).toBe(true);
+    expect(
+      tenantSettingsNav.some((item) => item.to === '/admin/tenant/personas'),
+    ).toBe(true);
+    expect(
+      systemSettingsNav.some((item) => item.to === '/admin/system/personas'),
+    ).toBe(true);
   });
 });

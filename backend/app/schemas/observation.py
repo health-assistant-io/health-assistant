@@ -24,6 +24,10 @@ class ObservationBase(BaseModel):
     normalized_value: float | None = None
     normalized_unit: str | None = None
     lab_reference_range: dict[str, Any] | None = None
+    # The range the API resolved for this observation (lab → stratified →
+    # default) and its provenance, so the UI never recomputes a second range.
+    resolved_reference_range: dict[str, Any] | None = None
+    reference_range_source: str | None = None
     relative_score: float | None = None
     method: str | None = None
     document_id: UUID | None = None

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import '../../../i18n';
 import { ExtensionsSection } from './ExtensionsSection';
 import type { Patient } from '../../../types/patient';
 

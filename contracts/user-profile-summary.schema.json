@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neuronection.dev/contracts/user-profile-summary.schema.json",
+  "title": "Family user-profile summary (schema 1)",
+  "$comment": "A closed four-field projection of the user-profile envelope for shared chrome (avatar/profile header, UserMenu). It is not independently versioned: schemaVersion mirrors the envelope it projects. No email, bio, links or details; no wire endpoint in schema 1.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "userId",
+    "displayName",
+    "avatarUrl"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "userId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "avatarUrl": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 500,
+      "pattern": "^/(?!/)"
+    }
+  }
+}

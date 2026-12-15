@@ -58,7 +58,7 @@ def _load_submodule(file_path: pathlib.Path, dotted_name: str):
 
 def _client_module():
     """Load the sync client (and its models dependency) into sys.modules."""
-    _load_submodule(_PKG_DIR / "models.py", "models")
+    _load_submodule(_PKG_DIR / "generated_models.py", "generated_models")
     _load_submodule(_PKG_DIR / "signing.py", "signing")
     return _load_submodule(_PKG_DIR / "client.py", "client")
 

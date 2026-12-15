@@ -76,7 +76,7 @@ export const SetupStepList: React.FC<SetupStepListProps> = ({
                   </span>
                   {step.optional && !step.completed && (
                     <span className="block text-[11px] text-gray-400 dark:text-dark-muted/70">
-                      optional
+                      {t('setup.optional')}
                     </span>
                   )}
                 </span>

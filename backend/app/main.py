@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -10,8 +11,12 @@ from nx_auth.headers import HeaderPolicy, SecurityHeadersMiddleware
 from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from starlette.requests import ClientDisconnect
 
+from app.ai.personas.service import PersonaError
+from app.api.public_share import ShareSecurityHeadersMiddleware
+from app.api.public_share import router as public_share_router
 from app.api.readiness import router as readiness_router
 from app.api.v1 import api_router
+from app.api.v1.deprecations import DeprecatedAliasHeadersMiddleware
 from app.catalogs.policy import (
     CatalogConflict,
     CatalogPermissionDenied,
@@ -25,6 +30,13 @@ from app.core.cookies import CsrfMiddleware, LegacyCookieClearingMiddleware
 from app.core.csp import DOCUMENT_CSP
 from app.core.errors import DomainError
 from app.core.logging_setup import setup_logging
+from app.core.metrics import (
+    CONTENT_TYPE_LATEST,
+    error_rate_stats,
+    observe_http_request,
+    render_metrics,
+)
+from app.core.metrics_auth import metrics_access_allowed
 from app.services.biomarkers.observation_value_validator import InvalidObservationValue
 from app.services.fhir.fhir_helpers import FhirSerializationError
 
@@ -111,14 +123,14 @@ async def lifespan(app: FastAPI):
             _abort_or_warn(e, "Instance settings initialization")
 
         try:
-            logger.info("Running bundled seed pack apply (digest-gated, ADR 0056)...")
-            boot_stats = await boot.apply_bundled_seed_pack()
-            if boot_stats is None:
-                logger.info("Bundled seed pack digest unchanged — no boot apply needed.")
-            else:
-                logger.info("Bundled seed pack applied: %s", boot_stats)
+            logger.info("Seeding app-required system vocabularies (plan 80 §5.10)...")
+            system_stats = await boot.seed_system_vocabularies()
+            logger.info(
+                "System vocabularies seeded: %s",
+                {name: stats.get("errors", 0) for name, stats in system_stats.items()},
+            )
         except Exception as e:
-            _abort_or_warn(e, "Catalog seeding")
+            _abort_or_warn(e, "System vocabulary seeding")
 
         try:
             await boot.initialize_integration_registry()
@@ -230,6 +242,65 @@ app = FastAPI(
 )
 
 
+def _metrics_route_label(request: Request) -> str:
+    """The templated route path for the metric label (never the raw path)."""
+    route = request.scope.get("route")
+    path = getattr(route, "path", None)
+    return path or "unmatched"
+
+
+_BACKGROUND_TASKS: set[asyncio.Task] = set()
+
+
+async def _emit_5xx_rate_alert(rate: float) -> None:
+    """The one ops alert channel, used for a fresh 5xx threshold crossing."""
+    try:
+        from app.models.enums import NotificationSeverity
+        from app.services.ops.alerts import alert_ops
+
+        await alert_ops(
+            title="Health Assistant HTTP 5xx rate threshold crossed",
+            body=(
+                "The API's 5xx rate crossed the configured threshold.\n\n"
+                f"Current rate: {rate:.1%}\n"
+                "Sign in to the admin status surface for details.\n\n"
+                "This message contains no patient data."
+            ),
+            severity=NotificationSeverity.WARNING,
+            source_ref={"event": "http_5xx_rate", "rate": round(rate, 4)},
+            email=True,
+        )
+    except Exception:
+        logger.exception("Failed to emit the 5xx rate alert")
+
+
+@app.middleware("http")
+async def prometheus_metrics_middleware(request: Request, call_next):
+    """Record every response with templated route/method/status labels only."""
+    response = await call_next(request)
+    crossed = observe_http_request(
+        _metrics_route_label(request), request.method, response.status_code
+    )
+    if crossed:
+        rate, _ = error_rate_stats()
+        task = asyncio.create_task(_emit_5xx_rate_alert(rate))
+        _BACKGROUND_TASKS.add(task)
+        task.add_done_callback(_BACKGROUND_TASKS.discard)
+    return response
+
+
+@app.get("/metrics", include_in_schema=False)
+async def metrics_endpoint(request: Request):
+    """Prometheus scrape surface: loopback-only unless HA_METRICS_TOKEN is set."""
+    if not metrics_access_allowed(request):
+        return Response(
+            status_code=401,
+            content="Unauthorized",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return Response(content=render_metrics(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Global 500 handler — never leaks internal exception detail to clients.
@@ -320,6 +391,22 @@ async def domain_error_handler(request: Request, exc: DomainError):
     """
     logger.info("Domain error [%s] %s: %s", exc.status_code, type(exc).__name__, exc.detail)
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+
+@app.exception_handler(PersonaError)
+async def persona_error_handler(request: Request, exc: PersonaError):
+    """Typed persona failure: ``{"detail": {"code", "message", ...}}``.
+
+    The service raises stable machine codes (``phi_detected``,
+    ``tool_unavailable``, ``default_locked`` …) so the SPA can render the
+    right state without parsing English. Field names/categories and hashes
+    are safe; prompt text and matched PHI are never in the payload.
+    """
+    content: dict = {"code": exc.code, "message": exc.detail}
+    if exc.fields:
+        content["fields"] = exc.fields
+    content.update(exc.meta)
+    return JSONResponse(status_code=exc.status_code, content={"detail": content})
 
 
 @app.exception_handler(CatalogPermissionDenied)
@@ -515,6 +602,19 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts)
 
 # Include routers
 app.include_router(api_router)
+# Public share page (W3.4): the only unauthenticated clinical surface. It sits
+# outside /api/v1 so session middleware never touches it; the route declares
+# ``public`` and ignores session cookies entirely.
+app.include_router(public_share_router)
+# Outermost share-page headers: it must win over the global baseline CSP.
+app.add_middleware(ShareSecurityHeadersMiddleware)
+# Plan 89-4a: every old-path ``/api/v1/ai-assistance/*`` response carries the
+# exact family ``Deprecation``/``Sunset`` headers; the canonical
+# ``/api/v1/chat/*`` and ``/api/v1/tools/catalog`` paths carry neither. An
+# outermost ASGI layer (not a dependency) is required because the explicit
+# ``StreamingResponse`` the SSE endpoints return does not inherit an injected
+# response's headers.
+app.add_middleware(DeprecatedAliasHeadersMiddleware)
 # /ready is a root-level ingress probe (plan 64 §1.4) — outside the
 # versioned API on purpose (no /api prefix; the session/CSRF middleware and
 # the authz route gate only ever touch /api/* paths, so the probe needs no

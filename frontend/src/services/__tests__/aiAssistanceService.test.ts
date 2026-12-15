@@ -185,14 +185,14 @@ describe('aiAssistanceService family-vocabulary stream (plan 24 V3)', () => {
       streamAIAssistance({ task_type: 'chat', user_input: 'hi' }, onMessage, done, err),
     );
     const streamUrl = fetchMock.mock.calls[0][0] as string;
-    expect(streamUrl).toBe('/api/v1/ai-assistance/stream');
+    expect(streamUrl).toBe('/api/v1/chat/stream');
     expect(streamUrl).not.toContain('flow_events');
 
     await collect((onMessage, done, err) =>
       resumeHitlSession('sid-1', undefined, onMessage, done, err),
     );
     const resumeUrl = fetchMock.mock.calls[1][0] as string;
-    expect(resumeUrl).toBe('/api/v1/ai-assistance/sessions/sid-1/resume');
+    expect(resumeUrl).toBe('/api/v1/chat/sessions/sid-1/resume');
     expect(resumeUrl).not.toContain('flow_events');
   });
 });

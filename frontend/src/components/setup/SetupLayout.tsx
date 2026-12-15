@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { PageHeader, type BreadcrumbItem } from '../ui/PageHeader';
 import { SetupProgressRing } from './SetupProgressRing';
 import { SetupStepList, type SetupStepListView } from './SetupStepList';
@@ -43,6 +44,7 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
   children,
   footer,
 }) => {
+  const { t } = useTranslation();
   return (
     <>
       <PageHeader title={title} breadcrumbs={breadcrumbs} />
@@ -56,9 +58,9 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
                 <SetupProgressRing value={completion} size={56} />
                 <div>
                   <p className="text-sm font-semibold text-brand-navy dark:text-dark-text">
-                    {Math.round(completion * 100)}% complete
+                    {t('setup.progress_complete', { percent: Math.round(completion * 100) })}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-dark-muted">required steps</p>
+                  <p className="text-xs text-gray-400 dark:text-dark-muted">{t('setup.required_steps')}</p>
                 </div>
               </div>
             </div>

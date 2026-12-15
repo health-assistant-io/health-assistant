@@ -8,14 +8,14 @@ Clinical events are FHIR `Condition` resources under the hood (exposed via the `
 
 | Layer | Table | What it holds | Examples |
 |---|---|---|---|
-| **Type blueprint** | `clinical_event_types` | The *kind* of journey — name, rendering hint, dynamic field schema, journey template. Tenant-agnostic; seeded at startup. | "Pregnancy", "Pain Episode", "Surgical Recovery" |
+| **Type blueprint** | `clinical_event_types` | The *kind* of journey — name, rendering hint, dynamic field schema, journey template. Tenant-agnostic; part of the admin-installed default catalog. | "Pregnancy", "Pain Episode", "Surgical Recovery" |
 | **Instance** | `clinical_events` | One patient's specific journey — title, onset/resolved dates, status, the populated dynamic fields, related exam/observation links. Tenant- + patient-scoped. | "Third Pregnancy (2026)", "Chronic Lower Back Pain" |
 
 A type declares the contract; an instance fills it in. The type's `metadata_schema` drives the form fields the user fills out when creating an instance of that type.
 
 ## 2. Seed JSON — envelope and example
 
-Each type is a row in `backend/data/seeds/clinical_event_types.json`. The file uses the standard `{metadata, items}` envelope consumed by `SeedService.seed_clinical_event_types` (stage 5 of the boot-time pipeline — see [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md)).
+Each type is a row in the seeds repository pack's `items/clinical_event_types/clinical_event_types.json`. The file uses the standard `{metadata, items}` envelope consumed by `SeedService.seed_clinical_event_types` when the default catalog is installed (or an imported pack is applied) — the boot pipeline never applies it (see [INSTALL.md § First-run seeding & catalogs](INSTALL.md#first-run-seeding--catalogs) and [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md)).
 
 ```json
 {
@@ -155,7 +155,7 @@ These are read by `clinical_event_service.get_event_insights`. They don't affect
 
 ## 7. Category system — `event_category` concepts
 
-Every `ClinicalEventType` belongs to exactly one **category** — a `Concept` of kind `event_category` (see [TAXONOMY.md](TAXONOMY.md)). Categories are seeded in `backend/data/seeds/concepts.json`:
+Every `ClinicalEventType` belongs to exactly one **category** — a `Concept` of kind `event_category` (see [TAXONOMY.md](TAXONOMY.md)). Categories are seeded in the seeds repository pack's `items/concepts/concepts.json`:
 
 ```json
 {
@@ -179,16 +179,16 @@ Every `ClinicalEventType` belongs to exactly one **category** — a `Concept` of
 
 ### Adding a new category
 
-1. Add a concept entry to `backend/data/seeds/concepts.json` with `"kinds": ["event_category"]` and a unique `slug`.
+1. Add a concept entry to the pack's `items/concepts/concepts.json` with `"kinds": ["event_category"]` and a unique `slug`.
 2. Add the slug to the `case` block in `frontend/src/components/events/EventTypeCard.tsx:getEventIcon` so the picker shows an icon for it.
-3. Add frontend translations under `events.category.{slug}.{name,description}` in both `frontend/src/locales/en.json` and `frontend/src/locales/el.json` (see *Localization*).
+3. Add frontend translations under `events.category.{slug}.{name,description}` in `frontend/src/locales/en.json` and every shipped locale file (see *Localization*).
 4. Restart — the seed loader reconciles the new concept, and types can reference it via `category_slug`.
 
 The `general-event` category is **always present** (seeded by `concepts.json` + defensively re-inserted by migration `p8e5f6g7h8i9` on fresh DBs). It's the NOT-NULL backfill target for types whose seed entry omits `category_slug`. You should rarely need to assign a type to it — every shipped type fits one of the four domain categories above.
 
 ## 8. Localization (i18n)
 
-The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in `frontend/src/locales/{en,el}.json`:
+The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr,zh-Hans}.json`):
 
 ```
 events.type.{slug}.name           → "Pregnancy" / "Εγκυμοσύνη"
@@ -199,7 +199,7 @@ events.category.{slug}.description → "Pregnancy, fertility, and..." / "Εγκ�
 
 **Fallback behavior:** every display site calls `t(`events.type.${slug}.name`, type.name)` — the second argument is the fallback. A custom tenant-created type whose slug isn't in the i18n files renders its raw backend `name`/`description` instead of breaking. Localization is **progressive** — you don't have to ship translations for every custom type.
 
-**Bilingual search:** the type-picker search (`buildSearchableIndex` in `frontend/src/utils/clinicalEventSearch.ts`) matches **both** the English source strings and the current locale's translations. A Greek user can find "Pregnancy" by typing either `pregnancy` or `εγκυμοσύνη`.
+**Multilingual search:** the type-picker search (`buildSearchableIndex` in `frontend/src/utils/clinicalEventSearch.ts`) matches **both** the English source strings and the current locale's translations. A Greek user can find "Pregnancy" by typing either `pregnancy` or `εγκυμοσύνη`; a Chinese user by typing `怀孕`.
 
 ## 9. Occurrences (point-in-time episodes)
 
@@ -226,7 +226,7 @@ Occurrences emit as `kind='point'` events on their dates (in addition to the par
 | `aesthetic` | specialized-care | range | |
 | `maintenance` | routine-wellness | recurring | *(recurrence block: weekly/monthly)* |
 
-To see the full JSON for any of these, look at `backend/data/seeds/clinical_event_types.json`.
+To see the full JSON for any of these, look at the pack's `items/clinical_event_types/clinical_event_types.json`.
 
 ## 11. Adding a new type — checklist
 
@@ -234,7 +234,7 @@ To see the full JSON for any of these, look at `backend/data/seeds/clinical_even
 2. **Pick a category** — one of the shipped `event_category` slugs (§7), or add a new category first.
 3. **Choose `schedule_kind`** based on the desired calendar behavior (§4).
 4. **Declare `metadata_schema`** if the type needs custom form fields (§5). Otherwise omit.
-5. **Add the type entry** to `backend/data/seeds/clinical_event_types.json`.
+5. **Add the type entry** to the pack's `items/clinical_event_types/clinical_event_types.json`.
 6. **Add the slug to `getEventIcon`** in `frontend/src/components/events/EventTypeCard.tsx` so the picker shows an icon.
 7. **Add translations** under `events.type.{slug}.{name,description}` in both `en/common.json` and `el/common.json` (see *Localization*). Optional but recommended.
 8. **Restart** — `SeedService.seed_clinical_event_types` reconciles the new row.

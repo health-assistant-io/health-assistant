@@ -1,5 +1,5 @@
 import { useEffect, ReactElement, cloneElement, isValidElement } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
@@ -7,7 +7,7 @@ import { useSettingsStore } from '../../store/slices/settingsSlice';
 import { useTenantStore } from '../../store/slices/tenantSlice';
 import { listPatients } from '../../services/patientService';
 import { PatientSelect } from '../patients';
-import { Search, Settings, Menu, X, Sparkles, ArrowLeft, Link as LinkIcon, Info, UserCircle, ListChecks } from 'lucide-react';
+import { Bell, Search, Settings, Menu, X, Sparkles, ArrowLeft, Link as LinkIcon, Info, UserCircle, ListChecks } from 'lucide-react';
 import { useIsDesktop, useIsMobile } from '../../hooks/useMediaQuery';
 import { useSyncStatus } from '../ui/SyncIndicator';
 import { UserMenu, type UserMenuItem, type UserMenuStatus } from '../ui/user-menu';
@@ -16,9 +16,17 @@ import { TenantSwitcher } from './TenantSwitcher';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { useTenantSwitchStore } from '../../store/slices/tenantSwitchSlice';
-import { UI_LANGUAGES } from '../../lib/uiLanguages';
+import { uiLocaleOptions } from '../../lib/uiLanguages';
 
-function Header() {
+interface HeaderProps {
+  /** Focused settings/admin chrome: no sidebar toggle, title breadcrumbs or
+   * app-wide search chrome — one navigation context only (plan 251). */
+  focused?: boolean;
+  /** Out-of-shell admin dashboards render their own single admin nav/back. */
+  back?: { label: string; onClick: () => void };
+}
+
+function Header({ focused = false, back }: HeaderProps) {
   const { t } = useTranslation();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
@@ -145,9 +153,78 @@ function Header() {
     { id: '/profile', label: t('common.profile'), icon: UserCircle },
     { id: '/setup/wizard', label: t('setup.role.title'), icon: ListChecks },
     { id: '/settings', label: t('common.settings'), icon: Settings },
+    { id: '/notifications', label: t('common.notifications'), icon: Bell },
     { id: '/settings/integrations', label: t('common.integrations'), icon: LinkIcon },
     { id: '/about', label: t('common.about'), icon: Info },
   ];
+
+  if (focused) {
+    return (
+      <header className="sticky top-0 z-500 flex items-center justify-between gap-3 border-b border-[var(--as-border)] bg-[var(--as-surface)] px-4 py-2 shadow-xs safe-top md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/"
+            className="flex min-w-0 items-center gap-2 rounded-[var(--as-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          >
+            <img
+              src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'}
+              className="size-7 shrink-0"
+              alt=""
+              aria-hidden="true"
+            />
+            <span className="truncate text-sm font-semibold text-[var(--as-fg)]">
+              {t('common.app_name', 'Health Assistant')}
+            </span>
+          </Link>
+          {back ? (
+            <nav aria-label={t('settings.admin_nav', 'Admin navigation')}>
+              <button
+                type="button"
+                onClick={back.onClick}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--as-radius-sm)] px-2 py-1 text-sm font-medium text-[var(--as-fg)] transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] max-sm:min-h-11 motion-reduce:transition-none"
+              >
+                <ArrowLeft className="size-4" aria-hidden />
+                {back.label}
+              </button>
+            </nav>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2 md:gap-3">
+          <div className="hidden sm:flex">
+            <PatientSelect />
+          </div>
+          <NotificationBell />
+          <UserMenu
+            user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
+            roleBadge={roleBadgeLabel}
+            labels={{ openMenu: t('common.account'), account: t('common.account') }}
+            switcher={
+              <div className="flex flex-col gap-2">
+                <TenantSwitcher className="w-full" />
+              </div>
+            }
+            status={menuStatus}
+            language={language}
+            onLanguageChange={setLanguage}
+            languages={uiLocaleOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+              description: option.description,
+              ariaLabel: option.ariaLabel,
+            }))}
+            theme={theme === 'dark' ? 'dark' : 'light'}
+            onThemeChange={(next) => setTheme(next === 'dark' ? 'dark' : 'light')}
+            themeLabels={{ dark: t('common.dark_mode') }}
+            items={menuItems}
+            onItemSelect={(id) => navigate(id)}
+            onLogout={() => { void logout(); }}
+            logoutLabel={t('common.logout')}
+            contentClassName="w-64 overflow-visible"
+          />
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="bg-white dark:bg-dark-surface border-b border-gray-100 dark:border-dark-border px-4 md:px-6 py-2 md:py-2.5 safe-top flex items-center justify-between z-500 sticky top-0 shadow-xs transition-all duration-300">
@@ -296,9 +373,11 @@ function Header() {
             status={menuStatus}
             language={language}
             onLanguageChange={setLanguage}
-            languages={UI_LANGUAGES.map((language) => ({
-              id: language.code,
-              label: language.nativeName,
+            languages={uiLocaleOptions.map((option) => ({
+              id: option.value,
+              label: option.label,
+              description: option.description,
+              ariaLabel: option.ariaLabel,
             }))}
             theme={theme === 'dark' ? 'dark' : 'light'}
             onThemeChange={(next) => setTheme(next === 'dark' ? 'dark' : 'light')}

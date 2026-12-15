@@ -40,7 +40,7 @@ from app.services.seed.identity import (
 from app.services.seed.service import SeedService
 from tests.seed_utils import seed_with_commit
 
-_SEEDS_DIR = Path(__file__).resolve().parent.parent / "data" / "seeds"
+_SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _usuffix(base: str) -> str:
@@ -146,9 +146,10 @@ async def test_medications_seed_with_deterministic_ids_is_idempotent():
         assert seeded[0].tenant_id is None
         assert seeded[0].scope.value == "system"
         assert seeded[0].created_by is None
-        # Real codes from the seed (ATC), never fabricated elsewhere.
-        assert seeded[0].coding_system == "atc"
-        assert seeded[0].code == "A10BA02"
+        # The public catalog carries no ATC content (WHOCC redistribution terms);
+        # the drug identity is the seed_key, not a licensed code.
+        assert seeded[0].coding_system is None
+        assert seeded[0].code is None
 
 
 @pytest.mark.asyncio

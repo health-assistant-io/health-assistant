@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 459 HTTP/WS handlers across 59 router modules (incl. `oauth` client management). For
+> 515 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -32,7 +32,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 - [Treatments & alerts](#treatments--alerts) — `medications`, `allergies`, `vaccines`, `notifications`, `notification-rules`
 - [Catalogs & reference data](#catalogs--reference-data) — `catalogs`, `biomarkers`, `concepts`+`concept-edges`, `anatomy`, `search`+`instances`
 - [Analytics](#analytics) — `analytics` (read surface), `telemetry` (ingest seam)
-- [AI](#ai) — `ai-config`, `ai-assistance`
+- [AI](#ai) — `ai`, `ai-config` product settings, `chat`, `tools/catalog`
 - [Integrations](#integrations) — discovery, OAuth, instances, inbound webhooks / API proxy
 - [Operations](#operations) — `task-monitor`, `ws`, `export`, `import`, `doctors`, `organizations`
 - [FHIR R4 facade](#fhir-r4-facade) — canonical interop surface (20 resource types)
@@ -168,8 +168,9 @@ can't mint fresh buckets.
 account with no usable factor at all answers
 `403 {"code": "step_up_unavailable", "action": …, "reason": "no_factor" |
 "no_session_family" | "account_unavailable"}`. Wrong passwords/codes answer
-`401`. Gated surfaces: `PUT /users/{id}` only when the role actually
-changes, `POST /export` (every scope), `POST /admin/access-elevations` and
+`401`. Gated surfaces: `PUT /admin/users/{id}` (tenant) or
+`PUT /admin/system/users/{id}` (system) only when the role actually changes,
+`POST /export` (every scope), `POST /admin/access-elevations` and
 its `/approve` (deny/revoke only narrow access and stay ungated),
 `POST /patients/{id}/access` (+ `PATCH` raising a grant to `admin`), and
 every factor change (`POST /me/mfa/enroll`, `POST /me/mfa/confirm`, the
@@ -228,6 +229,7 @@ Self-service surface (settings → Security), mounted under `/me` to match the
 |---|---|---|---|---|---|
 | `GET` | `/me/mfa` | any | — | `MFAStatusResponse` | `{enabled, enforced, pending}` — drives the settings card. |
 | `PATCH` | `/me/password` | any | `{current_password, new_password}` | `204` | Password rotation. Wrong current passwords share the login lockout; success bumps `token_version` and revokes every token family, so the caller signs in again. Rate-limited (5/min per IP). |
+| `DELETE` | `/me` | any | `{password}` | `{message, erasure_id}` | Canonical account erasure. Password-confirmed (shared login lockout); refused for the last `SYSTEM_ADMIN`; runs the ordered cascade and revokes every token family. Rate-limited (5/min). |
 | `GET` | `/me/sessions` | any | — | list of session rows | Live sign-in families: `id`, `client_label`, `ip`, `user_agent`, `last_seen_at` (≥60 s throttled activity stamp), `created_at`, `expires_at`, `absolute_expires_at`, and `current` for the family serving this request. |
 | `DELETE` | `/me/sessions/{session_id}` | any | — | `{revoked: true}` | Revoke one device's family (its refresh chain dies at once; revoking the caller's own family also kills its bearer). Hidden 404 for a family the caller does not own. |
 | `POST` | `/me/sessions/revoke-others` | any | — | `{revoked: <count>}` | Sign out every device **except** this one — no `token_version` bump, so the caller keeps working (unlike `/auth/logout-all`). Audited (`session.revoke_others`). |
@@ -239,8 +241,8 @@ Admin force — `PATCH /admin/tenants/{tenant_id}/users/{user_id}/mfa` with
 `{"enforced": true|false}` (`ADMIN` inside their own tenant, `SYSTEM_ADMIN`
 anywhere; `MANAGER`/`USER` get 403). Audit-logged as `user.mfa_enforce` with
 old/new values. Clearing the requirement never removes an enrolled secret.
-`GET /users` and the tenant user list expose `mfa_enabled` / `mfa_enforced`
-booleans for the admin UI.
+`GET /admin/users` (and the deprecated `/users` alias) and the tenant user
+list expose `mfa_enabled` / `mfa_enforced` booleans for the admin UI.
 
 #### Passkeys / WebAuthn (program 12C2)
 
@@ -286,7 +288,7 @@ Step-up with a passkey (authenticated; any closed action —
 | Method | Path | Body | Response | Notes |
 |---|---|---|---|---|
 | `POST` | `/auth/step-up/passkeys/options` | `{action}` | `{action, options, expires_in}` | Bound to the caller's sign-in family **and** the named action. 403 `step_up_unavailable` (`no_session_family`) for a familyless token; 422 for an unknown action. |
-| `POST` | `/auth/step-up/passkeys/verify` | `{action, credential}` | `{action, methods:["webauthn"], issued_at, expires_at, expires_in}` | Verifies the assertion and writes the ordinary `stepup:{fid}:{action}` proof (10-minute window, one action, one family). The same gated endpoints (`PUT /users/{id}`, `POST /export`, elevations, admin grants) now accept it. Audited `auth.step_up`. |
+| `POST` | `/auth/step-up/passkeys/verify` | `{action, credential}` | `{action, methods:["webauthn"], issued_at, expires_at, expires_in}` | Verifies the assertion and writes the ordinary `stepup:{fid}:{action}` proof (10-minute window, one action, one family). The same gated endpoints (`PUT /admin/users/{id}`, `PUT /admin/system/users/{id}`, `POST /export`, elevations, admin grants) now accept it. Audited `auth.step_up`. |
 
 **MFA policy and recovery.** `GET /me/mfa` is factor-aware:
 `{enabled, enforced, pending, totp_enabled, passkey_enabled, passkey_count}` —
@@ -673,19 +675,41 @@ with the owner's live role and the manifest on every use, capped at tenant);
 patient scope bounds every patient-scoped read/write. Revoked, rotated,
 expired, cross-tenant and scope-less credentials answer `401`.
 
-### `users`
+### `me` and `users` — identity and user administration
+
+`GET /me` is the canonical current-user read and `DELETE /me` the canonical
+password-confirmed self-erasure. The former `/users/me` paths remain as
+deprecated duplicate routes for one compatibility window and answer with
+`Deprecation: @1797033600` / `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`; the
+canonical `/me` path carries neither.
 
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
-| `GET` | `/users/me` | any | — | `UserResponse` | Returns the current user. Handles switched `SYSTEM_ADMIN` via `original_tenant_id`. |
-| `GET` | `/users/{user_id}` | self / admin / manager / SYSTEM_ADMIN | — | `UserResponse` | Single-user fetch. |
-| `GET` | `/users` | `ADMIN` / `MANAGER` | — | `List[UserResponse]` | List users in the caller's tenant. |
-| `POST` | `/users` | `ADMIN` / `SYSTEM_ADMIN` | `UserCreate` | `UserResponse` (`201`) | Create user in a tenant. `tenant_id` defaults to caller's tenant. |
-| `PUT` | `/users/{user_id}` | self / admin / manager | (query: `email?`, `role?`, `settings?`) | `UserResponse` | Role change requires admin. |
-| `DELETE` | `/users/me` | any | `{password}` | `{message, erasure_id}` | Self-service erasure. Requires the account password and is refused for the last `SYSTEM_ADMIN`. |
-| `POST` | `/users/{user_id}/reset-password` | `ADMIN` / `SYSTEM_ADMIN` | `{new_password}` | `204` | Admin reset. Revokes every token family for the target. A tenant `ADMIN` cannot reset a `SYSTEM_ADMIN`. |
-| `POST` | `/users/{user_id}/force-logout` | `ADMIN` / `SYSTEM_ADMIN` | — | `{revoked: true}` | Bumps the target's `token_version` and revokes all sessions. |
-| `DELETE` | `/users/{user_id}` | `ADMIN` / `SYSTEM_ADMIN` | — | `{message}` | Tenant-isolated for non-system admins. |
+| `GET` | `/me` | any | — | `UserResponse` | Returns the current user. Handles switched `SYSTEM_ADMIN` via `original_tenant_id`. |
+| `DELETE` | `/me` | any | `{password}` | `{message, erasure_id}` | Password-confirmed self-erasure; refuses to remove the last active `SYSTEM_ADMIN`, runs the cascade and revokes every token family. |
+| `GET` | `/users/me` | any | — | `UserResponse` | **Deprecated alias** for `GET /me` (same handler and dependencies; alias headers only). |
+| `DELETE` | `/users/me` | any | `{password}` | `{message, erasure_id}` | **Deprecated alias** for `DELETE /me` (same handler and dependencies; alias headers only). |
+
+Admin user management has two canonical target scopes. The tenant surface is
+`/admin/users` (`ADMIN` for reads; `ADMIN`/`SYSTEM_ADMIN` for mutations) and
+always stays inside the caller's current tenant — a foreign `tenant_id` is a
+hidden `404`, and a switched `SYSTEM_ADMIN` stays in the tenant it switched
+into. The system surface is `/admin/system/users` (`SYSTEM_ADMIN` only): an
+unscoped `SYSTEM_ADMIN` sees every tenant and may narrow with `tenant_id`.
+The mixed `/users` collection/item/bulk paths remain as the deprecated
+one-release alias of `/admin/users` (the same router object, so handlers,
+dependencies and `RoutePolicy` cannot drift).
+
+| Method | Path (tenant) | Path (system) | Body | Response | Notes |
+|---|---|---|---|---|---|
+| `GET` | `/admin/users` | `/admin/system/users` | — | `List[UserResponse]` | Tenant stays in the caller's tenant; system admin sees all tenants and may narrow with `tenant_id?`. |
+| `POST` | `/admin/users` | `/admin/system/users` | `UserCreate` | `UserResponse` (`201`) | The tenant router always creates in the caller's tenant; only the system router may mint a `SYSTEM_ADMIN`. |
+| `POST` | `/admin/users/bulk` | `/admin/system/users/bulk` | `UserBulkUpdate` | `List[UserResponse]` | Server cap 50, step-up (`bulk`), no erasure; last-admin guard across the batch. |
+| `GET` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | — | `UserResponse` | Foreign/missing ids are hidden `404`. |
+| `PUT` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | (query: `email?`, `role?`, `settings?`) | `UserResponse` | Role change requires admin and step-up. |
+| `POST` | `/admin/users/{user_id}/reset-password` | `/admin/system/users/{user_id}/reset-password` | `{new_password}` | `204` | Step-up (`reset_credential`); a tenant `ADMIN` cannot reset a `SYSTEM_ADMIN`. |
+| `POST` | `/admin/users/{user_id}/force-logout` | `/admin/system/users/{user_id}/force-logout` | — | `{revoked: true}` | Step-up (`force_logout`); revokes every session family. |
+| `DELETE` | `/admin/users/{user_id}` | `/admin/system/users/{user_id}` | — | `{message}` | Step-up (`delete`); erasure cascade; self-erasure stays `DELETE /me`. |
 
 ### `tenants` — tenant self-service
 
@@ -734,7 +758,7 @@ Settings resolve `USER > TENANT > SYSTEM > default`. Reads are role-gated;
 | `POST` | `/admin/access-elevations/{id}/approve` | second person: `ADMIN` (tenant rows) / `SYSTEM_ADMIN` (system rows) | — | `ElevationResponse` | Two-person approval: `pending → active`, the window opens now and expires after the requested duration. The requester themselves answers `403`; a role the scope does not accept answers `403`; a foreign tenant's row answers hidden `404`; a row that is no longer pending answers `409`. Every transition is audited (`elevation_request/approve/deny/revoke/expire`) and requests exercised under a window are audited as `elevation_use`. | Also step-up gated (`break_glass`) — approve is the decision that opens access; deny/revoke stay ungated. |
 | `POST` | `/admin/access-elevations/{id}/deny` | same authority as approve | `{reason?}` | `ElevationResponse` | Refuse the request (`pending → denied`); the requester is notified. |
 | `POST` | `/admin/access-elevations/{id}/revoke` | the requester, an eligible approver, or SYSTEM_ADMIN | — | `ElevationResponse` | Close a pending or active window early (`→ revoked`); revocation only ever removes reach. Auto-expiry runs on the beat every 15 minutes and the consultation predicate (`expires_at > now()`) is evaluated in SQL on every request — no token caching. Single-admin tenants have no approval path: recovery is the host rescue runbook in `SECURITY.md`. |
-| `GET` | `/admin/seeds/export.zip` | `SYSTEM_ADMIN` | — | `application/zip` (attachment `health-assistant-seed-pack.zip`) | Streams the running instance's global taxonomy / anatomy / catalog data as the **canonical seed pack** (`manifest.json` + `items/*.json`): every registered item file, deterministic (no timestamps, sorted, hashed) and contract-valid — re-registerable through the source lane with a zero-write round trip. Read-only; never touches the server's `data/seeds/`. |
+| `GET` | `/admin/seeds/export.zip` | `SYSTEM_ADMIN` | — | `application/zip` (attachment `health-assistant-seed-pack.zip`) | Streams the running instance's global taxonomy / anatomy / catalog data as the **canonical seed pack** (`manifest.json` + `items/*.json`): every registered item file, deterministic (no timestamps, sorted, hashed) and contract-valid — re-registerable through the source lane with a zero-write round trip. Read-only; never writes the server's catalog authoring home. |
 
 ### `admin/seed-sources` — seed pack sources
 
@@ -742,39 +766,48 @@ The data-only pack lane's admin surface. `SYSTEM_ADMIN` manages the system lane
 (system-scope sources, priorities 0–199); a tenant `ADMIN` manages their own
 tenant overlays (priorities 200–999). Cross-tenant ids answer a hidden `404` —
 never a `403`. Every mutation is audited (`seed.source.*`, `seed.version.*`);
-the apply itself is audited by the applier (`seed.apply`). Errors are typed
+the apply itself is audited by the applier (`seed.apply`). An
+`operator_import` source waives the public pack-licence allowlist consistently
+across sync, upload and apply; the licence a version declares is surfaced as
+`pack_license`. Errors are typed
 detail objects: `{"code": "<TYPED_CODE>", "message": "…"}` — codes include
-`INVALID_KIND`, `INVALID_PRIORITY`, `FORBIDDEN_SCOPE`, `URI_INVALID`,
-`REF_INVALID`, `SUBPATH_INVALID`, `PACK_INVALID`, `PACK_NOT_FOUND`,
-`SCOPE_MISMATCH`, `PRIORITY_MISMATCH`, `DIGEST_DRIFT`, `SECRET_MISSING`,
-`VERSION_NOT_PENDING`, `VERSION_NOT_APPROVED`, `BUNDLED_IMMUTABLE`,
+`INVALID_KIND`, `INVALID_PRIORITY`, `FORBIDDEN_SCOPE`,
+`FORBIDDEN_OPERATOR_IMPORT`, `URI_INVALID`, `REF_INVALID`, `SUBPATH_INVALID`,
+`PACK_INVALID`, `PACK_NOT_FOUND`, `SCOPE_MISMATCH`, `PRIORITY_MISMATCH`,
+`DIGEST_DRIFT`, `SECRET_MISSING`, `VERSION_NOT_PENDING`,
+`VERSION_NOT_APPROVED`, `BUNDLED_IMMUTABLE`,
 `ARCHIVE_INVALID`, `ARCHIVE_PATH_TRAVERSAL`, `ARCHIVE_ENTRY_FORBIDDEN`,
 `ARCHIVE_TOO_LARGE`, `FETCH_TOO_LARGE`, `FETCH_TIMEOUT`, `NET_DENIED`,
 `UNREACHABLE`, `AUTH`, `PROVIDER`.
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
-| `GET` | `/admin/seed-sources` | `ADMIN` (own tenant overlays) / `SYSTEM_ADMIN` (all) | — | `[{…source, versions[…]}]` | The actor's sources with version summaries (each version carries `is_current`, `pack_id`/`pack_version`/`pack_scope`/`pack_priority`/`pack_files` and `latest_run {run_id, mode, status, started_at, stats}` — the PARTIAL probe). |
-| `POST` | `/admin/seed-sources` | `ADMIN` / `SYSTEM_ADMIN` | `{kind: "file"\|"git"\|"registry", priority, scope?: "system"\|"tenant", uri?, ref_spec?, subpath?, auth_secret_ref?, tenant_id? (SYSTEM_ADMIN, tenant scope)}` | source view (`201`) | Registers a source. `bundled` is boot-only and cannot be created; git/registry URIs are https-only; priorities must sit in the scope's band (system 0–199, tenant 200–999). `auth_secret_ref` names a secret **slot** (keyring / `HA_SEED_SOURCE_SECRET_<SLOT>`), never a token. |
-| `POST` | `/admin/seed-sources/{source_id}/sync` | `ADMIN` / `SYSTEM_ADMIN` | — | `{status: "registered"\|"up_to_date", versions[…], note?}` | Fetch now (per-source advisory lock; startup never fetches). A new digest lands as a **pending** version with its pins (git commit sha / registry etag); the manifest's scope/priority are pinned to the source row at registration (`SCOPE_MISMATCH`/`PRIORITY_MISMATCH` otherwise). Failures record `last_error` and keep every pin. |
+| `GET` | `/admin/seed-sources` | `ADMIN` (own tenant overlays) / `SYSTEM_ADMIN` (all) | — | `[{…source, versions[…]}]` | The actor's sources with version summaries. Each source carries `operator_import`; each version carries `is_current`, `pack_id`/`pack_version`/`pack_scope`/`pack_priority`/`pack_license`/`pack_files` and `latest_run {run_id, mode, status, started_at, stats}` — the PARTIAL probe. |
+| `POST` | `/admin/seed-sources` | `ADMIN` / `SYSTEM_ADMIN` | `{kind: "file"\|"git"\|"registry", priority, scope?: "system"\|"tenant", uri?, ref_spec?, subpath?, auth_secret_ref?, tenant_id? (SYSTEM_ADMIN, tenant scope), operator_import?: bool (default false)}` | source view (`201`) | Registers a `file`, `git` or `registry` source. The image-backed `default` source is **not** creatable here — `POST /admin/seed-sources/install-default` creates it. The retired `bundled` kind cannot be created. git/registry URIs are https-only; priorities must sit in the scope's band (system 0–199, tenant 200–999). `auth_secret_ref` names a secret **slot** (keyring / `HA_SEED_SOURCE_SECRET_<SLOT>`), never a token. `operator_import: true` is a SYSTEM_ADMIN-only, system-scope waiver of the public pack-licence allowlist for a `file`/`git` source (a tenant admin, `registry`, or the `default` lane is refused with `403 FORBIDDEN_OPERATOR_IMPORT`); it is recorded in the `seed.source.create` audit payload. |
+| `POST` | `/admin/seed-sources/install-default` | `SYSTEM_ADMIN` (`seed_source:manage`) | `{"apply": false}` (preview) or `{"apply": true, "version_id"?, "digest"?}` (install); omit the body for the one-shot install | `{status: "preview", sync, version, source, plan}` or `{status: "installed", …}` | The image-baked `default` source. `apply: false` registers the baked digest as a **pending** version (no network) and returns the read-only plan plus the target version/source — nothing is approved or applied. The confirm re-calls with the preview's `version_id`/`digest`; a baked pack that changed in between is a typed `VERSION_MISMATCH`/`DIGEST_DRIFT`. A bodyless call runs sync → approve → apply (CLI/back-compat). An absent baked bundle is `PACK_NOT_FOUND`. |
+| `POST` | `/admin/seed-sources/{source_id}/sync` | `ADMIN` / `SYSTEM_ADMIN` | — | `{status: "registered"\|"up_to_date", versions[…], note?}` | Fetch now (per-source advisory lock; startup never fetches). A `default` source registers the image-baked bundle's derived digest without network. A new digest lands as a **pending** version with its pins (git commit sha / registry etag); the manifest's scope/priority are pinned to the source row at registration (`SCOPE_MISMATCH`/`PRIORITY_MISMATCH` otherwise). Failures record `last_error` and keep every pin. |
+| `POST` | `/admin/seed-sources/{source_id}/check-updates` | `SYSTEM_ADMIN` | — | `{source_id, uri, current_ref, current_version, current_digest, baseline, behind_baseline, behind_baseline_reason, digest_drift, candidates[], errors[], truncated}` | **Update discovery without an app release.** Runs a guarded `git ls-remote --tags` against the stored source URL (never a request-body URL), keeps the newest `vYYYY.MM.DD[.N]` tags at/above the pin (capped), fetches each candidate tag's `seed-repo.json`, and lists `tag · version · digest`. A tenant admin gets the hidden `SOURCE_NOT_FOUND` 404. Never runs at boot; never fetches a pack. Audited `seed.source.check`. |
+| `POST` | `/admin/seed-sources/{source_id}/pin` | `SYSTEM_ADMIN` | `{ref, digest?, pack_id?}` | `{source, sync, version, digest, commit}` | Pins a discovered release tag: reads that tag's index, asserts the shown digest against it, then runs the normal sync and asserts the registered pending digest after normalization. Any drift is `DIGEST_DRIFT` and rolls back both the pin and the version. Audited `seed.source.pin`. Tenant admin = hidden 404. |
 | `POST` | `/admin/seed-sources/{source_id}/upload` | `ADMIN` / `SYSTEM_ADMIN` | multipart: `file` (a pack zip — `manifest.json` + `items/*.json` — or a single item-file JSON such as `medications.json`), optional fields `pack_id`, `version`, `license` | version view | File sources only. The body is read under the upload cap before parsing (`UPLOAD_TOO_LARGE`/413 otherwise); the digest lands as a pending version; re-uploading the same content returns the existing row. Traversal entries, unknown entry types and oversized archives are typed refusals. |
 | `GET` | `/admin/seed-sources/{source_id}/versions` | `ADMIN` / `SYSTEM_ADMIN` | — | `[{…version, is_current}]` | The source's versions (newest first, ≤50). |
 | `GET` | `/admin/seed-sources/{source_id}/runs` | `ADMIN` / `SYSTEM_ADMIN` | `?limit=25` (≤100) | `[{…run, digest}]` | The source's run history (newest first): mode, status, timing, stats, error and the version digest each run applied. |
 | `GET` | `/admin/seed-sources/{source_id}/runs/{run_id}` | `ADMIN` / `SYSTEM_ADMIN` | — | `{…run, digest, items[]}` | One run in full: status/stats/error, the recorded plan document and the per-item outcomes (action + content hash + conflict payload — the durable loser/override record). A run from another source is the hidden 404 (`RUN_NOT_FOUND` for unknown ids). |
-| `POST` | `/admin/seed-sources/versions/{version_id}/approve` | `ADMIN` / `SYSTEM_ADMIN` (`seed_source:approve`) | — | version view | `pending → approved` on the exact digest. The pointer advances only on a successful apply. The bundled lane refuses (`BUNDLED_IMMUTABLE`). |
+| `POST` | `/admin/seed-sources/versions/{version_id}/approve` | `ADMIN` / `SYSTEM_ADMIN` (`seed_source:approve`) | — | version view | `pending → approved` on the exact digest. The pointer advances only on a successful apply. The retired `bundled` lane refuses (`BUNDLED_IMMUTABLE`); a `default` version uses this same lane. |
 | `POST` | `/admin/seed-sources/versions/{version_id}/reject` | same | `{reason?}` | version view | `pending → rejected` with the reason recorded. |
 | `POST` | `/admin/seed-sources/versions/{version_id}/revoke` | same | — | `{version, restored_version_id}` | `approved → revoked`; the previous approved version **re-applies** (restoring the items the revoked version had retired) or the source is left pointer-less. |
 | `GET` | `/admin/seed-sources/versions/{version_id}/plan` | `ADMIN` / `SYSTEM_ADMIN` | — | plan document | The plan preview — one documented side effect: it persists a `plan`-mode run (the durable preview history) and writes nothing else. Pending versions plan too — the preview precedes approval. |
-| `POST` | `/admin/seed-sources/versions/{version_id}/apply` | `ADMIN` / `SYSTEM_ADMIN` (`seed_source:manage`) | `{"apply": false}` (default) | `{"mode": "plan", "plan": …}` or `{"mode": "apply", runs, statuses, stats}` | **Plan-only by default**; `{"apply": true}` executes the approval-checked apply under the advisory locks. Also the explicit re-apply door: re-running a version whose last apply was PARTIAL retries exactly the failed items (this is the bundled PARTIAL door). Unapproved digests are refused (`VERSION_NOT_APPROVED`). |
+| `POST` | `/admin/seed-sources/versions/{version_id}/apply` | `ADMIN` / `SYSTEM_ADMIN` (`seed_source:manage`) | `{"apply": false}` (default) | `{"mode": "plan", "plan": …}` or `{"mode": "apply", runs, statuses, stats}` | **Plan-only by default**; `{"apply": true}` executes the approval-checked apply under the advisory locks. Also the explicit re-apply door: re-running a version whose last apply was PARTIAL retries exactly the failed items. Unapproved digests are refused (`VERSION_NOT_APPROVED`). |
 | `POST` | `/admin/seed-sources/{source_id}/adopt` | `ADMIN` / `SYSTEM_ADMIN` | `{"seed_key"?}` | `{cleared, seed_key?}` | The explicit "update available" adoption: clears `user_modified` on the source's provenance rows (optionally one `seed_key`) and re-applies the current version — the pack content finally wins. A failed re-apply is audited exactly once with outcome `error` and surfaces as a typed `ADOPT_APPLY_FAILED` (the committed freeze-clears stand). |
-| `POST` | `/admin/seed-sources/{source_id}/disable` | `ADMIN` / `SYSTEM_ADMIN` | — | source view | A disabled source provides no keys (planners skip it). The bundled lane refuses. |
+| `POST` | `/admin/seed-sources/{source_id}/disable` | `ADMIN` / `SYSTEM_ADMIN` | — | source view | A disabled source provides no keys (planners skip it). The retired `bundled` lane refuses; `default` may be disabled. |
 | `POST` | `/admin/seed-sources/{source_id}/enable` | `ADMIN` / `SYSTEM_ADMIN` | — | source view | Re-enable. |
-| `POST` | `/admin/seed-sources/{source_id}/retire` | `ADMIN` / `SYSTEM_ADMIN` | — | `{retired, kept, source}` | Retires the source: its items flip to `retired` **only where no other active approved source provides them** (patient-referenced rows are kept); the source disables. Runs under the apply lane's advisory lock (a concurrent apply of this source waits). Rows are never deleted. |
+| `POST` | `/admin/seed-sources/{source_id}/retire` | `ADMIN` / `SYSTEM_ADMIN` | — | `{retired, kept, source}` | Retires the source: its items flip to `retired` **only where no other active approved source provides them** (patient-referenced rows are kept — a retire that cannot proceed safely refuses with a typed error rather than silently skipping a row); the source disables. Runs under the apply lane's advisory lock (a concurrent apply of this source waits). Rows are never deleted. |
 
 Remote sources sync on a 6-hour worker beat (`sync-seed-sources`, per-task
-time-limit override); the bundled pack applies at boot from local content and
-is never fetched. See `docs/SEEDING_AND_DEMOS.md` for the pack format,
-precedence, approval lifecycle and threat model.
+lock); boot seeds only the three app-required vocabularies (`seed_system`) and
+writes no catalog rows. The image-baked `default` source is available for an
+admin to install, approve and apply; nothing is fetched at boot. See
+`docs/SEEDING_AND_DEMOS.md` for the pack format, precedence, approval
+lifecycle and threat model.
 
 ### `admin/tenants` — tenant operator console
 
@@ -1348,35 +1381,41 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 
 ## AI
 
-### `ai-config` — provider/model/task-assignment CRUD
+### `ai` — provider/model/task-assignment CRUD
 
 > See [AI_SYSTEM.md](AI_SYSTEM.md) for the factory, model resolution, and the
 > 3-table config model. Scope checks (`verify_provider_access` /
 > `verify_model_access` / `check_scope_access`) are enforced on every entry point.
+>
+> Providers, models and task assignments are canonical under `/ai`; the old
+> `/ai-config/{providers,models,task-assignments}` paths remain mounted for one
+> compatibility window and answer with `Deprecation` / `Sunset` headers.
+> Product-specific config (`summary`, `settings`, `default-for-task`, `usage`
+> and `provider-presets`) stays under `/ai-config`.
 
 | Method | Path | Auth | Body / Query | Response |
 |---|---|---|---|---|
-| `POST` | `/ai-config/providers` | `check_scope_access` | `AIProviderCreate` | `AIProviderResponse` (`201`) |
+| `POST` | `/ai/providers` | `check_scope_access` | `AIProviderCreate` | `AIProviderResponse` (`201`) |
 | `GET` | `/ai-config/provider-presets` | any | — | `ProviderPresetsResponse` (setup tile surface: enabled presets + disabled-with-reason; metadata only) |
-| `POST` | `/ai-config/providers/{preset_key}/setup` | any (USER scope) | `ProviderSetupRequest` (`api_key`, `name?`, `options{curated_ids, bind_chat, bind_vision, bind_stt}`) | `ProviderSetupResponse` — fetch-first validation; 404 unknown preset; 422 `{code, suspected_vendor, message}` on classified failure (nothing persisted); 400 SSRF-guard violation |
-| `PUT` | `/ai-config/providers/{provider_id}/set-default` | `verify_provider_access` + USER-scope owner | `ProviderSetDefaultRequest` (`model_name`, `task?="default"`) | `ProviderSetDefaultResponse` — capability-guarded; 409 cross-provider model; 422 capability/unknown-task |
-| `GET` | `/ai-config/providers` | any | `tenant_id?`, `user_id?`, `scope?`, `is_active?=true`, `include_models?=false` | `List[AIProviderResponse]` |
-| `GET` | `/ai-config/providers/{provider_id}` | `verify_provider_access` | — | `AIProviderResponse` |
-| `GET` | `/ai-config/providers/{provider_id}/with-models` | `verify_provider_access` | — | `AIProviderWithModelsResponse` |
-| `PUT` | `/ai-config/providers/{provider_id}` | `check_scope_access` | `AIProviderUpdate` | `AIProviderResponse` |
-| `DELETE` | `/ai-config/providers/{provider_id}` | `check_scope_access` | — | `204` |
-| `GET` | `/ai-config/providers/{provider_id}/fetch-external-models` | `verify_provider_access` | — | list of upstream model descriptors (SSRF-guarded; 502 on upstream failure) |
-| `POST` | `/ai-config/providers/{provider_id}/models` | `verify_provider_access` | `AIModelCreate` | `AIModelResponse` (`201`) |
-| `GET` | `/ai-config/providers/{provider_id}/models` | `verify_provider_access` | `is_active?=true` | `List[AIModelResponse]` |
-| `GET` | `/ai-config/models/{model_id}` | `verify_model_access` | — | `AIModelResponse` |
-| `PUT` | `/ai-config/models/{model_id}` | `verify_model_access` | `AIModelUpdate` | `AIModelResponse` |
-| `DELETE` | `/ai-config/models/{model_id}` | `verify_model_access` | — | `204` |
-| `POST` | `/ai-config/task-assignments` | `check_scope_access` | `AITaskAssignmentCreate` | `AITaskAssignmentResponse` (`201`) |
-| `GET` | `/ai-config/task-assignments` | any | `tenant_id?`, `user_id?`, `scope?`, `task_type?`, `include_revoked?=false` | `List[AITaskAssignmentResponse]` |
-| `GET` | `/ai-config/task-assignments/{assignment_id}` | `check_scope_access` | — | `AITaskAssignmentResponse` |
-| `PUT` | `/ai-config/task-assignments/{assignment_id}` | `check_scope_access` | `AITaskAssignmentUpdate` | `AITaskAssignmentResponse` |
-| `DELETE` | `/ai-config/task-assignments/{assignment_id}` | `check_scope_access` | — | `204` — revokes (`revoked_at`), the row is never deleted |
-| `GET` | `/ai-config/task-assignments/active/{task_type}` | any | `tenant_id?`, `user_id?` | `AITaskAssignmentResponse` |
+| `POST` | `/ai/providers/{preset_key}/setup` | any (USER scope) | `ProviderSetupRequest` (`api_key`, `name?`, `options{curated_ids, bind_chat, bind_vision, bind_stt}`) | `ProviderSetupResponse` — fetch-first validation; 404 unknown preset; 422 `{code, suspected_vendor, message}` on classified failure (nothing persisted); 400 SSRF-guard violation |
+| `PUT` | `/ai/providers/{provider_id}/set-default` | `verify_provider_access` + USER-scope owner | `ProviderSetDefaultRequest` (`model_name`, `task?="default"`) | `ProviderSetDefaultResponse` — capability-guarded; 409 cross-provider model; 422 capability/unknown-task |
+| `GET` | `/ai/providers` | any | `tenant_id?`, `user_id?`, `scope?`, `is_active?=true`, `include_models?=false` | `List[AIProviderResponse]` |
+| `GET` | `/ai/providers/{provider_id}` | `verify_provider_access` | — | `AIProviderResponse` |
+| `GET` | `/ai/providers/{provider_id}/with-models` | `verify_provider_access` | — | `AIProviderWithModelsResponse` |
+| `PUT` | `/ai/providers/{provider_id}` | `check_scope_access` | `AIProviderUpdate` | `AIProviderResponse` |
+| `DELETE` | `/ai/providers/{provider_id}` | `check_scope_access` | — | `204` |
+| `GET` | `/ai/providers/{provider_id}/fetch-external-models` | `verify_provider_access` | — | list of upstream model descriptors (SSRF-guarded; 502 on upstream failure) |
+| `POST` | `/ai/providers/{provider_id}/models` | `verify_provider_access` | `AIModelCreate` | `AIModelResponse` (`201`) |
+| `GET` | `/ai/providers/{provider_id}/models` | `verify_provider_access` | `is_active?=true` | `List[AIModelResponse]` |
+| `GET` | `/ai/models/{model_id}` | `verify_model_access` | — | `AIModelResponse` |
+| `PUT` | `/ai/models/{model_id}` | `verify_model_access` | `AIModelUpdate` | `AIModelResponse` |
+| `DELETE` | `/ai/models/{model_id}` | `verify_model_access` | — | `204` |
+| `POST` | `/ai/tasks` | `check_scope_access` | `AITaskAssignmentCreate` | `AITaskAssignmentResponse` (`201`) |
+| `GET` | `/ai/tasks` | any | `tenant_id?`, `user_id?`, `scope?`, `task_type?`, `include_revoked?=false` | `List[AITaskAssignmentResponse]` |
+| `GET` | `/ai/tasks/{assignment_id}` | `check_scope_access` | — | `AITaskAssignmentResponse` |
+| `PUT` | `/ai/tasks/{assignment_id}` | `check_scope_access` | `AITaskAssignmentUpdate` | `AITaskAssignmentResponse` |
+| `DELETE` | `/ai/tasks/{assignment_id}` | `check_scope_access` | — | `204` — revokes (`revoked_at`), the row is never deleted |
+| `GET` | `/ai/tasks/active/{task_type}` | any | `tenant_id?`, `user_id?` | `AITaskAssignmentResponse` |
 | `GET` | `/ai-config/summary` | any | `tenant_id?`, `user_id?`, `scope?` | `AIConfigSummary` |
 | `PUT` | `/ai-config/settings` | `check_scope_access` | `AIConfigUpdate` (query: `tenant_id?`, `user_id?`, `scope?=tenant`) | `204` |
 | `GET` | `/ai-config/default-for-task/{task_type}` | any | `tenant_id?`, `user_id?` | `{provider, model?}` |
@@ -1386,28 +1425,34 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 | `DELETE` | `/ai/prices/{override_id}` | ADMIN / SYSTEM_ADMIN | — | `204` | Delete one tenant override. |
 | `GET` | `/ai/usage/costs` | ADMIN / SYSTEM_ADMIN | `window_days?=30`, `tenant_id?` | `CostsOut` | Per-provider/model call cost with priced/unpriced counts; costs stay null when unpriced. |
 
-### `ai-assistance` — chatbot, Magic Fill, HITL, transcription
+### `chat` — chatbot, Magic Fill, HITL, transcription
 
 > The chatbot is agentic with a hard human-in-the-loop wall: the AI proposes
 > actions via task cards, the user reviews them in a modal and explicitly
 > approves/cancels/rejects. The AI never writes clinical data directly. See
 > [AI_SYSTEM.md](AI_SYSTEM.md).
+>
+> **Canonical paths:** `/chat/*` and
+> `/tools/catalog`. The former `/ai-assistance/*` paths remain as deprecated
+> duplicate routes for one compatibility window; every alias response carries
+> `Deprecation: @1797033600` and `Sunset: Wed, 30 Jun 2027 00:00:00 GMT`.
+> Clients should move to the canonical paths.
 
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
-| `POST` | `/ai-assistance/assist` | any | `AIAssistanceRequest` | `AIAssistanceResponse` | Non-streaming assistance (form filling, icons, SVG, chat). |
-| `POST` | `/ai-assistance/stream` | any | `AIAssistanceRequest` | SSE `text/event-stream` | Streaming chat. Rejects `task_type != "chat"` with 400. Stable SSE error codes: `connection`, `auth`, `rate_limit`, `timeout`, `generic`, `guard`. Per-session single-flight: a second concurrent turn on the same session is rejected with 409 before the stream starts. |
-| `GET` | `/ai-assistance/sessions` | any | query: `patient_id?` | `List[ChatSessionSchema]` | Tenant-scoped. |
-| `GET` | `/ai-assistance/sessions/{session_id}/messages` | any (ownership verified in service) | — | `List[ChatMessageSchema]` | The active-path walk, variant-decorated (`parent_id` / `variant_index` / `variant_count` / `sibling_ids`). |
-| `POST` | `/ai-assistance/messages/{message_id}/edit` | any | `{content: str, context?}` | SSE `text/event-stream` | Edit-and-resend as a branch: new user sibling under the same parent, pointer flip, fresh turn; old subtree kept as a variant. 400 on non-user targets, 404 foreign. |
-| `POST` | `/ai-assistance/messages/{message_id}/regenerate` | any | `{context?}` (optional body) | SSE `text/event-stream` | New assistant sibling under the target user message — earlier replies stay switchable variants. 400 on non-user targets. |
-| `POST` | `/ai-assistance/messages/{message_id}/select` | any | — | `List[ChatMessageSchema]` | Level-flip exactly one branch pointer; returns the re-walked decorated path. |
-| `GET` | `/ai-assistance/sessions/{session_id}/tree` | any | — | `ChatTreeSchema` | Read-only `{active_root_id, nodes[]}` branch-tree projection. |
-| `DELETE` | `/ai-assistance/sessions/{session_id}` | any (ownership verified in service) | — | `{success: true}` |  |
-| `GET` | `/ai-assistance/tools` | any | query: `patient_id` *, `examination_id?` | `List[AIAssistanceToolSchema]` | Built-in tools + integration-aggregated tools (failures logged, not raised). |
-| `POST` | `/ai-assistance/sessions/{session_id}/tasks/{proposal_id}/resolve` | any | `HitlResolutionRequest` (CONFIRMED/DISMISSED) | `{success, task}` | HITL resolution into the `proposals` row. Idempotent: repeating the recorded outcome returns the stored card (200); a conflicting decision on a terminal proposal is 409. Does NOT perform the underlying write (the frontend commits via canonical REST). |
-| `POST` | `/ai-assistance/sessions/{session_id}/resume` | any | `HitlResumeRequest` | SSE `text/event-stream` | Agent continuation after one or more HITL task cards are resolved. Guards: session ownership, target message must exist + have tasks, all tasks must be terminal. |
-| `POST` | `/ai-assistance/transcribe` | any | multipart: `file` | `{text, success}` | Speech-to-text. MIME allowlist (webm/ogg/mp4/mpeg/x-m4a/wav/x-wav/flac) + size guard (`AI_STT_MAX_AUDIO_BYTES`, default 20 MiB). Audio is **ephemeral** — never persisted. Resolves a `transcription` task assignment (model advertising `audio_input`). 415 / 400 / 413 / 502 error codes. |
+| `POST` | `/chat/assist` | any | `AIAssistanceRequest` | `AIAssistanceResponse` | Non-streaming assistance (form filling, icons, SVG, chat). |
+| `POST` | `/chat/stream` | any | `AIAssistanceRequest` | SSE `text/event-stream` | Streaming chat. Rejects `task_type != "chat"` with 400. Stable SSE error codes: `connection`, `auth`, `rate_limit`, `timeout`, `generic`, `guard`. Per-session single-flight: a second concurrent turn on the same session is rejected with 409 before the stream starts. |
+| `GET` | `/chat/sessions` | any | query: `patient_id?` | `List[ChatSessionSchema]` | Tenant-scoped. |
+| `GET` | `/chat/sessions/{session_id}/messages` | any (ownership verified in service) | — | `List[ChatMessageSchema]` | The active-path walk, variant-decorated (`parent_id` / `variant_index` / `variant_count` / `sibling_ids`). |
+| `POST` | `/chat/messages/{message_id}/edit` | any | `{content: str, context?}` | SSE `text/event-stream` | Edit-and-resend as a branch: new user sibling under the same parent, pointer flip, fresh turn; old subtree kept as a variant. 400 on non-user targets, 404 foreign. |
+| `POST` | `/chat/messages/{message_id}/regenerate` | any | `{context?}` (optional body) | SSE `text/event-stream` | New assistant sibling under the target user message — earlier replies stay switchable variants. 400 on non-user targets. |
+| `POST` | `/chat/messages/{message_id}/select` | any | — | `List[ChatMessageSchema]` | Level-flip exactly one branch pointer; returns the re-walked decorated path. |
+| `GET` | `/chat/sessions/{session_id}/tree` | any | — | `ChatTreeSchema` | Read-only `{active_root_id, nodes[]}` branch-tree projection. |
+| `DELETE` | `/chat/sessions/{session_id}` | any (ownership verified in service) | — | `{success: true}` |  |
+| `GET` | `/tools/catalog` | any | query: `patient_id` *, `examination_id?` | `List[AIAssistanceToolSchema]` | Built-in tools + integration-aggregated tools (failures logged, not raised). Canonical AI tool catalog. |
+| `POST` | `/chat/sessions/{session_id}/tasks/{proposal_id}/resolve` | any | `HitlResolutionRequest` (CONFIRMED/DISMISSED) | `{success, task}` | HITL resolution into the `proposals` row. Idempotent: repeating the recorded outcome returns the stored card (200); a conflicting decision on a terminal proposal is 409. Does NOT perform the underlying write (the frontend commits via canonical REST). |
+| `POST` | `/chat/sessions/{session_id}/resume` | any | `HitlResumeRequest` | SSE `text/event-stream` | Agent continuation after one or more HITL task cards are resolved. Guards: session ownership, target message must exist + have tasks, all tasks must be terminal. |
+| `POST` | `/chat/transcribe` | any | multipart: `file` | `{text, success}` | Speech-to-text. MIME allowlist (webm/ogg/mp4/mpeg/x-m4a/wav/x-wav/flac) + size guard (`AI_STT_MAX_AUDIO_BYTES`, default 20 MiB). Audio is **ephemeral** — never persisted. Resolves a `transcription` task assignment (model advertising `audio_input`). 415 / 400 / 413 / 502 error codes. |
 
 ---
 

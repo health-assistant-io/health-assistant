@@ -62,6 +62,9 @@ class Permission(enum.StrEnum):
     AI_CONFIG_READ = "ai:config_read"
     AI_CONFIG_WRITE = "ai:config_write"
 
+    PERSONA_READ = "persona:read"
+    PERSONA_WRITE = "persona:write"
+
     INTEGRATION_CONNECT = "integration:connect"
     INTEGRATION_MANAGE = "integration:manage"
     INTEGRATION_CONSENT = "integration:consent"
@@ -138,6 +141,10 @@ PERMISSION_GROUPS: dict[str, tuple[Permission, ...]] = {
         Permission.AI_USE,
         Permission.AI_CONFIG_READ,
         Permission.AI_CONFIG_WRITE,
+    ),
+    "persona": (
+        Permission.PERSONA_READ,
+        Permission.PERSONA_WRITE,
     ),
     "integration": (
         Permission.INTEGRATION_CONNECT,

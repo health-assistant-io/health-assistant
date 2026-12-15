@@ -41,11 +41,14 @@ print_help() {
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
 source "$SCRIPT_DIR/lib-docker.sh"
+
 
 # ── flags ───────────────────────────────────────────────────────────────────
 NO_PULL=0 NO_WAIT=0
 IMAGE_TAG_ARG="" ALLOW_ROOT="${ALLOW_ROOT:-}"
+case "${ALLOW_ROOT:-}" in 1|true|TRUE|yes|YES) ALLOW_ROOT=1 ;; *) ALLOW_ROOT="" ;; esac
 IMAGE_ARGS=()   # --image values (KEY=REF), resolved after the config load
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -76,11 +79,14 @@ fi
 [ -n "$ALLOW_ROOT" ] && echo -e "${YELLOW}--allow-root: continuing as root (CI/disposable use only).${NC}"
 
 check_cwd
+take_install_lock "$(cd "$SCRIPT_DIR/.." && pwd)"
+
 check_docker
 [ "$DOCKER_COMPOSE_CMD" = "docker compose" ] \
     || die "Docker Compose v2 ('docker compose') is required; legacy docker-compose v1 cannot run the standalone stack."
 [ -f "$ENV_FILE" ] \
     || die "${ENV_FILE} not found — this is not an existing install. Run scripts/install.sh first."
+normalize_env_inline_comments
 
 # ── product config (installer.json ships with the bundle) ───────────────────
 HEALTH_PATH="$(json_field installer.json healthPath)"; [ -n "$HEALTH_PATH" ] || HEALTH_PATH="/health"
@@ -190,39 +196,33 @@ CURRENT_BACKEND_PIN="$(env_value HA_BACKEND_IMAGE '')"
 CURRENT_FRONTEND_PIN="$(env_value HA_FRONTEND_IMAGE '')"
 STAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-move_pin() { # ENV_VAR NEW_PIN CURRENT_PIN LABEL
+persist_pin() { # ENV_VAR NEW_PIN CURRENT_PIN LABEL
     local VAR="$1" NEW="$2" OLD="$3" LABEL="$4"
-    if [ -z "$NEW" ]; then
-        return 0
-    fi
-    if [ "$NEW" = "$OLD" ]; then
-        echo -e "${GREEN}Keeping the current ${LABEL} pin: ${OLD}${NC}"
-        return 0
-    fi
-    # Keep the previous pin (rollback): a comment in .env (compose ignores
-    # comments) plus the printed rollback command.
+    [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] || return 0
     if [ -n "$OLD" ]; then
         printf '# previous %s (kept by scripts/update.sh %s): %s\n' \
             "$VAR" "$STAMP" "$OLD" >> "$ENV_FILE"
     fi
     set_env_value "$VAR" "$NEW"
-    echo -e "${GREEN}${LABEL} pin moved: ${OLD:-<none>} → ${NEW}${NC}"
+    echo -e "${GREEN}${LABEL} pin saved: ${OLD:-<none>} → ${NEW}${NC}"
 }
 
-PINS_MOVED=0
+PIN_WILL_MOVE=0
+TAGPART=""
 if [ -n "$NEW_BACKEND_PIN" ] || [ -n "$NEW_FRONTEND_PIN" ]; then
     if [ -n "$NEW_BACKEND_PIN" ] && [ "$NEW_BACKEND_PIN" != "$CURRENT_BACKEND_PIN" ]; then
-        PINS_MOVED=1
-        move_pin HA_BACKEND_IMAGE "$NEW_BACKEND_PIN" "$CURRENT_BACKEND_PIN" "backend"
+        PIN_WILL_MOVE=1
+        export HA_BACKEND_IMAGE="$NEW_BACKEND_PIN"
+        echo -e "${GREEN}Backend pin will move: ${CURRENT_BACKEND_PIN:-<none>} → ${NEW_BACKEND_PIN}${NC}"
     fi
     if [ -n "$NEW_FRONTEND_PIN" ] && [ "$NEW_FRONTEND_PIN" != "$CURRENT_FRONTEND_PIN" ]; then
-        PINS_MOVED=1
-        move_pin HA_FRONTEND_IMAGE "$NEW_FRONTEND_PIN" "$CURRENT_FRONTEND_PIN" "frontend"
+        PIN_WILL_MOVE=1
+        export HA_FRONTEND_IMAGE="$NEW_FRONTEND_PIN"
+        echo -e "${GREEN}Frontend pin will move: ${CURRENT_FRONTEND_PIN:-<none>} → ${NEW_FRONTEND_PIN}${NC}"
     fi
     # Record the release tag for the operator (the IMAGE_TAG seam). For a
     # --image-tag run this is the tag itself; for digest pins it is the tag
-    # the ref carries.
-    TAGPART=""
+    # the ref carries. Persisted only after the stack is healthy.
     if [ -n "$IMAGE_TAG_ARG" ]; then
         TAGPART="${IMAGE_TAG_ARG#v}"
     else
@@ -230,19 +230,15 @@ if [ -n "$NEW_BACKEND_PIN" ] || [ -n "$NEW_FRONTEND_PIN" ]; then
             *@sha256:*) TAGPART="${NEW_BACKEND_PIN%%@*}"; TAGPART="${TAGPART##*:}" ;;
         esac
     fi
-    if [ -n "$TAGPART" ] && [ "$TAGPART" != "$(env_value "$IMAGE_ENV" '')" ]; then
-        set_env_value "$IMAGE_ENV" "$TAGPART"
-    fi
-    if [ "$PINS_MOVED" -eq 1 ] && [ -n "$CURRENT_BACKEND_PIN$CURRENT_FRONTEND_PIN" ]; then
-        echo -e "${YELLOW}Rollback (previous pins kept in ${ENV_FILE}):${NC}"
-        echo "  bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}"
+    if [ "$PIN_WILL_MOVE" -eq 1 ] && [ -n "$CURRENT_BACKEND_PIN$CURRENT_FRONTEND_PIN" ]; then
+        echo -e "${YELLOW}Rollback on failure: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}"
     fi
 else
     echo -e "${GREEN}No new pin found — refreshing the current release.${NC}"
 fi
 
-BACKEND_PIN="$(env_value HA_BACKEND_IMAGE '')"
-FRONTEND_PIN="$(env_value HA_FRONTEND_IMAGE '')"
+BACKEND_PIN="${NEW_BACKEND_PIN:-$CURRENT_BACKEND_PIN}"
+FRONTEND_PIN="${NEW_FRONTEND_PIN:-$CURRENT_FRONTEND_PIN}"
 
 # ── upgrade pre-flight (read-only): refuse a pre-0.9 database early ──────────
 run_upgrade_preflight
@@ -309,6 +305,14 @@ if [ "$NO_PULL" -eq 0 ]; then
     fi
 fi
 
+# Non-secret keys introduced by this release are added only after the image
+# pull; the installed tree's example tells new from existing keys.
+if [ -n "${PREVIOUS_TREE:-}" ]; then
+    for ex in docker/.env.production.example .env.production.example docker/.env.example; do
+        [ -f "$ex" ] && { backfill_env "$ex" "$PREVIOUS_TREE/$ex" "$ENV_FILE"; break; }
+    done
+fi
+
 # One-time ADR-0022 DB/role rename (neuro_* → neuronection_*), before the
 # stack boots against the new names. No-op on fresh installs and re-runs.
 migrate_legacy_db_names
@@ -317,14 +321,40 @@ echo -e "${GREEN}Recreating the standalone stack...${NC}"
 if ! run_compose up -d; then
     echo -e "${RED}docker compose up -d failed (exit above).${NC}" >&2
     report_stack_failure
-    echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=<previous pin> --image frontend=<previous pin>${NC}" >&2
+    echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
     exit 3
+fi
+# nginx resolves `backend` once at startup. A recreated backend gets a new
+# container IP, and the old nginx keeps the stale one (502 on /health and
+# /ready). Recreate it after the backend so the upstream is resolved again.
+if run_compose config --services 2>/dev/null | grep -qx nginx; then
+    if ! run_compose up -d --force-recreate nginx >/dev/null; then
+        echo -e "${RED}could not recreate nginx after the backend restart.${NC}" >&2
+        report_stack_failure
+        exit 3
+    fi
 fi
 
 if [ "$NO_WAIT" -eq 0 ]; then
-    wait_for_backend_healthy || exit 3
-    wait_for_ready "$READY_URL" "$READY_HOST" || exit 3
+    if ! wait_for_backend_healthy; then
+        echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
+        exit 3
+    fi
+    if ! wait_for_ready "$READY_URL" "$READY_HOST"; then
+        echo -e "${YELLOW}Rollback: bash scripts/update.sh --image backend=${CURRENT_BACKEND_PIN:-<previous pin>} --image frontend=${CURRENT_FRONTEND_PIN:-<previous pin>}${NC}" >&2
+        exit 3
+    fi
 fi
+
+if [ "$PIN_WILL_MOVE" -eq 1 ]; then
+    persist_pin HA_BACKEND_IMAGE "$NEW_BACKEND_PIN" "$CURRENT_BACKEND_PIN" "backend"
+    persist_pin HA_FRONTEND_IMAGE "$NEW_FRONTEND_PIN" "$CURRENT_FRONTEND_PIN" "frontend"
+    if [ -n "$TAGPART" ] && [ "$TAGPART" != "$(env_value "$IMAGE_ENV" '')" ]; then
+        set_env_value "$IMAGE_ENV" "$TAGPART"
+    fi
+fi
+
+write_install_state "$(pwd)" "${HTTP_PORT}" "${MANIFEST_VERSION:-}"
 
 echo
 echo -e "${GREEN}Update complete.${NC}"

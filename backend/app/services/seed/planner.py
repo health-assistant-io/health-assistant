@@ -76,7 +76,12 @@ from app.models.fhir.medication import MedicationCatalog
 from app.models.fhir.vaccine import VaccineCatalog
 from app.models.seed_source_model import SeedSource, SeedSourceVersion
 from app.services.seed.concepts import _seed_edge_identity
-from app.services.seed.identity import find_identity_row, identity_id
+from app.services.seed.identity import (
+    find_identity_row,
+    find_unit_row,
+    identity_id,
+    unit_seed_key,
+)
 from app.services.seed.provenance import ENTITY_TYPE_MODELS, get_provenance
 
 logger = logging.getLogger(__name__)
@@ -426,6 +431,7 @@ class SeedPackPlanner:
         always carries its ``tenant_id``."""
         self._providers: dict[tuple[str, str], list[_Provider]] = {}
         self._prior_keys: dict[tuple[str, str], uuid.UUID | None] = {}
+        self._item_index: dict[str, dict[str, dict[str, Any]]] = {}
 
     @property
     def priority(self) -> int:
@@ -441,6 +447,7 @@ class SeedPackPlanner:
         scope = self.source.scope.value if self.source is not None and self.source.scope else None
         self._providers = await _load_providers(self.session)
         await self._load_prior_keys()
+        self._item_index = self._build_item_index()
         plan = PackPlan(
             pack_id=str(self.pack.manifest.get("id")),
             pack_version=str(self.pack.manifest.get("version")),
@@ -500,6 +507,18 @@ class SeedPackPlanner:
                 return edge_entity_id(item)
             if spec.stage == "biomarker_panels":
                 return panel_entity_id(item)
+            if spec.entity_type == "unit":
+                # Units have no ``seed_key`` column: an export carries the
+                # explicit id (the authoritative identity), a curated pack
+                # carries a valid ``unit:<key>``; a raw symbol is not a seed
+                # key and is resolved by ``find_unit_row`` instead.
+                explicit = item.get("id")
+                if explicit is not None:
+                    return uuid.UUID(str(explicit))
+                qualified = item.get("seed_key")
+                if not qualified:
+                    return None
+                return identity_id(str(qualified))
             if spec.entity_type is None or spec.model is None:
                 return None
             qualified = str(item.get("seed_key") or "")
@@ -541,10 +560,16 @@ class SeedPackPlanner:
                 "catalog",
             )
             for item in data.get(collection, []):
+                if entity_type == "unit":
+                    seed_key = str(
+                        item.get("seed_key") or unit_seed_key(str(item.get("symbol") or ""))
+                    )
+                else:
+                    seed_key = str(item.get("seed_key") or item.get("symbol") or item.get("slug"))
                 entry = ItemPlan(
                     stage=spec.stage,
                     entity_type=entity_type,
-                    seed_key=str(item.get("seed_key") or item.get("symbol") or item.get("slug")),
+                    seed_key=seed_key,
                     entity_id=await self._entity_id(sub_spec, item),
                     action=SeedItemAction.NOOP,
                     content_hash=content_hash(item),
@@ -571,11 +596,12 @@ class SeedPackPlanner:
             for p in self._providers.get((entry.entity_type, entry.seed_key), ())
             if self.source is None or p.source_id != self.source.id
         ]
-        if self._tenant_id is not None and entry.entity_id is not None:
-            # Tenant overlay isolation: provider claims are matched on the
-            # entity id (which encodes the scope) — another tenant's (or the
-            # system lane's) claim on the same seed key never enters this
-            # pack's precedence decision.
+        if entry.entity_id is not None:
+            # Scope isolation: provider claims are matched on the entity id
+            # (which encodes the scope) — another tenant's (or the system
+            # lane's) claim on the same seed key never enters this pack's
+            # precedence decision, and a tenant claim can never suppress the
+            # system lane's own item (or vice versa).
             providers = [
                 p for p in providers if p.entity_id is None or p.entity_id == entry.entity_id
             ]
@@ -619,7 +645,13 @@ class SeedPackPlanner:
             }
 
         existing = None
-        if spec.stage in REF_STAGES and entry.entity_id is not None:
+        if spec.entity_type == "unit":
+            # Units carry no ``seed_key`` column; resolve by explicit id, then
+            # by the unique symbol (never by deriving a UUID from the symbol).
+            existing = await find_unit_row(self.session, item)
+            if existing is not None:
+                entry.entity_id = existing.id
+        elif spec.stage in REF_STAGES and entry.entity_id is not None:
             # Edges carry no seed_key column (their identity is the
             # deterministic tuple id) — look the row up by id, system scope.
             # Tenant packs never carry ref stages (the capability matrix
@@ -937,6 +969,40 @@ class SeedPackPlanner:
             row = (await self.session.execute(stmt)).scalar_one_or_none()
         return row
 
+    def _build_item_index(self) -> dict[str, dict[str, dict[str, Any]]]:
+        """One ``seed_key → item`` map per stage, built once per plan.
+
+        The warnings pass needs the source item of every plan entry; scanning
+        every stage file per entry made a large pack quadratic. The index is
+        keyed exactly like the plan entries (``_entry_key`` /
+        ``_data_item_key``) so the lookup is O(1) and the first item of a
+        duplicated key wins, as the scan did.
+        """
+        index: dict[str, dict[str, dict[str, Any]]] = {}
+        for stage in self._pack_stages():
+            spec = STAGE_SPECS[stage]
+            stage_index: dict[str, dict[str, Any]] = {}
+            if spec.kind == "data":
+                for collection, rows in self.pack.stage_data(stage).items():
+                    for item in rows:
+                        key = self._data_item_key(stage, collection, item)
+                        if key:
+                            stage_index.setdefault(key, item)
+            else:
+                for item in self.pack.stage_items(stage):
+                    key = self._entry_key(spec, item)
+                    if key:
+                        stage_index.setdefault(key, item)
+            index[stage] = stage_index
+        return index
+
+    def _data_item_key(self, stage: str, collection: str, item: dict[str, Any]) -> str:
+        """The plan-entry key of a data-stage item (mirrors
+        ``_plan_default_catalog``)."""
+        if stage == "default_catalog" and collection == "units":
+            return str(item.get("seed_key") or unit_seed_key(str(item.get("symbol") or "")))
+        return str(item.get("seed_key") or item.get("symbol") or item.get("slug") or "")
+
     async def _near_duplicate_warnings(self, plan: PackPlan) -> list[dict]:
         """Homoglyph / near-duplicate name pairs (in-pack + against the DB)."""
         warnings: list[dict] = []
@@ -993,15 +1059,7 @@ class SeedPackPlanner:
         return item.get("name") or item.get("slug") or item.get("display")
 
     def _item_for(self, entry: ItemPlan) -> dict[str, Any] | None:
-        for parsed in self.pack.stage_files(entry.stage):
-            for item in parsed.items():
-                if self._entry_key(STAGE_SPECS[entry.stage], item) == entry.seed_key:
-                    return item
-        for rows in self.pack.stage_data(entry.stage).values():
-            for item in rows:
-                if str(item.get("seed_key") or item.get("symbol") or "") == entry.seed_key:
-                    return item
-        return None
+        return self._item_index.get(entry.stage, {}).get(entry.seed_key)
 
     async def _stage_db_names(self, spec: StageSpec) -> dict[str, set[str]]:
         """Normalized display name → seed keys of existing rows in the pack's

@@ -24,11 +24,12 @@ from __future__ import annotations
 
 import datetime
 import logging
+from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +43,17 @@ logger = logging.getLogger(__name__)
 _PUSH_HTTP_TIMEOUT = 8.0
 
 
+def _is_stale(target: MobilePushTarget) -> bool:
+    """Whether a failing target has outlived the app-binding freshness window."""
+    if target.last_seen_at is None:
+        return False
+    from app.core.config import get_settings
+
+    days = int(get_settings().NOTIFICATION_APP_BOUND_FRESHNESS_DAYS)
+    cutoff = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=days)
+    return target.last_seen_at < cutoff
+
+
 async def register_device(
     db: AsyncSession,
     *,
@@ -50,9 +62,13 @@ async def register_device(
     device_id: str,
     platform: str,
     endpoint_url: str,
+    integration_id: UUID | None = None,
+    challenge_id: str | None = None,
     encryption_pubkey: str | None = None,
     app_version: str | None = None,
     user_agent: str | None = None,
+    reminders_enabled: bool = False,
+    timezone: str | None = None,
 ) -> MobilePushTarget:
     """Upsert a device registration.
 
@@ -61,6 +77,16 @@ async def register_device(
     etc.) updates the existing row instead of duplicating. Uses Postgres
     ``INSERT ... ON CONFLICT ... DO UPDATE`` so concurrent registrations
     don't race.
+
+    ``challenge_id`` marks the endpoint **pending**: the row is inactive until
+    the caller that received that one-time challenge confirms it. Passing no
+    challenge registers an already-active endpoint (the user-session /
+    pre-handshake path). ``integration_id`` binds the (pending) endpoint to the instance that
+    registered it. ``reminders_enabled`` is the app's own medication-reminder
+    switch (default false), refreshed on every register/heartbeat; the server
+    only lets a bound app own reminders while it is true. ``timezone`` is the
+    device's IANA zone; an absent value on re-registration keeps the stored
+    zone so an older app cannot silently drop the timezone contract.
     """
     platform_norm = (platform or "").lower().strip()
     if platform_norm not in ("unifiedpush", "fcm"):
@@ -69,35 +95,43 @@ async def register_device(
         raise ValueError("endpoint_url is required.")
 
     now = datetime.datetime.now(datetime.UTC)
-    stmt = (
-        pg_insert(MobilePushTarget)
-        .values(
-            user_id=user_id,
-            tenant_id=tenant_id,
-            device_id=device_id,
-            platform=platform_norm,
-            endpoint_url=endpoint_url,
-            encryption_pubkey=encryption_pubkey,
-            app_version=app_version,
-            user_agent=user_agent,
-            is_active=True,
-            last_seen_at=now,
-        )
-        .on_conflict_do_update(
-            index_elements=["user_id", "device_id"],
-            set_={
-                "platform": platform_norm,
-                "endpoint_url": endpoint_url,
-                "encryption_pubkey": encryption_pubkey,
-                "app_version": app_version,
-                "user_agent": user_agent,
-                "is_active": True,
-                "last_seen_at": now,
-                "updated_at": now,
-            },
-        )
-        .returning(MobilePushTarget)
+    insert_stmt = pg_insert(MobilePushTarget).values(
+        user_id=user_id,
+        tenant_id=tenant_id,
+        integration_id=integration_id,
+        device_id=device_id,
+        platform=platform_norm,
+        endpoint_url=endpoint_url,
+        challenge_id=challenge_id,
+        encryption_pubkey=encryption_pubkey,
+        app_version=app_version,
+        user_agent=user_agent,
+        reminders_enabled=reminders_enabled,
+        timezone=timezone,
+        is_active=challenge_id is None,
+        last_seen_at=now,
     )
+    stmt = insert_stmt.on_conflict_do_update(
+        index_elements=["user_id", "device_id"],
+        set_={
+            "integration_id": integration_id,
+            "platform": platform_norm,
+            "endpoint_url": endpoint_url,
+            "challenge_id": challenge_id,
+            "encryption_pubkey": encryption_pubkey,
+            "app_version": app_version,
+            "user_agent": user_agent,
+            "reminders_enabled": reminders_enabled,
+            # Keep a zone the app reported earlier when this heartbeat
+            # omits the field (an older build, or a partial retry).
+            "timezone": func.coalesce(
+                insert_stmt.excluded.timezone, MobilePushTarget.timezone
+            ),
+            "is_active": challenge_id is None,
+            "last_seen_at": now,
+            "updated_at": now,
+        },
+    ).returning(MobilePushTarget)
     res = await db.execute(stmt)
     row = res.scalar_one()
     await db.commit()
@@ -109,6 +143,9 @@ async def unregister_device(db: AsyncSession, *, user_id: UUID, device_id: str) 
     exposed — the row is retained for audit + to detect a re-registration
     of the same device id (which re-activates it via the upsert above).
 
+    Clears any pending challenge so a cancelled registration can never be
+    confirmed after sign-out.
+
     Returns True if a row was deactivated, False if no such (user, device)
     pair exists."""
     now = datetime.datetime.now(datetime.UTC)
@@ -119,7 +156,7 @@ async def unregister_device(db: AsyncSession, *, user_id: UUID, device_id: str) 
             MobilePushTarget.device_id == device_id,
             MobilePushTarget.is_active.is_(True),
         )
-        .values(is_active=False, updated_at=now, last_seen_at=now)
+        .values(is_active=False, challenge_id=None, updated_at=now, last_seen_at=now)
     )
     await db.commit()
     return (res.rowcount or 0) > 0
@@ -141,11 +178,16 @@ async def list_devices(
 
 
 async def active_targets_for_user(db: AsyncSession, *, user_id: UUID) -> list[MobilePushTarget]:
-    """Read the active push targets for a user — used by the dispatch task."""
+    """Read the confirmed (active) push targets for a user — the dispatch task.
+
+    A pending registration (``challenge_id`` set) is never a delivery target:
+    the caller has not yet proved it receives pushes at that endpoint.
+    """
     res = await db.execute(
         select(MobilePushTarget).where(
             MobilePushTarget.user_id == user_id,
             MobilePushTarget.is_active.is_(True),
+            MobilePushTarget.challenge_id.is_(None),
         )
     )
     return list(res.scalars().all())
@@ -157,9 +199,21 @@ async def active_targets_for_user(db: AsyncSession, *, user_id: UUID) -> list[Mo
 
 
 async def dispatch(
-    db: AsyncSession, *, user_id: UUID, payload: dict[str, Any]
+    db: AsyncSession,
+    *,
+    user_id: UUID,
+    payload: dict[str, Any],
+    include_target_ids: Sequence[UUID] | None = None,
 ) -> list[dict[str, Any]]:
     """Push ``payload`` to every active device owned by ``user_id``.
+
+    ``include_target_ids`` names registrations to deliver to even though they
+    are no longer active. The integration-delete path deactivates a revoked
+    connection's targets immediately (so a lost phone cannot keep receiving
+    for the whole retention window) but still wants the one ``access_revoked``
+    notice to reach them; it carries those ids on the notification. After the
+    send, each still-unbound target is kept inactive. A target that re-bound to
+    a new integration in the meantime is left alone.
 
     Returns a list of per-device result dicts (``{device_id, platform,
     status, detail}``) for the delivery log. Never raises — a single
@@ -167,6 +221,19 @@ async def dispatch(
     task captures all exceptions and records them in the result.
     """
     targets = await active_targets_for_user(db, user_id=user_id)
+    present = {target.id for target in targets}
+    retire_ids = [tid for tid in (include_target_ids or []) if tid not in present]
+    if retire_ids:
+        # The revoked connection's registrations: reachable for this one
+        # notice, but deliberately excluded from ordinary dispatch above.
+        res = await db.execute(
+            select(MobilePushTarget).where(
+                MobilePushTarget.id.in_(retire_ids),
+                MobilePushTarget.user_id == user_id,
+                MobilePushTarget.challenge_id.is_(None),
+            )
+        )
+        targets.extend(res.scalars().all())
     results: list[dict[str, Any]] = []
     for target in targets:
         try:
@@ -196,6 +263,16 @@ async def dispatch(
                 }
             )
         except Exception as exc:
+            if _is_stale(target):
+                # Same prune as the Web Push 404/410 path: a device that has
+                # not checked in inside the freshness window and just failed
+                # delivery is treated as uninstalled, so it can no longer
+                # claim the patient's reminders.
+                target.is_active = False
+                logger.info(
+                    "Deactivated stale mobile push target %s after a failed send",
+                    target.device_id,
+                )
             logger.warning(
                 "Mobile push to device %s (%s) failed: %s",
                 target.device_id,
@@ -210,6 +287,22 @@ async def dispatch(
                     "detail": str(exc),
                 }
             )
+    if retire_ids:
+        # Security-first: retire even if this send failed — the endpoint
+        # belonged to a connector the user just deleted, so it must not keep
+        # receiving for the rest of the retention window. Only while still
+        # unbound: a re-registration onto a new integration keeps its target.
+        await db.execute(
+            update(MobilePushTarget)
+            .where(
+                MobilePushTarget.id.in_(retire_ids),
+                MobilePushTarget.integration_id.is_(None),
+            )
+            .values(
+                is_active=False,
+                updated_at=datetime.datetime.now(datetime.UTC),
+            )
+        )
     return results
 
 

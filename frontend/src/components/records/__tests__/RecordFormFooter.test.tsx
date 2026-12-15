@@ -133,11 +133,13 @@ describe('inline (HITL) placement', () => {
     // The picker gates Save: select an existing catalog item (type-ahead;
     // fireEvent — the option row is portal-rendered).
     const input = screen.getByRole('combobox', { name: 'search_placeholder' });
-    user.type(input, 'ibu');
+    await user.type(input, 'ibu');
     fireEvent.click(await screen.findByRole('option', { name: /Ibuprofen/ }));
     await waitFor(() =>
       expect(onStateChange).toHaveBeenCalledWith({ canSubmit: true, loading: false }),
     );
+    // Let the library picker's 150 ms blur timer settle before teardown.
+    await new Promise((resolve) => setTimeout(resolve, 200));
 
     // No formId: the button is a plain submit inside the form.
     const save = screen.getByRole('button', { name: 'Confirm' });

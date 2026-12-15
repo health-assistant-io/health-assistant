@@ -29,6 +29,7 @@ class PatientBase(BaseModel):
     )
     user_id: UUID | None = None
     gender: Gender
+    sex_at_birth: Gender | None = None
     birth_date: date | None = None
     mrn: str | None = Field(None, description="Medical Record Number")
     dashboard_layout: dict[str, Any] | None = Field(None, description="Custom dashboard layout")
@@ -59,6 +60,7 @@ class PatientUpdate(BaseModel):
 
     name: list[dict[str, Any]] | None = None
     gender: Gender | None = None
+    sex_at_birth: Gender | None = None
     birth_date: date | None = None
     mrn: str | None = None
     emergency_contact: dict[str, Any] | None = None

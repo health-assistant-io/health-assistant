@@ -66,6 +66,7 @@ from app.models.ai_provider_model import (
     AITaskAssignment,
 )
 from app.models.enums import AIModelCapability
+from app.services.audit.audit_service import log_audit_action
 
 logger = logging.getLogger(__name__)
 
@@ -520,6 +521,7 @@ async def setup_provider_from_preset(
     name: str | None = None,
     options: SetupOptions | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
+    actor: Any = None,
 ) -> SetupOutcome:
     """Run the §15 setup flow for one preset, at the requested scope
     (SYSTEM / TENANT / USER — the caller enforces role access).
@@ -773,6 +775,28 @@ async def setup_provider_from_preset(
         if assigned_decision:
             await db.flush()
 
+    if actor is not None:
+        await log_audit_action(
+            required=True,
+            session=db,
+            tenant_id=provider.tenant_id,
+            user_id=getattr(actor, "user_id", None),
+            action="ai.provider.setup",
+            resource_type="ai_provider",
+            resource_id=provider.id,
+            new_value={
+                "preset_key": preset_key,
+                "scope": scope.value if isinstance(scope, AIScope) else scope,
+                "catalog_count": len(persist_catalog) + len(decision_rows),
+                "curated_missed": curated_missed,
+                "assigned_chat_model": assigned["chat"],
+                "assigned_vision_model": assigned["vision"],
+                "assigned_stt_model": assigned["stt"],
+                "assigned_embeddings_model": assigned["embed"],
+                "assigned_decision_slots": assigned_decision or None,
+            },
+        )
+
     await db.commit()
 
     return SetupOutcome(
@@ -792,6 +816,8 @@ async def set_default_model(
     provider: AIProviderModel,
     model_name: str,
     task: str = "default",
+    *,
+    actor: Any = None,
 ) -> AIModel:
     """Bind one of the provider's models to a task slot at the PROVIDER's
     own scope (the endpoint enforces role access via ``check_scope_access``).
@@ -854,5 +880,20 @@ async def set_default_model(
         provider,
         model,
     )
+    if actor is not None:
+        await log_audit_action(
+            required=True,
+            session=db,
+            tenant_id=provider.tenant_id,
+            user_id=getattr(actor, "user_id", None),
+            action="ai.default.set",
+            resource_type="ai_provider",
+            resource_id=provider.id,
+            new_value={
+                "task": task,
+                "model_name": model.model_name,
+                "model_id": str(model.id),
+            },
+        )
     await db.commit()
     return model

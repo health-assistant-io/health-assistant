@@ -29,7 +29,9 @@
             {
               "id": "api-token",
               "purpose": "Greenhouse API token",
-              "domains": ["boards-api.greenhouse.io"]
+              "domains": [
+                "boards-api.greenhouse.io"
+              ]
             }
           ],
           "configSchema": {
@@ -76,7 +78,7 @@
       },
       {
         "name": "reserved-id-prefix-is-lint-layered",
-        "note": "DELIBERATE pass: the structural gate accepts the id shape (pattern only); reserved-prefix rejection (host-, neuro-) is a validator-owned lint recorded in the schema $comment — the checker asserts this case passes structure AND that the $comment names the lint.",
+        "note": "DELIBERATE pass: the structural gate accepts the id shape (pattern only); reserved-prefix rejection (host-, neuro-) is a validator-owned lint recorded in the schema $comment \u2014 the checker asserts this case passes structure AND that the $comment names the lint.",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -133,7 +135,7 @@
                 "summary": "Quick math in chat"
               },
               "el": {
-                "title": "Αριθμομηχανή"
+                "title": "\u0391\u03c1\u03b9\u03b8\u03bc\u03bf\u03bc\u03b7\u03c7\u03b1\u03bd\u03ae"
               }
             }
           }
@@ -191,7 +193,7 @@
       },
       {
         "name": "connector-with-docs-pointer",
-        "note": "The per-extension docs binding (plan 34 / guidelines/extension-docs.md): the pointer is the one fixed relative path; whether the referenced tree EXISTS and validates is host/wall-owned (registration, import, build gates) — structure here only pins the shape.",
+        "note": "The per-extension docs binding (plan 34 / guidelines/extension-docs.md): the pointer is the one fixed relative path; whether the referenced tree EXISTS and validates is host/wall-owned (registration, import, build gates) \u2014 structure here only pins the shape.",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -320,7 +322,9 @@
             {
               "id": "api-token",
               "purpose": "Greenhouse API token",
-              "domains": ["boards-api.greenhouse.io"]
+              "domains": [
+                "boards-api.greenhouse.io"
+              ]
             }
           ],
           "configSchema": {
@@ -363,7 +367,7 @@
     "invalid": [
       {
         "name": "miniapp-string-apiversion",
-        "because": "the mini-app kind KEEPS the ADR-0029 integer apiVersion — the envelope string is rejected",
+        "because": "the mini-app kind KEEPS the ADR-0029 integer apiVersion \u2014 the envelope string is rejected",
         "doc": {
           "apiVersion": "extension/v1",
           "kind": "mini-app",
@@ -420,7 +424,7 @@
       },
       {
         "name": "unknown-capability",
-        "because": "closed capability taxonomy — unknown ids are rejected, not ignored",
+        "because": "closed capability taxonomy \u2014 unknown ids are rejected, not ignored",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -492,7 +496,7 @@
       },
       {
         "name": "icon-svg-rejected",
-        "because": "raster-only data-URLs — SVG is the script vector (desktop precedent), structurally rejected",
+        "because": "raster-only data-URLs \u2014 SVG is the script vector (desktop precedent), structurally rejected",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -526,7 +530,7 @@
       },
       {
         "name": "docs-pointer-escape",
-        "because": "the docs pointer is the one fixed relative path 'docs/docs-tree.json' — escapes/renames are rejected structurally (the tree MUST exist at the contract location; the host's existence+validation check rides this shape)",
+        "because": "the docs pointer is the one fixed relative path 'docs/docs-tree.json' \u2014 escapes/renames are rejected structurally (the tree MUST exist at the contract location; the host's existence+validation check rides this shape)",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -560,7 +564,7 @@
       },
       {
         "name": "docs-pointer-url",
-        "because": "the docs pointer is a bundle-relative path, never a URL — remote doc trees are out of contract",
+        "because": "the docs pointer is a bundle-relative path, never a URL \u2014 remote doc trees are out of contract",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -594,7 +598,7 @@
       },
       {
         "name": "unknown-envelope-field",
-        "because": "additionalProperties false everywhere — no undocumented field survives",
+        "because": "additionalProperties false everywhere \u2014 no undocumented field survives",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -661,7 +665,7 @@
       },
       {
         "name": "bridge-without-inbound",
-        "because": "inbound-* capabilities are bridge-kind only — a bridge declares at least one",
+        "because": "inbound-* capabilities are bridge-kind only \u2014 a bridge declares at least one",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -722,7 +726,7 @@
       },
       {
         "name": "ui-custom-code-imported",
-        "because": "ui:custom-code is T1 bundled-only — absent from the importable enum",
+        "because": "ui:custom-code is T1 bundled-only \u2014 absent from the importable enum",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -755,7 +759,7 @@
       },
       {
         "name": "legacy-code-field-imported",
-        "because": "imported manifests never carry the deleted code field — rejected structurally (ADR-0029 rule)",
+        "because": "imported manifests never carry the deleted code field \u2014 rejected structurally (ADR-0029 rule)",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -825,7 +829,7 @@
       },
       {
         "name": "kindversion-on-miniapp",
-        "because": "the mini-app kind's refinement IS its apiVersion integer — no kindVersion field",
+        "because": "the mini-app kind's refinement IS its apiVersion integer \u2014 no kindVersion field",
         "doc": {
           "apiVersion": 1,
           "kindVersion": 1,
@@ -851,7 +855,7 @@
       {
         "name": "i18n-default-locale-titleless",
         "reject": "semantics",
-        "because": "the default-locale entry MUST carry a title (owner tightening 2026-10-19) — the hub renders it verbatim and its id fallback must stay unreachable; the cross-key rule is validator/wall-owned (contract.manifest_i18n_semantics)",
+        "because": "the default-locale entry MUST carry a title (owner tightening 2026-10-19) \u2014 the hub renders it verbatim and its id fallback must stay unreachable; the cross-key rule is validator/wall-owned (contract.manifest_i18n_semantics)",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -921,7 +925,7 @@
       },
       {
         "name": "i18n-title-over-eighty",
-        "because": "titles are declared 1..80 (limits.titleMaxChars) — an 81-char card title is rejected structurally",
+        "because": "titles are declared 1..80 (limits.titleMaxChars) \u2014 an 81-char card title is rejected structurally",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -988,7 +992,7 @@
       },
       {
         "name": "i18n-summary-over-two-hundred",
-        "because": "summaries are declared <= limits.summaryMaxChars (200) — the one-line card display string is capped structurally",
+        "because": "summaries are declared <= limits.summaryMaxChars (200) \u2014 the one-line card display string is capped structurally",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -1080,7 +1084,9 @@
             {
               "id": "api-token",
               "purpose": "Greenhouse API token",
-              "domains": ["boards-api.greenhouse.io"]
+              "domains": [
+                "boards-api.greenhouse.io"
+              ]
             }
           ],
           "configSchema": {
@@ -1159,7 +1165,7 @@
       },
       {
         "name": "bundled-bridge-webhook",
-        "note": "Bridges are T1-only in v1 (inbound-* outside the importable set) — the bridge kind is exercised through the bundled manifest.",
+        "note": "Bridges are T1-only in v1 (inbound-* outside the importable set) \u2014 the bridge kind is exercised through the bundled manifest.",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -1187,7 +1193,7 @@
     "invalid": [
       {
         "name": "bundled-inbound-on-connector",
-        "because": "inbound-* capabilities are bridge-kind only — the shared envelopeRules branch fires on bundled manifests too",
+        "because": "inbound-* capabilities are bridge-kind only \u2014 the shared envelopeRules branch fires on bundled manifests too",
         "doc": {
           "apiVersion": "extension/v1",
           "kindVersion": 1,
@@ -1222,7 +1228,7 @@
     ]
   },
   "sources": {
-    "against": "extension-sources.schema.json (root descriptor; desiredState against $defs.desiredStateDocument; localSource against $defs.localSourceDescriptor — dev/test only, hosts gate it off in production)",
+    "against": "extension-sources.schema.json (root descriptor; desiredState against $defs.desiredStateDocument; localSource against $defs.localSourceDescriptor \u2014 dev/test only, hosts gate it off in production)",
     "valid": [
       {
         "name": "release-tag-source",
@@ -1341,7 +1347,7 @@
       },
       {
         "name": "inline-token-as-slot",
-        "because": "a token VALUE cannot even be expressed as a slot reference (bounded id pattern) — inline secrets are structurally invalid",
+        "because": "a token VALUE cannot even be expressed as a slot reference (bounded id pattern) \u2014 inline secrets are structurally invalid",
         "doc": {
           "url": "https://github.com/example/career-connectors",
           "ref": {
@@ -1356,7 +1362,7 @@
       },
       {
         "name": "credential-value-field",
-        "because": "the credentials object has no value/token field — additionalProperties false rejects the smuggle",
+        "because": "the credentials object has no value/token field \u2014 additionalProperties false rejects the smuggle",
         "doc": {
           "url": "https://github.com/example/career-connectors",
           "ref": {
@@ -1372,19 +1378,19 @@
       },
       {
         "name": "subpath-traversal",
-        "because": "subpath segments cannot contain '..' — each segment starts alnum",
+        "because": "subpath segments cannot contain '..' \u2014 each segment starts alnum",
         "doc": {
           "url": "https://github.com/example/career-connectors",
           "ref": {
             "strategy": "release-tag"
           },
-          "subpath": "../../etc/passwd"
+          "subpath": "../../__fixture_outside__/sentinel"
         }
       },
       {
         "name": "local-path-traversal",
         "against": "localSource",
-        "because": "local paths are absolute and '..'-segment-free structurally — traversal is rejected at the seam, never filtered",
+        "because": "local paths are absolute and '..'-segment-free structurally \u2014 traversal is rejected at the seam, never filtered",
         "doc": {
           "local": {
             "path": "../outside/career-connector-template"
@@ -1398,7 +1404,7 @@
       {
         "name": "local-path-relative",
         "against": "localSource",
-        "because": "a local path must be absolute — a bare relative name is structurally invalid",
+        "because": "a local path must be absolute \u2014 a bare relative name is structurally invalid",
         "doc": {
           "local": {
             "path": "career-connector-template"
@@ -1411,7 +1417,7 @@
       },
       {
         "name": "root-rejects-local-source",
-        "because": "production descriptors are https-only: the root requires `url` and has no `local` property — a local-kind document never validates against the production root",
+        "because": "production descriptors are https-only: the root requires `url` and has no `local` property \u2014 a local-kind document never validates against the production root",
         "doc": {
           "local": {
             "path": "/home/dev/src/career-connector-template"
@@ -1446,7 +1452,7 @@
       {
         "name": "desired-state-remove-field",
         "against": "desiredState",
-        "because": "deletion is structurally inexpressible — reconcile never deletes data (D22)",
+        "because": "deletion is structurally inexpressible \u2014 reconcile never deletes data (D22)",
         "doc": {
           "schema": 1,
           "sources": [],
@@ -1466,7 +1472,7 @@
     ]
   },
   "sourceGrammar": {
-    "against": "extension_sources.py — the canonical parser (strategy resolution and archive extraction stay host/app-side)",
+    "against": "extension_sources.py \u2014 the canonical parser (strategy resolution and archive extraction stay host/app-side)",
     "module": "extension_sources.py",
     "caps": {
       "maxArchiveEntries": 512,
@@ -1712,6 +1718,30 @@
         "call": "parse_commit_sha",
         "value": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         "expect": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      },
+      {
+        "name": "archive-notice-root",
+        "call": "validate_archive_entry",
+        "value": "NOTICE",
+        "expect": "NOTICE"
+      },
+      {
+        "name": "archive-license-root",
+        "call": "validate_archive_entry",
+        "value": "LICENSE-CODE",
+        "expect": "LICENSE-CODE"
+      },
+      {
+        "name": "archive-notice-under-notices",
+        "call": "validate_archive_entry",
+        "value": "notices/loinc.txt",
+        "expect": "notices/loinc.txt"
+      },
+      {
+        "name": "archive-notice-nested",
+        "call": "validate_archive_entry",
+        "value": "notices/third-party/loinc.txt",
+        "expect": "notices/third-party/loinc.txt"
       }
     ],
     "invalid": [
@@ -1735,14 +1765,14 @@
       {
         "name": "url-file-scheme",
         "call": "parse_url",
-        "value": "file:///etc/seeds",
+        "value": "file:///__fixture__/seeds",
         "code": "NET_DENIED",
         "because": "file:// is a refused transport (D13)"
       },
       {
         "name": "url-file-scheme-uppercase",
         "call": "parse_url",
-        "value": "FILE:///etc/seeds",
+        "value": "FILE:///__fixture__/seeds",
         "code": "NET_DENIED",
         "because": "the scheme refusal is case-insensitive (no case-smuggled transport)"
       },
@@ -1775,14 +1805,14 @@
         "leak": [
           "leakme"
         ],
-        "because": "no query — the schema has no '?' in its path class"
+        "because": "no query \u2014 the schema has no '?' in its path class"
       },
       {
         "name": "url-fragment",
         "call": "parse_url",
         "value": "https://git.example.com/ext/repo#main",
         "code": "URI_INVALID",
-        "because": "no fragment — '#' is outside the allowlist"
+        "because": "no fragment \u2014 '#' is outside the allowlist"
       },
       {
         "name": "url-backslash",
@@ -1831,7 +1861,7 @@
         "call": "parse_source_ref",
         "value": "--upload-pack=evil",
         "code": "REF_INVALID",
-        "because": "a leading dash is an argv option injection — structurally impossible"
+        "because": "a leading dash is an argv option injection \u2014 structurally impossible"
       },
       {
         "name": "ref-interior-space",
@@ -1908,7 +1938,7 @@
         "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         "strategy": "commit-pin",
         "code": "REF_INVALID",
-        "because": "uppercase hex is a second spelling of one pin — refused"
+        "because": "uppercase hex is a second spelling of one pin \u2014 refused"
       },
       {
         "name": "ref-commit-pin-short",
@@ -1935,14 +1965,14 @@
       {
         "name": "subpath-traversal",
         "call": "parse_subpath",
-        "value": "../../etc/passwd",
+        "value": "../../__fixture_outside__/sentinel",
         "code": "SUBPATH_INVALID",
         "because": "'..' segments are refused"
       },
       {
         "name": "subpath-absolute",
         "call": "parse_subpath",
-        "value": "/etc/passwd",
+        "value": "/__fixture__/sentinel",
         "code": "SUBPATH_INVALID",
         "because": "a subpath is relative to the checkout root"
       },
@@ -1972,7 +2002,7 @@
         "call": "parse_subpath",
         "value": "packs/./core",
         "code": "SUBPATH_INVALID",
-        "because": "each segment starts alphanumeric — '.' is not a segment"
+        "because": "each segment starts alphanumeric \u2014 '.' is not a segment"
       },
       {
         "name": "subpath-interior-space",
@@ -1984,7 +2014,7 @@
       {
         "name": "archive-traversal",
         "call": "validate_archive_entry",
-        "value": "items/../../etc/passwd.json",
+        "value": "items/../../__fixture_outside__/sentinel.json",
         "code": "ARCHIVE_PATH_TRAVERSAL",
         "because": "a '..' segment is zip-slip"
       },
@@ -1998,14 +2028,14 @@
       {
         "name": "archive-absolute-directory",
         "call": "validate_archive_entry",
-        "value": "/etc/",
+        "value": "/__fixture__/",
         "code": "ARCHIVE_PATH_TRAVERSAL",
         "because": "an absolute directory entry leaves the pack namespace"
       },
       {
         "name": "archive-absolute",
         "call": "validate_archive_entry",
-        "value": "/etc/passwd.json",
+        "value": "/__fixture__/sentinel.json",
         "code": "ARCHIVE_PATH_TRAVERSAL",
         "because": "an absolute entry leaves the pack namespace"
       },
@@ -2141,7 +2171,7 @@
           "id": 9,
           "method": "cap.fs.read",
           "params": {
-            "path": "/etc/passwd"
+            "path": "/__fixture__/sentinel"
           }
         }
       },
@@ -2162,7 +2192,7 @@
       },
       {
         "name": "error-detail-string-form",
-        "because": "7E deletes the JSON-encoded-string detail — detail is a bounded object, never a string",
+        "because": "7E deletes the JSON-encoded-string detail \u2014 detail is a bounded object, never a string",
         "reject": "schema",
         "doc": {
           "v": 1,
@@ -2178,7 +2208,7 @@
       },
       {
         "name": "error-detail-unknown-key",
-        "because": "the detail vocabulary is closed — hosts stop inventing detail formats",
+        "because": "the detail vocabulary is closed \u2014 hosts stop inventing detail formats",
         "reject": "schema",
         "doc": {
           "v": 1,
@@ -2212,7 +2242,7 @@
       },
       {
         "name": "event-with-capability-method",
-        "because": "events are evt.* only — a capability method as event is a protocol violation",
+        "because": "events are evt.* only \u2014 a capability method as event is a protocol violation",
         "doc": {
           "v": 1,
           "type": "event",
@@ -2233,7 +2263,7 @@
       },
       {
         "name": "error-detail-message-over-cap",
-        "because": "the message diagnostic is capped — a raw exception string in message over the cap never crosses",
+        "because": "the message diagnostic is capped \u2014 a raw exception string in message over the cap never crosses",
         "reject": "schema",
         "doc": {
           "v": 1,
@@ -2252,7 +2282,7 @@
     ]
   },
   "entry": {
-    "against": "contract.validate_registration — the entry channel (plan 38 W4): bundle.files/bundle.symlinks materialize a temp bundle and the ONE registration decision runs against it (schema + entry path + tier provenance in one gate). expect.problems are substrings of the typed problems; a valid case must register clean. The desktop stack runs the same cases through discoverManifests (app-pack-entry-fixtures.test.ts).",
+    "against": "contract.validate_registration \u2014 the entry channel (plan 38 W4): bundle.files/bundle.symlinks materialize a temp bundle and the ONE registration decision runs against it (schema + entry path + tier provenance in one gate). expect.problems are substrings of the typed problems; a valid case must register clean. The desktop stack runs the same cases through discoverManifests (app-pack-entry-fixtures.test.ts).",
     "valid": [
       {
         "name": "entry-valid-file",
@@ -2264,11 +2294,24 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": { "code/entry.js": "handlers = {};" } }
+        "bundle": {
+          "files": {
+            "code/entry.js": "handlers = {};"
+          }
+        }
       },
       {
         "name": "entry-bundled-is-t1",
@@ -2281,18 +2324,31 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "extension.js"
         },
-        "bundle": { "files": { "extension.js": "export default {};" } }
+        "bundle": {
+          "files": {
+            "extension.js": "export default {};"
+          }
+        }
       }
     ],
     "invalid": [
       {
         "name": "entry-missing-file",
         "reject": "entry",
-        "because": "the entry must resolve to a regular file in the bundle — a missing entry rejects at registration, never at first spawn",
+        "because": "the entry must resolve to a regular file in the bundle \u2014 a missing entry rejects at registration, never at first spawn",
         "doc": {
           "apiVersion": 1,
           "kind": "mini-app",
@@ -2301,12 +2357,27 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": {} },
-        "expect": { "problems": ["is not a regular file"] }
+        "bundle": {
+          "files": {}
+        },
+        "expect": {
+          "problems": [
+            "is not a regular file"
+          ]
+        }
       },
       {
         "name": "entry-is-directory",
@@ -2320,17 +2391,34 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": { "code/entry.js/keep.txt": "x" } },
-        "expect": { "problems": ["is not a regular file"] }
+        "bundle": {
+          "files": {
+            "code/entry.js/keep.txt": "x"
+          }
+        },
+        "expect": {
+          "problems": [
+            "is not a regular file"
+          ]
+        }
       },
       {
         "name": "entry-symlink-in-bundle",
         "reject": "entry",
-        "because": "entries are lstat-regular only — an in-bundle symlink is refused before any resolution",
+        "because": "entries are lstat-regular only \u2014 an in-bundle symlink is refused before any resolution",
         "doc": {
           "apiVersion": 1,
           "kind": "mini-app",
@@ -2339,17 +2427,37 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": { "other.js": "handlers = {};" }, "symlinks": { "code/entry.js": "other.js" } },
-        "expect": { "problems": ["symlink component"] }
+        "bundle": {
+          "files": {
+            "other.js": "handlers = {};"
+          },
+          "symlinks": {
+            "code/entry.js": "other.js"
+          }
+        },
+        "expect": {
+          "problems": [
+            "symlink component"
+          ]
+        }
       },
       {
         "name": "entry-symlink-escape",
         "reject": "entry",
-        "because": "a symlink out of the bundle is refused by the component walk — never followed",
+        "because": "a symlink out of the bundle is refused by the component walk \u2014 never followed",
         "doc": {
           "apiVersion": 1,
           "kind": "mini-app",
@@ -2358,17 +2466,35 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": {}, "symlinks": { "code/entry.js": "../../../etc/passwd" } },
-        "expect": { "problems": ["symlink component"] }
+        "bundle": {
+          "files": {},
+          "symlinks": {
+            "code/entry.js": "../../../__fixture_outside__/sentinel"
+          }
+        },
+        "expect": {
+          "problems": [
+            "symlink component"
+          ]
+        }
       },
       {
         "name": "entry-symlinked-parent",
         "reject": "entry",
-        "because": "a symlinked parent directory is refused too — the walk checks every component",
+        "because": "a symlinked parent directory is refused too \u2014 the walk checks every component",
         "doc": {
           "apiVersion": 1,
           "kind": "mini-app",
@@ -2377,17 +2503,37 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": { "real/entry.js": "handlers = {};" }, "symlinks": { "code": "real" } },
-        "expect": { "problems": ["symlink component"] }
+        "bundle": {
+          "files": {
+            "real/entry.js": "handlers = {};"
+          },
+          "symlinks": {
+            "code": "real"
+          }
+        },
+        "expect": {
+          "problems": [
+            "symlink component"
+          ]
+        }
       },
       {
         "name": "entry-absolute-path",
         "reject": "schema",
-        "because": "relative paths only — absolute entry is rejected structurally",
+        "because": "relative paths only \u2014 absolute entry is rejected structurally",
         "doc": {
           "apiVersion": 1,
           "kind": "mini-app",
@@ -2396,17 +2542,32 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
-          "entry": "/etc/passwd"
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
+          "entry": "/__fixture__/sentinel"
         },
-        "bundle": { "files": {} },
-        "expect": { "problems": ["entry"] }
+        "bundle": {
+          "files": {}
+        },
+        "expect": {
+          "problems": [
+            "entry"
+          ]
+        }
       },
       {
         "name": "entry-traversal",
         "reject": "schema",
-        "because": "no .. segments — traversal is rejected structurally",
+        "because": "no .. segments \u2014 traversal is rejected structurally",
         "doc": {
           "apiVersion": 1,
           "kind": "mini-app",
@@ -2415,12 +2576,27 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/../entry.js"
         },
-        "bundle": { "files": {} },
-        "expect": { "problems": ["entry"] }
+        "bundle": {
+          "files": {}
+        },
+        "expect": {
+          "problems": [
+            "entry"
+          ]
+        }
       },
       {
         "name": "entry-oversize-path",
@@ -2434,17 +2610,32 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.js"
         },
-        "bundle": { "files": {} },
-        "expect": { "problems": ["entry"] }
+        "bundle": {
+          "files": {}
+        },
+        "expect": {
+          "problems": [
+            "entry"
+          ]
+        }
       },
       {
         "name": "tier-contradiction-t0",
         "reject": "entry",
-        "because": "tier is provenance from entry — a caller claim of T0 over a code-carrying bundle is a registration problem (H4)",
+        "because": "tier is provenance from entry \u2014 a caller claim of T0 over a code-carrying bundle is a registration problem (H4)",
         "tier": "T0",
         "doc": {
           "apiVersion": 1,
@@ -2454,17 +2645,34 @@
           "version": "1.0.0",
           "author": "Neuronection",
           "license": "Apache-2.0",
-          "capabilities": ["state"],
-          "i18n": { "defaultLocale": "en", "locales": { "en": { "title": "RefPack" } } },
+          "capabilities": [
+            "state"
+          ],
+          "i18n": {
+            "defaultLocale": "en",
+            "locales": {
+              "en": {
+                "title": "RefPack"
+              }
+            }
+          },
           "entry": "code/entry.js"
         },
-        "bundle": { "files": { "code/entry.js": "handlers = {};" } },
-        "expect": { "problems": ["provenance derives tier"] }
+        "bundle": {
+          "files": {
+            "code/entry.js": "handlers = {};"
+          }
+        },
+        "expect": {
+          "problems": [
+            "provenance derives tier"
+          ]
+        }
       }
     ]
   },
   "configEvolution": {
-    "law": "A configSchema change that invalidates stored instance config marks the instance needs-config — never silently defaulted (D6/D21). The checker proves the mechanism: the stored config validates against the original schema and FAILS against the evolved one, and needs-config is a charter status condition.",
+    "law": "A configSchema change that invalidates stored instance config marks the instance needs-config \u2014 never silently defaulted (D6/D21). The checker proves the mechanism: the stored config validates against the original schema and FAILS against the evolved one, and needs-config is a charter status condition.",
     "cases": [
       {
         "name": "required-field-added",

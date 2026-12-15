@@ -121,6 +121,19 @@ class AICallLog(Base, UUIDMixin, SystemScopeTenantMixin, UserMixin):
     )
     # No FK: the audit outlives the patient row (and non-clinical calls have none).
     patient_id = Column(UUID(as_uuid=True), nullable=True, index=True)
+    # Persona attribution (plan 87c §4.2). Nullable and deliberately FK-less:
+    # the operational ledger outlives persona config; ids/hashes only, never
+    # prompt text or tool arguments.
+    persona_id = Column(UUID(as_uuid=True), nullable=True)
+    persona_version_id = Column(UUID(as_uuid=True), nullable=True)
+    persona_locale_id = Column(UUID(as_uuid=True), nullable=True)
+    persona_locale = Column(String(20), nullable=True)
+    prompt_hash = Column(String(64), nullable=True)
+    skill_version_ids = Column(JSONB, nullable=True)
+    bound_tool_keys = Column(JSONB, nullable=True)
+    tool_policy_hash = Column(String(64), nullable=True)
+    fallback_from = Column(String(10), nullable=True)
+    fallback_to = Column(String(10), nullable=True)
     started_at = Column(DateTime(timezone=True), nullable=False)
     latency_ms = Column(Integer, nullable=False)
     prompt_tokens = Column(Integer, nullable=True)

@@ -73,6 +73,94 @@ async def _cleanup(*ids):
         await session.commit()
 
 
+async def _install_active_catalog_fixture() -> tuple[uuid.UUID, uuid.UUID]:
+    """Insert one active system catalog source/version (the gate's fact)."""
+    source_id = uuid.uuid4()
+    version_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO seed_sources (id, kind, uri, priority, scope, enabled) "
+                "VALUES (:id, 'default', 'app://default/seed-bundle', 0, 'system', true)"
+            ),
+            {"id": source_id},
+        )
+        await session.execute(
+            text(
+                "INSERT INTO seed_source_versions "
+                "(id, source_id, digest, status, contract_version, manifest) "
+                "VALUES (:id, :sid, :digest, 'approved', '1.0', '{\"role\":\"catalog\"}'::jsonb)"
+            ),
+            {"id": version_id, "sid": source_id, "digest": "f" * 64},
+        )
+        await session.execute(
+            text("UPDATE seed_sources SET current_version_id = :vid WHERE id = :id"),
+            {"vid": version_id, "id": source_id},
+        )
+        await session.commit()
+    return source_id, version_id
+
+
+async def _cleanup_active_catalog(source_id, version_id) -> None:
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text("UPDATE seed_sources SET current_version_id = NULL WHERE id = :id"),
+            {"id": source_id},
+        )
+        await session.execute(
+            text("DELETE FROM seed_source_versions WHERE id = :id"), {"id": version_id}
+        )
+        await session.execute(text("DELETE FROM seed_sources WHERE id = :id"), {"id": source_id})
+        await session.commit()
+
+
+async def _disable_active_catalogs() -> list[uuid.UUID]:
+    """Disable the system sources that currently satisfy the catalog gate.
+
+    The system-catalog step reads the *active* source, so this test owns that
+    fact. Rather than deleting every ``seed_sources`` row another module
+    committed, it disables exactly the rows the gate counts (the same predicate
+    ``catalog_is_empty`` uses) and returns their ids so the caller can restore
+    them — the shared DB is left as it was found.
+    """
+    async with AsyncSessionLocal() as session:
+        ids = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT s.id FROM seed_sources s "
+                        "JOIN seed_source_versions v ON v.id = s.current_version_id "
+                        "WHERE s.enabled IS TRUE AND s.scope = 'system' "
+                        "AND v.status = 'approved' "
+                        "AND (v.manifest->>'role' IS NULL OR v.manifest->>'role' = 'catalog')"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for source_id in ids:
+            await session.execute(
+                text("UPDATE seed_sources SET enabled = FALSE WHERE id = :id"),
+                {"id": source_id},
+            )
+        if ids:
+            await session.commit()
+    return list(ids)
+
+
+async def _restore_enabled_catalogs(source_ids: list[uuid.UUID]) -> None:
+    if not source_ids:
+        return
+    async with AsyncSessionLocal() as session:
+        for source_id in source_ids:
+            await session.execute(
+                text("UPDATE seed_sources SET enabled = TRUE WHERE id = :id"),
+                {"id": source_id},
+            )
+        await session.commit()
+
+
 # ---------- Role checklists: shape ----------
 
 
@@ -131,7 +219,50 @@ async def test_system_admin_role_has_system_steps():
     await _cleanup(("users", user_id), ("tenants", tenant_id))
 
 
-# ---------- Role steps: completion flips ----------
+@pytest.mark.asyncio
+async def test_system_catalog_seeded_tracks_the_active_catalog():
+    """A definition row is not a catalog: the step follows the gate's fact."""
+    disabled_source_ids = await _disable_active_catalogs()
+    tenant_id = user_id = marker_id = None
+    try:
+        tenant_id, user_id = await _make_tenant_and_user(Role.SYSTEM_ADMIN)
+        token = _make_token(Role.SYSTEM_ADMIN, user_id, tenant_id)
+        marker_id = uuid.uuid4()
+
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                text(
+                    "INSERT INTO biomarker_definitions "
+                    "(id, slug, name, coding_system, aliases, is_telemetry, scope) "
+                    "VALUES (:id, :slug, 'Orphan definition', 'CUSTOM', '[]'::jsonb, "
+                    "false, 'system')"
+                ),
+                {"id": marker_id, "slug": f"orphan-{marker_id.hex[:8]}"},
+            )
+            await session.commit()
+            steps = await SetupChecklistService(session).get_role_checklist(token)
+        by_id = {s.id: s.completed for s in steps}
+        assert by_id["system.catalog_seeded"] is False, "an orphan definition is not a catalog"
+
+        source_id, version_id = await _install_active_catalog_fixture()
+        try:
+            async with AsyncSessionLocal() as session:
+                steps = await SetupChecklistService(session).get_role_checklist(token)
+            by_id = {s.id: s.completed for s in steps}
+            assert by_id["system.catalog_seeded"] is True
+        finally:
+            await _cleanup_active_catalog(source_id, version_id)
+    finally:
+        cleanup: list[tuple[str, object]] = []
+        if marker_id is not None:
+            cleanup.append(("biomarker_definitions", marker_id))
+        if user_id is not None:
+            cleanup.append(("users", user_id))
+        if tenant_id is not None:
+            cleanup.append(("tenants", tenant_id))
+        if cleanup:
+            await _cleanup(*cleanup)
+        await _restore_enabled_catalogs(disabled_source_ids)
 
 
 @pytest.mark.asyncio
@@ -154,6 +285,79 @@ async def test_user_linked_self_patient_step_completes_when_patient_created():
         steps = await service.get_role_checklist(token)
     by_id = {s.id: s.completed for s in steps}
     assert by_id["user.linked_self_patient"] is True
+
+    await _cleanup(("fhir_patients", patient_id), ("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
+async def test_user_linked_self_patient_routes_to_link_not_create_when_incomplete():
+    """BUG-019: an invited member is never nudged straight into the create
+    modal — the link step opens the link flow even with no record yet."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.USER)
+    token = _make_token(Role.USER, user_id, tenant_id)
+    async with AsyncSessionLocal() as session:
+        steps = await SetupChecklistService(session).get_role_checklist(token)
+    step = next(s for s in steps if s.id == "user.linked_self_patient")
+    assert step.completed is False
+    assert step.payload_hint == {"route": "/patients?link=patient"}
+
+    await _cleanup(("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
+async def test_user_linked_self_patient_stays_unlinked_when_tenant_has_unlinked_record():
+    """An existing, not-yet-linked record stays incomplete and still routes to
+    the link flow (the linker is what attaches it — never a second record)."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.USER)
+    patient_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO fhir_patients (id, tenant_id, user_id, name, gender) "
+                "VALUES (:id, :tid, NULL, :name, 'FEMALE')"
+            ),
+            {"id": patient_id, "tid": tenant_id, "name": '{"family": "Spouse"}'},
+        )
+        await session.commit()
+
+        token = _make_token(Role.USER, user_id, tenant_id)
+        steps = await SetupChecklistService(session).get_role_checklist(token)
+    step = next(s for s in steps if s.id == "user.linked_self_patient")
+    assert step.completed is False
+    assert step.payload_hint == {"route": "/patients?link=patient"}
+
+    await _cleanup(("fhir_patients", patient_id), ("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
+async def test_admin_org_and_doctor_steps_are_optional_and_do_not_block():
+    """A household has no doctor directory entry to add; org/doctor are
+    optional so the mandatory completion ratio closes without inventing them."""
+    tenant_id, user_id = await _make_tenant_and_user(Role.ADMIN)
+    patient_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        await session.execute(
+            text(
+                "INSERT INTO fhir_patients (id, tenant_id, name, gender) "
+                "VALUES (:id, :tid, :name, 'MALE')"
+            ),
+            {"id": patient_id, "tid": tenant_id, "name": '{"family": "X"}'},
+        )
+        await session.commit()
+
+        token = _make_token(Role.ADMIN, user_id, tenant_id)
+        resp = await SetupChecklistService(session).get_checklist(token)
+
+    by_id = {s.id: s for s in resp.steps}
+    assert by_id["tenant.first_org"].optional is True
+    assert by_id["tenant.first_doctor"].optional is True
+    assert by_id["tenant.first_org"].completed is False
+    assert by_id["tenant.first_doctor"].completed is False
+    assert by_id["tenant.first_patient"].completed is True
+    # Org/doctor excluded: the only mandatory admin step left is the patient.
+    mandatory = [s for s in resp.steps if s.entity is None and not s.optional]
+    assert [s.id for s in mandatory] == ["tenant.first_patient"]
+    assert resp.completion == 1.0
 
     await _cleanup(("fhir_patients", patient_id), ("users", user_id), ("tenants", tenant_id))
 
@@ -661,7 +865,7 @@ async def test_extension_catalog_endpoint_returns_catalog(async_client):
 # test guards against. Update BOTH sides together if a route moves.
 EXPECTED_ROLE_ROUTES = {
     "user.preferences_language": "/settings/preferences",
-    "user.linked_self_patient": "/patients?new=patient",
+    "user.linked_self_patient": "/patients?link=patient",
     "tenant.first_org": "/organizations?new",
     "tenant.first_patient": "/patients?new=patient",
     "tenant.first_doctor": "/doctors?new=doctor",

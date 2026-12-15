@@ -756,7 +756,7 @@ async def _force(async_client, headers, tenant_id, user_id, enforced=True):
 @pytest.mark.asyncio
 async def test_admin_force_mfa_audited(async_client: AsyncClient, admin_and_target, no_rate_limit):
     tenant_id, sysadmin, target = admin_and_target
-    headers = await auth_headers(sysadmin)
+    headers = await auth_headers(sysadmin, step_up=True)
 
     ok = await _force(async_client, headers, tenant_id, target.id, True)
     assert ok.status_code == 200, ok.text
@@ -795,7 +795,9 @@ async def test_admin_force_scoping(async_client: AsyncClient, admin_and_target, 
 
     # Tenant ADMIN may enforce inside their own tenant.
     tenant_admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
-    ok = await _force(async_client, await auth_headers(tenant_admin), tenant_id, target.id, True)
+    ok = await _force(
+        async_client, await auth_headers(tenant_admin, step_up=True), tenant_id, target.id, True
+    )
     assert ok.status_code == 200
 
     # MANAGER / USER may not.
@@ -807,14 +809,14 @@ async def test_admin_force_scoping(async_client: AsyncClient, admin_and_target, 
     # ADMIN of a different tenant is refused (cross-tenant).
     other_admin = await create_user(role=Role.ADMIN)
     denied = await _force(
-        async_client, await auth_headers(other_admin), tenant_id, target.id, False
+        async_client, await auth_headers(other_admin, step_up=True), tenant_id, target.id, False
     )
     assert denied.status_code == 403
 
     # Unknown user in tenant → 404.
     stranger = await create_user()
     missing = await _force(
-        async_client, await auth_headers(tenant_admin), tenant_id, stranger.id, True
+        async_client, await auth_headers(tenant_admin, step_up=True), tenant_id, stranger.id, True
     )
     assert missing.status_code == 404
 

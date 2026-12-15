@@ -13,6 +13,7 @@ Pin the ``emit(dedup_key=..., dedup_ttl_seconds=...)`` contract:
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import timedelta
 
@@ -167,6 +168,30 @@ async def test_emit_collapses_duplicate_within_ttl_window(tenant_and_user):
 
 
 @pytest.mark.asyncio
+async def test_concurrent_emits_with_same_key_create_one_row(tenant_and_user):
+    """The durable claim arbitrates a race that lookup-then-insert missed."""
+    import asyncio
+
+    tenant_id, user_id = tenant_and_user
+    key = f"test:race:{uuid.uuid4()}"
+
+    first, second = await asyncio.gather(
+        _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300),
+        _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300),
+    )
+    assert first is not None and second is not None
+    assert first.id == second.id
+
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(Notification).where(Notification.dedup_key == key)))
+            .scalars()
+            .all()
+        )
+    assert len(rows) == 1
+
+
+@pytest.mark.asyncio
 async def test_emit_creates_new_row_after_ttl_expires(tenant_and_user, monkeypatch):
     """When the dedup_expires_at is in the past, a new emit creates a
     fresh row."""
@@ -174,6 +199,15 @@ async def test_emit_creates_new_row_after_ttl_expires(tenant_and_user, monkeypat
     # returning None — emit() catches Exception and logs.exception it.
     # Without this patch, a regression would surface as "second is None".
     import logging
+
+    from app.services.notifications import notification_service
+
+    async def _no_announce(*_args, **_kwargs):
+        """The Redis publish path is environment-dependent across test loops;
+        this test is about the dedup row, not fan-out."""
+        return None
+
+    monkeypatch.setattr(notification_service, "_announce", _no_announce)
 
     class _RaisingHandler(logging.Handler):
         def emit(self, record):
@@ -190,10 +224,20 @@ async def test_emit_creates_new_row_after_ttl_expires(tenant_and_user, monkeypat
         first = await _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300)
         assert first is not None
 
-        # Manually expire the first row.
+        # Manually expire the first row and its durable claim.
         async with AsyncSessionLocal() as db:
             first_row = await db.get(Notification, first.id)
             first_row.dedup_expires_at = utcnow() - timedelta(seconds=1)
+            from app.models.notification import NotificationDedupClaim
+
+            claim = (
+                await db.execute(
+                    select(NotificationDedupClaim).where(
+                        NotificationDedupClaim.notification_id == first.id
+                    )
+                )
+            ).scalar_one()
+            claim.expires_at = utcnow() - timedelta(seconds=1)
             await db.commit()
 
         second = await _emit_one(tenant_id, user_id, dedup_key=key, dedup_ttl_seconds=300)
@@ -301,6 +345,55 @@ def test_notification_to_payload_does_not_leak_digest_key():
     spec = NotificationSpec(title="x", digest_key="some:key")
     payload = spec.to_payload()
     assert "digest_key" not in payload
+
+
+@pytest.mark.asyncio
+async def test_emit_logs_never_include_the_title(tenant_and_user, caplog):
+    """W2 exit: the no-recipient and failure logs are PHI-free.
+
+    A medication reminder's title carries the medication name; neither
+    emission path may put it (or the body/payload) into the server log.
+    """
+    from app.services.notifications import notification_service
+
+    tenant_id, user_id = tenant_and_user
+    secret = "Zorblax XR 500 mg"
+
+    with caplog.at_level(logging.INFO):
+        no_recipient = await emit(
+            source=NotificationSource.SCHEDULED,
+            type=NotificationType.MEDICATION_REMINDER,
+            category=NotificationCategory.REMINDER,
+            title=secret,
+            body=secret,
+            tenant_id=tenant_id,
+            targets=[],
+        )
+    assert no_recipient is not None
+    assert str(no_recipient.id) in caplog.text
+    assert secret not in caplog.text
+
+    caplog.clear()
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError(f"announce failed: {secret}")
+
+    caplog.set_level(logging.ERROR)
+    import unittest.mock
+
+    with unittest.mock.patch.object(notification_service, "_announce", boom):
+        failed = await emit(
+            source=NotificationSource.SCHEDULED,
+            type=NotificationType.MEDICATION_REMINDER,
+            category=NotificationCategory.REMINDER,
+            title=secret,
+            body=secret,
+            tenant_id=tenant_id,
+            targets=[{"kind": RecipientKind.USER.value, "id": str(user_id)}],
+        )
+    assert failed is None
+    assert secret not in caplog.text
+    assert NotificationType.MEDICATION_REMINDER.value in caplog.text
 
 
 def test_digest_ttl_reads_settings_default():

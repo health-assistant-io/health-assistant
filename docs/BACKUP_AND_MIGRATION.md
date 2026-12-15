@@ -4,16 +4,18 @@ Conforms to the family backup-migration doc template.
 Cross-VM mechanics live in the canonical runbook:
 [`neuronection/self-host` → docs/migration.md](https://github.com/neuronection/self-host/blob/main/docs/migration.md).
 
+> **Operations:** install, update, roll back and restore with the [operations guide](user/operations.md).
+
 ## What one backup contains
 
 `bash scripts/backup.sh [output-dir]` produces an **encrypted**
 `health-assistant-<timestamp>.tar.gz`:
 
 - `database.dump` — `pg_dump` custom format of the Postgres database
-- `uploads.tar.gz` — the uploads volume (documents, OCR artifacts)
-- `manifest.json` — contents + versions (ledger row in `backup_runs.jsonl`)
+- `uploads.tar.gz` — the uploads volume (documents, OCR artifacts, persona media blobs/thumbnails under `tenants/<tenant>/persona-media/`; cloud object-store profiles keep those objects provider-durable)
+- `manifest.json` — contents + versions (ledger row in the `backup_runs` table)
 
-Archives never contain secrets; the root `.env` is excluded on purpose.
+Archives contain the root `.env` (mode 600) and are secret material: encrypt them whenever they leave the host, and never share one unencrypted.
 
 ## Off-host destination (set in the root `.env` or the shell)
 
@@ -22,22 +24,60 @@ local-only (non-DR: label it as such); off-host destinations
 (S3/Azure/rclone-style) make any VM replaceable. Schedule with cron —
 nightly is a sane default for health data.
 
+## Scheduling (opt-in, user-level)
+
+The installer never enables the same-host compose `backup` profile: it is a
+convenience copy, not disaster recovery. Instead install the per-user
+scheduler (no root):
+
+```bash
+scripts/install-backup-scheduler.sh            # systemd --user if available, else crontab
+scripts/install-backup-scheduler.sh --dry-run  # print the selected mode
+scripts/install-backup-scheduler.sh --uninstall
+```
+
+It reads `BACKUP_ENCRYPTION_KEY` (or `BACKUP_AGE_RECIPIENT`) and
+`BACKUP_DESTINATION` from the root `.env`, refuses to install without them,
+and writes a JSON marker the backup monitor reads. Point the app at the same
+marker with `HA_BACKUP_SCHEDULER_STATE` when it is not the default
+(`${XDG_STATE_HOME:-~/.local/state}/neuronection/health/backup-scheduler.json`).
+With no marker and no successful run, the monitor reports `no_scheduler`
+instead of a silent success.
+
+## Retention
+
+`BACKUP_KEEP=N` prunes older **local** archives after a successful run; the
+newest N are kept and remote copies are never pruned. The compose sidecar
+defaults to 14; choose a window that covers your restore-drill cadence.
+
+## Backup health monitor
+
+A Celery beat task (`app.workers.ops_tasks.check_backup_health`, hourly) reads
+`backup_runs` and reports `ok`, `stale` (last success > 48 h), `failed`,
+`unconfigured`, or `no_scheduler` on the SYSTEM_ADMIN status surface. Each
+transition into a problem state emits one SYSTEM notification (and the
+configured SMTP email, when present); repeated polls of the same state stay quiet.
+
+
 ## Restore
 
 ```bash
-bash scripts/restore.sh <archive.tar.gz> [--yes]
+bash scripts/restore.sh <archive.tar.gz> --target health_restored --yes [--with-env]
 ```
 
-Replaces the database and the uploads volume (the script stops the
-stack, restores, restarts, and waits for readiness). Encrypted archives
-decrypt first with the local age identity (`AGE_IDENTITY`, default
-`~/.config/age/keys.txt`).
+Restores into a **throwaway** database and never writes the live database or
+the uploads/object store; the switchover is a deliberate, separate step (see
+`docker/README.md`). `--with-env` writes the archived env beside the live one
+as `.env.restored` (mode 600, key-level diff, never over the live file).
+Encrypted archives (`.enc`) decrypt with `BACKUP_ENCRYPTION_KEY` (OpenSSL) or
+an age identity (`AGE_IDENTITY`, default `~/.config/age/keys.txt`).
 
 ## The data-key rule
 
-`HA_DATA_KEY` in the root `.env` encrypts columns at rest. It is **not**
-in the archive — when moving to another VM, copy the root `.env` (0600)
-to the new install **before** restoring, then fix host-specific values
+`HA_DATA_KEY` in the root `.env` encrypts columns at rest. It **is** in the
+archive (mode 600) — restore it with `--with-env`, or copy the root `.env`
+(0600) to the new install **before** restoring. Either way, fix host-specific
+values
 (`APP_URL` — drives Host validation, the setup link and CORS — plus
 ports and `HA_TRUSTED_PROXY_COUNT` when behind a proxy). Full runbook:
 [self-host migration guide](https://github.com/neuronection/self-host/blob/main/docs/migration.md).

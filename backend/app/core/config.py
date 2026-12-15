@@ -2,11 +2,12 @@
 import os
 import secrets
 from functools import lru_cache
+from ipaddress import ip_address
 from pathlib import Path
 from typing import ClassVar
 from urllib.parse import urlparse
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.ai.providers.presets_data import PRESETS as _CANONICAL_PRESETS
@@ -96,10 +97,23 @@ TOOLING_ENV_NAMES: frozenset[str] = frozenset(
 )
 
 
+def is_loopback_host(host: str) -> bool:
+    """Whether ``host`` is a loopback name/address (``localhost``, ``127/8``, ``::1``)."""
+    candidate = (host or "").strip().strip("[]").lower()
+    if not candidate:
+        return True
+    if candidate == "localhost" or candidate.endswith(".localhost"):
+        return True
+    try:
+        return ip_address(candidate).is_loopback
+    except ValueError:
+        return False
+
+
 class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Health Assistant"
-    VERSION: str = "0.12.2"
+    VERSION: str = "0.17.1"
     HA_APP_ENV: str = "development"
     DEBUG: bool = False
 
@@ -722,6 +736,23 @@ class Settings(BaseSettings):
     # operator explicitly enables them (e.g. behind an authenticated gateway).
     ENABLE_API_DOCS: bool = False
 
+    # --- Ops baseline (C4.6): Prometheus scrape surface --------------------
+    # ``/metrics`` is loopback-only by default. A remote scraper must present
+    # this env-pinned bearer token (never a DB setting — rotation is an env
+    # change + restart). Unset means remote scrapes are refused.
+    HA_METRICS_TOKEN: str = ""
+    # The 5xx alert threshold is evaluated in-process over a short rolling
+    # window; these are deliberately conservative so a spike alerts once.
+    HA_5XX_ALERT_RATE: float = 0.05
+    HA_5XX_ALERT_MIN_REQUESTS: int = 20
+
+    # --- Ops baseline (C4.7): backup scheduler marker ---------------------
+    # The opt-in user-level scheduler installer writes this JSON marker
+    # (``{"installed": true, "configured": true, ...}``). The backup monitor
+    # reads it to distinguish "no scheduler" from "stale/failed". Empty means
+    # the per-user XDG state path (``~/.local/state/neuronection/health``).
+    HA_BACKUP_SCHEDULER_STATE: str = ""
+
     # Audit 2026-08 AUTH-H1 + §16: number of TRUSTED reverse-proxy hops that
     # append to X-Forwarded-For (nginx/traefik + their LB). 0 = direct
     # exposure (the header is ignored; the socket peer is the rate-limit
@@ -740,6 +771,14 @@ class Settings(BaseSettings):
     HA_RATELIMIT_AI: int | None = None
     HA_RATELIMIT_MCP: int | None = None
     HA_RATELIMIT_DEFAULT: int | None = None
+    # Bridge/integration API proxy budget (unset ⇒ the route defaults in
+    # app/core/rate_limit.py: 300 sustained/min, 120 burst/10 s, 600/IP/min).
+    # A device cold start reads ~20 distinct endpoints plus retries; the old
+    # 60/min per-integration budget refused it and never recovered. The
+    # dedicated knobs win over HA_RATELIMIT_DEFAULT (bucket precedence).
+    HA_INTEGRATION_PROXY_RATE_LIMIT: int | None = None
+    HA_INTEGRATION_PROXY_RATE_BURST: int | None = None
+    HA_INTEGRATION_PROXY_RATE_IP: int | None = None
 
     # AI/OCR - OpenAI Compatible API (used as fallback if no database configuration exists)
     OCR_PROVIDER: str = "openai"
@@ -870,6 +909,22 @@ class Settings(BaseSettings):
     HA_SEED_SOURCE_ALLOW_PRIVATE: bool = False
     HA_SEED_FETCH_TIMEOUT_SECONDS: int = 300
     HA_SEED_FETCH_MAX_BYTES: int = 64 * 1024 * 1024
+    # Overlay-lane guardrails: the most enabled tenant-scope sources one tenant
+    # may register, and the minimum seconds between two syncs of the same
+    # tenant-scope source (0 disables either bound).
+    HA_SEED_TENANT_SOURCE_LIMIT: int = 20
+    HA_SEED_SYNC_MIN_INTERVAL_SECONDS: int = 60
+    # Where the image bakes the verified default catalog pack. The loader
+    # also honours a live environment value so a CLI invocation can point at
+    # a fixture bundle after Settings was constructed.
+    HA_SEED_BUNDLE_DIR: str = ""
+    # The dev-authoring catalog home (ADR-0078): a pack directory
+    # (``manifest.json`` + ``items/``) or a loose directory of
+    # ``*.json`` seed files. Development-only — a production boot refuses it;
+    # the image-baked ``HA_SEED_BUNDLE_DIR`` is the production catalog. The
+    # one resolver (``app.core.seed_pack.bundled.seed_content_home``) reads
+    # this before the baked bundle and the dev sibling checkout.
+    HA_SEEDS_DIR: str = ""
     MCP_CONNECTION_IDLE_TIMEOUT: int = 900
     MCP_PER_INSTANCE_CONCURRENCY: int = 4
     MCP_ALLOW_INSECURE_HTTP: bool = False
@@ -921,11 +976,16 @@ class Settings(BaseSettings):
     HA_EXPORT_MAX_MB: int = Field(default=1024, ge=1, le=1024)
 
     # Email
+    # ``SMTP_PASSWORD`` is an environment-only secret (never a DB setting,
+    # never logged). ``SMTP_TLS_MODE=none`` is refused for a non-loopback
+    # host — plaintext auth over the network is never acceptable.
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
-    SMTP_PASSWORD: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
     SMTP_FROM: str = "noreply@healthassistant.local"
+    SMTP_TLS_MODE: str = "starttls"  # starttls | ssl | none (loopback only)
+    SMTP_CA_FILE: str = ""  # pin a private CA bundle; empty = system trust
 
     # Web Push (VAPID)
     # Generate using: vapid --gen
@@ -942,6 +1002,44 @@ class Settings(BaseSettings):
     # same digest_key inside this window reuses one row). Clamped to
     # [60s, 7d] at read time by notification_service.
     NOTIFICATION_DEFAULT_DIGEST_TTL_SECONDS: int = 21600
+
+    # W2.0.10 — server kill-switch for the two new scheduled surfaces. OFF
+    # means the worker pass sends nothing (no escalation row, no digest
+    # row, no push/email); already-written dose events stay valid. This is
+    # the second, independent gate next to the app flag (plan §8).
+    NOTIFICATION_ESCALATION_ENABLED: bool = True
+    NOTIFICATION_DIGEST_ENABLED: bool = True
+
+    # W3.0.11 — named kill-switches for the bridge's new write/search
+    # surfaces. Off means that route answers 404 ``feature_disabled``; every
+    # pre-existing bridge route (document reads, exam read/create/delete)
+    # stays live. Defaults are **off** so an unset flag means the new surface
+    # does not ship; an operator opts in explicitly.
+    BRIDGE_EXAM_UPDATE_ENABLED: bool = False
+    BRIDGE_DOCUMENT_WRITES_ENABLED: bool = False
+    BRIDGE_SEARCH_ENABLED: bool = False
+    BRIDGE_TIMELINE_ENABLED: bool = False
+    BRIDGE_GRANTS_ENABLED: bool = False
+    # W3.4 — visit summary and the share-link surface are independent
+    # kill-switches (both default off, as every new bridge surface).
+    BRIDGE_SUMMARY_ENABLED: bool = False
+    BRIDGE_SHARE_ENABLED: bool = False
+
+    # Channel ownership (W2.0.7): when the companion app has a confirmed
+    # push endpoint registered through a bridge integration, the device owns
+    # that patient's medication reminders and the server suppresses its
+    # scheduled MEDICATION_REMINDER fan-out. Result, security and system
+    # kinds are never suppressed, and patients with no bound app keep server
+    # reminders. Set false to keep server reminders for app-bound patients
+    # too (rollback / operator override).
+    NOTIFICATION_SUPPRESS_APP_BOUND_MEDICATION_REMINDERS: bool = True
+
+    # An app binding is only trusted while the endpoint has checked in
+    # recently. A target whose last_seen_at is older than this window no
+    # longer owns the patient's reminders, so server reminders resume (and
+    # the dispatch failure path prunes it). Kept short because an uninstalled
+    # app must not silence reminders indefinitely.
+    NOTIFICATION_APP_BOUND_FRESHNESS_DAYS: int = Field(default=7, ge=1, le=90)
 
     @model_validator(mode="after")
     def _validate_vapid_keys(self) -> "Settings":
@@ -963,6 +1061,27 @@ class Settings(BaseSettings):
             )
         return self
 
+    @model_validator(mode="after")
+    def _validate_smtp_tls(self) -> "Settings":
+        """Bound ``SMTP_TLS_MODE`` to its vocabulary + the loopback-only plaintext rule.
+
+        STARTTLS with certificate verification is the default. ``none`` is
+        accepted only when the SMTP host is loopback (a local sink for
+        development/tests); refusing it elsewhere keeps credentials and mail
+        off a plaintext network path even when an operator mistypes the mode.
+        """
+        mode = (self.SMTP_TLS_MODE or "starttls").strip().lower()
+        if mode not in {"starttls", "ssl", "none"}:
+            raise ValueError(
+                f"SMTP_TLS_MODE must be one of starttls/ssl/none, got {self.SMTP_TLS_MODE!r}"
+            )
+        if mode == "none" and self.SMTP_HOST and not is_loopback_host(self.SMTP_HOST):
+            raise ValueError(
+                "SMTP_TLS_MODE='none' is only permitted for a loopback SMTP host; "
+                "use 'starttls' or 'ssl' for a remote server."
+            )
+        return self
+
     # Ports (for docker)
     BACKEND_PORT: int = 8000
     FRONTEND_PORT: int = 3000
@@ -980,6 +1099,9 @@ class Settings(BaseSettings):
         "HA_RATELIMIT_AI",
         "HA_RATELIMIT_MCP",
         "HA_RATELIMIT_DEFAULT",
+        "HA_INTEGRATION_PROXY_RATE_LIMIT",
+        "HA_INTEGRATION_PROXY_RATE_BURST",
+        "HA_INTEGRATION_PROXY_RATE_IP",
         mode="before",
     )
     @classmethod
@@ -989,7 +1111,8 @@ class Settings(BaseSettings):
         The standalone/prod compose files forward unset optional knobs as
         empty strings (``${HA_RATELIMIT_AUTH:-}``); without this the
         default deployment would die at boot on ``int('')`` instead of
-        keeping the route defaults.
+        keeping the route defaults. The integration-proxy knobs follow the
+        same compose contract.
         """
         if isinstance(value, str) and not value.strip():
             return None

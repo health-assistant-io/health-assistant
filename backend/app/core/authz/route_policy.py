@@ -186,6 +186,13 @@ RULES: tuple[RouteRule, ...] = (
     _auth_only("auth-step-up", "/auth/step-up", _POST_ONLY),
     _auth_only("auth-step-up-passkeys-options", "/auth/step-up/passkeys/options", _POST_ONLY),
     _auth_only("auth-step-up-passkeys-verify", "/auth/step-up/passkeys/verify", _POST_ONLY),
+    _auth_only("me-self-read", "/me", _READ_METHODS),
+    _rule(
+        "me-self-erase",
+        "/me",
+        _DELETE_ONLY,
+        delete=_p(Permission.LIFECYCLE_REQUEST, AccessScope.OWN),
+    ),
     _auth_only("me-self-service", "/me/{rest:path}", _ALL_METHODS),
     _auth_only("integration-principals-collection", "/integration-principals", _ALL_METHODS),
     _auth_only("integration-principals", "/integration-principals/{rest:path}", _ALL_METHODS),
@@ -728,6 +735,23 @@ RULES: tuple[RouteRule, ...] = (
         delete=_p(Permission.CATALOG_CREATE, AccessScope.GRANT),
     ),
     # --- AI -------------------------------------------------------------------
+    # Plan 89-4a (ADR-0084): canonical chat and tool-catalog paths carry the
+    # exact same permission/scope floor as the old-path ``/ai-assistance``
+    # alias they replace. ``/tools/catalog`` is the user-scope AI tool list.
+    _rule(
+        "chat",
+        "/chat/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_USE, AccessScope.GRANT),
+        write=_p(Permission.AI_USE, AccessScope.GRANT),
+        delete=_p(Permission.AI_USE, AccessScope.GRANT),
+    ),
+    _rule(
+        "tools-catalog",
+        "/tools/catalog",
+        _READ_METHODS,
+        read=_p(Permission.AI_USE, AccessScope.GRANT),
+    ),
     _rule(
         "ai-assistance",
         "/ai-assistance/{rest:path}",
@@ -735,6 +759,57 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.AI_USE, AccessScope.GRANT),
         write=_p(Permission.AI_USE, AccessScope.GRANT),
         delete=_p(Permission.AI_USE, AccessScope.GRANT),
+    ),
+    # Plan 89-4c (ADR-0084): the canonical provider/model/assignment paths
+    # carry the exact permission/scope floor of the old ``/ai-config`` alias
+    # they replace (the old-path generic rule below stays for the alias).
+    _rule(
+        "ai-providers",
+        "/ai/providers",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-providers-item",
+        "/ai/providers/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-models",
+        "/ai/models",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-models-item",
+        "/ai/models/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-tasks",
+        "/ai/tasks",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "ai-tasks-item",
+        "/ai/tasks/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
+        write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+        delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
     ),
     _rule(
         "ai-pricing",
@@ -751,6 +826,156 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.AI_CONFIG_READ, AccessScope.OWN),
         write=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
         delete=_p(Permission.AI_CONFIG_WRITE, AccessScope.OWN),
+    ),
+    # --- personas (plan 87c) ---------------------------------------------------
+    # Static paths precede the item shape so a persona id can never shadow
+    # ``bootstrap``/``default``/``tools``. User routes are OWN; tenant/system
+    # admin routes carry the matching TENANT/SYSTEM floor.
+    _rule(
+        "personas-bootstrap",
+        "/personas/bootstrap",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-default",
+        "/personas/default",
+        frozenset({"GET", "PUT"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-tools",
+        "/personas/tools",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-skills-catalog",
+        "/personas/skills/catalog",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-media-collection",
+        "/personas/media",
+        frozenset({"POST"}),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-media-item",
+        "/personas/media/{rest:path}",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-collection",
+        "/personas",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-item",
+        "/personas/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+        delete=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "admin-personas-tool-policy",
+        "/admin/personas/tool-policy",
+        frozenset({"GET", "PUT"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-default-lock",
+        "/admin/personas/default/lock",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-default",
+        "/admin/personas/default",
+        frozenset({"GET", "PUT"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-duplicate",
+        "/admin/personas/{persona_id}/duplicate",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-locales",
+        "/admin/personas/{persona_id}/locales",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-collection",
+        "/admin/personas",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-personas-item",
+        "/admin/personas/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+        delete=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-system-personas-tool-policy",
+        "/admin/system/personas/tool-policy",
+        frozenset({"GET", "PUT"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-default-lock",
+        "/admin/system/personas/default/lock",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-default",
+        "/admin/system/personas/default",
+        frozenset({"GET", "PUT"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-duplicate",
+        "/admin/system/personas/{persona_id}/duplicate",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-locales",
+        "/admin/system/personas/{persona_id}/locales",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-collection",
+        "/admin/system/personas",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-item",
+        "/admin/system/personas/{rest:path}",
+        _ALL_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
+        delete=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
     ),
     # --- integrations / extensions / cloud connectors --------------------------
     _rule(
@@ -926,6 +1151,12 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.USER_INVITE, AccessScope.TENANT),
     ),
     _rule(
+        "users-bulk",
+        "/users/bulk",
+        _POST_ONLY,
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
+    ),
+    _rule(
         "users-item-security-action",
         "/users/{user_id}/{action}",
         _POST_ONLY,
@@ -939,7 +1170,71 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
         delete=_p(Permission.USER_DEACTIVATE, AccessScope.TENANT),
     ),
+    # Plan 89-4b: canonical admin user paths. ``/admin/users`` mirrors the old
+    # ``/users`` tenant floor exactly (the alias and canonical must resolve to
+    # the same permission/scope); ``/admin/system/users`` is the system variant
+    # for an unscoped SYSTEM_ADMIN and carries the system floor.
+    _rule(
+        "admin-users-collection",
+        "/admin/users",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.USER_READ, AccessScope.TENANT),
+        write=_p(Permission.USER_INVITE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-users-bulk",
+        "/admin/users/bulk",
+        _POST_ONLY,
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-users-item-security-action",
+        "/admin/users/{user_id}/{action}",
+        _POST_ONLY,
+        write=_p(Permission.USER_DEACTIVATE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-users-item",
+        "/admin/users/{user_id}",
+        frozenset({"GET", "PUT", "DELETE"}),
+        read=_p(Permission.USER_READ, AccessScope.TENANT),
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.TENANT),
+        delete=_p(Permission.USER_DEACTIVATE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-system-users-collection",
+        "/admin/system/users",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.USER_READ, AccessScope.SYSTEM),
+        write=_p(Permission.USER_INVITE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-users-bulk",
+        "/admin/system/users/bulk",
+        _POST_ONLY,
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-users-item-security-action",
+        "/admin/system/users/{user_id}/{action}",
+        _POST_ONLY,
+        write=_p(Permission.USER_DEACTIVATE, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-users-item",
+        "/admin/system/users/{user_id}",
+        frozenset({"GET", "PUT", "DELETE"}),
+        read=_p(Permission.USER_READ, AccessScope.SYSTEM),
+        write=_p(Permission.USER_ROLE_ASSIGN, AccessScope.SYSTEM),
+        delete=_p(Permission.USER_DEACTIVATE, AccessScope.SYSTEM),
+    ),
     # --- instance admin ---------------------------------------------------------------
+    _rule(
+        "admin-system-status",
+        "/admin/system/status",
+        _READ_METHODS,
+        read=_p(Permission.SETTINGS_READ, AccessScope.SYSTEM),
+    ),
     _rule(
         "admin-system-storage",
         "/admin/system/storage",
@@ -1031,11 +1326,29 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.SEED_SOURCE_MANAGE, AccessScope.TENANT),
     ),
     _rule(
+        "seed-source-install-default",
+        "/admin/seed-sources/install-default",
+        _POST_ONLY,
+        write=_p(Permission.SEED_SOURCE_MANAGE, AccessScope.SYSTEM),
+    ),
+    _rule(
         "seed-source-collection",
         "/admin/seed-sources",
         frozenset({"GET", "POST"}),
         read=_p(Permission.SEED_SOURCE_READ, AccessScope.TENANT),
         write=_p(Permission.SEED_SOURCE_MANAGE, AccessScope.TENANT),
+    ),
+    _rule(
+        "admin-catalogs-status",
+        "/admin/catalogs/status",
+        _READ_METHODS,
+        read=_p(Permission.SEED_SOURCE_READ, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-catalogs-pickers",
+        "/admin/catalogs/pickers",
+        _READ_METHODS,
+        read=_p(Permission.SEED_SOURCE_READ, AccessScope.SYSTEM),
     ),
     _rule(
         "admin-catalog-import",
@@ -1164,12 +1477,16 @@ RULES: tuple[RouteRule, ...] = (
     _class_rule("public-root", "/", RouteClass.PUBLIC),
     _class_rule("public-health", "/health", RouteClass.PUBLIC),
     _class_rule("public-ready", "/ready", RouteClass.PUBLIC),
+    _class_rule("public-metrics", "/metrics", RouteClass.PUBLIC),
     _class_rule("public-smart-config", "/.well-known/smart-configuration", RouteClass.PUBLIC),
     _class_rule("public-config", "/config/public", RouteClass.PUBLIC),
     _class_rule("public-ai-presets", "/ai-config/provider-presets", RouteClass.PUBLIC),
     _class_rule("public-edge-schema", "/concept-edges/schema", RouteClass.PUBLIC),
     _class_rule("public-vapid-key", "/notifications/vapid-public-key", RouteClass.PUBLIC),
     _class_rule("public-fhir-metadata", "/fhir/R4/metadata", RouteClass.PUBLIC),
+    # The share page has no session principal by design: the fragment token
+    # plus passcode is the gate, and it reads only a stored snapshot.
+    _class_rule("public-share", "/share", RouteClass.PUBLIC),
     # Auth bootstrap (unauthenticated, rate-limited).
     _class_rule("auth-setup-status", "/auth/setup-status", RouteClass.PUBLIC_AUTH),
     _class_rule("auth-setup", "/auth/setup", RouteClass.PUBLIC_AUTH),

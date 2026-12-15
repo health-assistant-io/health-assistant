@@ -183,7 +183,7 @@ export function SearchLauncher() {
                 : 'text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-gray-300'
             }`}
           >
-            {t('common.global_search', 'Global Search')}
+            {t('common.global_search', 'Search records')}
           </button>
         </div>
 
@@ -197,7 +197,7 @@ export function SearchLauncher() {
             placeholder={
               searchMode === 'page' 
                 ? t('common.search_current_page', 'Search in current page...') 
-                : t('common.search_everything', 'Search across all records...')
+                : t('common.search_everything', 'Search patients, exams, documents and events...')
             }
             value={searchMode === 'page' ? pageSearchTerm : globalSearchTerm}
             onChange={(e) => {
@@ -237,7 +237,7 @@ export function SearchLauncher() {
               </div>
             ) : globalSearchTerm.length < 2 ? (
               <div className="p-8 text-center text-gray-400 dark:text-dark-muted">
-                <p className="text-sm">{t('common.type_to_search', 'Type at least 2 characters to search globally')}</p>
+                <p className="text-sm">{t('common.type_to_search', 'Type at least 2 characters to search')}</p>
               </div>
             ) : globalResults.length === 0 ? (
               <div className="p-8 text-center text-gray-400 dark:text-dark-muted">

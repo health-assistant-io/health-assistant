@@ -48,6 +48,18 @@ class ValidationError(DomainError):
     status_code = 400
 
 
+class PayloadTooLargeError(DomainError):
+    """The requested artifact exceeds a hard size cap (HTTP 413)."""
+
+    status_code = 413
+
+
+class RenderTimeoutError(DomainError):
+    """A bounded render did not finish in time (HTTP 504)."""
+
+    status_code = 504
+
+
 class ConflictError(DomainError):
     status_code = 409
 

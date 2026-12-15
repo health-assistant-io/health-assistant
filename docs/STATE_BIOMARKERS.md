@@ -50,7 +50,7 @@ State codes are drawn from standard code systems so FHIR interop is immediate â€
 | FHIR DataAbsentReason | `http://terminology.hl7.org/CodeSystem/data-absent-reason` | unknown, not-performed, inconclusive, not-applicable |
 | Custom | `urn:uuid:health-assistant:custom-state` | WITHIN_LIMITS / ABOVE_LIMIT / BELOW_LIMIT / TRACE / STRONGLY_REACTIVE |
 
-The catalog is seeded from `backend/data/seeds/biomarker_states.json` (22 codes covering microbiology, serology, susceptibility, qualitative presence, regulatory limits, and data-absent). Edit the JSON and restart to extend it; the seed is idempotent.
+The catalog is seeded from the seeds repository pack's `items/biomarker_states/biomarker_states.json` (22 codes covering microbiology, serology, susceptibility, qualitative presence, regulatory limits, and data-absent). Edit the pack and re-apply to extend it; the seed is idempotent.
 
 ## Declaring a STATE biomarker
 

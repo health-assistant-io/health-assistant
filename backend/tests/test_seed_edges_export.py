@@ -43,7 +43,7 @@ from app.models.enums import (
 from app.services.seed.service import SeedService
 from tests.seed_utils import seed_with_commit
 
-_SEEDS_DIR = Path(__file__).resolve().parent.parent / "data" / "seeds"
+_SEEDS_DIR = Path(__file__).resolve().parent / "fixtures" / "seed_catalog"
 
 
 def _usuffix(base: str) -> str:
@@ -295,16 +295,17 @@ _STAGES = (
 
 
 def _stage_args(svc: SeedService, stage: str) -> tuple:
-    """The parsed content of one stage's export file in ``svc.seeds_dir``."""
+    """The parsed content of one stage's file in the service's catalog home."""
+    from app.core.seed_pack.bundled import seed_item_bytes
     from app.core.seed_pack.items import REGISTRY
 
     file_for = {item.stage: item.filename for item in REGISTRY}
-    path = svc.seeds_dir / file_for[stage]
-    if not path.exists():
+    raw = seed_item_bytes(file_for[stage], svc.seeds_dir)
+    if raw is None:
         # the exporter does not cover every stage yet (states/OMB) — an
         # absent file is the old skip behavior, not an error
         return ({},) if stage == "default_catalog" else ([],)
-    data = json.loads(path.read_bytes())
+    data = json.loads(raw)
     return (data,) if stage == "default_catalog" else (data.get("items", []),)
 
 
@@ -437,7 +438,7 @@ async def test_export_curated_rows_carry_identity(seeded_db):
     # slug/name fallback for rows outside the curated identity)
     assert curated == sorted(curated), "items must sort by seed_key"
     metformin = next(it for it in meds["items"] if it.get("seed_key") == "medication:metformin")
-    assert metformin["coding_system"] == "atc" and metformin["code"] == "A10BA02"
+    assert "coding_system" not in metformin and "code" not in metformin
     assert uuid.UUID(metformin["id"]) == seed_key_uuid("medication", "metformin")
     # the mixed contract: a non-curated row is still exported, with its id
     # but without a seed_key (the curated identity is optional per row)

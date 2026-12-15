@@ -14,10 +14,12 @@ from typing import Any
 def ilike_pattern(q: str) -> str:
     """Build an ILIKE pattern from a user query (case-insensitive substring).
 
-    Mirrors the existing ``search.py`` / catalog convention (plain ``%{q}%``,
-    no special-char escaping) for consistency with the rest of the codebase.
+    ``%`` and ``_`` are LIKE wildcards; escaping them (Postgres treats
+    backslash as the default LIKE escape) keeps a user query a literal
+    substring instead of turning it into a full-table wildcard.
     """
-    return f"%{q}%"
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
 
 def code_text(code_col_value: Any) -> str:

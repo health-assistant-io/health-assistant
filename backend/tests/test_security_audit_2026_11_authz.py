@@ -277,6 +277,90 @@ async def test_self_delete_requires_password():
     erase.assert_not_awaited()
 
 
+def _self_delete_handler(module_name: str):
+    """The self-deletion endpoint on one of the two routes (plan 86d.2)."""
+    import importlib
+
+    module = importlib.import_module(f"app.api.v1.endpoints.{module_name}")
+    return (
+        module.delete_current_user_endpoint
+        if module_name == "users"
+        else module.delete_my_account_endpoint
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("module_name", ["users", "me"], ids=["users-me-alias", "me-canonical"])
+async def test_self_delete_password_failure_is_identical_on_both_routes(module_name):
+    """The canonical route and the deprecated alias share one handler.
+
+    A wrong password must take the same path on both: shared lockout counter,
+    403, and no erasure. This is the drift guard for plan 86d.2's alias.
+    """
+    from app.api.v1.endpoints import users as users_endpoint
+    from app.schemas.user import SelfDeleteRequest
+
+    user = MagicMock()
+    user.id = USER_ID
+    user.password_hash = get_password_hash("correct-password")
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.role = Role.USER.value
+
+    with (
+        patch.object(users_endpoint, "get_user_by_id", new=AsyncMock(return_value=user)),
+        patch.object(users_endpoint, "set_login_failures", new=AsyncMock()) as failures,
+        patch.object(users_endpoint, "run_erasure", new=AsyncMock()) as erase,
+        pytest.raises(HTTPException) as exc,
+    ):
+        await _self_delete_handler(module_name)(
+            SelfDeleteRequest(password="wrong-password"),
+            current_user=_token(),
+            db=MagicMock(),
+        )
+    assert exc.value.status_code == 403
+    failures.assert_awaited_once()
+    erase.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("module_name", ["users", "me"], ids=["users-me-alias", "me-canonical"])
+async def test_last_system_admin_refusal_is_identical_on_both_routes(module_name):
+    """The tenant-scoped last-admin guard fires on both deletion URLs.
+
+    The shared handler counts the remaining active SYSTEM_ADMIN rows; a zero
+    count must refuse with 409 *before* the cascade runs.
+    """
+    from app.api.v1.endpoints import users as users_endpoint
+    from app.schemas.user import SelfDeleteRequest
+
+    user = MagicMock()
+    user.id = USER_ID
+    user.password_hash = get_password_hash("correct-password")
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.role = Role.SYSTEM_ADMIN.value
+
+    remaining = MagicMock()
+    remaining.scalar_one.return_value = 0
+    db = MagicMock()
+    db.execute = AsyncMock(return_value=remaining)
+
+    with (
+        patch.object(users_endpoint, "get_user_by_id", new=AsyncMock(return_value=user)),
+        patch.object(users_endpoint, "reset_login_failures", new=AsyncMock()),
+        patch.object(users_endpoint, "run_erasure", new=AsyncMock()) as erase,
+        pytest.raises(HTTPException) as exc,
+    ):
+        await _self_delete_handler(module_name)(
+            SelfDeleteRequest(password="correct-password"),
+            current_user=_token(Role.SYSTEM_ADMIN.value),
+            db=db,
+        )
+    assert exc.value.status_code == 409
+    erase.assert_not_awaited()
+
+
 # ---------------------------------------------------------------------------
 # Setup token — localhost is not a bypass in production
 # ---------------------------------------------------------------------------

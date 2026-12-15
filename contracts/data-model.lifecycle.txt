@@ -26,6 +26,10 @@ auth_sessions       :: transient     refresh families; prunable once absolutely 
 fhir_patients        :: record       FHIR R4 Patient (tombstoned for 410 Gone)
 fhir_observations    :: record       FHIR R4 Observation / biomarker values
 fhir_medications     :: record       FHIR R4 MedicationStatement
+medication_dose_events :: record     patient-reported dose actions (taken/skipped/snoozed); erased with the patient/medication
+patient_summary_state :: operational  per-patient summary dirty watermark (derived; erased with the patient)
+visit_summary_cache :: transient      rendered visit-summary HTML/PDF (24 h TTL; prunable at any time)
+share_links          :: record         owner-created frozen summary snapshots; revoked/expired rows keep status until patient/tenant erasure
 fhir_allergy_intolerances :: record  FHIR R4 AllergyIntolerance
 fhir_diagnostic_reports :: record    FHIR R4 DiagnosticReport
 fhir_communications  :: record       FHIR R4 Communication
@@ -68,6 +72,20 @@ anatomy_structures   :: record       anatomy catalog
 anatomy_figures      :: record       anatomy figure catalog
 chat_sessions        :: record       chat conversations
 chat_messages        :: record       chat content blocks; erased with the session
+# --- personas (plan 87c) ---
+ai_personas          :: record       scoped persona identity rows; user/tenant cascade, tombstoned while pinned
+ai_persona_drafts    :: transient    per-persona staged identity/media/content draft; cleared on publish/discard, cascades with persona
+ai_persona_versions  :: record       immutable persona content versions
+ai_persona_locales   :: record       immutable localized persona metadata
+ai_persona_tool_rules :: record      persona tool intent rows
+ai_persona_skill_defaults :: record  persona-to-skill defaults
+ai_persona_defaults  :: record       per-user/tenant/system default pointer
+ai_persona_media_assets :: record    content-addressed uploaded avatar/tag assets; tenant cascade, reference-aware reclaim
+ai_skill_packs       :: record       scoped skill-pack identity rows
+ai_skill_pack_versions :: record     immutable skill-pack content versions
+ai_skill_pack_locales :: record      immutable localized skill-pack metadata
+ai_tool_policy_sets  :: record       tenant/system tool-ceiling sets
+ai_tool_policies     :: record       locked allow/deny rows in a tool ceiling
 notification_rules   :: record       user-owned threshold rules
 notification_triggers :: record      user-owned scheduled reminders
 
@@ -99,6 +117,7 @@ notifications        :: operational  notification events (fan-out children casca
 notification_recipients :: operational inbox state rows
 notification_deliveries :: operational per-channel delivery log
 notification_subscriptions :: operational Web Push (VAPID) subscriptions
+notification_dedup_claims :: transient TTL-bounded dedupe claims (one live row per tenant+key; re-claimable after expiry)
 mobile_push_targets  :: operational  native push device registrations
 integration_sync_logs :: operational append-only sync-run history
 integration_debug_logs :: operational debug-mode payload captures

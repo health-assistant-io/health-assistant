@@ -2,6 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { AuthShell } from '@neuronection/assistant-ui/auth-shell';
+import { HealthMark } from '@neuronection/assistant-ui';
+import { uiLocaleOptions } from '../../lib/uiLanguages';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
 import api, {
@@ -29,6 +32,7 @@ import {
 } from '../../services/ssoService';
 
 import Setup from './Setup';
+import packageJson from '../../../package.json';
 
 const SSO_POLL_INTERVAL_MS = 900;
 const SSO_FLOW_TIMEOUT_MS = 5 * 60 * 1000;
@@ -74,6 +78,8 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
   const { t } = useTranslation();
   const { login } = useAuthStore();
   const theme = useSettingsStore(state => state.theme);
+  const language = useSettingsStore(state => state.language);
+  const setLanguage = useSettingsStore(state => state.setLanguage);
   const [needsSetup, setNeedsSetup] = useState(false);
   // Stable identity for the setup node's "instance turned initialized"
   // flip-back (Setup's probe effect re-runs on it).
@@ -453,11 +459,34 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
     }
   };
 
+  const shell = (content: React.ReactNode) => (
+    <AuthShell
+      logo={<HealthMark size={28} theme={theme === 'dark' ? 'dark' : 'light'} />}
+      appName="Health Assistant"
+      tagline={t('auth.sign_in_title')}
+      homeHref="https://health-assistant.io"
+      homeLabel={t('auth.mainSite')}
+      language={language}
+      onLanguageChange={setLanguage}
+      languages={uiLocaleOptions.map((option) => ({
+        id: option.value,
+        label: option.label,
+        description: option.description,
+        ariaLabel: option.ariaLabel,
+      }))}
+      version={packageJson.version}
+      footerNote={t('auth.footerNote')}
+      copyright="© 2026 Neuronection"
+    >
+      {content}
+    </AuthShell>
+  );
+
   if (checking) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-dark-bg">
+    return shell(
+      <div className="flex items-center justify-center py-16">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
+      </div>,
     );
   }
 
@@ -508,9 +537,8 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
     const needsTotp = mfaMethods.length === 0 || mfaMethods.includes('totp');
     const allowsPasskey = mfaMethods.includes('webauthn');
     const totpOnlyUnavailable = !needsTotp && !allowsPasskey;
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-dark-bg">
-        <div className="max-w-md w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
+    return shell(
+      <div className="w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
           <div className="text-center mb-6">
             <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-12 h-12 mx-auto mb-3" alt="Health Assistant Logo" />
             <h1 className="text-2xl font-bold text-blue-600">
@@ -624,14 +652,12 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
               ← {t('auth.mfa_back', 'Back')}
             </button>
           </div>
-        </div>
-      </div>
+        </div>,
     );
   }
 
-  return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-dark-bg">
-      <div className="max-w-md w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
+  return shell(
+    <div className="w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
         <div className="text-center mb-8">
           <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-16 h-16 mx-auto mb-4" alt="Health Assistant Logo" />
           <h1 className="text-3xl font-bold text-blue-600">Health Assistant</h1>
@@ -770,8 +796,7 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
             <AppVersion />
           </div>
         </form>
-      </div>
-    </div>
+    </div>,
   );
 }
 

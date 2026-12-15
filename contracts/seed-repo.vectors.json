@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "contract": "seed-repo-vectors",
+  "digest": [
+    {
+      "name": "generic-vector-pack",
+      "source": "synthetic (family algorithm; no product content)",
+      "manifest": {
+        "id": "vector-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      },
+      "files": [
+        {
+          "path": "items/concepts/concepts.json",
+          "content": "{\n  \"metadata\": {\n    \"format\": \"concepts\",\n    \"format_version\": 1\n  },\n  \"items\": [\n    {\n      \"seed_key\": \"concept:vector\",\n      \"name\": \"Vector concept\"\n    }\n  ]\n}\n"
+        }
+      ],
+      "sha256": "0cd52eaf2d883c56c4fa309b77910a6a20f2c36ad0ce1e01663f942478cd4deb"
+    }
+  ],
+  "derive": [
+    {
+      "name": "derive-tenant-overlay-to-system",
+      "manifest": {
+        "id": "vector-tenant",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "tenant",
+        "priority": 500,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      },
+      "expected": {
+        "id": "vector-tenant",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      }
+    },
+    {
+      "name": "derive-system-priority-to-zero",
+      "manifest": {
+        "id": "vector-remote",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 100,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      },
+      "expected": {
+        "id": "vector-remote",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      }
+    },
+    {
+      "name": "derive-already-system-zero",
+      "manifest": {
+        "id": "vector-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      },
+      "expected": {
+        "id": "vector-pack",
+        "schema_version": "1.0",
+        "version": "1.0.0",
+        "license": "CC0-1.0",
+        "scope": "system",
+        "priority": 0,
+        "description": "Synthetic digest vector (no product content)",
+        "item_files": [
+          {
+            "path": "items/concepts/concepts.json",
+            "sha256": "9d3cefbe01104d331b903e57684460ddba2f9012d1bdf9f0be3b8efe412f02ff"
+          }
+        ]
+      }
+    }
+  ]
+}

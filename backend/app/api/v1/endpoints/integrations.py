@@ -6,17 +6,22 @@ import json
 import logging
 import os
 import secrets as _py_secrets
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import tenant_context
 from app.core.database import get_db
 from app.core.errors import DomainError
 from app.core.rate_limit import (
+    INTEGRATION_PROXY_BURST,
+    INTEGRATION_PROXY_BURST_WINDOW,
+    INTEGRATION_PROXY_IP_PER_MINUTE,
+    INTEGRATION_PROXY_SUSTAINED_PER_MINUTE,
     enforce_integration_rate_limit,
     rate_limit,
     rate_limit_integration,
@@ -50,6 +55,27 @@ _DOMAIN_ERROR_CODES = {
 # the bridge's post-decode document cap (its base64 inflates ~1.37x, so the
 # JSON body of a max document is ~34 MiB — allow headroom).
 _MACHINE_BODY_CAP_BYTES = 40 * 1024 * 1024
+
+
+def _revoked(disabled: bool) -> HTTPException:
+    """Typed ``integration_revoked`` refusal for a machine bridge request.
+
+    Deleted instance → 404, disabled (non-ACTIVE) instance → 403. Both carry
+    the same stable ``code`` so the client can tell a genuine revocation apart
+    from every other 401 (HMAC/timestamp/replay) and 404 (a missing row on a
+    live connection). The generic auth 401s stay untouched.
+    """
+    return HTTPException(
+        status_code=403 if disabled else 404,
+        detail={
+            "code": "integration_revoked",
+            "message": (
+                "This integration is disabled."
+                if disabled
+                else "This integration no longer exists."
+            ),
+        },
+    )
 
 
 def _declared_inbound(provider: Any, capability: str) -> bool:
@@ -96,6 +122,46 @@ async def _is_recent_replay(scope: str, key_material: bytes) -> bool:
     except Exception as e:
         logger.warning("Replay guard unavailable (allowing): %s", e)
         return False
+
+
+async def _audit_bridge_call(
+    session: Any,
+    integration: Any,
+    method: str,
+    provider: Any,
+    path: str,
+    outcome: str,
+) -> None:
+    """BRG-030: one redacted audit event per bridge call.
+
+    Records the integration id, HTTP method, templated route and outcome —
+    never a path parameter, body value or any other PHI. On a successful
+    dispatch the row is appended on the caller's session (``session``) so it
+    commits with the call; denials/errors use the dedicated audit lane so they
+    survive the request's rollback. Best-effort: an audit failure never changes
+    the client's response.
+    """
+    try:
+        template = provider.route_template(path, method)
+    except Exception:
+        template = None
+    if not isinstance(template, str):
+        template = "<unmatched>"
+    try:
+        from app.services.audit.audit_service import log_audit_action
+
+        await log_audit_action(
+            tenant_id=getattr(integration, "tenant_id", None),
+            user_id=getattr(integration, "user_id", None),
+            action="bridge.api_call",
+            resource_type="integration",
+            resource_id=getattr(integration, "id", None),
+            outcome=outcome,
+            new_value={"method": method, "route": template},
+            session=session,
+        )
+    except Exception as e:  # never break the client on an audit failure
+        logger.warning("Bridge audit write failed (integration=%s): %s", integration.id, e)
 
 
 router = APIRouter()
@@ -357,6 +423,24 @@ def _load_published_schema(path: str) -> dict[str, Any]:
         document = json.load(f)
     _PUBLISHED_SCHEMA_CACHE[path] = (stat.st_mtime_ns, stat.st_size, document)
     return document
+
+
+#: Byte-exact schema cache for the signed ``/schema`` route (BRG-028). The
+#: checksum is over the bytes actually served, so this loader never
+#: re-serialises the document: the committed artifact bytes are the body.
+_PUBLISHED_SCHEMA_BYTES_CACHE: dict[str, tuple[int, int, bytes, str]] = {}
+
+
+def _load_published_schema_bytes(path: str) -> tuple[bytes, str]:
+    """Return ``(raw_bytes, sha256_hex)`` for the committed artifact."""
+    stat = os.stat(path)
+    cached = _PUBLISHED_SCHEMA_BYTES_CACHE.get(path)
+    if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+        return cached[2], cached[3]
+    raw = Path(path).read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    _PUBLISHED_SCHEMA_BYTES_CACHE[path] = (stat.st_mtime_ns, stat.st_size, raw, digest)
+    return raw, digest
 
 
 @router.get("/{domain}/schema")
@@ -1102,6 +1186,15 @@ async def remove_integration(
         except Exception:
             logger.warning("Token revocation failed for %s — deleting anyway", integration_id)
 
+    # W3.4: a link dies with the credential that minted it. Revoke inside the
+    # delete transaction, before the integration row goes, so a copied bridge
+    # secret cannot leave a live PHI link behind.
+    from app.services.clinical.share_link_service import revoke_share_links_for_integration
+
+    await revoke_share_links_for_integration(
+        db, integration_id=existing.id, tenant_id=existing.tenant_id
+    )
+
     from app.services.integration.integration_principals import (
         active_principal_for_integration,
         delete_for_integration,
@@ -1122,7 +1215,62 @@ async def remove_integration(
     # record; the row itself goes with the connector.
     await delete_for_integration(db, tenant_id=existing.tenant_id, integration_id=existing.id)
 
+    revoked_patient_id = existing.patient_id
+    revoked_tenant_id = existing.tenant_id
+    revoked_integration_id = existing.id
+
+    # W3.0.14: tell the patient's owner the app's connection stopped working so
+    # the companion can purge the reported connector. Emitted BEFORE the row is
+    # deleted: the notice's delivery (Celery) resolves the owner's push targets
+    # afterwards, and a device that was bound to this integration must still be
+    # there to receive it. The FK is ON DELETE SET NULL (migration 0042), so the
+    # device row survives the delete — only the binding is cleared.
+    #
+    # A device bound to a *deleted* connector must not keep receiving for the
+    # 365-day retention window: its id rides the notice's server-only
+    # ``source_ref`` and the row is deactivated with this delete. The worker
+    # still reaches the deactivated row for this one notice via the id, and a
+    # different live integration's target is untouched.
+    from app.models.notification import MobilePushTarget
+    from app.services.notifications.revocation_signal import emit_access_revoked
+
+    target_ids = list(
+        (
+            await db.execute(
+                select(MobilePushTarget.id).where(
+                    MobilePushTarget.integration_id == existing.id,
+                    MobilePushTarget.challenge_id.is_(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+
+    await emit_access_revoked(
+        tenant_id=revoked_tenant_id,
+        patient_id=revoked_patient_id,
+        connection_id=revoked_integration_id,
+        retire_push_target_ids=target_ids,
+    )
+
     await db.delete(existing)
+    # Flush so the FK's SET NULL has run before deciding which targets are
+    # still unbound; the ``integration_id IS NULL`` guard means a target that
+    # concurrently re-bound to a live integration is never retired.
+    await db.flush()
+    if target_ids:
+        await db.execute(
+            update(MobilePushTarget)
+            .where(
+                MobilePushTarget.id.in_(target_ids),
+                MobilePushTarget.integration_id.is_(None),
+            )
+            .values(
+                is_active=False,
+                updated_at=datetime.datetime.now(datetime.UTC),
+            )
+        )
     await db.commit()
     return {"message": "Integration removed successfully."}
 
@@ -1907,7 +2055,7 @@ async def integration_webhook(
             if ingest_report.has_mapping_gaps:
                 webhook_error_class = "mapping_gap"
                 webhook_error_message = ingest_report.summary()
-            elif ingest_report.rejected:
+            elif ingest_report.rejected or ingest_report.has_possible_duplicates:
                 webhook_error_message = ingest_report.summary()
 
         integration.last_synced_at = datetime.datetime.now(datetime.UTC)
@@ -2058,6 +2206,42 @@ async def integration_webhook(
         )
 
 
+async def _serve_signed_schema(
+    request: Request, integration: Any, provider: Any, domain: str
+) -> Response:
+    """Serve the committed bridge schema on the signed API base path (BRG-028).
+
+    Intercepted inside the proxy *after* signature + replay verification and
+    *before* provider dispatch, so it inherits both rate limiters and the one
+    HMAC implementation. The body is the committed byte sequence (never a
+    re-serialised dict) so ``sha256(body)`` is the advertised checksum.
+    """
+    schema_path = os.path.join(
+        integration_registry.base_dir(domain), "schema", "bridge-api.schema.json"
+    )
+    try:
+        raw, digest = _load_published_schema_bytes(schema_path)
+    except OSError as e:
+        logger.error("Published bridge schema unreadable for %s: %s", domain, e)
+        raise HTTPException(status_code=404, detail="No API schema published for this integration") from e
+
+    etag = f'"sha256:{digest}"'
+    headers = {
+        "ETag": etag,
+        "X-Schema-Checksum": digest,
+        "Cache-Control": "private, max-age=0, must-revalidate",
+    }
+    # One audit event per request (BRG-030), including the 304 path: the
+    # normal post-dispatch audit never runs for this intercept.
+    await _audit_bridge_call(None, integration, request.method, provider, "schema", "ok")
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and any(
+        token.strip().removeprefix("W/") == etag for token in if_none_match.split(",")
+    ):
+        return Response(status_code=304, headers=headers)
+    return Response(content=raw, media_type="application/json", headers=headers)
+
+
 @router.api_route(
     "/{domain}/api/{integration_id}/{path:path}",
     methods=["GET", "POST", "PUT", "DELETE"],
@@ -2068,8 +2252,25 @@ async def integration_api_proxy(
     path: str,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    _rl_ip=Depends(rate_limit("integration_api_proxy", max_requests=120, window=60)),
-    _rl_int=Depends(rate_limit_integration("integration_api_proxy", max_requests=60, window=60)),
+    _rl_ip=Depends(
+        rate_limit(
+            "integration_api_proxy",
+            max_requests=INTEGRATION_PROXY_IP_PER_MINUTE,
+            window=60,
+            knob="HA_INTEGRATION_PROXY_RATE_IP",
+        )
+    ),
+    _rl_int=Depends(
+        rate_limit_integration(
+            "integration_api_proxy",
+            max_requests=INTEGRATION_PROXY_SUSTAINED_PER_MINUTE,
+            window=60,
+            knob="HA_INTEGRATION_PROXY_RATE_LIMIT",
+            burst=INTEGRATION_PROXY_BURST,
+            burst_window=INTEGRATION_PROXY_BURST_WINDOW,
+            burst_knob="HA_INTEGRATION_PROXY_RATE_BURST",
+        )
+    ),
 ) -> Any:
     """
     Handle generic two-way API requests for a specific integration.
@@ -2092,19 +2293,31 @@ async def integration_api_proxy(
     # Bootstrap lookup (ADR 0054 Phase 5): machine principal — see the
     # webhook route; the id resolves system-side, the signature proves it.
     with tenant_context.system_scope("integrations:api"):
+        # Resolve the live row *without* the status filter: a deleted row and
+        # a non-ACTIVE row must be distinguishable, so the revoked signal is
+        # not collapsed into one ambiguous 404 (W3 revocation code).
         stmt = select(UserIntegration).where(
             UserIntegration.id == integration_uuid,
             UserIntegration.provider == domain,
-            UserIntegration.status == IntegrationStatus.ACTIVE,
         )
         result = await db.execute(stmt)
         integration = result.scalar_one_or_none()
 
     if not integration:
-        raise HTTPException(status_code=404, detail="Active integration not found")
+        # Deleted instance (or an id that never existed for this domain) →
+        # the credential is gone for good.
+        raise _revoked(disabled=False)
+    if integration.status != IntegrationStatus.ACTIVE:
+        # Disabled / expired / errored instance → stopped serving.
+        raise _revoked(disabled=True)
 
     provider = integration_registry.get_provider(domain)
     if not provider:
+        if await is_domain_disabled(db, domain):
+            # A SYSTEM_ADMIN disabled the whole domain: its instances are
+            # revoked from the client's point of view even though the row
+            # still says ACTIVE.
+            raise _revoked(disabled=True)
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
 
     if not hasattr(provider, "handle_api_request"):
@@ -2158,9 +2371,29 @@ async def integration_api_proxy(
             detail="Invalid or missing X-Api-Signature.",
         )
 
+    # BRG-011: replay defence. The signature already binds the method, path,
+    # query, timestamp and body, so sha256(signature‖timestamp) is a stable
+    # fingerprint of one signed request — two legitimate requests with a
+    # different body/timestamp differ here and are not blocked. SETNX for the
+    # 10-minute skew window; a second identical delivery is refused.
+    if await _is_recent_replay(
+        f"api:{integration.id}",
+        provided_sig.encode("utf-8") + b"|" + provided_ts.encode("utf-8"),
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail={"code": "replay", "message": "This signed request was already processed."},
+        )
+
     # The secret is proven — the rest of the proxy runs under the
     # integration's tenant (ADR 0054 Phase 5).
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
+
+    # BRG-028: the signed schema artifact shares the HMAC base path. It is a
+    # virtual route (not a ``_ROUTES`` row), so intercept it here — after
+    # signature + replay verification, before dispatch — and audit explicitly.
+    if request.method == "GET" and path == "schema":
+        return await _serve_signed_schema(request, integration, provider, domain)
 
     # AI budget: every ``ai/*`` path plus the provider-declared AI paths that
     # lack the prefix (the bridge's ``/map`` — audit 2026-10-18 F19) draws
@@ -2173,6 +2406,17 @@ async def integration_api_proxy(
             max_requests=30,
             window=300,
             bucket="ai",
+        )
+
+    # The endpoint-challenge confirm is a cheap proof probe; cap it per
+    # integration so a leaked secret cannot brute-force challenge ids.
+    if path == "notifications/confirm-device":
+        await enforce_integration_rate_limit(
+            "integration_api_proxy_push_confirm",
+            str(integration.id),
+            max_requests=30,
+            window=300,
+            bucket="push_confirm",
         )
 
     try:
@@ -2191,11 +2435,14 @@ async def integration_api_proxy(
         from fastapi.responses import StreamingResponse as _StreamingResponse
 
         if isinstance(response_data, _StreamingResponse):
+            await _audit_bridge_call(None, integration, request.method, provider, path, "ok")
             return response_data
         await flush_cursors(db, integration)
+        await _audit_bridge_call(db, integration, request.method, provider, path, "ok")
         await db.commit()
         return response_data
     except NotImplementedError:
+        await _audit_bridge_call(None, integration, request.method, provider, path, "denied")
         raise HTTPException(
             status_code=400,
             detail={
@@ -2206,39 +2453,66 @@ async def integration_api_proxy(
     except BridgeError as e:
         # Bridge errors are already the client-facing typed vocabulary; the
         # message is authored/capped, never a raw exception string (F22).
-        raise HTTPException(
-            status_code=e.status_code,
-            detail={"code": e.code, "message": str(e)},
+        await _audit_bridge_call(
+            None,
+            integration,
+            request.method,
+            provider,
+            path,
+            "denied" if e.status_code < 500 else "error",
         )
+        detail: dict[str, Any] = {"code": e.code, "message": str(e)}
+        if path == "sync":
+            # BRG-001 compatibility: older clients branch on a
+            # ``{success, error_code}`` body for /sync; keep those keys
+            # alongside the typed envelope (the HTTP status is now non-2xx).
+            detail["success"] = False
+            detail["error_code"] = e.code
+        raise HTTPException(status_code=e.status_code, detail=detail)
     except DomainError as e:
         # Service-layer refusals (a scoped credential without the write
         # permission, a hidden row, a conflict) are the client's 4xx — not an
         # internal failure. The domain detail is authored for the client and
         # safe to echo; mapping it here keeps a service-seam refusal from
         # surfacing as the generic ``io`` 500.
-        raise HTTPException(
-            status_code=e.status_code,
-            detail={
-                "code": _DOMAIN_ERROR_CODES.get(e.status_code, "io"),
-                "message": e.detail,
-            },
+        await _audit_bridge_call(
+            None,
+            integration,
+            request.method,
+            provider,
+            path,
+            "denied" if e.status_code < 500 else "error",
         )
+        code = _DOMAIN_ERROR_CODES.get(e.status_code, "io")
+        detail: dict[str, Any] = {"code": code, "message": e.detail}
+        if path == "sync":
+            detail.update(success=False, error_code=code)
+        raise HTTPException(status_code=e.status_code, detail=detail)
     except ValueError:
         # Bare ValueErrors are the service-level validation class. Answer the typed
         # envelope with a stable message — the raw text may carry internal
         # detail (audit 2026-10-18 F22). Providers that need a specific
         # client message raise BridgeError.
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "validation", "message": "Invalid request."},
-        )
+        await _audit_bridge_call(None, integration, request.method, provider, path, "denied")
+        detail = {"code": "validation", "message": "Invalid request."}
+        if path == "sync":
+            detail.update(success=False, error_code="validation")
+        raise HTTPException(status_code=400, detail=detail)
     except Exception as e:
-        logger.error(
-            f"API request failed for {domain} (Integration: {integration_id}): {e}",
-            exc_info=True,
-        )
+        # Machine-only detail: SQLAlchemy/asyncpg exceptions embed the SQL
+        # statement and bound parameters (patient values/notes). Even the
+        # traceback's final line carries them, so this sink logs the stable
+        # code and exception class only (W2.0a security review).
         failure = machine_error_detail(e)
-        raise HTTPException(
-            status_code=500,
-            detail={"code": failure["code"], "message": failure["detail"]},
+        logger.error(
+            "API request failed for %s (Integration: %s): code=%s type=%s",
+            domain,
+            integration_id,
+            failure["code"],
+            type(e).__name__,
         )
+        await _audit_bridge_call(None, integration, request.method, provider, path, "error")
+        detail = {"code": failure["code"], "message": failure["detail"]}
+        if path == "sync":
+            detail.update(success=False, error_code=failure["code"])
+        raise HTTPException(status_code=500, detail=detail)

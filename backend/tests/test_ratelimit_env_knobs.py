@@ -20,6 +20,9 @@ _CEILING_FIELDS = (
     "HA_RATELIMIT_AI",
     "HA_RATELIMIT_MCP",
     "HA_RATELIMIT_DEFAULT",
+    "HA_INTEGRATION_PROXY_RATE_LIMIT",
+    "HA_INTEGRATION_PROXY_RATE_BURST",
+    "HA_INTEGRATION_PROXY_RATE_IP",
 )
 
 
@@ -37,13 +40,22 @@ def test_blank_compose_knobs_boot_and_mean_unset(monkeypatch: pytest.MonkeyPatch
     settings = dev_settings()
     assert settings.HA_RATELIMIT_AUTH is None
     assert settings.HA_RATELIMIT_AI is None
+    assert settings.HA_INTEGRATION_PROXY_RATE_LIMIT is None
+    assert settings.HA_INTEGRATION_PROXY_RATE_BURST is None
+    assert settings.HA_INTEGRATION_PROXY_RATE_IP is None
     assert settings.HA_RATELIMIT_ENABLED is True
 
 
 def test_set_compose_knob_reaches_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    _deployed_env(monkeypatch, HA_RATELIMIT_AUTH="5", HA_RATELIMIT_ENABLED="false")
+    _deployed_env(
+        monkeypatch,
+        HA_RATELIMIT_AUTH="5",
+        HA_RATELIMIT_ENABLED="false",
+        HA_INTEGRATION_PROXY_RATE_LIMIT="300",
+    )
     settings = dev_settings()
     assert settings.HA_RATELIMIT_AUTH == 5
+    assert settings.HA_INTEGRATION_PROXY_RATE_LIMIT == 300
     assert settings.HA_RATELIMIT_ENABLED is False
 
 

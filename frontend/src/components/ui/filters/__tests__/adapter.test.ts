@@ -15,8 +15,15 @@ describe('filter value mapping', () => {
   });
 
   it('round-trips multi and toggle values unchanged', () => {
-    expect(toLibraryValue({ kind: 'multi', values: ['a', 'b'] })).toEqual({ kind: 'multi', values: ['a', 'b'] });
-    expect(fromLibraryValue({ kind: 'multi', values: ['a', 'b'] })).toEqual({ kind: 'multi', values: ['a', 'b'] });
+    expect(toLibraryValue({ kind: 'multi', values: ['a', 'b'] })).toEqual({
+      kind: 'multi',
+      include: ['a', 'b'],
+      exclude: [],
+    });
+    expect(fromLibraryValue({ kind: 'multi', include: ['a', 'b'], exclude: [] })).toEqual({
+      kind: 'multi',
+      values: ['a', 'b'],
+    });
 
     expect(toLibraryValue({ kind: 'toggle', on: true })).toEqual({ kind: 'toggle', on: true });
     expect(fromLibraryValue({ kind: 'toggle', on: true })).toEqual({ kind: 'toggle', on: true });
@@ -48,7 +55,7 @@ describe('filter value mapping', () => {
     expect(labels.more).toBe('key:filters.more');
     expect(labels.clearAll).toBe('key:filters.clear_all');
     expect(labels.searchPlaceholder).toBe('key:filters.search_options_placeholder');
-    expect((labels.removeNamed as (label: string) => string)('Lipids')).toBe('key:common.remove_named');
+    expect((labels.remove as (label: string) => string)('Lipids')).toBe('key:common.remove_named');
     expect((labels.optionWithCount as (label: string, count: number) => string)('Lipids', 3)).toBe(
       'key:filters.option_with_count',
     );

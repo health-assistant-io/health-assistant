@@ -106,8 +106,9 @@ the defaults on read; invalid writes are 422.
 ### Step-up re-authentication and session devices
 
 Four actions need a fresh proof of presence on top of the live session, not
-just a valid bearer: **role change** (`PUT /users/{id}` when the role
-actually changes), **export** (`POST /export`), **break-glass**
+just a valid bearer: **role change** (`PUT /admin/users/{id}` or
+`PUT /admin/system/users/{id}` when the role actually changes), **export**
+(`POST /export`), **break-glass**
 (`POST /admin/access-elevations` and its `/approve`), and an **admin-level
 patient grant** (`POST /patients/{id}/access`, plus `PATCH` raising a grant
 to `admin`). Each answers `403 {"code": "step_up_required", "action": …}`
@@ -424,10 +425,11 @@ a short-lived **invite token** minted by that tenant's admin.
    (default 7 days, **capped at 30**). Invites are **single-use** — the jti
    is consumed atomically on first registration.
    `SYSTEM_ADMIN` is **never** grantable via invite — or via
-   `PUT /api/v1/users/{id}` / `POST /api/v1/users` by a tenant ADMIN/MANAGER
-   (enforced server-side); only an existing SYSTEM_ADMIN (or first-run bootstrap)
-   can create that role. Changing a user's role **revokes all their live
-   tokens** so the new role takes effect immediately (they just re-login).
+   `PUT /api/v1/admin/users/{id}` / `POST /api/v1/admin/users` by a tenant
+   ADMIN/MANAGER (enforced server-side); only the system surface
+   (`/api/v1/admin/system/users`, an existing SYSTEM_ADMIN or first-run
+   bootstrap) can create that role. Changing a user's role **revokes all their
+   live tokens** so the new role takes effect immediately (they just re-login).
    ```bash
    curl -X POST https://your-host/api/v1/auth/invite \
         -H "Authorization: Bearer $ADMIN_JWT" \
@@ -499,9 +501,11 @@ first, and stores the per-table impact report (`report` JSONB,
 - RBAC: `USER` may erase themselves and their own patient; `ADMIN` may erase
   any user/patient in their tenant; `SYSTEM_ADMIN` may erase any tenant.
   Cross-tenant subjects are a hidden `404` (existence never leaks).
-- Self-service account deletion is `DELETE /api/v1/users/me`; admin deletion
-  is `DELETE /api/v1/users/{id}` and `DELETE /api/v1/patients/{id}`. All three
-  call the same walker.
+- Self-service account deletion is `DELETE /api/v1/me` (`/api/v1/users/me`
+  stays as the deprecated one-release alias); admin deletion is
+  `DELETE /api/v1/admin/users/{id}` (tenant) or
+  `DELETE /api/v1/admin/system/users/{id}` (system), and
+  `DELETE /api/v1/patients/{id}`. All three call the same walker.
 - The walker removes, in one transaction: hypertable rows
   (`telemetry_data`), checkpoint threads, notification/push rows, chat and
   proposals, documents (files unlinked first), clinical record tables,
@@ -549,7 +553,7 @@ Hard delete remains the rule. Exactly the declared tombstone set mixes in
 `SoftDeleteMixin` — the FHIR-R4-exposed resources (`Patient`, `Observation`,
 `DiagnosticReport`, `Medication`, `AllergyIntolerance`, `Organization`,
 `Device`, `Communication`, `Examination`, `ClinicalEvent`, `Document`,
-`Concept`, `PatientImmunization`). The FHIR facade sets `deleted_at = now()`
+`Concept`, `PatientImmunization`) plus `ai_personas`. The FHIR facade sets `deleted_at = now()`
 instead of hard-deleting; reads then return `410 Gone` for a deleted resource
 so callers can distinguish "never existed" from "was deleted". The set is
 pinned by `tests/test_schema_parameters.py::test_tombstone_set_is_exactly_the_declared_one`

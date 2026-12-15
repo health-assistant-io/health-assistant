@@ -1,5 +1,7 @@
 package io.healthassistant.bridge
 
+import io.healthassistant.bridge.models.GrantSummary
+import io.healthassistant.bridge.models.TimelineItem
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
@@ -350,6 +352,34 @@ class BridgeClient(
         return requestText("GET", "/changes$qs")
     }
 
+    /** `POST /timeline` — the merged, newest-first patient timeline. Filters
+     *  travel in the signed body (never the URL), so access logs cannot record
+     *  care dates or the cursor's embedded record id. */
+    suspend fun readTimeline(
+        cursor: String? = null,
+        type: String? = null,
+        from: String? = null,
+        to: String? = null,
+        limit: Int? = null,
+    ): ReadEnvelope<TimelineItem> {
+        val payload = buildJsonObject {
+            cursor?.let { put("cursor", it) }
+            type?.let { put("type", it) }
+            from?.let { put("from", it) }
+            to?.let { put("to", it) }
+            limit?.let { put("limit", it) }
+        }
+        val body = json.encodeToString(JsonObject.serializer(), payload).encodeToByteArray()
+        return decode(
+            requestText("POST", "/timeline", body),
+            ReadEnvelope.serializer(TimelineItem.serializer()),
+        )
+    }
+
+    /** `GET /grants` — the bound patient's outbound access grants. */
+    suspend fun listGrants(): ReadEnvelope<GrantSummary> =
+        readEnvelope("/grants", GrantSummary.serializer())
+
     // --- Phase 6: clinical-record mutations ---------------------------
     //
     // Every mutation takes a free-form [JsonObject] payload (built via
@@ -685,11 +715,13 @@ class BridgeClient(
  * the stable error code decoded from the typed detail envelope
  * `{detail: {code, message}}` — null for older servers that answer with a
  * plain-string detail (the raw body stays available as [body]). The closed
- * vocabulary (`not_found`/404, `turn_conflict`/409, `hitl_conflict`/409,
- * `validation`/400) is documented in the bridge docs' Errors table; typed
- * surfaces: [NotFoundException], [TurnConflictException],
- * [HitlConflictException] — otherwise a plain [BridgeException] (check
- * [code] to discriminate).
+ * vocabulary (`not_found`/404, `integration_revoked`/404|403,
+ * `turn_conflict`/409, `hitl_conflict`/409, `validation`/400) is documented
+ * in the bridge docs' Errors table; typed surfaces: [NotFoundException],
+ * [TurnConflictException], [HitlConflictException] — otherwise a plain
+ * [BridgeException] (check [code] to discriminate). A revoked connection
+ * arrives as a 404 [NotFoundException] or 403 [BridgeException] whose [code]
+ * is `integration_revoked`; branch on [code], not the status, to purge.
  */
 open class BridgeException(val statusCode: Int, val body: String, val code: String? = null) :
     Exception("HTTP $statusCode: $body") {
@@ -703,7 +735,8 @@ open class BridgeException(val statusCode: Int, val body: String, val code: Stri
             return when {
                 code == "turn_conflict" -> TurnConflictException(body)
                 code == "hitl_conflict" -> HitlConflictException(body)
-                code == "not_found" || statusCode == 404 -> NotFoundException(statusCode, body)
+                code == "not_found" || statusCode == 404 ->
+                    NotFoundException(statusCode, body, code ?: "not_found")
                 else -> BridgeException(statusCode, body, code)
             }
         }
@@ -719,8 +752,11 @@ open class BridgeException(val statusCode: Int, val body: String, val code: Stri
 
 /** 404 / `not_found` — the session/exam/document/… row is missing or owned
  *  by another patient. */
-class NotFoundException(statusCode: Int, body: String) :
-    BridgeException(statusCode, body, "not_found")
+class NotFoundException(
+    statusCode: Int,
+    body: String,
+    code: String = "not_found",
+) : BridgeException(statusCode, body, code)
 
 /** 409 / `turn_conflict` — another turn is already streaming on the session. */
 class TurnConflictException(body: String) : BridgeException(409, body, "turn_conflict")

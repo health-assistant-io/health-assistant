@@ -27,14 +27,28 @@ from typing import Any
 #: The marker stored in place of a redacted value.
 REDACTED = "[redacted]"
 
-#: Keys whose values are PHI/PII-bearing in this app's serializers —
-#: identity (FHIR ``HumanName`` shapes, user ``full_name``), dates of
-#: birth, contact points, free-text clinical fields, and document names
-#: (uploads often embed patient names). ``user_id``/``patient_id`` and the
-#: other id-shaped keys stay: the audit trail must keep saying *which*
-#: record changed, only not *who* the human payload was.
+#: Keys whose values are PHI/PII-bearing or credential-bearing in this app's
+#: serializers — identity (FHIR ``HumanName`` shapes, user ``full_name``),
+#: dates of birth, contact points, free-text clinical fields, document names
+#: (uploads often embed patient names), and every secret shape an admin
+#: surface or provider row can carry (plan 88b §4.5). ``user_id``/
+#: ``patient_id`` and the other id-shaped keys stay: the audit trail must keep
+#: saying *which* record changed, only not *who* the human payload was.
 REDACTED_FIELDS = frozenset(
     {
+        # Credentials / tokens (never in an audit row, list response or export).
+        "api_key",
+        "apikey",
+        "token",
+        "access_token",
+        "refresh_token",
+        "password",
+        "password_hash",
+        "secret",
+        "client_secret",
+        "authorization",
+        "cookie",
+        "set-cookie",
         "name",
         "full_name",
         "given",
@@ -84,6 +98,27 @@ REDACTED_FIELDS = frozenset(
         "anamnesis",
         "complaint",
         "filename",
+        # Persona authored prompt text (plan 87c §4.7) — write-time mask so a
+        # caller that passes a full diff cannot land it in audit_events.
+        "prompt_template",
+        "instructions_template",
+        "language_notes",
+        "variables",
+        "skill_variables",
+        "generation_config",
+        # Persona identity/media/locale payloads (plan 247 §1): tag labels,
+        # avatar/image data URLs and locale variant text are authored text or
+        # media and never belong in an audit diff.
+        "tags",
+        "label",
+        "icon",
+        "accent",
+        "avatar",
+        "data_url",
+        "image_url",
+        "locale_variants",
+        "identity",
+        "provider_payload",
     }
 )
 

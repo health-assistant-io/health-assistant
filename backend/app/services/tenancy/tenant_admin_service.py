@@ -61,6 +61,7 @@ from app.schemas.tenant import (
 from app.services.audit.audit_service import log_audit_action
 from app.services.auth.auth_session_service import issue_session
 from app.services.data_lifecycle.erasure import run_erasure
+from app.services.notifications.email_channel import EmailChannel, EmailError
 from app.utils.slug import slugify
 
 logger = logging.getLogger(__name__)
@@ -307,6 +308,8 @@ class TenantAdminService:
         if payload.settings is not None:
             tenant.settings = payload.settings
             flag_modified(tenant, "settings")
+        if payload.timezone is not None:
+            tenant.timezone = payload.timezone
         if payload.slug is not None and payload.slug != tenant.slug:
             candidate = await self._ensure_unique_slug(slugify(payload.slug), exclude_id=tenant.id)
             tenant.slug = candidate
@@ -552,9 +555,59 @@ class TenantAdminService:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail="Cannot demote a SYSTEM_ADMIN from this surface.",
                 )
+            if new_role != user.role and user.id == actor_id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="An admin cannot change their own role; ask another admin.",
+                )
+            new_active = user.is_active if payload.is_active is None else payload.is_active
+            if user.role == Role.ADMIN and (new_role != Role.ADMIN or not new_active):
+                # Last-admin guard (plan 88b §4.2): lock the active admin rows
+                # and count survivors in the same transaction as the change.
+                admins = list(
+                    (
+                        await self.db.execute(
+                            select(UserModel)
+                            .where(
+                                UserModel.tenant_id == tenant_id,
+                                UserModel.role == Role.ADMIN,
+                                UserModel.is_active.is_(True),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not any(row.id != user.id for row in admins):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="The last tenant ADMIN cannot be demoted or deactivated.",
+                    )
             user.role = new_role
 
         if payload.is_active is not None:
+            if user.role == Role.ADMIN and payload.is_active is False and user.is_active:
+                admins = list(
+                    (
+                        await self.db.execute(
+                            select(UserModel)
+                            .where(
+                                UserModel.tenant_id == tenant_id,
+                                UserModel.role == Role.ADMIN,
+                                UserModel.is_active.is_(True),
+                            )
+                            .with_for_update()
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                if not any(row.id != user.id for row in admins):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="The last tenant ADMIN cannot be demoted or deactivated.",
+                    )
             user.is_active = payload.is_active
 
         user.updated_by = actor_id
@@ -627,11 +680,30 @@ class TenantAdminService:
                 "jti": invite_jti_value,
             },
         )
+        email_sent = False
+        if email:
+            try:
+                channel = EmailChannel.from_settings()
+                await channel.send_invite(
+                    recipient=email,
+                    invite_token=token,
+                    tenant_id=str(tenant.id),
+                    role=role,
+                    expires_days=expires_days,
+                )
+                email_sent = True
+            except EmailError as exc:
+                logger.warning(
+                    "Invite email not sent (%s); returning the copy-paste token",
+                    type(exc).__name__,
+                )
+
         return {
             "invite_token": token,
             "tenant_id": tenant.id,
             "role": role,
             "expires_in_days": expires_days,
+            "email_sent": email_sent,
         }
 
     # ------------------------------------------------------------------

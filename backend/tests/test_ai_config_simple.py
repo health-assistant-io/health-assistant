@@ -3,6 +3,8 @@ Simple integration tests for AI Config endpoints
 Tests the basic CRUD operations without complex fixtures
 """
 
+import json
+import time
 from datetime import datetime
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
@@ -17,6 +19,22 @@ from app.core.security import get_current_user
 from app.main import app
 from app.models.enums import AIScope
 from app.schemas.user import TokenData
+from tests.test_step_up import FakeRedis
+
+#: The fake principal's session family; this suite covers CRUD wiring, so a
+#: live ``ai_config`` proof is seeded rather than re-testing the gate.
+FID = "ai-config-simple-suite"
+
+
+@pytest.fixture(autouse=True)
+def ai_config_proof(monkeypatch):
+    fake = FakeRedis()
+    monkeypatch.setattr("app.core.token_store.redis_client", fake)
+    monkeypatch.setattr("app.core.rate_limit.redis_client", fake)
+    fake.store[f"stepup:{FID}:ai_config"] = json.dumps(
+        {"issued_at": int(time.time()), "methods": ["password"]}
+    )
+    return fake
 
 
 def mock_user():
@@ -27,6 +45,7 @@ def mock_user():
         sub="test@example.com",
         role="SYSTEM_ADMIN",
         tenant_id=uuid4(),
+        fid=FID,
     )
 
 
@@ -224,16 +243,22 @@ async def test_get_config_summary(async_client):
 
 @pytest.mark.asyncio
 async def test_ai_config_routes_registered():
-    """Test that AI config routes are registered in the app"""
-    from app.api.v1.endpoints.ai_config import router
+    """Canonical provider/model/assignment paths live on the split routers."""
+    from app.api.v1.endpoints.ai_config import (
+        assignments_router,
+        providers_router,
+        router,
+    )
 
-    # Check router has the expected routes
-    routes = [r.path for r in router.routes]
+    provider_paths = [route.path for route in providers_router.routes]
+    assignment_paths = [route.path for route in assignments_router.routes]
+    product_paths = [route.path for route in router.routes]
 
-    assert "/providers" in str(routes)
-    assert "/models" in str(routes)
-    assert "/task-assignments" in str(routes)
-    assert "/summary" in str(routes)
+    assert "/providers" in provider_paths
+    assert "/models/{model_id}" in provider_paths
+    assert "/tasks" in assignment_paths
+    assert "/tasks/active/{task_type}" in assignment_paths
+    assert "/ai-config/summary" in product_paths
 
 
 def test_models_import():

@@ -39,6 +39,7 @@ wheels/
 .env.test
 .env.local
 .env.*.local
+.env.bak-*
 .env.*.example
 !.env.ci.example
 !.env.onprem.example
@@ -134,3 +135,9 @@ secrets.json
 
 # keep the value-free template
 !.env.example
+
+# translation manager resumable state (1.6.0)
+.translations-state/
+
+# Local agent worktrees (never committed)
+worktrees/

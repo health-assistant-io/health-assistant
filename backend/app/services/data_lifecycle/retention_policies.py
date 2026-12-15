@@ -91,6 +91,14 @@ RETENTION_DEFAULTS: tuple[tuple[str, str, str, int, str, bool], ...] = (
     (RetentionScope.TABLE, "mobile_push_targets", RetentionAction.DELETE, 365, "updated_at", True),
     (
         RetentionScope.TABLE,
+        "visit_summary_cache",
+        RetentionAction.DELETE,
+        1,
+        "cached_at",
+        True,
+    ),
+    (
+        RetentionScope.TABLE,
         "notification_deliveries",
         RetentionAction.DELETE,
         180,

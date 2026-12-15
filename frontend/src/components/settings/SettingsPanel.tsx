@@ -10,6 +10,7 @@ import {
   SettingLevel,
 } from '../../services/settingsService';
 import { useSettingsStore } from '../../store/slices/settingsSlice';
+import i18n from '../../i18n';
 import { languageOptionLabel } from '../../lib/languageOptionLabel';
 import { PageHeader } from '../ui/PageHeader';
 import { LoadingState } from '../ui/LoadingState';
@@ -19,6 +20,18 @@ interface SettingsPanelProps {
   title: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  /**
+   * Render only these setting keys. Applied *after* `isRelevant()`, so a key
+   * that the current level may not see is never revealed by this filter.
+   * An empty array means "no restriction".
+   */
+  onlyKeys?: string[];
+  /**
+   * Drop these setting keys. Applied *after* `isRelevant()`, so storage and
+   * `allowed_levels` still decide visibility first. Use this to keep a
+   * category's remaining keys while moving a subset to another page.
+   */
+  excludeKeys?: string[];
 }
 
 const LEVEL_LABEL_KEY: Record<SettingLevel, string> = {
@@ -44,11 +57,35 @@ const USER_SURFACE_OWNED_CATEGORIES: Record<
   },
 };
 
-export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subtitle, icon }) => {
+/**
+ * The server's effective payload carries `en` with source `default` when the
+ * user has no saved language. The app runs the detector's resolved language
+ * in that case, so show that language instead of the unused default.
+ */
+function effectiveWithUiLanguage(effRes: {
+  settings?: Record<string, any>;
+  sources?: Record<string, string>;
+}): Record<string, any> {
+  const settings = { ...(effRes.settings || {}) };
+  if (effRes.sources?.['localization.language'] === 'default') {
+    settings['localization.language'] = 'en';
+  }
+  return settings;
+}
+
+export const SettingsPanel: React.FC<SettingsPanelProps> = ({
+  level,
+  title,
+  subtitle,
+  icon,
+  onlyKeys,
+  excludeKeys,
+}) => {
   const { t } = useTranslation();
   const theme = useSettingsStore(state => state.theme);
   const setTheme = useSettingsStore(state => state.setTheme);
   const applyEffectivePatch = useSettingsStore(state => state.applyEffectivePatch);
+  const resetLanguage = useSettingsStore(state => state.resetLanguage);
 
   const [definitions, setDefinitions] = useState<SettingDefinition[]>([]);
   const [categories, setCategories] = useState<SettingCategory[]>([]);
@@ -72,7 +109,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
         setDefinitions(defsRes.definitions || []);
         setCategories(defsRes.categories || []);
         setOverrides(overridesRes.settings || {});
-        setEffective(effRes.settings || {});
+        setEffective(effectiveWithUiLanguage(effRes));
       })
       .catch((e: any) => {
         if (cancelled) return;
@@ -115,6 +152,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
     return d.allowed_levels.includes(level);
   };
 
+  // Page-scoped subset for the user General/Appearance split. Runs after
+  // `isRelevant()`, so a system-only or device-only definition is filtered by
+  // its own storage/allowed_levels before the page filter can see it.
+  const matchesKeyFilter = (d: SettingDefinition): boolean => {
+    if (onlyKeys && onlyKeys.length > 0 && !onlyKeys.includes(d.key)) return false;
+    if (excludeKeys && excludeKeys.length > 0 && excludeKeys.includes(d.key)) return false;
+    return true;
+  };
+
   const resolveDisplayValue = (d: SettingDefinition): { value: any; overridden: boolean } => {
     if (d.storage === 'device') {
       const deviceValues: Record<string, unknown> = { 'appearance.theme': theme };
@@ -147,9 +193,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
       // For user-level edits, sync the live effective cache so dependent UI
       // (biomarker cards, reference-range toggles, i18n) updates immediately.
       if (level === 'user') {
-        const synced = reset ? (key in effective ? effective[key] : d.default) : value;
-        setEffective((cur) => ({ ...cur, [key]: synced }));
-        applyEffectivePatch(key, synced);
+        if (reset && key === 'localization.language') {
+          // Reset returns to the browser-detected language. Clearing the
+          // explicit marker and re-running detection is what makes the H14
+          // notice eligible again.
+          const resolved = await resetLanguage();
+          setEffective((cur) => ({ ...cur, [key]: resolved }));
+        } else {
+          const synced = reset ? (key in effective ? effective[key] : d.default) : value;
+          setEffective((cur) => ({ ...cur, [key]: synced }));
+          applyEffectivePatch(key, synced);
+        }
       }
     } catch (e: any) {
       setOverrides((cur) => ({ ...cur, [key]: prev }));
@@ -203,7 +257,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
                     settingsService.getEffective(),
                   ]);
                   setOverrides(overridesRes.settings || {});
-                  setEffective(effRes.settings || {});
+                  setEffective(effectiveWithUiLanguage(effRes));
                 }).catch((e: any) => setError(e?.message || 'Error')).finally(() => setLoading(false));
               }}
               className="mt-3 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-colors"
@@ -237,7 +291,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ level, title, subt
         ))}
 
       {sortedCategories.map((cat) => {
-        const defs = (defsByCategory[cat.key] || []).filter(isRelevant);
+        const defs = (defsByCategory[cat.key] || [])
+          .filter(isRelevant)
+          .filter(matchesKeyFilter);
         if (defs.length === 0) return null;
         return (
           <div

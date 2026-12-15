@@ -293,6 +293,7 @@ async def create_trigger(
         tenant_id=current_user.tenant_id,
         reference_id=payload.reference_id,
         enabled=payload.enabled,
+        timezone=payload.timezone,
     )
     return trigger.to_dict() if trigger else {"status": "error"}
 

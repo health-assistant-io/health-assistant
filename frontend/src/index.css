@@ -139,6 +139,19 @@
   padding-right: env(safe-area-inset-right);
 }
 
+/* Token scope for a persona switcher mounted on the brand-colored chat
+   drawer header — keeps the library trigger legible without deep selectors
+   into library internals (plan 247 §3). */
+@layer utilities {
+  .persona-switcher-on-brand {
+    --as-fg: white;
+    --as-muted-fg: rgb(255 255 255 / 0.72);
+    --as-secondary: rgb(255 255 255 / 0.14);
+    --as-border: rgb(255 255 255 / 0.28);
+    --as-focus-ring: white;
+  }
+}
+
 @layer utilities {
   /* Custom React Grid Layout Styles */
   .react-grid-placeholder {

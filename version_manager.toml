@@ -18,8 +18,7 @@ field = "version"
 name = "README version badge"
 file = "README.md"
 type = "regex"
-pattern = '(img\.shields\.io/badge/version-v)(?P<version>[^-\)]+)(--?[^-\)]*)?(-blue\.svg)'
-template = '\g<1>{version}\g<4>'
+pattern = '(img\.shields\.io/badge/version-v)(?P<version>.+?)(-blue\.svg)'
 dash_escape = true
 
 [release]

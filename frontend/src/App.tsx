@@ -54,6 +54,8 @@ const OrganizationDetail = lazy(() => import('./pages/Organizations/Organization
 const AboutPage = lazy(() => import('./pages/About/AboutPage'));
 const MyAccount = lazy(() => import('./pages/Account/MyAccount'));
 const AppearanceSettings = lazy(() => import('./pages/Settings/AppearanceSettings'));
+const NotificationPreferences = lazy(() => import('./pages/Settings/NotificationPreferences'));
+const GeneralSettings = lazy(() => import('./pages/Settings/GeneralSettings'));
 const Security = lazy(() => import('./pages/Settings/Security'));
 const TenantSettingsPage = lazy(() => import('./pages/Admin/TenantSettings'));
 const TenantSecurityPolicyPage = lazy(() => import('./pages/Admin/TenantSecurityPolicy'));
@@ -72,6 +74,17 @@ import {
   systemSettingsNav,
   systemSettingsHeader,
 } from './config/settingsNav';
+import {
+  ADMIN_SYSTEM_PERSONAS_PATH,
+  ADMIN_TENANT_PERSONAS_PATH,
+  EXPORT_IMPORT_PERMISSION,
+  SETTINGS_APPEARANCE_PATH,
+  SETTINGS_EXPORT_IMPORT_PATH,
+  SETTINGS_GENERAL_PATH,
+  SETTINGS_NOTIFICATIONS_PATH,
+  SETTINGS_PERSONAS_PATH,
+  SettingsLandingRedirect,
+} from './config/settingsRoutes';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 const UserManagement = lazy(() => import('./pages/Admin/UserManagement'));
@@ -89,6 +102,10 @@ const AccessManagement = lazy(() => import('./pages/Admin/AccessManagement'));
 const AuditViewer = lazy(() => import('./pages/Admin/AuditViewer'));
 const EnterpriseIdentity = lazy(() => import('./pages/Admin/EnterpriseIdentity'));
 const ElevationQueue = lazy(() => import('./pages/Admin/ElevationQueue'));
+const Personas = lazy(() => import('./pages/Settings/Personas').then(m => ({ default: m.Personas })));
+const PersonaEditor = lazy(() => import('./pages/Settings/Personas').then(m => ({ default: m.PersonaEditor })));
+const PersonasAdmin = lazy(() => import('./pages/Admin/PersonasAdmin').then(m => ({ default: m.PersonasAdmin })));
+const PersonaAdminEditor = lazy(() => import('./pages/Admin/PersonasAdmin').then(m => ({ default: m.PersonaAdminEditor })));
 const NotFoundPage = lazy(() => import('./pages/NotFound/NotFoundPage'));
 const NoAccessPage = lazy(() => import('./pages/NoAccess/NoAccessPage'));
 
@@ -195,7 +212,7 @@ function App() {
           // §10: the JWT is HttpOnly — the server-verified session claims
           // (from /auth/validate via the auth store) drive the fallback.
           if (sessionClaims) {
-            // Demo mode: a /users/me 404 means the session is stale — the
+            // Demo mode: a /me 404 means the session is stale — the
             // daily reset wiped the DB volume + re-seeded, so the user_id
             // in this session no longer exists. Don't mask it with a
             // claims fallback; logout so /login auto-calls
@@ -208,7 +225,7 @@ function App() {
             }
             // Non-demo fallback: populate a minimal user object from the
             // session claims so the app remains usable (e.g. during a
-            // tenant switch where /users/me may transiently 404).
+            // tenant switch where /me may transiently 404).
             if (sessionClaims.user_id) {
               updateUser({
                 id: sessionClaims.user_id,
@@ -249,6 +266,7 @@ function App() {
           <Route path="/allergies" element={<AllergyList />} />
           <Route path="/allergies/details/:allergyId" element={<AllergyDetail />} />
           <Route path="/notifications" element={<NotificationManagement />} />
+          <Route path="/notifications/settings" element={<Navigate to="/settings/notifications" replace />} />
           <Route path="/notifications/:tab" element={<NotificationManagement />} />
           <Route path="/analytics/correlative" element={<CorrelativeAnalytics />} />
           <Route path="/biomarkers" element={<BiomarkerTrends />} />
@@ -305,6 +323,9 @@ function App() {
                 <Route path="/admin/system/ai-config" element={<RequirePermission permission="ai:config_read"><AIConfig scope="global" /></RequirePermission>} />
                 <Route path="/admin/system/data-cost" element={<RequirePermission permission="ai:config_read"><DataCost scope="global" /></RequirePermission>} />
                 <Route path="/admin/system/tools" element={<RequirePermission permission="ai:config_read"><ToolsConfig scope="global" /></RequirePermission>} />
+                <Route path={ADMIN_SYSTEM_PERSONAS_PATH} element={<RequirePermission permission="persona:read"><PersonasAdmin scope="system" /></RequirePermission>} />
+                <Route path={`${ADMIN_SYSTEM_PERSONAS_PATH}/new`} element={<RequirePermission permission="persona:write"><PersonaAdminEditor scope="system" /></RequirePermission>} />
+                <Route path={`${ADMIN_SYSTEM_PERSONAS_PATH}/:personaId`} element={<RequirePermission permission="persona:read"><PersonaAdminEditor scope="system" /></RequirePermission>} />
                 <Route path="/admin/system/integrations" element={<RequirePermission permission="integration:manage"><SystemIntegrations /></RequirePermission>} />
                 <Route path="/admin/system/catalogs" element={<RequirePermission permission={['catalog:read', 'seed_source:read']}><CatalogManagement /></RequirePermission>} />
                 <Route path="/admin/system/seed-sources" element={<RequirePermission permission="seed_source:read"><SeedSources scope="system" /></RequirePermission>} />
@@ -340,6 +361,9 @@ function App() {
                 <Route path="/admin/tenant/ai-config" element={<RequirePermission permission="ai:config_read"><AIConfig scope="tenant" /></RequirePermission>} />
                 <Route path="/admin/tenant/data-cost" element={<RequirePermission permission="ai:config_read"><DataCost scope="tenant" /></RequirePermission>} />
                 <Route path="/admin/tenant/tools" element={<RequirePermission permission="ai:config_read"><ToolsConfig scope="tenant" /></RequirePermission>} />
+                <Route path={ADMIN_TENANT_PERSONAS_PATH} element={<RequirePermission permission="persona:read"><PersonasAdmin scope="tenant" /></RequirePermission>} />
+                <Route path={`${ADMIN_TENANT_PERSONAS_PATH}/new`} element={<RequirePermission permission="persona:write"><PersonaAdminEditor scope="tenant" /></RequirePermission>} />
+                <Route path={`${ADMIN_TENANT_PERSONAS_PATH}/:personaId`} element={<RequirePermission permission="persona:read"><PersonaAdminEditor scope="tenant" /></RequirePermission>} />
               </Route>
             </>
           )}
@@ -352,14 +376,20 @@ function App() {
               unmounted the whole shell on every Profile visit. */}
           <Route element={<SettingsShell nav={userSettingsNav} header={userSettingsHeader} />}>
             <Route path="/profile" element={<MyAccount />} />
-            <Route path="/settings" element={<Navigate to="/settings/appearance" replace />} />
+            <Route path="/settings" element={<SettingsLandingRedirect />} />
+            <Route path={SETTINGS_GENERAL_PATH} element={<GeneralSettings />} />
             <Route path="/settings/security" element={<Security />} />
-            <Route path="/settings/appearance" element={<AppearanceSettings />} />
+            <Route path={SETTINGS_APPEARANCE_PATH} element={<AppearanceSettings />} />
+            <Route path={SETTINGS_NOTIFICATIONS_PATH} element={<NotificationPreferences />} />
             <Route path="/settings/ai-config" element={<AIConfig scope="user" />} />
             <Route path="/settings/integrations" element={<Integrations />} />
-            {(user?.role === 'ADMIN' || user?.role === 'SYSTEM_ADMIN') && (
-              <Route path="/settings/export-import" element={<RequirePermission permission="export:group"><ExportImport /></RequirePermission>} />
-            )}
+            <Route path={SETTINGS_PERSONAS_PATH} element={<RequirePermission permission="persona:read"><Personas /></RequirePermission>} />
+            <Route path={`${SETTINGS_PERSONAS_PATH}/new`} element={<RequirePermission permission="persona:write"><PersonaEditor /></RequirePermission>} />
+            <Route path={`${SETTINGS_PERSONAS_PATH}/:personaId`} element={<RequirePermission permission="persona:read"><PersonaEditor /></RequirePermission>} />
+            {/* Export/import is reachable by anyone allowed to export their
+                own patient record; the page hides group/system scopes unless
+                the matching export permission is held (BUG-010). */}
+            <Route path={SETTINGS_EXPORT_IMPORT_PATH} element={<RequirePermission permission={EXPORT_IMPORT_PERMISSION}><ExportImport /></RequirePermission>} />
           </Route>
           <Route path="/settings/integrations/:id" element={<IntegrationDetail />} />
           <Route path="/integrations/:domain/connected" element={<OAuthConnected />} />

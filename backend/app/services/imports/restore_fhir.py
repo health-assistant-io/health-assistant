@@ -449,6 +449,13 @@ class RestoreFhirMixin:
                 ),
                 None,
             )
+        elif rt == "Immunization":
+            action_str, target_id = (
+                await self._upsert_immunization(
+                    orm_dict, source_id_str, tenant_id, id_remap, force_id=force_id
+                ),
+                None,
+            )
         elif rt == "DiagnosticReport":
             action_str, target_id = (
                 await self._upsert_diagnostic_report(

@@ -39,6 +39,7 @@ export function AddSourceWizard({ open, onOpenChange, canChooseScope, onCreated 
   const [authSecretRef, setAuthSecretRef] = useState('');
   const [priority, setPriority] = useState<string>(defaultPriority);
   const [scope, setScope] = useState<SeedSourceScope>('system');
+  const [operatorImport, setOperatorImport] = useState(false);
   const [packId, setPackId] = useState('');
   const [packVersion, setPackVersion] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -49,6 +50,10 @@ export function AddSourceWizard({ open, onOpenChange, canChooseScope, onCreated 
   const needsUri = kind !== 'file';
   const needsSecret = kind === 'git' || kind === 'registry';
   const effectiveScope: SeedSourceScope = canChooseScope ? scope : 'tenant';
+  const canOperatorImport =
+    canChooseScope &&
+    effectiveScope === 'system' &&
+    (kind === 'file' || kind === 'git');
   const priorityBand = useMemo(
     () =>
       effectiveScope === 'tenant'
@@ -65,6 +70,7 @@ export function AddSourceWizard({ open, onOpenChange, canChooseScope, onCreated 
     setAuthSecretRef('');
     setPriority(defaultPriority);
     setScope('system');
+    setOperatorImport(false);
     setPackId('');
     setPackVersion('');
     setFile(null);
@@ -85,6 +91,7 @@ export function AddSourceWizard({ open, onOpenChange, canChooseScope, onCreated 
       if (refSpec) payload.ref_spec = refSpec;
       if (subpath) payload.subpath = subpath;
     }
+    if (canOperatorImport && operatorImport) payload.operator_import = true;
     try {
       const source = await createSeedSource(payload);
       if (isFile && file) {
@@ -205,6 +212,26 @@ export function AddSourceWizard({ open, onOpenChange, canChooseScope, onCreated 
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
         />
+
+        {canOperatorImport && (
+          <div className="space-y-1 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+            <label className="flex items-start gap-2 text-sm font-medium text-gray-900 dark:text-dark-text">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={operatorImport}
+                onChange={(e) => setOperatorImport(e.target.checked)}
+              />
+              {t('seed_sources.wizard.operator_import', 'Operator import')}
+            </label>
+            <p className="text-xs text-gray-600 dark:text-dark-muted">
+              {t(
+                'seed_sources.wizard.operator_import_hint',
+                "Accept this source's own licence outside the public allowlist. The pack must still ship notices[] and a complete third_party[]; path safety, digests and caps are never waived.",
+              )}
+            </p>
+          </div>
+        )}
 
         {canChooseScope && (
           <fieldset className="space-y-1">

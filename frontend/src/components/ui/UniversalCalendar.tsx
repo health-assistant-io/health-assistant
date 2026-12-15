@@ -70,6 +70,13 @@ function hashStripColor(label: string): string {
 
 type ViewType = 'timeline' | 'classic' | 'list' | 'history';
 
+const VIEW_LABEL_KEYS: Record<ViewType, string> = {
+  timeline: 'calendar.views.timeline',
+  classic: 'calendar.views.classic',
+  list: 'calendar.views.list',
+  history: 'calendar.views.history',
+};
+
 interface Props {
   /** Static events to display */
   events?: CalendarEvent[];
@@ -137,6 +144,8 @@ export const UniversalCalendar: React.FC<Props> = ({
 }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const viewLabel = (v: ViewType) => t(VIEW_LABEL_KEYS[v]);
+  const eventTypeLabel = (type: string) => t(`calendar.event_types.${type}`);
   
   // State — each can be controlled (URL-driven) or uncontrolled (internal).
   // Pattern: internal state as fallback; setter writes through to the parent
@@ -724,7 +733,7 @@ export const UniversalCalendar: React.FC<Props> = ({
                         </div>
                         <div className="flex items-center space-x-1 font-bold text-gray-400 text-[10px]">
                           <Clock className="w-3 h-3" />
-                          <span>{(event.time && event.time !== 'Unspecified') ? event.time : 'All day'}</span>
+                          <span>{(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')}</span>
                         </div>
                       </div>
                       <p className="font-black text-gray-900 dark:text-dark-text group-hover/event:text-blue-600 transition-colors truncate text-sm mb-1">{event.title}</p>
@@ -770,7 +779,7 @@ export const UniversalCalendar: React.FC<Props> = ({
                   </div>
                   <div className="flex-1 text-left min-w-0">
                     <h4 className="font-black text-gray-900 dark:text-dark-text group-hover/item:text-blue-600 transition-colors truncate">{event.title}</h4>
-                    <p className="text-xs text-gray-400 font-bold uppercase tracking-tight">{(event.time && event.time !== 'Unspecified') ? event.time : 'All day'} • {event.type}</p>
+                    <p className="text-xs text-gray-400 font-bold uppercase tracking-tight">{(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')} • {eventTypeLabel(event.type)}</p>
                   </div>
                   <ChevronRight className="w-5 h-5 text-gray-300 group-hover/item:text-blue-500 transition-all group-hover/item:translate-x-1" />
                 </button>
@@ -807,10 +816,10 @@ export const UniversalCalendar: React.FC<Props> = ({
               <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-4xl p-6 hover:shadow-2xl hover:border-blue-200 transition-all cursor-pointer" onClick={() => handleEventClick(event)}>
                 <div className="flex justify-between items-start mb-4">
                   <div>
-                    <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest block mb-1">{formatDate(event.date, DATE_MEDIUM)} @ {(event.time && event.time !== 'Unspecified') ? event.time : 'All day'}</span>
+                    <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest block mb-1">{formatDate(event.date, DATE_MEDIUM)} @ {(event.time && event.time !== 'Unspecified') ? event.time : t('common.all_day')}</span>
                     <h4 className="text-xl font-black text-gray-900 dark:text-dark-text">{event.title}</h4>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${getEventColor(event.type)}`}>{event.type}</span>
+                  <span className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-wider ${getEventColor(event.type)}`}>{eventTypeLabel(event.type)}</span>
                 </div>
                 {event.subtitle && <p className="text-sm text-gray-500 dark:text-dark-muted leading-relaxed line-clamp-2 italic">"{event.subtitle}"</p>}
                 <div className="mt-4 pt-4 border-t border-gray-50 dark:border-dark-border flex items-center text-[10px] font-black text-blue-600 uppercase tracking-widest hover:text-black transition-colors">
@@ -902,11 +911,11 @@ export const UniversalCalendar: React.FC<Props> = ({
               {isFilterDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-dark-surface rounded-2xl shadow-2xl border border-gray-200 dark:border-dark-border z-dropdown p-1.5 animate-in fade-in zoom-in-95 duration-200">
                   <div className="px-4 py-2 border-b border-gray-50 dark:border-dark-border mb-1">
-                    <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em]">Include Categories</p>
+                    <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em]">{t('calendar.include_categories')}</p>
                   </div>
                   {[
                     { id: 'medication' as CalendarEventType, icon: Pill, color: 'blue', label: t('common.medications') },
-                    { id: 'allergy' as CalendarEventType, icon: ShieldAlert, color: 'red', label: 'Allergies' },
+                    { id: 'allergy' as CalendarEventType, icon: ShieldAlert, color: 'red', label: t('common.allergies') },
                     { id: 'examination' as CalendarEventType, icon: FileText, color: 'indigo', label: t('common.examinations') },
                     { id: 'clinical-event' as CalendarEventType, icon: Activity, color: 'amber', label: t('events.title') }
                   ].map(cat => (
@@ -930,9 +939,9 @@ export const UniversalCalendar: React.FC<Props> = ({
                   {selectedCategories.includes('examination') && examCategories.length > 0 && (
                     <div className="mt-2 pt-2 border-t border-gray-100 dark:border-dark-border">
                       <p className="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] px-4 mb-1 flex justify-between items-center">
-                        <span>Examination Types</span>
+                        <span>{t('calendar.examination_types')}</span>
                         {selectedExamCategories.length > 0 && (
-                          <button onClick={() => setSelectedExamCategories([])} className="text-blue-500 hover:text-blue-700 capitalize">Clear</button>
+                          <button onClick={() => setSelectedExamCategories([])} className="text-blue-500 hover:text-blue-700 capitalize">{t('common.clear')}</button>
                         )}
                       </p>
                       <div className="max-h-48 overflow-y-auto custom-scrollbar px-1 space-y-0.5">
@@ -966,17 +975,17 @@ export const UniversalCalendar: React.FC<Props> = ({
                 {viewType === 'classic' && <Grid className="w-3.5 h-3.5" />}
                 {viewType === 'list' && <List className="w-3.5 h-3.5" />}
                 {viewType === 'history' && <TrendingUp className="w-3.5 h-3.5" />}
-                <span>{viewType} View</span>
+                <span>{viewLabel(viewType)}</span>
                 <ChevronDown className={`w-2.5 h-2.5 transition-transform duration-200 ${isViewDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               
               {isViewDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-dark-surface rounded-2xl shadow-2xl border border-gray-200 dark:border-dark-border z-dropdown p-1.5 animate-in fade-in zoom-in-95 duration-200">
                    {[
-                     { id: 'timeline', icon: Layout, label: 'Timeline' },
-                     { id: 'classic', icon: Grid, label: 'Calendar' },
-                     { id: 'list', icon: List, label: 'Schedule' },
-                     { id: 'history', icon: TrendingUp, label: 'History' }
+                     { id: 'timeline', icon: Layout, label: t('calendar.views.timeline') },
+                     { id: 'classic', icon: Grid, label: t('calendar.views.classic') },
+                     { id: 'list', icon: List, label: t('calendar.views.list') },
+                     { id: 'history', icon: TrendingUp, label: t('calendar.views.history') }
                    ].map(mode => (
                      <button 
                        key={mode.id}
@@ -1024,7 +1033,7 @@ export const UniversalCalendar: React.FC<Props> = ({
                     </div>
                     <div>
                       <h2 className="text-3xl font-black tracking-tight">{selectedEvent.title}</h2>
-                      <p className="text-white/70 text-sm font-bold uppercase tracking-widest">{selectedEvent.type} {t('common.details')}</p>
+                      <p className="text-white/70 text-sm font-bold uppercase tracking-widest">{eventTypeLabel(selectedEvent.type)} {t('common.details')}</p>
                     </div>
                   </div>
                 </div>
@@ -1032,29 +1041,29 @@ export const UniversalCalendar: React.FC<Props> = ({
                 <div className="p-10 space-y-8 max-h-[60vh] overflow-y-auto no-scrollbar text-gray-900 dark:text-dark-text">
                   <div className="flex items-center space-x-6">
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Date</span>
+                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">{t('common.date')}</span>
                       <span className="text-lg font-black">{formatDate(selectedEvent.date, DATE_LONG)}</span>
                     </div>
                     <div className="w-px h-10 bg-gray-100 dark:bg-dark-border" />
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Time</span>
-                      <span className="text-lg font-black">{selectedEvent.time && selectedEvent.time !== 'Unspecified' ? selectedEvent.time : 'All Day'}</span>
+                      <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">{t('common.time')}</span>
+                      <span className="text-lg font-black">{selectedEvent.time && selectedEvent.time !== 'Unspecified' ? selectedEvent.time : t('common.all_day')}</span>
                     </div>
                   </div>
                   <div>
                     <h4 className="flex items-center space-x-2 text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">
                       <Info className="w-4 h-4" />
-                      <span>Clinical Details</span>
+                      <span>{t('calendar.clinical_details')}</span>
                     </h4>
                     <div className="p-6 bg-gray-50 dark:bg-dark-bg rounded-4xl border border-gray-100 dark:border-dark-border">
                       <p className="leading-relaxed font-medium">
-                        {selectedEvent.subtitle || 'No additional clinical details available for this record.'}
+                        {selectedEvent.subtitle || t('calendar.no_clinical_details')}
                       </p>
                     </div>
                   </div>
                   {selectedEvent.type === 'medication' && selectedEvent.originalData?.reason && (
                     <div>
-                      <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">Indication / Reason</h4>
+                      <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-3">{t('calendar.indication_reason')}</h4>
                       <p className="text-gray-600 dark:text-dark-muted italic leading-relaxed">"{selectedEvent.originalData.reason}"</p>
                     </div>
                   )}
@@ -1064,7 +1073,7 @@ export const UniversalCalendar: React.FC<Props> = ({
                     {t('common.dismiss')}
                   </button>
                   <button onClick={() => navigateToDetail(selectedEvent)} className="px-10 py-4 bg-brand-navy text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-xl active:scale-95 flex items-center">
-                    Go to Record
+                    {t('calendar.go_to_record')}
                     <ChevronRight className="w-4 h-4 ml-2" />
                   </button>
                 </div>

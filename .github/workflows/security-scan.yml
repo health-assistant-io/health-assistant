@@ -2,8 +2,9 @@ name: Security Scan
 
 on:
   push:
-    branches: ["main", "security/*"]
+    branches: ["main"]
   pull_request:
+  merge_group:
   schedule:
     # Weekly (Monday 06:00 UTC) — catches newly-published advisories in
     # pinned dependencies even when the code hasn't changed.
@@ -11,15 +12,18 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: security-scan-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   python-dependency-scan:
     name: pip-audit (backend)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
@@ -27,7 +31,7 @@ jobs:
       # exit 127. Same fix as test.yml (dbc5b02); family pattern
       # (career/study ci.yml): astral-sh/setup-uv.
       - name: Set up uv
-        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - name: Install pip-audit
@@ -42,17 +46,32 @@ jobs:
         run: |
           uv export --frozen --no-dev --no-emit-project --no-hashes > /tmp/reqs.txt
           grep -v '^neuronection-auth-kit' /tmp/reqs.txt > /tmp/reqs-pypl.txt
-          pip-audit -r /tmp/reqs-pypl.txt --no-deps --strict
+          # --- Documented exceptions (reviewed, dated) -------------------
+          # PYSEC-2026-4403..4406: four advisories against orjson, published
+          # 2026-12-10 after the last green run. orjson arrives ONLY
+          # transitively (langsmith, langgraph-sdk,
+          # langgraph-checkpoint-postgres); no app code imports it, the
+          # default checkpoint serde is JSON, and LangSmith tracing is off
+          # unless an operator sets its environment. There is no fixed
+          # release: 3.13.0, the newest on PyPI, is itself listed as
+          # last_affected, so an upgrade cannot clear this.
+          # Re-review as soon as upstream ships a fix and drop these lines
+          # then - the exception must not outlive the advisory.
+          pip-audit -r /tmp/reqs-pypl.txt --no-deps --strict \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406
 
   frontend-dependency-scan:
     name: pnpm audit (frontend)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 11
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: "pnpm"
@@ -74,13 +93,13 @@ jobs:
         continue-on-error: true
         run: pnpm audit --dev --audit-level=moderate
 
-  secret-history-scan:
-    name: gitleaks (repo history)
+  gitleaks:
+    name: gitleaks
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       # gitleaks-action@v2 aborts on org-owned repos without a
@@ -91,9 +110,46 @@ jobs:
       # --redact, no license needed.
       - name: Run gitleaks (working tree + full history)
         run: |
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" -o gitleaks.tgz
-          # Upstream-published sha256 (v8.30.1 checksums.txt, verified at pin
-          # time) — refuse to extract a tarball that does not match.
-          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tgz" | sha256sum -c -
+          set -euo pipefail
+          # A pull request must not be able to edit the pin, config or baseline
+          # to allowlist its own finding or swap the binary: read them from the
+          # base branch. A missing base file fails the job (set -e), never a
+          # silent fallback to the PR copy.
+          event="${GITHUB_EVENT_NAME:-}"
+          pin=.github/gitleaks-pin.json
+          config=.gitleaks.toml
+          baseline=.gitleaks-baseline.json
+          if [ "$event" = "pull_request" ] || [ "$event" = "merge_group" ]; then
+            pin=/tmp/gitleaks-pin.json
+            config=/tmp/gitleaks.toml
+            baseline=/tmp/gitleaks-baseline.json
+            git show origin/main:.github/gitleaks-pin.json > "$pin"
+            git show origin/main:.gitleaks.toml > "$config"
+            test -s "$pin"
+            test -s "$config"
+            if git cat-file -e origin/main:.gitleaks-baseline.json 2>/dev/null; then
+              git show origin/main:.gitleaks-baseline.json > "$baseline"
+            else
+              baseline=
+            fi
+          fi
+          eval "$(python3 - "$pin" <<'PY'
+          import json, shlex, sys
+          p = json.load(open(sys.argv[1]))
+          for key in ("version", "url", "sha256"):
+              print(f"GITLEAKS_{key.upper()}={shlex.quote(p[key])}")
+          PY
+          )"
+          # The vendored pin is the single source for the version, URL and
+          # SHA-256; refuse to extract a tarball that does not match.
+          curl -fsSL "$GITLEAKS_URL" -o gitleaks.tgz
+          echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
-          ./gitleaks detect --source . --redact -v --config .gitleaks.toml
+          # The baseline records reviewed historical test/doc findings only. It
+          # matches by fingerprint, so any new secret (a new commit or line)
+          # is not in it and still fails the scan.
+          args=(detect --source . --redact -v --config "$config")
+          if [ -n "$baseline" ] && [ -f "$baseline" ]; then
+            args+=(--baseline-path "$baseline")
+          fi
+          ./gitleaks "${args[@]}"
