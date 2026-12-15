@@ -96,6 +96,16 @@ python3 "$DEV/scripts/check-admin-surface.py" --workspace "$WORKSPACE" --strict
   plaintext/ciphertext key material. Provider create/update audit rows, list/
   detail responses and exports are key-free.
 
+## Catalog provenance residual hardening (future, not implemented)
+
+- The `seed_item_provenance` `PACK_ANCHOR` branch still trusts any visible
+  `seed_source_versions` row, not ownership of the target catalog entity. A
+  tenant admin who can see a pack version could therefore attach provenance
+  metadata to an unprovenanced shared entity (pre-existing; metadata-only blast
+  radius). Migration `0051_seed_provenance_user_rows` intentionally leaves the
+  pack-anchored branch unchanged; tightening its anchor is a separate future
+  security follow-up pending an owner decision.
+
 ## Route inventory
 
 The generated authorization artifacts remain

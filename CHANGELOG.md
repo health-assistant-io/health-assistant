@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Global unit creation is SYSTEM_ADMIN-only.** `POST /api/v1/biomarkers/units`
+  now returns 403 before doing any work for non-system callers instead of
+  reaching the global-unit insert and failing at RLS; SYSTEM_ADMIN callers keep
+  creating units with their `user_modified` provenance row. The
+  `seed_item_provenance` runtime-role RLS tests now also cover the
+  `app.system` branch for tenant-scoped and global catalog entities.
 - Hematology unit normalization no longer mislabels `/mL` counts by 1,000x:
   `10^6/mL` (and `x10^6/mL`) now canonicalizes to `10^9/L`, `10^9/mL`
   (and `x10^9/mL`) maps to `10^12/L`, and `10^3/mL` is no longer silently

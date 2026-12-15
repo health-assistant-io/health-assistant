@@ -528,7 +528,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/auth/step-up/passkeys/verify` | `—` | `—` | auth_passkeys |
 | `POST /api/v1/biomarkers/` | `catalog:create` | `grant` | biomarkers |
 | `POST /api/v1/biomarkers/bulk-delete` | `catalog:moderate` | `grant` | biomarkers |
-| `POST /api/v1/biomarkers/units` | `catalog:create` | `grant` | biomarkers |
+| `POST /api/v1/biomarkers/units` | `catalog:create` | `system` | biomarkers |
 | `POST /api/v1/biomarkers/{biomarker_id}/reference-ranges` | `catalog:create` | `grant` | biomarkers |
 | `POST /api/v1/biomarkers/{biomarker_id}/remap` | `catalog:moderate` | `tenant` | biomarkers |
 | `POST /api/v1/biomarkers/{biomarker_id}/retry-migration` | `catalog:moderate` | `tenant` | biomarkers |
