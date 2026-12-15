@@ -61,6 +61,27 @@ class AllowlistMode(enum.StrEnum):
     OPEN = "open"
     CLOSED = "closed"
 
+class PersonaIcon(enum.StrEnum):
+    SPARKLES = "sparkles"
+    COMPASS = "compass"
+    BRIEFCASE = "briefcase"
+    GRADUATION_CAP = "graduation-cap"
+    HEART_PULSE = "heart-pulse"
+    SEARCH = "search"
+    FOCUS = "focus"
+    BOOK_OPEN = "book-open"
+    MESSAGE_CIRCLE = "message-circle"
+    WAND = "wand"
+
+
+class PersonaAccent(enum.StrEnum):
+    PRIMARY = "primary"
+    AI = "ai"
+    SUCCESS = "success"
+    WARNING = "warning"
+    NEUTRAL = "neutral"
+
+
 
 def persona_enum(enum_cls: type[enum.StrEnum], length: int) -> SQLEnum:
     """A varchar-backed enum whose CHECK stays the migration's named check."""

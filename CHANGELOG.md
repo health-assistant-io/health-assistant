@@ -15,6 +15,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Persona draft staging, locale provenance and contract hardening.** Tenant/system
+  persona edits now stage identity, media, content and locales in a per-persona
+  draft (`ai_persona_drafts`, RLS + JSONB/lifecycle inventory, migration 0049)
+  instead of mutating published rows; admin detail/list read the draft, user
+  pickers/lists/bootstrap stay on published values, and publish is an atomic
+  compare-and-swap (`expected_hash`/`expected_revision`) that promotes identity,
+  media, content and locales together with a same-transaction audit row. Discard
+  clears the draft; restore appends a published version from the version's
+  identity/media snapshot. Locale responses expose server-controlled
+  `source`/`source_hash`/`reviewed_by`/`reviewed_at` with a step-up/audited
+  review endpoint; `default_locale` is accepted on create/update; names 40,
+  descriptions/locales 120/35, tags 8, generation caps, icon/accent enums,
+  skill-pack visibility and duplicate JSON keys are validated with typed 422s.
+  Media is decoded/re-encoded to strip EXIF/GPS and bounded for dimensions,
+  pixels, animation and output size; tag labels/icons are PHI-scanned and
+  media requires attestation. Duplicate is one transaction that copies skills,
+  locales, generation config, avatar/tags and generates a unique ≤40-char name.
+  Admin create/update/tool-policy/restore require the `persona_admin` step-up
+  and audit same-transaction; switched SYSTEM_ADMINs are read-only for tenant
+  persona writes (typed 403); archived/stale defaults are ignored; bootstrap
+  reports deleted/inaccessible pinned personas explicitly; `persona_name` is
+  persisted on saved turn metadata; general chat gets `DEFENSE_PREAMBLE` only
+  when personas are enabled.
 - **Persona avatars and tags.** Scoped personas now carry an optional custom avatar
   image data URL (PNG/JPEG/WebP, decoded ≤ 96 KiB) and up to eight authored tags
   (trimmed, case-insensitively unique labels of 1–32 chars, optional ≤ 16-char icon

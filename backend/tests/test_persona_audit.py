@@ -131,7 +131,7 @@ async def test_admin_mutations_and_switch_audit_ids_only(async_client, personas_
             )
             session_id = session.id
     switch = await async_client.post(
-        f"/api/v1/ai-assistance/sessions/{session_id}/persona",
+        f"/api/v1/chat/sessions/{session_id}/persona",
         json={"persona_id": live_id},
         headers=user_headers,
     )

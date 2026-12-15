@@ -286,14 +286,22 @@ async def test_persona_admin_is_its_own_step_up_action(
     async_client: AsyncClient, admin_user
 ):
     """A role-change proof never authorizes publishing a persona."""
+    from app.ai.personas.service import PersonaService
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+
     headers = await _session_headers(admin_user)
-    created = await async_client.post(
-        "/api/v1/admin/personas",
-        json={"name": f"Publishable {uuid.uuid4().hex[:8]}", "prompt_template": "Overlay."},
-        headers=headers,
-    )
-    assert created.status_code == 201, created.text
-    persona_id = created.json()["id"]
+    with tenant_context.tenant_scope(admin_user.tenant_id):
+        async with AsyncSessionLocal() as db:
+            persona = await PersonaService(db).create(
+                scope="tenant",
+                tenant_id=admin_user.tenant_id,
+                user_id=None,
+                actor_id=admin_user.id,
+                name=f"Publishable {uuid.uuid4().hex[:8]}",
+                prompt_template="Overlay.",
+            )
+            persona_id = str(persona.id)
 
     refused = await async_client.post(
         f"/api/v1/admin/personas/{persona_id}/publish", headers=headers

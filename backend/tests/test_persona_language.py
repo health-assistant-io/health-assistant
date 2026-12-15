@@ -170,6 +170,7 @@ async def test_snapshot_metadata_round_trips_without_prompt_text(personas_on, pe
             )
             metadata = {"persona": snapshot.to_metadata()}
             assert "prompt_template" not in metadata["persona"]
+            assert metadata["persona"]["persona_name"] == "Resume snapshot"
             assert "Resume overlay" not in str(metadata)
 
             resumed = await rehydrate_snapshot(
@@ -178,6 +179,7 @@ async def test_snapshot_metadata_round_trips_without_prompt_text(personas_on, pe
             assert resumed is not None
             assert resumed.persona_id == persona.id
             assert resumed.version_id == snapshot.version_id
+            assert resumed.persona_name == "Resume snapshot"
             assert resumed.variable_snapshot == snapshot.variable_snapshot
 
 
@@ -213,4 +215,29 @@ def test_flag_off_and_full_binding_are_byte_identical():
             full_tool_keys=full,
         )
         == build_chat_system_prompt({})
+    )
+
+
+def test_general_chat_gets_defense_preamble_only_when_flag_on():
+    from app.ai.agents.prompts import (
+        BASE_GENERAL,
+        BASE_GENERAL_FLAG_OFF,
+        build_general_chat_system_prompt,
+    )
+    from app.ai.personas.resolve import PersonaSnapshot
+    from app.utils.prompt_guard import DEFENSE_PREAMBLE
+
+    enabled = PersonaSnapshot(enabled=True)
+    disabled = PersonaSnapshot(enabled=False)
+    flag_on = compose_system_prompt(task="general", snapshot=enabled)
+    assert flag_on.startswith(DEFENSE_PREAMBLE)
+    assert BASE_GENERAL.startswith(DEFENSE_PREAMBLE)
+    # Flag-off stays byte-identical to the legacy prompt.
+    assert build_general_chat_system_prompt({}) == BASE_GENERAL_FLAG_OFF
+    assert (
+        compose_system_prompt(task="general", snapshot=disabled)
+        == build_general_chat_system_prompt({})
+    )
+    assert not compose_system_prompt(task="general", snapshot=disabled).startswith(
+        DEFENSE_PREAMBLE
     )

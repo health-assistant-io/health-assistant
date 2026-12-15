@@ -35,6 +35,7 @@ BEFORE = "0041_document_search_trgm"
 
 PERSONA_TABLES = (
     "ai_personas",
+    "ai_persona_drafts",
     "ai_persona_versions",
     "ai_persona_locales",
     "ai_persona_tool_rules",
@@ -224,6 +225,11 @@ def test_personas_round_trip_and_rls(scratch_db):
         ("ai_call_logs", "bound_tool_keys"),
         ("ai_personas", "avatar"),
         ("ai_personas", "tags"),
+        ("ai_persona_versions", "identity"),
+        ("ai_persona_drafts", "revision"),
+        ("ai_persona_drafts", "version_id"),
+        ("ai_persona_drafts", "avatar"),
+        ("ai_persona_drafts", "tags"),
     ):
         exists = _scalar(
             scratch_db,
@@ -232,6 +238,27 @@ def test_personas_round_trip_and_rls(scratch_db):
             (table, column),
         )
         assert exists == 1, f"{table}.{column} missing"
+
+    # 0049: contract widths + enum checks; existing personas have no draft row.
+    assert _scalar(
+        scratch_db,
+        "SELECT character_maximum_length FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_personas' "
+        "AND column_name = 'name'",
+    ) == 40
+    assert _scalar(
+        scratch_db,
+        "SELECT character_maximum_length FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_personas' "
+        "AND column_name = 'description'",
+    ) == 120
+    assert _scalar(
+        scratch_db,
+        "SELECT character_maximum_length FROM information_schema.columns "
+        "WHERE table_schema = 'public' AND table_name = 'ai_persona_locales' "
+        "AND column_name = 'locale'",
+    ) == 35
+    assert _scalar(scratch_db, "SELECT count(*) FROM ai_persona_drafts") == 0
 
     # 0048 shapes: avatar is nullable JSONB; tags is NOT NULL JSONB default [].
     assert _scalar(
@@ -507,7 +534,7 @@ def test_persona_cascade_erasure(scratch_db):
 
 
 def test_persona_media_tags_migration_sqlite_round_trip():
-    """0048 works on SQLite too: JSON columns, defaults, upgrade/downgrade."""
+    """0048-only SQLite smoke (not the full chain; full Postgres chain is above)."""
     path = BACKEND / "alembic" / "versions" / "0048_persona_media_tags.py"
     spec = importlib.util.spec_from_file_location("migration_0048_persona_media_tags", path)
     assert spec is not None and spec.loader is not None
@@ -551,3 +578,116 @@ def test_persona_media_tags_migration_sqlite_round_trip():
             assert "avatar" in columns and "tags" in columns
     finally:
         engine.dispose()
+
+
+def test_persona_hardening_migration_normalizes_and_drafts():
+    """0049 normalizes overlong/invalid rows, adds drafts+RLS, downgrades cleanly."""
+    name = f"neuronection_health_personas_hard_{uuid.uuid4().hex[:8]}"
+    admin = psycopg2.connect(**_admin_dsn())
+    admin.autocommit = True
+    try:
+        with admin.cursor() as cur:
+            cur.execute("SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user")
+            if not cur.fetchone()[0]:
+                pytest.skip("the database role cannot CREATE DATABASE")
+            cur.execute(f'CREATE DATABASE "{name}"')
+        url = _db_url(name)
+        _alembic("upgrade", "0048_persona_media_tags", url)
+        tenant_id, _user_id = _seed_tenant_user(name)
+        conn = _connect(name)
+        try:
+            persona_id = str(uuid.uuid4())
+            version_id = str(uuid.uuid4())
+            long_name = "N" * 70
+            long_desc = "D" * 150
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO ai_personas (id, key, scope, tenant_id, name, "
+                    "name_normalized, description, icon, accent, status, copyable) "
+                    "VALUES (%s, %s, 'tenant', %s, %s, %s, %s, 'not-an-icon', "
+                    "'not-an-accent', 'published', true)",
+                    (
+                        persona_id,
+                        "hardening-seed",
+                        tenant_id,
+                        long_name,
+                        long_name.casefold(),
+                        long_desc,
+                    ),
+                )
+                cur.execute(
+                    "INSERT INTO ai_persona_versions (id, persona_id, version, "
+                    "default_locale, prompt_template, template_engine, variables_schema, "
+                    "response_language, language_notes, generation_config, content_hash) "
+                    "VALUES (%s, %s, 1, 'en', '', 'restricted', '{}'::jsonb, 'auto', '', "
+                    "'{}'::jsonb, %s)",
+                    (version_id, persona_id, "a" * 64),
+                )
+                cur.execute(
+                    "UPDATE ai_personas SET current_version_id = %s WHERE id = %s",
+                    (version_id, persona_id),
+                )
+                cur.execute(
+                    "INSERT INTO ai_persona_locales (id, version_id, locale, revision, "
+                    "name, description, language_notes, status, source, source_hash, "
+                    "content_hash) VALUES (%s, %s, 'en', 1, %s, %s, '', 'published', "
+                    "'authored', %s, %s)",
+                    (str(uuid.uuid4()), version_id, "L" * 70, "E" * 150, "b" * 64, "b" * 64),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+        _alembic("upgrade", "head", url)
+        conn = _connect(name)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT name, description, icon, accent FROM ai_personas WHERE id = %s",
+                    (persona_id,),
+                )
+                row = cur.fetchone()
+                assert len(row[0]) == 40
+                assert len(row[1]) == 120
+                assert row[2] == "sparkles"
+                assert row[3] == "neutral"
+                cur.execute(
+                    "SELECT length(name), length(description) FROM ai_persona_locales "
+                    "WHERE version_id = %s",
+                    (version_id,),
+                )
+                locale_row = cur.fetchone()
+                assert locale_row[0] == 40
+                assert locale_row[1] == 120
+                cur.execute(
+                    "SELECT identity FROM ai_persona_versions WHERE id = %s", (version_id,)
+                )
+                identity = cur.fetchone()[0]
+                assert identity and identity["name"].startswith("N")
+                assert identity["avatar"] is None and identity["tags"] == []
+        finally:
+            conn.close()
+        has_rls, policies = _table_rls(name, "ai_persona_drafts")
+        assert has_rls and policies >= 4
+        _alembic("downgrade", "0048_persona_media_tags", url)
+        assert (
+            _scalar(
+                name,
+                "SELECT count(*) FROM information_schema.tables "
+                "WHERE table_schema = 'public' AND table_name = 'ai_persona_drafts'",
+            )
+            == 0
+        )
+        assert (
+            _scalar(
+                name,
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'ai_persona_versions' "
+                "AND column_name = 'identity'",
+            )
+            == 0
+        )
+        _alembic("upgrade", "head", url)
+    finally:
+        with admin.cursor() as cur:
+            cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        admin.close()

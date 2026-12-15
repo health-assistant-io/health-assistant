@@ -124,6 +124,7 @@ _CLASSES: dict[str, LifecycleClass] = {
     # Content and defaults are record rows: erased with their user/tenant
     # (FK cascade) and tombstoned rather than hard-deleted while pinned.
     "ai_personas": LifecycleClass.RECORD,
+    "ai_persona_drafts": LifecycleClass.TRANSIENT,
     "ai_persona_versions": LifecycleClass.RECORD,
     "ai_persona_locales": LifecycleClass.RECORD,
     "ai_persona_tool_rules": LifecycleClass.RECORD,

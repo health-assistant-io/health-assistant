@@ -43,6 +43,8 @@ from app.models.persona_enums import (
     Activation,
     LocaleSource,
     LocaleStatus,
+    PersonaAccent,
+    PersonaIcon,
     PersonaScope,
     PersonaStatus,
     TemplateEngine,
@@ -56,6 +58,14 @@ _SCOPE_OWNER_CHECK = (
     "OR (scope = 'tenant' AND tenant_id IS NOT NULL AND user_id IS NULL) "
     "OR (scope = 'user' AND tenant_id IS NOT NULL AND user_id IS NOT NULL)"
 )
+ICON_VALUES = tuple(member.value for member in PersonaIcon)
+ACCENT_VALUES = tuple(member.value for member in PersonaAccent)
+_ICON_CHECK = "icon IN (" + ", ".join(f"'{value}'" for value in ICON_VALUES) + ")"
+_ACCENT_CHECK = "accent IN (" + ", ".join(f"'{value}'" for value in ACCENT_VALUES) + ")"
+_LOCALE_CODE_CHECK = (
+    "length(default_locale) BETWEEN 2 AND 35"
+)
+_LOCALE_PATTERN = r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
 
 
 class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
@@ -66,6 +76,10 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
         CheckConstraint(_SCOPE_CHECK, name="scope_allowed"),
         CheckConstraint(_SCOPE_OWNER_CHECK, name="scope_owner_shape"),
         CheckConstraint("key <> '' AND name_normalized <> ''", name="key_name_nonempty"),
+        CheckConstraint(_ICON_CHECK, name="icon_allowed"),
+        CheckConstraint(_ACCENT_CHECK, name="accent_allowed"),
+        CheckConstraint("length(name) BETWEEN 1 AND 40", name="name_length"),
+        CheckConstraint("length(description) <= 120", name="description_length"),
         Index("ix_ai_personas_tenant_scope_status", "tenant_id", "scope", "status"),
         Index("ix_ai_personas_user_status", "user_id", "status"),
         Index(
@@ -118,7 +132,7 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
         ),
     )
 
-    key = Column(String(80), nullable=False)
+    key = Column(String(64), nullable=False)
     seed_key = Column(String(200), nullable=True)
     scope = Column(persona_enum(PersonaScope, 10), nullable=False)
     tenant_id = Column(
@@ -131,11 +145,15 @@ class AIPersona(Base, UUIDMixin, SoftDeleteMixin):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=True,
     )
-    name = Column(String(80), nullable=False)
+    name = Column(String(40), nullable=False)
     name_normalized = Column(String(120), nullable=False)
-    description = Column(String(160), nullable=False, server_default=text("''"))
-    icon = Column(String(40), nullable=False, server_default=text("'sparkles'"))
-    accent = Column(String(20), nullable=False, server_default=text("'neutral'"))
+    description = Column(String(120), nullable=False, server_default=text("''"))
+    icon = Column(
+        persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'")
+    )
+    accent = Column(
+        persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'")
+    )
     avatar = Column(JSONB, nullable=True)
     tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     status = Column(persona_enum(PersonaStatus, 12), nullable=False, server_default=text("'draft'"))
@@ -177,8 +195,12 @@ class AIPersonaVersion(Base, UUIDMixin):
             name="template_engine_allowed",
         ),
         CheckConstraint(
-            "response_language = 'auto' OR length(response_language) BETWEEN 2 AND 20",
+            "response_language = 'auto' OR length(response_language) BETWEEN 2 AND 35",
             name="response_language_allowed",
+        ),
+        CheckConstraint(
+            "length(default_locale) BETWEEN 2 AND 35",
+            name="default_locale_allowed",
         ),
     )
 
@@ -188,15 +210,17 @@ class AIPersonaVersion(Base, UUIDMixin):
         nullable=False,
     )
     version = Column(Integer, nullable=False)
-    default_locale = Column(String(20), nullable=False, server_default=text("'en'"))
+    default_locale = Column(String(35), nullable=False, server_default=text("'en'"))
     prompt_template = Column(Text, nullable=False, server_default=text("''"))
     template_engine = Column(
         persona_enum(TemplateEngine, 20), nullable=False, server_default=text("'restricted'")
     )
     variables_schema = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
-    response_language = Column(String(20), nullable=False, server_default=text("'auto'"))
+    response_language = Column(String(35), nullable=False, server_default=text("'auto'"))
     language_notes = Column(String(500), nullable=False, server_default=text("''"))
     generation_config = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    #: Identity/media snapshot for diff/restore/publish (plan 244 §B).
+    identity = Column(JSONB, nullable=True)
     content_hash = Column(String(64), nullable=False)
     published_at = Column(DateTime(timezone=True), nullable=True)
     created_by = Column(
@@ -232,10 +256,10 @@ class AIPersonaLocale(Base, UUIDMixin):
         ForeignKey("ai_persona_versions.id", ondelete="CASCADE"),
         nullable=False,
     )
-    locale = Column(String(20), nullable=False)
+    locale = Column(String(35), nullable=False)
     revision = Column(Integer, nullable=False, server_default=text("1"))
-    name = Column(String(80), nullable=False)
-    description = Column(String(160), nullable=False, server_default=text("''"))
+    name = Column(String(40), nullable=False)
+    description = Column(String(120), nullable=False, server_default=text("''"))
     language_notes = Column(String(500), nullable=False, server_default=text("''"))
     prompt_template = Column(Text, nullable=True)
     status = Column(
@@ -357,3 +381,66 @@ class AIPersonaDefault(Base, UUIDMixin):
         nullable=True,
     )
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class AIPersonaDraft(Base, UUIDMixin):
+    """Per-persona staged identity/media/locales draft (plan 244 §B).
+
+    One row per persona at most. The staged content/locales live in the
+    immutable draft version pointed to by ``version_id`` (``published_at IS
+    NULL``); this row stages the identity/media overlay and the compare-and-swap
+    ``revision`` used by concurrent admin edits/publish.
+    """
+
+    __tablename__ = "ai_persona_drafts"
+    __table_args__ = (
+        UniqueConstraint("persona_id", name="uq_ai_persona_drafts_persona_id"),
+        CheckConstraint(_ICON_CHECK, name="icon_allowed"),
+        CheckConstraint(_ACCENT_CHECK, name="accent_allowed"),
+        CheckConstraint("length(name) BETWEEN 1 AND 40", name="name_length"),
+        CheckConstraint("length(description) <= 120", name="description_length"),
+    )
+
+    persona_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ai_personas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    revision = Column(Integer, nullable=False, server_default=text("1"))
+    base_version_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ai_persona_versions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    version_id = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ai_persona_versions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    name = Column(String(40), nullable=False)
+    description = Column(String(120), nullable=False, server_default=text("''"))
+    icon = Column(
+        persona_enum(PersonaIcon, 40), nullable=False, server_default=text("'sparkles'")
+    )
+    accent = Column(
+        persona_enum(PersonaAccent, 20), nullable=False, server_default=text("'neutral'")
+    )
+    avatar = Column(JSONB, nullable=True)
+    tags = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    created_by = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    updated_by = Column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )

@@ -8,7 +8,17 @@
       "owner": "personas_admin"
     },
     {
+      "route": "DELETE /api/v1/admin/personas/{persona_id}/draft",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "DELETE /api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "DELETE /api/v1/admin/system/personas/{persona_id}/draft",
       "route_class": "session",
       "owner": "personas_admin"
     },
@@ -1634,6 +1644,11 @@
       "owner": "personas_admin"
     },
     {
+      "route": "POST /api/v1/admin/personas/{persona_id}/locales/{locale}/review",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "POST /api/v1/admin/personas/{persona_id}/publish",
       "route_class": "session",
       "owner": "personas_admin"
@@ -1730,6 +1745,11 @@
     },
     {
       "route": "POST /api/v1/admin/system/personas/{persona_id}/duplicate",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/{persona_id}/locales/{locale}/review",
       "route_class": "session",
       "owner": "personas_admin"
     },

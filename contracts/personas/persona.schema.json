@@ -149,12 +149,12 @@
         },
         "avatar": {
           "type": ["object", "null"],
-          "description": "Optional custom avatar image. A small client-downscaled image data URL (png/jpeg/webp, decoded <= 96 KiB) replaces the icon/accent glyph in pickers, headers and lists. Null means use icon + accent.",
+          "description": "Optional custom avatar image. A small client-downscaled image data URL (png/jpeg/webp, decoded <= 96 KiB) replaces the icon/accent glyph in pickers, headers and lists. Null means use icon + accent. maxLength is only the base64 envelope ceiling (131095 chars = 23-char header + 4*ceil(98304/3)); runtime validation still enforces decoded bytes, magic, dimensions, animation and corruption.",
           "additionalProperties": false,
           "properties": {
             "data_url": {
               "type": "string",
-              "maxLength": 200000,
+              "maxLength": 131095,
               "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
             }
           },
@@ -163,7 +163,7 @@
         "tags": {
           "type": "array",
           "maxItems": 8,
-          "description": "Optional authored labels (never translated) used as filters in the persona picker. Labels are unique case-insensitively per persona; each may carry a short emoji/icon or a small logo image data URL (decoded <= 32 KiB).",
+          "description": "Optional authored labels (never translated) used as filters in the persona picker. Labels are unique per persona after NFKC + casefold; each may carry a short emoji/icon or a small logo image data URL (decoded <= 32 KiB). image_url maxLength is only the base64 envelope ceiling (43715 chars = 23-char header + 4*ceil(32768/3)); runtime validation still enforces decoded bytes (base64 padding makes a 32769-byte payload schema-valid), magic, dimensions, animation and corruption.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -172,7 +172,7 @@
               "icon": {"type": "string", "minLength": 1, "maxLength": 16},
               "image_url": {
                 "type": "string",
-                "maxLength": 80000,
+                "maxLength": 43715,
                 "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
               }
             },

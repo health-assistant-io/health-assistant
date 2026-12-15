@@ -12,10 +12,11 @@ HTTP shape, visibility filtering and the read-side catalog projection.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,6 +58,7 @@ from app.core.security import get_current_user
 from app.models.persona_model import (
     AIPersona,
     AIPersonaDefault,
+    AIPersonaDraft,
     AIPersonaLocale,
     AIPersonaSkillDefault,
     AIPersonaToolRule,
@@ -66,7 +68,53 @@ from app.models.skill_pack_model import AISkillPack, AISkillPackVersion
 from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
 from app.schemas.user import TokenData
 
-router = APIRouter(prefix="/personas", tags=["Personas"])
+
+async def reject_duplicate_json_keys(request: Request) -> None:
+    """Reject duplicate JSON object keys (e.g. duplicated tool keys) as 422.
+
+    Python's default JSON decoder silently keeps the last duplicate key, which
+    would let two tool rules collapse to one instead of answering a typed
+    validation error (plan 247 §1). The body is cached by Starlette so the
+    normal Pydantic body parsing still works after this dependency.
+    """
+    content_type = request.headers.get("content-type", "")
+    if "json" not in content_type:
+        return
+    body = await request.body()
+    if not body:
+        return
+    duplicate_keys: list[str] = []
+
+    def _hook(pairs):
+        seen: set[str] = set()
+        result = {}
+        for key, value in pairs:
+            if key in seen:
+                duplicate_keys.append(key)
+            seen.add(key)
+            result[key] = value
+        return result
+
+    try:
+        json.loads(body.decode("utf-8"), object_pairs_hook=_hook)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return  # Pydantic/FastAPI answers the malformed-body 422 itself
+    if duplicate_keys:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "code": "duplicate_json_key",
+                "message": f"Duplicate JSON key '{duplicate_keys[0]}'.",
+                "fields": [{"field": duplicate_keys[0]}],
+            },
+        )
+
+
+router = APIRouter(
+    prefix="/personas",
+    tags=["Personas"],
+    dependencies=[Depends(reject_duplicate_json_keys)],
+)
 
 NOT_FOUND = "Persona not found"
 
@@ -121,12 +169,32 @@ async def tool_rules_for(
 
 
 async def persona_payload(
-    db: AsyncSession, persona: AIPersona, *, prefer_current: bool = True
+    db: AsyncSession,
+    persona: AIPersona,
+    *,
+    prefer_current: bool = True,
+    include_draft: bool = False,
 ) -> PersonaRead:
-    version = await latest_version(db, persona, prefer_current=prefer_current)
+    draft = None
+    if include_draft:
+        draft = (
+            await db.execute(
+                select(AIPersonaDraft).where(AIPersonaDraft.persona_id == persona.id)
+            )
+        ).scalars().first()
+    if include_draft:
+        version = await latest_version(db, persona, prefer_current=False)
+    else:
+        version = await latest_version(db, persona, prefer_current=prefer_current)
     rules = await tool_rules_for(db, version.id if version else None)
     skills = await skills_for(db, version.id if version else None)
-    return persona_read(persona, version=version, tool_rules=rules, skill_defaults=skills)
+    return persona_read(
+        persona,
+        version=version,
+        tool_rules=rules,
+        skill_defaults=skills,
+        draft=draft,
+    )
 
 
 async def locales_for(
@@ -264,10 +332,10 @@ def visible_filter(tenant_id: UUID, user_id: UUID):
 
 
 def user_visible(persona: AIPersona) -> bool:
-    """Own rows always; org rows only when selectable (never a draft)."""
+    """Own rows always; org rows only when published (never archived/draft)."""
     if persona.scope == "user":
-        return True
-    return persona.status in {"published", "archived"}
+        return persona.deleted_at is None and persona.status != "archived"
+    return persona.status == "published"
 
 
 async def get_user_visible(
@@ -330,34 +398,38 @@ async def effective_default(
         persona = (
             await db.execute(
                 select(AIPersona).where(
-                    AIPersona.id == row.persona_id, AIPersona.deleted_at.is_(None)
+                    AIPersona.id == row.persona_id,
+                    AIPersona.deleted_at.is_(None),
+                    visible_filter(current_user.tenant_id, current_user.user_id),
                 )
             )
         ).scalars().first()
-        if persona is None:
+        if persona is None or persona.status != "published":
+            # Stale/archived/inaccessible defaults are ignored (plan 247 §1).
             continue
-        if scope != "user" and not user_visible(persona):
+        if not user_visible(persona):
             continue
         return row, persona
     return None, None
 
 
 def list_filter(current_user: TokenData):
-    """Own rows (any status) + org rows (published/archived only)."""
+    """Own non-archived rows + org rows that are published only."""
     return or_(
         and_(
             AIPersona.scope == "user",
             AIPersona.tenant_id == current_user.tenant_id,
             AIPersona.user_id == current_user.user_id,
+            AIPersona.status != "archived",
         ),
         and_(
             AIPersona.scope == "tenant",
             AIPersona.tenant_id == current_user.tenant_id,
-            AIPersona.status.in_(("published", "archived")),
+            AIPersona.status == "published",
         ),
         and_(
             AIPersona.scope == "system",
-            AIPersona.status.in_(("published", "archived")),
+            AIPersona.status == "published",
         ),
     )
 
@@ -413,13 +485,31 @@ async def bootstrap_personas(
     catalog = await tool_catalog(db, current_user.tenant_id)
 
     pinned = None
+    pinned_status: str | None = None
+    pinned_unavailable = False
     unavailable: list[str] = []
     if pinned_persona_id is not None:
         pinned_persona = await get_user_visible(db, pinned_persona_id, current_user)
-        if pinned_persona is not None:
+        if pinned_persona is None:
+            # Return the pinned id/status explicitly so the client can block
+            # send and prompt "Choose another persona" (plan 247 §1).
+            raw_pinned = await PersonaService(db).get_visible(
+                pinned_persona_id,
+                tenant_id=current_user.tenant_id,
+                user_id=current_user.user_id,
+                include_deleted=True,
+            )
+            pinned_unavailable = True
+            pinned_status = (
+                "deleted"
+                if raw_pinned is not None and raw_pinned.deleted_at is not None
+                else (raw_pinned.status if raw_pinned is not None else "unavailable")
+            )
+        else:
             version = await latest_version(db, pinned_persona)
             rules = await tool_rules_for(db, version.id if version else None)
             unavailable = unavailable_tool_names(rules, catalog)
+            pinned_status = pinned_persona.status
             pinned = PersonaDefaultRead(
                 scope=pinned_persona.scope,
                 persona_id=pinned_persona.id,
@@ -431,6 +521,9 @@ async def bootstrap_personas(
         personas=await _payload_to_read(db, personas),
         default=default_read(default_row),
         pinned=pinned,
+        pinned_persona_id=pinned_persona_id,
+        pinned_status=pinned_status,
+        pinned_unavailable=pinned_unavailable,
         pinned_locale=pinned_locale,
         tool_catalog=catalog,
         unavailable_tools=unavailable,
@@ -465,6 +558,7 @@ async def create_persona(
         avatar=payload.avatar,
         tags=payload.tags,
         prompt_template=payload.prompt_template,
+        default_locale=payload.default_locale,
         response_language=payload.response_language,
         language_notes=payload.language_notes,
         tool_rules=payload.tool_rules,
@@ -579,14 +673,28 @@ async def set_default(
             tenant_id=current_user.tenant_id if scope == "tenant" else None,
             user_id=None,
         )
-        if higher is not None and higher.locked and higher.persona_id != payload.persona_id:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail={
-                    "code": "default_locked",
-                    "message": "This default is locked by your organization.",
-                },
+        if higher is None or not higher.locked or higher.persona_id == payload.persona_id:
+            continue
+        higher_persona = (
+            await db.execute(
+                select(AIPersona).where(
+                    AIPersona.id == higher.persona_id,
+                    AIPersona.deleted_at.is_(None),
+                    visible_filter(current_user.tenant_id, current_user.user_id),
+                )
             )
+        ).scalars().first()
+        # A stale locked default (archived/deleted/inaccessible target) is
+        # ignored rather than blocking the replacement (plan 247 §1).
+        if higher_persona is None or higher_persona.status != "published":
+            continue
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "default_locked",
+                "message": "This default is locked by your organization.",
+            },
+        )
     persona = await get_user_visible(db, payload.persona_id, current_user)
     if persona is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
@@ -624,23 +732,6 @@ async def update_persona(
     if persona is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
     service = PersonaService(db)
-    version = await latest_version(db, persona)
-    version_id = version.id if version else None
-    locales = (
-        _locale_dicts(payload.locale_variants)
-        if payload.locale_variants is not None
-        else await locale_dicts_for(db, version_id)
-    )
-    skills = (
-        _skill_dicts(payload.skill_defaults)
-        if payload.skill_defaults is not None
-        else await skill_dicts_for(db, version_id)
-    )
-    generation_config = (
-        _generation_dict(payload.generation_config)
-        if payload.generation_config is not None
-        else (dict(version.generation_config or {}) if version else None)
-    )
     await service.update(
         persona,
         actor_id=current_user.user_id,
@@ -651,14 +742,17 @@ async def update_persona(
         avatar=payload.avatar if "avatar" in payload.model_fields_set else UNSET,
         tags=payload.tags if "tags" in payload.model_fields_set else UNSET,
         prompt_template=payload.prompt_template,
+        default_locale=payload.default_locale,
         response_language=payload.response_language,
         language_notes=payload.language_notes,
         tool_rules=payload.tool_rules,
-        skill_defaults=skills,
-        locale_variants=locales,
-        generation_config=generation_config,
+        template_engine=payload.template_engine,
+        skill_defaults=_skill_dicts(payload.skill_defaults),
+        locale_variants=_locale_dicts(payload.locale_variants),
+        generation_config=_generation_dict(payload.generation_config),
         phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
+        expected_draft_revision=payload.expected_draft_revision,
     )
     return await persona_payload(db, persona)
 

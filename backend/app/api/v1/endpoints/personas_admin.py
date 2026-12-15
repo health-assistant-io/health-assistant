@@ -32,6 +32,7 @@ from app.ai.schemas.personas import (
     PersonaDiffResponse,
     PersonaDuplicateRequest,
     PersonaLocaleRead,
+    PersonaLocaleReviewRequest,
     PersonaPublishRequest,
     PersonaRead,
     PersonaRestoreRequest,
@@ -41,15 +42,16 @@ from app.ai.schemas.personas import (
     ToolPolicyRuleIn,
     ToolPolicyUpdate,
     default_read,
+    locale_read,
     version_read,
 )
 from app.api.v1.endpoints.personas import (
     _generation_dict,
     get_default_row,
-    latest_version,
     locale_dicts_for,
     locales_for,
     persona_payload,
+    reject_duplicate_json_keys,
     selectable_tool_keys,
     skill_dicts_for,
     skills_for,
@@ -68,11 +70,20 @@ NOT_FOUND = "Persona not found"
 _DIFF_FIELDS = (
     "prompt_template",
     "template_engine",
+    "default_locale",
     "response_language",
     "language_notes",
     "generation_config",
     "variables_schema",
+    "identity",
 )
+
+
+def _is_switched_away(current_user: TokenData) -> bool:
+    if not getattr(current_user, "switched", False):
+        return False
+    original = getattr(current_user, "original_tenant_id", None)
+    return original is not None and str(original) != str(current_user.tenant_id)
 
 
 def _tenant_for(scope: str, current_user: TokenData) -> UUID | None:
@@ -88,6 +99,21 @@ def _guard(scope: str, current_user: TokenData) -> None:
         system_admin_user_read=False,
         allow_manager_tenant=True,
     )
+
+
+def _guard_write(scope: str, current_user: TokenData) -> None:
+    _guard(scope, current_user)
+    # Decided rule (plan 244 §B): a switched SYSTEM_ADMIN is read-only for
+    # tenant persona writes; home-tenant writes remain allowed. Answer a typed
+    # 403 instead of letting RLS fail closed as a 500.
+    if scope == "tenant" and _is_switched_away(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "switched_admin_read_only",
+                "message": "Switched system admins are read-only for tenant persona writes.",
+            },
+        )
 
 
 def _admin_scope_filter(scope: str, current_user: TokenData):
@@ -169,7 +195,11 @@ async def _policy_payload(
 
 
 def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
-    router = APIRouter(prefix=prefix, tags=[f"{scope.title()} Personas"])
+    router = APIRouter(
+        prefix=prefix,
+        tags=[f"{scope.title()} Personas"],
+        dependencies=[Depends(reject_duplicate_json_keys)],
+    )
 
     @router.get("", response_model=list[PersonaRead])
     async def list_admin_personas(
@@ -186,7 +216,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         )
         rows = (await db.execute(stmt)).scalars().all()
         return [
-            await persona_payload(db, row, prefer_current=False) for row in rows
+            await persona_payload(db, row, prefer_current=False, include_draft=True)
+            for row in rows
         ]
 
     @router.post("", response_model=PersonaRead, status_code=status.HTTP_201_CREATED)
@@ -195,7 +226,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         tenant_id = _tenant_for(scope, current_user)
         persona = await PersonaService(db).create(
             scope=scope,
@@ -209,6 +241,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             avatar=payload.avatar,
             tags=payload.tags,
             prompt_template=payload.prompt_template,
+            default_locale=payload.default_locale,
             response_language=payload.response_language,
             language_notes=payload.language_notes,
             tool_rules=payload.tool_rules,
@@ -219,7 +252,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             phi_attestation=payload.phi_attestation,
             available_tool_keys=selectable_tool_keys(),
         )
-        return await persona_payload(db, persona, prefer_current=False)
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.get("/default", response_model=PersonaDefaultRead)
     async def get_admin_default(
@@ -244,7 +277,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         target = await _get_row(db, payload.persona_id, scope, current_user)
         row = await PersonaService(db).set_default(
@@ -262,7 +295,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         existing = await get_default_row(
             db,
@@ -301,7 +334,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         known = set(selectable_tool_keys())
         unknown = sorted(rule.tool_key for rule in payload.rules if rule.tool_key not in known)
         if unknown:
@@ -362,7 +396,9 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     ):
         _guard(scope, current_user)
         persona = await _get_row(db, persona_id, scope, current_user)
-        return await persona_payload(db, persona, prefer_current=False)
+        return await persona_payload(
+            db, persona, prefer_current=False, include_draft=True
+        )
 
     @router.patch("/{persona_id}", response_model=PersonaRead)
     async def update_admin_persona(
@@ -371,25 +407,17 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        current = await latest_version(db, persona)
-        version_id = current.id if current else None
-        locales = (
-            _locale_dicts(payload.locale_variants)
-            if payload.locale_variants is not None
-            else await locale_dicts_for(db, version_id)
-        )
-        skills = (
-            _skill_dicts(payload.skill_defaults)
-            if payload.skill_defaults is not None
-            else await skill_dicts_for(db, version_id)
-        )
-        generation_config = (
-            _generation_dict(payload.generation_config)
-            if payload.generation_config is not None
-            else (dict(current.generation_config or {}) if current else None)
-        )
+        if payload.template_engine not in (None, "restricted"):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": "unsupported_engine",
+                    "message": "Only the restricted template engine is accepted.",
+                },
+            )
         await PersonaService(db).update(
             persona,
             actor_id=current_user.user_id,
@@ -400,15 +428,33 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             avatar=payload.avatar if "avatar" in payload.model_fields_set else UNSET,
             tags=payload.tags if "tags" in payload.model_fields_set else UNSET,
             prompt_template=payload.prompt_template,
+            default_locale=payload.default_locale,
             response_language=payload.response_language,
             language_notes=payload.language_notes,
             tool_rules=payload.tool_rules,
-            skill_defaults=skills,
-            locale_variants=locales,
-            generation_config=generation_config,
+            template_engine=payload.template_engine,
+            skill_defaults=_skill_dicts(payload.skill_defaults),
+            locale_variants=_locale_dicts(payload.locale_variants),
+            generation_config=_generation_dict(payload.generation_config),
             phi_attestation=payload.phi_attestation,
             available_tool_keys=selectable_tool_keys(),
+            expected_draft_revision=payload.expected_draft_revision,
         )
+        return await persona_payload(
+            db, persona, prefer_current=False, include_draft=True
+        )
+
+    @router.delete("/{persona_id}/draft", response_model=PersonaRead)
+    async def discard_admin_persona_draft(
+        persona_id: UUID,
+        db: AsyncSession = Depends(get_db),
+        current_user: TokenData = Depends(get_current_user),
+    ):
+        """Discard the staged draft and revert the editor to published values."""
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
+        persona = await _get_row(db, persona_id, scope, current_user)
+        await PersonaService(db).discard_draft(persona, actor_id=current_user.user_id)
         return await persona_payload(db, persona, prefer_current=False)
 
     @router.delete("/{persona_id}")
@@ -417,7 +463,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         await PersonaService(db).archive(
@@ -432,7 +478,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         body = payload or PersonaPublishRequest()
@@ -441,6 +487,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             actor_id=current_user.user_id,
             version_id=body.version_id,
             expected_hash=body.expected_hash,
+            expected_revision=body.expected_revision,
             change_note=body.change_note,
         )
         return await _version_payload(db, version)
@@ -458,7 +505,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         router's, never the request body's. Foreign ids stay hidden 404 and the
         same transactional audit as every admin mutation is written.
         """
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         created, _dropped = await PersonaService(db).duplicate(
@@ -467,10 +514,13 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             tenant_id=_tenant_for(scope, current_user),
             user_id=None,
             actor_id=current_user.user_id,
+            name=payload.name if payload is not None else None,
             available_tool_keys=selectable_tool_keys(),
             phi_attestation=payload.phi_attestation if payload is not None else False,
         )
-        return await persona_payload(db, created, prefer_current=False)
+        return await persona_payload(
+            db, created, prefer_current=False, include_draft=True
+        )
 
     @router.get("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
     async def get_admin_locales(
@@ -496,11 +546,13 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         await PersonaService(db).archive(persona, actor_id=current_user.user_id)
-        return await persona_payload(db, persona, prefer_current=False)
+        return await persona_payload(
+            db, persona, prefer_current=False, include_draft=True
+        )
 
     @router.get("/{persona_id}/versions", response_model=list[PersonaVersionRead])
     async def list_admin_versions(
@@ -548,6 +600,21 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             target_rules = dict(await tool_rules_for(db, target.id))
             if source_rules != target_rules:
                 changed.append("tool_rules")
+            if source.default_locale != target.default_locale:
+                changed.append("default_locale")
+            if dict(source.generation_config or {}) != dict(target.generation_config or {}):
+                changed.append("generation_config")
+            if await locale_dicts_for(db, source.id) != await locale_dicts_for(db, target.id):
+                changed.append("locales")
+            if await skill_dicts_for(db, source.id) != await skill_dicts_for(db, target.id):
+                changed.append("skill_defaults")
+            if (source.identity or {}) != (target.identity or {}):
+                source_identity = source.identity or {}
+                target_identity = target.identity or {}
+                for field in ("name", "description", "icon", "accent", "avatar", "tags"):
+                    if source_identity.get(field) != target_identity.get(field):
+                        changed.append(field)
+        changed = sorted(set(changed))
         return PersonaDiffResponse(
             from_version=await _version_payload(db, source) if source else None,
             to_version=await _version_payload(db, target),
@@ -563,7 +630,8 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
     ):
-        _guard(scope, current_user)
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         version = await PersonaService(db).restore(
             persona,
@@ -571,6 +639,29 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             actor_id=current_user.user_id,
         )
         return await _version_payload(db, version)
+
+    @router.post(
+        "/{persona_id}/locales/{locale}/review", response_model=PersonaLocaleRead
+    )
+    async def review_admin_persona_locale(
+        persona_id: UUID,
+        locale: str,
+        payload: PersonaLocaleReviewRequest | None = None,
+        db: AsyncSession = Depends(get_db),
+        current_user: TokenData = Depends(get_current_user),
+    ):
+        """Server-controlled review transition for a staged locale variant."""
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
+        persona = await _get_row(db, persona_id, scope, current_user)
+        body = payload or PersonaLocaleReviewRequest()
+        row = await PersonaService(db).review_locale(
+            persona,
+            locale=locale,
+            reviewed_by=current_user.user_id if body.reviewed else None,
+            reviewed=body.reviewed,
+        )
+        return locale_read(row)
 
     return router
 

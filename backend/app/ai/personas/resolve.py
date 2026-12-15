@@ -144,6 +144,7 @@ class PersonaSnapshot:
         """The persisted attribution/snapshot (ids, hashes, no prompt text)."""
         return {
             "persona_id": str(self.persona_id) if self.persona_id else None,
+            "persona_name": (self.persona_name or None),
             "persona_version_id": str(self.version_id) if self.version_id else None,
             "persona_locale": self.locale,
             "persona_locale_id": str(self.locale_id) if self.locale_id else None,
@@ -420,7 +421,7 @@ async def resolve_turn_persona(
             candidate = await _load_persona(db, default.persona_id)
             if candidate is None or candidate.deleted_at is not None:
                 continue
-            if candidate.status == "archived":
+            if candidate.status != "published":
                 continue
             if not _visible(candidate, tenant_id, user_id):
                 continue
@@ -594,11 +595,17 @@ async def rehydrate_snapshot(
         select(AIPersonaToolRule).where(AIPersonaToolRule.version_id == version.id)
     )
     rules = list(rules_result.scalars().all())
+    recorded_name = record.get("persona_name")
+    display_name = (
+        recorded_name
+        if isinstance(recorded_name, str) and recorded_name.strip()
+        else ((locale_row.name if locale_row is not None else None) or persona.name)
+    )
     return PersonaSnapshot(
         enabled=True,
         persona_id=persona.id,
         persona_key=persona.key,
-        persona_name=(locale_row.name if locale_row is not None else None) or persona.name,
+        persona_name=display_name,
         persona_scope=persona.scope,
         version_id=version.id,
         version_number=version.version,

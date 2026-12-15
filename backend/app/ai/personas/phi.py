@@ -34,7 +34,7 @@ from typing import Any
 DETECTOR_VERSION = "1"
 
 #: Fields in a persona payload that are authored text and therefore scanned.
-TEXT_FIELDS = ("name", "description", "prompt_template", "language_notes")
+TEXT_FIELDS = ("name", "description", "prompt_template", "language_notes", "tags")
 
 CATEGORY_EMAIL = "email"
 CATEGORY_PHONE = "phone"
@@ -213,8 +213,15 @@ def scan_persona_payload(
     language_notes: str = "",
     locale_variants: Iterable[Mapping[str, Any]] = (),
     skill_variables: Mapping[str, Any] | None = None,
+    tags: Iterable[Mapping[str, Any]] = (),
 ) -> PhiVerdict:
-    """Scan every authored text field a persona save carries (plan 87c §4.7)."""
+    """Scan every authored text field a persona save carries (plan 87c §4.7).
+
+    Tag labels/icons are authored text and are scanned after normalization;
+    image payloads are bounded/validated separately and cannot be scanned as
+    text, so the media-attestation policy in ``PersonaService.check_phi``
+    covers their content and metadata (plan 247 §1).
+    """
     fields: dict[str, Any] = {
         "name": name,
         "description": description,
@@ -226,6 +233,15 @@ def scan_persona_payload(
         fields[f"locales.{locale}.name"] = variant.get("name", "")
         fields[f"locales.{locale}.description"] = variant.get("description", "")
         fields[f"locales.{locale}.language_notes"] = variant.get("language_notes", "")
+    for index, tag in enumerate(tags or ()):
+        if not isinstance(tag, Mapping):
+            continue
+        label = tag.get("label")
+        if isinstance(label, str) and label:
+            fields[f"tags[{index}].label"] = label
+        icon = tag.get("icon")
+        if isinstance(icon, str) and icon:
+            fields[f"tags[{index}].icon"] = icon
     if skill_variables:
         fields["skill_variables"] = skill_variables
     return scan_fields(fields)

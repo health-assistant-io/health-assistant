@@ -97,14 +97,58 @@ def content_hash(
     response_language: str,
     language_notes: str,
     tool_rules: dict[str, str],
+    generation_config: dict[str, Any] | None = None,
+    default_locale: str = "en",
+    skill_defaults: list[dict[str, Any]] | None = None,
+    locale_variants: list[dict[str, Any]] | None = None,
+    identity: dict[str, Any] | None = None,
 ) -> str:
-    """Deterministic content digest for an immutable version."""
-    payload = {
+    """Deterministic content digest for an immutable version.
+
+    Optional identity/media/locale/generation inputs are folded in when
+    supplied so a draft publish/diff detects identity-only edits (plan 244 §B).
+    """
+    payload: dict[str, Any] = {
         "prompt_template": prompt_template,
         "response_language": response_language,
         "language_notes": language_notes,
         "tool_rules": sorted(tool_rules.items()),
     }
+    if generation_config:
+        payload["generation_config"] = generation_config
+    if default_locale and default_locale != "en":
+        payload["default_locale"] = default_locale
+    if skill_defaults:
+        payload["skill_defaults"] = sorted(
+            (
+                {
+                    "skill_key": item.get("skill_key"),
+                    "activation": item.get("activation"),
+                    "variables": item.get("variables") or {},
+                    "priority": int(item.get("priority") or 0),
+                    "skill_version_id": str(item.get("skill_version_id"))
+                    if item.get("skill_version_id")
+                    else None,
+                }
+                for item in skill_defaults
+            ),
+            key=lambda row: str(row["skill_key"]),
+        )
+    if locale_variants:
+        payload["locale_variants"] = sorted(
+            (
+                {
+                    "locale": item.get("locale"),
+                    "name": item.get("name"),
+                    "description": item.get("description") or "",
+                    "language_notes": item.get("language_notes") or "",
+                }
+                for item in locale_variants
+            ),
+            key=lambda row: str(row["locale"]).casefold(),
+        )
+    if identity is not None:
+        payload["identity"] = identity
     encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 

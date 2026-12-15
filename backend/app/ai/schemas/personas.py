@@ -13,17 +13,32 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 from app.models.persona_model import (
     AIPersona,
     AIPersonaDefault,
+    AIPersonaDraft,
     AIPersonaLocale,
     AIPersonaVersion,
 )
 
 PersonaScope = Literal["system", "tenant", "user"]
 ToolRuleMode = Literal["inherit", "allow", "deny"]
+PersonaIcon = Literal[
+    "sparkles",
+    "compass",
+    "briefcase",
+    "graduation-cap",
+    "heart-pulse",
+    "search",
+    "focus",
+    "book-open",
+    "message-circle",
+    "wand",
+]
+PersonaAccent = Literal["primary", "ai", "success", "warning", "neutral"]
+_LOCALE_PATTERN = r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
 
 
 class _StrictModel(BaseModel):
@@ -41,9 +56,9 @@ class PersonaToolRuleIn(_StrictModel):
 
 
 class PersonaLocaleIn(_StrictModel):
-    locale: str = Field(min_length=2, max_length=20)
-    name: str = Field(min_length=1, max_length=80)
-    description: str = Field(default="", max_length=160)
+    locale: str = Field(min_length=2, max_length=35, pattern=_LOCALE_PATTERN)
+    name: str = Field(min_length=1, max_length=40)
+    description: str = Field(default="", max_length=120)
     language_notes: str = Field(default="", max_length=500)
 
 
@@ -63,22 +78,32 @@ class GenerationConfigIn(_StrictModel):
 
     temperature: float | None = Field(default=None, ge=0, le=2)
     top_p: float | None = Field(default=None, ge=0, le=1)
-    max_tokens: int | None = Field(default=None, ge=1, le=100_000)
+    max_tokens: int | None = Field(default=None, ge=1, le=65_536)
     stop: list[str] | None = Field(default=None, max_length=4)
+
+    @field_validator("stop")
+    @classmethod
+    def _validate_stop(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        for item in value:
+            if not isinstance(item, str) or not (1 <= len(item) <= 64):
+                raise ValueError("stop items must be 1-64 characters")
+        return value
 
 
 class PersonaAvatar(_StrictModel):
     """Optional custom avatar image descriptor; validated by the service."""
 
-    data_url: str
+    data_url: str = Field(min_length=1, max_length=200_000)
 
 
 class PersonaTag(_StrictModel):
     """Optional authored persona tag; validated and normalized by the service."""
 
-    label: str
-    icon: str | None = None
-    image_url: str | None = None
+    label: str = Field(min_length=1, max_length=32)
+    icon: str | None = Field(default=None, max_length=16)
+    image_url: str | None = Field(default=None, max_length=80_000)
 
     @model_serializer(mode="plain")
     def _serialize(self) -> dict[str, Any]:
@@ -91,38 +116,101 @@ class PersonaTag(_StrictModel):
 
 
 class PersonaCreate(_StrictModel):
-    name: str = Field(min_length=1, max_length=80)
-    description: str = Field(default="", max_length=160)
-    icon: str = Field(default="sparkles", max_length=40)
-    accent: str = Field(default="neutral", max_length=20)
+    name: str = Field(min_length=1, max_length=40)
+    description: str = Field(default="", max_length=120)
+    icon: PersonaIcon = "sparkles"
+    accent: PersonaAccent = "neutral"
     avatar: PersonaAvatar | None = None
-    tags: list[PersonaTag] | None = None
-    prompt_template: str = ""
-    response_language: str = Field(default="auto", max_length=20)
+    tags: list[PersonaTag] | None = Field(default=None, max_length=8)
+    prompt_template: str = Field(default="", max_length=8192)
+    default_locale: str = Field(default="en", max_length=35, pattern=_LOCALE_PATTERN)
+    response_language: str = Field(default="auto", max_length=35)
     language_notes: str = Field(default="", max_length=500)
     tool_rules: dict[str, ToolRuleMode] | None = None
-    skill_defaults: list[PersonaSkillDefaultIn] | None = None
-    locale_variants: list[PersonaLocaleIn] | None = None
+    skill_defaults: list[PersonaSkillDefaultIn] | None = Field(default=None, max_length=20)
+    locale_variants: list[PersonaLocaleIn] | None = Field(default=None, max_length=50)
     generation_config: GenerationConfigIn | None = None
     template_engine: str = "restricted"
     phi_attestation: bool = False
 
+    @field_validator("response_language")
+    @classmethod
+    def _validate_response_language(cls, value: str) -> str:
+        if value != "auto":
+            import re
+
+            if len(value) > 35 or not re.fullmatch(_LOCALE_PATTERN, value):
+                raise ValueError("response_language must be 'auto' or a locale tag")
+        return value
+
+    @field_validator("locale_variants")
+    @classmethod
+    def _unique_locales(cls, value: list[PersonaLocaleIn] | None):
+        if value:
+            seen = [item.locale.casefold() for item in value]
+            if len(seen) != len(set(seen)):
+                raise ValueError("locale_variants must have unique locale codes")
+        return value
+
+    @field_validator("skill_defaults")
+    @classmethod
+    def _unique_skills(cls, value: list[PersonaSkillDefaultIn] | None):
+        if value:
+            seen = [item.skill_key.casefold() for item in value]
+            if len(seen) != len(set(seen)):
+                raise ValueError("skill_defaults must have unique skill keys")
+        return value
+
 
 class PersonaUpdate(_StrictModel):
-    name: str | None = Field(default=None, min_length=1, max_length=80)
-    description: str | None = Field(default=None, max_length=160)
-    icon: str | None = Field(default=None, max_length=40)
-    accent: str | None = Field(default=None, max_length=20)
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    description: str | None = Field(default=None, max_length=120)
+    icon: PersonaIcon | None = None
+    accent: PersonaAccent | None = None
     avatar: PersonaAvatar | None = None
-    tags: list[PersonaTag] | None = None
-    prompt_template: str | None = None
-    response_language: str | None = Field(default=None, max_length=20)
+    tags: list[PersonaTag] | None = Field(default=None, max_length=8)
+    prompt_template: str | None = Field(default=None, max_length=8192)
+    default_locale: str | None = Field(default=None, max_length=35, pattern=_LOCALE_PATTERN)
+    response_language: str | None = Field(default=None, max_length=35)
     language_notes: str | None = Field(default=None, max_length=500)
     tool_rules: dict[str, ToolRuleMode] | None = None
-    skill_defaults: list[PersonaSkillDefaultIn] | None = None
-    locale_variants: list[PersonaLocaleIn] | None = None
+    skill_defaults: list[PersonaSkillDefaultIn] | None = Field(default=None, max_length=20)
+    locale_variants: list[PersonaLocaleIn] | None = Field(default=None, max_length=50)
     generation_config: GenerationConfigIn | None = None
+    # Accepted for wire compatibility with the existing editor payload but
+    # server-assigned: only "restricted" is allowed and the stored engine is
+    # never taken from the request (plan 247 §1).
+    template_engine: str | None = None
+    expected_draft_revision: int | None = Field(default=None, ge=0)
     phi_attestation: bool = False
+
+    @field_validator("response_language")
+    @classmethod
+    def _validate_response_language(cls, value: str | None) -> str | None:
+        if value is not None and value != "auto":
+            import re
+
+            if len(value) > 35 or not re.fullmatch(_LOCALE_PATTERN, value):
+                raise ValueError("response_language must be 'auto' or a locale tag")
+        return value
+
+    @field_validator("locale_variants")
+    @classmethod
+    def _unique_locales(cls, value: list[PersonaLocaleIn] | None):
+        if value:
+            seen = [item.locale.casefold() for item in value]
+            if len(seen) != len(set(seen)):
+                raise ValueError("locale_variants must have unique locale codes")
+        return value
+
+    @field_validator("skill_defaults")
+    @classmethod
+    def _unique_skills(cls, value: list[PersonaSkillDefaultIn] | None):
+        if value:
+            seen = [item.skill_key.casefold() for item in value]
+            if len(seen) != len(set(seen)):
+                raise ValueError("skill_defaults must have unique skill keys")
+        return value
 
 
 class PersonaToolRulesUpdate(_StrictModel):
@@ -130,11 +218,15 @@ class PersonaToolRulesUpdate(_StrictModel):
 
 
 class PersonaLocalesUpdate(_StrictModel):
-    locales: list[PersonaLocaleIn]
+    locales: list[PersonaLocaleIn] = Field(max_length=50)
 
 
 class PersonaSkillsUpdate(_StrictModel):
-    skills: list[PersonaSkillDefaultIn]
+    skills: list[PersonaSkillDefaultIn] = Field(max_length=20)
+
+
+class PersonaLocaleReviewRequest(_StrictModel):
+    reviewed: bool = True
 
 
 class PersonaPreviewRequest(_StrictModel):
@@ -145,6 +237,7 @@ class PersonaPreviewRequest(_StrictModel):
 class PersonaPublishRequest(_StrictModel):
     version_id: UUID | None = None
     expected_hash: str | None = Field(default=None, max_length=64)
+    expected_revision: int | None = Field(default=None, ge=0)
     # Persisted in the publish audit row (``changed``) — never prompt text.
     change_note: str | None = Field(default=None, max_length=500)
 
@@ -163,6 +256,7 @@ class PersonaDefaultLockRequest(_StrictModel):
 
 
 class PersonaDuplicateRequest(_StrictModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
     phi_attestation: bool = False
 
 
@@ -177,10 +271,18 @@ class ToolPolicyUpdate(_StrictModel):
     allowlist_mode: Literal["open", "closed"] = "open"
     rules: list[ToolPolicyRuleIn] = Field(default_factory=list)
 
+    @field_validator("rules")
+    @classmethod
+    def _unique_rule_keys(cls, value: list[ToolPolicyRuleIn]) -> list[ToolPolicyRuleIn]:
+        seen = [rule.tool_key for rule in value]
+        if len(seen) != len(set(seen)):
+            raise ValueError("Duplicate tool_key in tool policy rules")
+        return value
+
 
 class SessionPersonaSwitchRequest(_StrictModel):
     persona_id: UUID
-    locale: str | None = Field(default=None, min_length=2, max_length=20)
+    locale: str | None = Field(default=None, min_length=2, max_length=35)
 
 
 # ---------------------------------------------------------------------------
@@ -229,6 +331,9 @@ class PersonaLocaleRead(BaseModel):
     language_notes: str
     status: str
     source: str
+    source_hash: str = ""
+    reviewed_by: UUID | None = None
+    reviewed_at: datetime | None = None
     content_hash: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -270,10 +375,14 @@ class PersonaRead(BaseModel):
     accent: str
     avatar: PersonaAvatar | None = None
     tags: list[PersonaTag] = Field(default_factory=list)
+    default_locale: str = "en"
     status: str
     copyable: bool
     forked_from_id: UUID | None = None
     current_version_id: UUID | None = None
+    has_draft: bool = False
+    draft_revision: int | None = None
+    draft_hash: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
     current_version: PersonaVersionRead | None = None
@@ -303,6 +412,9 @@ class PersonaBootstrapResponse(BaseModel):
     personas: list[PersonaRead] = Field(default_factory=list)
     default: PersonaDefaultRead | None = None
     pinned: PersonaDefaultRead | None = None
+    pinned_persona_id: UUID | None = None
+    pinned_status: str | None = None
+    pinned_unavailable: bool = False
     pinned_locale: str | None = None
     tool_catalog: list[PersonaToolRead] = Field(default_factory=list)
     unavailable_tools: list[str] = Field(default_factory=list)
@@ -379,7 +491,17 @@ def persona_read(
     version: AIPersonaVersion | None = None,
     tool_rules: list[tuple[str, str]] | None = None,
     skill_defaults: list[PersonaSkillRead] | None = None,
+    draft: AIPersonaDraft | None = None,
 ) -> PersonaRead:
+    name = draft.name if draft is not None else persona.name
+    description = draft.description if draft is not None else persona.description
+    icon = draft.icon if draft is not None else persona.icon
+    accent = draft.accent if draft is not None else persona.accent
+    avatar = draft.avatar if draft is not None else persona.avatar
+    tags = list((draft.tags if draft is not None else persona.tags) or [])
+    default_locale = (
+        version.default_locale if version is not None else "en"
+    )
     return PersonaRead(
         id=persona.id,
         key=persona.key,
@@ -387,16 +509,24 @@ def persona_read(
         scope=persona.scope,
         tenant_id=persona.tenant_id,
         user_id=persona.user_id,
-        name=persona.name,
-        description=persona.description,
-        icon=persona.icon,
-        accent=persona.accent,
-        avatar=persona.avatar,
-        tags=list(persona.tags or []),
+        name=name,
+        description=description,
+        icon=icon,
+        accent=accent,
+        avatar=avatar,
+        tags=tags,
+        default_locale=default_locale,
         status=persona.status,
         copyable=persona.copyable,
         forked_from_id=persona.forked_from_id,
         current_version_id=persona.current_version_id,
+        has_draft=draft is not None,
+        draft_revision=draft.revision if draft is not None else None,
+        draft_hash=(
+            version.content_hash
+            if draft is not None and version is not None and version.published_at is None
+            else None
+        ),
         created_at=persona.created_at,
         updated_at=persona.updated_at,
         current_version=(
@@ -433,6 +563,7 @@ __all__ = [
     "PersonaDuplicateRequest",
     "PersonaLocaleIn",
     "PersonaLocaleRead",
+    "PersonaLocaleReviewRequest",
     "PersonaLocalesUpdate",
     "PersonaPreviewRequest",
     "PersonaPreviewResponse",

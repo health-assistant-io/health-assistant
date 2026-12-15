@@ -71,6 +71,7 @@ POST_BASELINE_TABLES = {
     "visit_summary_cache": "0043_visit_summary_cache.py",
     "share_links": "0044_share_links.py",
     "ai_personas": "0046_personas.py",
+    "ai_persona_drafts": "0049_persona_hardening.py",
     "ai_persona_versions": "0046_personas.py",
     "ai_persona_locales": "0046_personas.py",
     "ai_persona_tool_rules": "0046_personas.py",
