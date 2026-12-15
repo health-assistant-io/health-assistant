@@ -64,6 +64,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Hematology unit normalization no longer mislabels `/mL` counts by 1,000x:
+  `10^6/mL` (and `x10^6/mL`) now canonicalizes to `10^9/L`, `10^9/mL`
+  (and `x10^9/mL`) maps to `10^12/L`, and `10^3/mL` is no longer silently
+  scaled to `10^9/L`.
 - **Hand-made catalog items no longer fail with a 500 after saving.** Creating
   a concept, medication, vaccine, allergy, event type, anatomy structure or
   biomarker as a tenant user (web Catalogs page or the API) saved the item and
