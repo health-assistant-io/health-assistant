@@ -9,6 +9,7 @@ keys the plan does not allow never reaches the service.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -103,10 +104,24 @@ class PersonaAvatar(_StrictModel):
     """Optional custom avatar image descriptor; validated by the service.
 
     ``max_length`` mirrors the vendored contract data-URL envelope ceiling
-    (23-char header + base64 of the 96 KiB decoded cap).
+    (23-char header + base64 of the 96 KiB decoded cap). Uploaded assets use
+    ``asset_id``/``url``; ``data_url`` remains portable/import fallback.
     """
 
-    data_url: str = Field(min_length=1, max_length=131_095)
+    data_url: str | None = Field(default=None, min_length=1, max_length=131_095)
+    asset_id: str | None = Field(default=None, min_length=64, max_length=64)
+    url: str | None = Field(default=None, max_length=96)
+
+    @model_serializer(mode="plain")
+    def _serialize(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {}
+        if self.data_url is not None:
+            payload["data_url"] = self.data_url
+        if self.asset_id is not None:
+            payload["asset_id"] = self.asset_id
+        if self.url is not None:
+            payload["url"] = self.url
+        return payload
 
 
 class PersonaTag(_StrictModel):
@@ -115,6 +130,8 @@ class PersonaTag(_StrictModel):
     label: str = Field(min_length=1, max_length=32)
     icon: str | None = Field(default=None, max_length=16)
     image_url: str | None = Field(default=None, max_length=43_715)
+    asset_id: str | None = Field(default=None, min_length=64, max_length=64)
+    url: str | None = Field(default=None, max_length=96)
 
     @model_serializer(mode="plain")
     def _serialize(self) -> dict[str, Any]:
@@ -123,6 +140,10 @@ class PersonaTag(_StrictModel):
             payload["icon"] = self.icon
         if self.image_url is not None:
             payload["image_url"] = self.image_url
+        if self.asset_id is not None:
+            payload["asset_id"] = self.asset_id
+        if self.url is not None:
+            payload["url"] = self.url
         return payload
 
 
@@ -410,6 +431,18 @@ class SkillCatalogEntry(BaseModel):
     current: bool = True
 
 
+class PersonaMediaAssetRead(BaseModel):
+    asset_id: str
+    kind: Literal["avatar", "tag"]
+    url: str
+    thumb_url: str
+    width: int
+    height: int
+    bytes: int
+    content_type: str
+    sha256: str
+
+
 class PersonaRead(BaseModel):
     id: UUID
     key: str
@@ -536,6 +569,43 @@ def version_read(
     )
 
 
+def _media_url(asset_id: str, *, thumb: bool) -> str:
+    suffix = "/thumb" if thumb else ""
+    return f"/api/v1/personas/media/{asset_id}{suffix}"
+
+
+def _project_avatar(
+    avatar: Any, *, thumb_media: bool, media_enabled: bool
+) -> dict[str, Any] | None:
+    if not isinstance(avatar, Mapping) or not media_enabled:
+        return None
+    if avatar.get("asset_id"):
+        asset_id = str(avatar["asset_id"])
+        return {"asset_id": asset_id, "url": _media_url(asset_id, thumb=thumb_media)}
+    if avatar.get("data_url"):
+        return {"data_url": str(avatar["data_url"])}
+    return None
+
+
+def _project_tags(tags: Any, *, thumb_media: bool, media_enabled: bool) -> list[dict[str, Any]]:
+    projected: list[dict[str, Any]] = []
+    for raw in tags or []:
+        if not isinstance(raw, Mapping):
+            continue
+        item: dict[str, Any] = {"label": str(raw.get("label") or "")}
+        if raw.get("icon") is not None:
+            item["icon"] = raw["icon"]
+        if media_enabled:
+            if raw.get("asset_id"):
+                asset_id = str(raw["asset_id"])
+                item["asset_id"] = asset_id
+                item["url"] = _media_url(asset_id, thumb=thumb_media)
+            elif raw.get("image_url"):
+                item["image_url"] = str(raw["image_url"])
+        projected.append(item)
+    return projected
+
+
 def persona_read(
     persona: AIPersona,
     *,
@@ -543,13 +613,21 @@ def persona_read(
     tool_rules: list[tuple[str, str]] | None = None,
     skill_defaults: list[PersonaSkillRead] | None = None,
     draft: AIPersonaDraft | None = None,
+    media_enabled: bool = True,
+    thumb_media: bool = False,
 ) -> PersonaRead:
     name = draft.name if draft is not None else persona.name
     description = draft.description if draft is not None else persona.description
     icon = draft.icon if draft is not None else persona.icon
     accent = draft.accent if draft is not None else persona.accent
-    avatar = draft.avatar if draft is not None else persona.avatar
-    tags = list((draft.tags if draft is not None else persona.tags) or [])
+    raw_avatar = draft.avatar if draft is not None else persona.avatar
+    raw_tags = list((draft.tags if draft is not None else persona.tags) or [])
+    avatar = _project_avatar(raw_avatar, thumb_media=thumb_media, media_enabled=media_enabled)
+    tags = _project_tags(raw_tags, thumb_media=thumb_media, media_enabled=media_enabled)
+    had_media = bool(raw_avatar) or any(
+        isinstance(tag, Mapping) and (tag.get("image_url") or tag.get("asset_id"))
+        for tag in raw_tags
+    )
     default_locale = version.default_locale if version is not None else "en"
     return PersonaRead(
         id=persona.id,
@@ -578,6 +656,7 @@ def persona_read(
         ),
         created_at=persona.created_at,
         updated_at=persona.updated_at,
+        media_omitted=bool(not media_enabled and had_media),
         current_version=(
             version_read(version, tool_rules=tool_rules, skill_defaults=skill_defaults)
             if version
@@ -614,6 +693,7 @@ __all__ = [
     "PersonaLocaleRead",
     "PersonaLocaleReviewRequest",
     "PersonaLocalesUpdate",
+    "PersonaMediaAssetRead",
     "PersonaPreviewRequest",
     "PersonaPreviewResponse",
     "PersonaPublishRequest",

@@ -857,6 +857,18 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.PERSONA_READ, AccessScope.OWN),
     ),
     _rule(
+        "personas-media-collection",
+        "/personas/media",
+        frozenset({"POST"}),
+        write=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+    ),
+    _rule(
+        "personas-media-item",
+        "/personas/media/{rest:path}",
+        _READ_METHODS,
+        read=_p(Permission.PERSONA_READ, AccessScope.OWN),
+    ),
+    _rule(
         "personas-collection",
         "/personas",
         frozenset({"GET", "POST"}),

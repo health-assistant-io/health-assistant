@@ -353,9 +353,7 @@ class ErasureWalker:
             self.report.cascade.append(name)
         return n
 
-    async def _scrub_persona_version_media(
-        self, persona_ids: list[UUID], *, uid: UUID
-    ) -> None:
+    async def _scrub_persona_version_media(self, persona_ids: list[UUID], *, uid: UUID) -> None:
         """Clear avatar/tags from identity snapshots of erased-user versions."""
         criteria = AIPersonaVersion.created_by == uid
         if persona_ids:
@@ -363,9 +361,7 @@ class ErasureWalker:
         if self.dry_run:
             n = await _count(self.db, AIPersonaVersion, criteria)
         else:
-            rows = (
-                await self.db.execute(select(AIPersonaVersion).where(criteria))
-            ).scalars().all()
+            rows = (await self.db.execute(select(AIPersonaVersion).where(criteria))).scalars().all()
             n = len(rows)
             for row in rows:
                 identity = dict(row.identity or {})
@@ -478,9 +474,61 @@ class ErasureWalker:
         )
         self.report.files["documents"] = len(existing)
         if not self.dry_run and existing:
-            await anyio.to_thread.run_sync(
-                lambda: [storage.delete(doc) for doc in existing]
+            await anyio.to_thread.run_sync(lambda: [storage.delete(doc) for doc in existing])
+
+    async def _persona_media_blobs(self, tenant_id: UUID) -> None:
+        """Purge the tenant's content-addressed persona media objects."""
+        from app.storage.persona_media import PersonaMediaStorage, persona_media_prefix
+
+        prefix = persona_media_prefix(tenant_id)
+        storage = PersonaMediaStorage()
+        if self.dry_run:
+            removed = await anyio.to_thread.run_sync(
+                lambda: sum(1 for _ in storage.store.list(prefix))
             )
+        else:
+            removed = await anyio.to_thread.run_sync(storage.purge_prefix, prefix)
+        self.report.files["persona_media"] = removed
+        if "persona_media_scrubbed" not in self.report.cascade:
+            self.report.cascade.append("persona_media_scrubbed")
+
+    async def _persona_media_reclaim(
+        self, tenant_id: UUID | None, *, candidate_ids: set[str] | None = None
+    ) -> None:
+        """Reference-aware reclaim of unreferenced persona media assets."""
+        if tenant_id is None:
+            return
+        from sqlalchemy import select as sa_select
+
+        from app.ai.personas.media import (
+            cleanup_asset_rows,
+            delete_stored_keys,
+            referenced_asset_ids,
+        )
+        from app.models.persona_model import AIPersonaMediaAsset
+
+        if self.dry_run:
+            refs = await referenced_asset_ids(self.db, tenant_id)
+            rows = (
+                (
+                    await self.db.execute(
+                        sa_select(AIPersonaMediaAsset.id).where(
+                            AIPersonaMediaAsset.tenant_id == tenant_id
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            unreferenced = len(rows) if candidate_ids is None else len(candidate_ids - refs)
+            self.report.files["persona_media"] = unreferenced
+            return
+        keys = await cleanup_asset_rows(self.db, tenant_id=tenant_id, candidate_ids=candidate_ids)
+        if keys:
+            await anyio.to_thread.run_sync(lambda: delete_stored_keys(keys))
+        self.report.files["persona_media"] = len(keys)
+        if keys and "persona_media_scrubbed" not in self.report.cascade:
+            self.report.cascade.append("persona_media_scrubbed")
 
     async def _import_archives(self, tenant_id: UUID) -> None:
         """Delete the tenant's pending/failed import archives.
@@ -928,6 +976,7 @@ class ErasureWalker:
         await self._step("integration_principals", IntegrationPrincipal, principal_filter)
         await self._step("user_integrations", UserIntegration, remaining_integrations)
         await self._step("users", UserModel, UserModel.id == uid)
+        await self._persona_media_reclaim(user.tenant_id)
 
     # -- tenant walk --------------------------------------------------------
 
@@ -954,6 +1003,7 @@ class ErasureWalker:
         await self._checkpoints(session_ids)
         await self._document_files(DocumentModel.tenant_id == tid)
         await self._import_archives(tid)
+        await self._persona_media_blobs(tid)
         await self._scrub_export_jobs(ExportJobModel.tenant_id == tid)
         await self._shred_integrations(UserIntegration.tenant_id == tid)
 

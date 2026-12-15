@@ -16,17 +16,32 @@ import json
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas import render
 from app.ai.personas.catalog import ASK_USER, TOOL_CATALOG
+from app.ai.personas.media import (
+    MEDIA_RAW_MAX_BYTES,
+    asset_read_payload,
+    persona_media_enabled,
+)
 from app.ai.personas.resolve import (
     HEALTH_PERSONA_VARIABLES,
     personas_enabled,
 )
-from app.ai.personas.service import UNSET, PersonaService
+from app.ai.personas.service import UNSET, PersonaError, PersonaService
 from app.ai.schemas.personas import (
     PersonaBootstrapResponse,
     PersonaCreate,
@@ -35,6 +50,7 @@ from app.ai.schemas.personas import (
     PersonaDuplicateRequest,
     PersonaLocaleRead,
     PersonaLocalesUpdate,
+    PersonaMediaAssetRead,
     PersonaPreviewRequest,
     PersonaPreviewResponse,
     PersonaRead,
@@ -152,6 +168,12 @@ router = APIRouter(
     ],
 )
 
+#: Persona media routes live on a separate router mounted before the item
+#: routes (``/media/{asset_id}`` must not be swallowed by ``/{persona_id}``)
+#: and without the JSON 1 MiB body guard: uploads stream up to the 5 MiB raw
+#: cap in-handler and serve immutable bytes from the tenant object store.
+media_router = APIRouter(prefix="/personas", tags=["Personas"])
+
 NOT_FOUND = "Persona not found"
 
 
@@ -208,6 +230,8 @@ async def persona_payload(
     *,
     prefer_current: bool = True,
     include_draft: bool = False,
+    media_enabled: bool | None = None,
+    thumb_media: bool = False,
 ) -> PersonaRead:
     draft = None
     if include_draft:
@@ -233,12 +257,15 @@ async def persona_payload(
         version = await latest_version(db, persona, prefer_current=prefer_current)
     rules = await tool_rules_for(db, version.id if version else None)
     skills = await skills_for(db, version.id if version else None)
+    media_on = await persona_media_enabled(db) if media_enabled is None else media_enabled
     return persona_read(
         persona,
         version=version,
         tool_rules=rules,
         skill_defaults=skills,
         draft=draft,
+        media_enabled=media_on,
+        thumb_media=thumb_media,
     )
 
 
@@ -487,10 +514,15 @@ async def list_user_visible(db: AsyncSession, current_user: TokenData) -> list[A
 def _media_cost(row: PersonaRead) -> int:
     cost = 0
     if row.avatar is not None:
-        cost += len(row.avatar.data_url.encode("utf-8"))
+        if row.avatar.data_url:
+            cost += len(row.avatar.data_url.encode("utf-8"))
+        elif row.avatar.url:
+            cost += len(row.avatar.url.encode("utf-8"))
     for tag in row.tags:
         if tag.image_url:
             cost += len(tag.image_url.encode("utf-8"))
+        elif tag.url:
+            cost += len(tag.url.encode("utf-8"))
     return cost
 
 
@@ -505,7 +537,10 @@ def bound_persona_media(rows: list[PersonaRead]) -> list[PersonaRead]:
             used += cost
             continue
         stripped_tags = [
-            tag.model_copy(update={"image_url": None}) if tag.image_url else tag for tag in row.tags
+            tag.model_copy(update={"image_url": None, "asset_id": None, "url": None})
+            if (tag.image_url or tag.asset_id or tag.url)
+            else tag
+            for tag in row.tags
         ]
         bounded.append(
             row.model_copy(
@@ -520,7 +555,11 @@ def bound_persona_media(rows: list[PersonaRead]) -> list[PersonaRead]:
 
 
 async def _payload_to_read(db: AsyncSession, personas: list[AIPersona]) -> list[PersonaRead]:
-    rows = [await persona_payload(db, persona) for persona in personas]
+    media_on = await persona_media_enabled(db)
+    rows = [
+        await persona_payload(db, persona, media_enabled=media_on, thumb_media=True)
+        for persona in personas
+    ]
     return bound_persona_media(rows)
 
 
@@ -644,6 +683,7 @@ async def create_persona(
         template_engine=payload.template_engine,
         phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
+        media_tenant_id=current_user.tenant_id,
     )
     return await persona_payload(db, persona)
 
@@ -835,6 +875,7 @@ async def update_persona(
         phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
         expected_draft_revision=payload.expected_draft_revision,
+        media_tenant_id=current_user.tenant_id,
     )
     return await persona_payload(db, persona)
 
@@ -849,7 +890,12 @@ async def delete_persona(
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
-    await PersonaService(db).archive(persona, actor_id=current_user.user_id, tombstone=True)
+    await PersonaService(db).archive(
+        persona,
+        actor_id=current_user.user_id,
+        tombstone=True,
+        media_tenant_id=current_user.tenant_id,
+    )
     return {"success": True}
 
 
@@ -874,6 +920,7 @@ async def duplicate_persona(
         available_tool_keys=selectable_tool_keys(),
         phi_attestation=payload.phi_attestation if payload is not None else False,
         locale=accept_language_locale(request.headers.get("accept-language")),
+        media_tenant_id=current_user.tenant_id,
     )
     return await persona_payload(db, created)
 
@@ -1063,6 +1110,121 @@ async def preview_persona(
 
 
 # ---------------------------------------------------------------------------
+# Media upload/serve routes (plan 253)
+# ---------------------------------------------------------------------------
+
+
+@media_router.post("/media", response_model=PersonaMediaAssetRead)
+async def upload_persona_media(
+    request: Request,
+    kind: str = Query(...),
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
+):
+    """Upload a persona avatar or tag logo (multipart ``file`` + ``kind``)."""
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > MEDIA_RAW_MAX_BYTES + 65_536
+    ):
+        raise PersonaError(
+            "media_too_large",
+            "Image upload exceeds the 5 MiB raw limit.",
+            status_code=413,
+            fields=[{"field": "file"}],
+        )
+    declared_content_type = file.content_type
+    chunks: list[bytes] = []
+    total = 0
+    try:
+        while True:
+            chunk = await file.read(64 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MEDIA_RAW_MAX_BYTES:
+                raise PersonaError(
+                    "media_too_large",
+                    "Image upload exceeds the 5 MiB raw limit.",
+                    status_code=413,
+                    fields=[{"field": "file"}],
+                )
+            chunks.append(chunk)
+    finally:
+        await file.close()
+    asset = await PersonaService(db).upload_media(
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.user_id,
+        kind=kind,
+        raw=b"".join(chunks),
+        content_type=declared_content_type,
+    )
+    return PersonaMediaAssetRead(**asset_read_payload(asset))
+
+
+async def _serve_persona_media(
+    *,
+    asset_id: str,
+    thumb: bool,
+    request: Request,
+    db: AsyncSession,
+    current_user: TokenData,
+) -> Response:
+    result = await PersonaService(db).get_media_asset(
+        tenant_id=current_user.tenant_id, asset_id=asset_id, thumb=thumb
+    )
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found")
+    asset, data = result
+    sha = asset.thumb_sha256 if thumb else asset.sha256
+    etag = f'"{sha}"'
+    headers = {
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") in {etag, sha}:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    content_type = asset.thumb_content_type if thumb else asset.content_type
+    return Response(content=data, media_type=content_type, headers=headers)
+
+
+@media_router.get("/media/{asset_id}/thumb")
+async def get_persona_media_thumb(
+    asset_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+) -> Response:
+    return await _serve_persona_media(
+        asset_id=asset_id,
+        thumb=True,
+        request=request,
+        db=db,
+        current_user=current_user,
+    )
+
+
+@media_router.get("/media/{asset_id}")
+async def get_persona_media(
+    asset_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+) -> Response:
+    return await _serve_persona_media(
+        asset_id=asset_id,
+        thumb=False,
+        request=request,
+        db=db,
+        current_user=current_user,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -1095,6 +1257,7 @@ __all__ = [
     "locale_read",
     "locales_for",
     "locked_tool_decisions",
+    "media_router",
     "persona_payload",
     "persona_read",
     "router",

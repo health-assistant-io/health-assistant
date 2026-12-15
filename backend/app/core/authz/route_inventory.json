@@ -1308,6 +1308,16 @@
       "owner": "personas"
     },
     {
+      "route": "GET /api/v1/personas/media/{asset_id}",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "GET /api/v1/personas/media/{asset_id}/thumb",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
       "route": "GET /api/v1/personas/skills/catalog",
       "route_class": "session",
       "owner": "personas"
@@ -2475,6 +2485,11 @@
     },
     {
       "route": "POST /api/v1/personas",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "POST /api/v1/personas/media",
       "route_class": "session",
       "owner": "personas"
     },
