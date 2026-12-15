@@ -164,8 +164,12 @@ describe('persona switcher adapter (plan 87c T4)', () => {
 
     const { dialog } = await openPicker();
     expect(
-      within(dialog).getByText(/A persona changes how the assistant replies here/),
-    ).toBeInTheDocument();
+      within(dialog).queryByText(/A persona changes how the assistant replies here/),
+    ).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'About' }));
+    expect(
+      within(dialog).getByRole('note').textContent,
+    ).toContain('A persona changes how the assistant replies here');
     expect(within(dialog).getAllByText('Yours').length).toBeGreaterThan(0);
     expect(within(dialog).getAllByText('System').length).toBeGreaterThan(0);
     const current = within(dialog).getByRole('button', {
@@ -232,6 +236,7 @@ describe('persona switcher adapter (plan 87c T4)', () => {
   it('search matches name, description and reply language; no match names the query and Clear restores', async () => {
     renderSwitcher(makeController());
     const { user, dialog } = await openPicker();
+    await user.click(within(dialog).getByRole('button', { name: 'Search personas' }));
     const search = within(dialog).getByRole('textbox', { name: 'Search personas' });
 
     await user.type(search, 'read-only');

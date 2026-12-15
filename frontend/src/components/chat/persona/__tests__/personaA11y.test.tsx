@@ -150,7 +150,9 @@ describe('persona accessibility (plan 87c T4/A19/A20/A21)', () => {
 
     const user = userEvent.setup();
     const picker = await openPicker(user);
-    expect(within(picker).getByRole('textbox', { name: 'Search personas' })).toHaveFocus();
+    await waitFor(() =>
+      expect(within(picker).getByRole('button', { name: 'Search personas' })).toHaveFocus(),
+    );
     expect(picker.className).toContain('w-[min(22.5rem,calc(100vw_-_2rem))]');
   });
 

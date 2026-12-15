@@ -187,6 +187,8 @@ export const HealthPersonaSwitcher = forwardRef<
       panelTitle: t('ai_chat.persona.panel_title'),
       panelDescription: t('ai_chat.persona.panel_description'),
       searchLabel: t('ai_chat.persona.search_label'),
+      searchButton: t('ai_chat.persona.search_label'),
+      infoButton: t('common.about'),
       searchPlaceholder: t('ai_chat.persona.search_placeholder'),
       empty: t('ai_chat.persona.empty'),
       emptyQuery: (query) => t('ai_chat.persona.empty_query', { query }),
