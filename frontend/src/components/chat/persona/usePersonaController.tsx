@@ -195,8 +195,12 @@ export function usePersonaController({
         data.pinned_persona_id ??
         data.default?.persona_id ??
         null;
+      // A deleted/inaccessible session pin is not a selectable persona: keep
+      // its id distinct from the effective default (the picker resolves an
+      // unknown non-null id to "Choose a persona", not the first/default row)
+      // so selecting any visible row, including the default, can recover.
       const pinned = pinnedUnavailableFlag
-        ? data.default?.persona_id ?? null
+        ? data.pinned_persona_id ?? '__pinned_unavailable__'
         : pinnedId;
       serverIdRef.current = pinned;
       setPinnedUnavailable(pinnedUnavailableFlag);
@@ -299,7 +303,13 @@ export function usePersonaController({
       }
       if (personaId === pendingRef.current) return;
       clearSwitchError();
-      if (personaId === activeRef.current && pendingRef.current === null) return;
+      if (
+        personaId === activeRef.current &&
+        pendingRef.current === null &&
+        !blockedRef.current
+      ) {
+        return;
+      }
 
       setPreviousId(activeRef.current);
 

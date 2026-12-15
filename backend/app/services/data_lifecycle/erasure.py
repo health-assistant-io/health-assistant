@@ -353,6 +353,33 @@ class ErasureWalker:
             self.report.cascade.append(name)
         return n
 
+    async def _scrub_persona_version_media(
+        self, persona_ids: list[UUID], *, uid: UUID
+    ) -> None:
+        """Clear avatar/tags from identity snapshots of erased-user versions."""
+        criteria = AIPersonaVersion.created_by == uid
+        if persona_ids:
+            criteria = criteria | AIPersonaVersion.persona_id.in_(persona_ids)
+        if self.dry_run:
+            n = await _count(self.db, AIPersonaVersion, criteria)
+        else:
+            rows = (
+                await self.db.execute(select(AIPersonaVersion).where(criteria))
+            ).scalars().all()
+            n = len(rows)
+            for row in rows:
+                identity = dict(row.identity or {})
+                if identity.get("avatar") is not None or identity.get("tags"):
+                    identity["avatar"] = None
+                    identity["tags"] = []
+                    row.identity = identity
+                    flag_modified(row, "identity")
+                if row.created_by == uid:
+                    row.created_by = None
+        self.report.anonymized["ai_persona_versions"] = n
+        if "ai_persona_versions" not in self.report.cascade:
+            self.report.cascade.append("ai_persona_versions")
+
     # -- shared adapters ----------------------------------------------------
 
     async def _checkpoints(self, session_ids: list[UUID]) -> None:
@@ -820,17 +847,23 @@ class ErasureWalker:
             AIPersonaDraft,
             (AIPersonaDraft.created_by == uid) | (AIPersonaDraft.updated_by == uid),
         )
+        authored_persona_ids = list(
+            (
+                await self.db.execute(
+                    select(AIPersona.id).where(
+                        (AIPersona.created_by == uid) | (AIPersona.updated_by == uid)
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        await self._scrub_persona_version_media(authored_persona_ids, uid=uid)
         await self._anonymize_step(
             "ai_personas",
             AIPersona,
             {"created_by": None, "updated_by": None, "avatar": None, "tags": []},
             (AIPersona.created_by == uid) | (AIPersona.updated_by == uid),
-        )
-        await self._anonymize_step(
-            "ai_persona_versions",
-            AIPersonaVersion,
-            {"created_by": None},
-            AIPersonaVersion.created_by == uid,
         )
         await self._anonymize_step(
             "ai_persona_locales",

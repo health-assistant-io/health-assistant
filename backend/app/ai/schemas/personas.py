@@ -13,7 +13,14 @@ from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from app.models.persona_model import (
     AIPersona,
@@ -93,9 +100,13 @@ class GenerationConfigIn(_StrictModel):
 
 
 class PersonaAvatar(_StrictModel):
-    """Optional custom avatar image descriptor; validated by the service."""
+    """Optional custom avatar image descriptor; validated by the service.
 
-    data_url: str = Field(min_length=1, max_length=200_000)
+    ``max_length`` mirrors the vendored contract data-URL envelope ceiling
+    (23-char header + base64 of the 96 KiB decoded cap).
+    """
+
+    data_url: str = Field(min_length=1, max_length=131_095)
 
 
 class PersonaTag(_StrictModel):
@@ -103,7 +114,7 @@ class PersonaTag(_StrictModel):
 
     label: str = Field(min_length=1, max_length=32)
     icon: str | None = Field(default=None, max_length=16)
-    image_url: str | None = Field(default=None, max_length=80_000)
+    image_url: str | None = Field(default=None, max_length=43_715)
 
     @model_serializer(mode="plain")
     def _serialize(self) -> dict[str, Any]:
@@ -215,14 +226,33 @@ class PersonaUpdate(_StrictModel):
 
 class PersonaToolRulesUpdate(_StrictModel):
     tool_rules: dict[str, ToolRuleMode]
+    phi_attestation: bool = False
 
 
 class PersonaLocalesUpdate(_StrictModel):
     locales: list[PersonaLocaleIn] = Field(max_length=50)
+    phi_attestation: bool = False
+
+    @model_validator(mode="after")
+    def _unique_locales(self) -> PersonaLocalesUpdate:
+        seen: set[str] = set()
+        for item in self.locales:
+            folded = item.locale.casefold()
+            if folded in seen:
+                from app.ai.personas.service import PersonaError
+
+                raise PersonaError(
+                    "locale_duplicate",
+                    "Locale codes must be unique.",
+                    fields=[{"field": "locales", "locale": item.locale}],
+                )
+            seen.add(folded)
+        return self
 
 
 class PersonaSkillsUpdate(_StrictModel):
     skills: list[PersonaSkillDefaultIn] = Field(max_length=20)
+    phi_attestation: bool = False
 
 
 class PersonaLocaleReviewRequest(_StrictModel):
@@ -386,6 +416,9 @@ class PersonaRead(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
     current_version: PersonaVersionRead | None = None
+    #: True when list/bootstrap projection omitted heavy avatar/tag image
+    #: data URLs to keep the aggregate response within the media budget.
+    media_omitted: bool = False
 
 
 class PersonaDefaultRead(BaseModel):

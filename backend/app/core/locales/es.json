@@ -102,5 +102,7 @@
   "date.month.9": "septiembre",
   "date.month.10": "octubre",
   "date.month.11": "noviembre",
-  "date.month.12": "diciembre"
+  "date.month.12": "diciembre",
+  "persona.duplicate_suffix": " (copia)",
+  "persona.duplicate_suffix_numbered": " (copia {index})"
 }

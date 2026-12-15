@@ -468,8 +468,10 @@ async def test_persona_media_validation_is_typed_422(
             "avatar_type_mismatch",
         ),
         (
+            # 98305 decoded bytes encode past the contract 131095-char
+            # envelope, so the DTO rejects it before runtime decode.
             {"avatar": {"data_url": oversize_avatar}},
-            "avatar_too_large",
+            "schema",
         ),
         (
             {

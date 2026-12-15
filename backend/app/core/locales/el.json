@@ -102,5 +102,7 @@
   "date.month.9": "Σεπτεμβρίου",
   "date.month.10": "Οκτωβρίου",
   "date.month.11": "Νοεμβρίου",
-  "date.month.12": "Δεκεμβρίου"
+  "date.month.12": "Δεκεμβρίου",
+  "persona.duplicate_suffix": " (αντίγραφο)",
+  "persona.duplicate_suffix_numbered": " (αντίγραφο {index})"
 }

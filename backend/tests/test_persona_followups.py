@@ -20,6 +20,7 @@ from app.ai.providers.service import AIProviderService
 from app.core import tenant_context
 from app.core.database import AsyncSessionLocal
 from app.models.audit_model import AuditEvent
+from app.models.chat_model import ChatSession
 from app.models.enums import Role
 from app.models.skill_pack_model import AISkillPack, AISkillPackVersion
 from app.services.chat.chat_session_service import ChatSessionService
@@ -118,9 +119,28 @@ def _patch_stream(monkeypatch) -> dict:
 async def test_new_session_receives_the_first_message_persona(
     personas_on, async_client: AsyncClient, monkeypatch
 ):
+    """Exercise the real ``_chat_stream`` auto-create path (only LLM/engine mocked)."""
     user, headers = await make_user_headers(role=Role.USER)
     persona = await _create_user_persona(async_client, headers)
-    captured = _patch_stream(monkeypatch)
+
+    class _FakeLLM:
+        def bind_tools(self, tools):
+            return self
+
+        async def ainvoke(self, messages):
+            return type("R", (), {"content": "New chat"})()
+
+    async def _fake_get_llm(self, task_type, tenant_id, user_id):
+        return _FakeLLM()
+
+    async def _fake_engine(*args, **kwargs):
+        yield {"event": "delta", "text": "hello back"}
+        yield {"event": "done", "reached_max": False}
+
+    monkeypatch.setattr(AIProviderService, "get_llm", _fake_get_llm)
+    monkeypatch.setattr(
+        "app.ai.assistance.service.chat_engine_iter", _fake_engine
+    )
 
     response = await async_client.post(
         "/api/v1/chat/stream",
@@ -128,17 +148,19 @@ async def test_new_session_receives_the_first_message_persona(
         headers=headers,
     )
     assert response.status_code == 200, response.text
-    assert captured["persona_id"] == UUID(persona["id"])
+    assert '"event": "session"' in response.text
 
-    # The service persists the pin on the new session row.
     with tenant_context.user_scope(user.tenant_id, user.id):
         async with AsyncSessionLocal() as db:
-            session = await ChatSessionService(db).create_session(
-                user_id=user.id,
-                tenant_id=user.tenant_id,
-                title="Pinned first",
-                persona_id=UUID(persona["id"]),
-            )
+            session = (
+                await db.execute(
+                    select(ChatSession)
+                    .where(ChatSession.user_id == user.id)
+                    .order_by(ChatSession.created_at.desc())
+                    .limit(1)
+                )
+            ).scalars().first()
+            assert session is not None
             assert session.persona_id == UUID(persona["id"])
 
 
@@ -271,14 +293,26 @@ async def test_publish_change_note_lands_in_the_audit_row(async_client: AsyncCli
 
 @pytest.mark.asyncio
 async def test_tenant_admin_duplicate_within_scope(async_client: AsyncClient):
+    from tests._persona_media import data_url as _media_url
+
     tenant_id, _admin, headers = await _tenant_admin()
+    avatar = {"data_url": _media_url("png")}
+    tags = [{"label": "Cardiology", "icon": "heart", "image_url": _media_url("webp")}]
     created = await async_client.post(
         "/api/v1/admin/personas",
-        json={"name": _name("Source"), "prompt_template": "Source overlay"},
+        json={
+            "name": _name("Source"),
+            "prompt_template": "Source overlay",
+            "avatar": avatar,
+            "tags": tags,
+            "phi_attestation": True,
+        },
         headers=headers,
     )
     assert created.status_code == 201, created.text
     persona_id = created.json()["id"]
+    created_avatar = created.json()["avatar"]
+    created_tags = created.json()["tags"]
     assert (
         await async_client.post(
             f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
@@ -296,6 +330,10 @@ async def test_tenant_admin_duplicate_within_scope(async_client: AsyncClient):
     assert copy["tenant_id"] == str(tenant_id)
     assert copy["user_id"] is None
     assert copy["forked_from_id"] == persona_id
+    assert copy["avatar"] == created_avatar
+    assert copy["tags"] == created_tags
+    assert copy["has_draft"] is True
+    assert copy["draft_revision"] == 1
 
     async with AsyncSessionLocal() as db:
         rows = (
@@ -612,3 +650,123 @@ async def test_skill_catalog_is_published_and_visible_only(
     )
     assert reread.status_code == 200, reread.text
     assert reread.json()[0]["skill_version_id"] == str(own_version)
+
+
+@pytest.mark.asyncio
+async def test_admin_create_and_discard_keep_version_one_draft_consistent(
+    personas_on, async_client: AsyncClient
+):
+    _tenant_id, _admin, headers = await _tenant_admin()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={"name": _name("InitialDraft"), "prompt_template": "v1"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    assert created.json()["has_draft"] is True
+    assert created.json()["draft_revision"] == 1
+    assert created.json()["current_version"]["version"] == 1
+
+    discarded = await async_client.delete(
+        f"/api/v1/admin/personas/{persona_id}/draft", headers=headers
+    )
+    assert discarded.status_code == 200, discarded.text
+    assert discarded.json()["has_draft"] is False
+    assert discarded.json()["current_version"] is None
+
+    patched = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={"description": "fresh draft"},
+        headers=headers,
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["has_draft"] is True
+    assert patched.json()["draft_revision"] == 1
+    # No orphan version 2: the discarded version 1 was removed first.
+    assert patched.json()["current_version"]["version"] == 1
+
+    published = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
+    )
+    assert published.status_code == 200, published.text
+    assert published.json()["version"] == 1
+
+
+@pytest.mark.asyncio
+async def test_duplicate_suffix_follows_accept_language(async_client: AsyncClient):
+    _tenant_id, _admin, headers = await _tenant_admin()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={"name": _name("Localized"), "prompt_template": "v1"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
+    )
+    greek_headers = {**headers, "Accept-Language": "el-GR,en;q=0.8"}
+    first = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/duplicate",
+        json={},
+        headers=greek_headers,
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["name"].endswith(" (αντίγραφο)")
+    assert len(first.json()["name"]) <= 40
+    second = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/duplicate",
+        json={},
+        headers=greek_headers,
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["name"].endswith(" (αντίγραφο 2)")
+    assert len(second.json()["name"]) <= 40
+
+
+@pytest.mark.asyncio
+async def test_replacing_stale_locked_default_clears_lock(async_client: AsyncClient):
+    _tenant_id, _admin, headers = await _tenant_admin()
+    first = await async_client.post(
+        "/api/v1/admin/personas",
+        json={"name": _name("StaleDefault"), "prompt_template": "v1"},
+        headers=headers,
+    )
+    second = await async_client.post(
+        "/api/v1/admin/personas",
+        json={"name": _name("Replacement"), "prompt_template": "v1"},
+        headers=headers,
+    )
+    assert first.status_code == 201 and second.status_code == 201
+    first_id = first.json()["id"]
+    second_id = second.json()["id"]
+    for pid in (first_id, second_id):
+        published = await async_client.post(
+            f"/api/v1/admin/personas/{pid}/publish", headers=headers
+        )
+        assert published.status_code == 200, published.text
+    await async_client.put(
+        "/api/v1/admin/personas/default",
+        json={"persona_id": first_id},
+        headers=headers,
+    )
+    locked = await async_client.post(
+        "/api/v1/admin/personas/default/lock",
+        json={"locked": True},
+        headers=headers,
+    )
+    assert locked.status_code == 200 and locked.json()["locked"] is True
+    archived = await async_client.post(
+        f"/api/v1/admin/personas/{first_id}/archive", headers=headers
+    )
+    assert archived.status_code == 200, archived.text
+
+    replaced = await async_client.put(
+        "/api/v1/admin/personas/default",
+        json={"persona_id": second_id},
+        headers=headers,
+    )
+    assert replaced.status_code == 200, replaced.text
+    assert replaced.json()["persona_id"] == second_id
+    assert replaced.json()["locked"] is False
