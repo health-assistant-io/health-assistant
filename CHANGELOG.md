@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Persona media upload UX and editor polish (plan 253 decision 3).** The
+- **Persona media upload UX and editor polish.** The
   persona editor upgrades to `@neuronection/assistant-ui@^0.99.3`: the avatar and
   tag-logo pickers upload through `POST /api/v1/personas/media?kind=avatar|tag`
   with multipart progress, typed error handling, drag/drop, paste, square
