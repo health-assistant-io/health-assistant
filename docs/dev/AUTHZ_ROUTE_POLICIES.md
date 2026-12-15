@@ -319,7 +319,7 @@ public docs tree.
 | `PATCH /api/v1/biomarkers/{biomarker_id}` | `session` | `catalog:create` | `grant` | `biomarkers-item` |
 | `POST /api/v1/biomarkers/` | `session` | `catalog:create` | `grant` | `biomarkers-collection` |
 | `POST /api/v1/biomarkers/bulk-delete` | `session` | `catalog:moderate` | `grant` | `biomarkers-bulk-delete` |
-| `POST /api/v1/biomarkers/units` | `session` | `catalog:create` | `grant` | `biomarkers-units` |
+| `POST /api/v1/biomarkers/units` | `session` | `catalog:create` | `system` | `biomarkers-units` |
 | `POST /api/v1/biomarkers/{biomarker_id}/reference-ranges` | `session` | `catalog:create` | `grant` | `biomarker-ranges` |
 | `POST /api/v1/biomarkers/{biomarker_id}/remap` | `session` | `catalog:moderate` | `tenant` | `biomarkers-migration-action` |
 | `POST /api/v1/biomarkers/{biomarker_id}/retry-migration` | `session` | `catalog:moderate` | `tenant` | `biomarkers-migration-action` |

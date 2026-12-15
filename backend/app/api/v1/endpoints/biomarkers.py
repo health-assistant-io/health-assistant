@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogs.policy import DEFAULT_CATALOG_POLICY, CatalogUniqueViolation
 from app.core.database import get_db
-from app.core.security import get_current_user
+from app.core.security import RoleChecker, get_current_user
 from app.models.biomarker_model import (
     BiomarkerDefinition,
     BiomarkerReferenceRange,
@@ -87,9 +87,9 @@ async def get_units(
 async def create_unit(
     unit_in: UnitCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: TokenData = Depends(get_current_user),
+    current_user: TokenData = Depends(RoleChecker([Role.SYSTEM_ADMIN])),  # noqa: B008 -- framework default idiom (FastAPI/Pydantic)
 ):
-    """Create a new unit"""
+    """Create a new global unit (SYSTEM_ADMIN only)."""
     # Check if symbol exists
     result = await db.execute(select(Unit).where(Unit.symbol == unit_in.symbol))
     if result.scalar_one_or_none():

@@ -2163,12 +2163,22 @@ async def _seed_tenant_concept(tenant_id: uuid.UUID) -> uuid.UUID:
 
 
 def _insert_user_provenance(session, entity_id: uuid.UUID):
+    return _insert_packless_provenance(session, "concept", entity_id)
+
+
+def _insert_packless_provenance(
+    session, entity_type: str, entity_id: uuid.UUID, prov_id: uuid.UUID | None = None
+):
     return session.execute(
         text(
             "INSERT INTO seed_item_provenance (id, entity_type, entity_id, state, "
-            "user_modified) VALUES (:id, 'concept', :entity_id, 'active', true)"
+            "user_modified) VALUES (:id, :entity_type, :entity_id, 'active', true)"
         ),
-        {"id": str(uuid.uuid4()), "entity_id": str(entity_id)},
+        {
+            "id": str(prov_id or uuid.uuid4()),
+            "entity_type": entity_type,
+            "entity_id": str(entity_id),
+        },
     )
 
 
@@ -2371,5 +2381,167 @@ async def test_packless_provenance_writes_follow_tenant_ownership(app_session):
                 {"a": str(concept_a), "b": str(system_concept)},
             )
             await owner.execute(text("DELETE FROM units WHERE id = :id"), {"id": str(unit_id)})
+            await owner.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": str(tenant_a)})
+            await owner.commit()
+
+
+async def test_packless_provenance_system_actor_branches(app_session):
+    """The 0051 ``app.system`` branch can read/insert/update/delete pack-less
+    provenance rows for tenant-scoped and global catalog entities; unknown
+    entity types fail closed; tenants still cannot mutate shared/global rows."""
+    from app.models import Concept
+    from app.models.biomarker_model import BiomarkerState, Unit
+
+    tenant_a = await _seed_tenant(name="rls-prov-system")
+    tenant_concept = await _seed_tenant_concept(tenant_a)
+    shared_concept = uuid.uuid4()
+    unprovenanced_concept = uuid.uuid4()
+    unit_id = uuid.uuid4()
+    unprovenanced_unit = uuid.uuid4()
+    state_id = uuid.uuid4()
+    unprovenanced_state = uuid.uuid4()
+    async with AsyncSessionLocal() as owner:
+        for concept_id in (shared_concept, unprovenanced_concept):
+            owner.add(
+                Concept(
+                    id=concept_id,
+                    slug=f"rls-system-{concept_id}",
+                    name="System probe",
+                    primary_kind="specialty",
+                    scope="system",
+                    tenant_id=None,
+                )
+            )
+        for uid in (unit_id, unprovenanced_unit):
+            owner.add(Unit(id=uid, symbol=f"rls-unit-{uid}", name="RLS unit"))
+        for sid in (state_id, unprovenanced_state):
+            owner.add(
+                BiomarkerState(
+                    id=sid,
+                    slug=f"rls-state-{sid}",
+                    code=f"RLS-{sid}",
+                    system="urn:rls:probe",
+                    display="RLS state",
+                )
+            )
+        await owner.commit()
+    prov_ids = {
+        "tenant_concept": uuid.uuid4(),
+        "shared_concept": uuid.uuid4(),
+        "unit": uuid.uuid4(),
+        "state": uuid.uuid4(),
+    }
+    shared_prov_ids = [uuid.uuid4(), uuid.uuid4(), uuid.uuid4()]
+    cleanup_entities = [
+        tenant_concept,
+        shared_concept,
+        unprovenanced_concept,
+        unit_id,
+        unprovenanced_unit,
+        state_id,
+        unprovenanced_state,
+    ]
+    try:
+        with tenant_context.system_scope("test"):
+            async with app_session.begin():
+                await _insert_packless_provenance(
+                    app_session, "concept", tenant_concept, prov_ids["tenant_concept"]
+                )
+                await _insert_packless_provenance(
+                    app_session, "concept", shared_concept, prov_ids["shared_concept"]
+                )
+                await _insert_packless_provenance(app_session, "unit", unit_id, prov_ids["unit"])
+                await _insert_packless_provenance(
+                    app_session, "biomarker-state", state_id, prov_ids["state"]
+                )
+            async with app_session.begin():
+                for prov_id in prov_ids.values():
+                    result = await app_session.execute(
+                        text("SELECT count(*) FROM seed_item_provenance WHERE id = :id"),
+                        {"id": str(prov_id)},
+                    )
+                    assert int(result.scalar_one()) == 1
+            async with app_session.begin():
+                for prov_id in prov_ids.values():
+                    updated = await app_session.execute(
+                        text(
+                            "UPDATE seed_item_provenance SET user_modified = false WHERE id = :id"
+                        ),
+                        {"id": str(prov_id)},
+                    )
+                    assert updated.rowcount == 1
+            async with app_session.begin():
+                for prov_id in prov_ids.values():
+                    deleted = await app_session.execute(
+                        text("DELETE FROM seed_item_provenance WHERE id = :id"),
+                        {"id": str(prov_id)},
+                    )
+                    assert deleted.rowcount == 1
+            async with app_session.begin():
+                for prov_id in prov_ids.values():
+                    result = await app_session.execute(
+                        text("SELECT count(*) FROM seed_item_provenance WHERE id = :id"),
+                        {"id": str(prov_id)},
+                    )
+                    assert int(result.scalar_one()) == 0
+            with pytest.raises(DBAPIError):
+                async with app_session.begin():
+                    await _insert_packless_provenance(app_session, "unknown", tenant_concept)
+
+            async with app_session.begin():
+                await _insert_packless_provenance(
+                    app_session, "concept", shared_concept, shared_prov_ids[0]
+                )
+                await _insert_packless_provenance(app_session, "unit", unit_id, shared_prov_ids[1])
+                await _insert_packless_provenance(
+                    app_session, "biomarker-state", state_id, shared_prov_ids[2]
+                )
+
+        with tenant_scope(tenant_a):
+            async with app_session.begin():
+                for prov_id in shared_prov_ids:
+                    result = await app_session.execute(
+                        text("SELECT count(*) FROM seed_item_provenance WHERE id = :id"),
+                        {"id": str(prov_id)},
+                    )
+                    assert int(result.scalar_one()) == 1
+                    updated = await app_session.execute(
+                        text(
+                            "UPDATE seed_item_provenance SET user_modified = false WHERE id = :id"
+                        ),
+                        {"id": str(prov_id)},
+                    )
+                    assert updated.rowcount == 0
+                    deleted = await app_session.execute(
+                        text("DELETE FROM seed_item_provenance WHERE id = :id"),
+                        {"id": str(prov_id)},
+                    )
+                    assert deleted.rowcount == 0
+            for entity_type, entity_id in (
+                ("concept", unprovenanced_concept),
+                ("unit", unprovenanced_unit),
+                ("biomarker-state", unprovenanced_state),
+            ):
+                with pytest.raises(DBAPIError):
+                    async with app_session.begin():
+                        await _insert_packless_provenance(app_session, entity_type, entity_id)
+    finally:
+        tenant_context.clear()
+        async with AsyncSessionLocal() as owner:
+            for entity_id in cleanup_entities:
+                await owner.execute(
+                    text("DELETE FROM seed_item_provenance WHERE entity_id = :id"),
+                    {"id": str(entity_id)},
+                )
+            for concept_id in (tenant_concept, shared_concept, unprovenanced_concept):
+                await owner.execute(
+                    text("DELETE FROM concepts WHERE id = :id"), {"id": str(concept_id)}
+                )
+            for uid in (unit_id, unprovenanced_unit):
+                await owner.execute(text("DELETE FROM units WHERE id = :id"), {"id": str(uid)})
+            for sid in (state_id, unprovenanced_state):
+                await owner.execute(
+                    text("DELETE FROM biomarker_states WHERE id = :id"), {"id": str(sid)}
+                )
             await owner.execute(text("DELETE FROM tenants WHERE id = :id"), {"id": str(tenant_a)})
             await owner.commit()

@@ -1287,7 +1287,7 @@ type (a null id beats a slug sent alongside). Deletes answer
 | `POST` | `/biomarkers/{biomarker_id}/retry-migration` | `get_current_user` | — | `BiomarkerResponse` | Retry a stuck/failed telemetry↔FHIR migration (only when `meta migration_status` is `failed`/`in_progress`). |
 | `POST` | `/biomarkers/{biomarker_id}/remap` | `get_current_user` | `BiomarkerRemapRequest` `{source_name, patient_id?}` | `{status, biomarker_id, observations_remapped}` | Relinks unmapped observations (those with `biomarker_id = NULL`) whose stored `code.text` matches `source_name`. |
 | `GET` | `/biomarkers/units` | any | — | `List[UnitResponse]` |  |
-| `POST` | `/biomarkers/units` | `get_current_user` | `UnitCreate` | `UnitResponse` | Rejects duplicate symbol with 400. |
+| `POST` | `/biomarkers/units` | `SYSTEM_ADMIN` | `UnitCreate` | `UnitResponse` | Global unit catalog is system-only (non-system callers get 403). Rejects duplicate symbol with 400. |
 | `GET` | `/biomarkers/{biomarker_id}/reference-ranges` | any | — | `List[BiomarkerReferenceRangeResponse]` | Stratified ranges (parent must be visible). |
 | `POST` | `/biomarkers/{biomarker_id}/reference-ranges` | scope+ownership (inherited from parent) | `BiomarkerReferenceRangeCreate` | `BiomarkerReferenceRangeResponse` (`201`) |
 | `PUT` | `/biomarkers/{biomarker_id}/reference-ranges/{range_id}` | scope+ownership | `BiomarkerReferenceRangeUpdate` | `BiomarkerReferenceRangeResponse` |
