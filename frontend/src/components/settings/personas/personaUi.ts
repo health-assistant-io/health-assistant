@@ -60,6 +60,7 @@ export {
   PERSONA_ACCENTS,
   PERSONA_AVATAR_MAX_BYTES,
   PERSONA_DESCRIPTION_MAX,
+  PERSONA_IMAGE_MAX_SOURCE_BYTES,
   PERSONA_LANGUAGE_NOTES_MAX,
   PERSONA_LOCALE_DESCRIPTION_MAX,
   PERSONA_LOCALE_LANGUAGE_NOTES_MAX,
@@ -77,6 +78,7 @@ export {
   PersonaResponseLanguageField,
   PersonaTagChip,
   PersonaTagEditor,
+  safePersonaDataUrl,
   type PersonaAccent,
   type PersonaIconPickerOption,
   type PersonaTag,
@@ -85,6 +87,11 @@ export {
   type PersonaIconPickerLabels,
   type PersonaAccentPickerLabels,
   type PersonaResponseLanguageFieldLabels,
+  type PersonaMediaAsset,
+  type PersonaMediaValue,
+  type PersonaUploadContext,
+  type PersonaUploadHandler,
+  type PersonaUploadResult,
 } from '@neuronection/assistant-ui/persona-fields';
 export {
   PersonaLocalesEditor,
