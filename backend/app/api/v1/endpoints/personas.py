@@ -16,17 +16,32 @@ import json
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas import render
 from app.ai.personas.catalog import ASK_USER, TOOL_CATALOG
+from app.ai.personas.media import (
+    MEDIA_RAW_MAX_BYTES,
+    asset_read_payload,
+    persona_media_enabled,
+)
 from app.ai.personas.resolve import (
     HEALTH_PERSONA_VARIABLES,
     personas_enabled,
 )
-from app.ai.personas.service import UNSET, PersonaService
+from app.ai.personas.service import UNSET, PersonaError, PersonaService
 from app.ai.schemas.personas import (
     PersonaBootstrapResponse,
     PersonaCreate,
@@ -35,6 +50,7 @@ from app.ai.schemas.personas import (
     PersonaDuplicateRequest,
     PersonaLocaleRead,
     PersonaLocalesUpdate,
+    PersonaMediaAssetRead,
     PersonaPreviewRequest,
     PersonaPreviewResponse,
     PersonaRead,
@@ -53,6 +69,7 @@ from app.ai.schemas.personas import (
     version_read,
 )
 from app.core.database import get_db
+from app.core.i18n import accept_language_locale
 from app.core.rate_limit import rate_limit_user
 from app.core.security import get_current_user
 from app.models.persona_model import (
@@ -67,6 +84,38 @@ from app.models.persona_model import (
 from app.models.skill_pack_model import AISkillPack, AISkillPackVersion
 from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
 from app.schemas.user import TokenData
+
+#: Aggregate request-body ceiling for persona writes: the largest valid
+#: persona payload is one 96 KiB avatar + eight 32 KiB tag logos + bounded
+#: prompt/locales/skill text (~500 KiB envelope); 1 MiB leaves headroom while
+#: stopping multi-megabyte JSON from being parsed before field validation.
+PERSONA_BODY_CAP_BYTES = 1_048_576
+
+#: Aggregate media (avatar + tag image data-URL) budget for list/bootstrap
+#: responses. Plan 253 will move media to upload assets/thumbnails; until then
+#: these projections deterministically strip heavy media once the budget is
+#: spent so one page cannot carry unbounded base64.
+PERSONA_LIST_MEDIA_BUDGET_BYTES = 1_048_576
+
+#: Shared per-user write bucket for create/update/duplicate/locale/tool/skill
+#: persona mutations (user and admin surfaces).
+PERSONA_WRITE_LIMIT = rate_limit_user("persona_write", max_requests=60, window=60, bucket="default")
+
+
+async def reject_oversized_persona_body(request: Request) -> None:
+    """Reject an aggregate persona request body above the hard cap (413)."""
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit() and int(content_length) > PERSONA_BODY_CAP_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Request body too large",
+        )
+    body = await request.body()
+    if len(body) > PERSONA_BODY_CAP_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Request body too large",
+        )
 
 
 async def reject_duplicate_json_keys(request: Request) -> None:
@@ -113,8 +162,17 @@ async def reject_duplicate_json_keys(request: Request) -> None:
 router = APIRouter(
     prefix="/personas",
     tags=["Personas"],
-    dependencies=[Depends(reject_duplicate_json_keys)],
+    dependencies=[
+        Depends(reject_oversized_persona_body),
+        Depends(reject_duplicate_json_keys),
+    ],
 )
+
+#: Persona media routes live on a separate router mounted before the item
+#: routes (``/media/{asset_id}`` must not be swallowed by ``/{persona_id}``)
+#: and without the JSON 1 MiB body guard: uploads stream up to the 5 MiB raw
+#: cap in-handler and serve immutable bytes from the tenant object store.
+media_router = APIRouter(prefix="/personas", tags=["Personas"])
 
 NOT_FOUND = "Persona not found"
 
@@ -155,9 +213,7 @@ async def latest_version(
     return result.scalars().first()
 
 
-async def tool_rules_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[tuple[str, str]]:
+async def tool_rules_for(db: AsyncSession, version_id: UUID | None) -> list[tuple[str, str]]:
     if version_id is None:
         return []
     result = await db.execute(
@@ -174,32 +230,46 @@ async def persona_payload(
     *,
     prefer_current: bool = True,
     include_draft: bool = False,
+    media_enabled: bool | None = None,
+    thumb_media: bool = False,
 ) -> PersonaRead:
     draft = None
     if include_draft:
         draft = (
-            await db.execute(
-                select(AIPersonaDraft).where(AIPersonaDraft.persona_id == persona.id)
+            (
+                await db.execute(
+                    select(AIPersonaDraft).where(AIPersonaDraft.persona_id == persona.id)
+                )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
     if include_draft:
-        version = await latest_version(db, persona, prefer_current=False)
+        if draft is not None and draft.version_id is not None:
+            version = await db.get(AIPersonaVersion, draft.version_id)
+            if version is None or version.persona_id != persona.id:
+                version = await latest_version(db, persona, prefer_current=True)
+        else:
+            # No draft row: admin reads fall back to the published pointer,
+            # never to an orphaned staged version.
+            version = await latest_version(db, persona, prefer_current=True)
     else:
         version = await latest_version(db, persona, prefer_current=prefer_current)
     rules = await tool_rules_for(db, version.id if version else None)
     skills = await skills_for(db, version.id if version else None)
+    media_on = await persona_media_enabled(db) if media_enabled is None else media_enabled
     return persona_read(
         persona,
         version=version,
         tool_rules=rules,
         skill_defaults=skills,
         draft=draft,
+        media_enabled=media_on,
+        thumb_media=thumb_media,
     )
 
 
-async def locales_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[PersonaLocaleRead]:
+async def locales_for(db: AsyncSession, version_id: UUID | None) -> list[PersonaLocaleRead]:
     if version_id is None:
         return []
     result = await db.execute(
@@ -210,9 +280,7 @@ async def locales_for(
     return [locale_read(row) for row in result.scalars().all()]
 
 
-async def skills_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[PersonaSkillRead]:
+async def skills_for(db: AsyncSession, version_id: UUID | None) -> list[PersonaSkillRead]:
     if version_id is None:
         return []
     result = await db.execute(
@@ -232,9 +300,7 @@ async def skills_for(
     ]
 
 
-async def locale_dicts_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[dict[str, Any]]:
+async def locale_dicts_for(db: AsyncSession, version_id: UUID | None) -> list[dict[str, Any]]:
     return [
         {
             "locale": row.locale,
@@ -246,9 +312,7 @@ async def locale_dicts_for(
     ]
 
 
-async def skill_dicts_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[dict[str, Any]]:
+async def skill_dicts_for(db: AsyncSession, version_id: UUID | None) -> list[dict[str, Any]]:
     return [
         {
             "skill_key": row.skill_key,
@@ -261,9 +325,7 @@ async def skill_dicts_for(
     ]
 
 
-async def locked_tool_decisions(
-    db: AsyncSession, tenant_id: UUID | None
-) -> dict[str, str]:
+async def locked_tool_decisions(db: AsyncSession, tenant_id: UUID | None) -> dict[str, str]:
     """Locked allow/deny decisions from the tenant/system tool ceilings."""
     stmt = select(AIToolPolicySet).where(
         (AIToolPolicySet.scope == "system")
@@ -273,13 +335,17 @@ async def locked_tool_decisions(
     if not sets:
         return {}
     rows = (
-        await db.execute(
-            select(AIToolPolicy).where(
-                AIToolPolicy.policy_set_id.in_([row.id for row in sets]),
-                AIToolPolicy.locked.is_(True),
+        (
+            await db.execute(
+                select(AIToolPolicy).where(
+                    AIToolPolicy.policy_set_id.in_([row.id for row in sets]),
+                    AIToolPolicy.locked.is_(True),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     # A system deny is absolute; a tenant row only exists inside its tenant.
     decisions: dict[str, str] = {}
     for row in rows:
@@ -287,9 +353,7 @@ async def locked_tool_decisions(
     return decisions
 
 
-async def tool_catalog(
-    db: AsyncSession, tenant_id: UUID | None
-) -> list[PersonaToolRead]:
+async def tool_catalog(db: AsyncSession, tenant_id: UUID | None) -> list[PersonaToolRead]:
     locked = await locked_tool_decisions(db, tenant_id)
     return [
         PersonaToolRead(
@@ -396,14 +460,18 @@ async def effective_default(
         if row is None:
             continue
         persona = (
-            await db.execute(
-                select(AIPersona).where(
-                    AIPersona.id == row.persona_id,
-                    AIPersona.deleted_at.is_(None),
-                    visible_filter(current_user.tenant_id, current_user.user_id),
+            (
+                await db.execute(
+                    select(AIPersona).where(
+                        AIPersona.id == row.persona_id,
+                        AIPersona.deleted_at.is_(None),
+                        visible_filter(current_user.tenant_id, current_user.user_id),
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if persona is None or persona.status != "published":
             # Stale/archived/inaccessible defaults are ignored (plan 247 §1).
             continue
@@ -434,9 +502,7 @@ def list_filter(current_user: TokenData):
     )
 
 
-async def list_user_visible(
-    db: AsyncSession, current_user: TokenData
-) -> list[AIPersona]:
+async def list_user_visible(db: AsyncSession, current_user: TokenData) -> list[AIPersona]:
     result = await db.execute(
         select(AIPersona)
         .where(AIPersona.deleted_at.is_(None), list_filter(current_user))
@@ -445,8 +511,56 @@ async def list_user_visible(
     return list(result.scalars().all())
 
 
+def _media_cost(row: PersonaRead) -> int:
+    cost = 0
+    if row.avatar is not None:
+        if row.avatar.data_url:
+            cost += len(row.avatar.data_url.encode("utf-8"))
+        elif row.avatar.url:
+            cost += len(row.avatar.url.encode("utf-8"))
+    for tag in row.tags:
+        if tag.image_url:
+            cost += len(tag.image_url.encode("utf-8"))
+        elif tag.url:
+            cost += len(tag.url.encode("utf-8"))
+    return cost
+
+
+def bound_persona_media(rows: list[PersonaRead]) -> list[PersonaRead]:
+    """Deterministically bound aggregate avatar/tag-image bytes in list rows."""
+    bounded: list[PersonaRead] = []
+    used = 0
+    for row in rows:
+        cost = _media_cost(row)
+        if used + cost <= PERSONA_LIST_MEDIA_BUDGET_BYTES:
+            bounded.append(row)
+            used += cost
+            continue
+        stripped_tags = [
+            tag.model_copy(update={"image_url": None, "asset_id": None, "url": None})
+            if (tag.image_url or tag.asset_id or tag.url)
+            else tag
+            for tag in row.tags
+        ]
+        bounded.append(
+            row.model_copy(
+                update={
+                    "avatar": None,
+                    "tags": stripped_tags,
+                    "media_omitted": True,
+                }
+            )
+        )
+    return bounded
+
+
 async def _payload_to_read(db: AsyncSession, personas: list[AIPersona]) -> list[PersonaRead]:
-    return [await persona_payload(db, persona) for persona in personas]
+    media_on = await persona_media_enabled(db)
+    rows = [
+        await persona_payload(db, persona, media_enabled=media_on, thumb_media=True)
+        for persona in personas
+    ]
+    return bound_persona_media(rows)
 
 
 def _service_error_from_value(exc: Exception) -> HTTPException:  # pragma: no cover - guard
@@ -544,6 +658,7 @@ async def create_persona(
     payload: PersonaCreate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     service = PersonaService(db)
     persona = await service.create(
@@ -568,6 +683,7 @@ async def create_persona(
         template_engine=payload.template_engine,
         phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
+        media_tenant_id=current_user.tenant_id,
     )
     return await persona_payload(db, persona)
 
@@ -665,6 +781,7 @@ async def set_default(
     payload: PersonaDefaultUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     for scope in ("tenant", "system"):
         higher = await get_default_row(
@@ -676,14 +793,18 @@ async def set_default(
         if higher is None or not higher.locked or higher.persona_id == payload.persona_id:
             continue
         higher_persona = (
-            await db.execute(
-                select(AIPersona).where(
-                    AIPersona.id == higher.persona_id,
-                    AIPersona.deleted_at.is_(None),
-                    visible_filter(current_user.tenant_id, current_user.user_id),
+            (
+                await db.execute(
+                    select(AIPersona).where(
+                        AIPersona.id == higher.persona_id,
+                        AIPersona.deleted_at.is_(None),
+                        visible_filter(current_user.tenant_id, current_user.user_id),
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         # A stale locked default (archived/deleted/inaccessible target) is
         # ignored rather than blocking the replacement (plan 247 §1).
         if higher_persona is None or higher_persona.status != "published":
@@ -727,6 +848,7 @@ async def update_persona(
     payload: PersonaUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -753,6 +875,7 @@ async def update_persona(
         phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
         expected_draft_revision=payload.expected_draft_revision,
+        media_tenant_id=current_user.tenant_id,
     )
     return await persona_payload(db, persona)
 
@@ -762,20 +885,28 @@ async def delete_persona(
     persona_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
-    await PersonaService(db).archive(persona, actor_id=current_user.user_id, tombstone=True)
+    await PersonaService(db).archive(
+        persona,
+        actor_id=current_user.user_id,
+        tombstone=True,
+        media_tenant_id=current_user.tenant_id,
+    )
     return {"success": True}
 
 
 @router.post("/{persona_id}/duplicate", response_model=PersonaRead)
 async def duplicate_persona(
     persona_id: UUID,
+    request: Request,
     payload: PersonaDuplicateRequest | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_user_visible(db, persona_id, current_user)
     if persona is None:
@@ -788,6 +919,8 @@ async def duplicate_persona(
         actor_id=current_user.user_id,
         available_tool_keys=selectable_tool_keys(),
         phi_attestation=payload.phi_attestation if payload is not None else False,
+        locale=accept_language_locale(request.headers.get("accept-language")),
+        media_tenant_id=current_user.tenant_id,
     )
     return await persona_payload(db, created)
 
@@ -819,6 +952,7 @@ async def put_locales(
     payload: PersonaLocalesUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -830,6 +964,7 @@ async def put_locales(
         actor_id=current_user.user_id,
         locale_variants=_locale_dicts(payload.locales),
         skill_defaults=current_skills,
+        phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
     )
     return await locales_for(db, version.id)
@@ -860,6 +995,7 @@ async def put_persona_tools(
     payload: PersonaToolRulesUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -872,6 +1008,7 @@ async def put_persona_tools(
         tool_rules=payload.tool_rules,
         locale_variants=await locale_dicts_for(db, version_id),
         skill_defaults=await skill_dicts_for(db, version_id),
+        phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
     )
     return await get_persona_tools(persona_id, db, current_user)
@@ -896,6 +1033,7 @@ async def put_persona_skills(
     payload: PersonaSkillsUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:
@@ -906,6 +1044,7 @@ async def put_persona_skills(
         actor_id=current_user.user_id,
         skill_defaults=_skill_dicts(payload.skills),
         locale_variants=await locale_dicts_for(db, version.id if version else None),
+        phi_attestation=payload.phi_attestation,
         available_tool_keys=selectable_tool_keys(),
     )
     return await skills_for(db, version.id)
@@ -971,6 +1110,121 @@ async def preview_persona(
 
 
 # ---------------------------------------------------------------------------
+# Media upload/serve routes (plan 253)
+# ---------------------------------------------------------------------------
+
+
+@media_router.post("/media", response_model=PersonaMediaAssetRead)
+async def upload_persona_media(
+    request: Request,
+    kind: str = Query(...),
+    file: UploadFile = File(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
+):
+    """Upload a persona avatar or tag logo (multipart ``file`` + ``kind``)."""
+    content_length = request.headers.get("content-length")
+    if (
+        content_length
+        and content_length.isdigit()
+        and int(content_length) > MEDIA_RAW_MAX_BYTES + 65_536
+    ):
+        raise PersonaError(
+            "media_too_large",
+            "Image upload exceeds the 5 MiB raw limit.",
+            status_code=413,
+            fields=[{"field": "file"}],
+        )
+    declared_content_type = file.content_type
+    chunks: list[bytes] = []
+    total = 0
+    try:
+        while True:
+            chunk = await file.read(64 * 1024)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > MEDIA_RAW_MAX_BYTES:
+                raise PersonaError(
+                    "media_too_large",
+                    "Image upload exceeds the 5 MiB raw limit.",
+                    status_code=413,
+                    fields=[{"field": "file"}],
+                )
+            chunks.append(chunk)
+    finally:
+        await file.close()
+    asset = await PersonaService(db).upload_media(
+        tenant_id=current_user.tenant_id,
+        actor_id=current_user.user_id,
+        kind=kind,
+        raw=b"".join(chunks),
+        content_type=declared_content_type,
+    )
+    return PersonaMediaAssetRead(**asset_read_payload(asset))
+
+
+async def _serve_persona_media(
+    *,
+    asset_id: str,
+    thumb: bool,
+    request: Request,
+    db: AsyncSession,
+    current_user: TokenData,
+) -> Response:
+    result = await PersonaService(db).get_media_asset(
+        tenant_id=current_user.tenant_id, asset_id=asset_id, thumb=thumb
+    )
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Media not found")
+    asset, data = result
+    sha = asset.thumb_sha256 if thumb else asset.sha256
+    etag = f'"{sha}"'
+    headers = {
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if request.headers.get("if-none-match") in {etag, sha}:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    content_type = asset.thumb_content_type if thumb else asset.content_type
+    return Response(content=data, media_type=content_type, headers=headers)
+
+
+@media_router.get("/media/{asset_id}/thumb")
+async def get_persona_media_thumb(
+    asset_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+) -> Response:
+    return await _serve_persona_media(
+        asset_id=asset_id,
+        thumb=True,
+        request=request,
+        db=db,
+        current_user=current_user,
+    )
+
+
+@media_router.get("/media/{asset_id}")
+async def get_persona_media(
+    asset_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+) -> Response:
+    return await _serve_persona_media(
+        asset_id=asset_id,
+        thumb=False,
+        request=request,
+        db=db,
+        current_user=current_user,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -1003,6 +1257,7 @@ __all__ = [
     "locale_read",
     "locales_for",
     "locked_tool_decisions",
+    "media_router",
     "persona_payload",
     "persona_read",
     "router",

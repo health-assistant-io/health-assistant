@@ -523,6 +523,75 @@ describe('Persona editor', () => {
     );
   });
 
+  it('routes source-locale row edits to persona fields and the save payload', async () => {
+    const user = userEvent.setup();
+    const tenantPersona = {
+      ...general,
+      scope: 'tenant' as const,
+      user_id: null,
+      has_draft: true,
+      draft_revision: 2,
+    };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    api.getPersonaLocalesForScope.mockResolvedValue([
+      {
+        id: 'l-en',
+        locale: 'en',
+        revision: 1,
+        name: 'General assistant',
+        description: 'Balanced help.',
+        language_notes: '',
+        status: 'draft',
+        source: 'authored',
+        source_hash: '',
+        reviewed_by: null,
+        reviewed_at: null,
+        content_hash: 'en-hash',
+      },
+    ]);
+    renderEditor('/admin/tenant/personas/general', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    const localizedName = await screen.findByLabelText('Localized name');
+    await user.clear(localizedName);
+    await user.type(localizedName, 'Care coordinator');
+    expect(screen.getByLabelText('Name')).toHaveValue('Care coordinator');
+
+    const localizedDescription = screen.getByLabelText('Localized description');
+    await user.clear(localizedDescription);
+    await user.type(localizedDescription, 'Coordinated care');
+    expect(screen.getByLabelText('Description')).toHaveValue('Coordinated care');
+
+    const topName = screen.getByLabelText('Name');
+    await user.clear(topName);
+    await user.type(topName, 'Top edited');
+    expect(screen.getByLabelText('Localized name')).toHaveValue('Top edited');
+
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(api.updatePersonaForScope).toHaveBeenCalled());
+    const payload = api.updatePersonaForScope.mock.calls[0][2];
+    expect(payload.name).toBe('Top edited');
+    expect(payload.description).toBe('Coordinated care');
+    expect(payload.locale_variants).toEqual([
+      expect.objectContaining({
+        locale: 'en',
+        name: 'Top edited',
+        description: 'Coordinated care',
+      }),
+    ]);
+  });
+
+  it('focuses the version history section from the list history deep link', async () => {
+    const tenantPersona = { ...general, scope: 'tenant' as const, user_id: null };
+    api.getPersonaForScope.mockResolvedValue(tenantPersona);
+    renderEditor('/admin/tenant/personas/general?history=1', 'tenant');
+
+    await screen.findByPlaceholderText('e.g. Ward handoff');
+    await waitFor(() =>
+      expect(screen.getByTestId('persona-history-section')).toHaveFocus(),
+    );
+  });
+
   it('shows version history, compares a version and restores after confirmation', async () => {
     const user = userEvent.setup();
     const tenantPersona = {

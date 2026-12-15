@@ -80,6 +80,7 @@ ai_persona_locales   :: record       immutable localized persona metadata
 ai_persona_tool_rules :: record      persona tool intent rows
 ai_persona_skill_defaults :: record  persona-to-skill defaults
 ai_persona_defaults  :: record       per-user/tenant/system default pointer
+ai_persona_media_assets :: record    content-addressed uploaded avatar/tag assets; tenant cascade, reference-aware reclaim
 ai_skill_packs       :: record       scoped skill-pack identity rows
 ai_skill_pack_versions :: record     immutable skill-pack content versions
 ai_skill_pack_locales :: record      immutable localized skill-pack metadata

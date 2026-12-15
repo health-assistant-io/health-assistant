@@ -1,5 +1,6 @@
 /**
  * Typed persona API client (plan 87c §4.8.1/§4.9, T4).
+ * Media asset references (`asset_id`/`url`) complement portable data URLs.
  *
  * The switcher is presentational (the library `persona-switcher`); this module
  * is the app-side contract: typed bootstrap/list/switch/default calls and the
@@ -55,19 +56,37 @@ export interface SkillCatalogEntry {
 }
 
 export interface PersonaAvatar {
-  data_url: string;
+  data_url?: string;
+  asset_id?: string;
+  url?: string;
 }
 
 export interface PersonaTag {
   label: string;
   icon?: string | null;
   image_url?: string | null;
+  asset_id?: string;
+  url?: string;
 }
 
 export interface PersonaTagInput {
   label: string;
   icon?: string;
   image_url?: string;
+  asset_id?: string;
+  url?: string;
+}
+
+export interface PersonaMediaAsset {
+  asset_id: string;
+  kind: 'avatar' | 'tag';
+  url: string;
+  thumb_url: string;
+  width: number;
+  height: number;
+  bytes: number;
+  content_type: string;
+  sha256: string;
 }
 
 export interface Persona {
@@ -94,6 +113,8 @@ export interface Persona {
   created_at: string | null;
   updated_at: string | null;
   current_version: PersonaVersion | null;
+  /** List/bootstrap omitted heavy media to stay under the media budget. */
+  media_omitted?: boolean;
 }
 
 export interface PersonaDefault {
@@ -254,7 +275,13 @@ export type PersonaErrorCode =
   | 'diff_changed'
   | 'name_invalid'
   | 'persona_unavailable'
-  | 'switched_admin_read_only';
+  | 'switched_admin_read_only'
+  | 'media_too_large'
+  | 'media_upload_disabled'
+  | 'media_disabled'
+  | 'media_asset_not_found'
+  | 'media_asset_kind_mismatch'
+  | 'media_aggregate_too_large';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';

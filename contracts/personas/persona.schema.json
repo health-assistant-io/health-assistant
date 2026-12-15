@@ -81,6 +81,12 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "mediaPath": {
+      "type": "string",
+      "maxLength": 96,
+      "pattern": "^/api/v1/personas/media/[0-9a-f]{64}(?:/thumb)?$",
+      "description": "Same-origin relative GET path for an uploaded persona media asset (optional /thumb variant). No scheme, host, query or traversal; products serve it with tenant-scoped auth and immutable cache headers."
+    },
     "nullableString": {
       "type": ["string", "null"]
     },
@@ -149,21 +155,32 @@
         },
         "avatar": {
           "type": ["object", "null"],
-          "description": "Optional custom avatar image. A small client-downscaled image data URL (png/jpeg/webp, decoded <= 96 KiB) replaces the icon/accent glyph in pickers, headers and lists. Null means use icon + accent. maxLength is only the base64 envelope ceiling (131095 chars = 23-char header + 4*ceil(98304/3)); runtime validation still enforces decoded bytes, magic, dimensions, animation and corruption.",
+          "description": "Optional custom avatar image. Either a small client-downscaled data URL (png/jpeg/webp, decoded <= 96 KiB; maxLength 131095 is only the base64 envelope ceiling = 23-char header + 4*ceil(98304/3)) or a server-mediated content-addressed asset_id (SHA-256 of canonical re-encoded bytes) with optional same-origin url; runtime validation still enforces decoded bytes, magic, dimensions, animation and corruption on data URLs and product upload routes enforce the same limits before storing assets. Null means use icon + accent.",
           "additionalProperties": false,
           "properties": {
             "data_url": {
               "type": "string",
               "maxLength": 131095,
               "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
+            },
+            "asset_id": {
+              "$ref": "#/$defs/sha256",
+              "description": "Content-addressed uploaded asset id (SHA-256 of canonical re-encoded image bytes)."
+            },
+            "url": {
+              "$ref": "#/$defs/mediaPath",
+              "description": "Optional same-origin media GET path; requires asset_id."
             }
           },
-          "required": ["data_url"]
+          "anyOf": [
+            {"required": ["data_url"]},
+            {"required": ["asset_id"]}
+          ]
         },
         "tags": {
           "type": "array",
           "maxItems": 8,
-          "description": "Optional authored labels (never translated) used as filters in the persona picker. Labels are unique per persona after NFKC + casefold; each may carry a short emoji/icon or a small logo image data URL (decoded <= 32 KiB). image_url maxLength is only the base64 envelope ceiling (43715 chars = 23-char header + 4*ceil(32768/3)); runtime validation still enforces decoded bytes (base64 padding makes a 32769-byte payload schema-valid), magic, dimensions, animation and corruption.",
+          "description": "Optional authored labels (never translated) used as filters in the persona picker. Labels are unique per persona after NFKC + casefold; each may carry a short emoji/icon, a small logo image data URL (decoded <= 32 KiB; image_url maxLength 43715 is only the base64 envelope ceiling = 23-char header + 4*ceil(32768/3)) or a server-mediated content-addressed asset_id with optional same-origin url. Runtime validation enforces decoded bytes, magic, dimensions, animation and corruption on data URLs and product upload routes enforce the same limits before storing assets.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -174,6 +191,14 @@
                 "type": "string",
                 "maxLength": 43715,
                 "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$"
+              },
+              "asset_id": {
+                "$ref": "#/$defs/sha256",
+                "description": "Content-addressed uploaded tag logo asset id."
+              },
+              "url": {
+                "$ref": "#/$defs/mediaPath",
+                "description": "Optional same-origin media GET path; requires asset_id."
               }
             },
             "required": ["label"]

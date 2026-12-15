@@ -738,6 +738,8 @@ public docs tree.
 | `GET /api/v1/personas` | `session` | `persona:read` | `own` | `personas-collection` |
 | `GET /api/v1/personas/bootstrap` | `session` | `persona:read` | `own` | `personas-bootstrap` |
 | `GET /api/v1/personas/default` | `session` | `persona:read` | `own` | `personas-default` |
+| `GET /api/v1/personas/media/{asset_id}` | `session` | `persona:read` | `own` | `personas-media-item` |
+| `GET /api/v1/personas/media/{asset_id}/thumb` | `session` | `persona:read` | `own` | `personas-media-item` |
 | `GET /api/v1/personas/skills/catalog` | `session` | `persona:read` | `own` | `personas-skills-catalog` |
 | `GET /api/v1/personas/tools` | `session` | `persona:read` | `own` | `personas-tools` |
 | `GET /api/v1/personas/{persona_id}` | `session` | `persona:read` | `own` | `personas-item` |
@@ -746,6 +748,7 @@ public docs tree.
 | `GET /api/v1/personas/{persona_id}/tools` | `session` | `persona:read` | `own` | `personas-item` |
 | `PATCH /api/v1/personas/{persona_id}` | `session` | `persona:write` | `own` | `personas-item` |
 | `POST /api/v1/personas` | `session` | `persona:write` | `own` | `personas-collection` |
+| `POST /api/v1/personas/media` | `session` | `persona:write` | `own` | `personas-media-collection` |
 | `POST /api/v1/personas/{persona_id}/duplicate` | `session` | `persona:write` | `own` | `personas-item` |
 | `POST /api/v1/personas/{persona_id}/preview` | `session` | `persona:write` | `own` | `personas-item` |
 | `PUT /api/v1/personas/default` | `session` | `persona:write` | `own` | `personas-default` |
@@ -939,6 +942,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 592 routes resolve under the central resolver; 473 session routes enforce a permission + scope at the gate.
+- 595 routes resolve under the central resolver; 476 session routes enforce a permission + scope at the gate.
 - 119 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

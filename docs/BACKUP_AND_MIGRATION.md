@@ -12,7 +12,7 @@ Cross-VM mechanics live in the canonical runbook:
 `health-assistant-<timestamp>.tar.gz`:
 
 - `database.dump` — `pg_dump` custom format of the Postgres database
-- `uploads.tar.gz` — the uploads volume (documents, OCR artifacts)
+- `uploads.tar.gz` — the uploads volume (documents, OCR artifacts, persona media blobs/thumbnails under `tenants/<tenant>/persona-media/`; cloud object-store profiles keep those objects provider-durable)
 - `manifest.json` — contents + versions (ledger row in the `backup_runs` table)
 
 Archives contain the root `.env` (mode 600) and are secret material: encrypt them whenever they leave the host, and never share one unencrypted.

@@ -13,12 +13,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Persona media uploads and content-addressed storage.** Personas now accept
+  the contract `asset_id`/`url` reference form alongside portable `data_url`
+  values, and `POST /api/v1/personas/media` (multipart `file` + `kind=avatar|tag`,
+  5 MiB raw cap, `persona_write` rate limit) validates magic/MIME/dimensions/
+  pixels/animation, strips EXIF/GPS by re-encoding, bounds uploaded avatars to
+  512 px/96 KiB and tag logos to 128 px/32 KiB (aggregate 350 KiB), generates
+  thumbnails (avatar ≤128 px, tag ≤64 px), stores per-tenant content-addressed
+  blobs + thumbnails behind the configured object store and returns
+  `PersonaMediaAssetRead`. `GET /api/v1/personas/media/{asset_id}` and `/thumb`
+  are session/tenant-scoped with immutable private cache headers, ETag and
+  nosniff; list/bootstrap/admin-list return thumbnail references with no base64
+  while detail/editor return full URLs. Asset references are validated by
+  tenant/kind and preserved across drafts, publish, duplicate sharing, version
+  snapshots and restore; reference-aware reclaim removes unreferenced assets on
+  replace/delete/archive/draft-discard/erasure while keeping shared and restore
+  snapshots (migration 0050 + RLS + lifecycle inventory). `ai.personas_media_upload_enabled`
+  disables new uploads (503 `media_upload_disabled`, existing refs readable and
+  `data_url` writes working); `ai.personas_media_enabled` disables persona media
+  end-to-end (hidden refs, disabled upload/GET, typed 422 writes). `/personas/media`
+  and daemon/CLI route inventory/OpenAPI artifacts are updated.
 - **Persona cards, avatars/tags editor and localized-metadata UX.** The persona
   list is now a responsive card grid with search, scope/status/tag filters and
   paging; scope/ownership-aware actions (edit/view, duplicate through the
   scoped endpoint, default/lock, publish, version history, archive/delete);
   inherited default chain display; tag chips; and no horizontal scroll. The
-  editor adopts `@neuronection/assistant-ui@^0.99.0`: avatar and tag editors
+  editor adopts `@neuronection/assistant-ui@^0.99.2`: avatar and tag editors
   (snake_case ↔ camelCase payload mapping), full contract icon/accent pickers,
   the locale dropdown editor with add/remove and source-language
   (`default_locale`) editing, reply-language combobox, locale review
@@ -57,6 +77,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (previously every update returned 422), and the admin list duplicate button
   calls the scoped duplicate endpoint instead of hand-building a create
   payload that dropped avatar/tags/skills/locales.
+- Persona writes are hardened after independent review: admin skill-pack
+  validation is scoped to the destination persona, publish rejects stale draft
+  revisions after the draft is gone, locale review resets when reviewed content
+  changes, dedicated locale/tool/skill endpoints accept PHI attestation and
+  reject duplicate locale codes, request bodies have an aggregate 1 MiB cap
+  with write rate limiting on user and admin mutations, list/bootstrap media
+  is bounded with deterministic omission metadata, and duplicate names follow
+  the request language. Picking any persona recovers a blocked
+  pinned-unavailable state; admin creates/duplicates stage drafts correctly;
+  stale locked defaults release their lock; legacy history without persona
+  metadata is no longer misattributed; and `history=1` deep links focus the
+  version section. Discarding, restoring or archiving clears every unpublished staged
+  version, draft-less publish only targets the current pointer, source-
+  locale row edits sync the persona's top-level metadata, and user delete/default
+  routes share the persona write rate limit; duplicate locale validation returns
+  the typed `locale_duplicate` error on create and update too.
 
 ## [v0.17.1] - 2026-12-15
 

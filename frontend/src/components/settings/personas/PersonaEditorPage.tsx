@@ -199,6 +199,8 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
   const [restoringVersion, setRestoringVersion] = useState<string | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PersonaVersion | null>(null);
   const openPublishHandled = useRef(false);
+  const openHistoryHandled = useRef(false);
+  const historySectionRef = useRef<HTMLDivElement>(null);
 
   const dirty = draftFingerprint(draft) !== baseline;
   const editable = writable && personaEditable(persona, scope);
@@ -526,7 +528,42 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
 
   const updateDraft = (patch: Partial<PersonaDraft>) => {
     setSaved(false);
-    setDraft((current) => ({ ...current, ...patch }));
+    const touchesSourceFields =
+      patch.name !== undefined ||
+      patch.description !== undefined ||
+      patch.language_notes !== undefined ||
+      patch.default_locale !== undefined;
+    if (touchesSourceFields) {
+      const nextSource = patch.default_locale ?? (draft.default_locale || 'en');
+      if (draft.locale_variants[nextSource]) setLocaleTouched(true);
+    }
+    setDraft((current) => {
+      const next: PersonaDraft = { ...current, ...patch };
+      const source = next.default_locale || 'en';
+      const sourceVariant = next.locale_variants[source];
+      if (sourceVariant) {
+        if (patch.default_locale !== undefined) {
+          next.name = sourceVariant.name;
+          next.description = sourceVariant.description;
+          next.language_notes = sourceVariant.language_notes;
+        } else {
+          next.locale_variants = {
+            ...next.locale_variants,
+            [source]: {
+              ...sourceVariant,
+              ...(patch.name !== undefined ? { name: patch.name } : {}),
+              ...(patch.description !== undefined
+                ? { description: patch.description }
+                : {}),
+              ...(patch.language_notes !== undefined
+                ? { language_notes: patch.language_notes }
+                : {}),
+            },
+          };
+        }
+      }
+      return next;
+    });
   };
 
   const selectedTools = useMemo(
@@ -716,10 +753,18 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
 
   // Deep-link from the list's Publish/History card actions.
   useEffect(() => {
-    if (loading || !personaId || scope === 'user' || openPublishHandled.current) return;
-    if (location.search.includes('publish=1')) {
+    if (loading || !personaId || scope === 'user') return;
+    if (!openPublishHandled.current && location.search.includes('publish=1')) {
       openPublishHandled.current = true;
       void openPublish();
+    }
+    if (!openHistoryHandled.current && location.search.includes('history=1')) {
+      openHistoryHandled.current = true;
+      const section = historySectionRef.current;
+      if (section) {
+        section.scrollIntoView?.({ block: 'start' });
+        section.focus?.();
+      }
     }
   }, [loading, location.search, openPublish, personaId, scope]);
 
@@ -1456,6 +1501,19 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                 });
               }}
               onChange={(locale, patch) => {
+                if (locale === draft.default_locale) {
+                  const sourcePatch: Partial<PersonaDraft> = {};
+                  if (patch.name !== undefined) sourcePatch.name = patch.name;
+                  if (patch.description !== undefined)
+                    sourcePatch.description = patch.description;
+                  if (patch.languageNotes !== undefined)
+                    sourcePatch.language_notes = patch.languageNotes;
+                  if (Object.keys(sourcePatch).length) {
+                    setLocaleTouched(true);
+                    updateDraft(sourcePatch);
+                  }
+                  return;
+                }
                 setSaved(false);
                 setLocaleTouched(true);
                 setDraft((current) => {
@@ -1534,7 +1592,12 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         )}
 
         {scope !== 'user' && personaId && (
-          <div className="mt-6">
+          <div
+            ref={historySectionRef}
+            tabIndex={-1}
+            data-testid="persona-history-section"
+            className="mt-6 focus:outline-none"
+          >
             <h3
               id="persona-versions-heading"
               className="text-sm font-semibold text-[var(--as-fg)]"

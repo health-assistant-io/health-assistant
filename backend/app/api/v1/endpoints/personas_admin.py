@@ -18,11 +18,12 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas.audit import PERSONA_UPDATE, audit_persona
+from app.ai.personas.media import persona_media_enabled
 from app.ai.personas.service import UNSET, PersonaService
 from app.ai.schemas.personas import (
     PersonaCreate,
@@ -46,12 +47,15 @@ from app.ai.schemas.personas import (
     version_read,
 )
 from app.api.v1.endpoints.personas import (
+    PERSONA_WRITE_LIMIT,
     _generation_dict,
+    bound_persona_media,
     get_default_row,
     locale_dicts_for,
     locales_for,
     persona_payload,
     reject_duplicate_json_keys,
+    reject_oversized_persona_body,
     selectable_tool_keys,
     skill_dicts_for,
     skills_for,
@@ -59,8 +63,9 @@ from app.api.v1.endpoints.personas import (
 )
 from app.core.authz.scope_checks import check_requested_scope, check_scope_access
 from app.core.database import get_db
+from app.core.i18n import accept_language_locale
 from app.core.security import get_current_user
-from app.models.persona_model import AIPersona, AIPersonaVersion
+from app.models.persona_model import AIPersona, AIPersonaDraft, AIPersonaVersion
 from app.models.tool_policy_model import AIToolPolicy, AIToolPolicySet
 from app.schemas.user import TokenData
 from app.services.auth import step_up
@@ -117,9 +122,7 @@ def _guard_write(scope: str, current_user: TokenData) -> None:
 
 
 def _admin_scope_filter(scope: str, current_user: TokenData):
-    stmt = select(AIPersona).where(
-        AIPersona.scope == scope, AIPersona.deleted_at.is_(None)
-    )
+    stmt = select(AIPersona).where(AIPersona.scope == scope, AIPersona.deleted_at.is_(None))
     if scope == "tenant":
         stmt = stmt.where(AIPersona.tenant_id == current_user.tenant_id)
     return stmt
@@ -141,13 +144,25 @@ async def _get_version(
     stmt = select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
     if version_id is not None:
         stmt = stmt.where(AIPersonaVersion.id == version_id)
+    elif latest:
+        draft_id = (
+            (
+                await db.execute(
+                    select(AIPersonaDraft.version_id).where(AIPersonaDraft.persona_id == persona.id)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        target_id = draft_id or persona.current_version_id
+        if target_id is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
+        stmt = stmt.where(AIPersonaVersion.id == target_id)
     else:
         stmt = stmt.order_by(AIPersonaVersion.version.desc()).limit(1)
     row = (await db.execute(stmt)).scalars().first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Version not found")
-    if latest and version_id is None:
-        return row
     return row
 
 
@@ -166,19 +181,21 @@ async def _policy_set(
     return (await db.execute(stmt)).scalars().first()
 
 
-async def _policy_payload(
-    db: AsyncSession, scope: str, current_user: TokenData
-) -> ToolPolicyRead:
+async def _policy_payload(db: AsyncSession, scope: str, current_user: TokenData) -> ToolPolicyRead:
     policy_set = await _policy_set(db, scope, current_user)
     if policy_set is None:
         return ToolPolicyRead(scope=scope, allowlist_mode="open", rules=[])
     rows = (
-        await db.execute(
-            select(AIToolPolicy)
-            .where(AIToolPolicy.policy_set_id == policy_set.id)
-            .order_by(AIToolPolicy.tool_key)
+        (
+            await db.execute(
+                select(AIToolPolicy)
+                .where(AIToolPolicy.policy_set_id == policy_set.id)
+                .order_by(AIToolPolicy.tool_key)
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return ToolPolicyRead(
         scope=scope,
         allowlist_mode=policy_set.allowlist_mode,
@@ -198,7 +215,10 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     router = APIRouter(
         prefix=prefix,
         tags=[f"{scope.title()} Personas"],
-        dependencies=[Depends(reject_duplicate_json_keys)],
+        dependencies=[
+            Depends(reject_oversized_persona_body),
+            Depends(reject_duplicate_json_keys),
+        ],
     )
 
     @router.get("", response_model=list[PersonaRead])
@@ -208,23 +228,30 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         current_user: TokenData = Depends(get_current_user),
     ):
         _guard(scope, current_user)
-        check_requested_scope(
-            current_user, tenant_id=tenant_id, system_admin_user_read=False
-        )
-        stmt = _admin_scope_filter(scope, current_user).order_by(
-            AIPersona.name_normalized
-        )
+        check_requested_scope(current_user, tenant_id=tenant_id, system_admin_user_read=False)
+        stmt = _admin_scope_filter(scope, current_user).order_by(AIPersona.name_normalized)
         rows = (await db.execute(stmt)).scalars().all()
-        return [
-            await persona_payload(db, row, prefer_current=False, include_draft=True)
-            for row in rows
-        ]
+        media_on = await persona_media_enabled(db)
+        return bound_persona_media(
+            [
+                await persona_payload(
+                    db,
+                    row,
+                    prefer_current=False,
+                    include_draft=True,
+                    media_enabled=media_on,
+                    thumb_media=True,
+                )
+                for row in rows
+            ]
+        )
 
     @router.post("", response_model=PersonaRead, status_code=status.HTTP_201_CREATED)
     async def create_admin_persona(
         payload: PersonaCreate,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -251,6 +278,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             template_engine=payload.template_engine,
             phi_attestation=payload.phi_attestation,
             available_tool_keys=selectable_tool_keys(),
+            media_tenant_id=current_user.tenant_id,
         )
         return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
@@ -276,6 +304,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         payload: PersonaDefaultUpdate,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -294,6 +323,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         payload: PersonaDefaultLockRequest,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -333,6 +363,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         payload: ToolPolicyUpdate,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -361,9 +392,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         else:
             policy_set.allowlist_mode = payload.allowlist_mode
             policy_set.updated_by = current_user.user_id
-        await db.execute(
-            delete(AIToolPolicy).where(AIToolPolicy.policy_set_id == policy_set.id)
-        )
+        await db.execute(delete(AIToolPolicy).where(AIToolPolicy.policy_set_id == policy_set.id))
         for rule in payload.rules:
             db.add(
                 AIToolPolicy(
@@ -396,9 +425,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     ):
         _guard(scope, current_user)
         persona = await _get_row(db, persona_id, scope, current_user)
-        return await persona_payload(
-            db, persona, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.patch("/{persona_id}", response_model=PersonaRead)
     async def update_admin_persona(
@@ -406,6 +433,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         payload: PersonaUpdate,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -439,35 +467,43 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             phi_attestation=payload.phi_attestation,
             available_tool_keys=selectable_tool_keys(),
             expected_draft_revision=payload.expected_draft_revision,
+            media_tenant_id=current_user.tenant_id,
         )
-        return await persona_payload(
-            db, persona, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.delete("/{persona_id}/draft", response_model=PersonaRead)
     async def discard_admin_persona_draft(
         persona_id: UUID,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         """Discard the staged draft and revert the editor to published values."""
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        await PersonaService(db).discard_draft(persona, actor_id=current_user.user_id)
-        return await persona_payload(db, persona, prefer_current=False)
+        await PersonaService(db).discard_draft(
+            persona,
+            actor_id=current_user.user_id,
+            media_tenant_id=current_user.tenant_id,
+        )
+        return await persona_payload(db, persona, include_draft=True)
 
     @router.delete("/{persona_id}")
     async def delete_admin_persona(
         persona_id: UUID,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
         await PersonaService(db).archive(
-            persona, actor_id=current_user.user_id, tombstone=True
+            persona,
+            actor_id=current_user.user_id,
+            tombstone=True,
+            media_tenant_id=current_user.tenant_id,
         )
         return {"success": True}
 
@@ -477,6 +513,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         payload: PersonaPublishRequest | None = None,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -495,9 +532,11 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     @router.post("/{persona_id}/duplicate", response_model=PersonaRead)
     async def duplicate_admin_persona(
         persona_id: UUID,
+        request: Request,
         payload: PersonaDuplicateRequest | None = None,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         """Duplicate an org persona *within its own scope/tenant*.
 
@@ -517,10 +556,10 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             name=payload.name if payload is not None else None,
             available_tool_keys=selectable_tool_keys(),
             phi_attestation=payload.phi_attestation if payload is not None else False,
+            locale=accept_language_locale(request.headers.get("accept-language")),
+            media_tenant_id=current_user.tenant_id,
         )
-        return await persona_payload(
-            db, created, prefer_current=False, include_draft=True
-        )
+        return await persona_payload(db, created, prefer_current=False, include_draft=True)
 
     @router.get("/{persona_id}/locales", response_model=list[PersonaLocaleRead])
     async def get_admin_locales(
@@ -531,9 +570,9 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
     ):
         """Locales for the editor, optionally for a specific (draft) version.
 
-        Without ``version_id`` the newest stored version is used so the admin
-        editor can read the draft it just created; a version that does not
-        belong to the persona is a hidden 404.
+        Without ``version_id`` the active draft's version is used, falling
+        back to the published pointer when no draft exists; a version that does
+        not belong to the persona is a hidden 404.
         """
         _guard(scope, current_user)
         persona = await _get_row(db, persona_id, scope, current_user)
@@ -545,14 +584,17 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         persona_id: UUID,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
         persona = await _get_row(db, persona_id, scope, current_user)
-        await PersonaService(db).archive(persona, actor_id=current_user.user_id)
-        return await persona_payload(
-            db, persona, prefer_current=False, include_draft=True
+        await PersonaService(db).archive(
+            persona,
+            actor_id=current_user.user_id,
+            media_tenant_id=current_user.tenant_id,
         )
+        return await persona_payload(db, persona, prefer_current=False, include_draft=True)
 
     @router.get("/{persona_id}/versions", response_model=list[PersonaVersionRead])
     async def list_admin_versions(
@@ -580,16 +622,20 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             source = await _get_version(db, persona, from_version)
         else:
             previous = (
-                await db.execute(
-                    select(AIPersonaVersion)
-                    .where(
-                        AIPersonaVersion.persona_id == persona.id,
-                        AIPersonaVersion.version < target.version,
+                (
+                    await db.execute(
+                        select(AIPersonaVersion)
+                        .where(
+                            AIPersonaVersion.persona_id == persona.id,
+                            AIPersonaVersion.version < target.version,
+                        )
+                        .order_by(AIPersonaVersion.version.desc())
+                        .limit(1)
                     )
-                    .order_by(AIPersonaVersion.version.desc())
-                    .limit(1)
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             source = previous
         changed: list[str] = []
         if source is not None:
@@ -629,6 +675,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         payload: PersonaRestoreRequest,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         _guard_write(scope, current_user)
         await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
@@ -637,18 +684,18 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             persona,
             version_id=payload.version_id,
             actor_id=current_user.user_id,
+            media_tenant_id=current_user.tenant_id,
         )
         return await _version_payload(db, version)
 
-    @router.post(
-        "/{persona_id}/locales/{locale}/review", response_model=PersonaLocaleRead
-    )
+    @router.post("/{persona_id}/locales/{locale}/review", response_model=PersonaLocaleRead)
     async def review_admin_persona_locale(
         persona_id: UUID,
         locale: str,
         payload: PersonaLocaleReviewRequest | None = None,
         db: AsyncSession = Depends(get_db),
         current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(PERSONA_WRITE_LIMIT),
     ):
         """Server-controlled review transition for a staged locale variant."""
         _guard_write(scope, current_user)

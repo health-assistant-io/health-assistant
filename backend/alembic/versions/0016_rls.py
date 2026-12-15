@@ -184,6 +184,7 @@ POST_0016_TABLES = frozenset(
         "access_elevations",
         "ai_persona_defaults",
         "ai_persona_locales",
+        "ai_persona_media_assets",
         "ai_persona_skill_defaults",
         "ai_persona_tool_rules",
         "ai_persona_versions",

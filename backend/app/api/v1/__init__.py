@@ -71,6 +71,7 @@ from app.api.v1.endpoints.organizations import router as organizations_router
 from app.api.v1.endpoints.patient_access import router as patient_access_router
 from app.api.v1.endpoints.patient_layout import router as patient_layout_router
 from app.api.v1.endpoints.patients import router as patients_router
+from app.api.v1.endpoints.personas import media_router as personas_media_router
 from app.api.v1.endpoints.personas import router as personas_router
 from app.api.v1.endpoints.personas_admin import build_admin_router
 from app.api.v1.endpoints.public_config import router as public_config_router
@@ -189,7 +190,9 @@ session_gated_router.include_router(task_monitor_router)
 # (``app.api.v1.deprecations``) that also covers SSE responses.
 session_gated_router.include_router(ai_assistance_router, prefix="/chat")
 session_gated_router.include_router(
-    ai_assistance_router, prefix="/ai-assistance", deprecated=True  # gate-allow: deprecated
+    ai_assistance_router,
+    prefix="/ai-assistance",
+    deprecated=True,  # gate-allow: deprecated
 )
 session_gated_router.include_router(ai_assistance_tools_router, prefix="/tools")
 session_gated_router.include_router(
@@ -197,10 +200,9 @@ session_gated_router.include_router(
     prefix="/ai-assistance",
     deprecated=True,  # gate-allow: deprecated
 )
+session_gated_router.include_router(personas_media_router)
 session_gated_router.include_router(personas_router)
-session_gated_router.include_router(
-    build_admin_router(prefix="/admin/personas", scope="tenant")
-)
+session_gated_router.include_router(build_admin_router(prefix="/admin/personas", scope="tenant"))
 session_gated_router.include_router(
     build_admin_router(prefix="/admin/system/personas", scope="system")
 )

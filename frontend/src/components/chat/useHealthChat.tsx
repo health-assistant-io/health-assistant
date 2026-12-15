@@ -131,9 +131,6 @@ export function useHealthChat(options: UseHealthChatOptions) {
   const turnIntentRef = useRef<'send' | 'edit' | 'regenerate' | 'resume'>('send');
   /** Persona attribution for the turn currently streaming (plan 87 §5). */
   const turnPersonaNameRef = useRef<string | undefined>(undefined);
-  /** Sessions whose loaded history has already been attributed to the
-   * conversation's persona (plan 87 §5 turn chips). */
-  const attributedSessionsRef = useRef<Set<string>>(new Set());
   const rowsRef = useRef<ChatRow[]>([]);
   rowsRef.current = rows;
   const { addFiles } = useChatAttachments((m: string) => toast.warning(m));
@@ -233,20 +230,9 @@ export function useHealthChat(options: UseHealthChatOptions) {
   const personaRef = useRef(persona);
   personaRef.current = persona;
 
-  // Attribute loaded history to the conversation's persona once, so a later
-  // switch leaves the earlier turns visibly on the previous persona (the
-  // server metadata may not carry a name in every deployment).
-  useEffect(() => {
-    const sid = currentSessionId;
-    const name = persona.activeName;
-    if (!sid || !name || rows.length === 0) return;
-    if (attributedSessionsRef.current.has(sid)) return;
-    attributedSessionsRef.current.add(sid);
-    setRows((prev) =>
-      prev.map((row) => (row.personaName ? row : { ...row, personaName: name })),
-    );
-  }, [currentSessionId, persona.activeName, rows.length]);
-
+  // Legacy history rows without server-side persona metadata stay
+  // unattributed (no chip). Guessing the current active persona would
+  // mislabel mixed-persona conversations from before attribution existed.
   const fetchSessions = useCallback(async () => {
     try {
       const patient = usePatientStore.getState().currentPatient;
@@ -265,15 +251,7 @@ export function useHealthChat(options: UseHealthChatOptions) {
       busyRef.current = true;
       try {
         const data = await getChatSessionMessages(sessionId);
-        const loadedName = personaRef.current.activeName;
-        setRows(
-          data.map((message) => {
-            const row = toRow(message);
-            return row.personaName || !loadedName
-              ? row
-              : { ...row, personaName: loadedName };
-          }),
-        );
+        setRows(data.map(toRow));
         currentSessionIdRef.current = sessionId;
         setCurrentSessionId(sessionId);
         setIsHistoryOpen(false);
@@ -547,13 +525,9 @@ export function useHealthChat(options: UseHealthChatOptions) {
       if (!sessionId) return;
       try {
         const data = await getChatSessionMessages(sessionId);
-        const loadedName = personaRef.current.activeName;
-        const rows = data.map((message) => {
-          const row = toRow(message);
-          return row.personaName || !loadedName
-            ? row
-            : { ...row, personaName: loadedName };
-        });
+        // Legacy rows without metadata stay unattributed instead of being
+        // relabelled with the current active persona.
+        const rows = data.map(toRow);
         // Un-mark the trailing rows of THIS turn (from the last user row
         // on) so auto-resume still fires for cards it emitted — the H1
         // contract, preserved through branched turns.
