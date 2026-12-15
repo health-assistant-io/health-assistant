@@ -83,19 +83,13 @@ PERSONA_LIST_MEDIA_BUDGET_BYTES = 1_048_576
 
 #: Shared per-user write bucket for create/update/duplicate/locale/tool/skill
 #: persona mutations (user and admin surfaces).
-PERSONA_WRITE_LIMIT = rate_limit_user(
-    "persona_write", max_requests=60, window=60, bucket="default"
-)
+PERSONA_WRITE_LIMIT = rate_limit_user("persona_write", max_requests=60, window=60, bucket="default")
 
 
 async def reject_oversized_persona_body(request: Request) -> None:
     """Reject an aggregate persona request body above the hard cap (413)."""
     content_length = request.headers.get("content-length")
-    if (
-        content_length
-        and content_length.isdigit()
-        and int(content_length) > PERSONA_BODY_CAP_BYTES
-    ):
+    if content_length and content_length.isdigit() and int(content_length) > PERSONA_BODY_CAP_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Request body too large",
@@ -197,9 +191,7 @@ async def latest_version(
     return result.scalars().first()
 
 
-async def tool_rules_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[tuple[str, str]]:
+async def tool_rules_for(db: AsyncSession, version_id: UUID | None) -> list[tuple[str, str]]:
     if version_id is None:
         return []
     result = await db.execute(
@@ -220,12 +212,23 @@ async def persona_payload(
     draft = None
     if include_draft:
         draft = (
-            await db.execute(
-                select(AIPersonaDraft).where(AIPersonaDraft.persona_id == persona.id)
+            (
+                await db.execute(
+                    select(AIPersonaDraft).where(AIPersonaDraft.persona_id == persona.id)
+                )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
     if include_draft:
-        version = await latest_version(db, persona, prefer_current=False)
+        if draft is not None and draft.version_id is not None:
+            version = await db.get(AIPersonaVersion, draft.version_id)
+            if version is None or version.persona_id != persona.id:
+                version = await latest_version(db, persona, prefer_current=True)
+        else:
+            # No draft row: admin reads fall back to the published pointer,
+            # never to an orphaned staged version.
+            version = await latest_version(db, persona, prefer_current=True)
     else:
         version = await latest_version(db, persona, prefer_current=prefer_current)
     rules = await tool_rules_for(db, version.id if version else None)
@@ -239,9 +242,7 @@ async def persona_payload(
     )
 
 
-async def locales_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[PersonaLocaleRead]:
+async def locales_for(db: AsyncSession, version_id: UUID | None) -> list[PersonaLocaleRead]:
     if version_id is None:
         return []
     result = await db.execute(
@@ -252,9 +253,7 @@ async def locales_for(
     return [locale_read(row) for row in result.scalars().all()]
 
 
-async def skills_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[PersonaSkillRead]:
+async def skills_for(db: AsyncSession, version_id: UUID | None) -> list[PersonaSkillRead]:
     if version_id is None:
         return []
     result = await db.execute(
@@ -274,9 +273,7 @@ async def skills_for(
     ]
 
 
-async def locale_dicts_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[dict[str, Any]]:
+async def locale_dicts_for(db: AsyncSession, version_id: UUID | None) -> list[dict[str, Any]]:
     return [
         {
             "locale": row.locale,
@@ -288,9 +285,7 @@ async def locale_dicts_for(
     ]
 
 
-async def skill_dicts_for(
-    db: AsyncSession, version_id: UUID | None
-) -> list[dict[str, Any]]:
+async def skill_dicts_for(db: AsyncSession, version_id: UUID | None) -> list[dict[str, Any]]:
     return [
         {
             "skill_key": row.skill_key,
@@ -303,9 +298,7 @@ async def skill_dicts_for(
     ]
 
 
-async def locked_tool_decisions(
-    db: AsyncSession, tenant_id: UUID | None
-) -> dict[str, str]:
+async def locked_tool_decisions(db: AsyncSession, tenant_id: UUID | None) -> dict[str, str]:
     """Locked allow/deny decisions from the tenant/system tool ceilings."""
     stmt = select(AIToolPolicySet).where(
         (AIToolPolicySet.scope == "system")
@@ -315,13 +308,17 @@ async def locked_tool_decisions(
     if not sets:
         return {}
     rows = (
-        await db.execute(
-            select(AIToolPolicy).where(
-                AIToolPolicy.policy_set_id.in_([row.id for row in sets]),
-                AIToolPolicy.locked.is_(True),
+        (
+            await db.execute(
+                select(AIToolPolicy).where(
+                    AIToolPolicy.policy_set_id.in_([row.id for row in sets]),
+                    AIToolPolicy.locked.is_(True),
+                )
             )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     # A system deny is absolute; a tenant row only exists inside its tenant.
     decisions: dict[str, str] = {}
     for row in rows:
@@ -329,9 +326,7 @@ async def locked_tool_decisions(
     return decisions
 
 
-async def tool_catalog(
-    db: AsyncSession, tenant_id: UUID | None
-) -> list[PersonaToolRead]:
+async def tool_catalog(db: AsyncSession, tenant_id: UUID | None) -> list[PersonaToolRead]:
     locked = await locked_tool_decisions(db, tenant_id)
     return [
         PersonaToolRead(
@@ -438,14 +433,18 @@ async def effective_default(
         if row is None:
             continue
         persona = (
-            await db.execute(
-                select(AIPersona).where(
-                    AIPersona.id == row.persona_id,
-                    AIPersona.deleted_at.is_(None),
-                    visible_filter(current_user.tenant_id, current_user.user_id),
+            (
+                await db.execute(
+                    select(AIPersona).where(
+                        AIPersona.id == row.persona_id,
+                        AIPersona.deleted_at.is_(None),
+                        visible_filter(current_user.tenant_id, current_user.user_id),
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if persona is None or persona.status != "published":
             # Stale/archived/inaccessible defaults are ignored (plan 247 §1).
             continue
@@ -476,9 +475,7 @@ def list_filter(current_user: TokenData):
     )
 
 
-async def list_user_visible(
-    db: AsyncSession, current_user: TokenData
-) -> list[AIPersona]:
+async def list_user_visible(db: AsyncSession, current_user: TokenData) -> list[AIPersona]:
     result = await db.execute(
         select(AIPersona)
         .where(AIPersona.deleted_at.is_(None), list_filter(current_user))
@@ -508,8 +505,7 @@ def bound_persona_media(rows: list[PersonaRead]) -> list[PersonaRead]:
             used += cost
             continue
         stripped_tags = [
-            tag.model_copy(update={"image_url": None}) if tag.image_url else tag
-            for tag in row.tags
+            tag.model_copy(update={"image_url": None}) if tag.image_url else tag for tag in row.tags
         ]
         bounded.append(
             row.model_copy(
@@ -745,6 +741,7 @@ async def set_default(
     payload: PersonaDefaultUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     for scope in ("tenant", "system"):
         higher = await get_default_row(
@@ -756,14 +753,18 @@ async def set_default(
         if higher is None or not higher.locked or higher.persona_id == payload.persona_id:
             continue
         higher_persona = (
-            await db.execute(
-                select(AIPersona).where(
-                    AIPersona.id == higher.persona_id,
-                    AIPersona.deleted_at.is_(None),
-                    visible_filter(current_user.tenant_id, current_user.user_id),
+            (
+                await db.execute(
+                    select(AIPersona).where(
+                        AIPersona.id == higher.persona_id,
+                        AIPersona.deleted_at.is_(None),
+                        visible_filter(current_user.tenant_id, current_user.user_id),
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         # A stale locked default (archived/deleted/inaccessible target) is
         # ignored rather than blocking the replacement (plan 247 §1).
         if higher_persona is None or higher_persona.status != "published":
@@ -843,6 +844,7 @@ async def delete_persona(
     persona_id: UUID,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(PERSONA_WRITE_LIMIT),
 ):
     persona = await get_owned(db, persona_id, current_user)
     if persona is None:

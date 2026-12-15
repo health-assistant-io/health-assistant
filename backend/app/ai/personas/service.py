@@ -278,9 +278,7 @@ def _coerce_skill_defaults(
     return result
 
 
-def _project_variables_schema(
-    template: str, schema: Mapping[str, Any] | None
-) -> dict[str, Any]:
+def _project_variables_schema(template: str, schema: Mapping[str, Any] | None) -> dict[str, Any]:
     """Validate/project the server-owned ``variables_schema``.
 
     Unknown keys and unknown template tokens are 422; every token used by the
@@ -311,11 +309,7 @@ def _magic_matches(declared: str, decoded: bytes) -> bool:
     if declared == "jpeg":
         return decoded.startswith(b"\xff\xd8\xff")
     if declared == "webp":
-        return (
-            len(decoded) >= 12
-            and decoded[:4] == b"RIFF"
-            and decoded[8:12] == b"WEBP"
-        )
+        return len(decoded) >= 12 and decoded[:4] == b"RIFF" and decoded[8:12] == b"WEBP"
     return False
 
 
@@ -740,9 +734,7 @@ class PersonaService:
         )
         if not include_archived:
             stmt = stmt.where(AIPersona.status != "archived")
-        result = await self.db.execute(
-            stmt.order_by(AIPersona.scope, AIPersona.name_normalized)
-        )
+        result = await self.db.execute(stmt.order_by(AIPersona.scope, AIPersona.name_normalized))
         return list(result.scalars().all())
 
     async def list_versions(self, persona_id: UUID) -> list[AIPersonaVersion]:
@@ -768,11 +760,11 @@ class PersonaService:
             row.tool_key: row.mode
             for row in (
                 await self.db.execute(
-                    select(AIPersonaToolRule).where(
-                        AIPersonaToolRule.version_id == version.id
-                    )
+                    select(AIPersonaToolRule).where(AIPersonaToolRule.version_id == version.id)
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         }
         skills = [
             {
@@ -788,7 +780,9 @@ class PersonaService:
                     .where(AIPersonaSkillDefault.version_id == version.id)
                     .order_by(AIPersonaSkillDefault.priority, AIPersonaSkillDefault.skill_key)
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         ]
         locales = [
             {
@@ -803,7 +797,9 @@ class PersonaService:
                     .where(AIPersonaLocale.version_id == version.id)
                     .order_by(AIPersonaLocale.locale, AIPersonaLocale.revision.desc())
                 )
-            ).scalars().all()
+            )
+            .scalars()
+            .all()
         ]
         return rules, skills, locales
 
@@ -813,10 +809,14 @@ class PersonaService:
         if version is None:
             return {}
         rows = (
-            await self.db.execute(
-                select(AIPersonaLocale).where(AIPersonaLocale.version_id == version.id)
+            (
+                await self.db.execute(
+                    select(AIPersonaLocale).where(AIPersonaLocale.version_id == version.id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         result: dict[str, dict[str, Any]] = {}
         for row in rows:
             result[row.locale] = {
@@ -1140,9 +1140,7 @@ class PersonaService:
         self.db.add(version)
         await self.db.flush()
         for tool_key, mode in sorted(tool_rules.items()):
-            self.db.add(
-                AIPersonaToolRule(version_id=version.id, tool_key=tool_key, mode=mode)
-            )
+            self.db.add(AIPersonaToolRule(version_id=version.id, tool_key=tool_key, mode=mode))
         for item in skills:
             self.db.add(
                 AIPersonaSkillDefault(
@@ -1187,9 +1185,7 @@ class PersonaService:
                 "description": variant_description,
                 "language_notes": variant_notes,
             }
-            digest = hashlib.sha256(
-                json.dumps(payload, sort_keys=True).encode("utf-8")
-            ).hexdigest()
+            digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
             previous = (locale_sources or {}).get(locale) or {}
             source = str(previous.get("source") or "authored")
             if source not in {"authored", "machine"}:
@@ -1436,15 +1432,9 @@ class PersonaService:
                     status_code=409,
                     meta={"current_revision": current_revision},
                 )
-        base_name = (
-            existing_draft.name
-            if existing_draft is not None
-            else persona.name
-        )
+        base_name = existing_draft.name if existing_draft is not None else persona.name
         base_description = (
-            existing_draft.description
-            if existing_draft is not None
-            else persona.description
+            existing_draft.description if existing_draft is not None else persona.description
         )
         base_icon = existing_draft.icon if existing_draft is not None else persona.icon
         base_accent = existing_draft.accent if existing_draft is not None else persona.accent
@@ -1497,11 +1487,7 @@ class PersonaService:
             next_prompt, dict(latest.variables_schema or {}) if latest else {}
         )
         latest_rules, latest_skills, latest_variants = await self._version_assets(latest)
-        rules = (
-            _coerce_tool_rules(tool_rules)
-            if tool_rules is not None
-            else latest_rules
-        )
+        rules = _coerce_tool_rules(tool_rules) if tool_rules is not None else latest_rules
         if available_tool_keys is not None:
             unavailable = sorted(set(rules) - set(available_tool_keys))
             if unavailable:
@@ -1523,22 +1509,14 @@ class PersonaService:
             else latest_variants
         )
         if generation_config is None:
-            next_generation_config = (
-                dict(latest.generation_config or {}) if latest else {}
-            )
+            next_generation_config = dict(latest.generation_config or {}) if latest else {}
         else:
             next_generation_config = dict(generation_config)
         provenance = await self._locale_provenance(latest)
         new_avatar = (
-            normalized_avatar
-            if avatar is not UNSET and normalized_avatar != base_avatar
-            else None
+            normalized_avatar if avatar is not UNSET and normalized_avatar != base_avatar else None
         )
-        new_tags = (
-            normalized_tags
-            if tags is not UNSET and normalized_tags != base_tags
-            else None
-        )
+        new_tags = normalized_tags if tags is not UNSET and normalized_tags != base_tags else None
         await self.check_phi(
             scope=persona.scope,
             tenant_id=persona.tenant_id,
@@ -1600,17 +1578,21 @@ class PersonaService:
         publish_now = persona.scope == "user"
         if not publish_now and next_name.casefold() != persona.name.casefold():
             duplicate = (
-                await self.db.execute(
-                    select(AIPersona.id).where(
-                        AIPersona.scope == persona.scope,
-                        AIPersona.tenant_id == persona.tenant_id,
-                        AIPersona.user_id == persona.user_id,
-                        AIPersona.name_normalized == normalize_name(next_name),
-                        AIPersona.deleted_at.is_(None),
-                        AIPersona.id != persona.id,
+                (
+                    await self.db.execute(
+                        select(AIPersona.id).where(
+                            AIPersona.scope == persona.scope,
+                            AIPersona.tenant_id == persona.tenant_id,
+                            AIPersona.user_id == persona.user_id,
+                            AIPersona.name_normalized == normalize_name(next_name),
+                            AIPersona.deleted_at.is_(None),
+                            AIPersona.id != persona.id,
+                        )
                     )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             if duplicate is not None:
                 raise PersonaError(
                     "duplicate_name",
@@ -1722,9 +1704,7 @@ class PersonaService:
     ) -> AIPersonaVersion:
         persona = await self._lock_persona(persona)
         draft_result = await self.db.execute(
-            select(AIPersonaDraft)
-            .where(AIPersonaDraft.persona_id == persona.id)
-            .with_for_update()
+            select(AIPersonaDraft).where(AIPersonaDraft.persona_id == persona.id).with_for_update()
         )
         draft = draft_result.scalars().first()
         if expected_revision is not None:
@@ -1739,18 +1719,31 @@ class PersonaService:
                     status_code=409,
                     meta={"current_revision": current_revision},
                 )
-        if draft is not None and version_id is not None and draft.version_id != version_id:
-            raise PersonaError(
-                "draft_conflict",
-                "The requested version is not the current draft.",
-                status_code=409,
-            )
-        stmt = select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
-        target_id = version_id or (draft.version_id if draft is not None else None)
-        if target_id is not None:
-            stmt = stmt.where(AIPersonaVersion.id == target_id)
+        if draft is not None:
+            if version_id is not None and draft.version_id != version_id:
+                raise PersonaError(
+                    "draft_conflict",
+                    "The requested version is not the current draft.",
+                    status_code=409,
+                )
+            target_id = version_id or draft.version_id
         else:
-            stmt = stmt.order_by(AIPersonaVersion.version.desc()).limit(1)
+            # With no draft row only the current pointer (or an explicit
+            # current-version retry) may be published; arbitrary/unpublished
+            # versions must never be promoted/resurrected.
+            if version_id is not None and version_id != persona.current_version_id:
+                raise PersonaError(
+                    "draft_conflict",
+                    "The requested version is not the current draft.",
+                    status_code=409,
+                )
+            target_id = version_id or persona.current_version_id
+        if target_id is None:
+            raise PersonaError("version_not_found", "No version to publish.", status_code=404)
+        stmt = select(AIPersonaVersion).where(
+            AIPersonaVersion.persona_id == persona.id,
+            AIPersonaVersion.id == target_id,
+        )
         version = (await self.db.execute(stmt)).scalars().first()
         if version is None:
             raise PersonaError("version_not_found", "No version to publish.", status_code=404)
@@ -1842,17 +1835,19 @@ class PersonaService:
         """
         persona = await self._lock_persona(persona)
         target = (
-            await self.db.execute(
-                select(AIPersonaVersion).where(
-                    AIPersonaVersion.id == version_id,
-                    AIPersonaVersion.persona_id == persona.id,
+            (
+                await self.db.execute(
+                    select(AIPersonaVersion).where(
+                        AIPersonaVersion.id == version_id,
+                        AIPersonaVersion.persona_id == persona.id,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if target is None:
             raise PersonaError("version_not_found", "Version not found.", status_code=404)
-        versions = await self.list_versions(persona.id)
-        next_version = (versions[0].version + 1) if versions else 1
         rules, skills, variants = await self._version_assets(target)
         provenance = await self._locale_provenance(target)
         snapshot = target.identity if isinstance(target.identity, Mapping) else {}
@@ -1871,23 +1866,40 @@ class PersonaService:
             avatar=next_avatar,
             tags=next_tags,
         )
+        # Snapshot the source content before clearing staged versions so
+        # restoring an unpublished staged version still copies its full data.
+        target_version_number = target.version
+        target_prompt = target.prompt_template
+        target_engine = target.template_engine
+        target_variables = dict(target.variables_schema or {})
+        target_response_language = target.response_language
+        target_language_notes = target.language_notes
+        target_generation = dict(target.generation_config or {})
+        target_default_locale = target.default_locale or "en"
+        draft = await self.get_draft(persona.id)
+        if draft is not None:
+            await self.db.delete(draft)
+        await self._delete_staged_versions(persona)
+        await self.db.flush()
+        versions = await self.list_versions(persona.id)
+        next_version = (versions[0].version + 1) if versions else 1
         created = await self._new_version(
             persona=persona,
             version_number=next_version,
             name=next_name,
             description=next_description,
-            prompt_template=target.prompt_template,
-            template_engine=target.template_engine,
-            variables_schema=dict(target.variables_schema or {}),
-            response_language=target.response_language,
-            language_notes=target.language_notes,
-            generation_config=dict(target.generation_config or {}),
+            prompt_template=target_prompt,
+            template_engine=target_engine,
+            variables_schema=target_variables,
+            response_language=target_response_language,
+            language_notes=target_language_notes,
+            generation_config=target_generation,
             tool_rules=rules,
             locale_variants=variants,
             skill_defaults=skills,
             actor_id=actor_id,
             publish=True,
-            default_locale=target.default_locale or "en",
+            default_locale=target_default_locale,
             identity=identity,
             locale_sources=provenance,
         )
@@ -1901,9 +1913,6 @@ class PersonaService:
         persona.status = "published"
         persona.current_version_id = created.id
         persona.updated_by = actor_id
-        draft = await self.get_draft(persona.id)
-        if draft is not None:
-            await self.db.delete(draft)
         await audit_persona(
             self.db,
             action=PERSONA_VERSION_RESTORE,
@@ -1913,7 +1922,7 @@ class PersonaService:
             scope=persona.scope,
             version=created.version,
             content_hash=created.content_hash,
-            changed=["restored", f"from_version:{target.version}"],
+            changed=["restored", f"from_version:{target_version_number}"],
         )
         try:
             await self.db.commit()
@@ -1927,25 +1936,35 @@ class PersonaService:
         await self.db.refresh(created)
         return created
 
-    async def discard_draft(
-        self, persona: AIPersona, *, actor_id: UUID | None
-    ) -> AIPersona:
-        """Clear the staged draft and drop its unpublished staged version."""
+    async def _delete_staged_versions(self, persona: AIPersona) -> None:
+        """Delete unpublished staged versions while keeping the published pointer."""
+        staged_rows = (
+            (
+                await self.db.execute(
+                    select(AIPersonaVersion).where(
+                        AIPersonaVersion.persona_id == persona.id,
+                        AIPersonaVersion.published_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for staged in staged_rows:
+            if staged.id != persona.current_version_id:
+                await self.db.delete(staged)
+
+    async def discard_draft(self, persona: AIPersona, *, actor_id: UUID | None) -> AIPersona:
+        """Clear the staged draft and drop all unpublished staged versions."""
         persona = await self._lock_persona(persona)
         draft = await self.get_draft(persona.id)
         if draft is None:
             return persona
-        staged_id = draft.version_id
         await self.db.delete(draft)
-        if staged_id is not None:
-            staged = await self.db.get(AIPersonaVersion, staged_id)
-            if (
-                staged is not None
-                and staged.persona_id == persona.id
-                and staged.published_at is None
-                and staged.id != persona.current_version_id
-            ):
-                await self.db.delete(staged)
+        # Every unpublished staged version belongs to this draft (each admin
+        # PATCH stages a new one); remove all of them so discarded media,
+        # locales and content can never reappear in admin reads or publish.
+        await self._delete_staged_versions(persona)
         await audit_persona(
             self.db,
             action=PERSONA_DRAFT_DISCARD,
@@ -1982,13 +2001,17 @@ class PersonaService:
                 status_code=409,
             )
         row = (
-            await self.db.execute(
-                select(AIPersonaLocale).where(
-                    AIPersonaLocale.version_id == latest.id,
-                    AIPersonaLocale.locale == locale,
+            (
+                await self.db.execute(
+                    select(AIPersonaLocale).where(
+                        AIPersonaLocale.version_id == latest.id,
+                        AIPersonaLocale.locale == locale,
+                    )
                 )
             )
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
         if row is None:
             raise PersonaError("locale_not_found", "Locale variant not found.", status_code=404)
         if reviewed:
@@ -2027,11 +2050,16 @@ class PersonaService:
         draft = await self.get_draft(persona.id)
         if draft is not None:
             await self.db.delete(draft)
+        await self._delete_staged_versions(persona)
         versions = (
-            await self.db.execute(
-                select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
+            (
+                await self.db.execute(
+                    select(AIPersonaVersion).where(AIPersonaVersion.persona_id == persona.id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         for version in versions:
             if isinstance(version.identity, Mapping):
                 scrubbed = dict(version.identity)
@@ -2047,7 +2075,7 @@ class PersonaService:
             scope=persona.scope,
             changed=[
                 "status",
-                *( ["deleted_at"] if tombstone else [] ),
+                *(["deleted_at"] if tombstone else []),
                 "media_cleared",
             ],
         )
@@ -2068,11 +2096,7 @@ class PersonaService:
         _scope_shape(scope, tenant_id, user_id)
         target = await self.db.execute(select(AIPersona).where(AIPersona.id == persona_id))
         persona = target.scalars().first()
-        if (
-            persona is None
-            or persona.deleted_at is not None
-            or persona.status != "published"
-        ):
+        if persona is None or persona.deleted_at is not None or persona.status != "published":
             raise PersonaError(
                 "persona_unavailable",
                 "This persona is not available.",
@@ -2089,9 +2113,7 @@ class PersonaService:
                     status_code=409,
                 )
         elif persona.scope == "user" and (
-            scope != "user"
-            or persona.tenant_id != tenant_id
-            or persona.user_id != user_id
+            scope != "user" or persona.tenant_id != tenant_id or persona.user_id != user_id
         ):
             raise PersonaError(
                 "persona_unavailable",
@@ -2109,13 +2131,17 @@ class PersonaService:
         current = (await self.db.execute(stmt)).scalars().first()
         if current is not None and current.locked and current.persona_id != persona_id:
             current_persona = (
-                await self.db.execute(
-                    select(AIPersona).where(
-                        AIPersona.id == current.persona_id,
-                        AIPersona.deleted_at.is_(None),
+                (
+                    await self.db.execute(
+                        select(AIPersona).where(
+                            AIPersona.id == current.persona_id,
+                            AIPersona.deleted_at.is_(None),
+                        )
                     )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             if current_persona is not None and current_persona.status == "published":
                 raise PersonaError(
                     "default_locked",
@@ -2123,9 +2149,7 @@ class PersonaService:
                     status_code=409,
                 )
         replacing_stale_lock = bool(
-            current is not None
-            and current.locked
-            and current.persona_id != persona_id
+            current is not None and current.locked and current.persona_id != persona_id
         )
         if current is None:
             current = AIPersonaDefault(
@@ -2184,10 +2208,7 @@ class PersonaService:
             if (await self.db.execute(stmt.limit(1))).scalars().first() is None:
                 return candidate
             suffix = f"-{index}"
-            root = (
-                _truncate_codepoints(base_key, _SLUG_MAX - len(suffix)).rstrip("-")
-                or "persona"
-            )
+            root = _truncate_codepoints(base_key, _SLUG_MAX - len(suffix)).rstrip("-") or "persona"
             candidate = f"{root}{suffix}"
             index += 1
 
@@ -2207,9 +2228,7 @@ class PersonaService:
         if scope == "tenant":
             stmt = stmt.where(AIPersona.tenant_id == tenant_id)
         elif scope == "user":
-            stmt = stmt.where(
-                AIPersona.tenant_id == tenant_id, AIPersona.user_id == user_id
-            )
+            stmt = stmt.where(AIPersona.tenant_id == tenant_id, AIPersona.user_id == user_id)
         return (await self.db.execute(stmt.limit(1))).scalars().first() is not None
 
     async def duplicate(
@@ -2260,21 +2279,15 @@ class PersonaService:
             copy_name = copy_base
         else:
             suffix = _translate("persona.duplicate_suffix", locale)
-            base = (
-                _truncate_codepoints(persona.name, _NAME_MAX - len(suffix)).strip()
-                or "Persona"
-            )
+            base = _truncate_codepoints(persona.name, _NAME_MAX - len(suffix)).strip() or "Persona"
             copy_name = f"{base}{suffix}"
             index = 2
             while await self._exists_in_scope(
                 scope=scope, tenant_id=tenant_id, user_id=user_id, name=copy_name
             ):
-                suffix = _translate(
-                    "persona.duplicate_suffix_numbered", locale, index=index
-                )
+                suffix = _translate("persona.duplicate_suffix_numbered", locale, index=index)
                 base = (
-                    _truncate_codepoints(persona.name, _NAME_MAX - len(suffix)).strip()
-                    or "Persona"
+                    _truncate_codepoints(persona.name, _NAME_MAX - len(suffix)).strip() or "Persona"
                 )
                 copy_name = f"{base}{suffix}"
                 index += 1

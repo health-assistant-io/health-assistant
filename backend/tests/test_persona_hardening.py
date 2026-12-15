@@ -124,9 +124,7 @@ async def test_locale_clients_cannot_set_source_or_reviewed_fields(
     personas_on, async_client: AsyncClient
 ):
     _user, headers = await make_user_headers(role=Role.USER)
-    created = await async_client.post(
-        "/api/v1/personas", json={"name": _name()}, headers=headers
-    )
+    created = await async_client.post("/api/v1/personas", json={"name": _name()}, headers=headers)
     persona_id = created.json()["id"]
     rejected = await async_client.put(
         f"/api/v1/personas/{persona_id}/locales",
@@ -184,9 +182,7 @@ async def test_dto_caps_and_enums_are_422(async_client: AsyncClient):
         {"name": _name(), "locale_variants": [{"locale": "en", "name": "N" * 41}]},
         {
             "name": _name(),
-            "locale_variants": [
-                {"locale": "en", "name": "Ok", "description": "d" * 121}
-            ],
+            "locale_variants": [{"locale": "en", "name": "Ok", "description": "d" * 121}],
         },
         {
             "name": _name(),
@@ -247,9 +243,7 @@ async def test_patch_accepts_exact_frontend_payload_and_engine_is_server_assigne
         "template_engine": "restricted",
         "phi_attestation": True,
     }
-    created = await async_client.post(
-        "/api/v1/personas", json=create_payload, headers=headers
-    )
+    created = await async_client.post("/api/v1/personas", json=create_payload, headers=headers)
     assert created.status_code == 201, created.text
     persona_id = created.json()["id"]
 
@@ -290,16 +284,12 @@ async def test_name_whitespace_invalid_and_slug_is_deterministic(
     personas_on, async_client: AsyncClient
 ):
     _user, headers = await make_user_headers(role=Role.USER)
-    blank = await async_client.post(
-        "/api/v1/personas", json={"name": "   "}, headers=headers
-    )
+    blank = await async_client.post("/api/v1/personas", json={"name": "   "}, headers=headers)
     assert blank.status_code == 422, blank.text
     assert blank.json()["detail"]["code"] == "name_invalid"
 
     name = "  Café   Helper  "
-    first = await async_client.post(
-        "/api/v1/personas", json={"name": name}, headers=headers
-    )
+    first = await async_client.post("/api/v1/personas", json={"name": name}, headers=headers)
     assert first.status_code == 201, first.text
     assert first.json()["name"] == "Café Helper"
     assert first.json()["key"] == "cafe-helper"
@@ -330,9 +320,7 @@ def test_tag_phi_is_scanned_without_echoing_text():
 
 
 @pytest.mark.asyncio
-async def test_tag_and_media_phi_policy_and_audit_redaction(
-    personas_on, persona_scope
-):
+async def test_tag_and_media_phi_policy_and_audit_redaction(personas_on, persona_scope):
     tenant_id, user = persona_scope
     mrn_tag = [{"label": "Patient MRN 1234567", "icon": "heart"}]
     with tenant_context.user_scope(tenant_id, user.id):
@@ -450,20 +438,22 @@ async def test_duplicate_audit_failure_rolls_back_everything(
     with tenant_context.user_scope(tenant_id, user.id):
         async with AsyncSessionLocal() as db:
             copies = (
-                await db.execute(
-                    select(AIPersona).where(
-                        AIPersona.forked_from_id == source_id,
-                        AIPersona.deleted_at.is_(None),
+                (
+                    await db.execute(
+                        select(AIPersona).where(
+                            AIPersona.forked_from_id == source_id,
+                            AIPersona.deleted_at.is_(None),
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             assert copies == []
 
 
 @pytest.mark.asyncio
-async def test_duplicate_copies_content_skills_locales_generation_media(
-    personas_on, persona_scope
-):
+async def test_duplicate_copies_content_skills_locales_generation_media(personas_on, persona_scope):
     tenant_id, user = persona_scope
     _pack_id, version_id = await _seed_pack(
         scope="user", tenant_id=tenant_id, user_id=user.id, key="triage"
@@ -482,9 +472,7 @@ async def test_duplicate_copies_content_skills_locales_generation_media(
                 default_locale="el",
                 response_language="el",
                 language_notes="notes",
-                locale_variants=[
-                    {"locale": "el", "name": "Ελληνικά", "description": "Περιγραφή"}
-                ],
+                locale_variants=[{"locale": "el", "name": "Ελληνικά", "description": "Περιγραφή"}],
                 skill_defaults=[
                     {
                         "skill_key": "triage",
@@ -510,10 +498,10 @@ async def test_duplicate_copies_content_skills_locales_generation_media(
             assert copy.avatar == source.avatar
             assert copy.tags == source.tags
             version = (
-                await db.execute(
-                    select(AIPersona).where(AIPersona.id == copy.id)
-                )
-            ).scalars().first()
+                (await db.execute(select(AIPersona).where(AIPersona.id == copy.id)))
+                .scalars()
+                .first()
+            )
             assert version is not None
             latest = (await svc.list_versions(copy.id))[0]
             assert latest.prompt_template == "v1"
@@ -544,9 +532,7 @@ async def test_admin_draft_identity_locales_publish_discard_and_restore(
             "name": "Published name",
             "description": "Published description",
             "prompt_template": "v1 prompt",
-            "locale_variants": [
-                {"locale": "el", "name": "Δημοσιευμένο", "description": "π"}
-            ],
+            "locale_variants": [{"locale": "el", "name": "Δημοσιευμένο", "description": "π"}],
             "phi_attestation": True,
         },
         headers=admin_headers,
@@ -574,9 +560,7 @@ async def test_admin_draft_identity_locales_publish_discard_and_restore(
             "default_locale": "el",
             "response_language": "el",
             "language_notes": "draft notes",
-            "locale_variants": [
-                {"locale": "el", "name": "Πρόχειρο", "description": "δ"}
-            ],
+            "locale_variants": [{"locale": "el", "name": "Πρόχειρο", "description": "δ"}],
             "generation_config": {"temperature": 0.3, "max_tokens": 512},
             "template_engine": "restricted",
             "phi_attestation": True,
@@ -592,9 +576,7 @@ async def test_admin_draft_identity_locales_publish_discard_and_restore(
     assert body["draft_hash"] == body["current_version"]["content_hash"]
 
     # User-visible surfaces keep published identity/content/locales.
-    user_detail = await async_client.get(
-        f"/api/v1/personas/{persona_id}", headers=user_headers
-    )
+    user_detail = await async_client.get(f"/api/v1/personas/{persona_id}", headers=user_headers)
     assert user_detail.status_code == 200, user_detail.text
     assert user_detail.json()["name"] == "Published name"
     assert user_detail.json()["avatar"] is None
@@ -656,14 +638,10 @@ async def test_admin_draft_identity_locales_publish_discard_and_restore(
     assert published_v2.status_code == 200, published_v2.text
     assert published_v2.json()["version"] == 3
     assert published_v2.json()["published_at"] is not None
-    detail = await async_client.get(
-        f"/api/v1/admin/personas/{persona_id}", headers=admin_headers
-    )
+    detail = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=admin_headers)
     assert detail.json()["has_draft"] is False
     assert detail.json()["name"] == "Draft name 2"
-    user_after = await async_client.get(
-        f"/api/v1/personas/{persona_id}", headers=user_headers
-    )
+    user_after = await async_client.get(f"/api/v1/personas/{persona_id}", headers=user_headers)
     assert user_after.json()["name"] == "Draft name 2"
     assert user_after.json()["current_version"]["version"] == 3
     locales_after = await async_client.get(
@@ -679,9 +657,7 @@ async def test_admin_draft_identity_locales_publish_discard_and_restore(
     )
     assert diff.status_code == 200, diff.text
     changed = diff.json()["changed"]
-    assert {"name", "description", "avatar", "tags", "locales", "default_locale"} <= set(
-        changed
-    )
+    assert {"name", "description", "avatar", "tags", "locales", "default_locale"} <= set(changed)
 
     # Discard clears a staged draft and reverts the admin view.
     staged = await async_client.patch(
@@ -726,9 +702,7 @@ async def test_draft_conflict_two_admin_race_and_publish_cas(
         headers=headers_a,
     )
     persona_id = created.json()["id"]
-    await async_client.post(
-        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers_a
-    )
+    await async_client.post(f"/api/v1/admin/personas/{persona_id}/publish", headers=headers_a)
 
     first = await async_client.patch(
         f"/api/v1/admin/personas/{persona_id}",
@@ -755,9 +729,7 @@ async def test_draft_conflict_two_admin_race_and_publish_cas(
     assert stale_publish.json()["detail"]["code"] == "draft_conflict"
 
     # B can still read the draft and create the next revision explicitly.
-    detail = await async_client.get(
-        f"/api/v1/admin/personas/{persona_id}", headers=headers_b
-    )
+    detail = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=headers_b)
     assert detail.json()["has_draft"] is True
     assert detail.json()["draft_revision"] == 1
     second = await async_client.patch(
@@ -907,9 +879,7 @@ async def test_bootstrap_pinned_tombstoned_persona_is_explicit(
     with tenant_context.user_scope(user.tenant_id, user.id):
         async with AsyncSessionLocal() as db:
             svc = PersonaService(db)
-            row = await svc.get_visible(
-                UUID(persona_id), tenant_id=user.tenant_id, user_id=user.id
-            )
+            row = await svc.get_visible(UUID(persona_id), tenant_id=user.tenant_id, user_id=user.id)
             assert row is not None
             await svc.archive(row, actor_id=user.id, tombstone=True)
 
@@ -1053,9 +1023,7 @@ async def test_archived_and_stale_defaults_are_ignored_and_rejected(
         headers=admin_headers,
     )
     persona_id = org.json()["id"]
-    await async_client.post(
-        f"/api/v1/admin/personas/{persona_id}/publish", headers=admin_headers
-    )
+    await async_client.post(f"/api/v1/admin/personas/{persona_id}/publish", headers=admin_headers)
     await async_client.put(
         "/api/v1/admin/personas/default",
         json={"persona_id": persona_id},
@@ -1066,9 +1034,7 @@ async def test_archived_and_stale_defaults_are_ignored_and_rejected(
         json={"locked": True},
         headers=admin_headers,
     )
-    await async_client.post(
-        f"/api/v1/admin/personas/{persona_id}/archive", headers=admin_headers
-    )
+    await async_client.post(f"/api/v1/admin/personas/{persona_id}/archive", headers=admin_headers)
 
     user = await create_user(role=Role.USER, tenant_id=tenant_id)
     headers = await auth_headers(user)
@@ -1242,9 +1208,7 @@ async def test_admin_update_restore_and_tool_policy_audit_failure_rolls_back(
     )
     assert detail.json()["description"] != "should roll back"
     assert detail.json()["has_draft"] is False
-    policy = await tolerant_client.get(
-        "/api/v1/admin/personas/tool-policy", headers=admin_headers
-    )
+    policy = await tolerant_client.get("/api/v1/admin/personas/tool-policy", headers=admin_headers)
     assert policy.json()["rules"] == []
 
 
@@ -1329,9 +1293,7 @@ async def test_admin_update_skill_defaults_use_destination_scope_only(
     draft_key = f"scope-draft-{suffix}"
     unpub_key = f"scope-unpub-{suffix}"
     _pack, system_version = await _seed_pack(scope="system", key=sys_key)
-    _pack, tenant_version = await _seed_pack(
-        scope="tenant", tenant_id=tenant_id, key=ten_key
-    )
+    _pack, tenant_version = await _seed_pack(scope="tenant", tenant_id=tenant_id, key=ten_key)
     _pack, own_version = await _seed_pack(
         scope="user", tenant_id=tenant_id, user_id=admin.id, key=user_key
     )
@@ -1478,9 +1440,7 @@ async def test_locale_review_preserved_only_when_content_unchanged(
     )
     assert created.status_code == 201, created.text
     persona_id = created.json()["id"]
-    await async_client.post(
-        f"/api/v1/admin/personas/{persona_id}/publish", headers=headers
-    )
+    await async_client.post(f"/api/v1/admin/personas/{persona_id}/publish", headers=headers)
     patched = await async_client.patch(
         f"/api/v1/admin/personas/{persona_id}",
         json={"locale_variants": [{"locale": "el", "name": "Αρχικό"}]},
@@ -1490,20 +1450,24 @@ async def test_locale_review_preserved_only_when_content_unchanged(
     with tenant_context.tenant_scope(tenant_id):
         async with AsyncSessionLocal() as db:
             row = (
-                await db.execute(
-                    select(AIPersonaLocale)
-                    .join(
-                        AIPersonaVersion,
-                        AIPersonaVersion.id == AIPersonaLocale.version_id,
+                (
+                    await db.execute(
+                        select(AIPersonaLocale)
+                        .join(
+                            AIPersonaVersion,
+                            AIPersonaVersion.id == AIPersonaLocale.version_id,
+                        )
+                        .where(
+                            AIPersonaVersion.persona_id == UUID(persona_id),
+                            AIPersonaLocale.locale == "el",
+                        )
+                        .order_by(AIPersonaVersion.version.desc())
+                        .limit(1)
                     )
-                    .where(
-                        AIPersonaVersion.persona_id == UUID(persona_id),
-                        AIPersonaLocale.locale == "el",
-                    )
-                    .order_by(AIPersonaVersion.version.desc())
-                    .limit(1)
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             assert row is not None
             row.source = "machine"
             row.reviewed_by = admin.id
@@ -1618,6 +1582,8 @@ def test_persona_write_routes_declare_guard_and_rate_limit():
         "async def put_locales(",
         "async def put_persona_tools(",
         "async def put_persona_skills(",
+        "async def set_default(",
+        "async def delete_persona(",
     ):
         start = source.index(fn)
         end = source.find("@router", start + len(fn))
@@ -1631,13 +1597,17 @@ def test_persona_write_routes_declare_guard_and_rate_limit():
         "async def duplicate_admin_persona(",
         "async def put_tool_policy(",
         "async def review_admin_persona_locale(",
+        "async def set_admin_default(",
+        "async def lock_admin_default(",
+        "async def discard_admin_persona_draft(",
+        "async def delete_admin_persona(",
+        "async def publish_admin_persona(",
+        "async def archive_admin_persona(",
+        "async def restore_admin_persona(",
     ):
         start = admin_source.index(fn)
         end = admin_source.find("@router", start + len(fn))
-        assert (
-            "PERSONA_WRITE_LIMIT"
-            in admin_source[start : end if end != -1 else None]
-        ), fn
+        assert "PERSONA_WRITE_LIMIT" in admin_source[start : end if end != -1 else None], fn
 
 
 @pytest.mark.asyncio
@@ -1658,12 +1628,18 @@ async def test_dedicated_user_routes_forward_phi_attestation_and_reject_duplicat
     persona_id = created.json()["id"]
 
     cases = [
-        (f"/api/v1/personas/{persona_id}/locales", {
-            "locales": [{"locale": "el", "name": "Βοηθός"}],
-        }),
-        (f"/api/v1/personas/{persona_id}/tools", {
-            "tool_rules": {"search_catalogs": "allow"},
-        }),
+        (
+            f"/api/v1/personas/{persona_id}/locales",
+            {
+                "locales": [{"locale": "el", "name": "Βοηθός"}],
+            },
+        ),
+        (
+            f"/api/v1/personas/{persona_id}/tools",
+            {
+                "tool_rules": {"search_catalogs": "allow"},
+            },
+        ),
         (f"/api/v1/personas/{persona_id}/skills", {"skills": []}),
     ]
     for path, body in cases:
@@ -1688,3 +1664,251 @@ async def test_dedicated_user_routes_forward_phi_attestation_and_reject_duplicat
     )
     assert duplicate.status_code == 422, duplicate.text
     assert duplicate.json()["detail"]["code"] == "locale_duplicate"
+
+    duplicate_create = await async_client.post(
+        "/api/v1/personas",
+        json={
+            "name": _name("DupLocales"),
+            "locale_variants": [
+                {"locale": "el", "name": "A"},
+                {"locale": "EL", "name": "B"},
+            ],
+        },
+        headers=headers,
+    )
+    assert duplicate_create.status_code == 422, duplicate_create.text
+    assert duplicate_create.json()["detail"]["code"] == "locale_duplicate"
+    duplicate_patch = await async_client.patch(
+        f"/api/v1/personas/{persona_id}",
+        json={
+            "locale_variants": [
+                {"locale": "el", "name": "A"},
+                {"locale": "EL", "name": "B"},
+            ],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert duplicate_patch.status_code == 422, duplicate_patch.text
+    assert duplicate_patch.json()["detail"]["code"] == "locale_duplicate"
+
+
+@pytest.mark.asyncio
+async def test_discard_removes_all_staged_versions_and_publish_pins_draft_or_current(
+    personas_on, async_client: AsyncClient
+):
+    _tenant_id, _admin, headers = await _tenant_admin()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={
+            "name": _name("DiscardBase"),
+            "prompt_template": "v1 prompt",
+            "locale_variants": [{"locale": "el", "name": "Δημοσιευμένο", "description": "π"}],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    v1_id = created.json()["current_version"]["id"]
+    published_v1 = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={"expected_hash": created.json()["current_version"]["content_hash"]},
+        headers=headers,
+    )
+    assert published_v1.status_code == 200, published_v1.text
+
+    first = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Stage one",
+            "prompt_template": "v2 prompt",
+            "avatar": {"data_url": _media_url("png")},
+            "locale_variants": [{"locale": "el", "name": "Πρόχειρο ένα"}],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    staged_id = first.json()["current_version"]["id"]
+    assert staged_id != v1_id
+    second = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Stage two",
+            "description": "stage two description",
+            "prompt_template": "v3 prompt",
+            "phi_attestation": True,
+            "expected_draft_revision": first.json()["draft_revision"],
+        },
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["draft_revision"] == 2
+
+    discarded = await async_client.delete(
+        f"/api/v1/admin/personas/{persona_id}/draft", headers=headers
+    )
+    assert discarded.status_code == 200, discarded.text
+    body = discarded.json()
+    assert body["has_draft"] is False
+    assert body["name"] == created.json()["name"]
+    assert body["description"] == ""
+    assert body["avatar"] is None
+    assert body["current_version"]["version"] == 1
+    assert body["current_version"]["prompt_template"] == "v1 prompt"
+
+    admin_locales = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/locales", headers=headers
+    )
+    assert admin_locales.status_code == 200, admin_locales.text
+    assert [row["name"] for row in admin_locales.json()] == ["Δημοσιευμένο"]
+    assert all(row["name"] != "Πρόχειρο ένα" for row in admin_locales.json())
+    versions = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/versions", headers=headers
+    )
+    assert versions.status_code == 200, versions.text
+    assert [row["version"] for row in versions.json()] == [1]
+
+    # A discarded staged version cannot be republished explicitly and a
+    # draft-less publish never promotes it.
+    resurrect = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={"version_id": staged_id},
+        headers=headers,
+    )
+    assert resurrect.status_code == 409, resurrect.text
+    assert resurrect.json()["detail"]["code"] == "draft_conflict"
+    safe_retry = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={"expected_hash": body["current_version"]["content_hash"]},
+        headers=headers,
+    )
+    assert safe_retry.status_code == 200, safe_retry.text
+    assert safe_retry.json()["version"] == 1
+    after = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=headers)
+    assert after.json()["name"] == created.json()["name"]
+    assert after.json()["current_version"]["prompt_template"] == "v1 prompt"
+
+    # Publishing an explicit older version when no draft exists must not
+    # promote content/identity mismatch.
+    patch_two = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={"name": "Version two", "prompt_template": "v2 final", "phi_attestation": True},
+        headers=headers,
+    )
+    assert patch_two.status_code == 200, patch_two.text
+    published_two = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={
+            "expected_hash": patch_two.json()["current_version"]["content_hash"],
+            "expected_revision": patch_two.json()["draft_revision"],
+        },
+        headers=headers,
+    )
+    assert published_two.status_code == 200, published_two.text
+    assert published_two.json()["version"] == 2
+    old_publish = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={"version_id": v1_id},
+        headers=headers,
+    )
+    assert old_publish.status_code == 409, old_publish.text
+    assert old_publish.json()["detail"]["code"] == "draft_conflict"
+    final_detail = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=headers)
+    assert final_detail.json()["name"] == "Version two"
+    assert final_detail.json()["current_version"]["version"] == 2
+    assert final_detail.json()["current_version"]["prompt_template"] == "v2 final"
+
+
+@pytest.mark.asyncio
+async def test_restore_and_archive_remove_staged_draft_versions(
+    personas_on, async_client: AsyncClient
+):
+    _tenant_id, _admin, headers = await _tenant_admin()
+    created = await async_client.post(
+        "/api/v1/admin/personas",
+        json={
+            "name": _name("RestoreBase"),
+            "prompt_template": "v1 prompt",
+            "locale_variants": [{"locale": "el", "name": "Δημοσιευμένο"}],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    v1_id = created.json()["current_version"]["id"]
+    published_v1 = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/publish",
+        json={"expected_hash": created.json()["current_version"]["content_hash"]},
+        headers=headers,
+    )
+    assert published_v1.status_code == 200, published_v1.text
+    first = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Staged A",
+            "locale_variants": [{"locale": "el", "name": "Στάδιο Πρώτο"}],
+            "avatar": {"data_url": _media_url("png")},
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert first.status_code == 200, first.text
+    second = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Staged B",
+            "locale_variants": [{"locale": "el", "name": "Στάδιο Δεύτερο"}],
+            "phi_attestation": True,
+            "expected_draft_revision": first.json()["draft_revision"],
+        },
+        headers=headers,
+    )
+    assert second.status_code == 200, second.text
+    restored = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/restore",
+        json={"version_id": v1_id},
+        headers=headers,
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["version"] == 2
+    versions = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/versions", headers=headers
+    )
+    assert versions.status_code == 200, versions.text
+    assert sorted(row["version"] for row in versions.json()) == [1, 2]
+    locales = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/locales", headers=headers
+    )
+    assert [row["name"] for row in locales.json()] == ["Δημοσιευμένο"]
+    detail = await async_client.get(f"/api/v1/admin/personas/{persona_id}", headers=headers)
+    assert detail.json()["has_draft"] is False
+    assert detail.json()["avatar"] is None
+    assert detail.json()["name"] == created.json()["name"]
+
+    # Archive also clears staged versions instead of leaving draft orphans.
+    staged = await async_client.patch(
+        f"/api/v1/admin/personas/{persona_id}",
+        json={
+            "name": "Staged C",
+            "locale_variants": [{"locale": "el", "name": "Στάδιο Γ"}],
+            "phi_attestation": True,
+        },
+        headers=headers,
+    )
+    assert staged.status_code == 200, staged.text
+    archived = await async_client.post(
+        f"/api/v1/admin/personas/{persona_id}/archive", headers=headers
+    )
+    assert archived.status_code == 200, archived.text
+    assert archived.json()["has_draft"] is False
+    versions_after = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/versions", headers=headers
+    )
+    assert sorted(row["version"] for row in versions_after.json()) == [1, 2]
+    locales_after = await async_client.get(
+        f"/api/v1/admin/personas/{persona_id}/locales", headers=headers
+    )
+    assert [row["name"] for row in locales_after.json()] == ["Δημοσιευμένο"]
