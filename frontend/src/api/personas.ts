@@ -281,7 +281,29 @@ export type PersonaErrorCode =
   | 'media_disabled'
   | 'media_asset_not_found'
   | 'media_asset_kind_mismatch'
-  | 'media_aggregate_too_large';
+  | 'media_aggregate_too_large'
+  | 'media_kind_invalid'
+  | 'media_storage_unavailable'
+  | 'avatar_invalid'
+  | 'avatar_too_large'
+  | 'avatar_type_mismatch'
+  | 'tag_invalid'
+  | 'tag_image_invalid'
+  | 'tag_image_too_large'
+  | 'tag_image_type_mismatch';
+
+/** 5 MiB raw upload cap shared with the server media route. */
+export const PERSONA_MEDIA_RAW_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Typed local upload rejection (for pre-checks before axios runs). */
+export class PersonaMediaUploadError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'PersonaMediaUploadError';
+    this.code = code;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
@@ -301,6 +323,15 @@ export function personaErrorStatus(error: unknown): number | null {
   return typeof status === 'number' ? status : null;
 }
 
+/** Stable media upload failure code from a typed detail body or local guard. */
+export function personaMediaErrorCode(error: unknown): string | null {
+  if (error instanceof PersonaMediaUploadError) return error.code;
+  const detail = personaErrorDetail(error);
+  if (detail?.code) return detail.code;
+  const direct = (error as { code?: unknown })?.code;
+  return typeof direct === 'string' && direct !== 'ERR_NETWORK' ? direct : null;
+}
+
 export async function getPersonaBootstrap(sessionId?: string | null): Promise<PersonaBootstrap> {
   const response = await api.get<PersonaBootstrap>('/personas/bootstrap', {
     params: sessionId ? { session_id: sessionId } : undefined,
@@ -310,6 +341,50 @@ export async function getPersonaBootstrap(sessionId?: string | null): Promise<Pe
 
 export async function listPersonas(): Promise<Persona[]> {
   const response = await api.get<Persona[]>('/personas');
+  return response.data;
+}
+
+export interface PersonaMediaUploadOptions {
+  signal?: AbortSignal;
+  onProgress?: (percent: number | null) => void;
+  /** Raw-byte cap override for tests; production always uses 5 MiB. */
+  maxBytes?: number;
+}
+
+/**
+ * Upload a persona avatar or tag logo to the tenant-scoped media route.
+ * Sends multipart `file` with the query `kind`; the server validates,
+ * re-encodes, strips metadata and returns the content-addressed asset refs.
+ */
+export async function uploadPersonaMedia(
+  kind: 'avatar' | 'tag',
+  file: File,
+  options: PersonaMediaUploadOptions = {},
+): Promise<PersonaMediaAsset> {
+  const cap = options.maxBytes ?? PERSONA_MEDIA_RAW_MAX_BYTES;
+  if (file.size > cap) {
+    throw new PersonaMediaUploadError(
+      'media_too_large',
+      'Image upload exceeds the 5 MiB raw limit.',
+    );
+  }
+  const form = new FormData();
+  form.append('file', file, file.name);
+  const response = await api.post<PersonaMediaAsset>('/personas/media', form, {
+    params: { kind },
+    signal: options.signal,
+    onUploadProgress: (event) => {
+      if (!options.onProgress) return;
+      if (typeof event.total === 'number' && event.total > 0) {
+        options.onProgress(Math.round((event.loaded / event.total) * 100));
+      } else if (typeof event.progress === 'number') {
+        options.onProgress(Math.round(event.progress * 100));
+      } else {
+        options.onProgress(null);
+      }
+    },
+  });
+  options.onProgress?.(100);
   return response.data;
 }
 

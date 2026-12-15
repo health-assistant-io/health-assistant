@@ -29,9 +29,9 @@ import {
   type PersonaAccent,
   type PersonaItem,
   type PersonaSwitcherLabels,
-  type PersonaTag,
 } from '../../ui/persona';
-import type { Persona, PersonaScope, PersonaTag as ApiPersonaTag } from '../../../api/personas';
+import type { Persona, PersonaScope } from '../../../api/personas';
+import { avatarDisplayFields, toLibraryTag } from '../../../lib/personaMedia';
 import { usePersonaControllerContext } from './usePersonaController';
 
 export interface HealthPersonaSwitcherHandle {
@@ -72,15 +72,6 @@ function languageLabel(code: string | null | undefined): string | undefined {
 
 function iconOf(persona: Persona): LucideIcon {
   return ICONS[persona.icon] ?? Sparkles;
-}
-
-/** API snake_case tags -> library camelCase tags. */
-function mapTags(tags: ApiPersonaTag[] | undefined): PersonaTag[] {
-  return (tags ?? []).map((tag) => ({
-    label: tag.label,
-    ...(tag.icon ? { icon: tag.icon } : {}),
-    ...(tag.image_url ? { imageUrl: tag.image_url } : {}),
-  }));
 }
 
 function toolsSummary(persona: Persona, t: TFunction): string {
@@ -157,8 +148,8 @@ export const HealthPersonaSwitcher = forwardRef<
         scope: scopeOf(row.scope),
         icon: iconOf(row),
         accent: accentOf(row.accent),
-        avatarUrl: row.avatar?.data_url ?? undefined,
-        tags: mapTags(row.tags),
+        ...avatarDisplayFields(row.avatar),
+        tags: (row.tags ?? []).map(toLibraryTag),
         isDefault: persona.defaultPersona?.persona_id === row.id,
         defaultLocked:
           Boolean(persona.defaultPersona?.locked) &&

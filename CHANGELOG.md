@@ -13,6 +13,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Persona media upload UX and editor polish.** The
+  persona editor upgrades to `@neuronection/assistant-ui@^0.99.3`: the avatar and
+  tag-logo pickers upload through `POST /api/v1/personas/media?kind=avatar|tag`
+  with multipart progress, typed error handling, drag/drop, paste, square
+  crop/zoom and seamless client data-URL fallback when the endpoint is
+  unavailable, fails or `ai.personas_media_upload_enabled` is disabled; removing
+  clears asset refs and contract `{asset_id, url}` avatar / tag `asset_id`/`url`
+  refs round-trip through create/update/draft/publish/duplicate/restore/list and
+  detail, while `data_url`/`image_url` remain portable. The editor now has one
+  focused identity block (avatar tile, large name, immutable key/ID subtitle,
+  description counter and Source/Custom/Reset indicator, inline tag editor), a
+  read-only model/task-assignment context row with an AI settings link (personas
+  never choose a model), a prominent prompt with Unsaved changes state and
+  **View changes** diff against the current published version, compact
+  expandable summary rows with values/`+N` overflow, keyboard aria-expanded
+  controls and section-hash deep links, a collapsed contract-only Preview JSON
+  row with Show/Hide and Copy announcement, and a sticky Save & Create /
+  Save / Save changes / Publish footer with disabled explanations, reset
+  confirmation, Ctrl/Cmd+S, saved/error/retry/conflict feedback and intact
+  draft/version-history/locale/PHI semantics. Cards, picker rows and tag chips
+  render validated asset/thumb URLs lazily with deterministic icon/initial
+  fallback and reject remote URLs. Six-locale copy, tests and docs updated.
 - **Persona media uploads and content-addressed storage.** Personas now accept
   the contract `asset_id`/`url` reference form alongside portable `data_url`
   values, and `POST /api/v1/personas/media` (multipart `file` + `kind=avatar|tag`,

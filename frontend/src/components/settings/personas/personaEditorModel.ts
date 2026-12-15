@@ -24,7 +24,19 @@ import type {
   ToolRuleMode,
 } from '../../../api/personas';
 import { SHIPPED_LOCALES } from '../../../lib/locales';
+import {
+  avatarContractFromDraft,
+  avatarDraftFieldsFromContract,
+  fromLibraryTag,
+  tagInputFromContract,
+  toLibraryTag,
+  type LibraryPersonaTag,
+  type PersonaAvatarAssetRef,
+} from '../../../lib/personaMedia';
 import type { ToolAccessItem } from './personaUi';
+
+export { fromLibraryTag, toLibraryTag };
+export type { LibraryPersonaTag, PersonaAvatarAssetRef };
 
 export const PERSONA_NAME_MAX = 40;
 export const PERSONA_DESCRIPTION_MAX = 120;
@@ -169,6 +181,7 @@ export type LocaleDraft = {
   reviewed_at?: string | null;
   revision?: number;
   content_hash?: string;
+  source_hash?: string;
 };
 
 export interface PersonaDraft {
@@ -176,7 +189,10 @@ export interface PersonaDraft {
   description: string;
   icon: string;
   accent: PersonaAccent;
+  /** Portable data URL fallback/import form. */
   avatar: string | null;
+  /** Server-mediated asset reference complementing `avatar`. */
+  avatar_asset: PersonaAvatarAssetRef | null;
   tags: PersonaTagInput[];
   default_locale: string;
   prompt_template: string;
@@ -193,6 +209,7 @@ export function emptyDraft(): PersonaDraft {
     icon: 'sparkles',
     accent: 'neutral',
     avatar: null,
+    avatar_asset: null,
     tags: [],
     default_locale: 'en',
     prompt_template: '',
@@ -210,7 +227,13 @@ export type PersonaLocaleSourceRow = Pick<
   Partial<
     Pick<
       PersonaLocale,
-      'source' | 'status' | 'reviewed_by' | 'reviewed_at' | 'revision' | 'content_hash'
+      | 'source'
+      | 'status'
+      | 'reviewed_by'
+      | 'reviewed_at'
+      | 'revision'
+      | 'content_hash'
+      | 'source_hash'
     >
   >;
 
@@ -231,19 +254,18 @@ export function draftFromPersona(
       reviewed_at: locale.reviewed_at ?? null,
       ...(locale.revision !== undefined ? { revision: locale.revision } : {}),
       ...(locale.content_hash ? { content_hash: locale.content_hash } : {}),
+      ...(locale.source_hash ? { source_hash: locale.source_hash } : {}),
     };
   }
+  const avatarFields = avatarDraftFieldsFromContract(persona.avatar);
   return {
     name: persona.name,
     description: persona.description,
     icon: persona.icon,
     accent: accentByName(persona.accent),
-    avatar: persona.avatar?.data_url ?? null,
-    tags: (persona.tags ?? []).map((tag) => ({
-      label: tag.label,
-      ...(tag.icon ? { icon: tag.icon } : {}),
-      ...(tag.image_url ? { image_url: tag.image_url } : {}),
-    })),
+    avatar: avatarFields.avatar,
+    avatar_asset: avatarFields.avatar_asset,
+    tags: (persona.tags ?? []).map(tagInputFromContract),
     default_locale:
       persona.default_locale || version?.default_locale || 'en',
     prompt_template: version?.prompt_template ?? '',
@@ -283,6 +305,7 @@ export function draftFingerprint(draft: PersonaDraft): string {
     icon: draft.icon,
     accent: draft.accent,
     avatar: draft.avatar,
+    avatar_asset: draft.avatar_asset,
     tags: draft.tags,
     default_locale: draft.default_locale,
     prompt_template: draft.prompt_template,
@@ -291,36 +314,6 @@ export function draftFingerprint(draft: PersonaDraft): string {
     tool_rules: toolRules,
     locale_variants: locales,
   });
-}
-
-/** Map API snake_case tags to the library's camelCase shape. */
-export function toLibraryTag(tag: {
-  label: string;
-  icon?: string | null;
-  image_url?: string | null;
-}): {
-  label: string;
-  icon?: string;
-  imageUrl?: string;
-} {
-  return {
-    label: tag.label,
-    ...(tag.icon ? { icon: tag.icon } : {}),
-    ...(tag.image_url ? { imageUrl: tag.image_url } : {}),
-  };
-}
-
-/** Map library camelCase tags back to the API snake_case shape. */
-export function fromLibraryTag(tag: {
-  label: string;
-  icon?: string;
-  imageUrl?: string;
-}): PersonaTagInput {
-  return {
-    label: tag.label,
-    ...(tag.icon ? { icon: tag.icon } : {}),
-    ...(tag.imageUrl ? { image_url: tag.imageUrl } : {}),
-  };
 }
 
 /** True when a loaded persona can be edited through this surface. */
@@ -465,7 +458,7 @@ export function draftToPayload(
     description: draft.description.trim(),
     icon: draft.icon,
     accent: draft.accent,
-    avatar: draft.avatar ? { data_url: draft.avatar } : null,
+    avatar: avatarContractFromDraft(draft.avatar, draft.avatar_asset),
     tags: draft.tags.map((tag) => fromLibraryTag(toLibraryTag(tag))),
     prompt_template: draft.prompt_template,
     default_locale: draft.default_locale || 'en',
@@ -511,4 +504,276 @@ export function skillInputs(skills: PersonaSkill[]): Array<{
 
 export function skillLabelKey(skill: PersonaSkill): string {
   return skill.skill_key;
+}
+
+/** Visible prefix + overflow count for compact summary rows (`+N`). */
+export function summarizeOverflow<T>(
+  values: T[],
+  max = 2,
+): { visible: T[]; overflow: number } {
+  const visible = values.slice(0, Math.max(0, max));
+  return { visible, overflow: Math.max(0, values.length - visible.length) };
+}
+
+const SHA256_RE = /^[0-9a-f]{64}$/;
+const TIMESTAMP_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z$/;
+const LOCALE_RE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
+const TOOL_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,127}$/;
+const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
+
+function validSha(value: unknown): string | null {
+  return typeof value === 'string' && SHA256_RE.test(value) ? value : null;
+}
+
+function validTimestamp(value: unknown): string | null {
+  return typeof value === 'string' && TIMESTAMP_RE.test(value) ? value : null;
+}
+
+function validLocale(value: unknown, fallback = 'en'): string {
+  return typeof value === 'string' && LOCALE_RE.test(value) ? value : fallback;
+}
+
+function previewKey(draft: PersonaDraft, persona: Persona | null): string {
+  if (persona?.key && SLUG_RE.test(persona.key)) return persona.key;
+  const slug = draft.name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/g, '');
+  if (slug.length >= 2 && SLUG_RE.test(slug)) return slug;
+  return 'persona';
+}
+
+function previewTags(draft: PersonaDraft): Array<Record<string, string>> {
+  const tags: Array<Record<string, string>> = [];
+  for (const raw of draft.tags) {
+    const label = raw.label.trim().slice(0, 32);
+    if (!label) continue;
+    const input = fromLibraryTag(toLibraryTag(raw));
+    const item: Record<string, string> = { label };
+    if (input.icon) item.icon = input.icon.slice(0, 16);
+    if (input.asset_id) {
+      item.asset_id = input.asset_id;
+      if (input.url) item.url = input.url;
+    } else if (input.image_url) {
+      item.image_url = input.image_url;
+    }
+    tags.push(item);
+    if (tags.length >= 8) break;
+  }
+  return tags;
+}
+
+function previewGeneration(raw: Record<string, unknown> | undefined): {
+  temperature: number;
+  top_p: number;
+  max_tokens: number;
+  stop: string[];
+} {
+  const config = raw ?? {};
+  const temperature =
+    typeof config.temperature === 'number' && Number.isFinite(config.temperature)
+      ? Math.min(2, Math.max(0, config.temperature))
+      : 0.7;
+  const topP =
+    typeof config.top_p === 'number' && Number.isFinite(config.top_p)
+      ? Math.min(1, Math.max(0, config.top_p))
+      : 1;
+  const maxTokens =
+    typeof config.max_tokens === 'number' && Number.isFinite(config.max_tokens)
+      ? Math.min(65536, Math.max(1, Math.trunc(config.max_tokens)))
+      : 2048;
+  const stop = Array.isArray(config.stop)
+    ? config.stop
+        .filter((item): item is string => typeof item === 'string' && item.length >= 1)
+        .map((item) => item.slice(0, 64))
+        .slice(0, 4)
+    : [];
+  return { temperature, top_p: topP, max_tokens: maxTokens, stop };
+}
+
+function previewVariablesSchema(
+  raw: Record<string, unknown> | undefined,
+): Record<string, { type: 'string' | 'number' | 'boolean'; required: boolean; description: string }> {
+  const out: Record<
+    string,
+    { type: 'string' | 'number' | 'boolean'; required: boolean; description: string }
+  > = {};
+  for (const [key, value] of Object.entries(raw ?? {})) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/.test(key)) continue;
+    if (!value || typeof value !== 'object') continue;
+    const entry = value as Record<string, unknown>;
+    const type =
+      entry.type === 'number' || entry.type === 'boolean' ? entry.type : 'string';
+    out[key] = {
+      type,
+      required: Boolean(entry.required),
+      description: typeof entry.description === 'string' ? entry.description.slice(0, 200) : '',
+    };
+    if (Object.keys(out).length >= 64) break;
+  }
+  return out;
+}
+
+function previewToolRules(draft: PersonaDraft): Array<{ tool_key: string; mode: ToolRuleMode }> {
+  return Object.entries(draft.tool_rules)
+    .filter(([key, mode]) => TOOL_KEY_RE.test(key) && (mode === 'inherit' || mode === 'allow' || mode === 'deny'))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, 200)
+    .map(([tool_key, mode]) => ({ tool_key, mode }));
+}
+
+function previewSkillDefaults(persona: Persona | null): Array<Record<string, unknown>> {
+  const rows = persona?.current_version?.skill_defaults ?? [];
+  const out: Array<Record<string, unknown>> = [];
+  for (const row of rows) {
+    if (!row.skill_key || !TOOL_KEY_RE.test(row.skill_key)) continue;
+    const activation =
+      row.activation === 'available' || row.activation === 'manual' || row.activation === 'off'
+        ? row.activation
+        : 'always';
+    const variables: Record<string, string | number | boolean> = {};
+    for (const [key, value] of Object.entries(row.variables ?? {})) {
+      if (!TOOL_KEY_RE.test(key)) continue;
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        variables[key] = value;
+      }
+      if (Object.keys(variables).length >= 64) break;
+    }
+    out.push({
+      skill_key: row.skill_key,
+      skill_version_id: typeof row.skill_version_id === 'string' ? row.skill_version_id : null,
+      activation,
+      variables,
+      priority: Number.isInteger(row.priority) ? Math.min(1000, Math.max(0, row.priority)) : 0,
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+function previewLocaleVariants(draft: PersonaDraft): Array<Record<string, unknown>> {
+  const sourceLocale = validLocale(draft.default_locale, 'en');
+  const rows: Array<Record<string, unknown>> = [];
+  for (const [rawLocale, value] of Object.entries(draft.locale_variants)) {
+    const locale = validLocale(rawLocale, '');
+    if (!locale) continue;
+    const fallbackName = locale === sourceLocale ? draft.name : '';
+    const name = (value.name || fallbackName).trim().slice(0, 40);
+    if (!name) continue;
+    const revision =
+      typeof value.revision === 'number' && Number.isInteger(value.revision) && value.revision >= 1
+        ? value.revision
+        : 1;
+    const status =
+      value.status === 'published' || value.status === 'superseded' || value.status === 'draft'
+        ? value.status
+        : value.reviewed_at
+          ? 'published'
+          : 'draft';
+    rows.push({
+      locale,
+      revision,
+      name,
+      description: value.description.slice(0, 120),
+      language_notes: value.language_notes.slice(0, 500),
+      status,
+      source: value.source === 'machine' ? 'machine' : 'authored',
+      source_hash: validSha(value.source_hash),
+      reviewed_by: typeof value.reviewed_by === 'string' ? value.reviewed_by : null,
+      reviewed_at: validTimestamp(value.reviewed_at),
+    });
+    if (rows.length >= 50) break;
+  }
+  if (rows.length === 0 && draft.name.trim()) {
+    rows.push({
+      locale: sourceLocale,
+      revision: 1,
+      name: draft.name.trim().slice(0, 40),
+      description: draft.description.trim().slice(0, 120),
+      language_notes: draft.language_notes.slice(0, 500),
+      status: 'draft',
+      source: 'authored',
+      source_hash: null,
+      reviewed_by: null,
+      reviewed_at: null,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Build the read-only persona-pack preview for the current draft (plan 253).
+ *
+ * Only contract fields are emitted (no ids hashes/provenance outside the pack
+ * schema, no internal secrets). The display is a convenience over the same
+ * server-validated contract shape; it is never a second source of truth.
+ */
+export function buildPersonaPackPreview(
+  draft: PersonaDraft,
+  persona: Persona | null,
+  scope: PersonaScope,
+): Record<string, unknown> {
+  const resolvedScope = persona?.scope ?? scope;
+  const version = persona?.current_version;
+  const tenantRef = resolvedScope === 'tenant' ? persona?.tenant_id ?? 'current-tenant' : null;
+  const userRef = resolvedScope === 'user' ? persona?.user_id ?? 'current-user' : null;
+  const avatar = avatarContractFromDraft(draft.avatar, draft.avatar_asset);
+  const tags = previewTags(draft);
+  const responseLanguage =
+    draft.response_language && draft.response_language !== 'auto'
+      ? validLocale(draft.response_language, 'auto')
+      : 'auto';
+  const templateEngine =
+    version?.template_engine === 'jinja_sandboxed' && resolvedScope === 'system'
+      ? 'jinja_sandboxed'
+      : 'restricted';
+  const personaSection: Record<string, unknown> = {
+    key: previewKey(draft, persona),
+    name: draft.name.trim().slice(0, 40) || 'Persona',
+    description: draft.description.trim().slice(0, 120),
+    icon: PERSONA_ICON_OPTIONS.some((option) => option.key === draft.icon)
+      ? draft.icon
+      : 'sparkles',
+    accent: PERSONA_ACCENTS.includes(draft.accent) ? draft.accent : 'neutral',
+    ...(avatar ? { avatar } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
+    scope: resolvedScope,
+    tenant_ref: tenantRef,
+    user_ref: userRef,
+    scope_ref: null,
+    forked_from: null,
+    copyable: persona?.copyable ?? true,
+    status:
+      persona?.status === 'published' || persona?.status === 'archived' || persona?.status === 'draft'
+        ? persona.status
+        : 'draft',
+    created_by: persona?.user_id ?? null,
+    archived_at: null,
+    deleted_at: null,
+  };
+  return {
+    schema_version: 1,
+    kind: 'persona-pack',
+    persona: personaSection,
+    version: {
+      version:
+        typeof version?.version === 'number' && version.version >= 1 ? version.version : 1,
+      default_locale: validLocale(draft.default_locale, 'en'),
+      prompt_template: draft.prompt_template,
+      template_engine: templateEngine,
+      variables_schema: previewVariablesSchema(version?.variables_schema),
+      response_language: responseLanguage,
+      language_notes: draft.language_notes,
+      generation: previewGeneration(version?.generation_config),
+      tool_rules: previewToolRules(draft),
+      skill_defaults: previewSkillDefaults(persona),
+      locale_variants: previewLocaleVariants(draft),
+      content_hash: validSha(version?.content_hash) ?? '0'.repeat(64),
+      published_at: validTimestamp(version?.published_at),
+      change_note: '',
+    },
+  };
 }
