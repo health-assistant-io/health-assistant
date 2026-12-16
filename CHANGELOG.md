@@ -74,9 +74,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   draft-discard/restore/erasure while keeping shared refs, restore snapshots and
   every system persona reference regardless of creating tenant, and
   system-persona reclaim resolves candidates across owning tenants; partial
-  storage-write failures clean up their objects and a daily reference-aware +
-  Celery-beat-wired sweep removes unsaved/failed uploads older than 24 h
-  (migration 0050 + RLS + lifecycle inventory).
+  storage-write failures and failed/rolled-back duplicate re-homes clean up only
+  their newly-written objects (pre-existing deduped blobs are kept), and a daily
+  reference-aware + Celery-beat-wired sweep removes unsaved/failed uploads older
+  than 24 h (migration 0050 + RLS + lifecycle inventory).
   `ai.personas_media_upload_enabled` disables new uploads (503
   `media_upload_disabled`, existing refs readable and `data_url` writes
   working); `ai.personas_media_enabled` disables persona media end-to-end

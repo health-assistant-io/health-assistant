@@ -58,6 +58,7 @@ from app.ai.personas.media import (
     authorized_media_asset_rows,
     create_or_get_asset,
     data_url_decoded_size,
+    delete_object_entries,
     delete_stored_keys,
     extract_asset_refs,
     normalize_data_url,
@@ -908,11 +909,11 @@ class PersonaService:
         actor_id: UUID | None,
         avatar: Any,
         tags: Any,
-    ) -> None:
+    ) -> list[tuple[UUID, str]]:
         from app.storage.object_storage import StorageError
 
         try:
-            await rehome_missing_media_assets(
+            return await rehome_missing_media_assets(
                 self.db,
                 tenant_id=tenant_id,
                 actor_id=actor_id,
@@ -2681,71 +2682,72 @@ class PersonaService:
             avatar_normalized=True,
             tags_normalized=True,
         )
-        if await persona_media_enabled(self.db):
-            media_tenant = await self._media_tenant_for(media_tenant_id or tenant_id, actor_id)
-            if persona.scope == "system" and media_tenant is not None:
-                await self._rehome_system_media_for_copy(
+        copied_objects: list[tuple[UUID, str]] = []
+        try:
+            if await persona_media_enabled(self.db):
+                media_tenant = await self._media_tenant_for(media_tenant_id or tenant_id, actor_id)
+                if persona.scope == "system" and media_tenant is not None:
+                    copied_objects = await self._rehome_system_media_for_copy(
+                        tenant_id=media_tenant,
+                        actor_id=actor_id,
+                        avatar=normalized_avatar,
+                        tags=normalized_tags,
+                    )
+                await self._validate_media_payload(
                     tenant_id=media_tenant,
-                    actor_id=actor_id,
                     avatar=normalized_avatar,
                     tags=normalized_tags,
                 )
-            await self._validate_media_payload(
-                tenant_id=media_tenant,
-                avatar=normalized_avatar,
-                tags=normalized_tags,
-            )
-        else:
-            normalized_avatar, normalized_tags = strip_media(normalized_avatar, normalized_tags)
-        await self.check_phi(
-            scope=scope,
-            tenant_id=tenant_id,
-            user_id=user_id,
-            persona_id=None,
-            name=copy_name,
-            description=persona.description,
-            prompt_template=latest.prompt_template,
-            language_notes=latest.language_notes,
-            locale_variants=variants,
-            skill_defaults=skills,
-            tags=normalized_tags,
-            avatar=normalized_avatar,
-            phi_attestation=phi_attestation,
-            media_attestation_required=False,
-        )
-        identity = _identity_snapshot(
-            name=copy_name,
-            description=persona.description,
-            icon=icon,
-            accent=accent,
-            avatar=normalized_avatar,
-            tags=normalized_tags,
-        )
-        created = AIPersona(
-            key=await self._unique_key_in_scope(
+            else:
+                normalized_avatar, normalized_tags = strip_media(normalized_avatar, normalized_tags)
+            await self.check_phi(
                 scope=scope,
                 tenant_id=tenant_id,
                 user_id=user_id,
-                base_key=slugify_key(copy_name),
-            ),
-            scope=scope,
-            tenant_id=tenant_id,
-            user_id=user_id,
-            name=copy_name,
-            name_normalized=normalize_name(copy_name),
-            description=persona.description,
-            icon=icon,
-            accent=accent,
-            avatar=normalized_avatar,
-            tags=normalized_tags,
-            status="draft",
-            copyable=persona.copyable,
-            forked_from_id=persona.id,
-            created_by=actor_id,
-            updated_by=actor_id,
-        )
-        self.db.add(created)
-        try:
+                persona_id=None,
+                name=copy_name,
+                description=persona.description,
+                prompt_template=latest.prompt_template,
+                language_notes=latest.language_notes,
+                locale_variants=variants,
+                skill_defaults=skills,
+                tags=normalized_tags,
+                avatar=normalized_avatar,
+                phi_attestation=phi_attestation,
+                media_attestation_required=False,
+            )
+            identity = _identity_snapshot(
+                name=copy_name,
+                description=persona.description,
+                icon=icon,
+                accent=accent,
+                avatar=normalized_avatar,
+                tags=normalized_tags,
+            )
+            created = AIPersona(
+                key=await self._unique_key_in_scope(
+                    scope=scope,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    base_key=slugify_key(copy_name),
+                ),
+                scope=scope,
+                tenant_id=tenant_id,
+                user_id=user_id,
+                name=copy_name,
+                name_normalized=normalize_name(copy_name),
+                description=persona.description,
+                icon=icon,
+                accent=accent,
+                avatar=normalized_avatar,
+                tags=normalized_tags,
+                status="draft",
+                copyable=persona.copyable,
+                forked_from_id=persona.id,
+                created_by=actor_id,
+                updated_by=actor_id,
+            )
+            self.db.add(created)
             await self.db.flush()
             version = await self._new_version(
                 persona=created,
@@ -2791,12 +2793,21 @@ class PersonaService:
             )
             await self.db.commit()
         except IntegrityError as exc:
-            await self.db.rollback()
+            try:
+                await self.db.rollback()
+            finally:
+                delete_object_entries(copied_objects)
             raise PersonaError(
                 "duplicate_name",
                 "A persona with this name already exists in this scope.",
                 status_code=409,
             ) from exc
+        except Exception:
+            try:
+                await self.db.rollback()
+            finally:
+                delete_object_entries(copied_objects)
+            raise
         await self.db.refresh(created)
         return created, dropped
 

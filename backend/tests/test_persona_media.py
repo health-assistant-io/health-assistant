@@ -1180,6 +1180,180 @@ async def test_system_persona_duplicate_rehomes_media_to_user_tenant(
 
 
 @pytest.mark.asyncio
+async def test_system_persona_duplicate_failure_cleans_objects_and_keeps_preexisting(
+    personas_on, async_client: AsyncClient, monkeypatch
+):
+    sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_headers = await auth_headers(sysadmin, step_up=True)
+    avatar_bytes = image_bytes("png", color=(21, 31, 41))
+    tag_bytes = image_bytes("webp", color=(51, 61, 71))
+    avatar = (await _upload(async_client, sys_headers, kind="avatar", data=avatar_bytes)).json()
+    tag = (
+        await _upload(
+            async_client,
+            sys_headers,
+            kind="tag",
+            data=tag_bytes,
+            filename="tag.webp",
+            content_type="image/webp",
+        )
+    ).json()
+    created = await async_client.post(
+        "/api/v1/admin/system/personas",
+        json={
+            "name": _name("SystemDupFailure"),
+            "avatar": {"asset_id": avatar["asset_id"], "url": avatar["url"]},
+            "tags": [
+                {
+                    "label": "Cardiology",
+                    "asset_id": tag["asset_id"],
+                    "url": tag["thumb_url"],
+                }
+            ],
+            "phi_attestation": True,
+        },
+        headers=sys_headers,
+    )
+    assert created.status_code == 201, created.text
+    system_id = created.json()["id"]
+    published = await async_client.post(
+        f"/api/v1/admin/system/personas/{system_id}/publish", headers=sys_headers
+    )
+    assert published.status_code == 200, published.text
+
+    foreign_tenant = await create_tenant("Dup Failure Foreign")
+    foreign_user = await create_user(role=Role.USER, tenant_id=foreign_tenant)
+    foreign_headers = await auth_headers(foreign_user)
+    # Pre-existing deduped destination row + blob for the avatar must survive.
+    preexisting = await _upload(async_client, foreign_headers, kind="avatar", data=avatar_bytes)
+    assert preexisting.status_code == 200, preexisting.text
+    assert preexisting.json()["asset_id"] == avatar["asset_id"]
+
+    # The PHI gate runs after media re-homing and aborts the duplicate.
+    from app.ai.personas.service import PersonaError
+
+    with tenant_context.user_scope(foreign_tenant, foreign_user.id):
+        async with AsyncSessionLocal() as db:
+            source = (
+                (await db.execute(select(AIPersona).where(AIPersona.id == UUID(system_id))))
+                .scalars()
+                .first()
+            )
+            assert source is not None
+            with pytest.raises(PersonaError) as exc:
+                await PersonaService(db).duplicate(
+                    source,
+                    tenant_id=foreign_tenant,
+                    user_id=foreign_user.id,
+                    actor_id=foreign_user.id,
+                    name="Patient MRN 1234567",
+                    media_tenant_id=foreign_tenant,
+                )
+            assert exc.value.code == "phi_attestation_required"
+
+    with tenant_context.system_scope("test-system-duplicate-failure"):
+        async with AsyncSessionLocal() as db:
+            copies = (
+                (
+                    await db.execute(
+                        select(AIPersona).where(
+                            AIPersona.forked_from_id == UUID(system_id),
+                            AIPersona.deleted_at.is_(None),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert copies == []
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == foreign_tenant,
+                            AIPersonaMediaAsset.asset_id.in_([avatar["asset_id"], tag["asset_id"]]),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            pairs = {(row.asset_id, str(row.kind)) for row in rows}
+            assert (avatar["asset_id"], "avatar") in pairs
+            assert (tag["asset_id"], "tag") not in pairs
+    storage = PersonaMediaStorage()
+    assert storage.get(persona_media_key(foreign_tenant, avatar["asset_id"])) is not None
+    assert (
+        storage.get(
+            persona_media_key(foreign_tenant, avatar["asset_id"], thumb=True, kind="avatar")
+        )
+        is not None
+    )
+    assert storage.get(persona_media_key(foreign_tenant, tag["asset_id"])) is None
+    assert (
+        storage.get(persona_media_key(foreign_tenant, tag["asset_id"], thumb=True, kind="tag"))
+        is None
+    )
+    assert (await async_client.get(avatar["url"], headers=sys_headers)).status_code == 200
+
+    # Audit failure after persona/version flush also cleans copied objects.
+    import app.services.audit.audit_service as audit_module
+    from app.services.audit.audit_service import AuditWriteError
+
+    async def _boom(*args, **kwargs):
+        raise RuntimeError("audit chain unavailable")
+
+    monkeypatch.setattr(audit_module, "_chain_append", _boom)
+    with tenant_context.user_scope(foreign_tenant, foreign_user.id):
+        async with AsyncSessionLocal() as db:
+            source = (
+                (await db.execute(select(AIPersona).where(AIPersona.id == UUID(system_id))))
+                .scalars()
+                .first()
+            )
+            assert source is not None
+            with pytest.raises(AuditWriteError):
+                await PersonaService(db).duplicate(
+                    source,
+                    tenant_id=foreign_tenant,
+                    user_id=foreign_user.id,
+                    actor_id=foreign_user.id,
+                    name="Valid duplicate after audit check",
+                    media_tenant_id=foreign_tenant,
+                )
+    with tenant_context.system_scope("test-system-duplicate-audit-failure"):
+        async with AsyncSessionLocal() as db:
+            copies = (
+                (
+                    await db.execute(
+                        select(AIPersona).where(
+                            AIPersona.forked_from_id == UUID(system_id),
+                            AIPersona.deleted_at.is_(None),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert copies == []
+            tag_row = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == foreign_tenant,
+                            AIPersonaMediaAsset.asset_id == tag["asset_id"],
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            assert tag_row is None
+    assert storage.get(persona_media_key(foreign_tenant, tag["asset_id"])) is None
+    assert storage.get(persona_media_key(foreign_tenant, avatar["asset_id"])) is not None
+
+
+@pytest.mark.asyncio
 async def test_system_restore_reclaims_cross_tenant_draft_asset(
     personas_on, async_client: AsyncClient
 ):

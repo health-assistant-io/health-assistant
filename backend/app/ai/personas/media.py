@@ -580,6 +580,18 @@ def delete_stored_keys(
     return removed
 
 
+def delete_object_entries(
+    entries: Iterable[tuple[UUID, str]], *, storage: PersonaMediaStorage | None = None
+) -> int:
+    """Delete newly-written ``(tenant_id, object_key)`` entries after rollback."""
+    store = storage or PersonaMediaStorage()
+    removed = 0
+    for _tenant_id, key in entries:
+        if store.delete(key):
+            removed += 1
+    return removed
+
+
 async def reclaim_unreferenced_assets(
     tenant_id: UUID | None,
     candidate_ids: Iterable[str] | None = None,
@@ -984,21 +996,24 @@ async def rehome_missing_media_assets(
     avatar: Any,
     tags: Any,
     storage: PersonaMediaStorage | None = None,
-) -> int:
+) -> list[tuple[UUID, str]]:
     """Ensure every referenced asset row/blob exists in ``tenant_id``.
 
     Used when duplicating a published system persona into a user/tenant (or
     another system admin's) scope: system media rows live under the uploading
     system admin's tenant, so the copy needs destination-tenant rows and
     content-addressed blobs to stay tenant-isolated. Existing destination rows
-    are reused, giving dedupe by content digest + kind.
+    and pre-existing content-addressed objects are reused (dedupe by content
+    digest + kind) and never reported as newly written.
+
+    Returns the newly written ``(tenant_id, object_key)`` entries so the caller
+    can delete them if a later step in the transaction fails and rolls back.
     """
     refs = extract_asset_refs(avatar, tags)
     if not refs:
-        return 0
+        return []
     store = storage or PersonaMediaStorage()
-    copied_keys: list[tuple[str, str]] = []
-    copied = 0
+    copied_objects: list[tuple[UUID, str]] = []
     try:
         for kind, asset_id in refs:
             existing = (
@@ -1035,13 +1050,19 @@ async def rehome_missing_media_assets(
                 )
             full_key = persona_media_key(tenant_id, asset_id)
             thumb_key = persona_media_key(tenant_id, asset_id, thumb=True, kind=kind)
-            try:
-                store.put(full_key, canonical, content_type=source.content_type)
-                store.put(thumb_key, thumb, content_type=source.thumb_content_type)
-            except Exception:
-                with contextlib.suppress(Exception):
-                    delete_stored_keys([(full_key, thumb_key)], storage=store)
-                raise
+            for object_key, payload, content_type in (
+                (full_key, canonical, source.content_type),
+                (thumb_key, thumb, source.thumb_content_type),
+            ):
+                if store.exists(object_key):
+                    continue
+                try:
+                    store.put(object_key, payload, content_type=content_type)
+                except Exception:
+                    with contextlib.suppress(Exception):
+                        store.delete(object_key)
+                    raise
+                copied_objects.append((tenant_id, object_key))
             row = AIPersonaMediaAsset(
                 tenant_id=tenant_id,
                 asset_id=asset_id,
@@ -1061,19 +1082,12 @@ async def rehome_missing_media_assets(
                 created_by=actor_id,
             )
             db.add(row)
-            try:
-                await db.flush()
-            except Exception:
-                with contextlib.suppress(Exception):
-                    delete_stored_keys([(full_key, thumb_key)], storage=store)
-                raise
-            copied_keys.append((full_key, thumb_key))
-            copied += 1
+            await db.flush()
     except Exception:
         with contextlib.suppress(Exception):
-            delete_stored_keys(copied_keys, storage=store)
+            delete_object_entries(copied_objects, storage=store)
         raise
-    return copied
+    return copied_objects
 
 
 async def create_or_get_asset(
