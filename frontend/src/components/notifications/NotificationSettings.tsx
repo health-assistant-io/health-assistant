@@ -182,7 +182,7 @@ export function NotificationSettings() {
           body: t('settings.test_local_body', {
             defaultValue: 'If you see this, the SW + permission are working.',
           }),
-          icon: '/icon.svg',
+          icon: '/icon.png',
         });
         setInfo(
           t('settings.test_local_info', {

@@ -167,7 +167,7 @@ function Header({ focused = false, back }: HeaderProps) {
             className="flex min-w-0 items-center gap-2 rounded-[var(--as-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           >
             <img
-              src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'}
+              src="/icon.png"
               className="size-7 shrink-0"
               alt=""
               aria-hidden="true"

@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Derive the PWA/UI raster brand assets from the canonical health mark.
+"""Derive the raster brand assets from the canonically approved health PNG.
 
 Canonical source: ``assets/brand/icon-512.png`` (the approved health-assistant
-512 px render; transparent RGBA). The approved mark's palette dark navy is
-``#142e50``, used as the opaque maskable-icon background.
+512 px matte 3D render; transparent RGBA). The approved mark's palette dark
+navy is ``#142e50``, used as the opaque maskable-icon background.
+
+Deterministic outputs under ``assets/brand/`` (canonical derivatives):
+
+- ``icon-16.png``, ``icon-32.png``: LANCZOS 16x16 / 32x32 resizes of the
+  approved 512 px render (transparent like the approved mark).
+- ``icon-192.png``: LANCZOS 192x192 resize of the approved 512 px render.
 
 Deterministic outputs under ``frontend/public/``:
 
@@ -13,11 +19,20 @@ Deterministic outputs under ``frontend/public/``:
   the approved mark (including its original clear space) scaled to 64% of the
   canvas and centered on ``#142e50``, so all artwork stays inside the maskable
   safe circle.
-- ``pwa-512.png`` is copied byte-identically by ``scripts/sync-brand.sh``.
+
+Copied byte-identically by ``scripts/sync-brand.sh``:
+
+- ``assets/brand/icon-192.png`` -> ``frontend/public/icon.png``
+- ``assets/brand/icon-32.png`` -> ``frontend/public/icon-32.png``
+- ``assets/brand/icon-16.png`` -> ``frontend/public/icon-16.png``
+- ``assets/brand/icon-512.png`` -> ``frontend/public/pwa-512.png``
+- ``assets/brand/favicon.ico`` -> ``frontend/public/favicon.ico``
+- ``assets/brand/apple-touch-icon.png`` -> ``frontend/public/apple-touch-icon.png``
 
 ``--check`` recomputes the expected images and verifies the committed files
-(dimensions, PNG mode, pixel equality, opaque maskable background, and SVG
-sanity) without rewriting them.
+(dimensions, PNG mode, pixel equality, opaque maskable background) plus the
+raster-only policy (no SVG logo/favicon files or legacy ``icon-light`` files
+under ``assets/brand/`` or ``frontend/public/``) without rewriting them.
 
 Requires Python 3 with Pillow (``pillow``). Use the system Python when Pillow
 is installed, or ``backend/.venv/bin/python`` (the backend dependency set
@@ -37,6 +52,14 @@ SOURCE_512 = CANONICAL_DIR / "icon-512.png"
 
 MASKABLE_BG = (0x14, 0x2E, 0x50)  # approved dark ink #142e50
 MASKABLE_MARK_SCALE = 0.64
+
+CANONICAL_DERIVED_SIZES = {
+    "icon-16.png": 16,
+    "icon-32.png": 32,
+    "icon-192.png": 192,
+}
+LEGACY_PUBLIC_FILES = ("icon.svg", "icon-light.svg", "icon-light.png")
+LEGACY_CANONICAL_FILES = ("icon.svg", "icon-light.svg")
 
 
 def _require_pillow():
@@ -60,24 +83,31 @@ def _load_source():
     return Image.open(SOURCE_512).convert("RGBA")
 
 
-def _expected_pwa_192(source):
+def _resize(source, size: int):
     Image = _require_pillow()
-    return source.resize((192, 192), Image.Resampling.LANCZOS)
+    return source.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def _expected_maskable(source, size: int):
     Image = _require_pillow()
     inner = round(size * MASKABLE_MARK_SCALE)
-    scaled = source.resize((inner, inner), Image.Resampling.LANCZOS)
+    scaled = _resize(source, inner)
     canvas = Image.new("RGB", (size, size), MASKABLE_BG)
     offset = (size - inner) // 2
     canvas.paste(scaled, (offset, offset), scaled)
     return canvas
 
 
-def _expected_outputs(source):
+def _expected_canonical_outputs(source):
     return {
-        "pwa-192.png": _expected_pwa_192(source),
+        name: _resize(source, size)
+        for name, size in CANONICAL_DERIVED_SIZES.items()
+    }
+
+
+def _expected_public_outputs(source):
+    return {
+        "pwa-192.png": _resize(source, 192),
         "pwa-192-maskable.png": _expected_maskable(source, 192),
         "pwa-512-maskable.png": _expected_maskable(source, 512),
     }
@@ -89,49 +119,37 @@ def _save_deterministic(image, path: Path) -> None:
     image.save(path, format="PNG", optimize=False)
 
 
-def _svg_errors(path: Path) -> list[str]:
-    text = path.read_text(encoding="utf-8")
-    lower = text.lower()
-    errors: list[str] = []
-    if "<!doctype" in lower or "<!entity" in lower:
-        errors.append(f"{path}: doctype/entity declarations are not allowed")
-    if "<script" in lower:
-        errors.append(f"{path}: embedded script is not allowed")
-    if "<foreignobject" in lower:
-        errors.append(f"{path}: foreignObject is not allowed")
-    if "javascript:" in lower:
-        errors.append(f"{path}: javascript: URL is not allowed")
-    for marker in ("href=", "src=", "url("):
-        if marker in lower:
-            for chunk in lower.split(marker)[1:]:
-                value = chunk.lstrip(" \t\r\n\"'")
-                if value.startswith("http:") or value.startswith("https:") or value.startswith("//"):
-                    errors.append(f"{path}: external reference via {marker.strip()} is not allowed")
-                    break
-    if "on" in lower and any(f" on{evt}=" in lower for evt in ("load", "click", "error")):
-        errors.append(f"{path}: inline event handler is not allowed")
-    if not lower.lstrip().startswith("<svg"):
-        errors.append(f"{path}: root element is not <svg>")
-    if "xmlns=" not in lower:
-        errors.append(f"{path}: missing xmlns")
-    if "viewbox=" not in lower:
-        errors.append(f"{path}: missing viewBox")
-    return errors
+def _remove_legacy_files() -> None:
+    for directory, names in (
+        (CANONICAL_DIR, LEGACY_CANONICAL_FILES),
+        (PUBLIC_DIR, LEGACY_PUBLIC_FILES),
+    ):
+        for name in names:
+            path = directory / name
+            if path.is_file():
+                path.unlink()
+                print(f"gen-brand-pwa: removed legacy asset {path.relative_to(ROOT)}")
 
 
-def _check_svgs() -> list[str]:
+def _legacy_errors() -> list[str]:
     errors: list[str] = []
-    for rel in ("icon.svg", "icon-light.svg"):
-        canonical = CANONICAL_DIR / rel
-        derived = PUBLIC_DIR / rel
-        if not canonical.is_file():
-            errors.append(f"missing canonical SVG {canonical}")
+    for label, directory in (
+        ("assets/brand", CANONICAL_DIR),
+        ("frontend/public", PUBLIC_DIR),
+    ):
+        if not directory.is_dir():
             continue
-        if not derived.is_file():
-            errors.append(f"missing derived SVG {derived}")
-        elif derived.read_bytes() != canonical.read_bytes():
-            errors.append(f"{derived} differs from canonical {canonical}")
-        errors.extend(_svg_errors(canonical))
+        for path in sorted(directory.rglob("*.svg")):
+            errors.append(
+                f"{path.relative_to(ROOT)}: SVG logo/favicon files are not allowed "
+                "(approved matte PNG renders only)"
+            )
+    for path in (
+        CANONICAL_DIR / "icon-light.png",
+        PUBLIC_DIR / "icon-light.png",
+    ):
+        if path.is_file():
+            errors.append(f"{path.relative_to(ROOT)}: legacy flat light icon is not allowed")
     return errors
 
 
@@ -141,14 +159,21 @@ def _write() -> int:
         source = _load_source()
     except SystemExit as exc:
         return int(exc.code)
+    CANONICAL_DIR.mkdir(parents=True, exist_ok=True)
     PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
-    for name, image in _expected_outputs(source).items():
-        _save_deterministic(image, PUBLIC_DIR / name)
-        print(f"gen-brand-pwa: wrote frontend/public/{name} ({image.width}x{image.height}, {image.mode})")
-    errors = _check_svgs()
-    for error in errors:
-        print(f"gen-brand-pwa: {error}", file=sys.stderr)
-    return 1 if errors else 0
+    _remove_legacy_files()
+    for directory, outputs in (
+        (CANONICAL_DIR, _expected_canonical_outputs(source)),
+        (PUBLIC_DIR, _expected_public_outputs(source)),
+    ):
+        for name, image in outputs.items():
+            path = directory / name
+            _save_deterministic(image, path)
+            print(
+                f"gen-brand-pwa: wrote {path.relative_to(ROOT)} "
+                f"({image.width}x{image.height}, {image.mode})"
+            )
+    return 0
 
 
 def _same_pixels(expected, actual) -> bool:
@@ -157,17 +182,13 @@ def _same_pixels(expected, actual) -> bool:
     return expected.tobytes() == actual.tobytes()
 
 
-def _check() -> int:
+def _check_directory(directory: Path, outputs: dict, label: str) -> list[str]:
     Image = _require_pillow()
     errors: list[str] = []
-    try:
-        source = _load_source()
-    except SystemExit as exc:
-        return int(exc.code)
-    for name, expected in _expected_outputs(source).items():
-        path = PUBLIC_DIR / name
+    for name, expected in outputs.items():
+        path = directory / name
         if not path.is_file():
-            errors.append(f"missing derived asset frontend/public/{name}")
+            errors.append(f"missing {label} asset {path.relative_to(ROOT)}")
             continue
         try:
             with Image.open(path) as opened:
@@ -186,18 +207,41 @@ def _check() -> int:
             errors.append(f"{name}: expected mode {expected.mode}, got {actual.mode}")
             continue
         if not _same_pixels(expected, actual):
-            errors.append(f"{name}: pixels differ from deterministic derivation of assets/brand/icon-512.png")
+            errors.append(
+                f"{label}/{name}: pixels differ from deterministic derivation of "
+                "assets/brand/icon-512.png"
+            )
         if name.endswith("-maskable.png"):
             if "A" in actual.getbands():
                 errors.append(f"{name}: maskable icon must not contain transparency")
             if actual.getpixel((0, 0)) != MASKABLE_BG:
                 errors.append(f"{name}: maskable background corner is not #142e50")
-    errors.extend(_check_svgs())
+    return errors
+
+
+def _check() -> int:
+    Image = _require_pillow()
+    errors: list[str] = []
+    try:
+        source = _load_source()
+    except SystemExit as exc:
+        return int(exc.code)
+    if source.size != (512, 512):
+        errors.append(f"assets/brand/icon-512.png: expected 512x512, got {source.size}")
+    errors.extend(
+        _check_directory(
+            CANONICAL_DIR, _expected_canonical_outputs(source), "canonical"
+        )
+    )
+    errors.extend(
+        _check_directory(PUBLIC_DIR, _expected_public_outputs(source), "derived")
+    )
+    errors.extend(_legacy_errors())
     if errors:
         for error in errors:
             print(f"gen-brand-pwa: {error}", file=sys.stderr)
         return 1
-    print("gen-brand-pwa: derived PWA assets match deterministic outputs")
+    print("gen-brand-pwa: derived brand assets match deterministic outputs")
     return 0
 
 

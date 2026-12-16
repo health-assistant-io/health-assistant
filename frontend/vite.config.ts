@@ -89,7 +89,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'icon.svg', 'icon-light.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.ico', 'icon.png', 'icon-32.png', 'icon-16.png', 'apple-touch-icon.png'],
       devOptions: {
         enabled: true,
         type: 'module'

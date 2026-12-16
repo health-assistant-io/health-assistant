@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-<rect x="3" y="4" width="26" height="19" rx="4" fill="#3a7cd7"/>
-<rect x="18" y="2" width="10" height="9" rx="2" fill="#3a7cd7"/>
-<rect x="5" y="5.5" width="22" height="10" rx="1.25" fill="#fff1d2"/>
-<rect x="2" y="7" width="28" height="22" rx="5" fill="#142e50"/>
-<defs><linearGradient id="spectrum"><stop offset="0.0" stop-color="#34d399"/><stop offset="0.3333333333333333" stop-color="#4fc6ff"/><stop offset="0.6666666666666666" stop-color="#608bff"/><stop offset="1.0" stop-color="#a37aff"/></linearGradient></defs>
-<path id="pulse" fill="none" stroke="url(#spectrum)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M5 20.083H11L12.5 21.927L15 10.25L17 25L18.6 20.083H20L22.5 17.01L25 20.083H27"/>
-</svg>

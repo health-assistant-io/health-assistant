@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -8,20 +8,40 @@ import { describe, expect, it } from 'vitest';
 const ROOT = resolve(process.cwd(), '..');
 const CANONICAL = resolve(ROOT, 'assets/brand');
 const PUBLIC = resolve(ROOT, 'frontend/public');
+const FRONTEND_SRC = resolve(ROOT, 'frontend/src');
 
 const sha256 = (path: string): string =>
   createHash('sha256').update(readFileSync(path)).digest('hex');
 
-// Exact approved kit files vendored on 2026-12-16. Pins the canonical copy
-// against accidental edits while keeping the test self-contained (no
-// dependency on an untracked sibling checkout).
+// Exact approved kit files vendored on 2026-12-16. Pins the approved matte 3D
+// PNG renders against accidental edits while keeping the test self-contained
+// (no dependency on an untracked sibling checkout).
 const APPROVED_SHA256: Record<string, string> = {
   'apple-touch-icon.png': 'c3510ea8cd7ba6b7dd40e701ad489919c03c30e9d2f0d3dcea9839f58b3b1a35',
   'favicon.ico': '9098efee00cadd8c27ffe5ced66c6c3a2460f9b3abdc2a34035016f752d778b5',
   'icon-512.png': 'e167b9a740d2c52b47c163ed76bf4da3b3dd6c652ba2cbd0e6bda63700a2f6da',
-  'icon-light.svg': '0aba0f1b9bcf0c8dd05fc4d0669b26705bdc6332a4ca8a0bbbec72098ee283e8',
-  'icon.svg': '12c3800b84cf57b5ad7b744eda15f669f62d5306e37e4d9bffdbd075e9871afa',
 };
+
+const CANONICAL_FILES = [
+  'apple-touch-icon.png',
+  'favicon.ico',
+  'icon-16.png',
+  'icon-192.png',
+  'icon-32.png',
+  'icon-512.png',
+].sort();
+
+const PUBLIC_BRAND_FILES = [
+  'apple-touch-icon.png',
+  'favicon.ico',
+  'icon-16.png',
+  'icon-32.png',
+  'icon.png',
+  'pwa-192-maskable.png',
+  'pwa-192.png',
+  'pwa-512-maskable.png',
+  'pwa-512.png',
+].sort();
 
 type PngInfo = {
   width: number;
@@ -113,26 +133,25 @@ function alphaAt(decoded: { info: PngInfo; pixels: Buffer }, x: number, y: numbe
   return decoded.pixels[offset + 3];
 }
 
-function assertSelfContainedSvg(text: string, label: string): void {
-  expect(text.trimStart().startsWith('<svg'), `${label}: root <svg>`).toBe(true);
-  expect(text, `${label}: xmlns`).toMatch(/\bxmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
-  expect(text, `${label}: viewBox`).toMatch(/\bviewBox="/);
-  expect(text, `${label}: no script`).not.toMatch(/<script\b/i);
-  expect(text, `${label}: no foreignObject`).not.toMatch(/<foreignObject\b/i);
-  expect(text, `${label}: no doctype/entity`).not.toMatch(/<!DOCTYPE|<!ENTITY/i);
-  expect(text, `${label}: no javascript URL`).not.toMatch(/javascript:/i);
-  expect(text, `${label}: no external href/src`).not.toMatch(
-    /(?:href|src)\s*=\s*["']\s*(?:https?:)?\/\//i,
-  );
-  expect(text, `${label}: no external css url()`).not.toMatch(
-    /url\(\s*["']?\s*(?:https?:)?\/\//i,
-  );
-  expect(text, `${label}: no embedded raster image`).not.toMatch(/<image\b/i);
-  expect(text, `${label}: no inline event handlers`).not.toMatch(/\son[a-z]+\s*=/i);
+function listFiles(dir: string, suffix?: string): string[] {
+  const out: string[] = [];
+  const walk = (current: string, relPrefix: string) => {
+    for (const entry of readdirSync(current)) {
+      const full = resolve(current, entry);
+      const rel = relPrefix ? `${relPrefix}/${entry}` : entry;
+      if (statSync(full).isDirectory()) {
+        walk(full, rel);
+      } else if (!suffix || entry.endsWith(suffix)) {
+        out.push(rel);
+      }
+    }
+  };
+  if (existsSync(dir)) walk(dir, '');
+  return out.sort();
 }
 
 describe('brand assets', () => {
-  it('vendors the exact approved canonical kit', () => {
+  it('vendors the exact approved canonical PNG renders', () => {
     for (const [name, expected] of Object.entries(APPROVED_SHA256)) {
       const path = resolve(CANONICAL, name);
       expect(existsSync(path), `missing canonical ${name}`).toBe(true);
@@ -140,15 +159,29 @@ describe('brand assets', () => {
     }
   });
 
+  it('keeps only raster canonical/public brand files and no SVG logos', () => {
+    expect(listFiles(CANONICAL).filter((f) => !f.endsWith('.png') && !f.endsWith('.ico'))).toEqual([]);
+    expect(listFiles(CANONICAL)).toEqual(CANONICAL_FILES);
+    for (const file of PUBLIC_BRAND_FILES) {
+      expect(existsSync(resolve(PUBLIC, file)), `missing public brand asset ${file}`).toBe(true);
+    }
+    for (const name of ['icon.svg', 'icon-light.svg', 'icon-light.png']) {
+      expect(existsSync(resolve(CANONICAL, name)), `stale canonical ${name}`).toBe(false);
+      expect(existsSync(resolve(PUBLIC, name)), `stale public ${name}`).toBe(false);
+    }
+    expect(listFiles(CANONICAL, '.svg'), 'no SVG under assets/brand').toEqual([]);
+    expect(listFiles(PUBLIC, '.svg'), 'no SVG under frontend/public').toEqual([]);
+    expect(existsSync(resolve(ROOT, 'assets/brand/icon-light.png'))).toBe(false);
+  });
+
   it('keeps copied frontend/public files byte-identical to canonical assets', () => {
     const pairs: Array<[string, string]> = [
-      ['icon.svg', 'icon.svg'],
-      ['icon-light.svg', 'icon-light.svg'],
       ['favicon.ico', 'favicon.ico'],
       ['apple-touch-icon.png', 'apple-touch-icon.png'],
-      ['icon-512.png', 'icon.png'],
-      ['icon-512.png', 'icon-light.png'],
       ['icon-512.png', 'pwa-512.png'],
+      ['icon-192.png', 'icon.png'],
+      ['icon-32.png', 'icon-32.png'],
+      ['icon-16.png', 'icon-16.png'],
     ];
     for (const [source, target] of pairs) {
       const canonical = readFileSync(resolve(CANONICAL, source));
@@ -157,18 +190,22 @@ describe('brand assets', () => {
     }
   });
 
-  it('derives transparent PWA icons with valid dimensions', () => {
-    for (const [name, size] of [
-      ['pwa-192.png', 192],
-      ['pwa-512.png', 512],
-    ] as const) {
-      const path = resolve(PUBLIC, name);
-      const decoded = decodePng(readFileSync(path));
-      expect(decoded.info.width).toBe(size);
-      expect(decoded.info.height).toBe(size);
-      expect(decoded.info.colorType).toBe(6);
-      expect(alphaAt(decoded, 0, 0)).toBe(0);
-      expect(alphaAt(decoded, size / 2, size / 2)).toBeGreaterThan(0);
+  it('ships transparent raster icons with valid dimensions and modes', () => {
+    const rasterIcons = [
+      ['icon-16.png', CANONICAL, 16],
+      ['icon-32.png', CANONICAL, 32],
+      ['icon-192.png', CANONICAL, 192],
+      ['icon.png', PUBLIC, 192],
+      ['pwa-192.png', PUBLIC, 192],
+      ['pwa-512.png', PUBLIC, 512],
+    ] as const;
+    for (const [name, dir, size] of rasterIcons) {
+      const decoded = decodePng(readFileSync(resolve(dir, name)));
+      expect(decoded.info.width, `${name} width`).toBe(size);
+      expect(decoded.info.height, `${name} height`).toBe(size);
+      expect(decoded.info.colorType, `${name} RGBA`).toBe(6);
+      expect(alphaAt(decoded, 0, 0), `${name} corner transparent`).toBe(0);
+      expect(alphaAt(decoded, size / 2, size / 2), `${name} center opaque`).toBeGreaterThan(0);
     }
   });
 
@@ -205,9 +242,9 @@ describe('brand assets', () => {
     }
   });
 
-  it('wires valid manifest, HTML and sync paths', () => {
-    const viteConfig = readFileSync(resolve(CANONICAL, '..', '..', 'frontend/vite.config.ts'), 'utf8');
-    const indexHtml = readFileSync(resolve(CANONICAL, '..', '..', 'frontend/index.html'), 'utf8');
+  it('wires valid manifest, HTML, sync and raster-only UI paths', () => {
+    const viteConfig = readFileSync(resolve(ROOT, 'frontend/vite.config.ts'), 'utf8');
+    const indexHtml = readFileSync(resolve(ROOT, 'frontend/index.html'), 'utf8');
 
     const icons = [
       { src: 'pwa-192.png', size: 192, purpose: null },
@@ -231,19 +268,41 @@ describe('brand assets', () => {
 
     const includeMatch = /includeAssets:\s*\[([^\]]*)\]/.exec(viteConfig);
     expect(includeMatch, 'includeAssets in vite.config.ts').not.toBeNull();
-    expect(includeMatch?.[1]).toContain("'favicon.ico'");
-    expect(includeMatch?.[1]).toContain("'icon.svg'");
+    for (const asset of ['favicon.ico', 'icon.png', 'icon-32.png', 'icon-16.png', 'apple-touch-icon.png']) {
+      expect(includeMatch?.[1], `includeAssets has ${asset}`).toContain(`'${asset}'`);
+    }
+    expect(includeMatch?.[1]).not.toContain('icon.svg');
+    expect(includeMatch?.[1]).not.toContain('icon-light.svg');
     expect(viteConfig).toMatch(/theme_color:\s*'#142e50'/);
     expect(viteConfig).not.toMatch(/theme_color:\s*'#3b82f6'/);
 
-    expect(indexHtml).toMatch(/<link rel="icon" type="image\/svg\+xml" href="\/icon\.svg" \/>/);
+    expect(indexHtml).toMatch(/<link rel="icon" type="image\/png" sizes="32x32" href="\/icon-32\.png" \/>/);
+    expect(indexHtml).toMatch(/<link rel="icon" type="image\/png" sizes="16x16" href="\/icon-16\.png" \/>/);
     expect(indexHtml).toMatch(/<link rel="icon" type="image\/x-icon" href="\/favicon\.ico" sizes="32x32" \/>/);
     expect(indexHtml).toMatch(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png" \/>/);
     expect(indexHtml).toMatch(/<meta name="theme-color" content="#142e50" \/>/);
-    for (const href of ['/icon.svg', '/icon-light.svg', '/favicon.ico', '/apple-touch-icon.png']) {
+    expect(indexHtml).not.toMatch(/icon\.svg|icon-light\.svg/);
+    for (const href of ['/icon-32.png', '/icon-16.png', '/favicon.ico', '/apple-touch-icon.png']) {
       expect(existsSync(resolve(PUBLIC, href.slice(1))), `public file for ${href}`).toBe(true);
     }
     expect(indexHtml).not.toMatch(/theme-color" content="#3b82f6"/);
+
+    const uiFiles = [
+      'pages/Auth/Login.tsx',
+      'pages/Auth/Setup.tsx',
+      'pages/Dashboard/Dashboard.tsx',
+      'components/layout/Header.tsx',
+      'components/layout/Sidebar.tsx',
+      'components/notifications/NotificationSettings.tsx',
+      'services/nativeNotificationService.ts',
+      'sw.ts',
+    ];
+    for (const rel of uiFiles) {
+      const source = readFileSync(resolve(FRONTEND_SRC, rel), 'utf8');
+      expect(source, `${rel}: no icon.svg reference`).not.toContain('/icon.svg');
+      expect(source, `${rel}: no icon-light.svg reference`).not.toContain('/icon-light.svg');
+      expect(source, `${rel}: uses /icon.png`).toContain('/icon.png');
+    }
 
     const serveJson = JSON.parse(readFileSync(resolve(PUBLIC, 'serve.json'), 'utf8')) as {
       headers: Array<{ headers: Array<{ key: string; value: string }> }>;
@@ -256,23 +315,23 @@ describe('brand assets', () => {
     expect(existsSync(resolve(ROOT, 'scripts/gen-brand-pwa.py'))).toBe(true);
   });
 
-  it('keeps runtime SVGs self-contained and free of the old gradient tile', () => {
-    const canonicalSvg = readFileSync(resolve(CANONICAL, 'icon.svg'), 'utf8');
-    const canonicalLightSvg = readFileSync(resolve(CANONICAL, 'icon-light.svg'), 'utf8');
-    const publicSvg = readFileSync(resolve(PUBLIC, 'icon.svg'), 'utf8');
-    const publicLightSvg = readFileSync(resolve(PUBLIC, 'icon-light.svg'), 'utf8');
+  it('documents PNG-only brand assets in docs/CHANGELOG/README', () => {
+    const readme = readFileSync(resolve(ROOT, 'README.md'), 'utf8');
+    const devDoc = readFileSync(resolve(ROOT, 'docs/DEVELOPMENT.md'), 'utf8');
+    const changelog = readFileSync(resolve(ROOT, 'CHANGELOG.md'), 'utf8');
 
-    assertSelfContainedSvg(canonicalSvg, 'assets/brand/icon.svg');
-    assertSelfContainedSvg(canonicalLightSvg, 'assets/brand/icon-light.svg');
-    expect(publicSvg).toBe(canonicalSvg);
-    expect(publicLightSvg).toBe(canonicalLightSvg);
-
-    const oldGradientSignatures = ['bgGrad', 'borderGrad', 'pulseGrad', '#1E293B', '#0F172A', '#8B5CF6'];
-    for (const svg of [canonicalSvg, canonicalLightSvg, publicSvg, publicLightSvg]) {
-      const lower = svg.toLowerCase();
-      for (const signature of oldGradientSignatures) {
-        expect(lower, `stale old-brand logo signature ${signature}`).not.toContain(signature.toLowerCase());
-      }
-    }
+    expect(readme).toContain('frontend/public/icon.png');
+    expect(readme).not.toMatch(/frontend\/public\/icon\.svg|health-light\.svg|logos\/[a-z]+\.svg/);
+    expect(readme).toContain('https://neuronection.com/logos/health.png?v=4');
+    expect(readme).toContain('https://neuronection.com/logos/career.png?v=4');
+    expect(readme).toContain('https://neuronection.com/logos/study.png?v=4');
+    expect(readme).toContain('https://neuronection.com/logos/desktop.png?v=4');
+    expect(devDoc).toContain('approved matte 3D PNG renders');
+    expect(devDoc).not.toMatch(/icon\.svg|icon-light\.svg/);
+    const unreleasedStart = changelog.indexOf('\n## [Unreleased]\n');
+    const nextRelease = changelog.indexOf('\n## [', unreleasedStart + 1);
+    const unreleasedEntry = changelog.slice(unreleasedStart, nextRelease === -1 ? undefined : nextRelease);
+    expect(unreleasedEntry).toContain('matte 3D PNG');
+    expect(unreleasedEntry).not.toMatch(/icon\.svg|icon-light\.svg|icon-light\.png/);
   });
 });

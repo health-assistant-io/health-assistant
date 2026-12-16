@@ -13,15 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Approved Neuronection brand kit rollout.** Vendored the approved
-  health-assistant marks under tracked `assets/brand/` (`icon.svg`,
-  `icon-light.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-512.png`) and
-  added `scripts/sync-brand.sh` with deterministic
-  `scripts/gen-brand-pwa.py` (Pillow) to derive `frontend/public/` copies,
-  transparent `pwa-192.png`/`pwa-512.png` and opaque `#142e50` maskable icons
-  from the approved 512 px render. `index.html` now also links
-  `/favicon.ico` and `/apple-touch-icon.png`; manifest theme color uses the
-  approved dark ink; README ecosystem logo URLs bump to `?v=3`.
+- **Approved Neuronection brand kit rollout (matte 3D PNG renders).** Vendored
+  the approved health-assistant matte 3D PNG renders under tracked
+  `assets/brand/` (`icon-512.png`, `favicon.ico`, `apple-touch-icon.png`)
+  with deterministic LANCZOS derivatives (`icon-192.png`, `icon-32.png`,
+  `icon-16.png`) and no SVG logo/favicon files, and added
+  `scripts/sync-brand.sh` with `scripts/gen-brand-pwa.py` (Pillow) to derive
+  the raster `frontend/public/` copies (`icon.png`, `icon-16/32.png`,
+  `pwa-192.png`, `pwa-512.png`, opaque `#142e50` maskable icons). Removed the
+  flat SVG/light icon files; UI/login/sidebar/dashboard/notification
+  references use `/icon.png`; `index.html` links the PNG favicons
+  `/icon-32.png` and `/icon-16.png` plus `/favicon.ico` and
+  `/apple-touch-icon.png`; manifest theme color uses the approved dark ink;
+  README logo and ecosystem logo URLs use PNG at `?v=4`.
 - **Persona media upload UX and editor polish.** The
   persona editor upgrades to `@neuronection/assistant-ui@^0.99.3`: the avatar and
   tag-logo pickers upload through `POST /api/v1/personas/media?kind=avatar|tag`

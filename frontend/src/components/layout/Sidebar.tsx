@@ -6,7 +6,6 @@ import { SidebarNav, type NavItem } from '@neuronection/assistant-ui';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { useAuthStore } from '../../store/slices/authSlice';
-import { useSettingsStore } from '../../store/slices/settingsSlice';
 import { useIsTablet, useIsShortViewport } from '../../hooks/useMediaQuery';
 import CreateMenu from '../ui/CreateMenu';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
@@ -30,7 +29,6 @@ function Sidebar() {
   const { currentPatient } = usePatientStore();
   const user = useAuthStore(state => state.user);
   const can = useAccessStore((s) => s.can);
-  const theme = useSettingsStore(state => state.theme);
   const pageHeaderConfig = useUIStore(state => state.pageHeaderConfig);
 
   const items = useMemo<NavItem[]>(
@@ -86,7 +84,7 @@ function Sidebar() {
 
           <div className={`p-6 flex items-center ${effectiveCollapsed ? 'justify-center' : 'justify-start'} mt-2 mb-4`}>
             <Link to="/" className="flex items-center space-x-3 hover:opacity-80 transition-opacity">
-              <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-9 h-9 shrink-0" alt="Health Assistant Logo" />
+              <img src="/icon.png" className="w-9 h-9 shrink-0" alt="Health Assistant Logo" />
               {!effectiveCollapsed && <h1 className="text-xl font-bold text-brand-navy dark:text-white truncate">Health Assistant</h1>}
             </Link>
           </div>

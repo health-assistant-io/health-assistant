@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# Sync the tracked canonical brand assets under assets/brand/ into the
+# Sync the tracked canonical raster brand assets under assets/brand/ into the
 # frontend public directory.
 #
+# Approved matte 3D PNG renders only: no SVG logo/favicon files are tracked
+# under assets/brand/ or frontend/public/ (SVG sources stay in the private
+# design kit).
+#
 # Canonical copies (byte-identical) -> frontend/public/:
-#   icon.svg             -> icon.svg
-#   icon-light.svg       -> icon-light.svg
+#   icon-192.png         -> icon.png
+#   icon-32.png          -> icon-32.png
+#   icon-16.png          -> icon-16.png
+#   icon-512.png         -> pwa-512.png
 #   favicon.ico          -> favicon.ico
 #   apple-touch-icon.png -> apple-touch-icon.png
-#   icon-512.png         -> icon.png, icon-light.png, pwa-512.png
 #
 # Deterministic raster derivations (Pillow required; see
-# scripts/gen-brand-pwa.py) -> frontend/public/:
-#   pwa-192.png, pwa-192-maskable.png, pwa-512-maskable.png
+# scripts/gen-brand-pwa.py):
+#   assets/brand/icon-16.png, icon-32.png, icon-192.png (from approved 512)
+#   frontend/public/pwa-192.png, pwa-192-maskable.png, pwa-512-maskable.png
 #
 # Usage:
 #   bash scripts/sync-brand.sh           # rewrite the derived frontend/public files
@@ -46,26 +52,25 @@ else
   PY="python3"
 fi
 
-CANONICAL_FILES=(icon.svg icon-light.svg favicon.ico apple-touch-icon.png icon-512.png)
-for file in "${CANONICAL_FILES[@]}"; do
-  if [[ ! -f "$CANONICAL_DIR/$file" ]]; then
-    echo "sync-brand: missing canonical asset assets/brand/$file" >&2
-    exit 1
-  fi
-done
+CANONICAL_FILES=(favicon.ico apple-touch-icon.png icon-512.png icon-16.png icon-32.png icon-192.png)
 
 # src:dst pairs copied byte-identically.
 PAIRS=(
-  "icon.svg:icon.svg"
-  "icon-light.svg:icon-light.svg"
   "favicon.ico:favicon.ico"
   "apple-touch-icon.png:apple-touch-icon.png"
-  "icon-512.png:icon.png"
-  "icon-512.png:icon-light.png"
   "icon-512.png:pwa-512.png"
+  "icon-192.png:icon.png"
+  "icon-32.png:icon-32.png"
+  "icon-16.png:icon-16.png"
 )
 
 if [[ "$CHECK" -eq 1 ]]; then
+  for file in "${CANONICAL_FILES[@]}"; do
+    if [[ ! -f "$CANONICAL_DIR/$file" ]]; then
+      echo "sync-brand: missing canonical asset assets/brand/$file" >&2
+      exit 1
+    fi
+  done
   status=0
   for pair in "${PAIRS[@]}"; do
     src="$CANONICAL_DIR/${pair%%:*}"
@@ -87,6 +92,17 @@ if [[ "$CHECK" -eq 1 ]]; then
   exit "$status"
 fi
 
+# Write mode: generate the deterministic canonical derivatives + public PWA
+# outputs first, then verify and copy the byte-identical canonical assets.
+"$PY" "$ROOT/scripts/gen-brand-pwa.py"
+
+for file in "${CANONICAL_FILES[@]}"; do
+  if [[ ! -f "$CANONICAL_DIR/$file" ]]; then
+    echo "sync-brand: missing canonical asset assets/brand/$file" >&2
+    exit 1
+  fi
+done
+
 mkdir -p "$PUBLIC_DIR"
 for pair in "${PAIRS[@]}"; do
   src="$CANONICAL_DIR/${pair%%:*}"
@@ -95,5 +111,7 @@ for pair in "${PAIRS[@]}"; do
   echo "sync-brand: copied assets/brand/${pair%%:*} -> frontend/public/${pair##*:}"
 done
 
-"$PY" "$ROOT/scripts/gen-brand-pwa.py"
+# Drop legacy flat SVG/light icon files from public if they linger.
+rm -f "$PUBLIC_DIR/icon.svg" "$PUBLIC_DIR/icon-light.svg" "$PUBLIC_DIR/icon-light.png"
+
 echo "sync-brand: brand assets synced"
