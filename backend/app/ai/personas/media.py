@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import hashlib
 import io
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -29,7 +31,6 @@ from app.models.persona_model import (
     AIPersonaMediaAsset,
     AIPersonaVersion,
 )
-from app.models.user_model import UserModel
 from app.storage.persona_media import PersonaMediaStorage, persona_media_key
 
 AVATAR_MAX_BYTES = 98304
@@ -498,12 +499,17 @@ def strip_media(avatar: Any, tags: Any) -> tuple[Any, list[dict[str, Any]]]:
 
 
 async def referenced_asset_ids(db: AsyncSession, tenant_id: UUID) -> set[str]:
-    """Asset ids still referenced by any persona/draft/version in this tenant."""
+    """Asset ids still referenced by this tenant or any system persona.
+
+    System personas belong to every tenant (seed rows have ``created_by=NULL``
+    and an admin-authored system row may have been created in another tenant),
+    so their media must always be treated as referenced from the perspective of
+    any tenant reclaiming its own asset rows.
+    """
     refs: set[str] = set()
-    tenant_user_ids = select(UserModel.id).where(UserModel.tenant_id == tenant_id)
     persona_filter = or_(
         AIPersona.tenant_id == tenant_id,
-        and_(AIPersona.scope == "system", AIPersona.created_by.in_(tenant_user_ids)),
+        AIPersona.scope == "system",
     )
     persona_rows = (
         await db.execute(select(AIPersona.avatar, AIPersona.tags).where(persona_filter))
@@ -574,6 +580,18 @@ def delete_stored_keys(
     return removed
 
 
+def delete_object_entries(
+    entries: Iterable[tuple[UUID, str]], *, storage: PersonaMediaStorage | None = None
+) -> int:
+    """Delete newly-written ``(tenant_id, object_key)`` entries after rollback."""
+    store = storage or PersonaMediaStorage()
+    removed = 0
+    for _tenant_id, key in entries:
+        if store.delete(key):
+            removed += 1
+    return removed
+
+
 async def reclaim_unreferenced_assets(
     tenant_id: UUID | None,
     candidate_ids: Iterable[str] | None = None,
@@ -594,10 +612,126 @@ async def reclaim_unreferenced_assets(
     return len(keys)
 
 
+async def reclaim_unreferenced_asset_ids(
+    candidate_ids: Iterable[str] | None,
+    *,
+    storage: PersonaMediaStorage | None = None,
+) -> int:
+    """Reclaim exact asset ids across every owning tenant (system personas).
+
+    System personas have no tenant of their own; their assets may live under
+    different system admins' tenants. Reclaiming each matching row in its
+    owning tenant keeps cleanup correct when another system admin drops a
+    draft/media reference.
+    """
+    wanted = {asset_id for asset_id in (candidate_ids or ()) if asset_id_valid(asset_id)}
+    if not wanted:
+        return 0
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+
+    keys: list[tuple[str, str]] = []
+    with tenant_context.system_scope("persona-media-reclaim"):
+        async with AsyncSessionLocal() as db:
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(AIPersonaMediaAsset.asset_id.in_(wanted))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            by_tenant: dict[UUID, set[str]] = {}
+            for row in rows:
+                by_tenant.setdefault(row.tenant_id, set()).add(row.asset_id)
+            for owner_tenant, asset_ids in by_tenant.items():
+                keys.extend(
+                    await cleanup_asset_rows(db, tenant_id=owner_tenant, candidate_ids=asset_ids)
+                )
+            await db.commit()
+    delete_stored_keys(keys, storage=storage)
+    return len(keys)
+
+
+ORPHAN_ASSET_TTL = timedelta(hours=24)
+
+
+async def sweep_orphan_assets(
+    *,
+    max_age: timedelta = ORPHAN_ASSET_TTL,
+    now: datetime | None = None,
+    dry_run: bool = False,
+    storage: PersonaMediaStorage | None = None,
+) -> dict[str, int]:
+    """Reclaim unreferenced uploads older than ``max_age`` across tenants.
+
+    Uploads made in the editor but never attached to a persona (or left by a
+    failed save) are content-addressed rows with no persona/draft/version
+    reference. The sweep is reference-aware: any asset referenced by any
+    persona, draft or version (including system personas globally) is kept.
+    """
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+
+    cutoff = (now or datetime.now(UTC)) - max_age
+    keys: list[tuple[str, str]] = []
+    scanned = 0
+    removed = 0
+    with tenant_context.system_scope("persona-media-orphan-sweep"):
+        async with AsyncSessionLocal() as db:
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(AIPersonaMediaAsset.created_at < cutoff)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            by_tenant: dict[UUID, list[str]] = {}
+            for row in rows:
+                by_tenant.setdefault(row.tenant_id, []).append(row.asset_id)
+                scanned += 1
+            for tenant_id, asset_ids in by_tenant.items():
+                if dry_run:
+                    refs = await referenced_asset_ids(db, tenant_id)
+                    removed += len({asset_id for asset_id in asset_ids if asset_id not in refs})
+                else:
+                    cleaned = await cleanup_asset_rows(
+                        db, tenant_id=tenant_id, candidate_ids=asset_ids
+                    )
+                    keys.extend(cleaned)
+                    removed += len(cleaned)
+            if dry_run:
+                await db.rollback()
+            else:
+                await db.commit()
+    removed_objects = 0
+    if keys and not dry_run:
+        removed_objects = delete_stored_keys(keys, storage=storage)
+    return {
+        "scanned": scanned,
+        "removed_assets": removed,
+        "removed_objects": removed_objects,
+    }
+
+
 async def assets_with_bytes(
-    db: AsyncSession, *, tenant_id: UUID, avatar: Any, tags: Any
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    avatar: Any,
+    tags: Any,
+    cross_tenant_allowed: set[str] | None = None,
 ) -> dict[tuple[str, str], AIPersonaMediaAsset]:
-    """Load and validate every asset reference; return rows keyed by (kind, id)."""
+    """Load and validate every asset reference; return rows keyed by (kind, id).
+
+    ``cross_tenant_allowed`` is the closed set of asset ids already referenced
+    by a system persona being edited/restored/duplicated; only those may be
+    resolved from another tenant's row (system media is stored under the
+    uploading system admin's tenant).
+    """
     refs = extract_asset_refs(avatar, tags)
     if not refs:
         return {}
@@ -616,6 +750,8 @@ async def assets_with_bytes(
             .scalars()
             .first()
         )
+        if row is None and cross_tenant_allowed and asset_id in cross_tenant_allowed:
+            row = await find_cross_tenant_asset(asset_id=asset_id, kind=kind)
         if row is None:
             other = (
                 (
@@ -674,6 +810,286 @@ async def find_any_asset_for_kinds(
     return list(result.scalars().all())
 
 
+def _persona_visible_for_media(persona: AIPersona, role: str | None) -> bool:
+    if persona.deleted_at is not None:
+        return False
+    if persona.scope == "system":
+        return persona.status == "published" or role == "SYSTEM_ADMIN"
+    if persona.scope == "tenant":
+        return persona.status == "published" or role in {"ADMIN", "MANAGER", "SYSTEM_ADMIN"}
+    return persona.status != "archived"
+
+
+def _persona_draft_visible_for_media(persona: AIPersona, role: str | None) -> bool:
+    if persona.scope == "system":
+        return role == "SYSTEM_ADMIN"
+    if persona.scope == "tenant":
+        return role in {"ADMIN", "MANAGER", "SYSTEM_ADMIN"}
+    return False
+
+
+async def visible_media_asset_refs(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    user_id: UUID | None,
+    role: str | None,
+) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+    """Return (visible refs, system-persona refs) for media authorization.
+
+    A private user persona's media is visible only to its owner; tenant
+    personas follow the user-visible published rule plus admin draft reads;
+    system personas are global when published and admin-visible otherwise.
+    """
+    persona_filter = or_(
+        and_(AIPersona.scope == "system", AIPersona.deleted_at.is_(None)),
+        and_(
+            AIPersona.scope == "tenant",
+            AIPersona.tenant_id == tenant_id,
+            AIPersona.deleted_at.is_(None),
+        ),
+        and_(
+            AIPersona.scope == "user",
+            AIPersona.tenant_id == tenant_id,
+            AIPersona.user_id == user_id,
+            AIPersona.deleted_at.is_(None),
+        ),
+    )
+    personas = list((await db.execute(select(AIPersona).where(persona_filter))).scalars().all())
+    visible_refs: set[tuple[str, str]] = set()
+    system_refs: set[tuple[str, str]] = set()
+    draft_persona_ids: list[UUID] = []
+    for persona in personas:
+        if not _persona_visible_for_media(persona, role):
+            continue
+        refs = set(extract_asset_refs(persona.avatar, persona.tags))
+        visible_refs.update(refs)
+        if persona.scope == "system":
+            system_refs.update(refs)
+        if _persona_draft_visible_for_media(persona, role):
+            draft_persona_ids.append(persona.id)
+    if draft_persona_ids:
+        drafts = (
+            (
+                await db.execute(
+                    select(AIPersonaDraft).where(AIPersonaDraft.persona_id.in_(draft_persona_ids))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        scope_by_persona = {persona.id: persona.scope for persona in personas}
+        for draft in drafts:
+            refs = set(extract_asset_refs(draft.avatar, draft.tags))
+            visible_refs.update(refs)
+            if scope_by_persona.get(draft.persona_id) == "system":
+                system_refs.update(refs)
+    return visible_refs, system_refs
+
+
+async def authorized_media_asset_rows(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    user_id: UUID | None,
+    role: str | None,
+    asset_id: str,
+) -> list[AIPersonaMediaAsset]:
+    """Return asset rows the caller may read for ``asset_id``.
+
+    Caller-tenant rows are readable when the caller uploaded the asset or the
+    asset is referenced by a persona visible to the caller. Another tenant's
+    row is readable only when a visible system persona references the same
+    kind+digest (system personas are global and may be authored by a system
+    admin whose personal tenant differs from the caller's).
+    """
+    if not asset_id_valid(asset_id):
+        return []
+    visible_refs, system_refs = await visible_media_asset_refs(
+        db, tenant_id=tenant_id, user_id=user_id, role=role
+    )
+
+    def allowed(row: AIPersonaMediaAsset) -> bool:
+        ref = (str(row.kind), row.asset_id)
+        if row.tenant_id == tenant_id:
+            return (user_id is not None and row.created_by == user_id) or ref in visible_refs
+        return ref in system_refs
+
+    rows = list(
+        (
+            await db.execute(
+                select(AIPersonaMediaAsset).where(AIPersonaMediaAsset.asset_id == asset_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    selected: dict[tuple[str, str], AIPersonaMediaAsset] = {}
+    for row in rows:
+        if allowed(row):
+            selected[(str(row.tenant_id), str(row.id))] = row
+
+    target_system_refs = {ref for ref in system_refs if ref[1] == asset_id}
+    covered = {(str(row.kind), row.asset_id) for row in selected.values()}
+    if target_system_refs and not target_system_refs.issubset(covered):
+        from app.core import tenant_context
+        from app.core.database import AsyncSessionLocal
+
+        with tenant_context.system_scope("persona-media-read"):
+            async with AsyncSessionLocal() as system_db:
+                all_rows = (
+                    (
+                        await system_db.execute(
+                            select(AIPersonaMediaAsset).where(
+                                AIPersonaMediaAsset.asset_id == asset_id
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+        for row in all_rows:
+            ref = (str(row.kind), row.asset_id)
+            if row.tenant_id == tenant_id:
+                if allowed(row):
+                    selected.setdefault((str(row.tenant_id), str(row.id)), row)
+            elif ref in target_system_refs:
+                selected.setdefault((str(row.tenant_id), str(row.id)), row)
+    return list(selected.values())
+
+
+async def find_cross_tenant_asset(
+    *,
+    asset_id: str,
+    kind: str,
+) -> AIPersonaMediaAsset | None:
+    """System-scoped lookup for an already-authorized system persona asset."""
+    if not asset_id_valid(asset_id):
+        return None
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+
+    with tenant_context.system_scope("persona-media-asset-lookup"):
+        async with AsyncSessionLocal() as system_db:
+            return (
+                (
+                    await system_db.execute(
+                        select(AIPersonaMediaAsset)
+                        .where(
+                            AIPersonaMediaAsset.asset_id == asset_id,
+                            AIPersonaMediaAsset.kind == kind,
+                        )
+                        .order_by(AIPersonaMediaAsset.created_at)
+                        .limit(1)
+                    )
+                )
+                .scalars()
+                .first()
+            )
+
+
+async def rehome_missing_media_assets(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    actor_id: UUID | None,
+    avatar: Any,
+    tags: Any,
+    storage: PersonaMediaStorage | None = None,
+) -> list[tuple[UUID, str]]:
+    """Ensure every referenced asset row/blob exists in ``tenant_id``.
+
+    Used when duplicating a published system persona into a user/tenant (or
+    another system admin's) scope: system media rows live under the uploading
+    system admin's tenant, so the copy needs destination-tenant rows and
+    content-addressed blobs to stay tenant-isolated. Existing destination rows
+    and pre-existing content-addressed objects are reused (dedupe by content
+    digest + kind) and never reported as newly written.
+
+    Returns the newly written ``(tenant_id, object_key)`` entries so the caller
+    can delete them if a later step in the transaction fails and rolls back.
+    """
+    refs = extract_asset_refs(avatar, tags)
+    if not refs:
+        return []
+    store = storage or PersonaMediaStorage()
+    copied_objects: list[tuple[UUID, str]] = []
+    try:
+        for kind, asset_id in refs:
+            existing = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == tenant_id,
+                            AIPersonaMediaAsset.asset_id == asset_id,
+                            AIPersonaMediaAsset.kind == kind,
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if existing is not None:
+                continue
+            source = await find_cross_tenant_asset(asset_id=asset_id, kind=kind)
+            if source is None:
+                raise MediaError(
+                    "media_asset_not_found",
+                    "Media asset was not found in this tenant.",
+                    fields=[{"field": "avatar" if kind == "avatar" else "tags"}],
+                )
+            if source.tenant_id == tenant_id:
+                continue
+            canonical = read_asset_bytes(source, storage=store)
+            thumb = read_asset_bytes(source, thumb=True, storage=store)
+            if canonical is None or thumb is None:
+                raise MediaError(
+                    "media_asset_not_found",
+                    "Media asset bytes are unavailable.",
+                    fields=[{"field": "avatar" if kind == "avatar" else "tags"}],
+                )
+            full_key = persona_media_key(tenant_id, asset_id)
+            thumb_key = persona_media_key(tenant_id, asset_id, thumb=True, kind=kind)
+            for object_key, payload, content_type in (
+                (full_key, canonical, source.content_type),
+                (thumb_key, thumb, source.thumb_content_type),
+            ):
+                if store.exists(object_key):
+                    continue
+                try:
+                    store.put(object_key, payload, content_type=content_type)
+                except Exception:
+                    with contextlib.suppress(Exception):
+                        store.delete(object_key)
+                    raise
+                copied_objects.append((tenant_id, object_key))
+            row = AIPersonaMediaAsset(
+                tenant_id=tenant_id,
+                asset_id=asset_id,
+                kind=kind,
+                content_type=source.content_type,
+                width=source.width,
+                height=source.height,
+                bytes=len(canonical),
+                sha256=source.sha256,
+                object_key=full_key,
+                thumb_content_type=source.thumb_content_type,
+                thumb_width=source.thumb_width,
+                thumb_height=source.thumb_height,
+                thumb_bytes=len(thumb),
+                thumb_sha256=source.thumb_sha256,
+                thumb_object_key=thumb_key,
+                created_by=actor_id,
+            )
+            db.add(row)
+            await db.flush()
+    except Exception:
+        with contextlib.suppress(Exception):
+            delete_object_entries(copied_objects, storage=store)
+        raise
+    return copied_objects
+
+
 async def create_or_get_asset(
     db: AsyncSession,
     *,
@@ -689,8 +1105,13 @@ async def create_or_get_asset(
     storage = PersonaMediaStorage()
     full_key = persona_media_key(tenant_id, processed.asset_id)
     thumb_key = persona_media_key(tenant_id, processed.asset_id, thumb=True, kind=processed.kind)
-    storage.put(full_key, processed.canonical, content_type=processed.content_type)
-    storage.put(thumb_key, processed.thumb, content_type=processed.content_type)
+    try:
+        storage.put(full_key, processed.canonical, content_type=processed.content_type)
+        storage.put(thumb_key, processed.thumb, content_type=processed.content_type)
+    except Exception:
+        with contextlib.suppress(Exception):
+            delete_stored_keys([(full_key, thumb_key)], storage=storage)
+        raise
     row = AIPersonaMediaAsset(
         tenant_id=tenant_id,
         asset_id=processed.asset_id,

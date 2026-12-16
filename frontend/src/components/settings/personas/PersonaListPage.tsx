@@ -573,7 +573,8 @@ export function PersonaListPage({ scope }: PersonaListPageProps) {
         }
         onVersionHistory={
           scope !== 'user'
-            ? (item) => navigate(`${personaEditorPath(scope, item.id)}?history=1`)
+            ? (item) =>
+                navigate(`${personaEditorPath(scope, item.id)}?history=1#persona-section-history`)
             : undefined
         }
         renderActions={(item) => {

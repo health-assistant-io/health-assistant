@@ -1,4 +1,4 @@
-"""Celery beat ops tasks (C4.7 backup health)."""
+"""Celery beat ops tasks (C4.7 backup health, persona media orphan sweep)."""
 
 from celery.utils.log import get_task_logger
 
@@ -45,3 +45,20 @@ async def check_backup_health():
         return result
     finally:
         await db.close()
+
+
+@celery_app.task
+@async_task
+async def sweep_orphan_persona_assets():
+    """Reclaim unreferenced persona media uploads older than the TTL."""
+    from app.ai.personas.media import sweep_orphan_assets
+
+    result = await sweep_orphan_assets()
+    if result["removed_assets"]:
+        logger.info(
+            "Persona media orphan sweep removed %d asset(s) / %d object(s) (scanned=%d)",
+            result["removed_assets"],
+            result["removed_objects"],
+            result["scanned"],
+        )
+    return result

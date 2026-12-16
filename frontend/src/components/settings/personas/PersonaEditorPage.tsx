@@ -27,9 +27,12 @@ import {
   getPersonaLocales,
   getPersonaLocalesForScope,
   getPersonaTools,
+  isPersonaMediaFallbackError,
   listPersonaTools,
   listPersonaVersions,
   personaErrorDetail,
+  personaErrorStatus,
+  personaMediaErrorCode,
   previewPersona,
   publishPersona,
   restorePersonaVersion,
@@ -72,6 +75,7 @@ import {
   TextDiffView,
   Textarea,
   ToolAccessMatrix,
+  encodeImageFile,
   safePersonaDataUrl,
   type PersonaLocaleRow,
   type PersonaMediaValue,
@@ -148,7 +152,40 @@ function cloneDraft(draft: PersonaDraft): PersonaDraft {
   return JSON.parse(JSON.stringify(draft)) as PersonaDraft;
 }
 
-const SECTION_KEYS = ['locales', 'tools', 'tool_rules', 'generation', 'json', 'changes'] as const;
+function mediaUploadErrorMessageKey(error: unknown): string {
+  const status = personaErrorStatus(error);
+  const code = personaMediaErrorCode(error);
+  if (status === 401 || status === 403) return 'persona_editor.upload_error_auth';
+  if (status === 429) return 'persona_editor.upload_error_rate_limit';
+  if (status === 400 || status === 413 || status === 415 || status === 422) {
+    return 'persona_editor.upload_error_validation';
+  }
+  if (status !== null && status >= 500) return 'persona_editor.upload_error_server';
+  if (
+    code === 'media_too_large' ||
+    code === 'avatar_too_large' ||
+    code === 'tag_image_too_large'
+  ) {
+    return 'persona_editor.image_too_large';
+  }
+  if (
+    code === 'avatar_invalid' ||
+    code === 'tag_invalid' ||
+    code === 'tag_image_invalid' ||
+    code === 'avatar_type_mismatch' ||
+    code === 'tag_image_type_mismatch' ||
+    code === 'media_kind_invalid' ||
+    code === 'media_asset_not_found' ||
+    code === 'media_asset_kind_mismatch' ||
+    code === 'media_aggregate_too_large'
+  ) {
+    return 'persona_editor.upload_error_validation';
+  }
+  return 'persona_editor.upload_failed';
+}
+
+const SECTION_KEYS = ['locales', 'tools', 'tool_rules', 'generation', 'json'] as const;
+const HISTORY_SECTION_ID = 'persona-section-history';
 
 function SummaryRow({
   sectionKey,
@@ -272,6 +309,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
     changes: false,
   });
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const openPublishHandled = useRef(false);
   const openHistoryHandled = useRef(false);
   const historySectionRef = useRef<HTMLDivElement>(null);
@@ -1016,19 +1054,39 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
 
   const activeLocaleRow = draft.locale_variants[activeLocale];
 
-  useEffect(() => {
+  const hashSectionKey = useMemo(() => {
     const rawHash = location.hash.replace(/^#/, '');
-    if (!rawHash.startsWith('persona-section-')) return;
+    if (rawHash === HISTORY_SECTION_ID) return 'history';
+    if (!rawHash.startsWith('persona-section-')) return null;
     const key = rawHash.slice('persona-section-'.length);
-    if (!(SECTION_KEYS as readonly string[]).includes(key)) return;
-    setOpenSections((current) => (current[key] ? current : { ...current, [key]: true }));
+    return (SECTION_KEYS as readonly string[]).includes(key) ? key : null;
   }, [location.hash]);
+
+  useEffect(() => {
+    if (loading || !hashSectionKey || hashSectionKey === 'history') return;
+    if (!openSections[hashSectionKey]) {
+      setOpenSections((current) =>
+        current[hashSectionKey] ? current : { ...current, [hashSectionKey]: true },
+      );
+      return;
+    }
+    const section = document.getElementById(`persona-section-${hashSectionKey}`);
+    section?.scrollIntoView?.({ block: 'start' });
+  }, [hashSectionKey, loading, openSections]);
+
+  useEffect(() => {
+    if (loading || hashSectionKey !== 'history') return;
+    const section = historySectionRef.current;
+    section?.scrollIntoView?.({ block: 'start' });
+    section?.focus?.();
+  }, [hashSectionKey, loading]);
 
   const toggleSection = useCallback(
     (key: string) => {
       const nextOpen = !openSections[key];
       setOpenSections((current) => ({ ...current, [key]: nextOpen }));
       setCopyStatus(null);
+      if (!(SECTION_KEYS as readonly string[]).includes(key)) return;
       navigate(
         {
           pathname: location.pathname,
@@ -1037,22 +1095,42 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         },
         { replace: true },
       );
+      if (nextOpen) {
+        window.requestAnimationFrame?.(() => {
+          document
+            .getElementById(`persona-section-${key}`)
+            ?.scrollIntoView?.({ block: 'start' });
+        });
+      }
     },
     [location.pathname, location.search, navigate, openSections],
   );
 
   const handleUpload = useCallback<PersonaUploadHandler>(
     async (file, context) => {
-      const uploaded = await uploadPersonaMedia(context.kind, file, {
-        onProgress: (percent) => context.onProgress(percent),
-      });
-      return {
-        asset_id: uploaded.asset_id,
-        url: uploaded.url,
-        thumb_url: uploaded.thumb_url,
-      };
+      setUploadError(null);
+      try {
+        const uploaded = await uploadPersonaMedia(context.kind, file, {
+          onProgress: (percent) => context.onProgress(percent),
+        });
+        return {
+          asset_id: uploaded.asset_id,
+          url: uploaded.url,
+          thumb_url: uploaded.thumb_url,
+        };
+      } catch (error) {
+        if (isPersonaMediaFallbackError(error)) {
+          return encodeImageFile(file, {
+            size: context.size,
+            maxBytes: context.maxBytes,
+            crop: context.crop,
+          });
+        }
+        setUploadError(t(mediaUploadErrorMessageKey(error)));
+        throw error;
+      }
     },
-    [],
+    [t],
   );
 
   const packPreview = useMemo(
@@ -1138,11 +1216,14 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
       : scope === 'tenant'
         ? '/admin/tenant/ai-config'
         : '/admin/system/ai-config';
-  const sourceDescription = persona?.description ?? '';
-  const descriptionCustom = Boolean(persona && draft.description !== sourceDescription);
+  const sourceDescription = persona?.source_description ?? null;
+  const descriptionSource = Boolean(
+    persona && sourceDescription !== null && draft.description === sourceDescription,
+  );
   const descriptionFallback = Boolean(
     persona && sourceDescription && draft.description.trim() === '',
   );
+  const descriptionCustom = Boolean(persona && !descriptionSource);
   const avatarValue: PersonaMediaValue = draft.avatar_asset
     ? {
         asset_id: draft.avatar_asset.asset_id,
@@ -1488,6 +1569,16 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         </p>
       )}
 
+      {uploadError && (
+        <p
+          className="text-sm text-[var(--as-danger)]"
+          role="alert"
+          data-testid="persona-upload-error"
+        >
+          {uploadError}
+        </p>
+      )}
+
       {Object.keys(fieldErrors).length > 0 && (
         <ul className="space-y-1 text-sm text-[var(--as-danger)]" role="alert">
           {Object.entries(fieldErrors).map(([field, message]) => (
@@ -1511,7 +1602,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
             accent={draft.accent}
             disabled={!editable}
             onUpload={handleUpload}
-            fallbackToEncode
+            fallbackToEncode={false}
             onChange={(avatar) => {
               if (!avatar) {
                 updateDraft({ avatar: null, avatar_asset: null });
@@ -1561,6 +1652,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
               disabled={!editable}
               error={fieldErrors.name}
               hint={t('persona_editor.name_hint')}
+              dir="auto"
               onChange={(event) => updateDraft({ name: event.target.value })}
               placeholder={t('persona_editor.name_placeholder')}
             />
@@ -1589,6 +1681,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                 disabled={!editable}
                 error={fieldErrors.description}
                 hint={t('persona_editor.description_hint')}
+                dir="auto"
                 onChange={(event) => updateDraft({ description: event.target.value })}
               />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--as-muted-fg)]">
@@ -1613,17 +1706,19 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                         {t('persona_editor.description_source')}
                       </span>
                     )}
-                    {(descriptionCustom || descriptionFallback) && editable && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => updateDraft({ description: sourceDescription })}
-                        className="max-sm:min-h-11"
-                      >
-                        {t('persona_editor.reset_to_source')}
-                      </Button>
-                    )}
+                    {sourceDescription !== null &&
+                      (descriptionCustom || descriptionFallback) &&
+                      editable && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => updateDraft({ description: sourceDescription })}
+                          className="max-sm:min-h-11"
+                        >
+                          {t('persona_editor.reset_to_source')}
+                        </Button>
+                      )}
                   </span>
                 )}
               </div>
@@ -1638,7 +1733,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
             maxTags={PERSONA_MAX_TAGS}
             disabled={!editable}
             onUpload={handleUpload}
-            fallbackToEncode
+            fallbackToEncode={false}
             labels={{
               label: t('persona_editor.tags'),
               hint: (max) => t('persona_editor.tags_hint', { max }),
@@ -1699,6 +1794,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
               disabled={!editable}
               error={fieldErrors.language_notes}
               hint={t('persona_editor.language_notes_hint')}
+              dir="auto"
               onChange={(event) => updateDraft({ language_notes: event.target.value })}
             />
           </div>
@@ -2187,9 +2283,10 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
       {scope !== 'user' && personaId && (
         <div
           ref={historySectionRef}
+          id={HISTORY_SECTION_ID}
           tabIndex={-1}
           data-testid="persona-history-section"
-          className="mt-6 focus:outline-none"
+          className="mt-6 scroll-mt-4 focus:outline-none"
         >
           <h3
             id="persona-versions-heading"

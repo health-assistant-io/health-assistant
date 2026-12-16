@@ -12,7 +12,7 @@ Cross-VM mechanics live in the canonical runbook:
 `health-assistant-<timestamp>.tar.gz`:
 
 - `database.dump` — `pg_dump` custom format of the Postgres database
-- `uploads.tar.gz` — the uploads volume (documents, OCR artifacts, persona media blobs/thumbnails under `tenants/<tenant>/persona-media/`; cloud object-store profiles keep those objects provider-durable)
+- `uploads.tar.gz` — the uploads volume when local storage is active (documents, OCR artifacts, persona media blobs/thumbnails under `tenants/<tenant>/persona-media/`); cloud object-store profiles skip this tarball and keep objects provider-durable in the configured bucket.
 - `manifest.json` — contents + versions (ledger row in the `backup_runs` table)
 
 Archives contain the root `.env` (mode 600) and are secret material: encrypt them whenever they leave the host, and never share one unencrypted.
@@ -65,9 +65,13 @@ configured SMTP email, when present); repeated polls of the same state stay quie
 bash scripts/restore.sh <archive.tar.gz> --target health_restored --yes [--with-env]
 ```
 
-Restores into a **throwaway** database and never writes the live database or
-the uploads/object store; the switchover is a deliberate, separate step (see
-`docker/README.md`). `--with-env` writes the archived env beside the live one
+Restores the database dump into a **throwaway** database and never writes the
+live database or the uploads/object store. The archived `uploads.tar.gz`
+(including persona media blobs/thumbnails) is not extracted by `restore.sh`,
+and cloud object-store bytes are not restored by it either: restore or
+re-point the uploads volume/object store separately before cutover, or
+affected persona media will be missing. The switchover is a deliberate,
+separate step (see `docker/README.md`). `--with-env` writes the archived env beside the live one
 as `.env.restored` (mode 600, key-level diff, never over the live file).
 Encrypted archives (`.enc`) decrypt with `BACKUP_ENCRYPTION_KEY` (OpenSSL) or
 an age identity (`AGE_IDENTITY`, default `~/.config/age/keys.txt`).

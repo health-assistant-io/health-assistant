@@ -114,5 +114,9 @@ celery_app.conf.update(
             "task": "app.workers.ops_tasks.check_backup_health",
             "schedule": 3600.0,  # hourly — stale is >48h, alert once per transition
         },
+        "sweep-orphan-persona-assets-daily": {
+            "task": "app.workers.ops_tasks.sweep_orphan_persona_assets",
+            "schedule": 86400.0,  # daily — 24 h TTL for unsaved editor uploads
+        },
     },
 )

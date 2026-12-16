@@ -460,6 +460,8 @@ class PersonaRead(BaseModel):
     status: str
     copyable: bool
     forked_from_id: UUID | None = None
+    created_by: UUID | None = None
+    source_description: str | None = None
     current_version_id: UUID | None = None
     has_draft: bool = False
     draft_revision: int | None = None
@@ -615,6 +617,7 @@ def persona_read(
     draft: AIPersonaDraft | None = None,
     media_enabled: bool = True,
     thumb_media: bool = False,
+    source_description: str | None = None,
 ) -> PersonaRead:
     name = draft.name if draft is not None else persona.name
     description = draft.description if draft is not None else persona.description
@@ -646,6 +649,8 @@ def persona_read(
         status=persona.status,
         copyable=persona.copyable,
         forked_from_id=persona.forked_from_id,
+        created_by=persona.created_by,
+        source_description=source_description,
         current_version_id=persona.current_version_id,
         has_draft=draft is not None,
         draft_revision=draft.revision if draft is not None else None,

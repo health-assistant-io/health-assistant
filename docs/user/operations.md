@@ -70,7 +70,10 @@ bash scripts/restore.sh /path/to/<archive>.tar.gz \
   --target <throwaway-db> --with-env --yes
 ```
 
-Follow the cutover steps the script prints after verification passes.
+Follow the cutover steps the script prints after verification passes. The
+uploads volume (including persona media blobs/thumbnails) and cloud object
+store are not restored by the script — restore or re-point them separately
+before switching over.
 
 
 In both modes `--with-env` places the archived environment beside the live file

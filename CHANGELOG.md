@@ -17,24 +17,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   persona editor upgrades to `@neuronection/assistant-ui@^0.99.3`: the avatar and
   tag-logo pickers upload through `POST /api/v1/personas/media?kind=avatar|tag`
   with multipart progress, typed error handling, drag/drop, paste, square
-  crop/zoom and seamless client data-URL fallback when the endpoint is
-  unavailable, fails or `ai.personas_media_upload_enabled` is disabled; removing
-  clears asset refs and contract `{asset_id, url}` avatar / tag `asset_id`/`url`
-  refs round-trip through create/update/draft/publish/duplicate/restore/list and
-  detail, while `data_url`/`image_url` remain portable. The editor now has one
-  focused identity block (avatar tile, large name, immutable key/ID subtitle,
-  description counter and Source/Custom/Reset indicator, inline tag editor), a
+  crop/zoom and client data-URL fallback only for explicit endpoint-unavailable/
+  disabled/network cases (`404`/`405`/`501`, network failure, or `503` with
+  disabled/unavailable codes); validation, auth, rate-limit and other server
+  errors surface as typed messages instead of silently becoming data URLs.
+  Removing clears asset refs and contract `{asset_id, url}` avatar / tag
+  `asset_id`/`url` refs round-trip through create/update/draft/publish/
+  duplicate/restore/list and detail, while `data_url`/`image_url` remain
+  portable. The editor now has one focused identity block (avatar tile, large
+  name with `dir="auto"`, immutable key/ID subtitle, description counter and a
+  server-sourced Source/Custom/Reset-to-source indicator — hand-authored
+  personas show Custom (even for an empty description) without a reset action —
+  inline tag editor), a
   read-only model/task-assignment context row with an AI settings link (personas
   never choose a model), a prominent prompt with Unsaved changes state and
   **View changes** diff against the current published version, compact
   expandable summary rows with values/`+N` overflow, keyboard aria-expanded
-  controls and section-hash deep links, a collapsed contract-only Preview JSON
-  row with Show/Hide and Copy announcement, and a sticky Save & Create /
+  controls and stable `#persona-section-*` deep-link hashes that scroll into
+  view (plus `#persona-section-history`), a collapsed contract-only Preview JSON
+  row with Show/Hide and Copy announcement whose fields, projected
+  `variables_schema` and canonical `content_hash`/create key follow the live
+  draft and match the backend algorithm (preview `variables_schema` is also
+  intersected with the health allowlist, omitting non-allowlisted tokens such
+  as `{{patient.name}}`), and a sticky Save & Create /
   Save / Save changes / Publish footer with disabled explanations, reset
   confirmation, Ctrl/Cmd+S, saved/error/retry/conflict feedback and intact
   draft/version-history/locale/PHI semantics. Cards, picker rows and tag chips
   render validated asset/thumb URLs lazily with deterministic icon/initial
-  fallback and reject remote URLs. Six-locale copy, tests and docs updated.
+  fallback and reject remote URLs. Automated coverage is Vitest/backend
+  integration tests; no Playwright/visual capture scene is registered for the
+  persona editor yet. Six-locale copy, tests and docs updated.
 - **Persona media uploads and content-addressed storage.** Personas now accept
   the contract `asset_id`/`url` reference form alongside portable `data_url`
   values, and `POST /api/v1/personas/media` (multipart `file` + `kind=avatar|tag`,
@@ -44,16 +56,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thumbnails (avatar ≤128 px, tag ≤64 px), stores per-tenant content-addressed
   blobs + thumbnails behind the configured object store and returns
   `PersonaMediaAssetRead`. `GET /api/v1/personas/media/{asset_id}` and `/thumb`
-  are session/tenant-scoped with immutable private cache headers, ETag and
-  nosniff; list/bootstrap/admin-list return thumbnail references with no base64
-  while detail/editor return full URLs. Asset references are validated by
-  tenant/kind and preserved across drafts, publish, duplicate sharing, version
-  snapshots and restore; reference-aware reclaim removes unreferenced assets on
-  replace/delete/archive/draft-discard/erasure while keeping shared and restore
-  snapshots (migration 0050 + RLS + lifecycle inventory). `ai.personas_media_upload_enabled`
-  disables new uploads (503 `media_upload_disabled`, existing refs readable and
-  `data_url` writes working); `ai.personas_media_enabled` disables persona media
-  end-to-end (hidden refs, disabled upload/GET, typed 422 writes). `/personas/media`
+  require the session (cookie-first browser sessions included), authorize per
+  asset (uploader/creator or a persona visible to the caller: own private,
+  published tenant or admin draft, published global system persona or
+  system-admin draft) and serve immutable private cache headers, ETag and
+  nosniff; peer users cannot read another user's private persona media,
+  published system persona media resolves across tenants even when stored
+  under the uploading system admin's tenant, and unreferenced foreign assets
+  answer 404. List/bootstrap/admin-list return thumbnail references with no
+  base64 while detail/editor return full URLs. Asset references are validated
+  by tenant/kind (with existing system persona refs resolvable across tenants
+  for later system admins) and preserved across drafts, publish, duplicate
+  sharing, version snapshots and restore; duplicating a published system
+  persona into user/tenant scope re-homes its media rows/blobs into the
+  destination tenant (content-addressed dedupe) so copies stay tenant-isolated;
+  reference-aware reclaim removes unreferenced assets on replace/delete/archive/
+  draft-discard/restore/erasure while keeping shared refs, restore snapshots and
+  every system persona reference regardless of creating tenant, and
+  system-persona reclaim resolves candidates across owning tenants; partial
+  storage-write failures and failed/rolled-back duplicate re-homes clean up only
+  their newly-written objects (pre-existing deduped blobs are kept), and a daily
+  reference-aware + Celery-beat-wired sweep removes unsaved/failed uploads older
+  than 24 h (migration 0050 + RLS + lifecycle inventory).
+  `ai.personas_media_upload_enabled` disables new uploads (503
+  `media_upload_disabled`, existing refs readable and `data_url` writes
+  working); `ai.personas_media_enabled` disables persona media end-to-end
+  (hidden refs, disabled upload/GET, typed 422 writes); both are
+  `system_settings` DB keys managed by operators/system admins via DB
+  maintenance (not env vars or tiered `/settings/system` keys). `/personas/media`
   and daemon/CLI route inventory/OpenAPI artifacts are updated.
 - **Persona cards, avatars/tags editor and localized-metadata UX.** The persona
   list is now a responsive card grid with search, scope/status/tag filters and
@@ -82,7 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   admin home. Persona surfaces use design tokens (no hard-coded
   slate/blue/emerald/amber/red palette), library inputs/buttons/comboboxes with
   focus-visible states, reduced-motion-safe skeletons, 44 px touch targets,
-  `<bdi>` names and six-locale copy.
+  name bidi handling (`dir="auto"` editor inputs, `<bdi>` in library cards/
+  switcher/PendingStrip) and six-locale copy.
 
 ### Fixed
 

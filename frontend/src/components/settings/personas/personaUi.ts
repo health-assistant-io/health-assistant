@@ -78,6 +78,7 @@ export {
   PersonaResponseLanguageField,
   PersonaTagChip,
   PersonaTagEditor,
+  encodeImageFile,
   safePersonaDataUrl,
   type PersonaAccent,
   type PersonaIconPickerOption,
