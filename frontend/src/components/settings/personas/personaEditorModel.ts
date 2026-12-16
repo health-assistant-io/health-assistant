@@ -296,6 +296,7 @@ export function draftFingerprint(draft: PersonaDraft): string {
           name: value.name,
           description: value.description,
           language_notes: value.language_notes,
+          ...(value.source === 'machine' ? { source: 'machine' } : {}),
         },
       ]),
   );
@@ -484,6 +485,7 @@ export function draftToPayload(
         name: value.name.trim(),
         description: value.description.trim(),
         language_notes: value.language_notes.trim(),
+        ...(value.source === 'machine' ? { source: 'machine' as const } : {}),
       }));
   }
   return payload;

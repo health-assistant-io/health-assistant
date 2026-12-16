@@ -201,6 +201,14 @@ TASKS: tuple[TaskDef, ...] = (
         accepts_priority=False,
     ),
     TaskDef(
+        id="persona_localize",
+        label_key=_label("persona_localize"),
+        capability="text",
+        trigger=TaskTrigger.SYNC,
+        phi_class=TaskPhiClass.PHI,
+        accepts_priority=False,
+    ),
+    TaskDef(
         id="chat",
         label_key=_label("chat"),
         capability="text",

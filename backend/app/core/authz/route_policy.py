@@ -869,6 +869,12 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.PERSONA_READ, AccessScope.OWN),
     ),
     _rule(
+        "personas-localize",
+        "/personas/localize",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.OWN),
+    ),
+    _rule(
         "personas-collection",
         "/personas",
         frozenset({"GET", "POST"}),
@@ -916,6 +922,12 @@ RULES: tuple[RouteRule, ...] = (
         read=_p(Permission.PERSONA_READ, AccessScope.TENANT),
     ),
     _rule(
+        "admin-personas-localize",
+        "/admin/personas/localize",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.TENANT),
+    ),
+    _rule(
         "admin-personas-collection",
         "/admin/personas",
         frozenset({"GET", "POST"}),
@@ -961,6 +973,12 @@ RULES: tuple[RouteRule, ...] = (
         "/admin/system/personas/{persona_id}/locales",
         _READ_METHODS,
         read=_p(Permission.PERSONA_READ, AccessScope.SYSTEM),
+    ),
+    _rule(
+        "admin-system-personas-localize",
+        "/admin/system/personas/localize",
+        _POST_ONLY,
+        write=_p(Permission.PERSONA_WRITE, AccessScope.SYSTEM),
     ),
     _rule(
         "admin-system-personas-collection",

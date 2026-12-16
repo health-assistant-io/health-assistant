@@ -104,7 +104,25 @@ behavior preset, never a model.
   inline fields (name ≤ 40, description ≤ 120, notes ≤ 500), add/remove locale
   and the **source language** selector (`default_locale`); admin drafts expose
   the server-controlled locale review transition and clients never set review
-  fields.
+  fields. When the default-off `ai.personas_localize_enabled` flag is on **and**
+  the `persona_localize` task has a PHI-approved assignment, a **Generate from
+  &lt;source language&gt;** action opens an accessible target-language multi-select
+  (max 5, source excluded, active locale preselected, existing non-empty rows
+  require overwrite confirmation and explicit provider consent; a separate
+  attestation checkbox covers PHI). It calls the stateless endpoint once per
+  target locale, shows per-locale progress/errors/retry (localized typed
+  errors), and populates only unsaved draft rows tagged `source: "machine"` +
+  **AI-generated — review**. The source row is untouched, nothing auto-saves or
+  auto-publishes, and the save payload preserves `source: "machine"`. The
+  action is disabled with a localized explanation when the flag is off or the
+  task is unassigned. Publishing is never hard-blocked by unreviewed machine
+  rows, but the publish dialog shows a warning and requires an explicit
+  acknowledgement checkbox. Generation is metadata-only (`name`, `description`,
+  `language_notes` — never prompts, policies, skills or tags); health runs the
+  save-policy PHI scan/attestation on the source before any provider call and
+  scans generated output, rejecting offending output with typed 422 codes;
+  `persona.localize` audit rows and `ai_call_logs` carry no raw source/generated
+  text. Rollback is disabling the flag or unassigning the task.
 - **Preview JSON:** a collapsed row with Show/Hide and Copy (with a live copy
   announcement) showing the contract-only persona-pack payload for the current
   draft (no secrets or internal fields), validated against the persona
@@ -123,8 +141,10 @@ behavior preset, never a model.
   reset/discard confirmation, saved/error/retry/conflict feedback and existing
   dirty guards stay intact.
 - **Draft/publish (admin):** edits stage a draft; discard draft reverts to the
-  published values; publish shows the prompt diff, requires a change note and is
-  blocked while the form is dirty, with an actionable stale-hash error.
+  published values; publish shows the prompt diff, requires a change note, is
+  blocked while the form is dirty, with an actionable stale-hash error, and
+  requires acknowledging any unreviewed machine-generated locale rows in the
+  publish dialog.
 - **Version history:** compare any version with the current one (`TextDiffView`)
   and restore a stored version after confirmation (restore appends a new
   published version, discards any pending draft and reclaims draft-only

@@ -1511,7 +1511,8 @@
               "persona.publish",
               "persona.archive",
               "persona.default.set",
-              "persona.default.lock"
+              "persona.default.lock",
+              "persona.localize"
             ],
             "study-assistant": [
               "persona.create",
@@ -1530,7 +1531,17 @@
             "version",
             "scope",
             "default",
-            "tool_keys"
+            "tool_keys",
+            "task",
+            "source_locale",
+            "target_locales",
+            "target_count",
+            "request_id",
+            "error_code",
+            "model",
+            "prompt_tokens",
+            "completion_tokens",
+            "cost_micros"
           ],
           "required": true,
           "transactional": true

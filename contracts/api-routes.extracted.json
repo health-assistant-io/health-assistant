@@ -137,6 +137,12 @@
     },
     {
       "common_resource": "tools.personas",
+      "method": "POST",
+      "name": "localize_admin_persona_api_v1_admin_personas_localize_post",
+      "path": "/api/v1/admin/personas/localize"
+    },
+    {
+      "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_tool_policy_api_v1_admin_personas_tool_policy_get",
       "path": "/api/v1/admin/personas/tool-policy"
@@ -348,6 +354,12 @@
       "method": "POST",
       "name": "lock_admin_default_api_v1_admin_system_personas_default_lock_post",
       "path": "/api/v1/admin/system/personas/default/lock"
+    },
+    {
+      "common_resource": "tools.personas",
+      "method": "POST",
+      "name": "localize_admin_persona_api_v1_admin_system_personas_localize_post",
+      "path": "/api/v1/admin/system/personas/localize"
     },
     {
       "common_resource": "tools.personas",
@@ -2695,6 +2707,12 @@
       "method": "PUT",
       "name": "set_default_api_v1_personas_default_put",
       "path": "/api/v1/personas/default"
+    },
+    {
+      "common_resource": "tools.personas",
+      "method": "POST",
+      "name": "localize_persona_api_v1_personas_localize_post",
+      "path": "/api/v1/personas/localize"
     },
     {
       "common_resource": "tools.personas",

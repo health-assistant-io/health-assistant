@@ -157,6 +157,18 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     capabilityDefault: false,
   },
   {
+    id: "persona_localize",
+    labelKey: "settings.ai.task_persona_localize",
+    capability: "text",
+    trigger: "sync",
+    phiClass: "phi",
+    acceptsPriority: false,
+    decisionKinds: [],
+    enabled: true,
+    route: "chat",
+    capabilityDefault: false,
+  },
+  {
     id: "chat",
     labelKey: "settings.ai.task_chat",
     capability: "text",

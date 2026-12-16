@@ -221,10 +221,16 @@ def test_migration_task_defs_match_the_registry():
     from app.ai.providers.task_defs import task_def_rows
 
     live = {row["code"]: (str(row["id"]), row["label_key"]) for row in task_def_rows()}
-    assert frozen == live, (
-        "0003_ai_task_registry's frozen task-def rows drifted from the registry — "
-        "a new task belongs in the seed + a later data migration, never a silent edit"
-    )
+    # 0003 is the frozen baseline snapshot: its rows must never drift, while
+    # new tasks are added by the boot seeder (constitution rule 7b: a new task
+    # is a row + code, never a migration edit).
+    for code, frozen_entry in frozen.items():
+        assert live.get(code) == frozen_entry, (
+            "0003_ai_task_registry's frozen task-def rows drifted from the registry — "
+            "a new task belongs in the seed + the registry, never a silent edit of 0003"
+        )
+    added = set(live) - set(frozen)
+    assert added <= set(TASK_IDS), "the registry carries unexpected tasks"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is not available")

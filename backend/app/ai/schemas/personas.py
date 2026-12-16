@@ -68,6 +68,9 @@ class PersonaLocaleIn(_StrictModel):
     name: str = Field(min_length=1, max_length=40)
     description: str = Field(default="", max_length=120)
     language_notes: str = Field(default="", max_length=500)
+    # Server-owned provenance: a client may only declare a generated row;
+    # ``authored``/review/hash fields stay server-controlled (ADR-0087).
+    source: Literal["machine"] | None = None
 
 
 class PersonaSkillDefaultIn(_StrictModel):
@@ -298,6 +301,35 @@ class PersonaLocaleReviewRequest(_StrictModel):
     reviewed: bool = True
 
 
+class LocalizeSource(_StrictModel):
+    name: str = Field(min_length=1, max_length=40)
+    description: str = Field(default="", max_length=120)
+    language_notes: str = Field(default="", max_length=500)
+
+
+class PersonaLocalizeRequest(_StrictModel):
+    """Stateless metadata-localization request (ADR-0087)."""
+
+    source_locale: str = Field(min_length=2, max_length=35, pattern=_LOCALE_PATTERN)
+    source: LocalizeSource
+    target_locales: list[str] = Field(min_length=1, max_length=5)
+    phi_attestation: bool = False
+    persona_id: UUID | None = None
+
+
+class PersonaLocalizationItem(BaseModel):
+    locale: str
+    name: str
+    description: str = ""
+    language_notes: str = ""
+    source: Literal["machine"] = "machine"
+    warnings: list[str] | None = None
+
+
+class PersonaLocalizeResponse(BaseModel):
+    localizations: list[PersonaLocalizationItem] = Field(default_factory=list)
+
+
 class PersonaPreviewRequest(_StrictModel):
     values: dict[str, Any] = Field(default_factory=dict)
     locale: str | None = Field(default=None, max_length=20)
@@ -495,6 +527,8 @@ class PersonaToolRead(BaseModel):
 
 class PersonaBootstrapResponse(BaseModel):
     enabled: bool
+    localize_available: bool = False
+    localize_disabled_reason: Literal["disabled", "unassigned"] | None = None
     personas: list[PersonaRead] = Field(default_factory=list)
     default: PersonaDefaultRead | None = None
     pinned: PersonaDefaultRead | None = None
@@ -686,6 +720,7 @@ def default_read(row: AIPersonaDefault | None) -> PersonaDefaultRead | None:
 
 __all__ = [
     "GenerationConfigIn",
+    "LocalizeSource",
     "PersonaAvatar",
     "PersonaBootstrapResponse",
     "PersonaCreate",
@@ -698,6 +733,9 @@ __all__ = [
     "PersonaLocaleRead",
     "PersonaLocaleReviewRequest",
     "PersonaLocalesUpdate",
+    "PersonaLocalizationItem",
+    "PersonaLocalizeRequest",
+    "PersonaLocalizeResponse",
     "PersonaMediaAssetRead",
     "PersonaPreviewRequest",
     "PersonaPreviewResponse",

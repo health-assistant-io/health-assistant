@@ -45,6 +45,7 @@ PERSONA_SWITCH = "persona.switch"
 PERSONA_DRAFT_DISCARD = "persona.draft.discard"
 PERSONA_LOCALE_REVIEW = "persona.locale.review"
 PERSONA_MEDIA_UPLOAD = "persona.media.upload"
+PERSONA_LOCALIZE = "persona.localize"
 
 ADMIN_MUTATION_ACTIONS = frozenset(
     {
@@ -148,6 +149,56 @@ async def audit_persona(
     )
 
 
+async def audit_persona_localize(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID | None,
+    user_id: UUID | None,
+    persona_id: UUID | None,
+    scope: str | None,
+    request_id: str,
+    source_locale: str,
+    target_locales: list[str],
+    outcome: str = OUTCOME_OK,
+    error_code: str | None = None,
+    model: str | None = None,
+    prompt_tokens: int | None = None,
+    completion_tokens: int | None = None,
+    cost_micros: int | None = None,
+) -> None:
+    """Audit one ``persona.localize`` attempt with a closed, text-free schema.
+
+    Only ids, locale codes, counts, model name, token/cost metadata and stable
+    outcome/error codes are written. Source metadata and generated text never
+    enter the payload (ADR-0087 §13).
+    """
+    payload: dict[str, Any] = {
+        "scope": scope,
+        "task": "persona_localize",
+        "request_id": request_id,
+        "source_locale": source_locale,
+        "target_locales": list(target_locales),
+        "target_count": len(target_locales),
+        "model": model,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "cost_micros": cost_micros,
+    }
+    if error_code:
+        payload["error_code"] = error_code
+    await log_audit_action(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        action=PERSONA_LOCALIZE,
+        resource_type=RESOURCE_TYPE,
+        resource_id=persona_id,
+        outcome=outcome,
+        new_value=payload,
+        required=True,
+        session=db,
+    )
+
+
 __all__ = [
     "ADMIN_MUTATION_ACTIONS",
     "OUTCOME_DENIED",
@@ -161,6 +212,7 @@ __all__ = [
     "PERSONA_DUPLICATE",
     "PERSONA_FALLBACK",
     "PERSONA_LOCALE_REVIEW",
+    "PERSONA_LOCALIZE",
     "PERSONA_MEDIA_UPLOAD",
     "PERSONA_PHI_ATTESTED",
     "PERSONA_PHI_BLOCKED",
@@ -172,4 +224,5 @@ __all__ = [
     "PERSONA_VERSION_RESTORE",
     "RESOURCE_TYPE",
     "audit_persona",
+    "audit_persona_localize",
 ]

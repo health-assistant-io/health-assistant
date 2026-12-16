@@ -30,6 +30,7 @@ import {
   isPersonaMediaFallbackError,
   listPersonaTools,
   listPersonaVersions,
+  localizePersona,
   personaErrorDetail,
   personaErrorStatus,
   personaMediaErrorCode,
@@ -101,6 +102,7 @@ import {
   fromLibraryTag,
   hasUnsupportedSyntax,
   iconByName,
+  localeName,
   personaCanDelete,
   personaCanDuplicate,
   personaEditable,
@@ -146,6 +148,35 @@ function normalizeLocaleSource(
 ): 'authored' | 'machine' | 'source' | undefined {
   if (source === 'authored' || source === 'machine' || source === 'source') return source;
   return undefined;
+}
+
+function localizeErrorMessageKey(code: string | null): string {
+  switch (code) {
+    case 'localize_disabled':
+      return 'persona_editor.localize_error_disabled';
+    case 'localize_unassigned':
+      return 'persona_editor.localize_error_unassigned';
+    case 'localize_rate_limited':
+      return 'persona_editor.localize_error_rate_limited';
+    case 'localize_budget_exceeded':
+      return 'persona_editor.localize_error_budget_exceeded';
+    case 'localize_in_progress':
+      return 'persona_editor.localize_error_in_progress';
+    case 'localize_provider_error':
+      return 'persona_editor.localize_error_provider';
+    case 'localize_invalid_output':
+    case 'locale_invalid':
+    case 'locale_unsupported':
+    case 'locale_duplicate':
+    case 'localize_invalid_request':
+      return 'persona_editor.localize_error_invalid_output';
+    case 'phi_detected':
+      return 'persona_editor.localize_error_phi';
+    case 'phi_attestation_required':
+      return 'persona_editor.localize_error_attestation';
+    default:
+      return 'persona_editor.localize_error_generic';
+  }
 }
 
 function cloneDraft(draft: PersonaDraft): PersonaDraft {
@@ -276,6 +307,19 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
   const [activeLocale, setActiveLocale] = useState('en');
   const [localeReviewError, setLocaleReviewError] = useState<string | null>(null);
   const [localeReviewBusy, setLocaleReviewBusy] = useState(false);
+  const [localizeAvailable, setLocalizeAvailable] = useState(false);
+  const [localizeDisabledReason, setLocalizeDisabledReason] = useState<
+    'disabled' | 'unassigned' | null
+  >('disabled');
+  const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [generateTargets, setGenerateTargets] = useState<string[]>([]);
+  const [generateOverwriteAck, setGenerateOverwriteAck] = useState(false);
+  const [generateConsent, setGenerateConsent] = useState(false);
+  const [generatePhiAttestation, setGeneratePhiAttestation] = useState(false);
+  const [generatingLocale, setGeneratingLocale] = useState<string | null>(null);
+  const [generationErrors, setGenerationErrors] = useState<Record<string, string>>({});
+  const [generateStatus, setGenerateStatus] = useState<string | null>(null);
+  const [publishAck, setPublishAck] = useState(false);
   const [preview, setPreview] = useState<PersonaPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -430,8 +474,14 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         setVersions([]);
       }
 
+      const bootstrap = await getPersonaBootstrap().catch(() => null);
+      setLocalizeAvailable(Boolean(bootstrap?.localize_available));
+      setLocalizeDisabledReason(
+        bootstrap?.localize_available
+          ? null
+          : (bootstrap?.localize_disabled_reason ?? 'disabled'),
+      );
       if (scope === 'user') {
-        const bootstrap = await getPersonaBootstrap().catch(() => null);
         setDefaultRow(bootstrap?.default ?? null);
         setInheritedSystemDefault(null);
       } else {
@@ -867,6 +917,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
     setPublishError(null);
     setPublishNote('');
     setPublishDiff(null);
+    setPublishAck(false);
     if (!dirty) {
       try {
         const next = await diffPersona(scope, personaId);
@@ -899,6 +950,10 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
     if (!personaId || scope === 'user') return;
     if (!publishNote.trim()) {
       setPublishError(t('persona_editor.publish_note_required'));
+      return;
+    }
+    if (unreviewedMachineLocales.length > 0 && !publishAck) {
+      setPublishError(t('persona_editor.publish_machine_ack_required'));
       return;
     }
     setPublishing(true);
@@ -1008,6 +1063,158 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
       setLocaleReviewBusy(false);
     }
   };
+
+  const sourceLocaleForGenerate = draft.default_locale || 'en';
+  const localeIsExistingNonEmpty = useCallback(
+    (locale: string): boolean => {
+      const row = draft.locale_variants[locale];
+      if (!row) return false;
+      return Boolean(
+        row.name.trim() || row.description.trim() || row.language_notes.trim(),
+      );
+    },
+    [draft.locale_variants],
+  );
+  const generateCandidates = useMemo(
+    () => SHIPPED_LOCALES.filter((locale) => locale !== sourceLocaleForGenerate),
+    [sourceLocaleForGenerate],
+  );
+  const hasExistingGenerateTarget = generateTargets.some((locale) =>
+    localeIsExistingNonEmpty(locale),
+  );
+
+  const openGenerateDialog = useCallback(
+    (initial?: string[]) => {
+      const candidates: string[] = SHIPPED_LOCALES.filter(
+        (locale) => locale !== (draft.default_locale || 'en'),
+      );
+      let selected = (initial ?? []).filter((locale) => candidates.includes(locale));
+      if (!initial) {
+        const active = activeLocale;
+        if (active && candidates.includes(active)) selected = [active];
+      }
+      setGenerateTargets(Array.from(new Set(selected)).slice(0, 5));
+      setGenerateOverwriteAck(false);
+      setGenerateConsent(false);
+      setGeneratePhiAttestation(false);
+      setGenerateStatus(null);
+      setGenerateDialogOpen(true);
+    },
+    [activeLocale, draft.default_locale],
+  );
+
+  const localizeTargets = useCallback(
+    async (targets: string[]) => {
+      if (targets.length === 0) return;
+      const sourceLocaleCode = draft.default_locale || 'en';
+      const sourceName = draft.name.trim();
+      const sourceDescription = draft.description.trim();
+      const sourceNotes = draft.language_notes;
+      for (const target of targets) {
+        if (!target || target === sourceLocaleCode) continue;
+        setGeneratingLocale(target);
+        setGenerateStatus(
+          t('persona_editor.locale_generating_named', { locale: localeName(target) }),
+        );
+        try {
+          const result = await localizePersona(scope, {
+            source_locale: sourceLocaleCode,
+            source: {
+              name: sourceName,
+              description: sourceDescription,
+              language_notes: sourceNotes,
+            },
+            target_locales: [target],
+            phi_attestation: generatePhiAttestation,
+            ...(personaId ? { persona_id: personaId } : {}),
+          });
+          const item =
+            result.localizations.find((entry) => entry.locale === target) ??
+            result.localizations[0];
+          if (!item) throw new Error('missing localization');
+          setDraft((current) => {
+            if (target === (current.default_locale || 'en')) return current;
+            const existing = current.locale_variants[target];
+            return {
+              ...current,
+              locale_variants: {
+                ...current.locale_variants,
+                [target]: {
+                  ...(existing ?? {}),
+                  name: item.name,
+                  description: item.description,
+                  language_notes: item.language_notes,
+                  source: 'machine',
+                  status: 'draft',
+                  reviewed_by: null,
+                  reviewed_at: null,
+                },
+              },
+            };
+          });
+          setLocaleTouched(true);
+          setSaved(false);
+          setActiveLocale(target);
+          setGenerationErrors((current) => {
+            if (!(target in current)) return current;
+            const next = { ...current };
+            delete next[target];
+            return next;
+          });
+          setGenerateStatus(
+            t('persona_editor.locale_generated_named', { locale: localeName(target) }),
+          );
+        } catch (err) {
+          const code = personaErrorDetail(err)?.code ?? null;
+          setGenerationErrors((current) => ({
+            ...current,
+            [target]: t(localizeErrorMessageKey(code)),
+          }));
+          setGenerateStatus(
+            t('persona_editor.locale_generation_failed_named', {
+              locale: localeName(target),
+            }),
+          );
+        } finally {
+          setGeneratingLocale(null);
+        }
+      }
+    },
+    [
+      draft.default_locale,
+      draft.description,
+      draft.language_notes,
+      draft.name,
+      generatePhiAttestation,
+      personaId,
+      scope,
+      t,
+    ],
+  );
+
+  const retryLocale = useCallback(
+    (locale: string) => {
+      if (localeIsExistingNonEmpty(locale)) {
+        openGenerateDialog([locale]);
+        return;
+      }
+      void localizeTargets([locale]);
+    },
+    [localeIsExistingNonEmpty, localizeTargets, openGenerateDialog],
+  );
+
+  const unreviewedMachineLocales = useMemo(
+    () =>
+      Object.entries(draft.locale_variants)
+        .filter(
+          ([locale, value]) =>
+            locale !== (draft.default_locale || 'en') &&
+            value.source === 'machine' &&
+            !value.reviewed_at,
+        )
+        .map(([locale]) => locale),
+    [draft.default_locale, draft.locale_variants],
+  );
 
   const localeRows = useMemo<PersonaLocaleRow[]>(() => {
     const source = draft.default_locale || 'en';
@@ -1272,6 +1479,14 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
             : t('persona_editor.unsaved');
   const localeCodes = localeRows.map((row) => row.locale);
   const localeOverflow = summarizeOverflow(localeCodes, 2);
+  const localizeUnavailableText =
+    localizeDisabledReason === 'unassigned'
+      ? t('persona_editor.localize_unavailable_unassigned')
+      : t('persona_editor.localize_unavailable_disabled');
+  const generateDisabledReason = !localizeAvailable ? localizeUnavailableText : undefined;
+  const generateTriggerDisabled =
+    !editable || !localizeAvailable || Boolean(generatingLocale);
+  const generateSourceLanguage = localeName(draft.default_locale || 'en');
   const localeSummary = `${t('persona_editor.locales_summary', {
     count: localeRows.length,
   })}${
@@ -1989,6 +2204,73 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
               <p className="text-xs text-[var(--as-muted-fg)]">
                 {t('persona_editor.locales_hint')}
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="max-sm:min-h-11"
+                  disabled={generateTriggerDisabled}
+                  onClick={() => openGenerateDialog()}
+                >
+                  <Sparkles className="size-4" aria-hidden />
+                  {t('persona_editor.locale_generate_from', {
+                    language: generateSourceLanguage,
+                  })}
+                </Button>
+                {!localizeAvailable && (
+                  <span className="text-xs text-[var(--as-muted-fg)]" role="status">
+                    {localizeUnavailableText}
+                  </span>
+                )}
+                {generatingLocale && (
+                  <span className="text-xs text-[var(--as-muted-fg)]" role="status" aria-live="polite">
+                    {t('persona_editor.locale_generating_named', {
+                      locale: localeName(generatingLocale),
+                    })}
+                  </span>
+                )}
+                {generateStatus && !generatingLocale && (
+                  <span className="text-xs text-[var(--as-muted-fg)]" role="status" aria-live="polite">
+                    {generateStatus}
+                  </span>
+                )}
+                {unreviewedMachineLocales.length > 0 && (
+                  <Badge variant="warning">
+                    {t('persona_editor.locale_machine_review_badge', {
+                      locales: unreviewedMachineLocales.map(localeName).join(', '),
+                    })}
+                  </Badge>
+                )}
+              </div>
+              {Object.keys(generationErrors).length > 0 && (
+                <ul className="space-y-1" aria-label={t('persona_editor.locale_generation_errors')}>
+                  {Object.entries(generationErrors).map(([locale, message]) => (
+                    <li
+                      key={locale}
+                      className="flex flex-wrap items-center gap-2 text-xs text-[var(--as-danger)]"
+                      role="alert"
+                    >
+                      <span>
+                        {localeName(locale)}: {message}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="max-sm:min-h-11"
+                        disabled={!editable || Boolean(generatingLocale)}
+                        onClick={() => retryLocale(locale)}
+                        aria-label={t('persona_editor.locale_retry_named', {
+                          locale: localeName(locale),
+                        })}
+                      >
+                        {t('persona_editor.retry')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {scope !== 'user' &&
                 personaLocaleReviewAvailable(persona, activeLocaleRow, personaId) && (
                   <div className="flex flex-wrap items-center gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-secondary)] px-3 py-2">
@@ -2031,6 +2313,17 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                 }}
                 sourceLocaleOptions={uiLocaleOptions}
                 availableLocales={[...SHIPPED_LOCALES]}
+                generateAction={
+                  editable
+                    ? (locale) => {
+                        if (locale === (draft.default_locale || 'en')) return;
+                        openGenerateDialog([locale]);
+                      }
+                    : undefined
+                }
+                generatingLocale={generatingLocale}
+                generationErrors={generationErrors}
+                generateDisabledReason={generateDisabledReason}
                 onAddLocale={(locale) => {
                   if (draft.locale_variants[locale]) return;
                   setSaved(false);
@@ -2566,6 +2859,132 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         onConfirm={() => void confirmRestore()}
       />
 
+      {generateDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="persona-generate-dialog-title"
+            className="max-h-[90vh] w-full max-w-lg overflow-auto rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface)] p-4 shadow-xl"
+          >
+            <h2
+              id="persona-generate-dialog-title"
+              className="text-base font-semibold text-[var(--as-fg)]"
+            >
+              {t('persona_editor.generate_dialog_title', {
+                language: generateSourceLanguage,
+              })}
+            </h2>
+            <p className="mt-1 text-xs text-[var(--as-muted-fg)]">
+              {t('persona_editor.generate_dialog_hint')}
+            </p>
+            <fieldset className="mt-3">
+              <legend className="text-sm font-medium text-[var(--as-fg)]">
+                {t('persona_editor.generate_targets_label')}
+              </legend>
+              <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {generateCandidates.map((locale) => {
+                  const checked = generateTargets.includes(locale);
+                  const existing = localeIsExistingNonEmpty(locale);
+                  const limitReached = !checked && generateTargets.length >= 5;
+                  return (
+                    <label
+                      key={locale}
+                      className="flex min-h-9 items-center gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] px-2 py-1.5 text-sm text-[var(--as-fg)]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={limitReached || Boolean(generatingLocale)}
+                        onChange={() =>
+                          setGenerateTargets((current) => {
+                            if (current.includes(locale)) {
+                              return current.filter((item) => item !== locale);
+                            }
+                            if (current.length >= 5) return current;
+                            return [...current, locale];
+                          })
+                        }
+                      />
+                      <span>{localeName(locale)}</span>
+                      {existing && (
+                        <Badge variant="outline">
+                          {t('persona_editor.locale_existing_badge')}
+                        </Badge>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-xs text-[var(--as-muted-fg)]">
+                {t('persona_editor.generate_selected_count', {
+                  count: generateTargets.length,
+                  max: 5,
+                })}
+              </p>
+            </fieldset>
+            {hasExistingGenerateTarget && (
+              <label className="mt-3 flex items-start gap-2 rounded-[var(--as-radius)] border border-[var(--as-warning)] bg-[var(--as-secondary)] px-3 py-2 text-xs text-[var(--as-fg)]">
+                <input
+                  type="checkbox"
+                  checked={generateOverwriteAck}
+                  onChange={(event) => setGenerateOverwriteAck(event.target.checked)}
+                />
+                <span>{t('persona_editor.generate_overwrite_confirm')}</span>
+              </label>
+            )}
+            <p className="mt-3 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-secondary)] px-3 py-2 text-xs text-[var(--as-fg)]">
+              {t('persona_editor.generate_provider_notice')}
+            </p>
+            <label className="mt-2 flex items-start gap-2 text-xs text-[var(--as-fg)]">
+              <input
+                type="checkbox"
+                checked={generateConsent}
+                onChange={(event) => setGenerateConsent(event.target.checked)}
+              />
+              <span>{t('persona_editor.generate_consent')}</span>
+            </label>
+            <label className="mt-2 flex items-start gap-2 text-xs text-[var(--as-fg)]">
+              <input
+                type="checkbox"
+                checked={generatePhiAttestation}
+                onChange={(event) => setGeneratePhiAttestation(event.target.checked)}
+              />
+              <span>{t('persona_editor.generate_phi_attestation')}</span>
+            </label>
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="max-sm:min-h-11"
+                onClick={() => setGenerateDialogOpen(false)}
+                disabled={Boolean(generatingLocale)}
+              >
+                {t('common.cancel')}
+              </Button>
+              <Button
+                type="button"
+                className="max-sm:min-h-11"
+                disabled={
+                  generateTargets.length === 0 ||
+                  (hasExistingGenerateTarget && !generateOverwriteAck) ||
+                  !generateConsent ||
+                  Boolean(generatingLocale)
+                }
+                onClick={() => {
+                  const selected = [...generateTargets];
+                  setGenerateDialogOpen(false);
+                  void localizeTargets(selected);
+                }}
+              >
+                <Sparkles className="size-4" aria-hidden />
+                {t('persona_editor.locale_generate')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <PersonaPublishDialog
         open={publishOpen}
         onOpenChange={setPublishOpen}
@@ -2575,6 +2994,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         dirty={dirty}
         dirtyReason={t('persona_editor.publish_save_first')}
         submitting={publishing}
+        submitDisabled={unreviewedMachineLocales.length > 0 && !publishAck}
         error={publishError}
         onSubmit={() => void confirmPublish()}
         labels={{
@@ -2600,42 +3020,62 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
           close: t('common.close'),
         }}
         diff={
-          publishDiff ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-1">
-                {publishDiff.changed.length > 0 ? (
-                  publishDiff.changed.map((field) => (
-                    <span
-                      key={field}
-                      className="rounded-full bg-[var(--as-secondary)] px-2 py-0.5 text-[11px] text-[var(--as-muted-fg)]"
-                    >
-                      {t(fieldLabelKey(field), field)}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-xs text-[var(--as-muted-fg)]">
-                    {t('persona_editor.publish_no_diff')}
-                  </span>
-                )}
+          <div className="space-y-2">
+            {unreviewedMachineLocales.length > 0 && (
+              <div className="space-y-2 rounded-[var(--as-radius)] border border-[var(--as-warning)] bg-[var(--as-secondary)] px-3 py-2">
+                <p className="text-xs text-[var(--as-fg)]" role="status">
+                  {t('persona_editor.publish_machine_warning', {
+                    count: unreviewedMachineLocales.length,
+                    locales: unreviewedMachineLocales.map(localeName).join(', '),
+                  })}
+                </p>
+                <label className="flex items-start gap-2 text-xs text-[var(--as-fg)]">
+                  <input
+                    type="checkbox"
+                    checked={publishAck}
+                    onChange={(event) => setPublishAck(event.target.checked)}
+                  />
+                  <span>{t('persona_editor.publish_machine_ack')}</span>
+                </label>
               </div>
-              <TextDiffView
-                original={publishDiff.from_version?.prompt_template ?? ''}
-                suggested={publishDiff.to_version.prompt_template}
-                labels={{
-                  original: t('persona_editor.diff_original'),
-                  suggested: t('persona_editor.diff_suggested'),
-                  unchangedLines: (count) =>
-                    t('persona_editor.diff_unchanged', { count }),
-                  showLess: t('persona_editor.diff_show_less'),
-                  prevChange: t('persona_editor.diff_prev'),
-                  nextChange: t('persona_editor.diff_next'),
-                  changePosition: (index, total) =>
-                    t('persona_editor.diff_position', { index, total }),
-                }}
-                bodyClassName="max-h-72"
-              />
-            </div>
-          ) : null
+            )}
+            {publishDiff ? (
+              <>
+                <div className="flex flex-wrap gap-1">
+                  {publishDiff.changed.length > 0 ? (
+                    publishDiff.changed.map((field) => (
+                      <span
+                        key={field}
+                        className="rounded-full bg-[var(--as-secondary)] px-2 py-0.5 text-[11px] text-[var(--as-muted-fg)]"
+                      >
+                        {t(fieldLabelKey(field), field)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-xs text-[var(--as-muted-fg)]">
+                      {t('persona_editor.publish_no_diff')}
+                    </span>
+                  )}
+                </div>
+                <TextDiffView
+                  original={publishDiff.from_version?.prompt_template ?? ''}
+                  suggested={publishDiff.to_version.prompt_template}
+                  labels={{
+                    original: t('persona_editor.diff_original'),
+                    suggested: t('persona_editor.diff_suggested'),
+                    unchangedLines: (count) =>
+                      t('persona_editor.diff_unchanged', { count }),
+                    showLess: t('persona_editor.diff_show_less'),
+                    prevChange: t('persona_editor.diff_prev'),
+                    nextChange: t('persona_editor.diff_next'),
+                    changePosition: (index, total) =>
+                      t('persona_editor.diff_position', { index, total }),
+                  }}
+                  bodyClassName="max-h-72"
+                />
+              </>
+            ) : null}
+          </div>
         }
       />
     </div>

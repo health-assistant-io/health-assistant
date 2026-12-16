@@ -34,6 +34,7 @@ class TaskType(enum.StrEnum):
     DEFINE_ANATOMY_GRAPH = "define_anatomy_graph"
     SUGGEST_CATEGORY_ICON = "suggest_category_icon"
     GENERATE_CATEGORY_ICON = "generate_category_icon"
+    PERSONA_LOCALIZE = "persona_localize"
     CHAT = "chat"
     TRANSCRIPTION = "transcription"
     EMBED = "embed"
