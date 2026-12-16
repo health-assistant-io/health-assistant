@@ -174,6 +174,29 @@ pnpm run build
 pnpm run lint
 ```
 
+### Brand assets
+
+`assets/brand/` is the tracked canonical copy of the approved health-assistant
+brand kit (`icon.svg`, `icon-light.svg`, `favicon.ico`,
+`apple-touch-icon.png`, `icon-512.png`). Never hand-edit the derived files in
+`frontend/public/` (`icon.svg`, `icon-light.svg`, `icon.png`, `icon-light.png`,
+`favicon.ico`, `apple-touch-icon.png`, `pwa-192.png`, `pwa-512.png`,
+`pwa-192-maskable.png`, `pwa-512-maskable.png`); regenerate them:
+
+```bash
+# Rewrite the copied + Pillow-derived frontend/public assets
+bash scripts/sync-brand.sh
+
+# Drift gate (no writes; also checks maskable/opaque pixels and SVG sanity)
+bash scripts/sync-brand.sh --check
+```
+
+The script uses `$PYTHON` when set, else `backend/.venv/bin/python` when
+present, else `python3`; Pillow is required (`pillow` is already in the backend
+dependency set; the system Python may also have it). `frontend/src/tests/brandAssets.test.ts`
+verifies the committed canonical/derived bytes, PNG dimensions/opacity,
+manifest/HTML paths and self-contained SVGs in the frontend Vitest suite.
+
 ### Internationalization (i18n)
 
 The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,

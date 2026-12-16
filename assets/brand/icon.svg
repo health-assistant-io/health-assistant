@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<path id="file" data-grain="3.5" fill="#3070c7" data-bevel="4" d="M12 43V31Q12 17 26 17H66L73 11Q76 8 82 8H100Q116 8 116 25V75H12Z"/>
+<path id="paper" fill="#fff0ce" data-bevel="2" d="M24 23h80q5 0 5 5v50q0 5 -5 5h-80q-5 0 -5 -5v-50q0 -5 5 -5Z"/>
+<path id="record" fill="#142e50" data-bevel="6" d="M27 30h74q17 0 17 17v50q0 17 -17 17h-74q-17 0 -17 -17v-50q0 -17 17 -17Z"/>
+<defs><linearGradient id="spectrum"><stop offset="0.0" stop-color="#34d399"/><stop offset="0.3333333333333333" stop-color="#4fc6ff"/><stop offset="0.6666666666666666" stop-color="#608bff"/><stop offset="1.0" stop-color="#a37aff"/></linearGradient></defs>
+<path id="pulse" data-relief="0.45" fill="none" stroke="url(#spectrum)" stroke-width="5.35" stroke-linecap="round" stroke-linejoin="round" d="M22 80.17H45L50 86.447L59 40L66 99L72 80.17H79L90 68.872L99 80.17H106"/>
+</svg>

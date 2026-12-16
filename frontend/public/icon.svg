@@ -1,48 +1,7 @@
-<svg width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <!-- Elevated background: slate-800 to slate-900 for better contrast on dark sites -->
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1E293B" />
-      <stop offset="1" stop-color="#0F172A" />
-    </linearGradient>
-
-    <!-- Glass border highlight -->
-    <linearGradient id="borderGrad" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#60A5FA" stop-opacity="0.8"/>
-      <stop offset="1" stop-color="#A78BFA" stop-opacity="0.2"/>
-    </linearGradient>
-
-    <linearGradient id="pulseGrad" x1="0" y1="0" x2="192" y2="0" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#34D399" />
-      <stop offset="0.5" stop-color="#3B82F6" />
-      <stop offset="1" stop-color="#8B5CF6" />
-    </linearGradient>
-
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%" filterUnits="userSpaceOnUse">
-      <feGaussianBlur stdDeviation="6" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-    </filter>
-  </defs>
-
-  <rect x="2" y="2" width="188" height="188" rx="42" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="2"/>
-
-  <g stroke="white" stroke-opacity="0.05" stroke-width="1.5">
-    <line x1="48" y1="0" x2="48" y2="192" />
-    <line x1="96" y1="0" x2="96" y2="192" />
-    <line x1="144" y1="0" x2="144" y2="192" />
-    <line x1="0" y1="48" x2="192" y2="48" />
-    <line x1="0" y1="96" x2="192" y2="96" />
-    <line x1="0" y1="144" x2="192" y2="144" />
-  </g>
-
-  <path d="M 24 96 L 52 96 L 72 64 L 96 140 L 124 48 L 144 96 L 168 96"
-        stroke="url(#pulseGrad)"
-        stroke-width="12"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        filter="url(#glow)"/>
-
-  <circle cx="72" cy="64" r="5" fill="white"/>
-  <circle cx="96" cy="140" r="5" fill="white"/>
-  <circle cx="124" cy="48" r="5" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<path id="file" data-grain="3.5" fill="#3070c7" data-bevel="4" d="M12 43V31Q12 17 26 17H66L73 11Q76 8 82 8H100Q116 8 116 25V75H12Z"/>
+<path id="paper" fill="#fff0ce" data-bevel="2" d="M24 23h80q5 0 5 5v50q0 5 -5 5h-80q-5 0 -5 -5v-50q0 -5 5 -5Z"/>
+<path id="record" fill="#142e50" data-bevel="6" d="M27 30h74q17 0 17 17v50q0 17 -17 17h-74q-17 0 -17 -17v-50q0 -17 17 -17Z"/>
+<defs><linearGradient id="spectrum"><stop offset="0.0" stop-color="#34d399"/><stop offset="0.3333333333333333" stop-color="#4fc6ff"/><stop offset="0.6666666666666666" stop-color="#608bff"/><stop offset="1.0" stop-color="#a37aff"/></linearGradient></defs>
+<path id="pulse" data-relief="0.45" fill="none" stroke="url(#spectrum)" stroke-width="5.35" stroke-linecap="round" stroke-linejoin="round" d="M22 80.17H45L50 86.447L59 40L66 99L72 80.17H79L90 68.872L99 80.17H106"/>
 </svg>

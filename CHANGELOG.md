@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Approved Neuronection brand kit rollout.** Vendored the approved
+  health-assistant marks under tracked `assets/brand/` (`icon.svg`,
+  `icon-light.svg`, `favicon.ico`, `apple-touch-icon.png`, `icon-512.png`) and
+  added `scripts/sync-brand.sh` with deterministic
+  `scripts/gen-brand-pwa.py` (Pillow) to derive `frontend/public/` copies,
+  transparent `pwa-192.png`/`pwa-512.png` and opaque `#142e50` maskable icons
+  from the approved 512 px render. `index.html` now also links
+  `/favicon.ico` and `/apple-touch-icon.png`; manifest theme color uses the
+  approved dark ink; README ecosystem logo URLs bump to `?v=3`.
 - **Persona media upload UX and editor polish.** The
   persona editor upgrades to `@neuronection/assistant-ui@^0.99.3`: the avatar and
   tag-logo pickers upload through `POST /api/v1/personas/media?kind=avatar|tag`

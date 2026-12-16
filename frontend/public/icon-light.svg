@@ -1,48 +1,8 @@
-<svg width="192" height="192" viewBox="0 0 192 192" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <!-- Elevated background: white to slate-50 for light sites -->
-    <linearGradient id="bgGrad" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF" />
-      <stop offset="1" stop-color="#F1F5F9" />
-    </linearGradient>
-
-    <!-- Glass border highlight -->
-    <linearGradient id="borderGrad" x1="0" y1="0" x2="192" y2="192" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#3B82F6" stop-opacity="0.3"/>
-      <stop offset="1" stop-color="#8B5CF6" stop-opacity="0.1"/>
-    </linearGradient>
-
-    <linearGradient id="pulseGrad" x1="0" y1="0" x2="192" y2="0" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#10B981" />
-      <stop offset="0.5" stop-color="#3B82F6" />
-      <stop offset="1" stop-color="#8B5CF6" />
-    </linearGradient>
-
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%" filterUnits="userSpaceOnUse">
-      <feGaussianBlur stdDeviation="3" result="blur" />
-      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-    </filter>
-  </defs>
-
-  <rect x="2" y="2" width="188" height="188" rx="42" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="2"/>
-
-  <g stroke="#0F172A" stroke-opacity="0.05" stroke-width="1.5">
-    <line x1="48" y1="0" x2="48" y2="192" />
-    <line x1="96" y1="0" x2="96" y2="192" />
-    <line x1="144" y1="0" x2="144" y2="192" />
-    <line x1="0" y1="48" x2="192" y2="48" />
-    <line x1="0" y1="96" x2="192" y2="96" />
-    <line x1="0" y1="144" x2="192" y2="144" />
-  </g>
-
-  <path d="M 24 96 L 52 96 L 72 64 L 96 140 L 124 48 L 144 96 L 168 96"
-        stroke="url(#pulseGrad)"
-        stroke-width="12"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        filter="url(#glow)"/>
-
-  <circle cx="72" cy="64" r="5" fill="#1E293B"/>
-  <circle cx="96" cy="140" r="5" fill="#1E293B"/>
-  <circle cx="124" cy="48" r="5" fill="#1E293B"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+<rect x="3" y="4" width="26" height="19" rx="4" fill="#3a7cd7"/>
+<rect x="18" y="2" width="10" height="9" rx="2" fill="#3a7cd7"/>
+<rect x="5" y="5.5" width="22" height="10" rx="1.25" fill="#fff1d2"/>
+<rect x="2" y="7" width="28" height="22" rx="5" fill="#142e50"/>
+<defs><linearGradient id="spectrum"><stop offset="0.0" stop-color="#34d399"/><stop offset="0.3333333333333333" stop-color="#4fc6ff"/><stop offset="0.6666666666666666" stop-color="#608bff"/><stop offset="1.0" stop-color="#a37aff"/></linearGradient></defs>
+<path id="pulse" fill="none" stroke="url(#spectrum)" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M5 20.083H11L12.5 21.927L15 10.25L17 25L18.6 20.083H20L22.5 17.01L25 20.083H27"/>
 </svg>
