@@ -748,6 +748,7 @@ public docs tree.
 | `GET /api/v1/personas/{persona_id}/tools` | `session` | `persona:read` | `own` | `personas-item` |
 | `PATCH /api/v1/personas/{persona_id}` | `session` | `persona:write` | `own` | `personas-item` |
 | `POST /api/v1/personas` | `session` | `persona:write` | `own` | `personas-collection` |
+| `POST /api/v1/personas/localize` | `session` | `persona:write` | `own` | `personas-localize` |
 | `POST /api/v1/personas/media` | `session` | `persona:write` | `own` | `personas-media-collection` |
 | `POST /api/v1/personas/{persona_id}/duplicate` | `session` | `persona:write` | `own` | `personas-item` |
 | `POST /api/v1/personas/{persona_id}/preview` | `session` | `persona:write` | `own` | `personas-item` |
@@ -782,6 +783,7 @@ public docs tree.
 | `PATCH /api/v1/admin/system/personas/{persona_id}` | `session` | `persona:write` | `system` | `admin-system-personas-item` |
 | `POST /api/v1/admin/personas` | `session` | `persona:write` | `tenant` | `admin-personas-collection` |
 | `POST /api/v1/admin/personas/default/lock` | `session` | `persona:write` | `tenant` | `admin-personas-default-lock` |
+| `POST /api/v1/admin/personas/localize` | `session` | `persona:write` | `tenant` | `admin-personas-localize` |
 | `POST /api/v1/admin/personas/{persona_id}/archive` | `session` | `persona:write` | `tenant` | `admin-personas-item` |
 | `POST /api/v1/admin/personas/{persona_id}/duplicate` | `session` | `persona:write` | `tenant` | `admin-personas-duplicate` |
 | `POST /api/v1/admin/personas/{persona_id}/locales/{locale}/review` | `session` | `persona:write` | `tenant` | `admin-personas-item` |
@@ -789,6 +791,7 @@ public docs tree.
 | `POST /api/v1/admin/personas/{persona_id}/restore` | `session` | `persona:write` | `tenant` | `admin-personas-item` |
 | `POST /api/v1/admin/system/personas` | `session` | `persona:write` | `system` | `admin-system-personas-collection` |
 | `POST /api/v1/admin/system/personas/default/lock` | `session` | `persona:write` | `system` | `admin-system-personas-default-lock` |
+| `POST /api/v1/admin/system/personas/localize` | `session` | `persona:write` | `system` | `admin-system-personas-localize` |
 | `POST /api/v1/admin/system/personas/{persona_id}/archive` | `session` | `persona:write` | `system` | `admin-system-personas-item` |
 | `POST /api/v1/admin/system/personas/{persona_id}/duplicate` | `session` | `persona:write` | `system` | `admin-system-personas-duplicate` |
 | `POST /api/v1/admin/system/personas/{persona_id}/locales/{locale}/review` | `session` | `persona:write` | `system` | `admin-system-personas-item` |
@@ -942,6 +945,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 595 routes resolve under the central resolver; 476 session routes enforce a permission + scope at the gate.
+- 598 routes resolve under the central resolver; 479 session routes enforce a permission + scope at the gate.
 - 119 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

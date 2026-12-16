@@ -200,6 +200,8 @@ export interface PersonaLocaleInput {
   name: string;
   description: string;
   language_notes: string;
+  /** Server-owned provenance; clients may only declare generated rows. */
+  source?: 'machine';
 }
 
 export interface PersonaSkillInput {
@@ -241,6 +243,8 @@ export interface PersonaCreatePayload extends Omit<PersonaWritePayload, 'expecte
 
 export interface PersonaBootstrap {
   enabled: boolean;
+  localize_available?: boolean;
+  localize_disabled_reason?: 'disabled' | 'unassigned' | null;
   personas: Persona[];
   default: PersonaDefault | null;
   pinned: PersonaDefault | null;
@@ -292,7 +296,18 @@ export type PersonaErrorCode =
   | 'tag_invalid'
   | 'tag_image_invalid'
   | 'tag_image_too_large'
-  | 'tag_image_type_mismatch';
+  | 'tag_image_type_mismatch'
+  | 'localize_disabled'
+  | 'localize_unassigned'
+  | 'localize_rate_limited'
+  | 'localize_budget_exceeded'
+  | 'localize_in_progress'
+  | 'localize_provider_error'
+  | 'localize_invalid_output'
+  | 'localize_invalid_request'
+  | 'locale_invalid'
+  | 'locale_unsupported'
+  | 'locale_duplicate';
 
 /** 5 MiB raw upload cap shared with the server media route. */
 export const PERSONA_MEDIA_RAW_MAX_BYTES = 5 * 1024 * 1024;
@@ -586,6 +601,56 @@ export async function putPersonaTools(
   const response = await api.put<PersonaToolsResponse>(`/personas/${personaId}/tools`, {
     tool_rules: toolRules,
   });
+  return response.data;
+}
+
+export interface PersonaLocalizeSource {
+  name: string;
+  description: string;
+  language_notes: string;
+}
+
+export interface PersonaLocalizeRequest {
+  source_locale: string;
+  source: PersonaLocalizeSource;
+  target_locales: string[];
+  phi_attestation?: boolean;
+  persona_id?: string;
+}
+
+export interface PersonaLocalizedLocale {
+  locale: string;
+  name: string;
+  description: string;
+  language_notes: string;
+  source: 'machine';
+  warnings?: string[];
+}
+
+export interface PersonaLocalizeResponse {
+  localizations: PersonaLocalizedLocale[];
+}
+
+/**
+ * Stateless AI metadata localization (ADR-0087). No persona/locale/version
+ * state is persisted; callers apply the returned rows to their local draft.
+ */
+export async function localizePersona(
+  scope: PersonaScope,
+  payload: PersonaLocalizeRequest,
+): Promise<PersonaLocalizeResponse> {
+  const response = await api.post<PersonaLocalizeResponse>(
+    `${baseFor(scope)}/localize`,
+    payload,
+  );
+  return response.data;
+}
+
+export async function getPersonaToolsForScope(
+  scope: PersonaScope,
+  personaId: string,
+): Promise<PersonaToolsResponse> {
+  const response = await api.get<PersonaToolsResponse>(`${baseFor(scope)}/${personaId}/tools`);
   return response.data;
 }
 

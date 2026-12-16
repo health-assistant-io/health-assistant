@@ -17,6 +17,7 @@ import {
   discardPersonaDraft,
   duplicatePersonaForScope,
   isPersonaMediaFallbackError,
+  localizePersona,
   personaMediaErrorCode,
   publishPersona,
   restorePersonaVersion,
@@ -130,6 +131,7 @@ describe('persona API payload contract (no persona-module mocks)', () => {
         name: 'Παράδοση βάρδιας',
         description: '',
         language_notes: '',
+        source: 'machine',
       },
     ]);
   });
@@ -324,6 +326,35 @@ describe('persona API payload contract (no persona-module mocks)', () => {
     expect(post).toHaveBeenCalledWith('/admin/personas/p1/locales/el/review', {
       reviewed: true,
     });
+  });
+
+  it('localize posts to the scoped stateless endpoint', async () => {
+    post.mockResolvedValue({
+      data: {
+        localizations: [
+          {
+            locale: 'el',
+            name: 'Βοηθός',
+            description: 'Περιγραφή',
+            language_notes: '',
+            source: 'machine',
+          },
+        ],
+      },
+    });
+    const result = await localizePersona('tenant', {
+      source_locale: 'en',
+      source: { name: 'Assistant', description: '', language_notes: '' },
+      target_locales: ['el'],
+      persona_id: 'p1',
+    });
+    expect(post).toHaveBeenCalledWith('/admin/personas/localize', {
+      source_locale: 'en',
+      source: { name: 'Assistant', description: '', language_notes: '' },
+      target_locales: ['el'],
+      persona_id: 'p1',
+    });
+    expect(result.localizations[0].source).toBe('machine');
   });
 
   it('allows fallback only for endpoint-unavailable/disabled/network errors', () => {

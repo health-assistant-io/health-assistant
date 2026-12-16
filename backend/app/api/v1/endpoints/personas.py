@@ -32,6 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas import render
 from app.ai.personas.catalog import ASK_USER, TOOL_CATALOG
+from app.ai.personas.localize import PersonaLocalizeService, localize_availability
 from app.ai.personas.media import (
     MEDIA_RAW_MAX_BYTES,
     asset_read_payload,
@@ -50,6 +51,8 @@ from app.ai.schemas.personas import (
     PersonaDuplicateRequest,
     PersonaLocaleRead,
     PersonaLocalesUpdate,
+    PersonaLocalizeRequest,
+    PersonaLocalizeResponse,
     PersonaMediaAssetRead,
     PersonaPreviewRequest,
     PersonaPreviewResponse,
@@ -100,6 +103,15 @@ PERSONA_LIST_MEDIA_BUDGET_BYTES = 1_048_576
 #: Shared per-user write bucket for create/update/duplicate/locale/tool/skill
 #: persona mutations (user and admin surfaces).
 PERSONA_WRITE_LIMIT = rate_limit_user("persona_write", max_requests=60, window=60, bucket="default")
+
+#: Conservative per-user bucket for the stateless AI localize action (ADR-0087).
+LOCALIZE_LIMIT = rate_limit_user(
+    "persona_localize",
+    max_requests=10,
+    window=300,
+    bucket="ai",
+    error_code="localize_rate_limited",
+)
 
 
 async def reject_oversized_persona_body(request: Request) -> None:
@@ -651,8 +663,13 @@ async def bootstrap_personas(
                 locked=False,
             )
 
+    localize_available, localize_disabled_reason = await localize_availability(
+        db, current_user.tenant_id, current_user.user_id
+    )
     return PersonaBootstrapResponse(
         enabled=await personas_enabled(db),
+        localize_available=localize_available,
+        localize_disabled_reason=localize_disabled_reason,
         personas=await _payload_to_read(db, personas),
         default=default_read(default_row),
         pinned=pinned,
@@ -849,6 +866,30 @@ async def set_default(
         actor_id=current_user.user_id,
     )
     return default_read(row)  # type: ignore[return-value]
+
+
+@router.post("/localize", response_model=PersonaLocalizeResponse, response_model_exclude_none=True)
+async def localize_persona(
+    payload: PersonaLocalizeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: TokenData = Depends(get_current_user),
+    _rl: None = Depends(LOCALIZE_LIMIT),
+):
+    """Stateless persona metadata localization; writes no persona state."""
+    persona_id: UUID | None = None
+    if payload.persona_id is not None:
+        persona = await get_user_visible(db, payload.persona_id, current_user)
+        if persona is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND)
+        persona_id = persona.id
+    return await PersonaLocalizeService(db).localize(
+        payload,
+        scope="user",
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.user_id,
+        actor_id=current_user.user_id,
+        persona_id=persona_id,
+    )
 
 
 @router.get("/{persona_id}", response_model=PersonaRead)

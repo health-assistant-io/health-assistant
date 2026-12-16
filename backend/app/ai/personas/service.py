@@ -1350,6 +1350,7 @@ class PersonaService:
                 )
             )
         seen_locales: set[str] = set()
+        prepared: list[tuple[str, str, str, str, str, Mapping[str, Any]]] = []
         for variant in variants:
             if variant.get("prompt_template"):
                 raise PersonaError(
@@ -1383,22 +1384,55 @@ class PersonaService:
                 "language_notes": variant_notes,
             }
             digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
+            prepared.append(
+                (locale, variant_name, variant_description, variant_notes, digest, variant)
+            )
+        source_digest = next(
+            (digest for locale, _n, _d, _notes, digest, _v in prepared if locale == default_locale),
+            None,
+        )
+        previous_source = (locale_sources or {}).get(default_locale) or {}
+        previous_source_digest = previous_source.get("content_hash")
+        source_changed = bool(
+            source_digest
+            and previous_source_digest
+            and previous_source_digest != source_digest
+        )
+        for locale, variant_name, variant_description, variant_notes, digest, variant in prepared:
             previous = (locale_sources or {}).get(locale) or {}
-            source = str(previous.get("source") or "authored")
-            if source not in {"authored", "machine"}:
-                source = "authored"
-            # Provenance/review carry over only while the locale content (and
-            # therefore its content hash) is byte-identical. Editing a reviewed
-            # machine locale resets the review and records the new source hash
-            # (origin provenance stays machine, review attestation is cleared).
+            requested_source = variant.get("source")
+            if requested_source is not None and requested_source not in {None, "machine"}:
+                raise PersonaError(
+                    "locale_source_invalid",
+                    "Locale source is server-controlled.",
+                    fields=[{"field": "locales", "locale": locale}],
+                )
+            previous_source_name = str(previous.get("source") or "authored")
+            if previous_source_name not in {"authored", "machine"}:
+                previous_source_name = "authored"
+            # A generated row may declare machine provenance (the only client
+            # value accepted); authored stays the server default and clients
+            # can never forge reviewed/hash fields.
+            source = "machine" if requested_source == "machine" else previous_source_name
             previous_digest = previous.get("content_hash") or previous.get("source_hash")
             unchanged = bool(previous) and previous_digest == digest
-            if unchanged:
+            provenance_changed = requested_source == "machine" and previous_source_name != "machine"
+            stale_from_source_change = bool(source_changed and locale != default_locale)
+            # Provenance/review carry over only while the locale content (and
+            # therefore its content hash) is byte-identical and the source
+            # locale did not change. Editing a locale or the source metadata
+            # resets review and records the new source hash (origin provenance
+            # stays machine for generated rows).
+            if unchanged and not provenance_changed and not stale_from_source_change:
                 source_hash = str(previous.get("source_hash") or digest)
                 reviewed_by = previous.get("reviewed_by")
                 reviewed_at = previous.get("reviewed_at")
             else:
-                source_hash = digest
+                source_hash = (
+                    source_digest
+                    if stale_from_source_change and source_digest
+                    else digest
+                )
                 reviewed_by = None
                 reviewed_at = None
             self.db.add(

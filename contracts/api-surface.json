@@ -23,7 +23,8 @@
         "subresources": [
           "bootstrap",
           "default",
-          "default/lock"
+          "default/lock",
+          "localize"
         ],
         "aliases": [
           {
@@ -69,7 +70,8 @@
             "versions",
             "publish",
             "archive",
-            "draft"
+            "draft",
+            "localize"
           ],
           "aliases": [
             {
@@ -113,7 +115,8 @@
             "default/lock",
             "versions",
             "publish",
-            "archive"
+            "archive",
+            "localize"
           ]
         }
       }

@@ -130,7 +130,7 @@ def _client_ip(request: Request) -> str:
     )
 
 
-async def _consume(key: str, max_requests: int, window: int, detail: str) -> None:
+async def _consume(key: str, max_requests: int, window: int, detail: Any) -> None:
     """One fixed-window counter tick; raises 429 (with Retry-After) over budget.
 
     The kit's ``hit`` owns the counter mechanics (INCR+EXPIRE, keys
@@ -309,13 +309,23 @@ async def enforce_integration_rate_limit(
     )
 
 
-def rate_limit_user(prefix: str, max_requests: int, window: int = 60, bucket: str = "ai"):
+def rate_limit_user(
+    prefix: str,
+    max_requests: int,
+    window: int = 60,
+    bucket: str = "ai",
+    *,
+    error_code: str | None = None,
+):
     """Per-user rate limit for authenticated routes (audit 2026-09-11 S-4).
 
     Keyed on the ``user_id`` of the ``get_current_user``-resolved caller —
     AI endpoints cost real money per call, so a per-identity cap is the
     natural unit (a distributed flood behind one NAT still can't burn more
     than the per-user budget). Degrades open exactly like the IP limiter.
+
+    ``error_code`` wraps the 429 detail in the typed persona/localize shape
+    (``{"code", "message"}``) while keeping the same bucket and Retry-After.
     """
 
     async def _check(
@@ -325,11 +335,14 @@ def rate_limit_user(prefix: str, max_requests: int, window: int = 60, bucket: st
         limit = _ceiling(bucket, max_requests)
         user_id = getattr(current_user, "user_id", None) or _client_ip(request)
         window_bucket = int(time.time()) // window
+        detail: Any = "Too many requests. Please try again later."
+        if error_code:
+            detail = {"code": error_code, "message": detail}
         await _consume(
             f"rl:{prefix}:u:{user_id}:{window_bucket}",
             limit,
             window,
-            "Too many requests. Please try again later.",
+            detail,
         )
 
     return _check

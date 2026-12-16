@@ -117,6 +117,9 @@ REDACTED_FIELDS = frozenset(
         "data_url",
         "image_url",
         "locale_variants",
+        "localizations",
+        "source_metadata",
+        "generated_text",
         "identity",
         "provider_payload",
     }

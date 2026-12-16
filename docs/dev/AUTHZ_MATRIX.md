@@ -83,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-595 routes across 9 principal classes.
+598 routes across 9 principal classes.
 
 ### `public` — 12 routes
 
@@ -124,7 +124,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 545 routes
+### `session` — 548 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -452,6 +452,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/notifications/broadcast` | `tenant:manage` | `tenant` | admin |
 | `POST /api/v1/admin/personas` | `persona:write` | `tenant` | personas_admin |
 | `POST /api/v1/admin/personas/default/lock` | `persona:write` | `tenant` | personas_admin |
+| `POST /api/v1/admin/personas/localize` | `persona:write` | `tenant` | personas_admin |
 | `POST /api/v1/admin/personas/{persona_id}/archive` | `persona:write` | `tenant` | personas_admin |
 | `POST /api/v1/admin/personas/{persona_id}/duplicate` | `persona:write` | `tenant` | personas_admin |
 | `POST /api/v1/admin/personas/{persona_id}/locales/{locale}/review` | `persona:write` | `tenant` | personas_admin |
@@ -473,6 +474,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/seed-sources/{source_id}/upload` | `seed_source:manage` | `tenant` | admin_seed_sources |
 | `POST /api/v1/admin/system/personas` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/system/personas/default/lock` | `persona:write` | `system` | personas_admin |
+| `POST /api/v1/admin/system/personas/localize` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/system/personas/{persona_id}/archive` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/system/personas/{persona_id}/duplicate` | `persona:write` | `system` | personas_admin |
 | `POST /api/v1/admin/system/personas/{persona_id}/locales/{locale}/review` | `persona:write` | `system` | personas_admin |
@@ -617,6 +619,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/patients/{patient_id}/access` | `patient:grant` | `grant` | patient_access |
 | `POST /api/v1/patients/{patient_id}/layouts` | `patient:write` | `grant` | patient_layout |
 | `POST /api/v1/personas` | `persona:write` | `own` | personas |
+| `POST /api/v1/personas/localize` | `persona:write` | `own` | personas |
 | `POST /api/v1/personas/media` | `persona:write` | `own` | personas |
 | `POST /api/v1/personas/{persona_id}/duplicate` | `persona:write` | `own` | personas |
 | `POST /api/v1/personas/{persona_id}/preview` | `persona:write` | `own` | personas |
@@ -745,7 +748,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 558 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 561 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

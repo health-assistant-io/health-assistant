@@ -23,6 +23,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.personas.audit import PERSONA_UPDATE, audit_persona
+from app.ai.personas.localize import PersonaLocalizeService
 from app.ai.personas.media import persona_media_enabled
 from app.ai.personas.service import UNSET, PersonaService
 from app.ai.schemas.personas import (
@@ -34,6 +35,8 @@ from app.ai.schemas.personas import (
     PersonaDuplicateRequest,
     PersonaLocaleRead,
     PersonaLocaleReviewRequest,
+    PersonaLocalizeRequest,
+    PersonaLocalizeResponse,
     PersonaPublishRequest,
     PersonaRead,
     PersonaRestoreRequest,
@@ -47,6 +50,7 @@ from app.ai.schemas.personas import (
     version_read,
 )
 from app.api.v1.endpoints.personas import (
+    LOCALIZE_LIMIT,
     PERSONA_WRITE_LIMIT,
     _generation_dict,
     bound_persona_media,
@@ -416,6 +420,31 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         )
         await db.commit()
         return await _policy_payload(db, scope, current_user)
+
+    @router.post(
+        "/localize", response_model=PersonaLocalizeResponse, response_model_exclude_none=True
+    )
+    async def localize_admin_persona(
+        payload: PersonaLocalizeRequest,
+        db: AsyncSession = Depends(get_db),
+        current_user: TokenData = Depends(get_current_user),
+        _rl: None = Depends(LOCALIZE_LIMIT),
+    ):
+        """Stateless metadata localization on the admin surface (no writes)."""
+        _guard_write(scope, current_user)
+        await step_up.enforce(current_user, step_up.StepUpAction.PERSONA_ADMIN)
+        persona_id: UUID | None = None
+        if payload.persona_id is not None:
+            persona = await _get_row(db, payload.persona_id, scope, current_user)
+            persona_id = persona.id
+        return await PersonaLocalizeService(db).localize(
+            payload,
+            scope=scope,
+            tenant_id=_tenant_for(scope, current_user),
+            user_id=current_user.user_id,
+            actor_id=current_user.user_id,
+            persona_id=persona_id,
+        )
 
     @router.get("/{persona_id}", response_model=PersonaRead)
     async def get_admin_persona(

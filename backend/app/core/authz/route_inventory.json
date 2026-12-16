@@ -1644,6 +1644,11 @@
       "owner": "personas_admin"
     },
     {
+      "route": "POST /api/v1/admin/personas/localize",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
       "route": "POST /api/v1/admin/personas/{persona_id}/archive",
       "route_class": "session",
       "owner": "personas_admin"
@@ -1745,6 +1750,11 @@
     },
     {
       "route": "POST /api/v1/admin/system/personas/default/lock",
+      "route_class": "session",
+      "owner": "personas_admin"
+    },
+    {
+      "route": "POST /api/v1/admin/system/personas/localize",
       "route_class": "session",
       "owner": "personas_admin"
     },
@@ -2485,6 +2495,11 @@
     },
     {
       "route": "POST /api/v1/personas",
+      "route_class": "session",
+      "owner": "personas"
+    },
+    {
+      "route": "POST /api/v1/personas/localize",
       "route_class": "session",
       "owner": "personas"
     },

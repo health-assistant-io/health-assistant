@@ -13,6 +13,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **AI-assisted persona metadata localization.** Adds the
+  default-unassigned, PHI-class `persona_localize` task (generated task types
+  and settings labels in all six locales), the default-off
+  `ai.personas_localize_enabled` system setting, and stateless
+  `POST /api/v1/personas/localize` +
+  `POST /api/v1/admin/personas/localize` (and system admin equivalent) routes
+  for user and admin scopes. Requests accept only `source_locale`, `source`
+  (`name`/`description`/`language_notes`), 1–5 distinct target locales
+  (source excluded), optional `phi_attestation` and optional `persona_id`; the
+  response returns `source: "machine"` rows only and writes no persona/locale/
+  version state (gateway `ai_call_logs` + text-free `persona.localize` audit
+  only). A code-owned structured prompt treats source metadata as JSON data,
+  rejects extra/HTML/script/control output with one bounded repair retry, and
+  enforces max tokens/timeout, per-user rate limit, spend ceiling, in-flight
+  dedupe and typed error codes (`localize_disabled`, `localize_unassigned`,
+  `localize_rate_limited`, `localize_budget_exceeded`, `localize_in_progress`,
+  `localize_provider_error`, `localize_invalid_output`, plus health PHI
+  `phi_detected`/`phi_attestation_required`). Health runs the save-policy PHI
+  scan/attestation on source metadata before any provider call and scans output
+  before returning. Locale input accepts only `source: "machine"` (never
+  reviewed/hash fields); source-locale changes recompute stale `source_hash`
+  values and clear stale review; bootstrap exposes
+  `localize_available`/`localize_disabled_reason`. The editor adds the
+  target-language generate dialog (max 5, overwrite confirmation, provider
+  consent/PHI attestation, per-locale progress/errors/retry, localized disabled
+  reasons, draft-only machine rows marked AI-generated — review, no auto-save or
+  publish, source preserved on save), and publish requires explicit
+  acknowledgement of unreviewed machine locales. Six-locale copy, API/authz/
+  admin-surface/route-inventory docs, tests and admin routes updated; task
+  registry projections regenerated.
 - **Approved Neuronection brand kit rollout (matte 3D PNG renders).** Vendored
   the approved health-assistant matte 3D PNG renders under tracked
   `assets/brand/` (`icon-512.png`, `favicon.ico`, `apple-touch-icon.png`)

@@ -709,6 +709,16 @@
     },
     {
       "class": "session",
+      "method": "POST",
+      "name": "admin-tenant-personas-localize",
+      "path": "/api/v1/admin/personas/localize",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
       "method": "GET",
       "name": "admin-tenant-personas-tool-policy",
       "path": "/api/v1/admin/personas/tool-policy",
@@ -779,6 +789,16 @@
     },
     {
       "class": "session",
+      "method": "DELETE",
+      "name": "admin-tenant-personas-draft",
+      "path": "/api/v1/admin/personas/{persona_id}/draft",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
       "method": "POST",
       "name": "admin-tenant-personas-duplicate",
       "path": "/api/v1/admin/personas/{persona_id}/duplicate",
@@ -793,6 +813,16 @@
       "name": "admin-tenant-personas-locales",
       "path": "/api/v1/admin/personas/{persona_id}/locales",
       "permission": "persona:read",
+      "resource": "tools.personas",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "method": "POST",
+      "name": "admin-tenant-personas-locale-review",
+      "path": "/api/v1/admin/personas/{persona_id}/locales/{locale}/review",
+      "permission": "persona:write",
       "resource": "tools.personas",
       "scope": "tenant",
       "source": "backend/app/core/authz/route_policy.py (resolved)"
@@ -1199,6 +1229,16 @@
     },
     {
       "class": "session",
+      "method": "POST",
+      "name": "admin-system-personas-localize",
+      "path": "/api/v1/admin/system/personas/localize",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
       "method": "GET",
       "name": "admin-system-personas-tool-policy",
       "path": "/api/v1/admin/system/personas/tool-policy",
@@ -1269,6 +1309,16 @@
     },
     {
       "class": "session",
+      "method": "DELETE",
+      "name": "admin-system-personas-draft",
+      "path": "/api/v1/admin/system/personas/{persona_id}/draft",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
       "method": "POST",
       "name": "admin-system-personas-duplicate",
       "path": "/api/v1/admin/system/personas/{persona_id}/duplicate",
@@ -1283,6 +1333,16 @@
       "name": "admin-system-personas-locales",
       "path": "/api/v1/admin/system/personas/{persona_id}/locales",
       "permission": "persona:read",
+      "resource": "tools.personas",
+      "scope": "system",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "method": "POST",
+      "name": "admin-system-personas-locale-review",
+      "path": "/api/v1/admin/system/personas/{persona_id}/locales/{locale}/review",
+      "permission": "persona:write",
       "resource": "tools.personas",
       "scope": "system",
       "source": "backend/app/core/authz/route_policy.py (resolved)"
@@ -3409,6 +3469,58 @@
       "name": "set-default",
       "path": "/api/v1/personas/default",
       "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "user",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "ui_route": "/settings/personas",
+      "variant": "user"
+    },
+    {
+      "class": "session",
+      "common_resource": "tools.personas",
+      "method": "POST",
+      "name": "localize-persona",
+      "path": "/api/v1/personas/localize",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "user",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "ui_route": "/settings/personas",
+      "variant": "user"
+    },
+    {
+      "class": "session",
+      "common_resource": "tools.personas",
+      "method": "POST",
+      "name": "upload-persona-media",
+      "path": "/api/v1/personas/media",
+      "permission": "persona:write",
+      "resource": "tools.personas",
+      "scope": "user",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "ui_route": "/settings/personas",
+      "variant": "user"
+    },
+    {
+      "class": "session",
+      "common_resource": "tools.personas",
+      "method": "GET",
+      "name": "get-persona-media",
+      "path": "/api/v1/personas/media/{asset_id}",
+      "permission": "persona:read",
+      "resource": "tools.personas",
+      "scope": "user",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "ui_route": "/settings/personas",
+      "variant": "user"
+    },
+    {
+      "class": "session",
+      "common_resource": "tools.personas",
+      "method": "GET",
+      "name": "get-persona-media-thumb",
+      "path": "/api/v1/personas/media/{asset_id}/thumb",
+      "permission": "persona:read",
       "resource": "tools.personas",
       "scope": "user",
       "source": "backend/app/core/authz/route_policy.py (resolved)",
