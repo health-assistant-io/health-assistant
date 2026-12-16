@@ -540,7 +540,7 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
     return shell(
       <div className="w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
           <div className="text-center mb-6">
-            <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-12 h-12 mx-auto mb-3" alt="Health Assistant Logo" />
+            <img src="/icon.png" className="w-12 h-12 mx-auto mb-3" alt="Health Assistant Logo" />
             <h1 className="text-2xl font-bold text-blue-600">
               {mfaEnrollment
                 ? t('auth.mfa_enroll_title', 'Set up two-factor authentication')
@@ -659,7 +659,7 @@ function Login({ onSignedIn }: { onSignedIn?: () => void }) {
   return shell(
     <div className="w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
         <div className="text-center mb-8">
-          <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-16 h-16 mx-auto mb-4" alt="Health Assistant Logo" />
+          <img src="/icon.png" className="w-16 h-16 mx-auto mb-4" alt="Health Assistant Logo" />
           <h1 className="text-3xl font-bold text-blue-600">Health Assistant</h1>
           <p className="text-gray-600 dark:text-dark-muted mt-2">
             {t('auth.sign_in_title')}

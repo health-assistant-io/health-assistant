@@ -174,6 +174,36 @@ pnpm run build
 pnpm run lint
 ```
 
+### Brand assets
+
+Product/public repositories expose approved matte 3D PNG renders and raster
+derivatives only — no SVG logo or favicon files live under `assets/brand/` or
+`frontend/public/` (editable SVG sources stay in the private design kit).
+
+`assets/brand/` is the tracked canonical raster copy of the approved
+health-assistant brand kit (`icon-512.png`, `icon-192.png`, `icon-32.png`,
+`icon-16.png`, `favicon.ico`, `apple-touch-icon.png`; the smaller icons are
+deterministic LANCZOS derivatives of the approved 512 px render). Never
+hand-edit the derived files in `frontend/public/` (`icon.png`, `icon-16.png`,
+`icon-32.png`, `pwa-192.png`, `pwa-512.png`, `pwa-192-maskable.png`,
+`pwa-512-maskable.png`, `favicon.ico`, `apple-touch-icon.png`); regenerate
+them:
+
+```bash
+# Rewrite the copied + Pillow-derived raster assets
+bash scripts/sync-brand.sh
+
+# Drift gate (no writes; also checks maskable/opaque pixels and no SVG logos)
+bash scripts/sync-brand.sh --check
+```
+
+The script uses `$PYTHON` when set, else `backend/.venv/bin/python` when
+present, else `python3`; Pillow is required (`pillow` is already in the backend
+dependency set; the system Python may also have it). `frontend/src/tests/brandAssets.test.ts`
+verifies the committed canonical/derived bytes, PNG dimensions/opacity,
+manifest/HTML paths, PNG-only UI references and the absence of SVG brand
+assets in the frontend Vitest suite.
+
 ### Internationalization (i18n)
 
 The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,

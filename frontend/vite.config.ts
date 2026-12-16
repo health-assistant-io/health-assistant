@@ -89,7 +89,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'icon.svg'],
+      includeAssets: ['favicon.ico', 'icon.png', 'icon-32.png', 'icon-16.png', 'apple-touch-icon.png'],
       devOptions: {
         enabled: true,
         type: 'module'
@@ -98,7 +98,7 @@ export default defineConfig({
         name: 'Health Assistant - Universal Health Data Platform',
         short_name: 'Health Assistant',
         description: 'Self-hosted, privacy-first web application for centralizing health and wellness data.',
-        theme_color: '#3b82f6',
+        theme_color: '#142e50',
         background_color: '#ffffff',
         display: 'standalone',
         icons: [

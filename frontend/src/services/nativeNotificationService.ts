@@ -86,16 +86,16 @@ export const nativeNotificationService = {
 
     if (Notification.permission === 'granted') {
       return new Notification(title, {
-        icon: '/icon.svg',
-        badge: '/icon.svg',
+        icon: '/icon.png',
+        badge: '/icon.png',
         ...options
       });
     } else if (Notification.permission !== 'denied') {
       const permission = await Notification.requestPermission();
       if (permission === 'granted') {
         return new Notification(title, {
-          icon: '/icon.svg',
-          badge: '/icon.svg',
+          icon: '/icon.png',
+          badge: '/icon.png',
           ...options
         });
       }

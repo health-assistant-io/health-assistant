@@ -200,7 +200,7 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
     >
       <div className="w-full bg-white dark:bg-dark-surface rounded-lg shadow-md p-8">
         <div className="text-center mb-8">
-          <img src={theme === 'dark' ? '/icon.svg' : '/icon-light.svg'} className="w-16 h-16 mx-auto mb-4" alt={t('auth.setup_logo_alt')} />
+          <img src="/icon.png" className="w-16 h-16 mx-auto mb-4" alt={t('auth.setup_logo_alt')} />
           <h1 className="text-3xl font-bold text-blue-600">Health Assistant</h1>
           <p className="text-gray-600 dark:text-dark-muted mt-2">
             {t('auth.setup_welcome')}
