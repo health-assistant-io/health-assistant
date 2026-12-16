@@ -579,7 +579,7 @@ RULES: tuple[RouteRule, ...] = (
         "/biomarkers/units",
         frozenset({"GET", "POST"}),
         read=_p(Permission.CATALOG_READ, AccessScope.GRANT),
-        write=_p(Permission.CATALOG_CREATE, AccessScope.GRANT),
+        write=_p(Permission.CATALOG_CREATE, AccessScope.SYSTEM),
     ),
     _rule(
         "biomarkers-states",
