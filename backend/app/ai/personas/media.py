@@ -600,6 +600,48 @@ async def reclaim_unreferenced_assets(
     return len(keys)
 
 
+async def reclaim_unreferenced_asset_ids(
+    candidate_ids: Iterable[str] | None,
+    *,
+    storage: PersonaMediaStorage | None = None,
+) -> int:
+    """Reclaim exact asset ids across every owning tenant (system personas).
+
+    System personas have no tenant of their own; their assets may live under
+    different system admins' tenants. Reclaiming each matching row in its
+    owning tenant keeps cleanup correct when another system admin drops a
+    draft/media reference.
+    """
+    wanted = {asset_id for asset_id in (candidate_ids or ()) if asset_id_valid(asset_id)}
+    if not wanted:
+        return 0
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+
+    keys: list[tuple[str, str]] = []
+    with tenant_context.system_scope("persona-media-reclaim"):
+        async with AsyncSessionLocal() as db:
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(AIPersonaMediaAsset.asset_id.in_(wanted))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            by_tenant: dict[UUID, set[str]] = {}
+            for row in rows:
+                by_tenant.setdefault(row.tenant_id, set()).add(row.asset_id)
+            for owner_tenant, asset_ids in by_tenant.items():
+                keys.extend(
+                    await cleanup_asset_rows(db, tenant_id=owner_tenant, candidate_ids=asset_ids)
+                )
+            await db.commit()
+    delete_stored_keys(keys, storage=storage)
+    return len(keys)
+
+
 ORPHAN_ASSET_TTL = timedelta(hours=24)
 
 
@@ -932,6 +974,106 @@ async def find_cross_tenant_asset(
                 .scalars()
                 .first()
             )
+
+
+async def rehome_missing_media_assets(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    actor_id: UUID | None,
+    avatar: Any,
+    tags: Any,
+    storage: PersonaMediaStorage | None = None,
+) -> int:
+    """Ensure every referenced asset row/blob exists in ``tenant_id``.
+
+    Used when duplicating a published system persona into a user/tenant (or
+    another system admin's) scope: system media rows live under the uploading
+    system admin's tenant, so the copy needs destination-tenant rows and
+    content-addressed blobs to stay tenant-isolated. Existing destination rows
+    are reused, giving dedupe by content digest + kind.
+    """
+    refs = extract_asset_refs(avatar, tags)
+    if not refs:
+        return 0
+    store = storage or PersonaMediaStorage()
+    copied_keys: list[tuple[str, str]] = []
+    copied = 0
+    try:
+        for kind, asset_id in refs:
+            existing = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == tenant_id,
+                            AIPersonaMediaAsset.asset_id == asset_id,
+                            AIPersonaMediaAsset.kind == kind,
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if existing is not None:
+                continue
+            source = await find_cross_tenant_asset(asset_id=asset_id, kind=kind)
+            if source is None:
+                raise MediaError(
+                    "media_asset_not_found",
+                    "Media asset was not found in this tenant.",
+                    fields=[{"field": "avatar" if kind == "avatar" else "tags"}],
+                )
+            if source.tenant_id == tenant_id:
+                continue
+            canonical = read_asset_bytes(source, storage=store)
+            thumb = read_asset_bytes(source, thumb=True, storage=store)
+            if canonical is None or thumb is None:
+                raise MediaError(
+                    "media_asset_not_found",
+                    "Media asset bytes are unavailable.",
+                    fields=[{"field": "avatar" if kind == "avatar" else "tags"}],
+                )
+            full_key = persona_media_key(tenant_id, asset_id)
+            thumb_key = persona_media_key(tenant_id, asset_id, thumb=True, kind=kind)
+            try:
+                store.put(full_key, canonical, content_type=source.content_type)
+                store.put(thumb_key, thumb, content_type=source.thumb_content_type)
+            except Exception:
+                with contextlib.suppress(Exception):
+                    delete_stored_keys([(full_key, thumb_key)], storage=store)
+                raise
+            row = AIPersonaMediaAsset(
+                tenant_id=tenant_id,
+                asset_id=asset_id,
+                kind=kind,
+                content_type=source.content_type,
+                width=source.width,
+                height=source.height,
+                bytes=len(canonical),
+                sha256=source.sha256,
+                object_key=full_key,
+                thumb_content_type=source.thumb_content_type,
+                thumb_width=source.thumb_width,
+                thumb_height=source.thumb_height,
+                thumb_bytes=len(thumb),
+                thumb_sha256=source.thumb_sha256,
+                thumb_object_key=thumb_key,
+                created_by=actor_id,
+            )
+            db.add(row)
+            try:
+                await db.flush()
+            except Exception:
+                with contextlib.suppress(Exception):
+                    delete_stored_keys([(full_key, thumb_key)], storage=store)
+                raise
+            copied_keys.append((full_key, thumb_key))
+            copied += 1
+    except Exception:
+        with contextlib.suppress(Exception):
+            delete_stored_keys(copied_keys, storage=store)
+        raise
+    return copied
 
 
 async def create_or_get_asset(

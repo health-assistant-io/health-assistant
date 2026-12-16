@@ -376,15 +376,20 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
     expect(screen.getByTestId('persona-description-source')).toHaveTextContent('Source');
   });
 
-  it('shows Custom for hand-authored descriptions with no source fallback and no reset claim', async () => {
-    api.getPersonaForScope.mockResolvedValue(
-      personaWith({ source_description: null, description: 'Hand-authored copy.' }),
-    );
-    renderEditor();
-    await screen.findByPlaceholderText('e.g. Ward handoff');
-    expect(screen.getByTestId('persona-description-custom')).toHaveTextContent('Custom');
-    expect(screen.queryByTestId('persona-description-source')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reset to source' })).not.toBeInTheDocument();
+  it('shows Custom for hand-authored descriptions (including empty) with no source fallback and no reset claim', async () => {
+    for (const description of ['Hand-authored copy.', '']) {
+      api.getPersonaForScope.mockResolvedValue(
+        personaWith({ source_description: null, description }),
+      );
+      const rendered = renderEditor();
+      await screen.findByPlaceholderText('e.g. Ward handoff');
+      expect(rendered.getByTestId('persona-description-custom')).toHaveTextContent('Custom');
+      expect(rendered.queryByTestId('persona-description-source')).not.toBeInTheDocument();
+      expect(
+        rendered.queryByRole('button', { name: 'Reset to source' }),
+      ).not.toBeInTheDocument();
+      rendered.unmount();
+    }
   });
 
   it('keeps a sticky footer state matrix with invalid/pristine/dirty/saving/saved and conflict explanations', async () => {
@@ -917,6 +922,18 @@ describe('Persona editor polish (plan 253 decision 3)', () => {
     expect((rich.version as { variables_schema: Record<string, unknown> }).variables_schema).toMatchObject({
       today: { type: 'string', required: false, description: '' },
     });
+
+    draft.prompt_template = 'Hello {{user.first_name}} {{patient.name}} {{today}}';
+    const unknownToken = buildPersonaPackPreview(draft, richPersona, 'user');
+    expectValidPersonaPack(unknownToken);
+    const projected = (
+      unknownToken.version as { variables_schema: Record<string, unknown> }
+    ).variables_schema;
+    expect(projected).toMatchObject({
+      'user.first_name': { type: 'string', required: false, description: '' },
+      today: { type: 'string', required: false, description: '' },
+    });
+    expect(projected['patient.name']).toBeUndefined();
     expect((rich.persona as { tags: unknown[] }).tags).toEqual([
       { label: 'Cardiology', icon: 'heart' },
     ]);

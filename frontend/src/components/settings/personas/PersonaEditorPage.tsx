@@ -1223,11 +1223,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
   const descriptionFallback = Boolean(
     persona && sourceDescription && draft.description.trim() === '',
   );
-  const descriptionCustom = Boolean(
-    persona &&
-      !descriptionSource &&
-      (sourceDescription !== null || draft.description.trim().length > 0),
-  );
+  const descriptionCustom = Boolean(persona && !descriptionSource);
   const avatarValue: PersonaMediaValue = draft.avatar_asset
     ? {
         asset_id: draft.avatar_asset.asset_id,

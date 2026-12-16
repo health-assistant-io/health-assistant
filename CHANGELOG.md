@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   portable. The editor now has one focused identity block (avatar tile, large
   name with `dir="auto"`, immutable key/ID subtitle, description counter and a
   server-sourced Source/Custom/Reset-to-source indicator — hand-authored
-  personas show Custom without a reset action — inline tag editor), a
+  personas show Custom (even for an empty description) without a reset action —
+  inline tag editor), a
   read-only model/task-assignment context row with an AI settings link (personas
   never choose a model), a prominent prompt with Unsaved changes state and
   **View changes** diff against the current published version, compact
@@ -36,12 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   view (plus `#persona-section-history`), a collapsed contract-only Preview JSON
   row with Show/Hide and Copy announcement whose fields, projected
   `variables_schema` and canonical `content_hash`/create key follow the live
-  draft and match the backend algorithm, and a sticky Save & Create /
+  draft and match the backend algorithm (preview `variables_schema` is also
+  intersected with the health allowlist, omitting non-allowlisted tokens such
+  as `{{patient.name}}`), and a sticky Save & Create /
   Save / Save changes / Publish footer with disabled explanations, reset
   confirmation, Ctrl/Cmd+S, saved/error/retry/conflict feedback and intact
   draft/version-history/locale/PHI semantics. Cards, picker rows and tag chips
   render validated asset/thumb URLs lazily with deterministic icon/initial
-  fallback and reject remote URLs. Six-locale copy, tests and docs updated.
+  fallback and reject remote URLs. Automated coverage is Vitest/backend
+  integration tests; no Playwright/visual capture scene is registered for the
+  persona editor yet. Six-locale copy, tests and docs updated.
 - **Persona media uploads and content-addressed storage.** Personas now accept
   the contract `asset_id`/`url` reference form alongside portable `data_url`
   values, and `POST /api/v1/personas/media` (multipart `file` + `kind=avatar|tag`,
@@ -62,12 +67,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   base64 while detail/editor return full URLs. Asset references are validated
   by tenant/kind (with existing system persona refs resolvable across tenants
   for later system admins) and preserved across drafts, publish, duplicate
-  sharing, version snapshots and restore; reference-aware reclaim removes
-  unreferenced assets on replace/delete/archive/draft-discard/restore/erasure
-  while keeping shared refs, restore snapshots and every system persona
-  reference regardless of creating tenant; partial storage-write failures
-  clean up their objects and a daily reference-aware sweep removes unsaved/
-  failed uploads older than 24 h (migration 0050 + RLS + lifecycle inventory).
+  sharing, version snapshots and restore; duplicating a published system
+  persona into user/tenant scope re-homes its media rows/blobs into the
+  destination tenant (content-addressed dedupe) so copies stay tenant-isolated;
+  reference-aware reclaim removes unreferenced assets on replace/delete/archive/
+  draft-discard/restore/erasure while keeping shared refs, restore snapshots and
+  every system persona reference regardless of creating tenant, and
+  system-persona reclaim resolves candidates across owning tenants; partial
+  storage-write failures clean up their objects and a daily reference-aware +
+  Celery-beat-wired sweep removes unsaved/failed uploads older than 24 h
+  (migration 0050 + RLS + lifecycle inventory).
   `ai.personas_media_upload_enabled` disables new uploads (503
   `media_upload_disabled`, existing refs readable and `data_url` writes
   working); `ai.personas_media_enabled` disables persona media end-to-end

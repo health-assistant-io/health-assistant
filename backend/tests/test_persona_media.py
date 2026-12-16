@@ -1049,3 +1049,205 @@ async def test_orphan_asset_sweep_removes_only_old_unreferenced(
     storage = PersonaMediaStorage()
     assert storage.get(persona_media_key(tenant_id, orphan["asset_id"])) is None
     assert storage.get(persona_media_key(tenant_id, kept["asset_id"])) is not None
+
+
+@pytest.mark.asyncio
+async def test_system_persona_duplicate_rehomes_media_to_user_tenant(
+    personas_on, async_client: AsyncClient
+):
+    sysadmin = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_headers = await auth_headers(sysadmin, step_up=True)
+    avatar = (
+        await _upload(
+            async_client,
+            sys_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(211, 222, 233)),
+        )
+    ).json()
+    tag = (
+        await _upload(
+            async_client,
+            sys_headers,
+            kind="tag",
+            data=image_bytes("webp", color=(144, 155, 166)),
+            filename="tag.webp",
+            content_type="image/webp",
+        )
+    ).json()
+    created = await async_client.post(
+        "/api/v1/admin/system/personas",
+        json={
+            "name": _name("SystemDupShared"),
+            "avatar": {"asset_id": avatar["asset_id"], "url": avatar["url"]},
+            "tags": [
+                {
+                    "label": "Cardiology",
+                    "asset_id": tag["asset_id"],
+                    "url": tag["thumb_url"],
+                }
+            ],
+            "phi_attestation": True,
+        },
+        headers=sys_headers,
+    )
+    assert created.status_code == 201, created.text
+    system_id = created.json()["id"]
+    published = await async_client.post(
+        f"/api/v1/admin/system/personas/{system_id}/publish", headers=sys_headers
+    )
+    assert published.status_code == 200, published.text
+
+    foreign_tenant = await create_tenant("Duplicate Foreign")
+    foreign_user = await create_user(role=Role.USER, tenant_id=foreign_tenant)
+    foreign_headers = await auth_headers(foreign_user)
+    for url in (avatar["url"], avatar["thumb_url"], tag["url"], tag["thumb_url"]):
+        assert (await async_client.get(url, headers=foreign_headers)).status_code == 200
+
+    duplicated = await async_client.post(
+        f"/api/v1/personas/{system_id}/duplicate", json={}, headers=foreign_headers
+    )
+    assert duplicated.status_code == 200, duplicated.text
+    copy = duplicated.json()
+    copy_id = copy["id"]
+    assert copy["avatar"]["asset_id"] == avatar["asset_id"]
+    assert copy["tags"][0]["asset_id"] == tag["asset_id"]
+
+    with tenant_context.system_scope("test-system-duplicate-rehome"):
+        async with AsyncSessionLocal() as db:
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == foreign_tenant,
+                            AIPersonaMediaAsset.asset_id.in_([avatar["asset_id"], tag["asset_id"]]),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert {(row.asset_id, str(row.kind)) for row in rows} >= {
+                (avatar["asset_id"], "avatar"),
+                (tag["asset_id"], "tag"),
+            }
+
+    detail = await async_client.get(f"/api/v1/personas/{copy_id}", headers=foreign_headers)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["avatar"]["url"] == avatar["url"]
+    listing = await async_client.get("/api/v1/personas", headers=foreign_headers)
+    assert listing.status_code == 200, listing.text
+    listed = next(row for row in listing.json() if row["id"] == copy_id)
+    assert listed["avatar"]["url"] == avatar["thumb_url"]
+    assert (
+        await async_client.get(listed["avatar"]["url"], headers=foreign_headers)
+    ).status_code == 200
+    assert (
+        await async_client.get(listed["tags"][0]["url"], headers=foreign_headers)
+    ).status_code == 200
+    assert (await async_client.get(avatar["url"], headers=sys_headers)).status_code == 200
+
+    archived = await async_client.delete(
+        f"/api/v1/admin/system/personas/{system_id}", headers=sys_headers
+    )
+    assert archived.status_code == 200, archived.text
+    other_tenant = await create_tenant("Duplicate Other")
+    other = await create_user(role=Role.USER, tenant_id=other_tenant)
+    other_headers = await auth_headers(other)
+    assert (await async_client.get(avatar["url"], headers=other_headers)).status_code == 404
+    assert (await async_client.get(avatar["url"], headers=foreign_headers)).status_code == 200
+
+    deleted = await async_client.delete(f"/api/v1/personas/{copy_id}", headers=foreign_headers)
+    assert deleted.status_code == 200, deleted.text
+    with tenant_context.system_scope("test-system-duplicate-cleanup"):
+        async with AsyncSessionLocal() as db:
+            rows = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == foreign_tenant,
+                            AIPersonaMediaAsset.asset_id.in_([avatar["asset_id"], tag["asset_id"]]),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            assert rows == []
+    storage = PersonaMediaStorage()
+    assert storage.get(persona_media_key(foreign_tenant, avatar["asset_id"])) is None
+    assert storage.get(persona_media_key(foreign_tenant, tag["asset_id"])) is None
+
+
+@pytest.mark.asyncio
+async def test_system_restore_reclaims_cross_tenant_draft_asset(
+    personas_on, async_client: AsyncClient
+):
+    sys_a = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_a_headers = await auth_headers(sys_a, step_up=True)
+    sys_b = await create_user(role=Role.SYSTEM_ADMIN)
+    sys_b_headers = await auth_headers(sys_b, step_up=True)
+    assert sys_a.tenant_id != sys_b.tenant_id
+    created = await async_client.post(
+        "/api/v1/admin/system/personas",
+        json={"name": _name("CrossRestore"), "prompt_template": "v1"},
+        headers=sys_a_headers,
+    )
+    assert created.status_code == 201, created.text
+    persona_id = created.json()["id"]
+    v1_id = created.json()["current_version"]["id"]
+    published = await async_client.post(
+        f"/api/v1/admin/system/personas/{persona_id}/publish", headers=sys_a_headers
+    )
+    assert published.status_code == 200, published.text
+    asset = (
+        await _upload(
+            async_client,
+            sys_a_headers,
+            kind="avatar",
+            data=image_bytes("png", color=(99, 88, 77)),
+        )
+    ).json()
+    staged = await async_client.patch(
+        f"/api/v1/admin/system/personas/{persona_id}",
+        json={
+            "avatar": {"asset_id": asset["asset_id"], "url": asset["url"]},
+            "phi_attestation": True,
+        },
+        headers=sys_a_headers,
+    )
+    assert staged.status_code == 200, staged.text
+    restored = await async_client.post(
+        f"/api/v1/admin/system/personas/{persona_id}/restore",
+        json={"version_id": v1_id},
+        headers=sys_b_headers,
+    )
+    assert restored.status_code == 200, restored.text
+    with tenant_context.system_scope("test-cross-tenant-restore-reclaim"):
+        async with AsyncSessionLocal() as db:
+            row = (
+                (
+                    await db.execute(
+                        select(AIPersonaMediaAsset).where(
+                            AIPersonaMediaAsset.tenant_id == sys_a.tenant_id,
+                            AIPersonaMediaAsset.asset_id == asset["asset_id"],
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            assert row is None
+    storage = PersonaMediaStorage()
+    assert storage.get(persona_media_key(sys_a.tenant_id, asset["asset_id"])) is None
+
+
+def test_orphan_persona_sweep_is_wired_in_celery_beat():
+    from app.workers import ops_tasks
+    from app.workers.celery_app import celery_app
+
+    entry = celery_app.conf.beat_schedule.get("sweep-orphan-persona-assets-daily")
+    assert entry is not None
+    assert entry["task"] == "app.workers.ops_tasks.sweep_orphan_persona_assets"
+    assert entry["schedule"] == 86400.0
+    assert hasattr(ops_tasks, "sweep_orphan_persona_assets")

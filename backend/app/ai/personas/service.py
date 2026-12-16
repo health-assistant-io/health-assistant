@@ -64,7 +64,9 @@ from app.ai.personas.media import (
     persona_media_enabled,
     persona_media_upload_enabled,
     process_upload,
+    reclaim_unreferenced_asset_ids,
     reclaim_unreferenced_assets,
+    rehome_missing_media_assets,
     strip_media,
     validate_media_reference_url,
 )
@@ -884,6 +886,47 @@ class PersonaService:
             elif tag.get("image_url"):
                 total += data_url_decoded_size(str(tag["image_url"]))
         return total
+
+    async def _reclaim_media_candidates(
+        self,
+        *,
+        scope: str,
+        media_tenant: UUID | None,
+        candidate_ids: set[str],
+    ) -> None:
+        if not candidate_ids:
+            return
+        if scope == "system":
+            await reclaim_unreferenced_asset_ids(candidate_ids)
+        elif media_tenant is not None:
+            await reclaim_unreferenced_assets(media_tenant, candidate_ids)
+
+    async def _rehome_system_media_for_copy(
+        self,
+        *,
+        tenant_id: UUID,
+        actor_id: UUID | None,
+        avatar: Any,
+        tags: Any,
+    ) -> None:
+        from app.storage.object_storage import StorageError
+
+        try:
+            await rehome_missing_media_assets(
+                self.db,
+                tenant_id=tenant_id,
+                actor_id=actor_id,
+                avatar=avatar,
+                tags=tags,
+            )
+        except MediaError as exc:
+            raise _persona_error(exc) from exc
+        except StorageError as exc:
+            raise PersonaError(
+                "media_storage_unavailable",
+                "Persona media storage is temporarily unavailable.",
+                status_code=503,
+            ) from exc
 
     async def _validate_media_payload(
         self,
@@ -1895,8 +1938,11 @@ class PersonaService:
                 status_code=409,
             ) from exc
         await self.db.refresh(persona)
-        if previous_asset_ids and media_tenant is not None:
-            await reclaim_unreferenced_assets(media_tenant, previous_asset_ids)
+        await self._reclaim_media_candidates(
+            scope=persona.scope,
+            media_tenant=media_tenant,
+            candidate_ids=previous_asset_ids,
+        )
         return version
 
     async def publish(
@@ -2179,8 +2225,11 @@ class PersonaService:
                 status_code=409,
             ) from exc
         await self.db.refresh(created)
-        if candidate_asset_ids and media_tenant is not None:
-            await reclaim_unreferenced_assets(media_tenant, candidate_asset_ids)
+        await self._reclaim_media_candidates(
+            scope=persona.scope,
+            media_tenant=media_tenant,
+            candidate_ids=candidate_asset_ids,
+        )
         return created
 
     async def _delete_staged_versions(self, persona: AIPersona) -> None:
@@ -2253,8 +2302,11 @@ class PersonaService:
         )
         await self.db.commit()
         await self.db.refresh(persona)
-        if candidate_asset_ids and media_tenant is not None:
-            await reclaim_unreferenced_assets(media_tenant, candidate_asset_ids)
+        await self._reclaim_media_candidates(
+            scope=persona.scope,
+            media_tenant=media_tenant,
+            candidate_ids=candidate_asset_ids,
+        )
         return persona
 
     async def review_locale(
@@ -2398,8 +2450,11 @@ class PersonaService:
         )
         await self.db.commit()
         await self.db.refresh(persona)
-        if candidate_asset_ids and media_tenant is not None:
-            await reclaim_unreferenced_assets(media_tenant, candidate_asset_ids)
+        await self._reclaim_media_candidates(
+            scope=persona.scope,
+            media_tenant=media_tenant,
+            candidate_ids=candidate_asset_ids,
+        )
         return persona
 
     async def set_default(
@@ -2627,25 +2682,18 @@ class PersonaService:
             tags_normalized=True,
         )
         if await persona_media_enabled(self.db):
-            cross_tenant_allowed: set[str] | None = None
-            if scope == "system":
-                cross_tenant_allowed = {
-                    asset_id for _kind, asset_id in extract_asset_refs(persona.avatar, persona.tags)
-                }
-                for version_row in versions:
-                    if isinstance(version_row.identity, Mapping):
-                        cross_tenant_allowed.update(
-                            asset_id
-                            for _kind, asset_id in extract_asset_refs(
-                                version_row.identity.get("avatar"),
-                                version_row.identity.get("tags"),
-                            )
-                        )
+            media_tenant = await self._media_tenant_for(media_tenant_id or tenant_id, actor_id)
+            if persona.scope == "system" and media_tenant is not None:
+                await self._rehome_system_media_for_copy(
+                    tenant_id=media_tenant,
+                    actor_id=actor_id,
+                    avatar=normalized_avatar,
+                    tags=normalized_tags,
+                )
             await self._validate_media_payload(
-                tenant_id=await self._media_tenant_for(media_tenant_id or tenant_id, actor_id),
+                tenant_id=media_tenant,
                 avatar=normalized_avatar,
                 tags=normalized_tags,
-                cross_tenant_allowed=cross_tenant_allowed,
             )
         else:
             normalized_avatar, normalized_tags = strip_media(normalized_avatar, normalized_tags)

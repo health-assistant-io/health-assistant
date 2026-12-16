@@ -108,6 +108,8 @@ export const PERSONA_VARIABLES: string[] = [
   'response_language',
 ];
 
+const PERSONA_VARIABLE_SET = new Set(PERSONA_VARIABLES);
+
 const VARIABLE_LABEL_KEYS: Record<string, string> = {
   now: 'persona_editor.variable_now',
   today: 'persona_editor.variable_today',
@@ -847,7 +849,7 @@ function previewVariablesSchema(
     { type: 'string' | 'number' | 'boolean'; required: boolean; description: string }
   >();
   for (const [key, value] of Object.entries(raw ?? {})) {
-    if (!VARIABLE_KEY_RE.test(key)) continue;
+    if (!VARIABLE_KEY_RE.test(key) || !PERSONA_VARIABLE_SET.has(key)) continue;
     if (!value || typeof value !== 'object') continue;
     const entry = value as Record<string, unknown>;
     const type =
@@ -864,7 +866,9 @@ function previewVariablesSchema(
   }
   for (const match of template.matchAll(BACKEND_TOKEN_RE)) {
     const name = match[1];
-    if (!VARIABLE_KEY_RE.test(name) || out.has(name)) continue;
+    if (!VARIABLE_KEY_RE.test(name) || !PERSONA_VARIABLE_SET.has(name) || out.has(name)) {
+      continue;
+    }
     if (out.size >= 64) break;
     out.set(name, { type: 'string', required: false, description: '' });
   }

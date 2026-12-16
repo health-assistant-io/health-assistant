@@ -51,7 +51,8 @@ behavior preset, never a model.
   indicator uses the server-provided inherited source description (seed or
   duplicate source): `Source` when unchanged, `Custom` when edited, and
   `Reset to source` when that source exists; a hand-authored persona has no
-  source and shows `Custom` without a reset action. Avatar upload supports file
+  source and shows `Custom` (including an empty description) without a reset
+  action. Avatar upload supports file
   picker, drag/drop, paste and a square crop/zoom dialog with progress and
   typed errors (PNG/JPEG/WebP, 5 MiB raw cap; server re-encodes/strips metadata
   and stores a content-addressed per-tenant asset + thumbnail; ≤ 512 px /
@@ -76,6 +77,9 @@ behavior preset, never a model.
   tiered `/settings/system` keys and are changed by operator/admin DB
   maintenance. Contract `{asset_id, url}` avatar refs and tag `asset_id`/`url`
   travel through create/update/draft/publish/duplicate/restore/list/detail.
+  Duplicating a published system persona into a user/tenant scope re-homes its
+  media rows/blobs into the destination tenant (deduped by sha + kind), so the
+  copy stays tenant-isolated while the original system media remains global.
   Unsaved/failed uploads are reclaimed by a daily reference-aware orphan sweep
   after a 24 h TTL.
 - **Context row:** read-only model/runtime information — "Uses your configured
@@ -106,12 +110,13 @@ behavior preset, never a model.
   draft (no secrets or internal fields), validated against the persona
   contract in tests. Identity, prompt, tags, tool rules and locale variants
   follow the live draft; `variables_schema` is projected from the draft prompt
-  with the backend allowlist extractor, `content_hash` is computed with the
-  backend canonical algorithm, and the create key matches backend
-  `slugify_key` (including non-ASCII names). Server-owned fields the editor
-  cannot author (`status`, `created_by`, `generation`, `skill_defaults`,
-  `template_engine`, locale provenance/review and timestamps) reflect the
-  current saved draft/version.
+  with the backend allowlist extractor and intersected with the health variable
+  allowlist, so non-allowlisted tokens such as `{{patient.name}}` are omitted
+  (and rejected on save); `content_hash` is computed with the backend canonical
+  algorithm, and the create key matches backend `slugify_key` (including
+  non-ASCII names). Server-owned fields the editor cannot author (`status`,
+  `created_by`, `generation`, `skill_defaults`, `template_engine`, locale
+  provenance/review and timestamps) reflect the current saved draft/version.
 - **Sticky footer:** **Save & Create** on create, **Save** / **Save changes** on
   edit, **Publish** for admin draft flows; the primary action is disabled with a
   visible explanation while invalid, submitting or in conflict; Ctrl/Cmd+S,
@@ -125,6 +130,12 @@ behavior preset, never a model.
   published version, discards any pending draft and reclaims draft-only
   assets).
 - **Skills:** hidden in health v1 because there is no runtime skill consumer.
+
+**Automated UI coverage note:** the persona editor/media polish is covered by
+Vitest DOM/model tests and backend integration tests; no Playwright/visual
+capture scene is registered for the persona editor in `scripts/ui-capture`, so
+this surface does not currently have generated screenshot/visual-regression
+baselines.
 
 The layout is token-driven for light/dark themes, responsive down to narrow
 viewports, keeps 44 px touch targets, reduced-motion-safe transitions,
