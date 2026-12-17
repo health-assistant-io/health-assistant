@@ -160,6 +160,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **AI provider/model conflicts, embeddings assignment and error details.** Duplicate provider names (per scope) and duplicate model ids/labels return typed `409` conflicts; the embeddings slot requires `embeddings` (not `text`) and non-chat model kinds stay slot-exclusive; multimodal embeddings models can declare `text`/`vision` input modalities; the frontend renders well-defined API error details (string, 422 array or structured message) instead of axios's generic status message.
 - **Global unit creation is SYSTEM_ADMIN-only.** `POST /api/v1/biomarkers/units`
   now returns 403 before doing any work for non-system callers instead of
   reaching the global-unit insert and failing at RLS; SYSTEM_ADMIN callers keep
