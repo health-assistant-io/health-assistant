@@ -21,7 +21,7 @@ vi.mock('../services/offlineService', () => ({
   offlineService: { addToQueue: vi.fn() },
 }));
 
-import api from './axios';
+import api, { apiDetail } from './axios';
 import { resetAccessDeniedThrottle } from './accessDeniedToast';
 
 type AdapterMode = 'gate' | 'row-level';
@@ -66,5 +66,30 @@ describe('axios response interceptor — 403 surfacing (ADR 0054)', () => {
     mode = 'row-level';
     await expect(api.get('/some-row-level-route')).rejects.toBeTruthy();
     expect(toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe('apiDetail — well-defined server errors', () => {
+  it('extracts string details, 422 arrays and structured messages', () => {
+    expect(
+      apiDetail({ response: { data: { detail: 'A provider named "X" already exists.' } } }),
+    ).toBe('A provider named "X" already exists.');
+    expect(
+      apiDetail({
+        response: {
+          data: {
+            detail: [
+              { loc: ['body', 'name'], msg: 'String should have at least 1 character' },
+            ],
+          },
+        },
+      }),
+    ).toBe('name: String should have at least 1 character');
+    expect(
+      apiDetail({ response: { data: { detail: { code: 'x', message: 'Typed message' } } } }),
+    ).toBe('Typed message');
+    expect(apiDetail(new Error('Request failed with status code 500'))).toBe(
+      'Request failed with status code 500',
+    );
   });
 });

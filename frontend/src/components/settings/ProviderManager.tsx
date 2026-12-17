@@ -15,6 +15,7 @@ import {
   getCountryFlag,
 } from '@neuronection/assistant-ui/countries';
 import { useAIConfigStore } from '../../store/slices/aiConfigSlice';
+import { apiDetail } from '../../api/axios';
 import { aiConfigApi, AIProvider, type ProviderPreset } from '../../api/aiConfig';
 import { defaultName } from './defaultName';
 import { useUIStore } from '../../store/slices/uiSlice';
@@ -71,7 +72,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
     } catch (err: any) {
       setTests((current) => ({
         ...current,
-        [provider.id]: { status: 'fail', error: err?.message ?? 'Failed' },
+        [provider.id]: { status: 'fail', error: apiDetail(err) || 'Failed' },
       }));
     }
   };
@@ -466,7 +467,7 @@ const ProviderFormDialog: React.FC<{
       }
       onClose();
     } catch (err: any) {
-      setFormError(err?.message ?? 'Failed to save provider');
+      setFormError(apiDetail(err) || 'Failed to save provider');
     } finally {
       setSaving(false);
     }

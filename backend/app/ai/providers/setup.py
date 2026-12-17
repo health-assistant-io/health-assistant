@@ -55,10 +55,11 @@ from app.ai.providers.enums import ProviderType, TaskType
 from app.ai.providers.errors import ClassifiedProviderError, classify_provider_error
 from app.ai.providers.presets import ALL_PRESETS, decision_probe_model_id
 from app.ai.providers.registry import ensure_wired_provider_type
-from app.ai.providers.service import guard_api_base
+from app.ai.providers.service import _provider_name_conflict, guard_api_base
 from app.ai.providers.task_defs import ensure_task_def, task_def_id
 from app.ai.providers.task_registry import setup_slot_task_id
 from app.core.encryption import decrypt_secret, encrypt_secret
+from app.core.errors import ConflictError
 from app.models.ai_provider_model import (
     AIModel,
     AIProviderModel,
@@ -549,8 +550,17 @@ async def setup_provider_from_preset(
         existing.api_base = preset["base_url"]
         provider = existing
     else:
+        provider_name = (name or "").strip() or preset["name"]
+        if await _provider_name_conflict(
+            db,
+            scope=scope,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            name=provider_name,
+        ):
+            raise ConflictError(f"A provider named '{provider_name}' already exists.")
         provider = AIProviderModel(
-            name=(name or "").strip() or preset["name"],
+            name=provider_name,
             scope=scope,
             tenant_id=tenant_id,
             user_id=user_id,
@@ -867,9 +877,14 @@ async def set_default_model(
         await db.flush()
 
     required = required_capabilities_for_task(task)
+    required_values = {r.value for r in required}
     have = set(model.get_capabilities())
-    if required and not any(c in have for c in (r.value for r in required)):
-        raise ValueError(f"task requires the '{sorted(r.value for r in required)[0]}' capability")
+    if required and not any(c in have for c in required_values):
+        raise ValueError(f"task requires the '{sorted(required_values)[0]}' capability")
+    declared_kinds = [cap for cap in have if cap in ("embeddings", "stt", "tts")]
+    if declared_kinds and not any(kind in required_values for kind in declared_kinds):
+        kind = declared_kinds[0]
+        raise ValueError(f"{kind} models are assigned to {kind} tasks only")
 
     await _bind_slot(
         db,

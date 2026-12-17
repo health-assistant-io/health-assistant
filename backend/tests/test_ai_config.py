@@ -91,7 +91,7 @@ async def authenticated_client(test_client: AsyncClient):
 async def test_provider(authenticated_client: AsyncClient):
     """Create a test provider"""
     provider_data = {
-        "name": "Test Provider",
+        "name": f"Test Provider {uuid4().hex[:8]}",
         "provider_type": "openai",
         "api_base": "https://api.test-openai.com/v1",
         "api_key": "test-key-123",

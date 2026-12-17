@@ -1691,3 +1691,92 @@ async def test_case_25_bind_embeddings_off_binds_nothing(
 
     assert outcome.assigned_embeddings_model is None
     assert await slot_of(tenant_id, user_id, "embed") is None
+
+
+async def test_duplicate_provider_and_model_names_return_typed_conflicts(async_client, user_ctx):
+    """Duplicate names are well-defined 409 conflicts, never 500s."""
+    suffix = uuid.uuid4().hex[:8]
+    payload = {
+        "name": f"Dup Provider {suffix}",
+        "provider_type": "openai",
+        "api_base": "https://api.openai.com/v1",
+        "scope": "USER",
+    }
+    first = await async_client.post(
+        "/api/v1/ai-config/providers", json=payload, headers=user_ctx["headers"]
+    )
+    assert first.status_code == 201, first.text
+    duplicate = await async_client.post(
+        "/api/v1/ai-config/providers",
+        json={**payload, "name": f"  dup provider {suffix}  "},
+        headers=user_ctx["headers"],
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert "already exists" in duplicate.json()["detail"]
+
+    provider_id = first.json()["id"]
+    model = {
+        "provider_id": provider_id,
+        "name": "Embed One",
+        "model_name": f"embed-{suffix}",
+        "capabilities": ["embeddings"],
+    }
+    created = await async_client.post(
+        f"/api/v1/ai-config/providers/{provider_id}/models",
+        json=model,
+        headers=user_ctx["headers"],
+    )
+    assert created.status_code == 201, created.text
+    dup_model_id = await async_client.post(
+        f"/api/v1/ai-config/providers/{provider_id}/models",
+        json={**model, "name": "Other label"},
+        headers=user_ctx["headers"],
+    )
+    assert dup_model_id.status_code == 409, dup_model_id.text
+    assert f"embed-{suffix}" in dup_model_id.json()["detail"]
+    dup_label = await async_client.post(
+        f"/api/v1/ai-config/providers/{provider_id}/models",
+        json={**model, "name": "embed one", "model_name": f"embed-two-{suffix}"},
+        headers=user_ctx["headers"],
+    )
+    assert dup_label.status_code == 409, dup_label.text
+
+
+async def test_embedding_model_serves_embed_slot_but_not_text_slot(async_client, user_ctx):
+    suffix = uuid.uuid4().hex[:8]
+    provider = await async_client.post(
+        "/api/v1/ai-config/providers",
+        json={
+            "name": f"Embeddings {suffix}",
+            "provider_type": "openai",
+            "api_base": "https://api.openai.com/v1",
+            "scope": "USER",
+        },
+        headers=user_ctx["headers"],
+    )
+    assert provider.status_code == 201, provider.text
+    provider_id = provider.json()["id"]
+    model = await async_client.post(
+        f"/api/v1/ai-config/providers/{provider_id}/models",
+        json={
+            "provider_id": provider_id,
+            "name": "Multimodal Embeddings",
+            "model_name": f"embed-multi-{suffix}",
+            "capabilities": ["embeddings", "text", "vision"],
+        },
+        headers=user_ctx["headers"],
+    )
+    assert model.status_code == 201, model.text
+    assigned = await async_client.put(
+        f"/api/v1/ai-config/providers/{provider_id}/set-default",
+        json={"model_name": f"embed-multi-{suffix}", "task": "embed"},
+        headers=user_ctx["headers"],
+    )
+    assert assigned.status_code == 200, assigned.text
+    rejected = await async_client.put(
+        f"/api/v1/ai-config/providers/{provider_id}/set-default",
+        json={"model_name": f"embed-multi-{suffix}", "task": "default"},
+        headers=user_ctx["headers"],
+    )
+    assert rejected.status_code == 422, rejected.text
+    assert "embeddings" in rejected.json()["detail"]

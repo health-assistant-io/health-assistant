@@ -10,6 +10,7 @@ import {
   type ModelRegistryPatch,
 } from '@neuronection/assistant-ui';
 import { useAIConfigStore } from '../../store/slices/aiConfigSlice';
+import { apiDetail } from '../../api/axios';
 import { AIModelCapability } from '../../api/aiConfig';
 import { useUIStore } from '../../store/slices/uiSlice';
 
@@ -90,7 +91,7 @@ export const ModelsTab: React.FC = () => {
       })
       .catch((err: any) => {
         if (!cancelled) {
-          setRemote({ models: [], state: 'error', error: err?.message ?? 'Failed to fetch models' });
+          setRemote({ models: [], state: 'error', error: apiDetail(err) || 'Failed to fetch models' });
         }
       });
     return () => {
