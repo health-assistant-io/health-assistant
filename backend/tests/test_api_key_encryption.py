@@ -305,10 +305,17 @@ async def test_create_provider_encrypts_api_key(monkeypatch):
     async def fake_refresh(p):
         captured["provider"] = p
 
+    blank_result = MagicMock()
+    blank_result.scalars.return_value.first.return_value = None
+
+    async def fake_execute(_stmt):
+        return blank_result
+
     db.add = MagicMock()
     db.flush = fake_flush
     db.commit = fake_commit
     db.refresh = fake_refresh
+    db.execute = fake_execute
 
     service = AIProviderService(db)
     payload = AIProviderCreate(
@@ -335,10 +342,15 @@ async def test_update_provider_preserves_key_when_masked_sent(monkeypatch):
     # Mock the DB layer: capture the values passed to UPDATE
     captured = {}
 
+    blank_result = MagicMock()
+    blank_result.scalars.return_value.first.return_value = None
+
     async def fake_execute(stmt):
         # Capture values without touching a real DB
         if hasattr(stmt, "values"):
             captured.update(stmt.compile().params)
+            return None
+        return blank_result
 
     async def fake_commit():
         pass
