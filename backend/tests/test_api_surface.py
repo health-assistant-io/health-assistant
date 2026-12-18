@@ -12,10 +12,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
+from starlette.applications import Starlette
+from starlette.routing import Mount, Route
+from starlette.responses import PlainTextResponse
 
 from app.main import app
 
@@ -138,7 +143,8 @@ def test_every_route_has_closed_class_source_and_no_mixed_paths():
         else:
             assert row["method"] == "*", row
             assert isinstance(row["static"], bool), row
-            assert row.get("opaque") is True, row
+            if "opaque" in row:
+                assert row["opaque"] is True, row
         if row.get("shell_exempt"):
             assert row["route_class"] in shell_exempt_allowed, row
         signature = (row["route_class"], row.get("bootstrap_kind"))
@@ -279,11 +285,21 @@ def test_root_spa_mount_shape_and_catch_all_are_fail_closed():
     assert mount["source"] == "mount"
     assert mount["static"] is True
 
+    deep_static = extractor.classify_route(
+        spa_build_rules, "GET", "/settings/profile", canonical
+    )
+    assert deep_static["route_class"] == "public"
+    assert deep_static["source"] == "mount"
+    assert deep_static["match"] == "mount"
+
     catch_all = extractor.classify_route(
         spa_build_rules, "GET", "/api/v1/unknown", canonical
     )
     assert catch_all["route_class"] == "session"
     assert catch_all["source"] == "router"
+    api_root = extractor.classify_route(spa_build_rules, "GET", "/api", canonical)
+    assert api_root["route_class"] == "session"
+    assert api_root["source"] == "router"
     assert canonical["normalization"]["catch_all"] == {
         "class": "session",
         "fail_closed_status": 401,
@@ -316,6 +332,96 @@ def test_root_spa_mount_shape_and_catch_all_are_fail_closed():
     ]
     with pytest.raises(extractor.ExtractionError):
         extractor.validate_product_rules(rules_without_catch_all, canonical)
+
+
+def test_credential_management_routes_are_management():
+    rows = _extracted_payload()["routes"]
+    management_prefixes = (
+        "/api/v1/me/api-tokens",
+        "/api/v1/me/sessions",
+        "/api/v1/me/mfa",
+        "/api/v1/me/password",
+        "/api/v1/integration-principals",
+        "/api/v1/oauth/clients",
+        "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
+    )
+    seen: set[str] = set()
+    for row in rows:
+        path = row["path"]
+        for prefix in management_prefixes:
+            if path == prefix or path.startswith(prefix + "/"):
+                assert row["route_class"] == "management", row
+                seen.add(prefix)
+                break
+    assert seen == set(management_prefixes), seen
+
+    canonical = extractor.load_route_classes()
+    rules = extractor.product_route_rules()
+    exchange = extractor.classify_route(
+        rules, "POST", "/api/v1/me/mcp-clients/exchange", canonical
+    )
+    assert exchange["route_class"] == "bootstrap"
+    assert exchange["bootstrap_kind"] == "exchange"
+
+
+def test_concrete_and_opaque_mount_shapes():
+    canonical = extractor.load_route_classes()
+
+    class FakeApp:
+        def __init__(self, routes):
+            self.routes = routes
+
+        def openapi(self):
+            return {"paths": {}}
+
+    class OpaqueApp:
+        async def __call__(self, scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
+
+    def inner_endpoint(request):
+        return PlainTextResponse("ok")
+
+    concrete_app = Starlette(routes=[Route("/inner", inner_endpoint)])
+    concrete_rules = [
+        {"match": "mount", "path": "/sub", "route_class": "public", "static": False},
+        {"match": "prefix", "path": "/sub/inner", "route_class": "session"},
+        {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": True},
+    ]
+    concrete_payload = extractor.build_payload(
+        app_obj=FakeApp([Mount("/sub", app=concrete_app)]),
+        route_classes=canonical,
+        rules=concrete_rules,
+    )
+    concrete_rows = concrete_payload["routes"]
+    marker = next(
+        row
+        for row in concrete_rows
+        if row["path"] == "/sub" and row["source"] == "mount"
+    )
+    assert marker["method"] == "*"
+    assert marker["static"] is False
+    assert marker.get("opaque") is not True
+    inner = next(row for row in concrete_rows if row["path"] == "/sub/inner")
+    assert inner["source"] == "router"
+    assert inner["route_class"] == "session"
+    assert inner["method"] == "GET"
+
+    opaque_rules = [
+        {"match": "mount", "path": "/opaque", "route_class": "public", "static": False},
+        {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": True},
+    ]
+    opaque_payload = extractor.build_payload(
+        app_obj=FakeApp([Mount("/opaque", app=OpaqueApp())]),
+        route_classes=canonical,
+        rules=opaque_rules,
+    )
+    opaque_rows = opaque_payload["routes"]
+    assert len(opaque_rows) == 1
+    marker = opaque_rows[0]
+    assert marker["path"] == "/opaque"
+    assert marker["source"] == "mount"
+    assert marker["opaque"] is True
 
 
 def test_normalization_and_classification_conflicts():
@@ -522,14 +628,53 @@ def test_missing_or_malformed_route_classes_contract_fails(tmp_path: Path):
         mutated("schema", lambda data: data.__setitem__("schema", 1)),
         mutated("contract", lambda data: data.__setitem__("contract", "wrong")),
         mutated("classes", lambda data: data.pop("classes")),
+        mutated(
+            "classes-order",
+            lambda data: data.__setitem__(
+                "classes",
+                ["machine", "session", "management", "public", "bootstrap"],
+            ),
+        ),
+        mutated(
+            "bootstrap-kinds-order",
+            lambda data: data.__setitem__("bootstrap_kinds", ["refresh", "exchange"]),
+        ),
+        mutated(
+            "precedence-order",
+            lambda data: data.__setitem__("precedence", ["prefix", "exact", "mount"]),
+        ),
         mutated("normalization", lambda data: data.pop("normalization")),
+        mutated(
+            "reject-status",
+            lambda data: data["normalization"].__setitem__("reject_status", 401),
+        ),
+        mutated(
+            "unknown-method-status",
+            lambda data: data["normalization"].__setitem__(
+                "unknown_method_status", 404
+            ),
+        ),
+        mutated(
+            "encoded-separators",
+            lambda data: data["normalization"].__setitem__(
+                "encoded_separators", ["%5c", "%2f"]
+            ),
+        ),
+        mutated(
+            "trailing-slash",
+            lambda data: data["normalization"].__setitem__(
+                "trailing_slash", "strip-all"
+            ),
+        ),
         mutated(
             "catch-all-public",
             lambda data: data["normalization"]["catch_all"].__setitem__("class", "public"),
         ),
         mutated(
-            "precedence",
-            lambda data: data.__setitem__("precedence", ["exact", "prefix", "unknown"]),
+            "catch-all-status",
+            lambda data: data["normalization"]["catch_all"].__setitem__(
+                "fail_closed_status", 403
+            ),
         ),
         mutated("bootstrap-rules", lambda data: data.pop("bootstrap_rules")),
         mutated(
@@ -539,11 +684,42 @@ def test_missing_or_malformed_route_classes_contract_fails(tmp_path: Path):
             ),
         ),
         mutated(
+            "exchange-path-injected",
+            lambda data: data["bootstrap_rules"]["exchange"]["exact_paths"].append(
+                "/api/v1/shell/exchange2"
+            ),
+        ),
+        mutated(
+            "exchange-methods",
+            lambda data: data["bootstrap_rules"]["exchange"].__setitem__(
+                "methods", ["GET"]
+            ),
+        ),
+        mutated(
+            "exchange-loopback-flag",
+            lambda data: data["bootstrap_rules"]["exchange"].__setitem__(
+                "loopback_peer", False
+            ),
+        ),
+        mutated(
+            "refresh-credential-sources",
+            lambda data: data["bootstrap_rules"]["refresh"].__setitem__(
+                "credential_sources", ["refresh-cookie"]
+            ),
+        ),
+        mutated(
             "shell-exempt",
             lambda data: data["shell_exempt_metadata"].__setitem__(
                 "allowed_classes", ["not-a-class"]
             ),
         ),
+        mutated(
+            "shell-exempt-public",
+            lambda data: data["shell_exempt_metadata"].__setitem__(
+                "allowed_classes", ["public"]
+            ),
+        ),
+        mutated("shell-exempt-meaning", lambda data: data["shell_exempt_metadata"].pop("meaning")),
     ]
     for path in cases:
         with pytest.raises(extractor.RouteClassesContractError):
@@ -559,19 +735,64 @@ def test_missing_or_malformed_route_classes_contract_fails(tmp_path: Path):
     with pytest.raises(extractor.ExtractionError):
         extractor.validate_product_rules(unknown_class_rules, canonical)
 
+    unknown_field_rules = [
+        {
+            "match": "exact",
+            "path": "/api/v1/unknown-field",
+            "route_class": "public",
+            "surprise": True,
+        }
+    ]
+    with pytest.raises(extractor.ExtractionError):
+        extractor.validate_product_rules(unknown_field_rules, canonical)
 
-DEV_CONTRACTS = REPO_ROOT.parent / "dev" / "contracts"
-DEV_FIXTURES = DEV_CONTRACTS / "api-route-classes.fixtures.json"
+
+def test_cli_fails_clearly_on_malformed_route_classes_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+):
+    data = json.loads(ROUTE_CLASSES.read_text(encoding="utf-8"))
+    data["schema"] = 1
+    bad_contract = tmp_path / "bad-contract.json"
+    bad_contract.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(extractor, "ROUTE_CLASSES_CONTRACT", bad_contract)
+    monkeypatch.setattr(
+        sys, "argv", ["extract-api-routes.py", "--check"]
+    )
+    assert extractor.main() == 2
+    captured = capsys.readouterr()
+    assert "API route extraction failed" in captured.err
+    assert "schema must be 2" in captured.err
 
 
-@pytest.mark.skipif(not DEV_FIXTURES.is_file(), reason="dev sibling fixtures not present")
+DEV_CONTRACTS_ENV = "HEALTH_DEV_CONTRACTS"
+
+
+def _dev_contracts_dir() -> Path:
+    configured = os.environ.get(DEV_CONTRACTS_ENV)
+    if configured:
+        return Path(configured)
+    return REPO_ROOT.parent / "dev" / "contracts"
+
+
 def test_matches_dev_route_class_fixtures():
     canonical = extractor.load_route_classes()
-    dev_canonical = DEV_CONTRACTS / "api-route-classes.json"
-    if dev_canonical.is_file():
-        assert ROUTE_CLASSES.read_bytes() == dev_canonical.read_bytes()
+    contracts_dir = _dev_contracts_dir()
+    dev_canonical = contracts_dir / "api-route-classes.json"
+    dev_fixtures = contracts_dir / "api-route-classes.fixtures.json"
+    if not dev_fixtures.is_file():
+        pytest.fail(
+            f"route-class conformance fixtures not found at {dev_fixtures}; "
+            f"set {DEV_CONTRACTS_ENV} to the family dev/contracts directory "
+            "(conformance is required, not skipped)"
+        )
+    if not dev_canonical.is_file():
+        pytest.fail(
+            f"dev canonical route-class contract not found at {dev_canonical}; "
+            f"set {DEV_CONTRACTS_ENV} to the family dev/contracts directory"
+        )
+    assert ROUTE_CLASSES.read_bytes() == dev_canonical.read_bytes()
 
-    fixtures = json.loads(DEV_FIXTURES.read_text(encoding="utf-8"))
+    fixtures = json.loads(dev_fixtures.read_text(encoding="utf-8"))
     for case in fixtures.get("normalization_cases", []):
         path, error = extractor.normalize_route_path(case["path"], canonical)
         if case["expect"] == "reject":

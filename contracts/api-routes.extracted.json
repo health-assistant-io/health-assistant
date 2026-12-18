@@ -758,21 +758,21 @@
       "method": "GET",
       "name": "list_scim_tokens_api_v1_admin_tenants__tenant_id__scim_tokens_get",
       "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "create_scim_token_api_v1_admin_tenants__tenant_id__scim_tokens_post",
       "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_scim_token_api_v1_admin_tenants__tenant_id__scim_tokens__token_id__delete",
       "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens/{token_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
@@ -2810,42 +2810,42 @@
       "method": "GET",
       "name": "list_integration_principals_api_v1_integration_principals_get",
       "path": "/api/v1/integration-principals",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "create_integration_principal_api_v1_integration_principals_post",
       "path": "/api/v1/integration-principals",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "GET",
       "name": "get_assignable_permissions_api_v1_integration_principals_permissions_get",
       "path": "/api/v1/integration-principals/permissions",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_integration_principal_api_v1_integration_principals__principal_id__delete",
       "path": "/api/v1/integration-principals/{principal_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_principal_api_v1_integration_principals__principal_id__get",
       "path": "/api/v1/integration-principals/{principal_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_integration_principal_api_v1_integration_principals__principal_id__rotate_post",
       "path": "/api/v1/integration-principals/{principal_id}/rotate",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
@@ -3097,49 +3097,49 @@
       "method": "GET",
       "name": "list_api_tokens_api_v1_me_api_tokens_get",
       "path": "/api/v1/me/api-tokens",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "create_api_token_api_v1_me_api_tokens_post",
       "path": "/api/v1/me/api-tokens",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "GET",
       "name": "get_permission_catalog_api_v1_me_api_tokens_permissions_get",
       "path": "/api/v1/me/api-tokens/permissions",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_api_token_api_v1_me_api_tokens__token_id__delete",
       "path": "/api/v1/me/api-tokens/{token_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "GET",
       "name": "get_api_token_api_v1_me_api_tokens__token_id__get",
       "path": "/api/v1/me/api-tokens/{token_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_api_token_api_v1_me_api_tokens__token_id__patch",
       "path": "/api/v1/me/api-tokens/{token_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_api_token_api_v1_me_api_tokens__token_id__rotate_post",
       "path": "/api/v1/me/api-tokens/{token_id}/rotate",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
@@ -3153,63 +3153,63 @@
       "method": "DELETE",
       "name": "disable_my_mfa_api_v1_me_mfa_delete",
       "path": "/api/v1/me/mfa",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "GET",
       "name": "get_my_mfa_api_v1_me_mfa_get",
       "path": "/api/v1/me/mfa",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "confirm_my_mfa_api_v1_me_mfa_confirm_post",
       "path": "/api/v1/me/mfa/confirm",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "enroll_my_mfa_api_v1_me_mfa_enroll_post",
       "path": "/api/v1/me/mfa/enroll",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "GET",
       "name": "list_my_passkeys_api_v1_me_mfa_passkeys_get",
       "path": "/api/v1/me/mfa/passkeys",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "passkey_registration_options_api_v1_me_mfa_passkeys_options_post",
       "path": "/api/v1/me/mfa/passkeys/options",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "verify_passkey_registration_api_v1_me_mfa_passkeys_verify_post",
       "path": "/api/v1/me/mfa/passkeys/verify",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_my_passkey_api_v1_me_mfa_passkeys__credential_id__delete",
       "path": "/api/v1/me/mfa/passkeys/{credential_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "PATCH",
       "name": "change_password_endpoint_api_v1_me_password_patch",
       "path": "/api/v1/me/password",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
@@ -3223,21 +3223,21 @@
       "method": "GET",
       "name": "list_my_sessions_api_v1_me_sessions_get",
       "path": "/api/v1/me/sessions",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "revoke_other_sessions_api_v1_me_sessions_revoke_others_post",
       "path": "/api/v1/me/sessions/revoke-others",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_my_session_api_v1_me_sessions__session_id__delete",
       "path": "/api/v1/me/sessions/{session_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
@@ -3489,35 +3489,35 @@
       "method": "GET",
       "name": "list_clients_api_v1_oauth_clients_get",
       "path": "/api/v1/oauth/clients",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "create_client_api_v1_oauth_clients_post",
       "path": "/api/v1/oauth/clients",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_client_api_v1_oauth_clients__client_row_id__delete",
       "path": "/api/v1/oauth/clients/{client_row_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_client_api_v1_oauth_clients__client_row_id__patch",
       "path": "/api/v1/oauth/clients/{client_row_id}",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_secret_api_v1_oauth_clients__client_row_id__rotate_secret_post",
       "path": "/api/v1/oauth/clients/{client_row_id}/rotate-secret",
-      "route_class": "session",
+      "route_class": "management",
       "source": "router"
     },
     {

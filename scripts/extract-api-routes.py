@@ -177,6 +177,21 @@ PRODUCT_ROUTE_RULES: list[dict[str, Any]] = [
         "route_class": "bootstrap",
         "bootstrap_kind": "exchange",
     },
+    # Browser-session-only self-service/admin credential management.
+    {"match": "prefix", "path": "/api/v1/me/api-tokens", "route_class": "management"},
+    {"match": "prefix", "path": "/api/v1/me/sessions", "route_class": "management"},
+    {"match": "prefix", "path": "/api/v1/me/mfa", "route_class": "management"},
+    {"match": "exact", "path": "/api/v1/me/password", "route_class": "management"},
+    {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+    {"match": "prefix", "path": "/api/v1/me/feed-tokens", "route_class": "management"},
+    {"match": "prefix", "path": "/api/v1/integration-principals", "route_class": "management"},
+    {"match": "prefix", "path": "/api/v1/oauth/clients", "route_class": "management"},
+    {
+        "match": "prefix",
+        "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
+        "route_class": "management",
+    },
+    {"match": "prefix", "path": "/api/v1/admin/mcp-server", "route_class": "management"},
     # Machine/token surfaces (exact public rules above win by precedence).
     {"match": "exact", "path": "/api/v1/fhir/R4/metadata", "route_class": "public"},
     {"match": "prefix", "path": "/api/v1/fhir/R4", "route_class": "machine"},
@@ -225,6 +240,8 @@ class ExtractionError(RuntimeError):
 
 
 def _matches(path: str, prefix: str) -> bool:
+    if prefix == "/":
+        return path.startswith("/")
     return path == prefix or path.startswith(prefix + "/")
 
 
@@ -242,9 +259,9 @@ def load_route_classes(path: Path | None = None) -> dict[str, Any]:
     """Load and validate the vendored canonical route-classes contract.
 
     The canonical file is the single source of classes, bootstrap kinds,
-    precedence, normalization flags and bootstrap rules. Structural/semantic
-    invariants are validated here; no parallel class/precedence/normalization
-    tables live in this extractor.
+    precedence, normalization flags and bootstrap rules. Validation mirrors
+    ``dev/contracts/api-route-classes.schema.json`` exactly (closed values and
+    ordering); missing or malformed contract data fails loudly.
     """
     path = ROUTE_CLASSES_CONTRACT if path is None else path
     try:
@@ -257,63 +274,75 @@ def load_route_classes(path: Path | None = None) -> dict[str, Any]:
         data = json.loads(text)
     except Exception as exc:  # noqa: BLE001 - report the parse failure clearly
         raise RouteClassesContractError(f"{path}: cannot parse JSON: {exc}") from exc
+
+    def fail(message: str) -> None:
+        raise RouteClassesContractError(f"{path}: {message}")
+
+    def require_keys(value: Any, expected: set[str], where: str) -> None:
+        if not isinstance(value, dict):
+            fail(f"{where} must be an object")
+        missing = expected - set(value)
+        if missing:
+            fail(f"{where} missing required field(s) {sorted(missing)}")
+        extra = set(value) - expected
+        if extra:
+            fail(f"{where} has unknown field(s) {sorted(extra)}")
+
     if not isinstance(data, dict):
-        raise RouteClassesContractError(f"{path}: root must be an object")
-    if data.get("schema") != 2:
-        raise RouteClassesContractError(f"{path}: schema must be 2")
+        fail("root must be an object")
+    required_top = {
+        "schema",
+        "contract",
+        "classes",
+        "bootstrap_kinds",
+        "precedence",
+        "normalization",
+        "bootstrap_rules",
+        "shell_exempt_metadata",
+    }
+    missing_top = required_top - set(data)
+    if missing_top:
+        fail(f"missing required field(s) {sorted(missing_top)}")
+    extra_top = set(data) - required_top - {"purpose"}
+    if extra_top:
+        fail(f"unknown field(s) {sorted(extra_top)}")
+    if "purpose" in data and (
+        not isinstance(data["purpose"], str) or not data["purpose"].strip()
+    ):
+        fail("purpose must be a non-empty string")
+    if type(data.get("schema")) is not int or data.get("schema") != 2:
+        fail("schema must be 2")
     if data.get("contract") != "api-route-classes":
-        raise RouteClassesContractError(f"{path}: contract must be 'api-route-classes'")
+        fail("contract must be 'api-route-classes'")
 
-    classes = data.get("classes")
-    if (
-        not isinstance(classes, list)
-        or not classes
-        or not all(isinstance(item, str) and item for item in classes)
-        or len(set(classes)) != len(classes)
-    ):
-        raise RouteClassesContractError(f"{path}: classes must be a non-empty unique string list")
-
-    bootstrap_kinds = data.get("bootstrap_kinds")
-    if (
-        not isinstance(bootstrap_kinds, list)
-        or not bootstrap_kinds
-        or not all(isinstance(item, str) and item for item in bootstrap_kinds)
-        or len(set(bootstrap_kinds)) != len(bootstrap_kinds)
-    ):
-        raise RouteClassesContractError(
-            f"{path}: bootstrap_kinds must be a non-empty unique string list"
-        )
-    if set(bootstrap_kinds) != {"exchange", "refresh"}:
-        raise RouteClassesContractError(
-            f"{path}: bootstrap_kinds must be exactly exchange and refresh"
-        )
-
-    precedence = data.get("precedence")
-    if (
-        not isinstance(precedence, list)
-        or not precedence
-        or not all(isinstance(item, str) and item for item in precedence)
-        or len(set(precedence)) != len(precedence)
-        or set(precedence) != set(_match_predicates())
-    ):
-        raise RouteClassesContractError(
-            f"{path}: precedence must be a unique list of supported match kinds"
-        )
+    expected_classes = ["session", "machine", "management", "public", "bootstrap"]
+    if data.get("classes") != expected_classes:
+        fail(f"classes must be exactly {expected_classes!r}")
+    if data.get("bootstrap_kinds") != ["exchange", "refresh"]:
+        fail("bootstrap_kinds must be exactly ['exchange', 'refresh']")
+    if data.get("precedence") != ["exact", "prefix", "mount"]:
+        fail("precedence must be exactly ['exact', 'prefix', 'mount']")
 
     normalization = data.get("normalization")
-    if not isinstance(normalization, dict):
-        raise RouteClassesContractError(f"{path}: normalization must be an object")
-    if not isinstance(normalization.get("reject_status"), int):
-        raise RouteClassesContractError(f"{path}: normalization.reject_status must be an int")
-    encoded = normalization.get("encoded_separators")
-    if (
-        not isinstance(encoded, list)
-        or not encoded
-        or not all(isinstance(item, str) and item for item in encoded)
-    ):
-        raise RouteClassesContractError(
-            f"{path}: normalization.encoded_separators must be a non-empty string list"
-        )
+    normalization_keys = {
+        "reject_status",
+        "encoded_separators",
+        "reject_dot_segments",
+        "reject_duplicate_slashes",
+        "reject_control_characters",
+        "reject_nul",
+        "trailing_slash",
+        "method_varies_class",
+        "unknown_method_status",
+        "catch_all",
+    }
+    require_keys(normalization, normalization_keys, "normalization")
+    if type(normalization.get("reject_status")) is not int or normalization.get(
+        "reject_status"
+    ) != 400:
+        fail("normalization.reject_status must be 400")
+    if normalization.get("encoded_separators") != ["%2f", "%5c"]:
+        fail("normalization.encoded_separators must be ['%2f', '%5c']")
     for key in (
         "reject_dot_segments",
         "reject_duplicate_slashes",
@@ -321,91 +350,122 @@ def load_route_classes(path: Path | None = None) -> dict[str, Any]:
         "reject_nul",
     ):
         if normalization.get(key) is not True:
-            raise RouteClassesContractError(f"{path}: normalization.{key} must be true")
+            fail(f"normalization.{key} must be true")
     if normalization.get("trailing_slash") != "strip-one-non-root":
-        raise RouteClassesContractError(
-            f"{path}: normalization.trailing_slash must be 'strip-one-non-root'"
-        )
+        fail("normalization.trailing_slash must be 'strip-one-non-root'")
     if normalization.get("method_varies_class") is not False:
-        raise RouteClassesContractError(f"{path}: normalization.method_varies_class must be false")
-    if not isinstance(normalization.get("unknown_method_status"), int):
-        raise RouteClassesContractError(
-            f"{path}: normalization.unknown_method_status must be an int"
-        )
+        fail("normalization.method_varies_class must be false")
+    if type(normalization.get("unknown_method_status")) is not int or normalization.get(
+        "unknown_method_status"
+    ) != 405:
+        fail("normalization.unknown_method_status must be 405")
     catch_all = normalization.get("catch_all")
-    if not isinstance(catch_all, dict):
-        raise RouteClassesContractError(f"{path}: normalization.catch_all must be an object")
+    require_keys(catch_all, {"class", "fail_closed_status"}, "normalization.catch_all")
     if catch_all.get("class") != "session":
-        raise RouteClassesContractError(
-            f"{path}: normalization.catch_all.class must be the fail-closed session class"
-        )
-    if catch_all.get("class") not in classes:
-        raise RouteClassesContractError(
-            f"{path}: normalization.catch_all.class must be declared in classes"
-        )
-    if catch_all.get("fail_closed_status") != 401:
-        raise RouteClassesContractError(
-            f"{path}: normalization.catch_all.fail_closed_status must be 401"
-        )
+        fail("normalization.catch_all.class must be 'session'")
+    if type(catch_all.get("fail_closed_status")) is not int or catch_all.get(
+        "fail_closed_status"
+    ) != 401:
+        fail("normalization.catch_all.fail_closed_status must be 401")
 
     bootstrap_rules = data.get("bootstrap_rules")
-    if not isinstance(bootstrap_rules, dict):
-        raise RouteClassesContractError(f"{path}: bootstrap_rules must be an object")
-    if set(bootstrap_rules) != set(bootstrap_kinds):
-        raise RouteClassesContractError(
-            f"{path}: bootstrap_rules keys must match bootstrap_kinds"
+    require_keys(bootstrap_rules, {"exchange", "refresh"}, "bootstrap_rules")
+    exchange = bootstrap_rules["exchange"]
+    exchange_keys = {
+        "methods",
+        "exact_paths",
+        "loopback_peer",
+        "loopback_host",
+        "json_body",
+        "origin",
+        "session_authority",
+        "csrf_exempt",
+        "no_store",
+        "rate_limited",
+    }
+    require_keys(exchange, exchange_keys, "bootstrap_rules.exchange")
+    if exchange.get("methods") != ["POST"]:
+        fail("bootstrap_rules.exchange.methods must be ['POST']")
+    if exchange.get("exact_paths") != [
+        "/api/v1/auth/desktop/exchange",
+        "/api/v1/shell/exchange",
+        "/api/v1/me/mcp-clients/exchange",
+    ]:
+        fail(
+            "bootstrap_rules.exchange.exact_paths must be the exact desktop/shell/"
+            "mcp-clients exchange routes"
         )
-    for kind, spec in bootstrap_rules.items():
-        if not isinstance(spec, dict):
-            raise RouteClassesContractError(f"{path}: bootstrap_rules.{kind} must be an object")
-        methods = spec.get("methods")
-        if (
-            not isinstance(methods, list)
-            or not methods
-            or not all(isinstance(method, str) and method for method in methods)
-        ):
-            raise RouteClassesContractError(
-                f"{path}: bootstrap_rules.{kind}.methods must be a non-empty string list"
-            )
-        if methods != ["POST"]:
-            raise RouteClassesContractError(
-                f"{path}: bootstrap_rules.{kind}.methods must be ['POST']"
-            )
-        exact_paths = spec.get("exact_paths")
-        if (
-            not isinstance(exact_paths, list)
-            or not exact_paths
-            or not all(isinstance(item, str) and item for item in exact_paths)
-            or len(set(exact_paths)) != len(exact_paths)
-        ):
-            raise RouteClassesContractError(
-                f"{path}: bootstrap_rules.{kind}.exact_paths must be a non-empty unique list"
-            )
-        for exact_path in exact_paths:
-            normalized, error = normalize_route_path(exact_path, data)
-            if error or normalized != exact_path:
-                raise RouteClassesContractError(
-                    f"{path}: bootstrap_rules.{kind}.exact_paths has invalid path {exact_path!r}"
-                )
-    refresh_paths = bootstrap_rules["refresh"].get("exact_paths")
-    if refresh_paths != ["/api/v1/auth/refresh"]:
-        raise RouteClassesContractError(
-            f"{path}: refresh bootstrap kind is legal only on exact /api/v1/auth/refresh"
+    for field, expected in (
+        ("loopback_peer", True),
+        ("loopback_host", True),
+        ("json_body", True),
+        ("origin", "same-origin-loopback-or-absent-non-browser"),
+        ("session_authority", False),
+        ("csrf_exempt", "code-proof-branch-only"),
+        ("no_store", True),
+        ("rate_limited", True),
+    ):
+        value = exchange.get(field)
+        wrong = (
+            value is not expected
+            if isinstance(expected, bool)
+            else value != expected
         )
+        if wrong:
+            fail(f"bootstrap_rules.exchange.{field} must be {expected!r}")
+    refresh = bootstrap_rules["refresh"]
+    refresh_keys = {
+        "methods",
+        "exact_paths",
+        "credential_sources",
+        "body",
+        "origin",
+        "loopback_host_bound",
+        "session_authority",
+        "csrf_exempt",
+        "no_store",
+        "rate_limited",
+    }
+    require_keys(refresh, refresh_keys, "bootstrap_rules.refresh")
+    if refresh.get("methods") != ["POST"]:
+        fail("bootstrap_rules.refresh.methods must be ['POST']")
+    if refresh.get("exact_paths") != ["/api/v1/auth/refresh"]:
+        fail("refresh bootstrap kind is legal only on exact /api/v1/auth/refresh")
+    if refresh.get("credential_sources") != ["refresh-cookie", "bearer-refresh-token"]:
+        fail(
+            "bootstrap_rules.refresh.credential_sources must be "
+            "['refresh-cookie', 'bearer-refresh-token']"
+        )
+    for field, expected in (
+        ("body", "ignored"),
+        ("origin", "configured-public-base-or-listener-loopback"),
+        ("loopback_host_bound", False),
+        ("session_authority", False),
+        ("csrf_exempt", True),
+        ("no_store", True),
+        ("rate_limited", True),
+    ):
+        value = refresh.get(field)
+        wrong = (
+            value is not expected
+            if isinstance(expected, bool)
+            else value != expected
+        )
+        if wrong:
+            fail(f"bootstrap_rules.refresh.{field} must be {expected!r}")
 
     shell_exempt = data.get("shell_exempt_metadata")
-    if not isinstance(shell_exempt, dict):
-        raise RouteClassesContractError(f"{path}: shell_exempt_metadata must be an object")
-    allowed = shell_exempt.get("allowed_classes")
-    if (
-        not isinstance(allowed, list)
-        or not allowed
-        or not all(item in classes for item in allowed)
-        or len(set(allowed)) != len(allowed)
-    ):
-        raise RouteClassesContractError(
-            f"{path}: shell_exempt_metadata.allowed_classes must be a unique list of classes"
-        )
+    require_keys(
+        shell_exempt,
+        {"allowed_classes", "meaning"},
+        "shell_exempt_metadata",
+    )
+    if shell_exempt.get("allowed_classes") != ["session"]:
+        fail("shell_exempt_metadata.allowed_classes must be ['session']")
+    if not isinstance(shell_exempt.get("meaning"), str) or not shell_exempt[
+        "meaning"
+    ].strip():
+        fail("shell_exempt_metadata.meaning must be a non-empty string")
     return data
 
 
@@ -466,6 +526,19 @@ def normalize_route_path(
 def _rule_error(rule: Any, canonical: dict[str, Any]) -> str | None:
     if not isinstance(rule, dict):
         return "invalid_rule"
+    allowed_fields = {
+        "match",
+        "path",
+        "route_class",
+        "bootstrap_kind",
+        "catch_all",
+        "product_local",
+        "static",
+        "shell_exempt",
+        "opaque",
+    }
+    if set(rule) - allowed_fields:
+        return "invalid_rule"
     if rule.get("match") not in canonical["precedence"]:
         return "invalid_rule"
     raw_path = rule.get("path")
@@ -475,7 +548,18 @@ def _rule_error(rule: Any, canonical: dict[str, Any]) -> str | None:
     route_class = rule.get("route_class")
     if route_class not in canonical["classes"]:
         return "invalid_route_class"
+    for boolean_field in (
+        "catch_all",
+        "product_local",
+        "static",
+        "shell_exempt",
+        "opaque",
+    ):
+        if boolean_field in rule and not isinstance(rule[boolean_field], bool):
+            return "invalid_catch_all" if boolean_field == "catch_all" else "invalid_rule"
     bootstrap_kind = rule.get("bootstrap_kind")
+    if bootstrap_kind is not None and not isinstance(bootstrap_kind, str):
+        return "invalid_bootstrap_kind"
     catch_all = rule.get("catch_all")
     if catch_all is not None and not isinstance(catch_all, bool):
         return "invalid_catch_all"
@@ -796,17 +880,55 @@ def _openapi_style_path(path: str) -> str:
     return re.sub(r"\{([^{}:]+):[^{}]+\}", r"{\1}", path)
 
 
+def _join_prefix(prefix: str, child: str) -> str:
+    if not prefix:
+        return child
+    if not child:
+        return prefix
+    if prefix == "/":
+        return "/" + child.lstrip("/")
+    return prefix.rstrip("/") + "/" + child.lstrip("/")
+
+
+def _join_route(prefix: str, path: str) -> str:
+    if not prefix:
+        return path
+    if not path or path == "/":
+        return prefix
+    return _join_prefix(prefix, path)
+
+
+def _concrete_mount_routes(route: Any) -> list[Any]:
+    """Return inner routes when a mounted app exposes concrete routes."""
+    candidates = getattr(route, "routes", None)
+    if not isinstance(candidates, (list, tuple)) or not candidates:
+        app_obj = getattr(route, "app", None)
+        app_routes = getattr(app_obj, "routes", None)
+        if isinstance(app_routes, (list, tuple)):
+            candidates = app_routes
+    if isinstance(candidates, (list, tuple)) and candidates:
+        return list(candidates)
+    return []
+
+
 def _walk_routes(routes: list[Any], prefix: str = ""):
     for route in routes:
         node_name = type(route).__name__
         if node_name == "_IncludedRouter":
             context = getattr(route, "include_context", None)
-            child_prefix = prefix + ((getattr(context, "prefix", None) or "") if context else "")
-            yield from _walk_routes(list(route.original_router.routes), child_prefix)
+            context_prefix = (getattr(context, "prefix", None) or "") if context else ""
+            yield from _walk_routes(
+                list(route.original_router.routes), _join_prefix(prefix, context_prefix)
+            )
             continue
         if node_name == "Mount":
-            route_path = prefix + (getattr(route, "path", None) or "")
-            yield ("mount", _openapi_style_path(route_path), "*", route)
+            route_path = _join_route(prefix, getattr(route, "path", None) or "")
+            is_static = _is_static_mount(route)
+            inner_routes = [] if is_static else _concrete_mount_routes(route)
+            opaque = not bool(inner_routes)
+            yield ("mount", _openapi_style_path(route_path), "*", route, opaque)
+            if inner_routes:
+                yield from _walk_routes(inner_routes, route_path)
             continue
         if node_name in ("APIWebSocketRoute", "WebSocketRoute"):
             # Schema 2 route rows are HTTP methods only; WS is outside it.
@@ -816,7 +938,13 @@ def _walk_routes(routes: list[Any], prefix: str = ""):
         if path is None or not methods:
             raise ExtractionError(f"cannot classify live route node {node_name!r}")
         for method in sorted(str(item).upper() for item in methods):
-            yield ("route", _openapi_style_path(prefix + path), method, route)
+            yield (
+                "route",
+                _openapi_style_path(_join_route(prefix, path)),
+                method,
+                route,
+                False,
+            )
 
 
 def _is_static_mount(route: Any) -> bool:
@@ -827,7 +955,7 @@ def _is_static_mount(route: Any) -> bool:
 def _has_root_mount(app_obj: Any) -> bool:
     return any(
         kind == "mount" and path == "/"
-        for kind, path, _method, _route in _walk_routes(list(app_obj.routes))
+        for kind, path, _method, _route, _opaque in _walk_routes(list(app_obj.routes))
     )
 
 
@@ -872,7 +1000,7 @@ def extracted_routes(
             openapi_names[(path, method)] = f"{method.lower()}_{path}"
 
     rows: list[dict[str, Any]] = []
-    for kind, path, method, route in _walk_routes(list(app_obj.routes)):
+    for kind, path, method, route, opaque in _walk_routes(list(app_obj.routes)):
         if kind == "mount":
             result = classify_route(product_rules, "*", path, canonical)
             if result.get("error"):
@@ -885,8 +1013,9 @@ def extracted_routes(
                 "route_class": result["route_class"],
                 "source": "mount",
                 "static": bool(result.get("static") or _is_static_mount(route)),
-                "opaque": True,
             }
+            if opaque:
+                row["opaque"] = True
             if result.get("bootstrap_kind"):
                 row["bootstrap_kind"] = result["bootstrap_kind"]
             if result.get("product_local"):
