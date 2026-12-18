@@ -5,6 +5,7 @@ from uuid import UUID
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from sqlalchemy import delete, func, or_, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -30,6 +31,7 @@ from app.ai.schemas.config import (
     TaskTypeAssignment,
 )
 from app.core.config import settings
+from app.core.errors import ConflictError, ValidationError
 from app.models.ai_provider_model import (
     AIModel,
     AIProviderModel,
@@ -194,6 +196,62 @@ def _assignment_snapshot(assignment: AITaskAssignment | None) -> dict[str, Any] 
     }
 
 
+async def _provider_name_conflict(
+    db: AsyncSession,
+    *,
+    scope: Any,
+    tenant_id: Any,
+    user_id: Any,
+    name: str,
+    exclude_id: UUID | None = None,
+) -> bool:
+    """True when another provider in the same scope already carries ``name``."""
+    stmt = select(AIProviderModel.id).where(
+        AIProviderModel.scope == scope,
+        func.lower(func.trim(AIProviderModel.name)) == name.strip().lower(),
+    )
+    if tenant_id is None:
+        stmt = stmt.where(AIProviderModel.tenant_id.is_(None))
+    else:
+        stmt = stmt.where(AIProviderModel.tenant_id == tenant_id)
+    if user_id is None:
+        stmt = stmt.where(AIProviderModel.user_id.is_(None))
+    else:
+        stmt = stmt.where(AIProviderModel.user_id == user_id)
+    if exclude_id is not None:
+        stmt = stmt.where(AIProviderModel.id != exclude_id)
+    return (await db.execute(stmt.limit(1))).scalars().first() is not None
+
+
+async def _model_name_conflict(
+    db: AsyncSession,
+    *,
+    provider_id: UUID,
+    name: str | None = None,
+    model_name: str | None = None,
+    exclude_id: UUID | None = None,
+) -> ConflictError | None:
+    """Return the conflict error when the provider already holds the model."""
+    checks = []
+    if model_name is not None:
+        checks.append(
+            func.lower(func.trim(AIModel.model_name)) == model_name.strip().lower()
+        )
+    if name is not None:
+        checks.append(func.lower(func.trim(AIModel.name)) == name.strip().lower())
+    if not checks:
+        return None
+    stmt = select(AIModel).where(AIModel.provider_id == provider_id, or_(*checks))
+    if exclude_id is not None:
+        stmt = stmt.where(AIModel.id != exclude_id)
+    existing = (await db.execute(stmt.limit(1))).scalars().first()
+    if existing is None:
+        return None
+    if model_name is not None and existing.model_name.strip().lower() == model_name.strip().lower():
+        return ConflictError(f"A model with id '{model_name.strip()}' already exists on this provider.")
+    return ConflictError(f"A model named '{(name or '').strip()}' already exists on this provider.")
+
+
 class AIProviderService:
     """Service for managing AI providers, models and task assignments.
 
@@ -290,12 +348,28 @@ class AIProviderService:
         guard_api_base(provider_data.api_base or "", allow_private=provider_data.is_local)
         from app.core.encryption import encrypt_secret
 
+        name = provider_data.name.strip()
+        if not name:
+            raise ValidationError("Provider name is required")
         payload = provider_data.model_dump()
+        payload["name"] = name
+        if await _provider_name_conflict(
+            self.db,
+            scope=provider_data.scope,
+            tenant_id=provider_data.tenant_id,
+            user_id=provider_data.user_id,
+            name=name,
+        ):
+            raise ConflictError(f"A provider named '{name}' already exists.")
         if payload.get("api_key"):
             payload["api_key"] = encrypt_secret(payload["api_key"])
         provider = AIProviderModel(**payload)
         self.db.add(provider)
-        await self.db.flush()
+        try:
+            await self.db.flush()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError(f"A provider named '{name}' already exists.") from exc
         await self._audit(
             "ai.provider.create",
             "ai_provider",
@@ -303,7 +377,11 @@ class AIProviderService:
             tenant_id=provider.tenant_id,
             new_value=_provider_snapshot(provider),
         )
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError(f"A provider named '{name}' already exists.") from exc
         await self.db.refresh(provider)
         return provider
 
@@ -325,6 +403,22 @@ class AIProviderService:
         from app.core.encryption import encrypt_secret, looks_masked
 
         update_dict = provider_data.model_dump(exclude_unset=True)
+
+        if "name" in update_dict and update_dict["name"] is not None:
+            name = str(update_dict["name"]).strip()
+            if not name:
+                raise ValidationError("Provider name is required")
+            update_dict["name"] = name
+            existing = await self.get_provider(provider_id)
+            if existing is not None and await _provider_name_conflict(
+                self.db,
+                scope=existing.scope,
+                tenant_id=existing.tenant_id,
+                user_id=existing.user_id,
+                name=name,
+                exclude_id=existing.id,
+            ):
+                raise ConflictError(f"A provider named '{name}' already exists.")
 
         if "provider_type" in update_dict:
             ensure_wired_provider_type(update_dict["provider_type"])
@@ -366,7 +460,11 @@ class AIProviderService:
             old_value=before_snapshot,  # gate-allow: *, audit diff
             new_value=_provider_snapshot(after),
         )
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError("A provider with that name already exists.") from exc
         return await self.get_provider(provider_id)
 
     async def delete_provider(self, provider_id: UUID) -> bool:
@@ -454,9 +552,31 @@ class AIProviderService:
             raise NotFoundError("Provider not found")
         ensure_wired_provider_type(provider.provider_type)
 
-        model = AIModel(**model_data.model_dump())
+        payload = model_data.model_dump()
+        name = str(payload.get("name") or "").strip()
+        model_name = str(payload.get("model_name") or "").strip()
+        if not name or not model_name:
+            raise ValidationError("Model name and model id are required")
+        payload["name"] = name
+        payload["model_name"] = model_name
+        conflict = await _model_name_conflict(
+            self.db,
+            provider_id=provider.id,
+            name=name,
+            model_name=model_name,
+        )
+        if conflict is not None:
+            raise conflict
+
+        model = AIModel(**payload)
         self.db.add(model)
-        await self.db.flush()
+        try:
+            await self.db.flush()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError(
+                f"A model with id '{model_name}' already exists on this provider."
+            ) from exc
         await self._audit(
             "ai.model.create",
             "ai_model",
@@ -464,7 +584,13 @@ class AIProviderService:
             tenant_id=provider.tenant_id,
             new_value=_model_snapshot(model),
         )
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError(
+                f"A model with id '{model_name}' already exists on this provider."
+            ) from exc
         await self.db.refresh(model)
         return model
 
@@ -480,6 +606,24 @@ class AIProviderService:
             provider = await self.get_provider(before.provider_id)
             if provider is not None:
                 ensure_wired_provider_type(provider.provider_type)
+            for key in ("name", "model_name"):
+                if key in update_dict and update_dict[key] is not None:
+                    value = str(update_dict[key]).strip()
+                    if not value:
+                        raise ValidationError("Model name and model id are required")
+                    update_dict[key] = value
+            candidate_name = update_dict.get("name")
+            candidate_model_name = update_dict.get("model_name")
+            if candidate_name is not None or candidate_model_name is not None:
+                conflict = await _model_name_conflict(
+                    self.db,
+                    provider_id=before.provider_id,
+                    name=candidate_name,
+                    model_name=candidate_model_name,
+                    exclude_id=before.id,
+                )
+                if conflict is not None:
+                    raise conflict
 
         before_snapshot = _model_snapshot(before)
         await self.db.execute(update(AIModel).where(AIModel.id == model_id).values(**update_dict))
@@ -492,7 +636,11 @@ class AIProviderService:
             old_value=before_snapshot,  # gate-allow: *, audit diff
             new_value=_model_snapshot(after),
         )
-        await self.db.commit()
+        try:
+            await self.db.commit()
+        except IntegrityError as exc:
+            await self.db.rollback()
+            raise ConflictError("A model with that name already exists on this provider.") from exc
         return await self.get_model(model_id)
 
     async def delete_model(self, model_id: UUID) -> bool:

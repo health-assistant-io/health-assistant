@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { apiDetail } from '../../api/axios';
 import {
   aiConfigApi,
   AIProvider,
@@ -75,7 +76,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           const providers = await aiConfigApi.getProviders(tenant_id, user_id, undefined, undefined, scope);
           set({ providers, isLoading: false });
         } catch (error: any) {
-          set({ error: error.message || 'Failed to load providers', isLoading: false });
+          set({ error: apiDetail(error) || 'Failed to load providers', isLoading: false });
         }
       },
       
@@ -88,7 +89,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           }));
           return provider;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to create provider' });
+          set({ error: apiDetail(error) || 'Failed to create provider' });
           throw error;
         }
       },
@@ -102,7 +103,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           }));
           return provider;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to update provider' });
+          set({ error: apiDetail(error) || 'Failed to update provider' });
           throw error;
         }
       },
@@ -115,7 +116,7 @@ export const useAIConfigStore = create<AIConfigState>()(
             providers: state.providers.filter(p => p.id !== id)
           }));
         } catch (error: any) {
-          set({ error: error.message || 'Failed to delete provider' });
+          set({ error: apiDetail(error) || 'Failed to delete provider' });
           throw error;
         }
       },
@@ -132,7 +133,7 @@ export const useAIConfigStore = create<AIConfigState>()(
             };
           });
         } catch (error: any) {
-          set({ error: error.message || 'Failed to load models' });
+          set({ error: apiDetail(error) || 'Failed to load models' });
         }
       },
       
@@ -145,7 +146,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           }));
           return model;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to create model' });
+          set({ error: apiDetail(error) || 'Failed to create model' });
           throw error;
         }
       },
@@ -159,7 +160,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           }));
           return model;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to update model' });
+          set({ error: apiDetail(error) || 'Failed to update model' });
           throw error;
         }
       },
@@ -172,7 +173,7 @@ export const useAIConfigStore = create<AIConfigState>()(
             models: state.models.filter(m => m.id !== id)
           }));
         } catch (error: any) {
-          set({ error: error.message || 'Failed to delete model' });
+          set({ error: apiDetail(error) || 'Failed to delete model' });
           throw error;
         }
       },
@@ -182,7 +183,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           const models = await aiConfigApi.fetchExternalModels(provider_id);
           return models;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to fetch external models' });
+          set({ error: apiDetail(error) || 'Failed to fetch external models' });
           throw error;
         }
       },
@@ -199,7 +200,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           set({ providers, configSummary: summary });
           return result;
         } catch (error: any) {
-          set({ error: error.message || 'Setup failed' });
+          set({ error: apiDetail(error) || 'Setup failed' });
           throw error;
         }
       },
@@ -211,7 +212,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           const summary = await aiConfigApi.getConfigSummary();
           set({ configSummary: summary });
         } catch (error: any) {
-          set({ error: error.message || 'Failed to set default model' });
+          set({ error: apiDetail(error) || 'Failed to set default model' });
           throw error;
         }
       },
@@ -222,7 +223,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           const assignments = await aiConfigApi.getTaskAssignments(tenant_id, user_id, undefined, undefined, scope);
           set({ taskAssignments: assignments });
         } catch (error: any) {
-          set({ error: error.message || 'Failed to load task assignments' });
+          set({ error: apiDetail(error) || 'Failed to load task assignments' });
         }
       },
       
@@ -235,7 +236,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           }));
           return assignment;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to create task assignment' });
+          set({ error: apiDetail(error) || 'Failed to create task assignment' });
           throw error;
         }
       },
@@ -249,7 +250,7 @@ export const useAIConfigStore = create<AIConfigState>()(
           }));
           return assignment;
         } catch (error: any) {
-          set({ error: error.message || 'Failed to update task assignment' });
+          set({ error: apiDetail(error) || 'Failed to update task assignment' });
           throw error;
         }
       },
@@ -262,7 +263,7 @@ export const useAIConfigStore = create<AIConfigState>()(
             taskAssignments: state.taskAssignments.filter(a => a.id !== id)
           }));
         } catch (error: any) {
-          set({ error: error.message || 'Failed to delete task assignment' });
+          set({ error: apiDetail(error) || 'Failed to delete task assignment' });
           throw error;
         }
       },
@@ -280,7 +281,7 @@ export const useAIConfigStore = create<AIConfigState>()(
             isLoading: false 
           });
         } catch (error: any) {
-          set({ error: error.message || 'Failed to load config summary', isLoading: false });
+          set({ error: apiDetail(error) || 'Failed to load config summary', isLoading: false });
         }
       },
       
@@ -295,7 +296,7 @@ export const useAIConfigStore = create<AIConfigState>()(
             isLoading: false 
           });
         } catch (error: any) {
-          set({ error: error.message || 'Failed to update AI settings', isLoading: false });
+          set({ error: apiDetail(error) || 'Failed to update AI settings', isLoading: false });
           throw error;
         }
       },

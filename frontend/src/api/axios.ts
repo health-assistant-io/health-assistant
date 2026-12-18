@@ -346,5 +346,53 @@ function clearAuthData(): void {
   window.dispatchEvent(new Event(UNAUTHENTICATED_EVENT));
 }
 
+/** Human-readable detail from an axios error response.
+ *
+ * FastAPI answers errors as ``detail``: a string, a pydantic 422 array
+ * (``{loc, msg}``), or a structured object (``{code, message, …}``).
+ * Components must render this detail — never the generic axios
+ * ``Request failed with status code N`` message — when the server gave a
+ * well-defined error.
+ */
+export function apiDetail(error: unknown): string {
+  const response = (
+    error as {
+      response?: { data?: { detail?: unknown }; status?: number };
+      message?: string;
+    }
+  )?.response;
+  const detail = response?.data?.detail;
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((entry) => {
+        if (entry === null || typeof entry !== 'object') return String(entry);
+        const record = entry as { loc?: unknown; msg?: unknown };
+        const loc = Array.isArray(record.loc)
+          ? record.loc.filter((part) => part !== 'body').join('.')
+          : '';
+        const msg =
+          typeof record.msg === 'string' ? record.msg : String(record.msg ?? '');
+        return loc ? `${loc}: ${msg}` : msg;
+      })
+      .filter((part) => part.length > 0);
+    if (parts.length > 0) return parts.join('; ');
+  }
+  if (detail !== null && typeof detail === 'object') {
+    const record = detail as { message?: unknown; detail?: unknown };
+    if (typeof record.message === 'string' && record.message.trim()) {
+      return record.message;
+    }
+    if (typeof record.detail === 'string' && record.detail.trim()) {
+      return record.detail;
+    }
+    return JSON.stringify(detail);
+  }
+  if (typeof (error as { message?: unknown })?.message === 'string') {
+    return String((error as { message: string }).message);
+  }
+  return String(error);
+}
+
 export type { AxiosRequestConfig };
 export default api;

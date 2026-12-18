@@ -27,6 +27,7 @@ import {
   type ProviderSetupErrorDetail,
   type ProviderSetupResult,
 } from '../../../api/aiConfig';
+import { apiDetail } from '../../../api/axios';
 import { useAIConfigStore } from '../../../store/slices/aiConfigSlice';
 import { Button } from '../../ui/Button';
 import { Modal } from '../../ui/Modal';
@@ -206,7 +207,7 @@ function SuccessDefaults({
     try {
       await setProviderDefault(providerId, modelName, task);
     } catch (err: any) {
-      setError(err?.message ?? 'Failed to assign model');
+      setError(apiDetail(err) || 'Failed to assign model');
     }
   };
 
@@ -463,7 +464,7 @@ export const ProviderSetupModal: React.FC<{
     } catch (err: any) {
       const detail = setupErrorDetail(err);
       setError(detail);
-      setPlainError(detail ? null : (err?.message ?? String(err)));
+      setPlainError(detail ? null : (apiDetail(err)));
     } finally {
       setPending(false);
     }
@@ -497,7 +498,7 @@ export const ProviderSetupModal: React.FC<{
     } catch (err: any) {
       const detail = setupErrorDetail(err);
       setApplyError(detail);
-      setApplyPlainError(detail ? null : (err?.message ?? String(err)));
+      setApplyPlainError(detail ? null : (apiDetail(err)));
     } finally {
       setApplying(false);
     }
@@ -524,7 +525,7 @@ export const ProviderSetupModal: React.FC<{
       });
       onClose();
     } catch (err: any) {
-      setPlainError(err?.message ?? 'Failed to save provider');
+      setPlainError(apiDetail(err) || 'Failed to save provider');
     } finally {
       setPending(false);
     }

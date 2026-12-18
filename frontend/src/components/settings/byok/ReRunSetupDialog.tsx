@@ -7,6 +7,7 @@ import {
   DECISION_DEFAULT_TASK_TYPE,
   type ProviderSetupErrorDetail,
 } from '../../../api/aiConfig';
+import { apiDetail } from '../../../api/axios';
 import { useAIConfigStore } from '../../../store/slices/aiConfigSlice';
 import type { AIProvider } from '../../../api/aiConfig';
 import { Button } from '../../ui/Button';
@@ -153,7 +154,7 @@ export const ReRunSetupDialog: React.FC<{
     } catch (err: any) {
       const detail = setupErrorDetail(err);
       setError(detail);
-      setPlainError(detail ? null : (err?.message ?? String(err)));
+      setPlainError(detail ? null : (apiDetail(err)));
     } finally {
       setPending(false);
     }
