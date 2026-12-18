@@ -4,3101 +4,4365 @@
     {
       "method": "GET",
       "name": "root__get",
-      "path": "/"
+      "path": "/",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "smart_configuration__well_known_smart_configuration_get",
-      "path": "/.well-known/smart-configuration"
+      "path": "/.well-known/smart-configuration",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_access_elevations_api_v1_admin_access_elevations_get",
-      "path": "/api/v1/admin/access-elevations"
+      "path": "/api/v1/admin/access-elevations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "request_access_elevation_api_v1_admin_access_elevations_post",
-      "path": "/api/v1/admin/access-elevations"
+      "path": "/api/v1/admin/access-elevations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "approve_access_elevation_api_v1_admin_access_elevations__elevation_id__approve_post",
-      "path": "/api/v1/admin/access-elevations/{elevation_id}/approve"
+      "path": "/api/v1/admin/access-elevations/{elevation_id}/approve",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "deny_access_elevation_api_v1_admin_access_elevations__elevation_id__deny_post",
-      "path": "/api/v1/admin/access-elevations/{elevation_id}/deny"
+      "path": "/api/v1/admin/access-elevations/{elevation_id}/deny",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "revoke_access_elevation_api_v1_admin_access_elevations__elevation_id__revoke_post",
-      "path": "/api/v1/admin/access-elevations/{elevation_id}/revoke"
+      "path": "/api/v1/admin/access-elevations/{elevation_id}/revoke",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.audit",
       "method": "GET",
       "name": "list_audit_events_api_v1_admin_audit_get",
-      "path": "/api/v1/admin/audit"
+      "path": "/api/v1/admin/audit",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.audit",
       "method": "GET",
       "name": "export_audit_events_api_v1_admin_audit_export_get",
-      "path": "/api/v1/admin/audit/export"
+      "path": "/api/v1/admin/audit/export",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.audit",
       "method": "GET",
       "name": "audit_retention_api_v1_admin_audit_retention_get",
-      "path": "/api/v1/admin/audit/retention"
+      "path": "/api/v1/admin/audit/retention",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.audit",
       "method": "GET",
       "name": "verify_audit_chain_endpoint_api_v1_admin_audit_verify_get",
-      "path": "/api/v1/admin/audit/verify"
+      "path": "/api/v1/admin/audit/verify",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_catalog_from_file_api_v1_admin_catalogs_import_file_post",
-      "path": "/api/v1/admin/catalogs/import/file"
+      "path": "/api/v1/admin/catalogs/import/file",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_catalog_from_url_api_v1_admin_catalogs_import_url_post",
-      "path": "/api/v1/admin/catalogs/import/url"
+      "path": "/api/v1/admin/catalogs/import/url",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "catalog_pickers_api_v1_admin_catalogs_pickers_get",
-      "path": "/api/v1/admin/catalogs/pickers"
+      "path": "/api/v1/admin/catalogs/pickers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "catalog_status_api_v1_admin_catalogs_status_get",
-      "path": "/api/v1/admin/catalogs/status"
+      "path": "/api/v1/admin/catalogs/status",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_system_integrations_api_v1_admin_integrations_get",
-      "path": "/api/v1/admin/integrations"
+      "path": "/api/v1/admin/integrations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_registration_failures_api_v1_admin_integrations_registration_failures_get",
-      "path": "/api/v1/admin/integrations/registration-failures"
+      "path": "/api/v1/admin/integrations/registration-failures",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "disable_system_integration_api_v1_admin_integrations__domain__disable_post",
-      "path": "/api/v1/admin/integrations/{domain}/disable"
+      "path": "/api/v1/admin/integrations/{domain}/disable",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "enable_system_integration_api_v1_admin_integrations__domain__enable_post",
-      "path": "/api/v1/admin/integrations/{domain}/enable"
+      "path": "/api/v1/admin/integrations/{domain}/enable",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "broadcast_notification_api_v1_admin_notifications_broadcast_post",
-      "path": "/api/v1/admin/notifications/broadcast"
+      "path": "/api/v1/admin/notifications/broadcast",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_admin_personas_api_v1_admin_personas_get",
-      "path": "/api/v1/admin/personas"
+      "path": "/api/v1/admin/personas",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "create_admin_persona_api_v1_admin_personas_post",
-      "path": "/api/v1/admin/personas"
+      "path": "/api/v1/admin/personas",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_admin_default_api_v1_admin_personas_default_get",
-      "path": "/api/v1/admin/personas/default"
+      "path": "/api/v1/admin/personas/default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "set_admin_default_api_v1_admin_personas_default_put",
-      "path": "/api/v1/admin/personas/default"
+      "path": "/api/v1/admin/personas/default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "lock_admin_default_api_v1_admin_personas_default_lock_post",
-      "path": "/api/v1/admin/personas/default/lock"
+      "path": "/api/v1/admin/personas/default/lock",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "localize_admin_persona_api_v1_admin_personas_localize_post",
-      "path": "/api/v1/admin/personas/localize"
+      "path": "/api/v1/admin/personas/localize",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_tool_policy_api_v1_admin_personas_tool_policy_get",
-      "path": "/api/v1/admin/personas/tool-policy"
+      "path": "/api/v1/admin/personas/tool-policy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "put_tool_policy_api_v1_admin_personas_tool_policy_put",
-      "path": "/api/v1/admin/personas/tool-policy"
+      "path": "/api/v1/admin/personas/tool-policy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "DELETE",
       "name": "delete_admin_persona_api_v1_admin_personas__persona_id__delete",
-      "path": "/api/v1/admin/personas/{persona_id}"
+      "path": "/api/v1/admin/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_admin_persona_api_v1_admin_personas__persona_id__get",
-      "path": "/api/v1/admin/personas/{persona_id}"
+      "path": "/api/v1/admin/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PATCH",
       "name": "update_admin_persona_api_v1_admin_personas__persona_id__patch",
-      "path": "/api/v1/admin/personas/{persona_id}"
+      "path": "/api/v1/admin/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "archive_admin_persona_api_v1_admin_personas__persona_id__archive_post",
-      "path": "/api/v1/admin/personas/{persona_id}/archive"
+      "path": "/api/v1/admin/personas/{persona_id}/archive",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "diff_admin_persona_api_v1_admin_personas__persona_id__diff_get",
-      "path": "/api/v1/admin/personas/{persona_id}/diff"
+      "path": "/api/v1/admin/personas/{persona_id}/diff",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "DELETE",
       "name": "discard_admin_persona_draft_api_v1_admin_personas__persona_id__draft_delete",
-      "path": "/api/v1/admin/personas/{persona_id}/draft"
+      "path": "/api/v1/admin/personas/{persona_id}/draft",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "duplicate_admin_persona_api_v1_admin_personas__persona_id__duplicate_post",
-      "path": "/api/v1/admin/personas/{persona_id}/duplicate"
+      "path": "/api/v1/admin/personas/{persona_id}/duplicate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_admin_locales_api_v1_admin_personas__persona_id__locales_get",
-      "path": "/api/v1/admin/personas/{persona_id}/locales"
+      "path": "/api/v1/admin/personas/{persona_id}/locales",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "review_admin_persona_locale_api_v1_admin_personas__persona_id__locales__locale__review_post",
-      "path": "/api/v1/admin/personas/{persona_id}/locales/{locale}/review"
+      "path": "/api/v1/admin/personas/{persona_id}/locales/{locale}/review",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "publish_admin_persona_api_v1_admin_personas__persona_id__publish_post",
-      "path": "/api/v1/admin/personas/{persona_id}/publish"
+      "path": "/api/v1/admin/personas/{persona_id}/publish",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "restore_admin_persona_api_v1_admin_personas__persona_id__restore_post",
-      "path": "/api/v1/admin/personas/{persona_id}/restore"
+      "path": "/api/v1/admin/personas/{persona_id}/restore",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_admin_versions_api_v1_admin_personas__persona_id__versions_get",
-      "path": "/api/v1/admin/personas/{persona_id}/versions"
+      "path": "/api/v1/admin/personas/{persona_id}/versions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_sources_api_v1_admin_seed_sources_get",
-      "path": "/api/v1/admin/seed-sources"
+      "path": "/api/v1/admin/seed-sources",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_source_api_v1_admin_seed_sources_post",
-      "path": "/api/v1/admin/seed-sources"
+      "path": "/api/v1/admin/seed-sources",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "install_default_catalog_api_v1_admin_seed_sources_install_default_post",
-      "path": "/api/v1/admin/seed-sources/install-default"
+      "path": "/api/v1/admin/seed-sources/install-default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "apply_version_api_v1_admin_seed_sources_versions__version_id__apply_post",
-      "path": "/api/v1/admin/seed-sources/versions/{version_id}/apply"
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/apply",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "approve_version_api_v1_admin_seed_sources_versions__version_id__approve_post",
-      "path": "/api/v1/admin/seed-sources/versions/{version_id}/approve"
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/approve",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "plan_version_api_v1_admin_seed_sources_versions__version_id__plan_get",
-      "path": "/api/v1/admin/seed-sources/versions/{version_id}/plan"
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/plan",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "reject_version_api_v1_admin_seed_sources_versions__version_id__reject_post",
-      "path": "/api/v1/admin/seed-sources/versions/{version_id}/reject"
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/reject",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "revoke_version_api_v1_admin_seed_sources_versions__version_id__revoke_post",
-      "path": "/api/v1/admin/seed-sources/versions/{version_id}/revoke"
+      "path": "/api/v1/admin/seed-sources/versions/{version_id}/revoke",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "adopt_updates_api_v1_admin_seed_sources__source_id__adopt_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/adopt"
+      "path": "/api/v1/admin/seed-sources/{source_id}/adopt",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "check_source_updates_api_v1_admin_seed_sources__source_id__check_updates_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/check-updates"
+      "path": "/api/v1/admin/seed-sources/{source_id}/check-updates",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "disable_source_api_v1_admin_seed_sources__source_id__disable_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/disable"
+      "path": "/api/v1/admin/seed-sources/{source_id}/disable",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "enable_source_api_v1_admin_seed_sources__source_id__enable_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/enable"
+      "path": "/api/v1/admin/seed-sources/{source_id}/enable",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "pin_source_api_v1_admin_seed_sources__source_id__pin_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/pin"
+      "path": "/api/v1/admin/seed-sources/{source_id}/pin",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "retire_source_api_v1_admin_seed_sources__source_id__retire_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/retire"
+      "path": "/api/v1/admin/seed-sources/{source_id}/retire",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_runs_api_v1_admin_seed_sources__source_id__runs_get",
-      "path": "/api/v1/admin/seed-sources/{source_id}/runs"
+      "path": "/api/v1/admin/seed-sources/{source_id}/runs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "run_detail_api_v1_admin_seed_sources__source_id__runs__run_id__get",
-      "path": "/api/v1/admin/seed-sources/{source_id}/runs/{run_id}"
+      "path": "/api/v1/admin/seed-sources/{source_id}/runs/{run_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sync_source_api_v1_admin_seed_sources__source_id__sync_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/sync"
+      "path": "/api/v1/admin/seed-sources/{source_id}/sync",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "upload_pack_api_v1_admin_seed_sources__source_id__upload_post",
-      "path": "/api/v1/admin/seed-sources/{source_id}/upload"
+      "path": "/api/v1/admin/seed-sources/{source_id}/upload",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_versions_api_v1_admin_seed_sources__source_id__versions_get",
-      "path": "/api/v1/admin/seed-sources/{source_id}/versions"
+      "path": "/api/v1/admin/seed-sources/{source_id}/versions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "export_seeds_zip_api_v1_admin_seeds_export_zip_get",
-      "path": "/api/v1/admin/seeds/export.zip"
+      "path": "/api/v1/admin/seeds/export.zip",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_admin_personas_api_v1_admin_system_personas_get",
-      "path": "/api/v1/admin/system/personas"
+      "path": "/api/v1/admin/system/personas",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "create_admin_persona_api_v1_admin_system_personas_post",
-      "path": "/api/v1/admin/system/personas"
+      "path": "/api/v1/admin/system/personas",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_admin_default_api_v1_admin_system_personas_default_get",
-      "path": "/api/v1/admin/system/personas/default"
+      "path": "/api/v1/admin/system/personas/default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "set_admin_default_api_v1_admin_system_personas_default_put",
-      "path": "/api/v1/admin/system/personas/default"
+      "path": "/api/v1/admin/system/personas/default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "lock_admin_default_api_v1_admin_system_personas_default_lock_post",
-      "path": "/api/v1/admin/system/personas/default/lock"
+      "path": "/api/v1/admin/system/personas/default/lock",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "localize_admin_persona_api_v1_admin_system_personas_localize_post",
-      "path": "/api/v1/admin/system/personas/localize"
+      "path": "/api/v1/admin/system/personas/localize",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_tool_policy_api_v1_admin_system_personas_tool_policy_get",
-      "path": "/api/v1/admin/system/personas/tool-policy"
+      "path": "/api/v1/admin/system/personas/tool-policy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "put_tool_policy_api_v1_admin_system_personas_tool_policy_put",
-      "path": "/api/v1/admin/system/personas/tool-policy"
+      "path": "/api/v1/admin/system/personas/tool-policy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "DELETE",
       "name": "delete_admin_persona_api_v1_admin_system_personas__persona_id__delete",
-      "path": "/api/v1/admin/system/personas/{persona_id}"
+      "path": "/api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_admin_persona_api_v1_admin_system_personas__persona_id__get",
-      "path": "/api/v1/admin/system/personas/{persona_id}"
+      "path": "/api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PATCH",
       "name": "update_admin_persona_api_v1_admin_system_personas__persona_id__patch",
-      "path": "/api/v1/admin/system/personas/{persona_id}"
+      "path": "/api/v1/admin/system/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "archive_admin_persona_api_v1_admin_system_personas__persona_id__archive_post",
-      "path": "/api/v1/admin/system/personas/{persona_id}/archive"
+      "path": "/api/v1/admin/system/personas/{persona_id}/archive",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "diff_admin_persona_api_v1_admin_system_personas__persona_id__diff_get",
-      "path": "/api/v1/admin/system/personas/{persona_id}/diff"
+      "path": "/api/v1/admin/system/personas/{persona_id}/diff",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "DELETE",
       "name": "discard_admin_persona_draft_api_v1_admin_system_personas__persona_id__draft_delete",
-      "path": "/api/v1/admin/system/personas/{persona_id}/draft"
+      "path": "/api/v1/admin/system/personas/{persona_id}/draft",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "duplicate_admin_persona_api_v1_admin_system_personas__persona_id__duplicate_post",
-      "path": "/api/v1/admin/system/personas/{persona_id}/duplicate"
+      "path": "/api/v1/admin/system/personas/{persona_id}/duplicate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_admin_locales_api_v1_admin_system_personas__persona_id__locales_get",
-      "path": "/api/v1/admin/system/personas/{persona_id}/locales"
+      "path": "/api/v1/admin/system/personas/{persona_id}/locales",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "review_admin_persona_locale_api_v1_admin_system_personas__persona_id__locales__locale__review_post",
-      "path": "/api/v1/admin/system/personas/{persona_id}/locales/{locale}/review"
+      "path": "/api/v1/admin/system/personas/{persona_id}/locales/{locale}/review",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "publish_admin_persona_api_v1_admin_system_personas__persona_id__publish_post",
-      "path": "/api/v1/admin/system/personas/{persona_id}/publish"
+      "path": "/api/v1/admin/system/personas/{persona_id}/publish",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "restore_admin_persona_api_v1_admin_system_personas__persona_id__restore_post",
-      "path": "/api/v1/admin/system/personas/{persona_id}/restore"
+      "path": "/api/v1/admin/system/personas/{persona_id}/restore",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_admin_versions_api_v1_admin_system_personas__persona_id__versions_get",
-      "path": "/api/v1/admin/system/personas/{persona_id}/versions"
+      "path": "/api/v1/admin/system/personas/{persona_id}/versions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_admin_status_api_v1_admin_system_status_get",
-      "path": "/api/v1/admin/system/status"
+      "path": "/api/v1/admin/system/status",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.storage",
       "method": "GET",
       "name": "get_storage_status_api_v1_admin_system_storage_get",
-      "path": "/api/v1/admin/system/storage"
+      "path": "/api/v1/admin/system/storage",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "GET",
       "name": "list_users_api_v1_admin_system_users_get",
-      "path": "/api/v1/admin/system/users"
+      "path": "/api/v1/admin/system/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "create_user_endpoint_api_v1_admin_system_users_post",
-      "path": "/api/v1/admin/system/users"
+      "path": "/api/v1/admin/system/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "bulk_update_users_endpoint_api_v1_admin_system_users_bulk_post",
-      "path": "/api/v1/admin/system/users/bulk"
+      "path": "/api/v1/admin/system/users/bulk",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "DELETE",
       "name": "delete_user_endpoint_api_v1_admin_system_users__user_id__delete",
-      "path": "/api/v1/admin/system/users/{user_id}"
+      "path": "/api/v1/admin/system/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "GET",
       "name": "get_user_endpoint_api_v1_admin_system_users__user_id__get",
-      "path": "/api/v1/admin/system/users/{user_id}"
+      "path": "/api/v1/admin/system/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "PUT",
       "name": "update_user_endpoint_api_v1_admin_system_users__user_id__put",
-      "path": "/api/v1/admin/system/users/{user_id}"
+      "path": "/api/v1/admin/system/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "force_logout_user_endpoint_api_v1_admin_system_users__user_id__force_logout_post",
-      "path": "/api/v1/admin/system/users/{user_id}/force-logout"
+      "path": "/api/v1/admin/system/users/{user_id}/force-logout",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "reset_user_password_endpoint_api_v1_admin_system_users__user_id__reset_password_post",
-      "path": "/api/v1/admin/system/users/{user_id}/reset-password"
+      "path": "/api/v1/admin/system/users/{user_id}/reset-password",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_tenants_api_v1_admin_tenants_get",
-      "path": "/api/v1/admin/tenants"
+      "path": "/api/v1/admin/tenants",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_tenant_api_v1_admin_tenants_post",
-      "path": "/api/v1/admin/tenants"
+      "path": "/api/v1/admin/tenants",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "exit_tenant_switch_api_v1_admin_tenants_exit_switch_post",
-      "path": "/api/v1/admin/tenants/exit-switch"
+      "path": "/api/v1/admin/tenants/exit-switch",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "hard_delete_tenant_api_v1_admin_tenants__tenant_id__delete",
-      "path": "/api/v1/admin/tenants/{tenant_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_tenant_detail_api_v1_admin_tenants__tenant_id__get",
-      "path": "/api/v1/admin/tenants/{tenant_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_tenant_api_v1_admin_tenants__tenant_id__patch",
-      "path": "/api/v1/admin/tenants/{tenant_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_tenant_audit_api_v1_admin_tenants__tenant_id__audit_get",
-      "path": "/api/v1/admin/tenants/{tenant_id}/audit"
+      "path": "/api/v1/admin/tenants/{tenant_id}/audit",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "deactivate_tenant_api_v1_admin_tenants__tenant_id__deactivate_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/deactivate"
+      "path": "/api/v1/admin/tenants/{tenant_id}/deactivate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_tenant_invite_api_v1_admin_tenants__tenant_id__invite_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/invite"
+      "path": "/api/v1/admin/tenants/{tenant_id}/invite",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "reactivate_tenant_api_v1_admin_tenants__tenant_id__reactivate_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/reactivate"
+      "path": "/api/v1/admin/tenants/{tenant_id}/reactivate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_scim_tokens_api_v1_admin_tenants__tenant_id__scim_tokens_get",
-      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens"
+      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_scim_token_api_v1_admin_tenants__tenant_id__scim_tokens_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens"
+      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_scim_token_api_v1_admin_tenants__tenant_id__scim_tokens__token_id__delete",
-      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens/{token_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}/scim-tokens/{token_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_sso_configs_api_v1_admin_tenants__tenant_id__sso_get",
-      "path": "/api/v1/admin/tenants/{tenant_id}/sso"
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_sso_config_api_v1_admin_tenants__tenant_id__sso_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/sso"
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_sso_config_api_v1_admin_tenants__tenant_id__sso__config_id__delete",
-      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_sso_config_api_v1_admin_tenants__tenant_id__sso__config_id__patch",
-      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "test_sso_connection_api_v1_admin_tenants__tenant_id__sso__config_id__test_connection_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}/test-connection"
+      "path": "/api/v1/admin/tenants/{tenant_id}/sso/{config_id}/test-connection",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "switch_into_tenant_api_v1_admin_tenants__tenant_id__switch_post",
-      "path": "/api/v1/admin/tenants/{tenant_id}/switch"
+      "path": "/api/v1/admin/tenants/{tenant_id}/switch",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_tenant_users_api_v1_admin_tenants__tenant_id__users_get",
-      "path": "/api/v1/admin/tenants/{tenant_id}/users"
+      "path": "/api/v1/admin/tenants/{tenant_id}/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_tenant_user_api_v1_admin_tenants__tenant_id__users__user_id__patch",
-      "path": "/api/v1/admin/tenants/{tenant_id}/users/{user_id}"
+      "path": "/api/v1/admin/tenants/{tenant_id}/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "set_tenant_user_mfa_api_v1_admin_tenants__tenant_id__users__user_id__mfa_patch",
-      "path": "/api/v1/admin/tenants/{tenant_id}/users/{user_id}/mfa"
+      "path": "/api/v1/admin/tenants/{tenant_id}/users/{user_id}/mfa",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "GET",
       "name": "list_users_api_v1_admin_users_get",
-      "path": "/api/v1/admin/users"
+      "path": "/api/v1/admin/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "create_user_endpoint_api_v1_admin_users_post",
-      "path": "/api/v1/admin/users"
+      "path": "/api/v1/admin/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "bulk_update_users_endpoint_api_v1_admin_users_bulk_post",
-      "path": "/api/v1/admin/users/bulk"
+      "path": "/api/v1/admin/users/bulk",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "DELETE",
       "name": "delete_user_endpoint_api_v1_admin_users__user_id__delete",
-      "path": "/api/v1/admin/users/{user_id}"
+      "path": "/api/v1/admin/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "GET",
       "name": "get_user_endpoint_api_v1_admin_users__user_id__get",
-      "path": "/api/v1/admin/users/{user_id}"
+      "path": "/api/v1/admin/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "PUT",
       "name": "update_user_endpoint_api_v1_admin_users__user_id__put",
-      "path": "/api/v1/admin/users/{user_id}"
+      "path": "/api/v1/admin/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "force_logout_user_endpoint_api_v1_admin_users__user_id__force_logout_post",
-      "path": "/api/v1/admin/users/{user_id}/force-logout"
+      "path": "/api/v1/admin/users/{user_id}/force-logout",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "reset_user_password_endpoint_api_v1_admin_users__user_id__reset_password_post",
-      "path": "/api/v1/admin/users/{user_id}/reset-password"
+      "path": "/api/v1/admin/users/{user_id}/reset-password",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "assist_user_api_v1_ai_assistance_assist_post",
-      "path": "/api/v1/ai-assistance/assist"
+      "path": "/api/v1/ai-assistance/assist",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "edit_message_api_v1_ai_assistance_messages__message_id__edit_post",
-      "path": "/api/v1/ai-assistance/messages/{message_id}/edit"
+      "path": "/api/v1/ai-assistance/messages/{message_id}/edit",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "regenerate_message_api_v1_ai_assistance_messages__message_id__regenerate_post",
-      "path": "/api/v1/ai-assistance/messages/{message_id}/regenerate"
+      "path": "/api/v1/ai-assistance/messages/{message_id}/regenerate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "select_message_api_v1_ai_assistance_messages__message_id__select_post",
-      "path": "/api/v1/ai-assistance/messages/{message_id}/select"
+      "path": "/api/v1/ai-assistance/messages/{message_id}/select",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_sessions_api_v1_ai_assistance_sessions_get",
-      "path": "/api/v1/ai-assistance/sessions"
+      "path": "/api/v1/ai-assistance/sessions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_session_api_v1_ai_assistance_sessions__session_id__delete",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "rename_session_api_v1_ai_assistance_sessions__session_id__patch",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_session_messages_api_v1_ai_assistance_sessions__session_id__messages_get",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}/messages"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}/messages",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "switch_session_persona_api_v1_ai_assistance_sessions__session_id__persona_post",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}/persona"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}/persona",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "resume_hitl_session_api_v1_ai_assistance_sessions__session_id__resume_post",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}/resume"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}/resume",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "resolve_hitl_task_api_v1_ai_assistance_sessions__session_id__tasks__proposal_id__resolve_post",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}/tasks/{proposal_id}/resolve"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}/tasks/{proposal_id}/resolve",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_session_tree_api_v1_ai_assistance_sessions__session_id__tree_get",
-      "path": "/api/v1/ai-assistance/sessions/{session_id}/tree"
+      "path": "/api/v1/ai-assistance/sessions/{session_id}/tree",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "assist_user_stream_api_v1_ai_assistance_stream_post",
-      "path": "/api/v1/ai-assistance/stream"
+      "path": "/api/v1/ai-assistance/stream",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.catalog",
       "method": "GET",
       "name": "list_tools_api_v1_ai_assistance_tools_get",
-      "path": "/api/v1/ai-assistance/tools"
+      "path": "/api/v1/ai-assistance/tools",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "transcribe_api_v1_ai_assistance_transcribe_post",
-      "path": "/api/v1/ai-assistance/transcribe"
+      "path": "/api/v1/ai-assistance/transcribe",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_default_for_task_api_v1_ai_config_default_for_task__task_type__get",
-      "path": "/api/v1/ai-config/default-for-task/{task_type}"
+      "path": "/api/v1/ai-config/default-for-task/{task_type}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.models",
       "method": "DELETE",
       "name": "delete_model_api_v1_ai_config_models__model_id__delete",
-      "path": "/api/v1/ai-config/models/{model_id}"
+      "path": "/api/v1/ai-config/models/{model_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.models",
       "method": "GET",
       "name": "get_model_api_v1_ai_config_models__model_id__get",
-      "path": "/api/v1/ai-config/models/{model_id}"
+      "path": "/api/v1/ai-config/models/{model_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.models",
       "method": "PUT",
       "name": "update_model_api_v1_ai_config_models__model_id__put",
-      "path": "/api/v1/ai-config/models/{model_id}"
+      "path": "/api/v1/ai-config/models/{model_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_provider_presets_api_v1_ai_config_provider_presets_get",
-      "path": "/api/v1/ai-config/provider-presets"
+      "path": "/api/v1/ai-config/provider-presets",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_providers_api_v1_ai_config_providers_get",
-      "path": "/api/v1/ai-config/providers"
+      "path": "/api/v1/ai-config/providers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "POST",
       "name": "create_provider_api_v1_ai_config_providers_post",
-      "path": "/api/v1/ai-config/providers"
+      "path": "/api/v1/ai-config/providers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "POST",
       "name": "setup_provider_api_v1_ai_config_providers__preset_key__setup_post",
-      "path": "/api/v1/ai-config/providers/{preset_key}/setup"
+      "path": "/api/v1/ai-config/providers/{preset_key}/setup",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "DELETE",
       "name": "delete_provider_api_v1_ai_config_providers__provider_id__delete",
-      "path": "/api/v1/ai-config/providers/{provider_id}"
+      "path": "/api/v1/ai-config/providers/{provider_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_provider_api_v1_ai_config_providers__provider_id__get",
-      "path": "/api/v1/ai-config/providers/{provider_id}"
+      "path": "/api/v1/ai-config/providers/{provider_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "PUT",
       "name": "update_provider_api_v1_ai_config_providers__provider_id__put",
-      "path": "/api/v1/ai-config/providers/{provider_id}"
+      "path": "/api/v1/ai-config/providers/{provider_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "fetch_external_models_api_v1_ai_config_providers__provider_id__fetch_external_models_get",
-      "path": "/api/v1/ai-config/providers/{provider_id}/fetch-external-models"
+      "path": "/api/v1/ai-config/providers/{provider_id}/fetch-external-models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_models_for_provider_api_v1_ai_config_providers__provider_id__models_get",
-      "path": "/api/v1/ai-config/providers/{provider_id}/models"
+      "path": "/api/v1/ai-config/providers/{provider_id}/models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "POST",
       "name": "create_model_api_v1_ai_config_providers__provider_id__models_post",
-      "path": "/api/v1/ai-config/providers/{provider_id}/models"
+      "path": "/api/v1/ai-config/providers/{provider_id}/models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "PUT",
       "name": "set_provider_default_api_v1_ai_config_providers__provider_id__set_default_put",
-      "path": "/api/v1/ai-config/providers/{provider_id}/set-default"
+      "path": "/api/v1/ai-config/providers/{provider_id}/set-default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_provider_with_models_api_v1_ai_config_providers__provider_id__with_models_get",
-      "path": "/api/v1/ai-config/providers/{provider_id}/with-models"
+      "path": "/api/v1/ai-config/providers/{provider_id}/with-models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_ai_settings_api_v1_ai_config_settings_put",
-      "path": "/api/v1/ai-config/settings"
+      "path": "/api/v1/ai-config/settings",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_config_summary_api_v1_ai_config_summary_get",
-      "path": "/api/v1/ai-config/summary"
+      "path": "/api/v1/ai-config/summary",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "GET",
       "name": "get_task_assignments_api_v1_ai_config_task_assignments_get",
-      "path": "/api/v1/ai-config/task-assignments"
+      "path": "/api/v1/ai-config/task-assignments",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "POST",
       "name": "create_task_assignment_api_v1_ai_config_task_assignments_post",
-      "path": "/api/v1/ai-config/task-assignments"
+      "path": "/api/v1/ai-config/task-assignments",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "GET",
       "name": "get_active_task_assignment_api_v1_ai_config_task_assignments_active__task_type__get",
-      "path": "/api/v1/ai-config/task-assignments/active/{task_type}"
+      "path": "/api/v1/ai-config/task-assignments/active/{task_type}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "DELETE",
       "name": "revoke_task_assignment_api_v1_ai_config_task_assignments__assignment_id__delete",
-      "path": "/api/v1/ai-config/task-assignments/{assignment_id}"
+      "path": "/api/v1/ai-config/task-assignments/{assignment_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "GET",
       "name": "get_task_assignment_api_v1_ai_config_task_assignments__assignment_id__get",
-      "path": "/api/v1/ai-config/task-assignments/{assignment_id}"
+      "path": "/api/v1/ai-config/task-assignments/{assignment_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "PUT",
       "name": "update_task_assignment_api_v1_ai_config_task_assignments__assignment_id__put",
-      "path": "/api/v1/ai-config/task-assignments/{assignment_id}"
+      "path": "/api/v1/ai-config/task-assignments/{assignment_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_ai_usage_api_v1_ai_config_usage_get",
-      "path": "/api/v1/ai-config/usage"
+      "path": "/api/v1/ai-config/usage",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.models",
       "method": "DELETE",
       "name": "delete_model_api_v1_ai_models__model_id__delete",
-      "path": "/api/v1/ai/models/{model_id}"
+      "path": "/api/v1/ai/models/{model_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.models",
       "method": "GET",
       "name": "get_model_api_v1_ai_models__model_id__get",
-      "path": "/api/v1/ai/models/{model_id}"
+      "path": "/api/v1/ai/models/{model_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.models",
       "method": "PUT",
       "name": "update_model_api_v1_ai_models__model_id__put",
-      "path": "/api/v1/ai/models/{model_id}"
+      "path": "/api/v1/ai/models/{model_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_prices_api_v1_ai_prices_get",
-      "path": "/api/v1/ai/prices"
+      "path": "/api/v1/ai/prices",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "put_price_api_v1_ai_prices_put",
-      "path": "/api/v1/ai/prices"
+      "path": "/api/v1/ai/prices",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_price_api_v1_ai_prices__override_id__delete",
-      "path": "/api/v1/ai/prices/{override_id}"
+      "path": "/api/v1/ai/prices/{override_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_providers_api_v1_ai_providers_get",
-      "path": "/api/v1/ai/providers"
+      "path": "/api/v1/ai/providers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "POST",
       "name": "create_provider_api_v1_ai_providers_post",
-      "path": "/api/v1/ai/providers"
+      "path": "/api/v1/ai/providers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "POST",
       "name": "setup_provider_api_v1_ai_providers__preset_key__setup_post",
-      "path": "/api/v1/ai/providers/{preset_key}/setup"
+      "path": "/api/v1/ai/providers/{preset_key}/setup",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "DELETE",
       "name": "delete_provider_api_v1_ai_providers__provider_id__delete",
-      "path": "/api/v1/ai/providers/{provider_id}"
+      "path": "/api/v1/ai/providers/{provider_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_provider_api_v1_ai_providers__provider_id__get",
-      "path": "/api/v1/ai/providers/{provider_id}"
+      "path": "/api/v1/ai/providers/{provider_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "PUT",
       "name": "update_provider_api_v1_ai_providers__provider_id__put",
-      "path": "/api/v1/ai/providers/{provider_id}"
+      "path": "/api/v1/ai/providers/{provider_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "fetch_external_models_api_v1_ai_providers__provider_id__fetch_external_models_get",
-      "path": "/api/v1/ai/providers/{provider_id}/fetch-external-models"
+      "path": "/api/v1/ai/providers/{provider_id}/fetch-external-models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_models_for_provider_api_v1_ai_providers__provider_id__models_get",
-      "path": "/api/v1/ai/providers/{provider_id}/models"
+      "path": "/api/v1/ai/providers/{provider_id}/models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "POST",
       "name": "create_model_api_v1_ai_providers__provider_id__models_post",
-      "path": "/api/v1/ai/providers/{provider_id}/models"
+      "path": "/api/v1/ai/providers/{provider_id}/models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "PUT",
       "name": "set_provider_default_api_v1_ai_providers__provider_id__set_default_put",
-      "path": "/api/v1/ai/providers/{provider_id}/set-default"
+      "path": "/api/v1/ai/providers/{provider_id}/set-default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.providers",
       "method": "GET",
       "name": "get_provider_with_models_api_v1_ai_providers__provider_id__with_models_get",
-      "path": "/api/v1/ai/providers/{provider_id}/with-models"
+      "path": "/api/v1/ai/providers/{provider_id}/with-models",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "GET",
       "name": "get_task_assignments_api_v1_ai_tasks_get",
-      "path": "/api/v1/ai/tasks"
+      "path": "/api/v1/ai/tasks",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "POST",
       "name": "create_task_assignment_api_v1_ai_tasks_post",
-      "path": "/api/v1/ai/tasks"
+      "path": "/api/v1/ai/tasks",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "GET",
       "name": "get_active_task_assignment_api_v1_ai_tasks_active__task_type__get",
-      "path": "/api/v1/ai/tasks/active/{task_type}"
+      "path": "/api/v1/ai/tasks/active/{task_type}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "DELETE",
       "name": "revoke_task_assignment_api_v1_ai_tasks__assignment_id__delete",
-      "path": "/api/v1/ai/tasks/{assignment_id}"
+      "path": "/api/v1/ai/tasks/{assignment_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "GET",
       "name": "get_task_assignment_api_v1_ai_tasks__assignment_id__get",
-      "path": "/api/v1/ai/tasks/{assignment_id}"
+      "path": "/api/v1/ai/tasks/{assignment_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "ai.tasks",
       "method": "PUT",
       "name": "update_task_assignment_api_v1_ai_tasks__assignment_id__put",
-      "path": "/api/v1/ai/tasks/{assignment_id}"
+      "path": "/api/v1/ai/tasks/{assignment_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "usage_costs_api_v1_ai_usage_costs_get",
-      "path": "/api/v1/ai/usage/costs"
+      "path": "/api/v1/ai/usage/costs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_all_active_allergies_api_v1_allergies_active_get",
-      "path": "/api/v1/allergies/active"
+      "path": "/api/v1/allergies/active",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_catalog_api_v1_allergies_catalog_get",
-      "path": "/api/v1/allergies/catalog"
+      "path": "/api/v1/allergies/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_catalog_entry_api_v1_allergies_catalog_post",
-      "path": "/api/v1/allergies/catalog"
+      "path": "/api/v1/allergies/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_catalog_entry_api_v1_allergies_catalog__catalog_id__delete",
-      "path": "/api/v1/allergies/catalog/{catalog_id}"
+      "path": "/api/v1/allergies/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_entry_api_v1_allergies_catalog__catalog_id__get",
-      "path": "/api/v1/allergies/catalog/{catalog_id}"
+      "path": "/api/v1/allergies/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_catalog_entry_api_v1_allergies_catalog__catalog_id__put",
-      "path": "/api/v1/allergies/catalog/{catalog_id}"
+      "path": "/api/v1/allergies/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "reprocess_allergy_api_v1_allergies_catalog__catalog_id__reprocess_post",
-      "path": "/api/v1/allergies/catalog/{catalog_id}/reprocess"
+      "path": "/api/v1/allergies/catalog/{catalog_id}/reprocess",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_allergy_usage_api_v1_allergies_catalog__catalog_id__usage_get",
-      "path": "/api/v1/allergies/catalog/{catalog_id}/usage"
+      "path": "/api/v1/allergies/catalog/{catalog_id}/usage",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_patient_allergies_api_v1_allergies_patient__patient_id__get",
-      "path": "/api/v1/allergies/patient/{patient_id}"
+      "path": "/api/v1/allergies/patient/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "add_patient_allergy_api_v1_allergies_patient__patient_id__post",
-      "path": "/api/v1/allergies/patient/{patient_id}"
+      "path": "/api/v1/allergies/patient/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_allergy_api_v1_allergies__allergy_id__delete",
-      "path": "/api/v1/allergies/{allergy_id}"
+      "path": "/api/v1/allergies/{allergy_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_allergy_api_v1_allergies__allergy_id__get",
-      "path": "/api/v1/allergies/{allergy_id}"
+      "path": "/api/v1/allergies/{allergy_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_allergy_api_v1_allergies__allergy_id__put",
-      "path": "/api/v1/allergies/{allergy_id}"
+      "path": "/api/v1/allergies/{allergy_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_anomalies_endpoint_api_v1_analytics_anomalies_get",
-      "path": "/api/v1/analytics/anomalies"
+      "path": "/api/v1/analytics/anomalies",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_available_categories_endpoint_api_v1_analytics_available_categories_get",
-      "path": "/api/v1/analytics/available-categories"
+      "path": "/api/v1/analytics/available-categories",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_category_analytics_endpoint_api_v1_analytics_category__category_name__get",
-      "path": "/api/v1/analytics/category/{category_name}"
+      "path": "/api/v1/analytics/category/{category_name}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_dashboard_endpoint_api_v1_analytics_dashboard_get",
-      "path": "/api/v1/analytics/dashboard"
+      "path": "/api/v1/analytics/dashboard",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_reference_ranges_endpoint_api_v1_analytics_reference_ranges_get",
-      "path": "/api/v1/analytics/reference-ranges"
+      "path": "/api/v1/analytics/reference-ranges",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_summary_endpoint_api_v1_analytics_summary_get",
-      "path": "/api/v1/analytics/summary"
+      "path": "/api/v1/analytics/summary",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_trends_endpoint_api_v1_analytics_trends_get",
-      "path": "/api/v1/analytics/trends"
+      "path": "/api/v1/analytics/trends",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_anatomy_structures_api_v1_anatomy_get",
-      "path": "/api/v1/anatomy"
+      "path": "/api/v1/anatomy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_anatomy_structure_api_v1_anatomy_post",
-      "path": "/api/v1/anatomy"
+      "path": "/api/v1/anatomy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_anatomy_figures_api_v1_anatomy_figures_get",
-      "path": "/api/v1/anatomy/figures"
+      "path": "/api/v1/anatomy/figures",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_anatomy_figure_api_v1_anatomy_figures_post",
-      "path": "/api/v1/anatomy/figures"
+      "path": "/api/v1/anatomy/figures",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_anatomy_figure_api_v1_anatomy_figures__slug__delete",
-      "path": "/api/v1/anatomy/figures/{slug}"
+      "path": "/api/v1/anatomy/figures/{slug}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_anatomy_figure_api_v1_anatomy_figures__slug__get",
-      "path": "/api/v1/anatomy/figures/{slug}"
+      "path": "/api/v1/anatomy/figures/{slug}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_anatomy_figure_api_v1_anatomy_figures__slug__patch",
-      "path": "/api/v1/anatomy/figures/{slug}"
+      "path": "/api/v1/anatomy/figures/{slug}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_anatomy_figure_image_api_v1_anatomy_figures__slug__image_get",
-      "path": "/api/v1/anatomy/figures/{slug}/image"
+      "path": "/api/v1/anatomy/figures/{slug}/image",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_anatomy_figure_source_image_api_v1_anatomy_figures__slug__source_image_get",
-      "path": "/api/v1/anatomy/figures/{slug}/source-image"
+      "path": "/api/v1/anatomy/figures/{slug}/source-image",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_anatomy_graph_api_v1_anatomy_import_post",
-      "path": "/api/v1/anatomy/import"
+      "path": "/api/v1/anatomy/import",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_anatomy_relation_api_v1_anatomy_relations_post",
-      "path": "/api/v1/anatomy/relations"
+      "path": "/api/v1/anatomy/relations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_anatomy_structure_api_v1_anatomy__identifier__delete",
-      "path": "/api/v1/anatomy/{identifier}"
+      "path": "/api/v1/anatomy/{identifier}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_anatomy_structure_api_v1_anatomy__identifier__get",
-      "path": "/api/v1/anatomy/{identifier}"
+      "path": "/api/v1/anatomy/{identifier}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_anatomy_structure_api_v1_anatomy__identifier__patch",
-      "path": "/api/v1/anatomy/{identifier}"
+      "path": "/api/v1/anatomy/{identifier}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_anatomy_graph_api_v1_anatomy__identifier__graph_get",
-      "path": "/api/v1/anatomy/{identifier}/graph"
+      "path": "/api/v1/anatomy/{identifier}/graph",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_related_api_v1_anatomy__identifier__related_get",
-      "path": "/api/v1/anatomy/{identifier}/related"
+      "path": "/api/v1/anatomy/{identifier}/related",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "demo_login_api_v1_auth_demo_login_post",
-      "path": "/api/v1/auth/demo-login"
+      "path": "/api/v1/auth/demo-login",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_invite_api_v1_auth_invite_post",
-      "path": "/api/v1/auth/invite"
+      "path": "/api/v1/auth/invite",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "login_api_v1_auth_login_post",
-      "path": "/api/v1/auth/login"
+      "path": "/api/v1/auth/login",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "logout_api_v1_auth_logout_post",
-      "path": "/api/v1/auth/logout"
+      "path": "/api/v1/auth/logout",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "logout_all_api_v1_auth_logout_all_post",
-      "path": "/api/v1/auth/logout-all"
+      "path": "/api/v1/auth/logout-all",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "auth_me_api_v1_auth_me_get",
-      "path": "/api/v1/auth/me"
+      "path": "/api/v1/auth/me",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "mfa_challenge_enroll_api_v1_auth_mfa_enroll_post",
-      "path": "/api/v1/auth/mfa/enroll"
+      "path": "/api/v1/auth/mfa/enroll",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "mfa_verify_api_v1_auth_mfa_verify_post",
-      "path": "/api/v1/auth/mfa/verify"
+      "path": "/api/v1/auth/mfa/verify",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "passkey_login_options_api_v1_auth_passkeys_options_post",
-      "path": "/api/v1/auth/passkeys/options"
+      "path": "/api/v1/auth/passkeys/options",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "passkey_login_verify_api_v1_auth_passkeys_verify_post",
-      "path": "/api/v1/auth/passkeys/verify"
+      "path": "/api/v1/auth/passkeys/verify",
+      "route_class": "public",
+      "source": "router"
     },
     {
+      "bootstrap_kind": "refresh",
       "method": "POST",
       "name": "refresh_token_api_v1_auth_refresh_post",
-      "path": "/api/v1/auth/refresh"
+      "path": "/api/v1/auth/refresh",
+      "route_class": "bootstrap",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "register_api_v1_auth_register_post",
-      "path": "/api/v1/auth/register"
+      "path": "/api/v1/auth/register",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "setup_api_v1_auth_setup_post",
-      "path": "/api/v1/auth/setup"
+      "path": "/api/v1/auth/setup",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "setup_status_api_v1_auth_setup_status_get",
-      "path": "/api/v1/auth/setup-status"
+      "path": "/api/v1/auth/setup-status",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sso_authorize_api_v1_auth_sso_authorize_post",
-      "path": "/api/v1/auth/sso/authorize"
+      "path": "/api/v1/auth/sso/authorize",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "sso_callback_api_v1_auth_sso_callback_get",
-      "path": "/api/v1/auth/sso/callback"
+      "path": "/api/v1/auth/sso/callback",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sso_link_confirm_api_v1_auth_sso_link_post",
-      "path": "/api/v1/auth/sso/link"
+      "path": "/api/v1/auth/sso/link",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sso_status_api_v1_auth_sso_status_post",
-      "path": "/api/v1/auth/sso/status"
+      "path": "/api/v1/auth/sso/status",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "step_up_verify_api_v1_auth_step_up_post",
-      "path": "/api/v1/auth/step-up"
+      "path": "/api/v1/auth/step-up",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "passkey_step_up_options_api_v1_auth_step_up_passkeys_options_post",
-      "path": "/api/v1/auth/step-up/passkeys/options"
+      "path": "/api/v1/auth/step-up/passkeys/options",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "passkey_step_up_verify_api_v1_auth_step_up_passkeys_verify_post",
-      "path": "/api/v1/auth/step-up/passkeys/verify"
+      "path": "/api/v1/auth/step-up/passkeys/verify",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "validate_token_api_v1_auth_validate_get",
-      "path": "/api/v1/auth/validate"
+      "path": "/api/v1/auth/validate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_biomarkers_api_v1_biomarkers__get",
-      "path": "/api/v1/biomarkers/"
+      "path": "/api/v1/biomarkers/",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_biomarker_api_v1_biomarkers__post",
-      "path": "/api/v1/biomarkers/"
+      "path": "/api/v1/biomarkers/",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "bulk_delete_biomarkers_api_v1_biomarkers_bulk_delete_post",
-      "path": "/api/v1/biomarkers/bulk-delete"
+      "path": "/api/v1/biomarkers/bulk-delete",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_biomarker_by_slug_api_v1_biomarkers_slug__slug__get",
-      "path": "/api/v1/biomarkers/slug/{slug}"
+      "path": "/api/v1/biomarkers/slug/{slug}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_biomarker_states_api_v1_biomarkers_states_get",
-      "path": "/api/v1/biomarkers/states"
+      "path": "/api/v1/biomarkers/states",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_units_api_v1_biomarkers_units_get",
-      "path": "/api/v1/biomarkers/units"
+      "path": "/api/v1/biomarkers/units",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_unit_api_v1_biomarkers_units_post",
-      "path": "/api/v1/biomarkers/units"
+      "path": "/api/v1/biomarkers/units",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_biomarker_api_v1_biomarkers__biomarker_id__delete",
-      "path": "/api/v1/biomarkers/{biomarker_id}"
+      "path": "/api/v1/biomarkers/{biomarker_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_biomarker_by_id_api_v1_biomarkers__biomarker_id__get",
-      "path": "/api/v1/biomarkers/{biomarker_id}"
+      "path": "/api/v1/biomarkers/{biomarker_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_biomarker_api_v1_biomarkers__biomarker_id__patch",
-      "path": "/api/v1/biomarkers/{biomarker_id}"
+      "path": "/api/v1/biomarkers/{biomarker_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_reference_ranges_api_v1_biomarkers__biomarker_id__reference_ranges_get",
-      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges"
+      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_reference_range_api_v1_biomarkers__biomarker_id__reference_ranges_post",
-      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges"
+      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_reference_range_api_v1_biomarkers__biomarker_id__reference_ranges__range_id__delete",
-      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}"
+      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_reference_range_api_v1_biomarkers__biomarker_id__reference_ranges__range_id__put",
-      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}"
+      "path": "/api/v1/biomarkers/{biomarker_id}/reference-ranges/{range_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "remap_observations_api_v1_biomarkers__biomarker_id__remap_post",
-      "path": "/api/v1/biomarkers/{biomarker_id}/remap"
+      "path": "/api/v1/biomarkers/{biomarker_id}/remap",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "retry_biomarker_migration_api_v1_biomarkers__biomarker_id__retry_migration_post",
-      "path": "/api/v1/biomarkers/{biomarker_id}/retry-migration"
+      "path": "/api/v1/biomarkers/{biomarker_id}/retry-migration",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_bindings_api_v1_calendar_bindings_get",
-      "path": "/api/v1/calendar/bindings"
+      "path": "/api/v1/calendar/bindings",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_binding_api_v1_calendar_bindings_post",
-      "path": "/api/v1/calendar/bindings"
+      "path": "/api/v1/calendar/bindings",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_binding_api_v1_calendar_bindings__binding_id__delete",
-      "path": "/api/v1/calendar/bindings/{binding_id}"
+      "path": "/api/v1/calendar/bindings/{binding_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_binding_api_v1_calendar_bindings__binding_id__patch",
-      "path": "/api/v1/calendar/bindings/{binding_id}"
+      "path": "/api/v1/calendar/bindings/{binding_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "confirm_inbound_event_api_v1_calendar_bindings__binding_id__inbound__clinical_event_id__confirm_post",
-      "path": "/api/v1/calendar/bindings/{binding_id}/inbound/{clinical_event_id}/confirm"
+      "path": "/api/v1/calendar/bindings/{binding_id}/inbound/{clinical_event_id}/confirm",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "dismiss_inbound_event_api_v1_calendar_bindings__binding_id__inbound__clinical_event_id__dismiss_post",
-      "path": "/api/v1/calendar/bindings/{binding_id}/inbound/{clinical_event_id}/dismiss"
+      "path": "/api/v1/calendar/bindings/{binding_id}/inbound/{clinical_event_id}/dismiss",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "binding_sync_logs_api_v1_calendar_bindings__binding_id__logs_get",
-      "path": "/api/v1/calendar/bindings/{binding_id}/logs"
+      "path": "/api/v1/calendar/bindings/{binding_id}/logs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "oauth_start_api_v1_calendar_bindings__binding_id__oauth_start_post",
-      "path": "/api/v1/calendar/bindings/{binding_id}/oauth/start"
+      "path": "/api/v1/calendar/bindings/{binding_id}/oauth/start",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "set_binding_secret_api_v1_calendar_bindings__binding_id__secret_post",
-      "path": "/api/v1/calendar/bindings/{binding_id}/secret"
+      "path": "/api/v1/calendar/bindings/{binding_id}/secret",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sync_binding_route_api_v1_calendar_bindings__binding_id__sync_post",
-      "path": "/api/v1/calendar/bindings/{binding_id}/sync"
+      "path": "/api/v1/calendar/bindings/{binding_id}/sync",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "test_binding_route_api_v1_calendar_bindings__binding_id__test_post",
-      "path": "/api/v1/calendar/bindings/{binding_id}/test"
+      "path": "/api/v1/calendar/bindings/{binding_id}/test",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "oauth_callback_api_v1_calendar_oauth_callback_get",
-      "path": "/api/v1/calendar/oauth/callback"
+      "path": "/api/v1/calendar/oauth/callback",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_calendar_providers_api_v1_calendar_providers_get",
-      "path": "/api/v1/calendar/providers"
+      "path": "/api/v1/calendar/providers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_catalog_types_api_v1_catalogs_get",
-      "path": "/api/v1/catalogs"
+      "path": "/api/v1/catalogs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_graph_api_v1_catalogs_graph_get",
-      "path": "/api/v1/catalogs/graph"
+      "path": "/api/v1/catalogs/graph",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_relation_types_api_v1_catalogs_relation_types_get",
-      "path": "/api/v1/catalogs/relation-types"
+      "path": "/api/v1/catalogs/relation-types",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "search_catalogs_endpoint_api_v1_catalogs_search_get",
-      "path": "/api/v1/catalogs/search"
+      "path": "/api/v1/catalogs/search",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_catalog_items_api_v1_catalogs__type__get",
-      "path": "/api/v1/catalogs/{type}"
+      "path": "/api/v1/catalogs/{type}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_catalog_item_api_v1_catalogs__type__post",
-      "path": "/api/v1/catalogs/{type}"
+      "path": "/api/v1/catalogs/{type}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_catalog_item_api_v1_catalogs__type___item_id__delete",
-      "path": "/api/v1/catalogs/{type}/{item_id}"
+      "path": "/api/v1/catalogs/{type}/{item_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_item_api_v1_catalogs__type___item_id__get",
-      "path": "/api/v1/catalogs/{type}/{item_id}"
+      "path": "/api/v1/catalogs/{type}/{item_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_catalog_item_api_v1_catalogs__type___item_id__put",
-      "path": "/api/v1/catalogs/{type}/{item_id}"
+      "path": "/api/v1/catalogs/{type}/{item_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_item_history_api_v1_catalogs__type___item_id__history_get",
-      "path": "/api/v1/catalogs/{type}/{item_id}/history"
+      "path": "/api/v1/catalogs/{type}/{item_id}/history",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "promote_catalog_item_api_v1_catalogs__type___item_id__promote_post",
-      "path": "/api/v1/catalogs/{type}/{item_id}/promote"
+      "path": "/api/v1/catalogs/{type}/{item_id}/promote",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_relations_api_v1_catalogs__type___item_id__relations_get",
-      "path": "/api/v1/catalogs/{type}/{item_id}/relations"
+      "path": "/api/v1/catalogs/{type}/{item_id}/relations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "assist_user_api_v1_chat_assist_post",
-      "path": "/api/v1/chat/assist"
+      "path": "/api/v1/chat/assist",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "edit_message_api_v1_chat_messages__message_id__edit_post",
-      "path": "/api/v1/chat/messages/{message_id}/edit"
+      "path": "/api/v1/chat/messages/{message_id}/edit",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "regenerate_message_api_v1_chat_messages__message_id__regenerate_post",
-      "path": "/api/v1/chat/messages/{message_id}/regenerate"
+      "path": "/api/v1/chat/messages/{message_id}/regenerate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "select_message_api_v1_chat_messages__message_id__select_post",
-      "path": "/api/v1/chat/messages/{message_id}/select"
+      "path": "/api/v1/chat/messages/{message_id}/select",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_sessions_api_v1_chat_sessions_get",
-      "path": "/api/v1/chat/sessions"
+      "path": "/api/v1/chat/sessions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_session_api_v1_chat_sessions__session_id__delete",
-      "path": "/api/v1/chat/sessions/{session_id}"
+      "path": "/api/v1/chat/sessions/{session_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "rename_session_api_v1_chat_sessions__session_id__patch",
-      "path": "/api/v1/chat/sessions/{session_id}"
+      "path": "/api/v1/chat/sessions/{session_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_session_messages_api_v1_chat_sessions__session_id__messages_get",
-      "path": "/api/v1/chat/sessions/{session_id}/messages"
+      "path": "/api/v1/chat/sessions/{session_id}/messages",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "switch_session_persona_api_v1_chat_sessions__session_id__persona_post",
-      "path": "/api/v1/chat/sessions/{session_id}/persona"
+      "path": "/api/v1/chat/sessions/{session_id}/persona",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "resume_hitl_session_api_v1_chat_sessions__session_id__resume_post",
-      "path": "/api/v1/chat/sessions/{session_id}/resume"
+      "path": "/api/v1/chat/sessions/{session_id}/resume",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "resolve_hitl_task_api_v1_chat_sessions__session_id__tasks__proposal_id__resolve_post",
-      "path": "/api/v1/chat/sessions/{session_id}/tasks/{proposal_id}/resolve"
+      "path": "/api/v1/chat/sessions/{session_id}/tasks/{proposal_id}/resolve",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_session_tree_api_v1_chat_sessions__session_id__tree_get",
-      "path": "/api/v1/chat/sessions/{session_id}/tree"
+      "path": "/api/v1/chat/sessions/{session_id}/tree",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "assist_user_stream_api_v1_chat_stream_post",
-      "path": "/api/v1/chat/stream"
+      "path": "/api/v1/chat/stream",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "transcribe_api_v1_chat_transcribe_post",
-      "path": "/api/v1/chat/transcribe"
+      "path": "/api/v1/chat/transcribe",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_events_api_v1_clinical_events_get",
-      "path": "/api/v1/clinical-events"
+      "path": "/api/v1/clinical-events",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_event_api_v1_clinical_events_post",
-      "path": "/api/v1/clinical-events"
+      "path": "/api/v1/clinical-events",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_event_types_api_v1_clinical_events_types_get",
-      "path": "/api/v1/clinical-events/types"
+      "path": "/api/v1/clinical-events/types",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_event_type_api_v1_clinical_events_types_post",
-      "path": "/api/v1/clinical-events/types"
+      "path": "/api/v1/clinical-events/types",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_correlated_biomarkers_api_v1_clinical_events_types__type_id__biomarkers_get",
-      "path": "/api/v1/clinical-events/types/{type_id}/biomarkers"
+      "path": "/api/v1/clinical-events/types/{type_id}/biomarkers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "add_correlated_biomarker_api_v1_clinical_events_types__type_id__biomarkers_post",
-      "path": "/api/v1/clinical-events/types/{type_id}/biomarkers"
+      "path": "/api/v1/clinical-events/types/{type_id}/biomarkers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "remove_correlated_biomarker_api_v1_clinical_events_types__type_id__biomarkers__biomarker_id__delete",
-      "path": "/api/v1/clinical-events/types/{type_id}/biomarkers/{biomarker_id}"
+      "path": "/api/v1/clinical-events/types/{type_id}/biomarkers/{biomarker_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_event_api_v1_clinical_events__event_id__delete",
-      "path": "/api/v1/clinical-events/{event_id}"
+      "path": "/api/v1/clinical-events/{event_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_event_api_v1_clinical_events__event_id__get",
-      "path": "/api/v1/clinical-events/{event_id}"
+      "path": "/api/v1/clinical-events/{event_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_event_api_v1_clinical_events__event_id__put",
-      "path": "/api/v1/clinical-events/{event_id}"
+      "path": "/api/v1/clinical-events/{event_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_event_insights_api_v1_clinical_events__event_id__insights_get",
-      "path": "/api/v1/clinical-events/{event_id}/insights"
+      "path": "/api/v1/clinical-events/{event_id}/insights",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "link_anatomy_api_v1_clinical_events__event_id__link_anatomy_post",
-      "path": "/api/v1/clinical-events/{event_id}/link-anatomy"
+      "path": "/api/v1/clinical-events/{event_id}/link-anatomy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "link_examination_api_v1_clinical_events__event_id__link_examination_post",
-      "path": "/api/v1/clinical-events/{event_id}/link-examination"
+      "path": "/api/v1/clinical-events/{event_id}/link-examination",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "link_observation_api_v1_clinical_events__event_id__link_observation_post",
-      "path": "/api/v1/clinical-events/{event_id}/link-observation"
+      "path": "/api/v1/clinical-events/{event_id}/link-observation",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "add_occurrence_api_v1_clinical_events__event_id__occurrences_post",
-      "path": "/api/v1/clinical-events/{event_id}/occurrences"
+      "path": "/api/v1/clinical-events/{event_id}/occurrences",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_occurrence_api_v1_clinical_events__event_id__occurrences__occurrence_id__delete",
-      "path": "/api/v1/clinical-events/{event_id}/occurrences/{occurrence_id}"
+      "path": "/api/v1/clinical-events/{event_id}/occurrences/{occurrence_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "unlink_anatomy_api_v1_clinical_events__event_id__unlink_anatomy__anatomy_id__delete",
-      "path": "/api/v1/clinical-events/{event_id}/unlink-anatomy/{anatomy_id}"
+      "path": "/api/v1/clinical-events/{event_id}/unlink-anatomy/{anatomy_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_edges_api_v1_concept_edges_get",
-      "path": "/api/v1/concept-edges"
+      "path": "/api/v1/concept-edges",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_edge_api_v1_concept_edges_post",
-      "path": "/api/v1/concept-edges"
+      "path": "/api/v1/concept-edges",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_link_schema_api_v1_concept_edges_schema_get",
-      "path": "/api/v1/concept-edges/schema"
+      "path": "/api/v1/concept-edges/schema",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_edge_api_v1_concept_edges__edge_id__delete",
-      "path": "/api/v1/concept-edges/{edge_id}"
+      "path": "/api/v1/concept-edges/{edge_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_concepts_api_v1_concepts_get",
-      "path": "/api/v1/concepts"
+      "path": "/api/v1/concepts",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_concept_api_v1_concepts_post",
-      "path": "/api/v1/concepts"
+      "path": "/api/v1/concepts",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "search_concepts_api_v1_concepts_search_get",
-      "path": "/api/v1/concepts/search"
+      "path": "/api/v1/concepts/search",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_concept_api_v1_concepts__concept_id__delete",
-      "path": "/api/v1/concepts/{concept_id}"
+      "path": "/api/v1/concepts/{concept_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_concept_api_v1_concepts__concept_id__get",
-      "path": "/api/v1/concepts/{concept_id}"
+      "path": "/api/v1/concepts/{concept_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_concept_api_v1_concepts__concept_id__put",
-      "path": "/api/v1/concepts/{concept_id}"
+      "path": "/api/v1/concepts/{concept_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_neighbors_api_v1_concepts__concept_id__neighbors_get",
-      "path": "/api/v1/concepts/{concept_id}/neighbors"
+      "path": "/api/v1/concepts/{concept_id}/neighbors",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "restore_concept_api_v1_concepts__concept_id__restore_post",
-      "path": "/api/v1/concepts/{concept_id}/restore"
+      "path": "/api/v1/concepts/{concept_id}/restore",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_public_config_api_v1_config_public_get",
-      "path": "/api/v1/config/public"
+      "path": "/api/v1/config/public",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_erasures_api_v1_data_lifecycle_erasures_get",
-      "path": "/api/v1/data-lifecycle/erasures"
+      "path": "/api/v1/data-lifecycle/erasures",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_erasure_api_v1_data_lifecycle_erasures_post",
-      "path": "/api/v1/data-lifecycle/erasures"
+      "path": "/api/v1/data-lifecycle/erasures",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_erasure_api_v1_data_lifecycle_erasures__request_id__get",
-      "path": "/api/v1/data-lifecycle/erasures/{request_id}"
+      "path": "/api/v1/data-lifecycle/erasures/{request_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "replay_ledger_api_v1_data_lifecycle_ledger_replay_post",
-      "path": "/api/v1/data-lifecycle/ledger/replay"
+      "path": "/api/v1/data-lifecycle/ledger/replay",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_retention_policies_api_v1_data_lifecycle_retention_policies_get",
-      "path": "/api/v1/data-lifecycle/retention-policies"
+      "path": "/api/v1/data-lifecycle/retention-policies",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_retention_policy_api_v1_data_lifecycle_retention_policies__policy_id__patch",
-      "path": "/api/v1/data-lifecycle/retention-policies/{policy_id}"
+      "path": "/api/v1/data-lifecycle/retention-policies/{policy_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "run_retention_now_api_v1_data_lifecycle_retention_run_post",
-      "path": "/api/v1/data-lifecycle/retention/run"
+      "path": "/api/v1/data-lifecycle/retention/run",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_doctors_endpoint_api_v1_doctors_get",
-      "path": "/api/v1/doctors"
+      "path": "/api/v1/doctors",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_doctor_endpoint_api_v1_doctors_post",
-      "path": "/api/v1/doctors"
+      "path": "/api/v1/doctors",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_doctor_endpoint_api_v1_doctors__doctor_id__delete",
-      "path": "/api/v1/doctors/{doctor_id}"
+      "path": "/api/v1/doctors/{doctor_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_doctor_endpoint_api_v1_doctors__doctor_id__get",
-      "path": "/api/v1/doctors/{doctor_id}"
+      "path": "/api/v1/doctors/{doctor_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_doctor_endpoint_api_v1_doctors__doctor_id__put",
-      "path": "/api/v1/doctors/{doctor_id}"
+      "path": "/api/v1/doctors/{doctor_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_documents_api_v1_documents_get",
-      "path": "/api/v1/documents"
+      "path": "/api/v1/documents",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "upload_document_endpoint_api_v1_documents_post",
-      "path": "/api/v1/documents"
+      "path": "/api/v1/documents",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "upload_temp_preview_api_v1_documents_preview_temp_post",
-      "path": "/api/v1/documents/preview-temp"
+      "path": "/api/v1/documents/preview-temp",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_document_endpoint_api_v1_documents__document_id__delete",
-      "path": "/api/v1/documents/{document_id}"
+      "path": "/api/v1/documents/{document_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_document_endpoint_api_v1_documents__document_id__get",
-      "path": "/api/v1/documents/{document_id}"
+      "path": "/api/v1/documents/{document_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_document_endpoint_api_v1_documents__document_id__patch",
-      "path": "/api/v1/documents/{document_id}"
+      "path": "/api/v1/documents/{document_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_dicom_metadata_endpoint_api_v1_documents__document_id__dicom_metadata_get",
-      "path": "/api/v1/documents/{document_id}/dicom-metadata"
+      "path": "/api/v1/documents/{document_id}/dicom-metadata",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "download_document_endpoint_api_v1_documents__document_id__download_get",
-      "path": "/api/v1/documents/{document_id}/download"
+      "path": "/api/v1/documents/{document_id}/download",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "edit_document_endpoint_api_v1_documents__document_id__edit_post",
-      "path": "/api/v1/documents/{document_id}/edit"
+      "path": "/api/v1/documents/{document_id}/edit",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "trigger_extraction_endpoint_api_v1_documents__document_id__extract_post",
-      "path": "/api/v1/documents/{document_id}/extract"
+      "path": "/api/v1/documents/{document_id}/extract",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_extraction_status_endpoint_api_v1_documents__document_id__extract_status_get",
-      "path": "/api/v1/documents/{document_id}/extract/status"
+      "path": "/api/v1/documents/{document_id}/extract/status",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_presigned_url_endpoint_api_v1_documents__document_id__presign_get",
-      "path": "/api/v1/documents/{document_id}/presign"
+      "path": "/api/v1/documents/{document_id}/presign",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_document_preview_endpoint_api_v1_documents__document_id__preview_get",
-      "path": "/api/v1/documents/{document_id}/preview"
+      "path": "/api/v1/documents/{document_id}/preview",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_examinations_api_v1_examinations_get",
-      "path": "/api/v1/examinations"
+      "path": "/api/v1/examinations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_examination_api_v1_examinations_post",
-      "path": "/api/v1/examinations"
+      "path": "/api/v1/examinations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "bulk_delete_examinations_api_v1_examinations_bulk_delete_post",
-      "path": "/api/v1/examinations/bulk-delete"
+      "path": "/api/v1/examinations/bulk-delete",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_examination_categories_api_v1_examinations_categories_get",
-      "path": "/api/v1/examinations/categories"
+      "path": "/api/v1/examinations/categories",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_examination_api_v1_examinations__examination_id__delete",
-      "path": "/api/v1/examinations/{examination_id}"
+      "path": "/api/v1/examinations/{examination_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_examination_api_v1_examinations__examination_id__get",
-      "path": "/api/v1/examinations/{examination_id}"
+      "path": "/api/v1/examinations/{examination_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_examination_api_v1_examinations__examination_id__put",
-      "path": "/api/v1/examinations/{examination_id}"
+      "path": "/api/v1/examinations/{examination_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_examination_documents_api_v1_examinations__examination_id__documents_get",
-      "path": "/api/v1/examinations/{examination_id}/documents"
+      "path": "/api/v1/examinations/{examination_id}/documents",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "extract_examination_data_api_v1_examinations__examination_id__extract_post",
-      "path": "/api/v1/examinations/{examination_id}/extract"
+      "path": "/api/v1/examinations/{examination_id}/extract",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_examination_logs_api_v1_examinations__examination_id__logs_get",
-      "path": "/api/v1/examinations/{examination_id}/logs"
+      "path": "/api/v1/examinations/{examination_id}/logs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_examination_status_api_v1_examinations__examination_id__status_get",
-      "path": "/api/v1/examinations/{examination_id}/status"
+      "path": "/api/v1/examinations/{examination_id}/status",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_export_api_v1_export_post",
-      "path": "/api/v1/export"
+      "path": "/api/v1/export",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_export_jobs_api_v1_export_jobs_get",
-      "path": "/api/v1/export/jobs"
+      "path": "/api/v1/export/jobs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_export_job_api_v1_export_jobs__job_id__get",
-      "path": "/api/v1/export/jobs/{job_id}"
+      "path": "/api/v1/export/jobs/{job_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "download_export_api_v1_export_jobs__job_id__download_get",
-      "path": "/api/v1/export/jobs/{job_id}/download"
+      "path": "/api/v1/export/jobs/{job_id}/download",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_sources_api_v1_extensions_sources_get",
-      "path": "/api/v1/extensions/sources"
+      "path": "/api/v1/extensions/sources",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "add_source_api_v1_extensions_sources_post",
-      "path": "/api/v1/extensions/sources"
+      "path": "/api/v1/extensions/sources",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "approve_version_api_v1_extensions_sources_versions__version_id__approve_post",
-      "path": "/api/v1/extensions/sources/versions/{version_id}/approve"
+      "path": "/api/v1/extensions/sources/versions/{version_id}/approve",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "version_posture_api_v1_extensions_sources_versions__version_id__posture_get",
-      "path": "/api/v1/extensions/sources/versions/{version_id}/posture"
+      "path": "/api/v1/extensions/sources/versions/{version_id}/posture",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "revoke_version_api_v1_extensions_sources_versions__version_id__revoke_post",
-      "path": "/api/v1/extensions/sources/versions/{version_id}/revoke"
+      "path": "/api/v1/extensions/sources/versions/{version_id}/revoke",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sync_source_api_v1_extensions_sources__source_id__sync_post",
-      "path": "/api/v1/extensions/sources/{source_id}/sync"
+      "path": "/api/v1/extensions/sources/{source_id}/sync",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "capability_statement_api_v1_fhir_R4_metadata_get",
-      "path": "/api/v1/fhir/R4/metadata"
+      "path": "/api/v1/fhir/R4/metadata",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "search_resources_api_v1_fhir_R4__resource_type__get",
-      "path": "/api/v1/fhir/R4/{resource_type}"
+      "path": "/api/v1/fhir/R4/{resource_type}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_resource_api_v1_fhir_R4__resource_type__post",
-      "path": "/api/v1/fhir/R4/{resource_type}"
+      "path": "/api/v1/fhir/R4/{resource_type}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_resource_api_v1_fhir_R4__resource_type___resource_id__delete",
-      "path": "/api/v1/fhir/R4/{resource_type}/{resource_id}"
+      "path": "/api/v1/fhir/R4/{resource_type}/{resource_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "read_resource_api_v1_fhir_R4__resource_type___resource_id__get",
-      "path": "/api/v1/fhir/R4/{resource_type}/{resource_id}"
+      "path": "/api/v1/fhir/R4/{resource_type}/{resource_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_resource_api_v1_fhir_R4__resource_type___resource_id__put",
-      "path": "/api/v1/fhir/R4/{resource_type}/{resource_id}"
+      "path": "/api/v1/fhir/R4/{resource_type}/{resource_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_backup_api_v1_import_backup_post",
-      "path": "/api/v1/import/backup"
+      "path": "/api/v1/import/backup",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_csv_api_v1_import_csv_post",
-      "path": "/api/v1/import/csv"
+      "path": "/api/v1/import/csv",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_fhir_api_v1_import_fhir_post",
-      "path": "/api/v1/import/fhir"
+      "path": "/api/v1/import/fhir",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_import_jobs_api_v1_import_jobs_get",
-      "path": "/api/v1/import/jobs"
+      "path": "/api/v1/import/jobs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_import_job_api_v1_import_jobs__job_id__get",
-      "path": "/api/v1/import/jobs/{job_id}"
+      "path": "/api/v1/import/jobs/{job_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "import_ocr_api_v1_import_ocr_post",
-      "path": "/api/v1/import/ocr"
+      "path": "/api/v1/import/ocr",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "search_instances_endpoint_api_v1_instances_search_get",
-      "path": "/api/v1/instances/search"
+      "path": "/api/v1/instances/search",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_integration_principals_api_v1_integration_principals_get",
-      "path": "/api/v1/integration-principals"
+      "path": "/api/v1/integration-principals",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_integration_principal_api_v1_integration_principals_post",
-      "path": "/api/v1/integration-principals"
+      "path": "/api/v1/integration-principals",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_assignable_permissions_api_v1_integration_principals_permissions_get",
-      "path": "/api/v1/integration-principals/permissions"
+      "path": "/api/v1/integration-principals/permissions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_integration_principal_api_v1_integration_principals__principal_id__delete",
-      "path": "/api/v1/integration-principals/{principal_id}"
+      "path": "/api/v1/integration-principals/{principal_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_principal_api_v1_integration_principals__principal_id__get",
-      "path": "/api/v1/integration-principals/{principal_id}"
+      "path": "/api/v1/integration-principals/{principal_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_integration_principal_api_v1_integration_principals__principal_id__rotate_post",
-      "path": "/api/v1/integration-principals/{principal_id}/rotate"
+      "path": "/api/v1/integration-principals/{principal_id}/rotate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_active_integrations_api_v1_integrations_active_get",
-      "path": "/api/v1/integrations/active"
+      "path": "/api/v1/integrations/active",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_available_integrations_api_v1_integrations_available_get",
-      "path": "/api/v1/integrations/available"
+      "path": "/api/v1/integrations/available",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_pending_consents_api_v1_integrations_consents_pending_get",
-      "path": "/api/v1/integrations/consents/pending"
+      "path": "/api/v1/integrations/consents/pending",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "decide_consent_api_v1_integrations_consents_versions__version_id__post",
-      "path": "/api/v1/integrations/consents/versions/{version_id}"
+      "path": "/api/v1/integrations/consents/versions/{version_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "consent_delta_api_v1_integrations_consents_versions__version_id__delta_get",
-      "path": "/api/v1/integrations/consents/versions/{version_id}/delta"
+      "path": "/api/v1/integrations/consents/versions/{version_id}/delta",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "version_secret_slots_api_v1_integrations_consents_versions__version_id__secrets_get",
-      "path": "/api/v1/integrations/consents/versions/{version_id}/secrets"
+      "path": "/api/v1/integrations/consents/versions/{version_id}/secrets",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "extension_host_profile_api_v1_integrations_host_profile_get",
-      "path": "/api/v1/integrations/host-profile"
+      "path": "/api/v1/integrations/host-profile",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "remove_integration_api_v1_integrations_instance__integration_id__delete",
-      "path": "/api/v1/integrations/instance/{integration_id}"
+      "path": "/api/v1/integrations/instance/{integration_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "execute_custom_action_api_v1_integrations_instance__integration_id__action__action_id__post",
-      "path": "/api/v1/integrations/instance/{integration_id}/action/{action_id}"
+      "path": "/api/v1/integrations/instance/{integration_id}/action/{action_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_debug_logs_api_v1_integrations_instance__integration_id__debug_logs_get",
-      "path": "/api/v1/integrations/instance/{integration_id}/debug-logs"
+      "path": "/api/v1/integrations/instance/{integration_id}/debug-logs",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_details_api_v1_integrations_instance__integration_id__details_get",
-      "path": "/api/v1/integrations/instance/{integration_id}/details"
+      "path": "/api/v1/integrations/instance/{integration_id}/details",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_integration_proposals_api_v1_integrations_instance__integration_id__proposals_get",
-      "path": "/api/v1/integrations/instance/{integration_id}/proposals"
+      "path": "/api/v1/integrations/instance/{integration_id}/proposals",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_proposal_api_v1_integrations_instance__integration_id__proposals__proposal_id__get",
-      "path": "/api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}"
+      "path": "/api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "resolve_integration_proposal_api_v1_integrations_instance__integration_id__proposals__proposal_id__resolve_post",
-      "path": "/api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}/resolve"
+      "path": "/api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}/resolve",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_instance_secret_api_v1_integrations_instance__integration_id__rotate_secret_post",
-      "path": "/api/v1/integrations/instance/{integration_id}/rotate-secret"
+      "path": "/api/v1/integrations/instance/{integration_id}/rotate-secret",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "sync_integration_api_v1_integrations_instance__integration_id__sync_post",
-      "path": "/api/v1/integrations/instance/{integration_id}/sync"
+      "path": "/api/v1/integrations/instance/{integration_id}/sync",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "toggle_integration_debug_api_v1_integrations_instance__integration_id__toggle_debug_post",
-      "path": "/api/v1/integrations/instance/{integration_id}/toggle-debug"
+      "path": "/api/v1/integrations/instance/{integration_id}/toggle-debug",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_/api/v1/integrations/{domain}/api/{integration_id}/{path}",
-      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}"
+      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_/api/v1/integrations/{domain}/api/{integration_id}/{path}",
-      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}"
+      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "post_/api/v1/integrations/{domain}/api/{integration_id}/{path}",
-      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}"
+      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "put_/api/v1/integrations/{domain}/api/{integration_id}/{path}",
-      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}"
+      "path": "/api/v1/integrations/{domain}/api/{integration_id}/{path}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_config_flow_api_v1_integrations__domain__config_flow_get",
-      "path": "/api/v1/integrations/{domain}/config-flow"
+      "path": "/api/v1/integrations/{domain}/config-flow",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "submit_config_flow_api_v1_integrations__domain__config_flow_post",
-      "path": "/api/v1/integrations/{domain}/config-flow"
+      "path": "/api/v1/integrations/{domain}/config-flow",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_documentation_api_v1_integrations__domain__documentation_get",
-      "path": "/api/v1/integrations/{domain}/documentation"
+      "path": "/api/v1/integrations/{domain}/documentation",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "execute_notification_action_api_v1_integrations__domain__notification_action__integration_id___action_id__post",
-      "path": "/api/v1/integrations/{domain}/notification-action/{integration_id}/{action_id}"
+      "path": "/api/v1/integrations/{domain}/notification-action/{integration_id}/{action_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "oauth_callback_api_v1_integrations__domain__oauth_callback_get",
-      "path": "/api/v1/integrations/{domain}/oauth/callback"
+      "path": "/api/v1/integrations/{domain}/oauth/callback",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "oauth_start_api_v1_integrations__domain__oauth_start_post",
-      "path": "/api/v1/integrations/{domain}/oauth/start"
+      "path": "/api/v1/integrations/{domain}/oauth/start",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_integration_api_schema_api_v1_integrations__domain__schema_get",
-      "path": "/api/v1/integrations/{domain}/schema"
+      "path": "/api/v1/integrations/{domain}/schema",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "integration_webhook_api_v1_integrations__domain__webhook__integration_id__post",
-      "path": "/api/v1/integrations/{domain}/webhook/{integration_id}"
+      "path": "/api/v1/integrations/{domain}/webhook/{integration_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_my_account_endpoint_api_v1_me_delete",
-      "path": "/api/v1/me"
+      "path": "/api/v1/me",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_current_user_endpoint_api_v1_me_get",
-      "path": "/api/v1/me"
+      "path": "/api/v1/me",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "my_access_api_v1_me_access_get",
-      "path": "/api/v1/me/access"
+      "path": "/api/v1/me/access",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "my_grants_api_v1_me_access_grants_get",
-      "path": "/api/v1/me/access/grants"
+      "path": "/api/v1/me/access/grants",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "accept_my_grant_api_v1_me_access_grants__grant_id__accept_post",
-      "path": "/api/v1/me/access/grants/{grant_id}/accept"
+      "path": "/api/v1/me/access/grants/{grant_id}/accept",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "decline_my_grant_api_v1_me_access_grants__grant_id__decline_post",
-      "path": "/api/v1/me/access/grants/{grant_id}/decline"
+      "path": "/api/v1/me/access/grants/{grant_id}/decline",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_api_tokens_api_v1_me_api_tokens_get",
-      "path": "/api/v1/me/api-tokens"
+      "path": "/api/v1/me/api-tokens",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_api_token_api_v1_me_api_tokens_post",
-      "path": "/api/v1/me/api-tokens"
+      "path": "/api/v1/me/api-tokens",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_permission_catalog_api_v1_me_api_tokens_permissions_get",
-      "path": "/api/v1/me/api-tokens/permissions"
+      "path": "/api/v1/me/api-tokens/permissions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_api_token_api_v1_me_api_tokens__token_id__delete",
-      "path": "/api/v1/me/api-tokens/{token_id}"
+      "path": "/api/v1/me/api-tokens/{token_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_api_token_api_v1_me_api_tokens__token_id__get",
-      "path": "/api/v1/me/api-tokens/{token_id}"
+      "path": "/api/v1/me/api-tokens/{token_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_api_token_api_v1_me_api_tokens__token_id__patch",
-      "path": "/api/v1/me/api-tokens/{token_id}"
+      "path": "/api/v1/me/api-tokens/{token_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_api_token_api_v1_me_api_tokens__token_id__rotate_post",
-      "path": "/api/v1/me/api-tokens/{token_id}/rotate"
+      "path": "/api/v1/me/api-tokens/{token_id}/rotate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "my_elevations_api_v1_me_elevations_get",
-      "path": "/api/v1/me/elevations"
+      "path": "/api/v1/me/elevations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "disable_my_mfa_api_v1_me_mfa_delete",
-      "path": "/api/v1/me/mfa"
+      "path": "/api/v1/me/mfa",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_my_mfa_api_v1_me_mfa_get",
-      "path": "/api/v1/me/mfa"
+      "path": "/api/v1/me/mfa",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "confirm_my_mfa_api_v1_me_mfa_confirm_post",
-      "path": "/api/v1/me/mfa/confirm"
+      "path": "/api/v1/me/mfa/confirm",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "enroll_my_mfa_api_v1_me_mfa_enroll_post",
-      "path": "/api/v1/me/mfa/enroll"
+      "path": "/api/v1/me/mfa/enroll",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_my_passkeys_api_v1_me_mfa_passkeys_get",
-      "path": "/api/v1/me/mfa/passkeys"
+      "path": "/api/v1/me/mfa/passkeys",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "passkey_registration_options_api_v1_me_mfa_passkeys_options_post",
-      "path": "/api/v1/me/mfa/passkeys/options"
+      "path": "/api/v1/me/mfa/passkeys/options",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "verify_passkey_registration_api_v1_me_mfa_passkeys_verify_post",
-      "path": "/api/v1/me/mfa/passkeys/verify"
+      "path": "/api/v1/me/mfa/passkeys/verify",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_my_passkey_api_v1_me_mfa_passkeys__credential_id__delete",
-      "path": "/api/v1/me/mfa/passkeys/{credential_id}"
+      "path": "/api/v1/me/mfa/passkeys/{credential_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "change_password_endpoint_api_v1_me_password_patch",
-      "path": "/api/v1/me/password"
+      "path": "/api/v1/me/password",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_my_profile_endpoint_api_v1_me_profile_get",
-      "path": "/api/v1/me/profile"
+      "path": "/api/v1/me/profile",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_my_sessions_api_v1_me_sessions_get",
-      "path": "/api/v1/me/sessions"
+      "path": "/api/v1/me/sessions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "revoke_other_sessions_api_v1_me_sessions_revoke_others_post",
-      "path": "/api/v1/me/sessions/revoke-others"
+      "path": "/api/v1/me/sessions/revoke-others",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_my_session_api_v1_me_sessions__session_id__delete",
-      "path": "/api/v1/me/sessions/{session_id}"
+      "path": "/api/v1/me/sessions/{session_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_my_timezone_endpoint_api_v1_me_timezone_patch",
-      "path": "/api/v1/me/timezone"
+      "path": "/api/v1/me/timezone",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_medication_catalog_api_v1_medications_catalog_get",
-      "path": "/api/v1/medications/catalog"
+      "path": "/api/v1/medications/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_catalog_medication_api_v1_medications_catalog_post",
-      "path": "/api/v1/medications/catalog"
+      "path": "/api/v1/medications/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_catalog_medication_api_v1_medications_catalog__catalog_id__delete",
-      "path": "/api/v1/medications/catalog/{catalog_id}"
+      "path": "/api/v1/medications/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_medication_api_v1_medications_catalog__catalog_id__get",
-      "path": "/api/v1/medications/catalog/{catalog_id}"
+      "path": "/api/v1/medications/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_catalog_medication_api_v1_medications_catalog__catalog_id__put",
-      "path": "/api/v1/medications/catalog/{catalog_id}"
+      "path": "/api/v1/medications/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "reprocess_medication_api_v1_medications_catalog__catalog_id__reprocess_post",
-      "path": "/api/v1/medications/catalog/{catalog_id}/reprocess"
+      "path": "/api/v1/medications/catalog/{catalog_id}/reprocess",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_medication_usage_api_v1_medications_catalog__catalog_id__usage_get",
-      "path": "/api/v1/medications/catalog/{catalog_id}/usage"
+      "path": "/api/v1/medications/catalog/{catalog_id}/usage",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_patient_medications_api_v1_medications_patient__patient_id__get",
-      "path": "/api/v1/medications/patient/{patient_id}"
+      "path": "/api/v1/medications/patient/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "add_patient_medication_api_v1_medications_patient__patient_id__post",
-      "path": "/api/v1/medications/patient/{patient_id}"
+      "path": "/api/v1/medications/patient/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_patient_medication_api_v1_medications__medication_id__delete",
-      "path": "/api/v1/medications/{medication_id}"
+      "path": "/api/v1/medications/{medication_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_patient_medication_api_v1_medications__medication_id__get",
-      "path": "/api/v1/medications/{medication_id}"
+      "path": "/api/v1/medications/{medication_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_patient_medication_api_v1_medications__medication_id__put",
-      "path": "/api/v1/medications/{medication_id}"
+      "path": "/api/v1/medications/{medication_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_rules_api_v1_notification_rules_get",
-      "path": "/api/v1/notification-rules"
+      "path": "/api/v1/notification-rules",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_rule_api_v1_notification_rules_post",
-      "path": "/api/v1/notification-rules"
+      "path": "/api/v1/notification-rules",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_rule_api_v1_notification_rules__rule_id__delete",
-      "path": "/api/v1/notification-rules/{rule_id}"
+      "path": "/api/v1/notification-rules/{rule_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_rule_api_v1_notification_rules__rule_id__get",
-      "path": "/api/v1/notification-rules/{rule_id}"
+      "path": "/api/v1/notification-rules/{rule_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_rule_api_v1_notification_rules__rule_id__put",
-      "path": "/api/v1/notification-rules/{rule_id}"
+      "path": "/api/v1/notification-rules/{rule_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "test_rule_api_v1_notification_rules__rule_id__test_post",
-      "path": "/api/v1/notification-rules/{rule_id}/test"
+      "path": "/api/v1/notification-rules/{rule_id}/test",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_admin_feed_api_v1_notifications_admin_get",
-      "path": "/api/v1/notifications/admin"
+      "path": "/api/v1/notifications/admin",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_admin_stats_api_v1_notifications_admin_stats_get",
-      "path": "/api/v1/notifications/admin/stats"
+      "path": "/api/v1/notifications/admin/stats",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_admin_delivery_detail_api_v1_notifications_admin__notification_id__delivery_get",
-      "path": "/api/v1/notifications/admin/{notification_id}/delivery"
+      "path": "/api/v1/notifications/admin/{notification_id}/delivery",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_inbox_api_v1_notifications_inbox_get",
-      "path": "/api/v1/notifications/inbox"
+      "path": "/api/v1/notifications/inbox",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_preferences_api_v1_notifications_preferences_get",
-      "path": "/api/v1/notifications/preferences"
+      "path": "/api/v1/notifications/preferences",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "set_preference_api_v1_notifications_preferences__kind_id__put",
-      "path": "/api/v1/notifications/preferences/{kind_id}"
+      "path": "/api/v1/notifications/preferences/{kind_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "mark_all_read_api_v1_notifications_read_all_post",
-      "path": "/api/v1/notifications/read-all"
+      "path": "/api/v1/notifications/read-all",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "subscribe_user_api_v1_notifications_subscribe_post",
-      "path": "/api/v1/notifications/subscribe"
+      "path": "/api/v1/notifications/subscribe",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_triggers_api_v1_notifications_triggers_get",
-      "path": "/api/v1/notifications/triggers"
+      "path": "/api/v1/notifications/triggers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_trigger_api_v1_notifications_triggers_post",
-      "path": "/api/v1/notifications/triggers"
+      "path": "/api/v1/notifications/triggers",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_trigger_api_v1_notifications_triggers__trigger_id__delete",
-      "path": "/api/v1/notifications/triggers/{trigger_id}"
+      "path": "/api/v1/notifications/triggers/{trigger_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "test_trigger_api_v1_notifications_triggers__trigger_id__test_post",
-      "path": "/api/v1/notifications/triggers/{trigger_id}/test"
+      "path": "/api/v1/notifications/triggers/{trigger_id}/test",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_unread_count_api_v1_notifications_unread_count_get",
-      "path": "/api/v1/notifications/unread-count"
+      "path": "/api/v1/notifications/unread-count",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_vapid_public_key_api_v1_notifications_vapid_public_key_get",
-      "path": "/api/v1/notifications/vapid-public-key"
+      "path": "/api/v1/notifications/vapid-public-key",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "mark_dismissed_api_v1_notifications__recipient_id__dismiss_patch",
-      "path": "/api/v1/notifications/{recipient_id}/dismiss"
+      "path": "/api/v1/notifications/{recipient_id}/dismiss",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "mark_read_api_v1_notifications__recipient_id__read_patch",
-      "path": "/api/v1/notifications/{recipient_id}/read"
+      "path": "/api/v1/notifications/{recipient_id}/read",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_clients_api_v1_oauth_clients_get",
-      "path": "/api/v1/oauth/clients"
+      "path": "/api/v1/oauth/clients",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_client_api_v1_oauth_clients_post",
-      "path": "/api/v1/oauth/clients"
+      "path": "/api/v1/oauth/clients",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_client_api_v1_oauth_clients__client_row_id__delete",
-      "path": "/api/v1/oauth/clients/{client_row_id}"
+      "path": "/api/v1/oauth/clients/{client_row_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_client_api_v1_oauth_clients__client_row_id__patch",
-      "path": "/api/v1/oauth/clients/{client_row_id}"
+      "path": "/api/v1/oauth/clients/{client_row_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "rotate_secret_api_v1_oauth_clients__client_row_id__rotate_secret_post",
-      "path": "/api/v1/oauth/clients/{client_row_id}/rotate-secret"
+      "path": "/api/v1/oauth/clients/{client_row_id}/rotate-secret",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "revoke_api_v1_oauth_revoke_post",
-      "path": "/api/v1/oauth/revoke"
+      "path": "/api/v1/oauth/revoke",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "token_api_v1_oauth_token_post",
-      "path": "/api/v1/oauth/token"
+      "path": "/api/v1/oauth/token",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_observations_endpoint_api_v1_observations_get",
-      "path": "/api/v1/observations"
+      "path": "/api/v1/observations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_observation_endpoint_api_v1_observations_post",
-      "path": "/api/v1/observations"
+      "path": "/api/v1/observations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_observation_endpoint_api_v1_observations__observation_id__delete",
-      "path": "/api/v1/observations/{observation_id}"
+      "path": "/api/v1/observations/{observation_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_observation_endpoint_api_v1_observations__observation_id__get",
-      "path": "/api/v1/observations/{observation_id}"
+      "path": "/api/v1/observations/{observation_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_observation_endpoint_api_v1_observations__observation_id__put",
-      "path": "/api/v1/observations/{observation_id}"
+      "path": "/api/v1/observations/{observation_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_organizations_endpoint_api_v1_organizations_get",
-      "path": "/api/v1/organizations"
+      "path": "/api/v1/organizations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_organization_endpoint_api_v1_organizations_post",
-      "path": "/api/v1/organizations"
+      "path": "/api/v1/organizations",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_organization_endpoint_api_v1_organizations__organization_id__delete",
-      "path": "/api/v1/organizations/{organization_id}"
+      "path": "/api/v1/organizations/{organization_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_organization_endpoint_api_v1_organizations__organization_id__get",
-      "path": "/api/v1/organizations/{organization_id}"
+      "path": "/api/v1/organizations/{organization_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_organization_endpoint_api_v1_organizations__organization_id__put",
-      "path": "/api/v1/organizations/{organization_id}"
+      "path": "/api/v1/organizations/{organization_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_patients_endpoint_api_v1_patients_get",
-      "path": "/api/v1/patients"
+      "path": "/api/v1/patients",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_patient_endpoint_api_v1_patients_post",
-      "path": "/api/v1/patients"
+      "path": "/api/v1/patients",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_patient_endpoint_api_v1_patients__patient_id__delete",
-      "path": "/api/v1/patients/{patient_id}"
+      "path": "/api/v1/patients/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_patient_endpoint_api_v1_patients__patient_id__get",
-      "path": "/api/v1/patients/{patient_id}"
+      "path": "/api/v1/patients/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_patient_endpoint_api_v1_patients__patient_id__put",
-      "path": "/api/v1/patients/{patient_id}"
+      "path": "/api/v1/patients/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_access_api_v1_patients__patient_id__access_get",
-      "path": "/api/v1/patients/{patient_id}/access"
+      "path": "/api/v1/patients/{patient_id}/access",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "grant_access_api_v1_patients__patient_id__access_post",
-      "path": "/api/v1/patients/{patient_id}/access"
+      "path": "/api/v1/patients/{patient_id}/access",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "revoke_access_api_v1_patients__patient_id__access__grant_id__delete",
-      "path": "/api/v1/patients/{patient_id}/access/{grant_id}"
+      "path": "/api/v1/patients/{patient_id}/access/{grant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_access_api_v1_patients__patient_id__access__grant_id__patch",
-      "path": "/api/v1/patients/{patient_id}/access/{grant_id}"
+      "path": "/api/v1/patients/{patient_id}/access/{grant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_patient_layout_endpoint_api_v1_patients__patient_id__layout_put",
-      "path": "/api/v1/patients/{patient_id}/layout"
+      "path": "/api/v1/patients/{patient_id}/layout",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_layouts_api_v1_patients__patient_id__layouts_get",
-      "path": "/api/v1/patients/{patient_id}/layouts"
+      "path": "/api/v1/patients/{patient_id}/layouts",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_layout_api_v1_patients__patient_id__layouts_post",
-      "path": "/api/v1/patients/{patient_id}/layouts"
+      "path": "/api/v1/patients/{patient_id}/layouts",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_current_active_layout_api_v1_patients__patient_id__layouts_active_get",
-      "path": "/api/v1/patients/{patient_id}/layouts/active"
+      "path": "/api/v1/patients/{patient_id}/layouts/active",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_layout_api_v1_patients__patient_id__layouts__layout_id__delete",
-      "path": "/api/v1/patients/{patient_id}/layouts/{layout_id}"
+      "path": "/api/v1/patients/{patient_id}/layouts/{layout_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_layout_api_v1_patients__patient_id__layouts__layout_id__put",
-      "path": "/api/v1/patients/{patient_id}/layouts/{layout_id}"
+      "path": "/api/v1/patients/{patient_id}/layouts/{layout_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_personas_api_v1_personas_get",
-      "path": "/api/v1/personas"
+      "path": "/api/v1/personas",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "create_persona_api_v1_personas_post",
-      "path": "/api/v1/personas"
+      "path": "/api/v1/personas",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "bootstrap_personas_api_v1_personas_bootstrap_get",
-      "path": "/api/v1/personas/bootstrap"
+      "path": "/api/v1/personas/bootstrap",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_default_api_v1_personas_default_get",
-      "path": "/api/v1/personas/default"
+      "path": "/api/v1/personas/default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "set_default_api_v1_personas_default_put",
-      "path": "/api/v1/personas/default"
+      "path": "/api/v1/personas/default",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "localize_persona_api_v1_personas_localize_post",
-      "path": "/api/v1/personas/localize"
+      "path": "/api/v1/personas/localize",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "upload_persona_media_api_v1_personas_media_post",
-      "path": "/api/v1/personas/media"
+      "path": "/api/v1/personas/media",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_persona_media_api_v1_personas_media__asset_id__get",
-      "path": "/api/v1/personas/media/{asset_id}"
+      "path": "/api/v1/personas/media/{asset_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_persona_media_thumb_api_v1_personas_media__asset_id__thumb_get",
-      "path": "/api/v1/personas/media/{asset_id}/thumb"
+      "path": "/api/v1/personas/media/{asset_id}/thumb",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_skill_catalog_api_v1_personas_skills_catalog_get",
-      "path": "/api/v1/personas/skills/catalog"
+      "path": "/api/v1/personas/skills/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "list_tools_api_v1_personas_tools_get",
-      "path": "/api/v1/personas/tools"
+      "path": "/api/v1/personas/tools",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "DELETE",
       "name": "delete_persona_api_v1_personas__persona_id__delete",
-      "path": "/api/v1/personas/{persona_id}"
+      "path": "/api/v1/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_persona_api_v1_personas__persona_id__get",
-      "path": "/api/v1/personas/{persona_id}"
+      "path": "/api/v1/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PATCH",
       "name": "update_persona_api_v1_personas__persona_id__patch",
-      "path": "/api/v1/personas/{persona_id}"
+      "path": "/api/v1/personas/{persona_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "duplicate_persona_api_v1_personas__persona_id__duplicate_post",
-      "path": "/api/v1/personas/{persona_id}/duplicate"
+      "path": "/api/v1/personas/{persona_id}/duplicate",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_locales_api_v1_personas__persona_id__locales_get",
-      "path": "/api/v1/personas/{persona_id}/locales"
+      "path": "/api/v1/personas/{persona_id}/locales",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "put_locales_api_v1_personas__persona_id__locales_put",
-      "path": "/api/v1/personas/{persona_id}/locales"
+      "path": "/api/v1/personas/{persona_id}/locales",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "POST",
       "name": "preview_persona_api_v1_personas__persona_id__preview_post",
-      "path": "/api/v1/personas/{persona_id}/preview"
+      "path": "/api/v1/personas/{persona_id}/preview",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_persona_skills_api_v1_personas__persona_id__skills_get",
-      "path": "/api/v1/personas/{persona_id}/skills"
+      "path": "/api/v1/personas/{persona_id}/skills",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "put_persona_skills_api_v1_personas__persona_id__skills_put",
-      "path": "/api/v1/personas/{persona_id}/skills"
+      "path": "/api/v1/personas/{persona_id}/skills",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "GET",
       "name": "get_persona_tools_api_v1_personas__persona_id__tools_get",
-      "path": "/api/v1/personas/{persona_id}/tools"
+      "path": "/api/v1/personas/{persona_id}/tools",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.personas",
       "method": "PUT",
       "name": "put_persona_tools_api_v1_personas__persona_id__tools_put",
-      "path": "/api/v1/personas/{persona_id}/tools"
+      "path": "/api/v1/personas/{persona_id}/tools",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "scim_list_groups_api_v1_scim_v2_Groups_get",
-      "path": "/api/v1/scim/v2/Groups"
+      "path": "/api/v1/scim/v2/Groups",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "scim_create_group_api_v1_scim_v2_Groups_post",
-      "path": "/api/v1/scim/v2/Groups"
+      "path": "/api/v1/scim/v2/Groups",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "scim_delete_group_api_v1_scim_v2_Groups__group_id__delete",
-      "path": "/api/v1/scim/v2/Groups/{group_id}"
+      "path": "/api/v1/scim/v2/Groups/{group_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "scim_get_group_api_v1_scim_v2_Groups__group_id__get",
-      "path": "/api/v1/scim/v2/Groups/{group_id}"
+      "path": "/api/v1/scim/v2/Groups/{group_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "scim_patch_group_api_v1_scim_v2_Groups__group_id__patch",
-      "path": "/api/v1/scim/v2/Groups/{group_id}"
+      "path": "/api/v1/scim/v2/Groups/{group_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "scim_list_users_api_v1_scim_v2_Users_get",
-      "path": "/api/v1/scim/v2/Users"
+      "path": "/api/v1/scim/v2/Users",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "scim_create_user_api_v1_scim_v2_Users_post",
-      "path": "/api/v1/scim/v2/Users"
+      "path": "/api/v1/scim/v2/Users",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "scim_delete_user_api_v1_scim_v2_Users__user_id__delete",
-      "path": "/api/v1/scim/v2/Users/{user_id}"
+      "path": "/api/v1/scim/v2/Users/{user_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "scim_get_user_api_v1_scim_v2_Users__user_id__get",
-      "path": "/api/v1/scim/v2/Users/{user_id}"
+      "path": "/api/v1/scim/v2/Users/{user_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "scim_patch_user_api_v1_scim_v2_Users__user_id__patch",
-      "path": "/api/v1/scim/v2/Users/{user_id}"
+      "path": "/api/v1/scim/v2/Users/{user_id}",
+      "route_class": "machine",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "global_search_api_v1_search_get",
-      "path": "/api/v1/search"
+      "path": "/api/v1/search",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_definitions_api_v1_settings_definitions_get",
-      "path": "/api/v1/settings/definitions"
+      "path": "/api/v1/settings/definitions",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_effective_settings_api_v1_settings_effective_get",
-      "path": "/api/v1/settings/effective"
+      "path": "/api/v1/settings/effective",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_system_overrides_api_v1_settings_system_get",
-      "path": "/api/v1/settings/system"
+      "path": "/api/v1/settings/system",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_system_override_api_v1_settings_system_put",
-      "path": "/api/v1/settings/system"
+      "path": "/api/v1/settings/system",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_tenant_overrides_api_v1_settings_tenant_get",
-      "path": "/api/v1/settings/tenant"
+      "path": "/api/v1/settings/tenant",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_tenant_override_api_v1_settings_tenant_put",
-      "path": "/api/v1/settings/tenant"
+      "path": "/api/v1/settings/tenant",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_user_overrides_api_v1_settings_user_get",
-      "path": "/api/v1/settings/user"
+      "path": "/api/v1/settings/user",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_user_override_api_v1_settings_user_put",
-      "path": "/api/v1/settings/user"
+      "path": "/api/v1/settings/user",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_setup_checklist_api_v1_setup_checklist_get",
-      "path": "/api/v1/setup/checklist"
+      "path": "/api/v1/setup/checklist",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "set_manual_complete_api_v1_setup_checklist_manual_complete_post",
-      "path": "/api/v1/setup/checklist/manual-complete"
+      "path": "/api/v1/setup/checklist/manual-complete",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_extension_catalog_api_v1_setup_extension_catalog_get",
-      "path": "/api/v1/setup/extension-catalog"
+      "path": "/api/v1/setup/extension-catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_processing_documents_api_v1_task_monitor_documents_processing_get",
-      "path": "/api/v1/task-monitor/documents/processing"
+      "path": "/api/v1/task-monitor/documents/processing",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "retry_document_ocr_api_v1_task_monitor_documents_retry__document_id__post",
-      "path": "/api/v1/task-monitor/documents/retry/{document_id}"
+      "path": "/api/v1/task-monitor/documents/retry/{document_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_processing_examinations_api_v1_task_monitor_examinations_processing_get",
-      "path": "/api/v1/task-monitor/examinations/processing"
+      "path": "/api/v1/task-monitor/examinations/processing",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "retry_examination_extraction_api_v1_task_monitor_examinations_retry__examination_id__post",
-      "path": "/api/v1/task-monitor/examinations/retry/{examination_id}"
+      "path": "/api/v1/task-monitor/examinations/retry/{examination_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_task_statistics_api_v1_task_monitor_stats_get",
-      "path": "/api/v1/task-monitor/stats"
+      "path": "/api/v1/task-monitor/stats",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "upload_telemetry_data_endpoint_api_v1_telemetry_data_post",
-      "path": "/api/v1/telemetry/data"
+      "path": "/api/v1/telemetry/data",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_my_tenant_api_v1_tenants_get",
-      "path": "/api/v1/tenants"
+      "path": "/api/v1/tenants",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_tenant_endpoint_api_v1_tenants__tenant_id__get",
-      "path": "/api/v1/tenants/{tenant_id}"
+      "path": "/api/v1/tenants/{tenant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_my_tenant_endpoint_api_v1_tenants__tenant_id__patch",
-      "path": "/api/v1/tenants/{tenant_id}"
+      "path": "/api/v1/tenants/{tenant_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_tenant_security_policy_api_v1_tenants__tenant_id__security_policy_get",
-      "path": "/api/v1/tenants/{tenant_id}/security-policy"
+      "path": "/api/v1/tenants/{tenant_id}/security-policy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PATCH",
       "name": "update_tenant_security_policy_api_v1_tenants__tenant_id__security_policy_patch",
-      "path": "/api/v1/tenants/{tenant_id}/security-policy"
+      "path": "/api/v1/tenants/{tenant_id}/security-policy",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "tools.catalog",
       "method": "GET",
       "name": "list_tools_api_v1_tools_catalog_get",
-      "path": "/api/v1/tools/catalog"
+      "path": "/api/v1/tools/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "GET",
       "name": "list_users_api_v1_users_get",
-      "path": "/api/v1/users"
+      "path": "/api/v1/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "create_user_endpoint_api_v1_users_post",
-      "path": "/api/v1/users"
+      "path": "/api/v1/users",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "bulk_update_users_endpoint_api_v1_users_bulk_post",
-      "path": "/api/v1/users/bulk"
+      "path": "/api/v1/users/bulk",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_current_user_endpoint_api_v1_users_me_delete",
-      "path": "/api/v1/users/me"
+      "path": "/api/v1/users/me",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_current_user_endpoint_api_v1_users_me_get",
-      "path": "/api/v1/users/me"
+      "path": "/api/v1/users/me",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "DELETE",
       "name": "delete_user_endpoint_api_v1_users__user_id__delete",
-      "path": "/api/v1/users/{user_id}"
+      "path": "/api/v1/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "GET",
       "name": "get_user_endpoint_api_v1_users__user_id__get",
-      "path": "/api/v1/users/{user_id}"
+      "path": "/api/v1/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "PUT",
       "name": "update_user_endpoint_api_v1_users__user_id__put",
-      "path": "/api/v1/users/{user_id}"
+      "path": "/api/v1/users/{user_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "force_logout_user_endpoint_api_v1_users__user_id__force_logout_post",
-      "path": "/api/v1/users/{user_id}/force-logout"
+      "path": "/api/v1/users/{user_id}/force-logout",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "common_resource": "app.users",
       "method": "POST",
       "name": "reset_user_password_endpoint_api_v1_users__user_id__reset_password_post",
-      "path": "/api/v1/users/{user_id}/reset-password"
+      "path": "/api/v1/users/{user_id}/reset-password",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "list_vaccine_catalog_api_v1_vaccines_catalog_get",
-      "path": "/api/v1/vaccines/catalog"
+      "path": "/api/v1/vaccines/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "create_vaccine_catalog_entry_api_v1_vaccines_catalog_post",
-      "path": "/api/v1/vaccines/catalog"
+      "path": "/api/v1/vaccines/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_vaccine_catalog_entry_api_v1_vaccines_catalog__catalog_id__delete",
-      "path": "/api/v1/vaccines/catalog/{catalog_id}"
+      "path": "/api/v1/vaccines/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_vaccine_catalog_entry_api_v1_vaccines_catalog__catalog_id__get",
-      "path": "/api/v1/vaccines/catalog/{catalog_id}"
+      "path": "/api/v1/vaccines/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_vaccine_catalog_entry_api_v1_vaccines_catalog__catalog_id__put",
-      "path": "/api/v1/vaccines/catalog/{catalog_id}"
+      "path": "/api/v1/vaccines/catalog/{catalog_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_patient_immunizations_api_v1_vaccines_patient__patient_id__get",
-      "path": "/api/v1/vaccines/patient/{patient_id}"
+      "path": "/api/v1/vaccines/patient/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "add_patient_immunization_api_v1_vaccines_patient__patient_id__post",
-      "path": "/api/v1/vaccines/patient/{patient_id}"
+      "path": "/api/v1/vaccines/patient/{patient_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "DELETE",
       "name": "delete_patient_immunization_api_v1_vaccines__immunization_id__delete",
-      "path": "/api/v1/vaccines/{immunization_id}"
+      "path": "/api/v1/vaccines/{immunization_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_patient_immunization_api_v1_vaccines__immunization_id__get",
-      "path": "/api/v1/vaccines/{immunization_id}"
+      "path": "/api/v1/vaccines/{immunization_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "PUT",
       "name": "update_patient_immunization_api_v1_vaccines__immunization_id__put",
-      "path": "/api/v1/vaccines/{immunization_id}"
+      "path": "/api/v1/vaccines/{immunization_id}",
+      "route_class": "session",
+      "source": "router"
+    },
+    {
+      "method": "GET",
+      "name": "swagger_ui_html",
+      "path": "/docs",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "HEAD",
+      "name": "swagger_ui_html",
+      "path": "/docs",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "GET",
+      "name": "swagger_ui_redirect",
+      "path": "/docs/oauth2-redirect",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "HEAD",
+      "name": "swagger_ui_redirect",
+      "path": "/docs/oauth2-redirect",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "health_check_health_get",
-      "path": "/health"
+      "path": "/health",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "GET",
+      "name": "metrics_endpoint",
+      "path": "/metrics",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "GET",
+      "name": "openapi",
+      "path": "/openapi.json",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "HEAD",
+      "name": "openapi",
+      "path": "/openapi.json",
+      "route_class": "public",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "ready_ready_get",
-      "path": "/ready"
+      "path": "/ready",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "GET",
+      "name": "redoc_html",
+      "path": "/redoc",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "HEAD",
+      "name": "redoc_html",
+      "path": "/redoc",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "GET",
+      "name": "share_root",
+      "path": "/share",
+      "route_class": "public",
+      "source": "router"
+    },
+    {
+      "method": "POST",
+      "name": "share_unlock",
+      "path": "/share",
+      "route_class": "public",
+      "source": "router"
     }
   ],
-  "schema": 1
+  "schema": 2
 }

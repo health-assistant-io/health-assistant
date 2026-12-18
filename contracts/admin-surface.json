@@ -778,7 +778,7 @@
     },
     {
       "id": "tools.connectors",
-      "title": "Tool connectors",
+      "title": "Tool connectors (external MCP client instances)",
       "baseline": {
         "actions": [
           "read",
@@ -868,6 +868,132 @@
               "mode": "mechanism",
               "test": "backend/tests/test_step_up_admin_surfaces.py::test_tool_connector_settings_requires_its_own_proof"
             }
+          }
+        }
+      }
+    },
+    {
+      "id": "tools.mcp-server",
+      "title": "Connected clients (MCP server)",
+      "baseline": {
+        "actions": [
+          "read",
+          "update",
+          "reset_credential",
+          "deactivate"
+        ],
+        "permission": {
+          "permission_catalog": {
+            "read": "tools:read",
+            "update": "tools:write",
+            "reset_credential": "tools:write",
+            "deactivate": "tools:write"
+          },
+          "role_flag": {
+            "read": "is_admin",
+            "update": "is_admin",
+            "reset_credential": "is_admin",
+            "deactivate": "is_admin"
+          }
+        },
+        "audit": {
+          "actions": {
+            "career-assistant": [
+              "admin.mcp_server.update",
+              "admin.mcp_server.reset_credential",
+              "admin.mcp_server.deactivate"
+            ]
+          },
+          "fields": [
+            "client_label",
+            "scope",
+            "enabled"
+          ],
+          "required": true
+        },
+        "secret_fields": [
+          "token",
+          "token_hash",
+          "code_hash"
+        ],
+        "display_fields": [
+          "client_label",
+          "scope",
+          "last_used_at",
+          "expires_at"
+        ],
+        "lifecycle": "record"
+      },
+      "product_configs": {
+        "career-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "tools"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/tools/connected-clients"
+          },
+          "scopes": [
+            "system"
+          ],
+          "route_floor": {
+            "system": "system"
+          },
+          "visibility": {
+            "owner_field": null,
+            "scope_predicate": "actor.system",
+            "read_scope": "system",
+            "write_scope": "system",
+            "list_test": "backend/tests/test_mcp_bindings.py"
+          },
+          "delete_semantics": "none",
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": []
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "career",
+            "target_phase": "H0.3",
+            "expiry": "2027-06-30",
+            "allowlist": [
+              "/settings/tools/connected-clients"
+            ],
+            "conformance": "backend/tests/test_mcp_tool_allowlist.py",
+            "evidence": {
+              "run": "pending T3.2",
+              "command": "backend/tests/test_mcp_tool_allowlist.py (created in T3.2)",
+              "exit": 0,
+              "date": "2026-12-18"
+            }
+          },
+          "audit": {
+            "transactional": true
+          }
+        },
+        "study-assistant": {
+          "adoption": {
+            "status": "n/a",
+            "owner": "study",
+            "reason": "Study Connected clients is user-only; admin surface n/a in H0."
+          }
+        },
+        "health-assistant/core": {
+          "adoption": {
+            "status": "n/a",
+            "owner": "health",
+            "reason": "MCP server out of H0; separate privacy/tenant review"
+          }
+        },
+        "desktop-assistant": {
+          "adoption": {
+            "status": "n/a",
+            "owner": "desktop",
+            "reason": "Desktop is an MCP client, not an HTTP server."
           }
         }
       }

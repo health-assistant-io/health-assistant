@@ -269,7 +269,35 @@
             }
           ]
         }
-      }
+      },
+      "note": "External MCP client instances and connector info; product-as-server MCP (Connected clients, server bindings/scopes/tokens) is the separate tools.mcp-server resource."
+    },
+    {
+      "id": "tools.mcp-server",
+      "settings_domain": "tools.mcp-server",
+      "admin_surface": "tools.mcp-server",
+      "user": {
+        "canonical": "/mcp-server",
+        "subresources": [
+          "descriptor"
+        ],
+        "aliases": [
+          {
+            "path": "/ai/mcp",
+            "alias_kind": "route",
+            "alias_of": "/mcp-server/descriptor",
+            "conformance": "backend/tests/test_api_surface.py",
+            "deprecation_id": "route-study-ai-mcp",
+            "product": "study-assistant"
+          }
+        ]
+      },
+      "admin": {
+        "/admin/mcp-server": {
+          "target_scope": "system"
+        }
+      },
+      "note": "Product-as-server MCP surface split from tools.connectors (external MCP client instances): canonical machine mount /api/v1/mcp-server, exact session descriptor /api/v1/mcp-server/descriptor; Career root /mcp is a product-local machine mount alias (not an api-surface alias)."
     },
     {
       "id": "tools.web-search",
@@ -518,6 +546,18 @@
           "variants": [
             "user"
           ]
+        },
+        "tools.mcp-server": {
+          "status": "pending",
+          "owner": "career",
+          "phase": "H0.3",
+          "expiry": "2027-06-30",
+          "reason": "Plan 258 T3.2 implements canonical /api/v1/mcp-server + local /mcp alias, Connected clients and Career system admin policy; no aligned claim before conformance.",
+          "conformance": "backend/tests/test_mcp_bindings.py",
+          "variants": [
+            "user",
+            "admin-system"
+          ]
         }
       }
     },
@@ -585,6 +625,17 @@
           "status": "aligned",
           "owner": "dev",
           "conformance": "tests/test_api_surface.py",
+          "variants": [
+            "user"
+          ]
+        },
+        "tools.mcp-server": {
+          "status": "pending",
+          "owner": "study",
+          "phase": "H0.3",
+          "expiry": "2027-06-30",
+          "reason": "Plan 258 T3.1 implements Study Connected clients (user-only; admin n/a) and descriptor alias; no aligned claim before conformance.",
+          "conformance": "backend/tests/test_mcp_bindings.py",
           "variants": [
             "user"
           ]
@@ -665,6 +716,11 @@
           "variants": [
             "user"
           ]
+        },
+        "tools.mcp-server": {
+          "status": "n/a",
+          "owner": "health",
+          "reason": "MCP server out of H0; separate privacy/tenant review"
         }
       }
     },

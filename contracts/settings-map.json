@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "settings-map",
-  "updated": "2026-12-12",
+  "updated": "2026-12-18",
   "purpose": "One family taxonomy for settings surfaces: what a setting IS decides where it LIVES. Canonical per ADR-0033 / ADR-0031 (sync-and-gate): this file is the master; product repos vendor it byte-identical under contracts/ and scripts/verify-wiring.sh flags drift. A setting may not ship (or move) in any product without a domain entry (or adopter line) here.",
   "groups": {
     "ai": {
@@ -221,8 +221,8 @@
     {
       "id": "tools.connectors",
       "group": "tools",
-      "title": "Connectors — the MCP server surface",
-      "definition": "The MCP server section: endpoint + transport, the write-access switch, client tokens (sealed, shown once), the live tool catalog and the recent-call audit.",
+      "title": "Connectors — external MCP clients and connector info",
+      "definition": "External MCP client instances and connector info: client rows with endpoint + transport, per-client tool allowlists, sealed tokens/env slots, explicit refresh, status and recent-call audit. Product-as-server MCP (Connected clients, server bindings/scopes/tokens) is the separate tools.mcp-server domain.",
       "home": {
         "tab": "tools",
         "section": "mcp"
@@ -230,9 +230,27 @@
       "secrets": "product secret store — never a plaintext column",
       "scope": "user",
       "adopters": {
-        "study-assistant": "aligned (connectors section manages MCP server instances — D19 rows with keyring token/env slots, per-tool allowlists, explicit refresh — plus the read-only MCP resource-server info card, ADR-0012; plan 32 Phase 7)",
-        "career-assistant": "aligned (plan 148: MCP-only after sources split off)",
+        "study-assistant": "aligned (connectors section manages external MCP client instances — D19 rows with keyring token/env slots, per-tool allowlists, explicit refresh — plus the read-only connector/resource-server info card, ADR-0012; plan 32 Phase 7; product-as-server MCP is tools.mcp-server)",
+        "career-assistant": "aligned (plan 148: external MCP client bridge/connector instances after sources split off; product-as-server MCP is tools.mcp-server)",
         "health-assistant/core": "n/a (data-source connectors — the extension integrations — live in the user-tier Integrations page: config-flow instances with sealed credential slots, not the tools tab; the tools tab hosts only tools.agent)"
+      }
+    },
+    {
+      "id": "tools.mcp-server",
+      "group": "tools",
+      "title": "Connected clients — MCP server",
+      "definition": "Product-as-server MCP: desktop/harness client bindings, closed scopes, local pairing/exchange, rotate/revoke and redacted audit. Split from tools.connectors (external MCP client instances).",
+      "home": {
+        "tab": "tools",
+        "section": "mcp-server"
+      },
+      "secrets": "product secret store — pairing codes/tokens hashed at rest; never a plaintext column",
+      "scope": "user (Connected clients); Career system admin policy separate",
+      "adopters": {
+        "study-assistant": "pending (plan 258 T3.1; user-only, admin n/a)",
+        "career-assistant": "pending (plan 258 T3.2; user Connected clients + system admin policy)",
+        "health-assistant/core": "n/a (MCP server out of H0; separate privacy/tenant review)",
+        "desktop-assistant": "n/a (desktop is an MCP client, not an HTTP server)"
       }
     },
     {
