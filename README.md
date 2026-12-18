@@ -118,6 +118,13 @@ Wait for the installer to report success, then [check readiness](docs/dev/instal
 | [Exchange records](docs/FHIR_R4_FACADE.md) | Check which FHIR R4 resources and operations the server supports before connecting another system. |
 | [Manage reference data](https://github.com/health-assistant-io/health-assistant-seeds) | Review catalog updates and approve the exact pack before applying it. |
 
+<details>
+<summary>Supported FHIR R4 resources</summary>
+
+The API at `/api/v1/fhir/R4/` exposes **20 resources** (Patient, Observation, Condition, EpisodeOfCare, Encounter, AllergyIntolerance, MedicationStatement, MedicationRequest, Medication, Substance, Immunization, DiagnosticReport, DocumentReference, Device, Communication, Organization, Practitioner, Provenance, CodeSystem, ValueSet).
+
+</details>
+
 ## Supported providers
 
 <!-- NEURONECTION:PROVIDERS:START -->
