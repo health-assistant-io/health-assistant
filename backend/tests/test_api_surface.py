@@ -765,32 +765,46 @@ def test_cli_fails_clearly_on_malformed_route_classes_contract(
 
 
 DEV_CONTRACTS_ENV = "HEALTH_DEV_CONTRACTS"
+VENDORED_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "api-route-classes.fixtures.json"
 
 
-def _dev_contracts_dir() -> Path:
+def _route_class_fixture_source() -> tuple[Path, Path | None]:
+    """Return (fixtures_path, dev_canonical_path_or_None).
+
+    A configured or sibling dev/contracts checkout is authoritative and must
+    match the vendored canonical contract byte-for-byte. Public CI has no dev
+    checkout, so the vendored synthetic acceptance fixtures are used with the
+    same required conformance checks (never skipped).
+    """
     configured = os.environ.get(DEV_CONTRACTS_ENV)
-    if configured:
-        return Path(configured)
-    return REPO_ROOT.parent / "dev" / "contracts"
+    contracts_dir = Path(configured) if configured else REPO_ROOT.parent / "dev" / "contracts"
+    dev_fixtures = contracts_dir / "api-route-classes.fixtures.json"
+    if configured or contracts_dir.is_dir():
+        if not dev_fixtures.is_file():
+            pytest.fail(
+                f"route-class conformance fixtures not found at {dev_fixtures}; "
+                f"set {DEV_CONTRACTS_ENV} to the family dev/contracts directory "
+                "(conformance is required, not skipped)"
+            )
+        dev_canonical = contracts_dir / "api-route-classes.json"
+        if not dev_canonical.is_file():
+            pytest.fail(
+                f"dev canonical route-class contract not found at {dev_canonical}; "
+                f"set {DEV_CONTRACTS_ENV} to the family dev/contracts directory"
+            )
+        assert ROUTE_CLASSES.read_bytes() == dev_canonical.read_bytes()
+        return dev_fixtures, dev_canonical
+    if not VENDORED_FIXTURES.is_file():
+        pytest.fail(
+            f"vendored route-class conformance fixtures not found at {VENDORED_FIXTURES} "
+            "(conformance is required, not skipped)"
+        )
+    return VENDORED_FIXTURES, None
 
 
 def test_matches_dev_route_class_fixtures():
     canonical = extractor.load_route_classes()
-    contracts_dir = _dev_contracts_dir()
-    dev_canonical = contracts_dir / "api-route-classes.json"
-    dev_fixtures = contracts_dir / "api-route-classes.fixtures.json"
-    if not dev_fixtures.is_file():
-        pytest.fail(
-            f"route-class conformance fixtures not found at {dev_fixtures}; "
-            f"set {DEV_CONTRACTS_ENV} to the family dev/contracts directory "
-            "(conformance is required, not skipped)"
-        )
-    if not dev_canonical.is_file():
-        pytest.fail(
-            f"dev canonical route-class contract not found at {dev_canonical}; "
-            f"set {DEV_CONTRACTS_ENV} to the family dev/contracts directory"
-        )
-    assert ROUTE_CLASSES.read_bytes() == dev_canonical.read_bytes()
+    dev_fixtures, _dev_canonical = _route_class_fixture_source()
 
     fixtures = json.loads(dev_fixtures.read_text(encoding="utf-8"))
     for case in fixtures.get("normalization_cases", []):

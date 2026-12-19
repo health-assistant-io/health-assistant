@@ -1,0 +1,984 @@
+{
+  "schema": 2,
+  "contract": "api-route-classes-fixtures",
+  "purpose": "Synthetic acceptance fixtures for normalization, classification precedence, schema-2 extraction shapes (exemptions, feeds, shell-exempt prefixes, conditional SPA mounts, mounted ASGI), bootstrap exchange rules and refresh origin normalization.",
+  "normalization_cases": [
+    {"name": "encoded-separator-lower-2f", "path": "/api/v1/blobs/a%2fb", "expect": "reject"},
+    {"name": "encoded-separator-upper-2F", "path": "/api/v1/blobs/a%2Fb", "expect": "reject"},
+    {"name": "encoded-separator-5c", "path": "/api/v1/blobs/a%5cb", "expect": "reject"},
+    {"name": "double-encoded-separator-lower", "path": "/api/v1/blobs/a%252fb", "expect": "reject"},
+    {"name": "double-encoded-separator-upper", "path": "/api/v1/blobs/a%252Fb", "expect": "reject"},
+    {"name": "double-encoded-separator-5c", "path": "/api/v1/blobs/a%255cb", "expect": "reject"},
+    {"name": "double-encoded-dot-segment", "path": "/api/v1/%252e%252e/admin", "expect": "reject"},
+    {"name": "encoded-dot-segment", "path": "/api/v1/%2e%2e/admin", "expect": "reject"},
+    {"name": "dot-segment-parent", "path": "/api/v1/../admin", "expect": "reject"},
+    {"name": "dot-segment-self", "path": "/api/v1/./me", "expect": "reject"},
+    {"name": "duplicate-slash", "path": "/api/v1//me", "expect": "reject"},
+    {"name": "nul-byte", "path": "/api/v1/me\u0000x", "expect": "reject"},
+    {"name": "control-character", "path": "/api/v1/me\u001fx", "expect": "reject"},
+    {"name": "trailing-slash-stripped-once", "path": "/api/v1/me/", "expect": "/api/v1/me"},
+    {"name": "root-slash-preserved", "path": "/", "expect": "/"},
+    {"name": "clean-path", "path": "/api/v1/me", "expect": "/api/v1/me"}
+  ],
+  "rule_sets": {
+    "study": [
+      {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/ai/mcp", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "session"},
+      {"match": "exact", "path": "/api/docs", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/rendered", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/blobs", "route_class": "session", "shell_exempt": true},
+      {"match": "prefix", "path": "/api/v1/personas/media", "route_class": "session", "shell_exempt": true},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ],
+    "study_spa_build": [
+      {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "session"},
+      {"match": "exact", "path": "/api/docs", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/rendered", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/ai/mcp", "route_class": "session"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/blobs", "route_class": "session", "shell_exempt": true},
+      {"match": "prefix", "path": "/api/v1/personas/media", "route_class": "session", "shell_exempt": true},
+      {"match": "mount", "path": "/", "route_class": "public", "static": true},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ],
+    "study_minimal": [
+      {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"}
+    ],
+    "study_no_build": [
+      {"match": "exact", "path": "/", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "session"},
+      {"match": "exact", "path": "/api/docs", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/rendered", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/ai/mcp", "route_class": "session"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/blobs", "route_class": "session", "shell_exempt": true},
+      {"match": "prefix", "path": "/api/v1/personas/media", "route_class": "session", "shell_exempt": true},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ],
+    "career": [
+      {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "session"},
+      {"match": "exact", "path": "/docs", "route_class": "public"},
+      {"match": "exact", "path": "/openapi.json", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/rendered", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/me/calendar.ics", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/me/feeds/rss", "route_class": "public"},
+      {"match": "prefix", "path": "/api/v1/me/feed-tokens", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/admin/mcp-server", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/ai/mcp", "route_class": "management"},
+      {"match": "mount", "path": "/api/v1/mcp-server", "route_class": "machine", "static": false, "product_local": false, "opaque": true},
+      {"match": "mount", "path": "/mcp", "route_class": "machine", "static": false, "product_local": true, "opaque": true},
+      {"match": "mount", "path": "/", "route_class": "public", "static": true},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ],
+    "career_no_build": [
+      {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "session"},
+      {"match": "exact", "path": "/docs", "route_class": "public"},
+      {"match": "exact", "path": "/openapi.json", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/rendered", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/me/calendar.ics", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/me/feeds/rss", "route_class": "public"},
+      {"match": "prefix", "path": "/api/v1/me/feed-tokens", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/admin/mcp-server", "route_class": "management"},
+      {"match": "prefix", "path": "/api/v1/ai/mcp", "route_class": "management"},
+      {"match": "mount", "path": "/api/v1/mcp-server", "route_class": "machine", "static": false, "product_local": false, "opaque": true},
+      {"match": "mount", "path": "/mcp", "route_class": "machine", "static": false, "product_local": true, "opaque": true},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ],
+    "health_spa_build": [
+      {"match": "exact", "path": "/api/docs", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/health", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/rendered", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "mount", "path": "/", "route_class": "public", "static": true},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ],
+    "oauth_auth": [
+      {"match": "exact", "path": "/api/v1/auth/login", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/auth/register", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/auth/demo", "route_class": "public"},
+      {"match": "prefix", "path": "/api/v1/auth/mfa", "route_class": "public"},
+      {"match": "prefix", "path": "/api/v1/auth/setup", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"},
+      {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"},
+      {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/oauth/consent", "route_class": "session"},
+      {"match": "exact", "path": "/api/v1/oauth/authorize", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/oauth/token", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/oauth/revoke", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/oauth/device_authorization", "route_class": "public"},
+      {"match": "exact", "path": "/api/v1/oauth/jwks.json", "route_class": "public"},
+      {"match": "prefix", "path": "/.well-known", "route_class": "public"},
+      {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+      {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+    ]
+  },
+  "classification_cases": [
+    {
+      "name": "exact-overrides-mount",
+      "rules": [
+        {"match": "mount", "path": "/api/v1/mcp-server", "route_class": "machine", "static": false},
+        {"match": "exact", "path": "/api/v1/mcp-server/descriptor", "route_class": "session"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/mcp-server/descriptor",
+      "expect": {"route_class": "session", "source": "router"}
+    },
+    {
+      "name": "mount-subpath-resolves-machine",
+      "rules": [
+        {"match": "mount", "path": "/api/v1/mcp-server", "route_class": "machine", "static": false},
+        {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true}
+      ],
+      "method": "POST",
+      "path": "/api/v1/mcp-server/tools",
+      "expect": {"route_class": "machine", "source": "mount"}
+    },
+    {
+      "name": "exact-exchange-overrides-management-prefix",
+      "rules": [
+        {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+        {"match": "exact", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/me/mcp-clients/exchange",
+      "expect": {"route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"}
+    },
+    {
+      "name": "career-root-mcp-alias-mount",
+      "rules": [
+        {"match": "mount", "path": "/mcp", "route_class": "machine", "static": false, "product_local": true, "opaque": true}
+      ],
+      "method": "POST",
+      "path": "/mcp",
+      "expect": {"route_class": "machine", "source": "mount", "product_local": true}
+    },
+    {
+      "name": "longest-prefix-wins",
+      "rules": [
+        {"match": "prefix", "path": "/api/v1/me/mcp-clients", "route_class": "management"},
+        {"match": "prefix", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "public"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/me/mcp-clients/exchange",
+      "expect": {"route_class": "public", "source": "router"}
+    },
+    {
+      "name": "refresh-exact-post",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "expect": {"route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"}
+    },
+    {
+      "name": "refresh-wrong-method-invalid",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/auth/refresh",
+      "expect": {"error": "invalid_bootstrap_kind"}
+    },
+    {
+      "name": "refresh-wrong-path-invalid",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/auth/refresh/other", "route_class": "bootstrap", "bootstrap_kind": "refresh"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/auth/refresh/other",
+      "expect": {"error": "invalid_bootstrap_kind"}
+    },
+    {
+      "name": "exchange-wrong-path-invalid",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/shell/exchange2", "route_class": "bootstrap", "bootstrap_kind": "exchange"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/shell/exchange2",
+      "expect": {"error": "invalid_bootstrap_kind"}
+    },
+    {
+      "name": "bootstrap-missing-kind-invalid",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "expect": {"error": "invalid_bootstrap_kind"}
+    },
+    {
+      "name": "bootstrap-unknown-kind-invalid",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "loopback"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "expect": {"error": "invalid_bootstrap_kind"}
+    },
+    {
+      "name": "non-bootstrap-with-kind-invalid",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/oauth/token", "route_class": "public", "bootstrap_kind": "refresh"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/oauth/token",
+      "expect": {"error": "invalid_bootstrap_kind"}
+    },
+    {
+      "name": "prefix-collision-mixed",
+      "rules": [
+        {"match": "prefix", "path": "/api/v1/me/feed-tokens", "route_class": "management"},
+        {"match": "prefix", "path": "/api/v1/me/feed-tokens", "route_class": "public"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/me/feed-tokens",
+      "expect": {"error": "mixed"}
+    },
+    {
+      "name": "exact-collision-mixed",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "session"},
+        {"match": "exact", "path": "/api/v1/instance/update-check", "route_class": "public"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/instance/update-check",
+      "expect": {"error": "mixed"}
+    },
+    {
+      "name": "unclassified-route",
+      "rules": [
+        {"match": "exact", "path": "/api/v1/instance/config", "route_class": "public"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/instance/update-check",
+      "expect": {"error": "unclassified"}
+    },
+    {
+      "name": "normalization-in-classification",
+      "rules": [
+        {"match": "prefix", "path": "/api/v1/me", "route_class": "session"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/me//settings",
+      "expect": {"error": "normalization"}
+    },
+    {
+      "name": "catch-all-public-rejected",
+      "rules": [
+        {"match": "prefix", "path": "/api", "route_class": "public", "catch_all": true}
+      ],
+      "method": "GET",
+      "path": "/api/v1/anything",
+      "expect": {"error": "invalid_catch_all"}
+    },
+    {
+      "name": "catch-all-non-prefix-rejected",
+      "rules": [
+        {"match": "exact", "path": "/api", "route_class": "session", "catch_all": true}
+      ],
+      "method": "GET",
+      "path": "/api",
+      "expect": {"error": "invalid_catch_all"}
+    },
+    {
+      "name": "oauth-consent-exact-session-overrides-public-prefix",
+      "rules": [
+        {"match": "prefix", "path": "/api/v1/oauth", "route_class": "public"},
+        {"match": "exact", "path": "/api/v1/oauth/consent", "route_class": "session"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/oauth/consent",
+      "expect": {"route_class": "session", "source": "router"}
+    },
+    {
+      "name": "oauth-token-exact-public-overrides-catch-all",
+      "rules": [
+        {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true},
+        {"match": "exact", "path": "/api/v1/oauth/token", "route_class": "public"}
+      ],
+      "method": "POST",
+      "path": "/api/v1/oauth/token",
+      "expect": {"route_class": "public", "source": "router"}
+    },
+    {
+      "name": "oauth-authorize-exact-public",
+      "rules": [
+        {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true},
+        {"match": "exact", "path": "/api/v1/oauth/authorize", "route_class": "public"}
+      ],
+      "method": "GET",
+      "path": "/api/v1/oauth/authorize",
+      "expect": {"route_class": "public", "source": "router"}
+    },
+    {
+      "name": "well-known-prefix-public-overrides-catch-all",
+      "rules": [
+        {"match": "prefix", "path": "/api", "route_class": "session", "catch_all": true},
+        {"match": "prefix", "path": "/.well-known", "route_class": "public"}
+      ],
+      "method": "GET",
+      "path": "/.well-known/oauth-authorization-server",
+      "expect": {"route_class": "public", "source": "router"}
+    }
+  ],
+  "extraction_cases": [
+    {
+      "name": "study-spa-build-exemptions",
+      "product": "study-assistant",
+      "rule_set": "study_spa_build",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/", "route_class": "public", "source": "mount", "static": true, "opaque": true},
+          {"method": "GET", "path": "/api/v1/instance/config", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/update-check", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/docs", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/shell/rendered", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"},
+          {"method": "POST", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "GET", "path": "/api/v1/mcp-server/descriptor", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/ai/mcp", "route_class": "session", "source": "router", "deprecated": true, "deprecation_id": "route-study-ai-mcp"},
+          {"method": "GET", "path": "/api/v1/me/mcp-clients", "route_class": "management", "source": "router"},
+          {"method": "GET", "path": "/api/v1/blobs/{blob_id}", "route_class": "session", "source": "router", "shell_exempt": true},
+          {"method": "GET", "path": "/api/v1/personas/media/{name}", "route_class": "session", "source": "router", "shell_exempt": true},
+          {"method": "GET", "path": "/api/v1/study/courses", "route_class": "session", "source": "router"}
+        ]
+      },
+      "expect_findings": []
+    },
+    {
+      "name": "study-no-spa-build-placeholder",
+      "product": "study-assistant",
+      "rule_set": "study_no_build",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "GET", "path": "/", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/config", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/update-check", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/docs", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/shell/rendered", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"},
+          {"method": "POST", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "GET", "path": "/api/v1/mcp-server/descriptor", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/ai/mcp", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/blobs/{blob_id}", "route_class": "session", "source": "router", "shell_exempt": true},
+          {"method": "GET", "path": "/api/v1/personas/media/{name}", "route_class": "session", "source": "router", "shell_exempt": true}
+        ]
+      },
+      "expect_findings": []
+    },
+    {
+      "name": "career-spa-build-feeds-mounts",
+      "product": "career-assistant",
+      "rule_set": "career",
+      "document": {
+        "schema": 2,
+        "product": "career-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/", "route_class": "public", "source": "mount", "static": true, "opaque": true},
+          {"method": "*", "path": "/mcp", "route_class": "machine", "source": "mount", "static": false, "product_local": true, "opaque": true},
+          {"method": "*", "path": "/api/v1/mcp-server", "route_class": "machine", "source": "mount", "static": false, "product_local": false, "opaque": true},
+          {"method": "GET", "path": "/api/v1/mcp-server/descriptor", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/config", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/update-check", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/docs", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/openapi.json", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/shell/rendered", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"},
+          {"method": "POST", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/mcp-clients", "route_class": "management", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/calendar.ics", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/feeds/rss", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/feed-tokens", "route_class": "management", "source": "router"},
+          {"method": "GET", "path": "/api/v1/ai/mcp/status", "route_class": "management", "source": "router", "deprecated": true, "deprecation_id": "route-career-mcp-legacy-status"},
+          {"method": "GET", "path": "/api/v1/ai/mcp/servers", "route_class": "management", "source": "router"},
+          {"method": "GET", "path": "/api/v1/admin/mcp-server/policy", "route_class": "management", "source": "router"}
+        ]
+      },
+      "expect_findings": []
+    },
+    {
+      "name": "career-no-spa-build",
+      "product": "career-assistant",
+      "rule_set": "career_no_build",
+      "document": {
+        "schema": 2,
+        "product": "career-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/mcp", "route_class": "machine", "source": "mount", "static": false, "product_local": true, "opaque": true},
+          {"method": "*", "path": "/api/v1/mcp-server", "route_class": "machine", "source": "mount", "static": false, "product_local": false, "opaque": true},
+          {"method": "GET", "path": "/api/v1/mcp-server/descriptor", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/config", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/instance/update-check", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/docs", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/openapi.json", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/shell/rendered", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"},
+          {"method": "POST", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/calendar.ics", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/feeds/rss", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/feed-tokens", "route_class": "management", "source": "router"}
+        ]
+      },
+      "expect_findings": []
+    },
+    {
+      "name": "health-spa-build-docs-health-beacon",
+      "product": "health-assistant/core",
+      "rule_set": "health_spa_build",
+      "document": {
+        "schema": 2,
+        "product": "health-assistant/core",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/", "route_class": "public", "source": "mount", "static": true, "opaque": true},
+          {"method": "GET", "path": "/api/docs", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/health", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/shell/rendered", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"},
+          {"method": "POST", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me", "route_class": "session", "source": "router"}
+        ]
+      },
+      "expect_findings": []
+    },
+    {
+      "name": "auth-bootstrap-and-oauth-exact-public-consent",
+      "product": "career-assistant",
+      "rule_set": "oauth_auth",
+      "document": {
+        "schema": 2,
+        "product": "career-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "POST", "path": "/api/v1/auth/login", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/register", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/demo", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/mfa/verify", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/auth/setup/status", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"},
+          {"method": "POST", "path": "/api/v1/shell/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/auth/desktop/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "POST", "path": "/api/v1/me/mcp-clients/exchange", "route_class": "bootstrap", "bootstrap_kind": "exchange", "source": "router"},
+          {"method": "GET", "path": "/api/v1/mcp-server/descriptor", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/oauth/consent", "route_class": "session", "source": "router"},
+          {"method": "GET", "path": "/api/v1/oauth/authorize", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/oauth/authorize", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/oauth/token", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/oauth/revoke", "route_class": "public", "source": "router"},
+          {"method": "POST", "path": "/api/v1/oauth/device_authorization", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/oauth/jwks.json", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/.well-known/oauth-authorization-server", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/.well-known/oauth-protected-resource/api/v1/mcp-server", "route_class": "public", "source": "router"},
+          {"method": "GET", "path": "/api/v1/me/mcp-clients", "route_class": "management", "source": "router"}
+        ]
+      },
+      "expect_findings": []
+    },
+    {
+      "name": "bootstrap-mount-source-rejected",
+      "product": "study-assistant",
+      "rule_set": "study",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "mount", "static": false}
+        ]
+      },
+      "expect_findings": ["bootstrap route must use source router"]
+    },
+    {
+      "name": "mount-source-must-match-mount-rule",
+      "product": "study-assistant",
+      "rule_set": "study_spa_build",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/api/v1/mcp-server", "route_class": "machine", "source": "mount", "static": false, "opaque": true}
+        ]
+      },
+      "expect_findings": ["mount source requires a mount rule"]
+    },
+    {
+      "name": "mixed-methods-different-classes",
+      "product": "study-assistant",
+      "rule_set": "study",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "GET", "path": "/api/v1/instance/update-check", "route_class": "session", "source": "router"},
+          {"method": "POST", "path": "/api/v1/instance/update-check", "route_class": "public", "source": "router"}
+        ]
+      },
+      "expect_findings": ["mixed route class"]
+    },
+    {
+      "name": "unclassified-live-route",
+      "product": "study-assistant",
+      "rule_set": "study_minimal",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "GET", "path": "/api/v1/mystery", "route_class": "session", "source": "router"}
+        ]
+      },
+      "expect_findings": ["unclassified route"]
+    },
+    {
+      "name": "invalid-bootstrap-kind-missing",
+      "product": "study-assistant",
+      "rule_set": "study",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "POST", "path": "/api/v1/auth/refresh", "route_class": "bootstrap", "source": "router"}
+        ]
+      },
+      "expect_findings": ["bootstrap_kind"]
+    },
+    {
+      "name": "refresh-only-exact-auth-refresh",
+      "product": "study-assistant",
+      "rule_set": "study",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "POST", "path": "/api/v1/oauth/token", "route_class": "bootstrap", "bootstrap_kind": "refresh", "source": "router"}
+        ]
+      },
+      "expect_findings": ["refresh"]
+    },
+    {
+      "name": "mount-missing-static-marker",
+      "product": "career-assistant",
+      "rule_set": "career",
+      "document": {
+        "schema": 2,
+        "product": "career-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/mcp", "route_class": "machine", "source": "mount", "product_local": true, "opaque": true}
+        ]
+      },
+      "expect_findings": ["static"]
+    },
+    {
+      "name": "shell-exempt-must-be-session",
+      "product": "health-assistant/core",
+      "rule_set": "health_spa_build",
+      "document": {
+        "schema": 2,
+        "product": "health-assistant/core",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "GET", "path": "/api/v1/health", "route_class": "public", "source": "router", "shell_exempt": true}
+        ]
+      },
+      "expect_findings": ["shell_exempt"]
+    },
+    {
+      "name": "mount-alias-class-conflict",
+      "product": "career-assistant",
+      "rule_set": "career",
+      "document": {
+        "schema": 2,
+        "product": "career-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "*", "path": "/mcp", "route_class": "machine", "source": "mount", "static": false, "product_local": true, "opaque": true},
+          {"method": "GET", "path": "/mcp", "route_class": "public", "source": "router"}
+        ]
+      },
+      "expect_findings": ["mixed route class"]
+    },
+    {
+      "name": "negative-normalization-in-extraction",
+      "product": "study-assistant",
+      "rule_set": "study_spa_build",
+      "document": {
+        "schema": 2,
+        "product": "study-assistant",
+        "generated_by": "fixtures",
+        "routes": [
+          {"method": "GET", "path": "/api/v1/blobs/a%2fb", "route_class": "session", "source": "router", "shell_exempt": true}
+        ]
+      },
+      "expect_findings": ["normalization"]
+    }
+  ],
+  "bootstrap_cases": [
+    {
+      "name": "exchange-loopback-json-same-origin",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/me/mcp-clients/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": false, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "exchange-absent-origin-non-browser",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "browser": false, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "exchange-browser-absent-origin-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/me/mcp-clients/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-cross-origin-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/me/mcp-clients/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "https://evil.example", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-null-origin-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "null", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-port-mismatch-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:9999", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-non-loopback-peer-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": false, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-non-loopback-host-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": false, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-host-mismatch-localhost-vs-127-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://localhost:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-scheme-mismatch-http-vs-https-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "https://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-non-loopback-listener-origin-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://192.0.2.10:8090", "origin": "http://192.0.2.10:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-non-json-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "text/plain", "json_body": false, "code_present": true, "code_valid": true},
+      "expect": {"allowed": false, "status": 415}
+    },
+    {
+      "name": "exchange-query-code-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "has_code_query": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "exchange-wrong-code-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": false},
+      "expect": {"allowed": false, "status": 401}
+    },
+    {
+      "name": "exchange-sec-fetch-cross-site-rejected",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/shell/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "sec_fetch_site": "cross-site"},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "desktop-exchange-server-404-before-cookie-check",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/auth/desktop/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "deployment": "server", "desktop_instance": "server", "has_session_cookie": true, "auth_cookie_valid": true},
+      "expect": {"allowed": false, "status": 404}
+    },
+    {
+      "name": "desktop-exchange-authenticated-404-before-cookie-check",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/auth/desktop/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "deployment": "desktop", "desktop_instance": "authenticated", "has_refresh_cookie": true, "auth_cookie_valid": true},
+      "expect": {"allowed": false, "status": 404}
+    },
+    {
+      "name": "desktop-exchange-open-valid",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/auth/desktop/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "deployment": "desktop", "desktop_instance": "open"},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "desktop-exchange-open-valid-session-cookie-403",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/auth/desktop/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "deployment": "desktop", "desktop_instance": "open", "has_session_cookie": true, "auth_cookie_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "desktop-exchange-open-valid-refresh-cookie-403",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/auth/desktop/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "deployment": "desktop", "desktop_instance": "open", "has_refresh_cookie": true, "auth_cookie_valid": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "desktop-exchange-open-stale-auth-cookie-ignored",
+      "kind": "exchange",
+      "method": "POST",
+      "path": "/api/v1/auth/desktop/exchange",
+      "request": {"peer_loopback": true, "host_loopback": true, "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "content_type": "application/json", "json_body": true, "code_present": true, "code_valid": true, "deployment": "desktop", "desktop_instance": "open", "has_session_cookie": true, "auth_cookie_valid": false},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-server-configured-origin-trailing-slash-normalized",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com/", "origin": "https://example.com", "browser": true, "has_refresh_cookie": true, "content_type": ""},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-server-configured-origin-default-port-normalized",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com/", "origin": "https://example.com:443", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-server-configured-origin-cross-origin-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com/", "origin": "https://evil.example", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-server-configured-origin-null-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com/", "origin": "null", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-server-not-loopback-bound-accepts-configured",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com", "listener_origin": "http://127.0.0.1:8090", "origin": "https://example.com", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-desktop-loopback-origin-accepted",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "desktop", "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-desktop-cross-origin-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "desktop", "listener_origin": "http://127.0.0.1:8090", "origin": "https://evil.example", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-desktop-scheme-mismatch-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "desktop", "listener_origin": "http://127.0.0.1:8090", "origin": "https://127.0.0.1:8090", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-desktop-host-mismatch-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "desktop", "listener_origin": "http://127.0.0.1:8090", "origin": "http://localhost:8090", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-desktop-non-loopback-listener-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "desktop", "listener_origin": "http://192.0.2.10:8090", "origin": "http://192.0.2.10:8090", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-absent-origin-bearer-non-browser-accepted",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com", "browser": false, "has_bearer_refresh": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-absent-origin-browser-rejected",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    },
+    {
+      "name": "refresh-session-cookie-alone-never-refreshes",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com", "origin": "https://example.com", "browser": true, "has_session_cookie": true, "has_access_cookie": true},
+      "expect": {"allowed": false, "status": 401}
+    },
+    {
+      "name": "refresh-access-cookie-ignored-with-refresh-credential",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com", "origin": "https://example.com", "browser": true, "has_session_cookie": true, "has_access_cookie": true, "has_refresh_cookie": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-empty-non-json-body-accepted",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "configured_public_origin": "https://example.com/", "origin": "https://example.com", "browser": true, "has_refresh_cookie": true, "content_type": "text/plain", "json_body": false},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-unconfigured-loopback-server-accepts-loopback",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "listener_origin": "http://127.0.0.1:8090", "origin": "http://127.0.0.1:8090", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": true, "status": 200}
+    },
+    {
+      "name": "refresh-unconfigured-non-loopback-fails-closed",
+      "kind": "refresh",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "request": {"deployment": "server", "listener_origin": "http://192.0.2.10:8090", "origin": "http://192.0.2.10:8090", "browser": true, "has_refresh_cookie": true},
+      "expect": {"allowed": false, "status": 403}
+    }
+  ]
+}
