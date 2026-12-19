@@ -28,7 +28,7 @@
 #   bash scripts/install.sh --app-url http://box.example.com:8090   # the URL users open (APP_URL): CORS,
 #                                                         #   OAuth redirects, the setup link — and the
 #                                                         #   Host header the app accepts
-#   bash scripts/install.sh --public-bind            # explicitly publish on all interfaces (only behind a guarded proxy/firewall)
+#   bash scripts/install.sh --bind 0.0.0.0            # explicitly publish on all interfaces (only behind a guarded proxy/firewall)
 #   bash scripts/install.sh --bind 127.0.0.1            # explicit loopback bind (the default)
 #   bash scripts/install.sh --no-token                 # never print the setup token
 #   bash scripts/install.sh --reset --yes              # wipe stack volumes, reinstall
@@ -72,7 +72,7 @@ source "$SCRIPT_DIR/lib-docker.sh"
 
 # ── flags ───────────────────────────────────────────────────────────────────
 ENV_ONLY=0 NO_PULL=0 NO_WAIT=0 AUTO_PORTS=0 NO_PORTS=0 RESET=0 RESET_YES=0 RESET_ALL=0
-NO_TOKEN=0 IMAGE_TAG_ARG="" HTTP_PORT_ARG="" APP_URL_FLAG="" BIND_ARG="" PUBLIC_BIND=0 ALLOW_ROOT="${ALLOW_ROOT:-}"
+NO_TOKEN=0 IMAGE_TAG_ARG="" HTTP_PORT_ARG="" APP_URL_FLAG="" BIND_ARG="" ALLOW_ROOT="${ALLOW_ROOT:-}"
 case "${ALLOW_ROOT:-}" in 1|true|TRUE|yes|YES) ALLOW_ROOT=1 ;; *) ALLOW_ROOT="" ;; esac
 IMAGE_ARGS=()   # --image values (KEY=REF), resolved after the config load
 while [ "$#" -gt 0 ]; do
@@ -100,8 +100,6 @@ while [ "$#" -gt 0 ]; do
         --bind)
             [ "$#" -ge 2 ] || die "--bind needs an IP address"
             BIND_ARG="$2"; shift ;;
-        --public-bind)
-            PUBLIC_BIND=1 ;;
         --http-port)
             [ "$#" -ge 2 ] || die "--http-port needs a value"
             case "$2" in ''|*[!0-9]*) die "--http-port needs a numeric PORT (got: $2)" ;; esac
@@ -113,12 +111,6 @@ while [ "$#" -gt 0 ]; do
     esac
     shift
 done
-if [ "$PUBLIC_BIND" -eq 1 ]; then
-    if [ -n "$BIND_ARG" ] && [ "$BIND_ARG" != "0.0.0.0" ]; then
-        die "--bind and --public-bind conflict (got --bind $BIND_ARG); choose one"
-    fi
-    BIND_ARG="0.0.0.0"
-fi
 
 # ── pre-flight ──────────────────────────────────────────────────────────────
 # No root, no sudo (the installer contract): the stack runs entirely through
@@ -350,6 +342,10 @@ for B in "$B1" "$B2" "$B3" "$B4"; do
     case "$B" in ''|*[!0-9]*) die "--bind must be an IPv4 address like 127.0.0.1 (got: $HTTP_BIND)" ;; esac
     [ "$B" -le 255 ] || die "--bind octet out of range in ${HTTP_BIND}"
 done
+case "$HTTP_BIND" in
+    127.0.0.1) ;;
+    *) echo -e "${YELLOW}Warning: gateway publishes on non-loopback HTTP_BIND=${HTTP_BIND}; ensure a guarded proxy/firewall protects the origin.${NC}" ;;
+esac
 
 case "$HTTP_PORT" in ''|*[!0-9]*) die "HTTP_PORT must be numeric (got: $HTTP_PORT)" ;; esac
 HEALTH_URL="http://127.0.0.1:${HTTP_PORT}${HEALTH_PATH}"

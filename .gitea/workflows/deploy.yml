@@ -248,12 +248,17 @@ jobs:
               echo "::error::Deployment Config Gate: HA_DB_PASSWORD is not set. Add the HA_DB_PASSWORD repository secret (a strong, URL-safe value distinct from POSTGRES_PASSWORD) before deploying."
               exit 1
             fi
-            # Origin closure: an outside-vantage probe must prove the
-            # public origin does not answer without the guarded edge before
-            # this deploy may run. Missing or malformed evidence fails closed
-            # here, before any image build or SSH.
+            # Origin closure: the deploy gate requires a single-line external
+            # outside-vantage attestation (format check only; the real probe
+            # and freshness remain external/operator-owned). Missing or
+            # malformed evidence fails closed here, before any build or SSH.
             if [ -z "$ORIGIN_CLOSED_EVIDENCE" ]; then
               echo "::error::Deployment Config Gate: ORIGIN_CLOSED_EVIDENCE is not set. Run the external outside-vantage origin-closure probe and add the origin_closed=pass:<reference> repository secret before deploying."
+              exit 1
+            fi
+            if [ "$(printf '%s' "$ORIGIN_CLOSED_EVIDENCE" | wc -l)" -ne 0 ] \
+                || printf '%s' "$ORIGIN_CLOSED_EVIDENCE" | grep -q '[[:cntrl:]]'; then
+              echo "::error::Deployment Config Gate: ORIGIN_CLOSED_EVIDENCE must be a single printable line (no newlines or control characters). The stack was not touched."
               exit 1
             fi
             if ! printf '%s' "$ORIGIN_CLOSED_EVIDENCE" | grep -Eq '^origin_closed=pass:[A-Za-z0-9._~:/=+-]+$'; then
@@ -381,6 +386,12 @@ jobs:
             
             cd ${{ env.DEPLOY_PATH }}
 
+            # Compose gives shell environment precedence over .env: pin the
+            # gateway bind here so an exported HTTP_BIND on the deploy host can
+            # never open the origin.
+            unset HTTP_BIND
+            export HTTP_BIND=127.0.0.1
+
             # ── Immutable release reference ──────────────────────────────────
             # The build job captured the digest of the image THIS run pushed.
             # Refuse anything but an @sha256 pin: a floating tag (or a tag a
@@ -438,6 +449,7 @@ jobs:
             } > .deploy-previous.env
             chmod 600 .deploy-previous.env
             rm -f .deploy-switched
+            rm -f .deploy-env-written
             echo "Previous release (for rollback):"
             echo "  backend:  ${PREV_BACKEND_IMAGE:-<none>}"
             echo "  frontend: ${PREV_FRONTEND_IMAGE:-<none>}"
@@ -455,7 +467,10 @@ jobs:
                 chmod 600 .env.prev
             fi
 
-            # Write environmental configs using secrets stored in Gitea Repo Settings
+            # Write environmental configs using secrets stored in Gitea Repo Settings.
+            # Mark before truncating .env so any failure after this point
+            # restores .env.prev on rollback.
+            printf '%s\n' '${{ github.run_id }}-${{ github.sha }}' > .deploy-env-written
             cat << 'EOF' > .env
             REGISTRY=__DEPLOY_REGISTRY__
             REPOSITORY=__DEPLOY_REPOSITORY__
@@ -582,6 +597,13 @@ jobs:
                 echo "::error::deploy env writer lost HTTP_BIND=127.0.0.1; refusing to start the stack."
                 exit 1
             }
+            COMPOSE_HOST_BINDS="$(docker compose -f docker-compose.standalone.yml config --format json 2>/dev/null \
+                | grep -o '"host_ip"[[:space:]]*:[[:space:]]*"[^"]*"' || true)"
+            if ! printf '%s\n' "$COMPOSE_HOST_BINDS" \
+                    | awk -F'"' '$4 != "127.0.0.1" { bad=1 } END { if (NR == 0) bad=1; exit bad }'; then
+                echo "::error::rendered compose is not loopback-only (got: ${COMPOSE_HOST_BINDS:-<none>}); refusing to start the stack."
+                exit 1
+            fi
 
             # ── App DB credential pre-flight (ADR-0064) ─────────────────────
             # HA_DB_PASSWORD is the DML app role's secret and is interpolated
@@ -868,12 +890,18 @@ jobs:
             set -euo pipefail
             cd ${{ env.DEPLOY_PATH }}
 
-            # Restore the pre-deploy .env first. This covers a failure before
-            # the stack was switched (e.g. the app-DB credential pre-flight)
-            # as well as a post-switch failure, and it is the documented
-            # manual restore point. No .env.prev means this was a first
-            # deploy (or the deploy never rewrote .env): nothing to restore.
-            if [ -f .env.prev ]; then
+            # Keep rollback loopback-only even if the restored env or the SSH
+            # shell carries a non-loopback HTTP_BIND.
+            unset HTTP_BIND
+            export HTTP_BIND=127.0.0.1
+
+            # Restore the pre-deploy .env only when THIS run rewrote it (the
+            # marker is removed before a deploy writes .env and written right
+            # after the atomic replacement). A failure before the rewrite must
+            # never overwrite the current .env with an older .env.prev.
+            ENV_WRITER_RUN="$(cat .deploy-env-written 2>/dev/null || true)"
+            if [ "$ENV_WRITER_RUN" = "${{ github.run_id }}-${{ github.sha }}" ] \
+                && [ -f .env.prev ]; then
                 echo "Restoring .env from .env.prev"
                 cp -p .env.prev .env
                 chmod 600 .env
