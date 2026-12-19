@@ -110,6 +110,11 @@ celery_app.conf.update(
             "schedule": 21600.0,  # 6 hours — remote packs are digest-pinned
             #   and approval-gated; startup never fetches (ADR 0056 Phase 3)
         },
+        "refresh-integration-catalog-every-6h": {
+            "task": "app.workers.tasks.refresh_integration_catalog",
+            "schedule": 21600.0,  # 6 hours — remote signed catalog only;
+            #   last-good fallback and caps apply (ADR-0089 D4/D5)
+        },
         "check-backup-health-hourly": {
             "task": "app.workers.ops_tasks.check_backup_health",
             "schedule": 3600.0,  # hourly — stale is >48h, alert once per transition

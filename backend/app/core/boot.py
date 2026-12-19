@@ -138,6 +138,23 @@ async def reconcile_official_catalog_baseline() -> dict:
             return await _reconcile(db)
 
 
+async def verify_official_catalog() -> dict:
+    """Startup verification of the signed bundled catalog + baseline snapshot.
+
+    Fail-closed at the service layer (typed ``catalog_unavailable`` status),
+    never aborts the record platform: catalog endpoints answer 503 and
+    catalog-driven installs/enable are refused while existing providers keep
+    serving (ADR-0089 §2).
+    """
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+    from app.services.integration.catalog_service import verify_startup_catalog
+
+    with tenant_context.system_scope("boot:catalog-verify"):
+        async with AsyncSessionLocal() as db:
+            return await verify_startup_catalog(db)
+
+
 async def seed_demo_data(database_url: str | None = None) -> None:
     """Seed the demo tenant + user + clinical data (§13 guards apply).
 

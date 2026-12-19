@@ -86,6 +86,31 @@
       "path": "/api/v1/admin/integrations"
     },
     {
+      "method": "POST",
+      "name": "import_catalog_document_api_v1_admin_integrations_catalog_import_post",
+      "path": "/api/v1/admin/integrations/catalog/import"
+    },
+    {
+      "method": "POST",
+      "name": "refresh_catalog_now_api_v1_admin_integrations_catalog_refresh_post",
+      "path": "/api/v1/admin/integrations/catalog/refresh"
+    },
+    {
+      "method": "POST",
+      "name": "reset_catalog_source_api_v1_admin_integrations_catalog_reset_post",
+      "path": "/api/v1/admin/integrations/catalog/reset"
+    },
+    {
+      "method": "GET",
+      "name": "get_catalog_source_api_v1_admin_integrations_catalog_source_get",
+      "path": "/api/v1/admin/integrations/catalog/source"
+    },
+    {
+      "method": "POST",
+      "name": "update_catalog_source_api_v1_admin_integrations_catalog_source_post",
+      "path": "/api/v1/admin/integrations/catalog/source"
+    },
+    {
       "method": "GET",
       "name": "list_registration_failures_api_v1_admin_integrations_registration_failures_get",
       "path": "/api/v1/admin/integrations/registration-failures"
@@ -2072,6 +2097,16 @@
       "method": "GET",
       "name": "list_available_integrations_api_v1_integrations_available_get",
       "path": "/api/v1/integrations/available"
+    },
+    {
+      "method": "GET",
+      "name": "get_integration_catalog_api_v1_integrations_catalog_get",
+      "path": "/api/v1/integrations/catalog"
+    },
+    {
+      "method": "GET",
+      "name": "get_catalog_asset_api_v1_integrations_catalog_assets__asset_id__get",
+      "path": "/api/v1/integrations/catalog/assets/{asset_id}"
     },
     {
       "method": "GET",

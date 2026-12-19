@@ -622,6 +622,50 @@ async def sync_active_integrations(self):
         await db.close()
 
 
+@celery_app.task(name="app.workers.tasks.refresh_integration_catalog", bind=True, max_retries=0)
+@async_task
+async def refresh_integration_catalog(self):
+    """Guarded beat refresh of the signed official catalog (remote + autoRefresh only).
+
+    Single-flight via the Redis ``integration_catalog:refresh`` lock (compare-
+    and-delete release of the worker's own token). Lock held means another
+    worker is already refreshing — this tick is skipped, never an error.
+    Failures persist typed ``lastError``/last-good untouched and audit
+    ``integration_catalog.refresh_failed`` inside the service transaction.
+    """
+    from app.services.integration import catalog_service
+
+    acquired, token = await catalog_service.acquire_catalog_refresh_lock()
+    if not acquired:
+        logger.debug("Integration catalog refresh skipped (lock held by another worker)")
+        return
+    db = None
+    try:
+        db, _engine = get_async_session()
+        async with db:
+            result = await catalog_service.refresh_catalog(
+                db,
+                trigger="worker",
+                respect_auto_refresh=True,
+                commit=True,
+            )
+            if result["status"] == "failed":
+                logger.warning("Integration catalog refresh failed: %s", result.get("code"))
+            elif result["status"] == "skipped":
+                logger.debug("Integration catalog refresh skipped: %s", result.get("reason"))
+            elif result["status"] == "refreshed":
+                logger.info(
+                    "Integration catalog refreshed: version=%s",
+                    result.get("catalogVersion"),
+                )
+    except Exception as e:
+        logger.error("Integration catalog refresh task failed: %s", e)
+    finally:
+        if db is not None:
+            await db.close()
+        await catalog_service.release_catalog_refresh_lock(token)
+
+
 @celery_app.task(
     name="app.workers.tasks.sync_seed_sources",
     bind=True,

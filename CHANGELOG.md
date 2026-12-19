@@ -13,6 +13,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Official signed integration catalog service, guarded refresh/import and
+  catalog API.** Added `services/integration/catalog_service.py` with effective
+  resolution (verified last-good cache → verified bundled catalog → typed
+  `catalog_unavailable`; bundled signature/baseline failure is CRITICAL but
+  leaves existing providers serving), `polite_http` guarded fetch with a
+  literal non-configurable `NetGuardConfig` (private/loopback/metadata blocked
+  even with `INTEGRATION_ALLOW_PRIVATE=true`, exact-host scope, pinning,
+  redirect revalidation, robots/rate limits, JSON-only, 512 KiB cap), ETag/
+  Last-Modified conditional GET (304 updates `lastCheckedAt` only), monotone
+  `(generatedAt, catalogVersion)` ordering (`catalog_stale`/`catalog_conflict`
+  / idempotent no-op, admin `force=true` import), monotone
+  `knownRevocations` high-water merge (≤2000, preserved by reset), state/
+  document caps (`catalog_state_oversize` audited, last-good untouched),
+  source update/reset/offline import, one-time-lock serialized writers with
+  required same-transaction audit rows, revocation disable of ACTIVE
+  instances (`integration.revoked_disable`) and install/enable refusal
+  (`integration_revoked`), plus startup verification and registry skip of
+  revoked providers. Added
+  `GET /api/v1/integrations/catalog` (session-gated verified catalog + device
+  catalog + caller/patient-scoped overlay like `/active`, `private, no-store`,
+  ETag 304, no secrets/other patient rows) and
+  `GET /api/v1/integrations/catalog/assets/{asset_id}` (manifest-id-only
+  bundled PNG/WebP), the SYSTEM_ADMIN catalog admin routes
+  `GET/POST /api/v1/admin/integrations/catalog/{source,refresh,import,reset}`,
+  the 6-hour Celery beat `refresh_integration_catalog` with Redis
+  `integration_catalog:refresh` single-flight lock (compare-and-delete own
+  token), boot/startup catalog verification, route-gate/authz/admin-surface
+  manifests, docs and tests. No frontend UI, bridge route, Dexcom or Android
+  changes yet.
 - **Signed official integration catalog artifact and verification layer.**
   Added deterministic canonical JSON (`app/extensions/catalog/canonical.py`),
   Ed25519 detached sign/verify and a fail-closed trust-anchor loader with key

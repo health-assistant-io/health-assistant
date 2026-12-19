@@ -83,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-598 routes across 9 principal classes.
+605 routes across 9 principal classes.
 
 ### `public` — 12 routes
 
@@ -124,7 +124,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 548 routes
+### `session` — 555 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -193,6 +193,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/catalogs/pickers` | `seed_source:read` | `system` | admin_catalog |
 | `GET /api/v1/admin/catalogs/status` | `seed_source:read` | `system` | admin_catalog |
 | `GET /api/v1/admin/integrations` | `integration:manage` | `tenant` | admin_integrations |
+| `GET /api/v1/admin/integrations/catalog/source` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/integrations/registration-failures` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/personas` | `persona:read` | `tenant` | personas_admin |
 | `GET /api/v1/admin/personas/default` | `persona:read` | `tenant` | personas_admin |
@@ -337,6 +338,8 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/integration-principals/{principal_id}` | `—` | `—` | integration_principals |
 | `GET /api/v1/integrations/active` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/available` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/integrations/catalog` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/integrations/catalog/assets/{asset_id}` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/consents/pending` | `integration:consent` | `own` | extension_consents |
 | `GET /api/v1/integrations/consents/versions/{version_id}/delta` | `integration:consent` | `own` | extension_consents |
 | `GET /api/v1/integrations/consents/versions/{version_id}/secrets` | `integration:consent` | `own` | extension_consents |
@@ -447,6 +450,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/access-elevations/{elevation_id}/revoke` | `break_glass:request` | `tenant` | admin_elevations |
 | `POST /api/v1/admin/catalogs/import/file` | `catalog:create` | `system` | admin |
 | `POST /api/v1/admin/catalogs/import/url` | `catalog:create` | `system` | admin |
+| `POST /api/v1/admin/integrations/catalog/import` | `integration:manage` | `tenant` | admin_integrations |
+| `POST /api/v1/admin/integrations/catalog/refresh` | `integration:manage` | `tenant` | admin_integrations |
+| `POST /api/v1/admin/integrations/catalog/reset` | `integration:manage` | `tenant` | admin_integrations |
+| `POST /api/v1/admin/integrations/catalog/source` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/integrations/{domain}/disable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/integrations/{domain}/enable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/notifications/broadcast` | `tenant:manage` | `tenant` | admin |
@@ -748,7 +755,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 561 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 568 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

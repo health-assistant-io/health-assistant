@@ -5,12 +5,14 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets as _py_secrets
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +37,7 @@ from app.models.enums import IntegrationStatus
 from app.models.fhir.patient import Patient
 from app.models.user_integration import UserIntegration
 from app.schemas.user import TokenData
+from app.services.integration import catalog_service
 from app.services.integration.system_integration_service import (
     get_disabled_domains,
     is_domain_disabled,
@@ -289,6 +292,54 @@ async def list_active_integrations(
     """
     List active integrations for the current patient context.
     """
+    return await _active_overlay_entries(db, current_user, patient_id)
+
+
+_CATALOG_ASSET_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def _catalog_service_http_error(exc: catalog_service.CatalogServiceError) -> HTTPException:
+    if exc.code == "catalog_unavailable":
+        status_code = 503
+    elif exc.code == "integration_revoked":
+        status_code = 409
+    elif exc.code in ("URI_INVALID", "NET_DENIED", "catalog_source_invalid"):
+        status_code = 400
+    else:
+        status_code = 409
+    detail: dict[str, Any] = {"code": exc.code, "message": exc.message}
+    if exc.reason_key is not None:
+        detail["reasonKey"] = exc.reason_key
+    return HTTPException(status_code=status_code, detail=detail)
+
+
+def _catalog_unavailable_http() -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail={
+            "code": "catalog_unavailable",
+            "message": "The official integration catalog is unavailable.",
+        },
+    )
+
+
+def _etag_matches(if_none_match: str | None, etag: str) -> bool:
+    if not if_none_match:
+        return False
+    quoted = f'"{etag}"'
+    for raw in if_none_match.split(","):
+        candidate = raw.strip()
+        if candidate.startswith("W/"):
+            candidate = candidate[2:].strip()
+        if candidate in ("*", etag, quoted):
+            return True
+    return False
+
+
+async def _active_overlay_entries(
+    db: AsyncSession, current_user: TokenData, patient_id: str
+) -> list[dict[str, Any]]:
+    """The caller-scoped installed/enabled overlay shared by /active and /catalog."""
     stmt = select(UserIntegration).where(
         UserIntegration.user_id == current_user.user_id,
         UserIntegration.patient_id == patient_id,
@@ -301,7 +352,7 @@ async def list_active_integrations(
     from app.models.user_integration import IntegrationSyncLog
     from app.services.instances.instance_status import instance_status_surface
 
-    surfaces: dict[str, dict[str, Any]] = {}
+    surfaces: dict[str, list[Any]] = {}
     if integrations:
         logs_stmt = (
             select(IntegrationSyncLog)
@@ -325,6 +376,115 @@ async def list_active_integrations(
         }
         for i in integrations
     ]
+
+
+async def _load_available_catalog(db: AsyncSession) -> catalog_service.ResolvedCatalog:
+    try:
+        return await catalog_service.load_effective_catalog(db)
+    except catalog_service.CatalogServiceError:
+        raise _catalog_unavailable_http() from None
+
+
+@router.get("/catalog/assets/{asset_id}")
+async def get_catalog_asset(
+    asset_id: str,
+    request: Request,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Serve one bundled catalog asset by manifest id (never path-derived)."""
+    from app.extensions.catalog.parse_catalog import (
+        MAX_ASSET_BYTES,
+        assets_dir,
+        load_asset_manifest,
+    )
+    from app.extensions.catalog.signing import CatalogVerificationError
+
+    await _load_available_catalog(db)
+    if not asset_id or len(asset_id) > 64 or _CATALOG_ASSET_ID_RE.fullmatch(asset_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "catalog_asset_not_found",
+                "message": "Catalog asset not found.",
+            },
+        )
+    try:
+        manifest = load_asset_manifest()
+    except CatalogVerificationError:
+        raise _catalog_unavailable_http() from None
+    record = manifest.assets.get(asset_id)
+    if record is None:
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "catalog_asset_not_found",
+                "message": "Catalog asset not found.",
+            },
+        )
+    base = assets_dir()
+    target = base / record.file
+    try:
+        resolved_base = base.resolve()
+        resolved_target = target.resolve()
+        resolved_target.relative_to(resolved_base)
+        if target.is_symlink() or not target.is_file():
+            raise OSError("asset missing")
+        with target.open("rb") as handle:
+            content = handle.read(MAX_ASSET_BYTES + 1)
+    except (OSError, ValueError):
+        raise HTTPException(
+            status_code=404,
+            detail={
+                "code": "catalog_asset_not_found",
+                "message": "Catalog asset not found.",
+            },
+        ) from None
+    if (
+        len(content) != record.bytes
+        or len(content) > MAX_ASSET_BYTES
+        or hashlib.sha256(content).hexdigest() != record.sha256
+    ):
+        raise _catalog_unavailable_http()
+    etag = f'"{record.sha256}"'
+    headers = {
+        "Cache-Control": "private, max-age=3600",
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if _etag_matches(request.headers.get("if-none-match"), record.sha256):
+        return Response(status_code=304, headers=headers)
+    return Response(content=content, media_type=record.media_type, headers=headers)
+
+
+@router.get("/catalog")
+async def get_integration_catalog(
+    patient_id: str,
+    request: Request,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Any:
+    """Signed official catalog + device catalog + caller-scoped overlay."""
+    resolved = await _load_available_catalog(db)
+    overlay_entries = await _active_overlay_entries(db, current_user, patient_id)
+    try:
+        payload = catalog_service.build_catalog_payload(
+            resolved,
+            patient_id=patient_id,
+            overlay_entries=overlay_entries,
+        )
+    except catalog_service.CatalogServiceError:
+        raise _catalog_unavailable_http() from None
+    etag = str(payload["catalogEtag"])
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(
+            status_code=304,
+            headers={"Cache-Control": "private, no-store", "ETag": f'"{etag}"'},
+        )
+    return JSONResponse(
+        content=payload,
+        headers={"Cache-Control": "private, no-store", "ETag": f'"{etag}"'},
+    )
 
 
 @router.get("/{domain}/documentation")
@@ -527,6 +687,11 @@ async def submit_config_flow(
         raise HTTPException(status_code=404, detail="Integration config flow not found")
 
     try:
+        await catalog_service.assert_integration_installable(db, domain)
+    except catalog_service.CatalogServiceError as exc:
+        raise _catalog_service_http_error(exc) from None
+
+    try:
         validated_config = await config_flow.validate_input(payload)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -714,6 +879,10 @@ async def _load_enabled_oauth(domain: str, db: AsyncSession):
     # Integrations are enabled by default — only an explicit admin disable blocks this.
     if await is_domain_disabled(db, domain):
         raise HTTPException(status_code=400, detail="Integration is not enabled by system admin.")
+    try:
+        await catalog_service.assert_integration_installable(db, domain)
+    except catalog_service.CatalogServiceError as exc:
+        raise _catalog_service_http_error(exc) from None
     provider = integration_registry.get_provider(domain)
     config_flow = integration_registry.get_config_flow(domain)
     if not provider or not config_flow:
@@ -2223,7 +2392,9 @@ async def _serve_signed_schema(
         raw, digest = _load_published_schema_bytes(schema_path)
     except OSError as e:
         logger.error("Published bridge schema unreadable for %s: %s", domain, e)
-        raise HTTPException(status_code=404, detail="No API schema published for this integration") from e
+        raise HTTPException(
+            status_code=404, detail="No API schema published for this integration"
+        ) from e
 
     etag = f'"sha256:{digest}"'
     headers = {

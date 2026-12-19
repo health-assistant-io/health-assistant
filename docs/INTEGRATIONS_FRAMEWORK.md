@@ -148,6 +148,93 @@ ON CONFLICT (domain) DO UPDATE SET is_enabled = true;
 
 ---
 
+## Official signed integration catalog and device catalog
+
+The bundled **official catalog** (`backend/app/extensions/catalog/catalog.json`
+— generated deterministically from the bundled `manifest.json` bytes plus the
+curated metadata and `devices.json`, Ed25519-signed and verified against
+`trust-anchor.json`) is the authority for integration metadata and the ranked
+device catalog, with the nested signature check, revocation list,
+key-rotation/offline-import policy and threat model documented in the
+catalog package (`backend/app/extensions/catalog/KEY_ROTATION.md`).
+
+### Effective resolution and fail-closed behaviour
+
+On every read the bundled catalog and frozen baseline snapshot are verified
+(`catalog.baselineSnapshotDigest == sha256(baseline.snapshot.json)`); a bundled
+signature/schema/baseline failure is logged CRITICAL and answers the typed
+`503 catalog_unavailable` on catalog endpoints — existing already-registered
+providers keep serving and the record platform is not taken down. When the
+instance source is `remote` or `offline`, the verified last-good cache is
+re-verified under the current anchor (a revoked/expired key or a tampered
+cache is discarded) before falling back to the bundled catalog. Permission
+authority (capabilities, data classes, version, compatibility) is re-derived
+from the image's bundled manifests; catalog text is display-only and remote
+submissions cannot change what an extension may access.
+
+### Source, guarded refresh, ordering and offline import
+
+The instance-level source lives in the singleton `integration_catalog_state`
+row (`key='default'`, JSONB `source`/`state`) — not `system_settings` — and
+every writer serialises on `SELECT … FOR UPDATE` of that row in the same
+transaction as the required audit row and one commit. Source modes are
+`bundled` (default), `remote` (validated https URL via the family source
+grammar) and `offline`.
+
+Remote refresh fetches **only** through `polite_http.polite_get` with a literal
+`NetGuardConfig(allowed_hosts=frozenset(), allow_private=False,
+block_private_ranges=True)` (the product's `INTEGRATION_ALLOW_PRIVATE` /
+`INTEGRATION_ALLOWED_HOSTS` hatches never apply), exact-host domain scope,
+DNS-rebinding pinning, redirect revalidation (max 2), robots/rate limits, JSON
+content-type required, 512 KiB response cap and a non-empty preflight
+resolution; every HTTP failure/truncation/schema/signature refusal is typed,
+audited and leaves the last-good cache untouched. Conditional GET
+(`ETag`/`Last-Modified`) treats `304` as a successful check that updates only
+`lastCheckedAt`.
+
+Documents are ordered by `(UTC-normalized generatedAt, catalogVersion)`:
+strictly newer replaces; an equal key with the same digest is an idempotent
+no-op (`lastCheckedAt` only); an equal key with a different digest is refused
+`catalog_conflict`; an older key is refused `catalog_stale`. Only an explicit
+SYSTEM_ADMIN offline import with `force=true` may install an older/conflicting
+document (`integration_catalog.import_forced`). Every accepted document merges
+its `revocations[]` into the monotone `state.knownRevocations` high-water set
+(≤2000 entries; never dropped by a newer/older document or by `reset`), and the
+effective revocation set is the union of bundled revocations, the active
+verified catalog and the high-water set. A revoked integration is refused for
+install/enable, not registered at boot, and existing ACTIVE instances are
+disabled (`integration.revoked_disable`, data preserved). `reset` restores
+`bundled` and clears the remote envelope/validators while preserving the
+`baseline` marker and `knownRevocations`.
+
+A Celery beat task (`refresh_integration_catalog`, every 6 hours) refreshes
+only when the source is `remote` and `autoRefresh` is enabled, guarded by the
+Redis single-flight lock `integration_catalog:refresh` (`SET token NX EX 300`,
+compare-and-delete release of the worker's own token; a held lock skips the
+tick). Admin operations (`GET/POST /api/v1/admin/integrations/catalog/{source,
+refresh,import,reset}`) are SYSTEM_ADMIN-only, audited and use the same locks,
+caps and verification path.
+
+### Surfaces
+
+- `GET /api/v1/integrations/catalog?patient_id=*` — session-gated,
+  schema-versioned verified catalog metadata + integration entries (with
+  bundled-manifest-derived capabilities/compatibility and T1
+  `requiresCoreUpgrade` notices) + embedded device catalog + the caller's
+  installed/enabled overlay scoped exactly like `/integrations/active`
+  (`user_id` + `patient_id`). `Cache-Control: private, no-store`, ETag with
+  `If-None-Match` 304 support; never tenant config, credentials or other
+  patients' rows.
+- `GET /api/v1/integrations/catalog/assets/{asset_id}` — serves only
+  manifest-listed PNG/WebP files from the bundled asset directory (id regex,
+  resolved-path confinement, size/sha256 checks); unknown/traversal ids answer
+  typed 404.
+- `GET /api/v1/admin/integrations/catalog/source` — safe source config and
+  derived status (no envelope, no secrets); `POST` updates it; `POST
+  /refresh`/`/import`/`/reset` perform the guarded operations above.
+
+---
+
 ## The imported-extension source lane
 
 Bundled T1 connectors are not the only lane: health persists the charter's

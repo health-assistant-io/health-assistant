@@ -88,6 +88,8 @@ discovery payload fields (see the bridge's api-reference table).
 | `POST /{domain}/oauth/start` · `GET /{domain}/oauth/callback` | user / state | The OAuth round-trip (SMART DCR + PKCE), provider must offer OAuth |
 | `GET /{domain}/documentation` | user | In-app docs (`docs/docs-tree.json` category lists) |
 | `GET /{domain}/schema` | user | Published sub-API schema (schema-capable bridges; today `health_assistant_bridge`) — no secrets |
+| `GET /integrations/catalog?patient_id=` · `GET /integrations/catalog/assets/{asset_id}` | user | Verified signed official catalog + device catalog + caller-scoped overlay / bundled asset serving |
+| `GET/POST /admin/integrations/catalog/source` · `POST /admin/integrations/catalog/{refresh,import,reset}` | SYSTEM_ADMIN | Catalog source config, guarded refresh, offline signed import, bundled reset (audited) |
 | `GET/POST /instance/{id}/proposals[...]` | owner / ADMIN+ | HITL proposal list / detail / resolve |
 | `POST /{domain}/notification-action/{iid}/{action_id}` | owner | Notification POST-action dispatch |
 | `POST /admin/integrations/{domain}/enable|disable` | SYSTEM_ADMIN | Admin gating |

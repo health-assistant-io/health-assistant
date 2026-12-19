@@ -137,6 +137,20 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             _abort_or_warn(e, "Official catalog baseline reconciliation")
 
+        # Signed official catalog startup verification (ADR-0089 §2): a
+        # bundled-signature/baseline failure is CRITICAL for catalog surfaces
+        # (typed unavailable) but must not take the record platform down —
+        # existing providers keep serving. Logged + audited by the service.
+        try:
+            catalog_status = await boot.verify_official_catalog()
+            if not catalog_status.get("available"):
+                logger.critical(
+                    "Official integration catalog unavailable at startup: %s",
+                    catalog_status.get("cause"),
+                )
+        except Exception as e:
+            logger.error("Official catalog startup verification failed: %s", e)
+
         try:
             await boot.initialize_integration_registry()
         except Exception as e:

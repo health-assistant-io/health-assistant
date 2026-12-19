@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "health",
-  "updated": "2026-12-09",
+  "updated": "2026-12-20",
   "capabilities": [
     {
       "id": "own-your-records",
@@ -658,6 +658,34 @@
         "web"
       ],
       "order": 68
+    },
+    {
+      "id": "verified-official-catalog",
+      "verb": "Browse a verified official integration and device catalog",
+      "summary": "A signed catalog bundled with the server lists official integrations and ranked health devices; a system admin can opt into a signed remote source with cached fallback and offline import.",
+      "category": "integrate",
+      "status": "shipped",
+      "proofs": [
+        "Catalog documents are Ed25519-verified against a shipped trust anchor before any parsing or persistence",
+        "Remote refresh requires a validated https URL and an SSRF-guarded fetch; failures keep the last-good or bundled catalog",
+        "Permissions and compatibility come from the bundled manifests, never from remote catalog text",
+        "Revocations disable affected integrations and refuse new installs; the catalogue API returns only the caller's own overlay"
+      ],
+      "links": [
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/integrations-framework"
+        },
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/api"
+        }
+      ],
+      "platforms": [
+        "selfhosted",
+        "web"
+      ],
+      "order": 69
     }
   ],
   "useCases": [

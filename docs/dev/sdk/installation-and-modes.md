@@ -59,6 +59,7 @@ Consequently:
 - The config-flow endpoints refuse **disabled** domains with
   `400 Integration is not enabled by system admin.`
 - Gating is `GET/POST /api/v1/admin/integrations[/{domain}/enable|disable]`
+  and the official catalog controls under `/api/v1/admin/integrations/catalog/*`
   server-side (SYSTEM_ADMIN); `GET /available` + `/active` are the user view.
 - The documentation endpoint deliberately does *not* check enablement
   (users read docs before enabling); the schema endpoint (`/schema`)

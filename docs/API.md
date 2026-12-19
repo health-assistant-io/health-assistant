@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 517 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
+> 524 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -909,6 +909,11 @@ All routes `SYSTEM_ADMIN`-only.
 | `GET` | `/admin/integrations` | `List[{domain, name, version, is_enabled, on_filesystem, description, categories, kind, capabilities}]` | Merges on-disk wire manifests (identity fields included) with DB state; stale DB-only domains carry `on_filesystem: false`. |
 | `POST` | `/admin/integrations/{domain}/enable` | `{message}` | Enable globally; creates `SystemIntegration` row + re-initializes the registry. |
 | `POST` | `/admin/integrations/{domain}/disable` | `{message}` | Disable globally. |
+| `GET` | `/admin/integrations/catalog/source` | `{source: {schemaVersion, mode, url, autoRefresh, refreshIntervalMinutes}, status: {available, source, catalogVersion, catalogDigest, verifiedKeyId, fetchedAt, lastCheckedAt, lastSuccessAt, lastError}}` | Safe catalog source + derived status (no envelope, no secrets). |
+| `POST` | `/admin/integrations/catalog/source` | `{result: "updated", source, status}` | Validates + persists source (https URL via the extension-source grammar, URL cleared/changed semantics); audited `integration_catalog.source_updated`; typed `400` on invalid config. |
+| `POST` | `/admin/integrations/catalog/refresh` | refresh status dict | Synchronous guarded refresh under the Redis single-flight lock; audited `refreshed`/`refresh_failed`/`state_cap_refused`; typed `409` when locked/not remote, `502`/`413`/`503` by failure code. |
+| `POST` | `/admin/integrations/catalog/import?force=false` | import status dict | Offline import of a bounded signed envelope (raw strict JSON envelope or `{document, force}` ≤576 KiB buffer, 512 KiB document cap); verify-before-parse; audited `imported` (+ `import_forced` when `force=true`); typed refusals leave last-good untouched. |
+| `POST` | `/admin/integrations/catalog/reset` | `{result: "reset", source, status}` | Restores bundled defaults, clears remote cache/validators but preserves the baseline marker and `knownRevocations`; audited `integration_catalog.reset`. |
 
 ---
 
@@ -1469,9 +1474,11 @@ systems that don't carry the platform JWT.
 |---|---|---|---|---|---|
 | `GET` | `/integrations/available` | any | — | `List[{domain, manifest}]` | Manifests of every integration the `SYSTEM_ADMIN` has enabled (`SystemIntegration.is_enabled == True`). |
 | `GET` | `/integrations/active?patient_id=*` | any | `patient_id` * | `List[{id, domain, instance_name, status, last_synced_at}]` | User's `UserIntegration` rows for a patient context. |
+| `GET` | `/integrations/catalog?patient_id=*` | any (`ls`) | `patient_id` * | schema-versioned `{schemaVersion, catalogEtag, catalog: {catalogVersion, catalogSchemaVersion, catalogDigest, source, verifiedKeyId, generatedAt, integrations[], devices}, overlay: {patientId, installed[]}}` | Verified signed official catalog + device catalog; overlay scoped exactly like `/active` (`user_id` + `patient_id`); `Cache-Control: private, no-store`; supports `If-None-Match` 304; typed `503 catalog_unavailable` when the bundled catalog fails verification. |
+| `GET` | `/integrations/catalog/assets/{asset_id}` | any (session) | — | PNG/WebP bytes | Serves only ids listed in the bundled asset manifest (id regex + path confinement + sha256/size checks); `Cache-Control: private, max-age=3600`, ETag/304; unknown/traversal → typed `404 catalog_asset_not_found`; `503 catalog_unavailable` when bundled verification fails. |
 | `GET` | `/integrations/{domain}/documentation?file=?` | any | — | markdown dict | Reads markdown docs (docs-tree.json → README.md → DOCS.md). Path-traversal mitigated. |
 | `GET` | `/integrations/{domain}/config-flow` | any | — | schema dict | The config UI schema. 400 if not enabled by admin, 404 if no config flow. |
-| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). |
+| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). Revoked integrations answer typed `409 integration_revoked`; catalog-unavailable answers `503 catalog_unavailable`. |
 
 ### OAuth (Authorization Code + PKCE)
 
