@@ -13,6 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Signed official integration catalog artifact and verification layer.**
+  Added deterministic canonical JSON (`app/extensions/catalog/canonical.py`),
+  Ed25519 detached sign/verify and a fail-closed trust-anchor loader with key
+  status/validity/revocation rules and typed refusal codes
+  (`signing.py`), a typed verify-before-parse catalog parser
+  (`parse_catalog.py`), the curated metadata source (`curated.json`), bundled
+  placeholder icon assets, the provisional shipped trust anchor and signed
+  `catalog.json` (7 bundled integrations, 5 planned stubs, 32 devices,
+  revocations empty), a frozen pre-ledger baseline snapshot
+  (`baseline.snapshot.json`/`baseline.py`), and
+  `scripts/generate_integration_catalog.py --write/--check` with the CI drift
+  gate. No DB, API, consent, mobile or UI surfaces yet; production signing key
+  provisioning (HITL-1) remains required before release.
 - **Ranked device catalog content and validator.** Added the curated
   `device_catalog` package (`backend/app/extensions/catalog/`) with
   `devices.json` (32 model-level wearable and home-medical devices across six
