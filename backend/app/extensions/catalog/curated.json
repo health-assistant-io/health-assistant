@@ -7,7 +7,10 @@
       "id": "dev-dummy",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["developer", "data"],
+      "categories": [
+        "developer",
+        "data"
+      ],
       "display": {
         "title": "Developer Dummy Data",
         "summary": "Reference extension exercising every SDK capability — the contract test-bed.",
@@ -22,7 +25,9 @@
       "id": "dexcom",
       "tier": "Official",
       "availability": "planned",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "Dexcom",
         "summary": "Continuous glucose monitoring (CGM) connector — planned.",
@@ -37,7 +42,9 @@
       "id": "fhir-client",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "FHIR Client (Keyed Pull)",
         "summary": "Pull-only FHIR R4 sync from a token-issuing external server.",
@@ -52,7 +59,9 @@
       "id": "fhir-server",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "FHIR Server (Hospital Sync)",
         "summary": "Two-way FHIR R4 sync with a hospital or personal health record.",
@@ -67,7 +76,9 @@
       "id": "google-health",
       "tier": "Official",
       "availability": "planned",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "Google Health",
         "summary": "Google Health API v4 connector — planned.",
@@ -82,7 +93,10 @@
       "id": "health-assistant-bridge",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["data", "productivity"],
+      "categories": [
+        "data",
+        "productivity"
+      ],
       "display": {
         "title": "Health Assistant Bridge",
         "summary": "Signed two-way API for mobile apps and custom clients.",
@@ -97,7 +111,10 @@
       "id": "mcp-client",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["developer", "productivity"],
+      "categories": [
+        "developer",
+        "productivity"
+      ],
       "display": {
         "title": "MCP Client",
         "summary": "Expose Model Context Protocol server tools in the chat.",
@@ -112,7 +129,9 @@
       "id": "omron",
       "tier": "Official",
       "availability": "planned",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "Omron",
         "summary": "Omron blood-pressure cloud connector — planned.",
@@ -127,7 +146,9 @@
       "id": "oura",
       "tier": "Official",
       "availability": "planned",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "Oura",
         "summary": "Oura cloud connector — planned.",
@@ -142,7 +163,10 @@
       "id": "webhook",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["data", "productivity"],
+      "categories": [
+        "data",
+        "productivity"
+      ],
       "display": {
         "title": "Universal Webhook",
         "summary": "Receive data from any app or script via signed HTTP POST.",
@@ -157,7 +181,9 @@
       "id": "whoop",
       "tier": "Official",
       "availability": "planned",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "WHOOP",
         "summary": "WHOOP cloud connector — planned.",
@@ -172,11 +198,13 @@
       "id": "withings",
       "tier": "Official",
       "availability": "bundled",
-      "categories": ["data"],
+      "categories": [
+        "data"
+      ],
       "display": {
         "title": "Withings",
-        "summary": "OAuth2 sync of Withings scale, blood-pressure and activity-tracker measurements.",
-        "description": "OAuth2 wearable connector for Withings: pulls the account's measure categories (weight, body composition, blood pressure, heart rate, SpO2, temperature) into the ingest funnel through the user's own Withings partner app. The sealed oauth2 credential refreshes before every pull and a failed or revoked refresh fails closed before any data call. Sleep and activity are not wired yet."
+        "summary": "OAuth2 sync of Withings scale, blood-pressure, sleep and activity measurements.",
+        "description": "OAuth2 wearable connector for Withings: pulls measure categories (weight, body composition, blood pressure, heart rate, SpO2, temperature), sleep summaries and stage series, and daily activity through the user's own Withings partner app. The sealed oauth2 credential refreshes before every pull and fails closed on refresh failure. Existing instances re-authorize once for sleep and activity."
       },
       "icon": "withings",
       "screenshots": [],

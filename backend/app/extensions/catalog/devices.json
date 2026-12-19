@@ -7,11 +7,23 @@
       "vendor": "apple",
       "model": "Apple Watch",
       "category": "wearables",
-      "aliases": ["Apple Watch Series", "Apple Watch Ultra", "Apple Watch SE"],
+      "aliases": [
+        "Apple Watch Series",
+        "Apple Watch Ultra",
+        "Apple Watch SE"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "ios", "kind": "healthkit", "status": "planned" },
-        { "platform": "ios", "kind": "apple_export", "status": "planned" }
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "apple_export",
+          "status": "planned"
+        }
       ],
       "notes": "No Android route: Apple Watch pairs only with iPhone. HealthKit is planned with the future iOS app; Apple Health export import is planned. Apple exposes no public server-side Health API."
     },
@@ -20,10 +32,17 @@
       "vendor": "samsung",
       "model": "Samsung Galaxy Watch",
       "category": "wearables",
-      "aliases": ["Galaxy Watch", "Galaxy Watch Ultra"],
+      "aliases": [
+        "Galaxy Watch",
+        "Galaxy Watch Ultra"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        }
       ],
       "companionApps": {
         "android": {
@@ -38,11 +57,24 @@
       "vendor": "garmin",
       "model": "Garmin Forerunner / Venu / Fenix",
       "category": "wearables",
-      "aliases": ["Forerunner", "Venu", "Fenix", "Instinct"],
+      "aliases": [
+        "Forerunner",
+        "Venu",
+        "Fenix",
+        "Instinct"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -57,12 +89,28 @@
       "vendor": "google",
       "model": "Google Pixel Watch",
       "category": "wearables",
-      "aliases": ["Pixel Watch"],
+      "aliases": [
+        "Pixel Watch"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "android", "kind": "cloud", "integrationId": "google-health", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "google-health", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "google-health",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "google-health",
+          "status": "planned"
+        }
       ],
       "notes": "Health Connect relay via the Fitbit/Google Health companion app; the companion app package may change with the Fitbit-to-Google Health transition (re-check at release). Google Health API v4 cloud connector planned; the Fitbit Web API was reported retired — verify."
     },
@@ -71,13 +119,36 @@
       "vendor": "fitbit",
       "model": "Fitbit Charge / Versa / Sense / Inspire",
       "category": "wearables",
-      "aliases": ["Fitbit Charge", "Fitbit Versa", "Fitbit Sense", "Fitbit Inspire"],
+      "aliases": [
+        "Fitbit Charge",
+        "Fitbit Versa",
+        "Fitbit Sense",
+        "Fitbit Inspire"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" },
-        { "platform": "android", "kind": "cloud", "integrationId": "google-health", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "google-health", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "google-health",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "google-health",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -92,11 +163,22 @@
       "vendor": "huawei",
       "model": "Huawei Watch",
       "category": "wearables",
-      "aliases": ["Huawei Watch GT", "Huawei Watch Fit"],
+      "aliases": [
+        "Huawei Watch GT",
+        "Huawei Watch Fit"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "android", "kind": "gadgetbridge", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "gadgetbridge",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Huawei Health to Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path. No direct Huawei cloud connector."
     },
@@ -105,11 +187,23 @@
       "vendor": "polar",
       "model": "Polar Vantage / Grit / Ignite",
       "category": "wearables",
-      "aliases": ["Polar Vantage", "Polar Grit X", "Polar Ignite"],
+      "aliases": [
+        "Polar Vantage",
+        "Polar Grit X",
+        "Polar Ignite"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -124,13 +218,35 @@
       "vendor": "withings",
       "model": "Withings ScanWatch",
       "category": "wearables",
-      "aliases": ["ScanWatch", "ScanWatch 2", "ScanWatch Light"],
+      "aliases": [
+        "ScanWatch",
+        "ScanWatch 2",
+        "ScanWatch Light"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -138,20 +254,41 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector is supported for mapped measure categories (heart rate, SpO2, temperature, weight, blood pressure); sleep and activity series are not wired yet. Health Connect relay via the Withings app."
+      "notes": "Withings cloud connector maps measures (heart rate, SpO2, temperature, weight, blood pressure), sleep summaries/stages and daily activity. Health Connect relay via the Withings app."
     },
     {
       "id": "oura-ring",
       "vendor": "oura",
       "model": "Oura Ring",
       "category": "rings_bands",
-      "aliases": ["Oura Ring Gen3", "Oura Ring 4"],
+      "aliases": [
+        "Oura Ring Gen3",
+        "Oura Ring 4"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" },
-        { "platform": "android", "kind": "cloud", "integrationId": "oura", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "oura", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "oura",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "oura",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -166,13 +303,35 @@
       "vendor": "whoop",
       "model": "WHOOP Strap",
       "category": "rings_bands",
-      "aliases": ["WHOOP 4.0", "WHOOP 5.0", "WHOOP MG"],
+      "aliases": [
+        "WHOOP 4.0",
+        "WHOOP 5.0",
+        "WHOOP MG"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" },
-        { "platform": "android", "kind": "cloud", "integrationId": "whoop", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "whoop", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "whoop",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "whoop",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -187,11 +346,22 @@
       "vendor": "ultrahuman",
       "model": "Ultrahuman Ring AIR",
       "category": "rings_bands",
-      "aliases": ["Ultrahuman Ring", "Ring AIR"],
+      "aliases": [
+        "Ultrahuman Ring",
+        "Ring AIR"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Ultrahuman app Health Connect and HealthKit write support is unverified. No direct cloud connector planned."
     },
@@ -200,12 +370,29 @@
       "vendor": "xiaomi",
       "model": "Xiaomi Smart Band",
       "category": "rings_bands",
-      "aliases": ["Mi Band", "Smart Band 8", "Smart Band 9", "Smart Band 10"],
+      "aliases": [
+        "Mi Band",
+        "Smart Band 8",
+        "Smart Band 9",
+        "Smart Band 10"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "android", "kind": "gadgetbridge", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "gadgetbridge",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Mi Fitness/Zepp Life Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path."
     },
@@ -214,12 +401,27 @@
       "vendor": "amazfit",
       "model": "Amazfit Band / Bip",
       "category": "rings_bands",
-      "aliases": ["Amazfit Bip", "Amazfit Band"],
+      "aliases": [
+        "Amazfit Bip",
+        "Amazfit Band"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "android", "kind": "gadgetbridge", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "gadgetbridge",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Zepp app Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path."
     },
@@ -228,11 +430,22 @@
       "vendor": "huawei",
       "model": "Huawei Band",
       "category": "rings_bands",
-      "aliases": ["Huawei Band 9", "Huawei Band 10"],
+      "aliases": [
+        "Huawei Band 9",
+        "Huawei Band 10"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "android", "kind": "gadgetbridge", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "gadgetbridge",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Huawei Health to Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path."
     },
@@ -241,13 +454,33 @@
       "vendor": "omron",
       "model": "Omron Evolv",
       "category": "blood_pressure",
-      "aliases": ["HEM-7600T"],
+      "aliases": [
+        "HEM-7600T"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" },
-        { "platform": "android", "kind": "cloud", "integrationId": "omron", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "omron", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "omron",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "omron",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -262,13 +495,34 @@
       "vendor": "omron",
       "model": "Omron M7 Intelli IT",
       "category": "blood_pressure",
-      "aliases": ["HEM-7361T", "Omron 10 Series"],
+      "aliases": [
+        "HEM-7361T",
+        "Omron 10 Series"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" },
-        { "platform": "android", "kind": "cloud", "integrationId": "omron", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "omron", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "omron",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "omron",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -283,13 +537,34 @@
       "vendor": "withings",
       "model": "Withings BPM Connect",
       "category": "blood_pressure",
-      "aliases": ["BPM Connect", "WPM05"],
+      "aliases": [
+        "BPM Connect",
+        "WPM05"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -304,13 +579,33 @@
       "vendor": "withings",
       "model": "Withings BPM Core",
       "category": "blood_pressure",
-      "aliases": ["BPM Core"],
+      "aliases": [
+        "BPM Core"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -325,13 +620,34 @@
       "vendor": "withings",
       "model": "Withings Body+",
       "category": "scales_body",
-      "aliases": ["Body+", "WBS05"],
+      "aliases": [
+        "Body+",
+        "WBS05"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -346,13 +662,33 @@
       "vendor": "withings",
       "model": "Withings Body Comp",
       "category": "scales_body",
-      "aliases": ["Body Comp"],
+      "aliases": [
+        "Body Comp"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -367,11 +703,21 @@
       "vendor": "renpho",
       "model": "Renpho Smart Body Fat Scale",
       "category": "scales_body",
-      "aliases": ["Renpho Health scale"],
+      "aliases": [
+        "Renpho Health scale"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Renpho Health app Health Connect write support varies by model and region. No direct cloud connector."
     },
@@ -380,11 +726,21 @@
       "vendor": "eufy",
       "model": "Eufy Smart Scale",
       "category": "scales_body",
-      "aliases": ["Eufy Smart Scale P2"],
+      "aliases": [
+        "Eufy Smart Scale P2"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: EufyLife app Health Connect write support varies by model and region. No direct cloud connector."
     },
@@ -393,11 +749,22 @@
       "vendor": "tanita",
       "model": "Tanita Body Composition Scale",
       "category": "scales_body",
-      "aliases": ["Tanita BC-401", "Tanita RD-545"],
+      "aliases": [
+        "Tanita BC-401",
+        "Tanita RD-545"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Tanita app Health Connect write support varies by model and region. No direct cloud connector."
     },
@@ -406,12 +773,28 @@
       "vendor": "dexcom",
       "model": "Dexcom G7",
       "category": "cgm_glucose",
-      "aliases": ["G7"],
+      "aliases": [
+        "G7"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "dexcom", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "dexcom", "status": "planned" },
-        { "platform": "android", "kind": "health_connect", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "dexcom",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "dexcom",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -426,11 +809,23 @@
       "vendor": "dexcom",
       "model": "Dexcom G6",
       "category": "cgm_glucose",
-      "aliases": ["G6"],
+      "aliases": [
+        "G6"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "dexcom", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "dexcom", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "dexcom",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "dexcom",
+          "status": "planned"
+        }
       ],
       "notes": "Dexcom API v3 partner application in progress — cloud route planned. Health Connect relay is not assumed for G6."
     },
@@ -439,11 +834,23 @@
       "vendor": "dexcom",
       "model": "Dexcom One",
       "category": "cgm_glucose",
-      "aliases": ["Dexcom One+"],
+      "aliases": [
+        "Dexcom One+"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "dexcom", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "dexcom", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "dexcom",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "dexcom",
+          "status": "planned"
+        }
       ],
       "notes": "Dexcom API v3 eligibility varies by region and model (Dexcom One) — verify before shipping; cloud route planned."
     },
@@ -452,12 +859,26 @@
       "vendor": "abbott",
       "model": "FreeStyle Libre 2",
       "category": "cgm_glucose",
-      "aliases": ["Libre 2"],
+      "aliases": [
+        "Libre 2"
+      ],
       "availability": "planned",
       "routes": [
-        { "platform": "android", "kind": "cloud", "status": "no_public_api" },
-        { "platform": "ios", "kind": "cloud", "status": "no_public_api" },
-        { "platform": "android", "kind": "health_connect", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "status": "no_public_api"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "status": "no_public_api"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        }
       ],
       "notes": "No public patient API; cloud route is clinic/aggregator only and no direct connector is planned. Health Connect relay is not assumed — verify in region/app. Catalog availability marked planned."
     },
@@ -466,12 +887,26 @@
       "vendor": "abbott",
       "model": "FreeStyle Libre 3",
       "category": "cgm_glucose",
-      "aliases": ["Libre 3"],
+      "aliases": [
+        "Libre 3"
+      ],
       "availability": "planned",
       "routes": [
-        { "platform": "android", "kind": "cloud", "status": "no_public_api" },
-        { "platform": "ios", "kind": "cloud", "status": "no_public_api" },
-        { "platform": "android", "kind": "health_connect", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "status": "no_public_api"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "status": "no_public_api"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        }
       ],
       "notes": "No public patient API; cloud route is clinic/aggregator only and no direct connector is planned. Health Connect relay is not assumed — verify in region/app. Catalog availability marked planned."
     },
@@ -480,13 +915,33 @@
       "vendor": "withings",
       "model": "Withings Thermo",
       "category": "oximetry_thermometry",
-      "aliases": ["Withings Thermo smart thermometer"],
+      "aliases": [
+        "Withings Thermo smart thermometer"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "supported" },
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "supported"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "via_relay"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "companionApps": {
         "android": {
@@ -501,13 +956,33 @@
       "vendor": "withings",
       "model": "Withings BeamO",
       "category": "oximetry_thermometry",
-      "aliases": ["BeamO"],
+      "aliases": [
+        "BeamO"
+      ],
       "availability": "planned",
       "routes": [
-        { "platform": "android", "kind": "cloud", "integrationId": "withings", "status": "planned" },
-        { "platform": "ios", "kind": "cloud", "integrationId": "withings", "status": "planned" },
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "integrationId": "withings",
+          "status": "planned"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Withings BeamO availability and measure exposure through the Withings API are unverified — verify before listing as available; cloud route planned."
     },
@@ -516,12 +991,27 @@
       "vendor": "masimo",
       "model": "Masimo MightySat",
       "category": "oximetry_thermometry",
-      "aliases": ["MightySat Rx", "MightySat Medical"],
+      "aliases": [
+        "MightySat Rx",
+        "MightySat Medical"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "cloud", "status": "no_public_api" },
-        { "platform": "ios", "kind": "cloud", "status": "no_public_api" },
-        { "platform": "android", "kind": "health_connect", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "cloud",
+          "status": "no_public_api"
+        },
+        {
+          "platform": "ios",
+          "kind": "cloud",
+          "status": "no_public_api"
+        },
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        }
       ],
       "notes": "No public patient API for Masimo MightySat; Health Connect relay via the Masimo app is unverified — verify before shipping."
     },
@@ -530,11 +1020,22 @@
       "vendor": "wellue",
       "model": "Wellue O2Ring",
       "category": "oximetry_thermometry",
-      "aliases": ["O2Ring", "Wellue SleepU"],
+      "aliases": [
+        "O2Ring",
+        "Wellue SleepU"
+      ],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "planned" },
-        { "platform": "ios", "kind": "healthkit", "status": "planned" }
+        {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "planned"
+        },
+        {
+          "platform": "ios",
+          "kind": "healthkit",
+          "status": "planned"
+        }
       ],
       "notes": "Verify before shipping: Wellue app Health Connect and HealthKit write support is unverified; no public cloud API is assumed."
     }

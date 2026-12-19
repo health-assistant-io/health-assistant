@@ -6,6 +6,7 @@ import argparse
 import copy
 import hashlib
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -950,7 +951,7 @@ def test_generator_check_fails_when_a_bundled_manifest_changes(tmp_path: Path, m
     shutil.copytree(BUILTIN_DIR, copied, ignore=shutil.ignore_patterns("__pycache__"))
     withings_manifest = copied / "withings" / "manifest.json"
     original = withings_manifest.read_bytes()
-    changed = original.replace(b'"version": "1.0.0"', b'"version": "1.1.0"')
+    changed = re.sub(rb'"version": "[^"]+"', b'"version": "99.0.0"', original, count=1)
     assert changed != original
     withings_manifest.write_bytes(changed)
     monkeypatch.setattr(module, "BUILTIN_DIR", copied)
