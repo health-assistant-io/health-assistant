@@ -4,7 +4,7 @@
   "kind": "connector",
   "id": "withings",
   "version": "1.1.0",
-  "description": "OAuth2 Withings connector: pulls scale/body, blood pressure, heart-rate, SpO2 and temperature measures, daily activity summaries (steps, distance, calories, heart rate), and sleep summaries + stage series into the ingest funnel via your own partner app. The sealed oauth2 credential refreshes before each pull. Sleep/activity need user.activity scope; legacy instances keep pulling measures.",
+  "description": "OAuth2 Withings connector: pulls scale/body, blood pressure, heart-rate, SpO2 and temperature measures, daily activity summaries (steps, distance, calories, heart rate), and sleep summaries + stage series into the ingest funnel via your own partner app. The sealed oauth2 credential refreshes before each pull. Sleep/activity need user.activity scope; existing instances keep pulling measures.",
   "docs": "docs/docs-tree.json",
   "author": "Health Assistant Core",
   "license": "Apache-2.0",
