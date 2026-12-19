@@ -40,8 +40,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the 6-hour Celery beat `refresh_integration_catalog` with Redis
   `integration_catalog:refresh` single-flight lock (compare-and-delete own
   token), boot/startup catalog verification, route-gate/authz/admin-surface
-  manifests, docs and tests. No frontend UI, bridge route, Dexcom or Android
-  changes yet.
+  manifests, docs and tests. Offline import switches the source to `offline`
+  under the row lock so the imported catalog is effective immediately, remote
+  fetches run outside the `FOR UPDATE` lock and are re-evaluated against the
+  fresh source/state, a persistent per-host token bucket plus DB-backed admin
+  minimum interval throttle refreshes, the worker honours
+  `refreshIntervalMinutes`, and a cached post-load revocation guard blocks
+  revoked provider execution in every process. T1 newer-version notice fields
+  (`updateAvailable`/`requiresCoreUpgrade`) are deferred to W2. No frontend
+  UI, bridge route, Dexcom or Android changes yet.
 - **Signed official integration catalog artifact and verification layer.**
   Added deterministic canonical JSON (`app/extensions/catalog/canonical.py`),
   Ed25519 detached sign/verify and a fail-closed trust-anchor loader with key

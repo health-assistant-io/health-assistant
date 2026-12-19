@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -18,9 +20,11 @@ from app.services.integration import catalog_service
 from tests._auth_helpers import make_user_headers
 from tests._catalog_testing import (
     clear_catalog_state,
+    combined_anchor,
     revocation_record,
     shipped_envelope_bytes,
     shipped_envelope_dict,
+    signed_document,
 )
 
 REMOTE_URL = "https://catalog-admin.example.test/integrations.json"
@@ -345,6 +349,8 @@ async def test_admin_refresh_lock_held_not_configured_and_failure_keep_last_good
 async def test_admin_refresh_success_and_oversize_audit(
     async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
 ):
+    clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
+    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
     updated = await async_client.post(
         "/api/v1/admin/integrations/catalog/source",
         json={
@@ -394,6 +400,7 @@ async def test_admin_refresh_success_and_oversize_audit(
         for row in audits
     )
 
+    clock[0] = clock[0] + timedelta(seconds=61)
     monkeypatch.setattr(
         catalog_service,
         "acquire_catalog_refresh_lock",
@@ -423,3 +430,131 @@ async def test_admin_refresh_success_and_oversize_audit(
         and (row.new_value or {}).get("code") == "catalog_state_oversize"
         for row in cap_audits
     )
+
+
+@pytest.mark.asyncio
+async def test_admin_refresh_min_interval_throttles_rapid_calls(
+    async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
+):
+    clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
+    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    updated = await async_client.post(
+        "/api/v1/admin/integrations/catalog/source",
+        json={
+            "mode": "remote",
+            "url": REMOTE_URL,
+            "autoRefresh": True,
+            "refreshIntervalMinutes": 360,
+        },
+        headers=system_admin_headers,
+    )
+    assert updated.status_code == 200
+    verified = catalog_service.verify_catalog_document(shipped_envelope_bytes())
+    fetch = AsyncMock(
+        return_value=(
+            "verified",
+            {
+                "catalog": verified,
+                "envelope": shipped_envelope_dict(),
+                "etag": None,
+                "lastModified": None,
+            },
+        )
+    )
+    monkeypatch.setattr(catalog_service, "_fetch_catalog_document", fetch)
+    acquire = AsyncMock(side_effect=[(True, "tok-a"), (True, "tok-b"), (True, "tok-c")])
+    release = AsyncMock()
+    monkeypatch.setattr(catalog_service, "acquire_catalog_refresh_lock", acquire)
+    monkeypatch.setattr(catalog_service, "release_catalog_refresh_lock", release)
+
+    first = await async_client.post(
+        "/api/v1/admin/integrations/catalog/refresh", headers=system_admin_headers
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "refreshed"
+    assert fetch.await_count == 1
+
+    throttled = await async_client.post(
+        "/api/v1/admin/integrations/catalog/refresh", headers=system_admin_headers
+    )
+    assert throttled.status_code == 429
+    assert throttled.json()["detail"]["code"] == "catalog_refresh_rate_limited"
+    assert fetch.await_count == 1
+    assert release.await_count == 2
+
+    clock[0] = clock[0] + timedelta(seconds=61)
+    later = await async_client.post(
+        "/api/v1/admin/integrations/catalog/refresh", headers=system_admin_headers
+    )
+    assert later.status_code == 200, later.text
+    assert later.json()["status"] == "unchanged"
+    assert fetch.await_count == 2
+    assert release.await_count == 3
+
+
+@pytest.mark.asyncio
+async def test_offline_import_is_effective_from_bundled_and_after_reset(
+    async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
+):
+    test_anchor = combined_anchor()
+    original_load = catalog_service.load_verified_catalog
+
+    def _load_with_test_anchor(source, anchor=None, **kwargs):
+        return original_load(source, test_anchor if anchor is None else anchor, **kwargs)
+
+    monkeypatch.setattr(catalog_service, "load_verified_catalog", _load_with_test_anchor)
+    raw, signed = signed_document(
+        catalog_version="2026-12-20.42", generated_at="2026-12-20T06:00:00Z"
+    )
+    imported_version = signed["catalogVersion"]
+    imported_digest = catalog_service.verify_catalog_document(
+        raw, anchor=test_anchor, now=datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+    ).catalog_digest
+    patient_id = str(uuid.uuid4())
+
+    async def catalog_view() -> dict:
+        response = await async_client.get(
+            f"/api/v1/integrations/catalog?patient_id={patient_id}",
+            headers=system_admin_headers,
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["catalog"]
+
+    before = await catalog_view()
+    assert before["source"] == "bundled"
+    assert before["catalogVersion"] != imported_version
+
+    first_import = await async_client.post(
+        "/api/v1/admin/integrations/catalog/import",
+        content=raw,
+        headers={**system_admin_headers, "content-type": "application/json"},
+    )
+    assert first_import.status_code == 200, first_import.text
+    assert first_import.json()["status"] == "imported"
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        assert row.source["mode"] == "offline"
+    after_import = await catalog_view()
+    assert after_import["source"] == "offline"
+    assert after_import["catalogVersion"] == imported_version
+    assert after_import["catalogDigest"] == imported_digest
+
+    reset = await async_client.post(
+        "/api/v1/admin/integrations/catalog/reset", headers=system_admin_headers
+    )
+    assert reset.status_code == 200
+    after_reset = await catalog_view()
+    assert after_reset["source"] == "bundled"
+    assert after_reset["catalogVersion"] != imported_version
+
+    second_import = await async_client.post(
+        "/api/v1/admin/integrations/catalog/import",
+        content=raw,
+        headers={**system_admin_headers, "content-type": "application/json"},
+    )
+    assert second_import.status_code == 200, second_import.text
+    assert second_import.json()["status"] == "imported"
+    after_reset_import = await catalog_view()
+    assert after_reset_import["source"] == "offline"
+    assert after_reset_import["catalogVersion"] == imported_version
+    assert after_reset_import["catalogDigest"] == imported_digest

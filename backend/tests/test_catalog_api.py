@@ -124,6 +124,8 @@ async def test_catalog_payload_verified_scoped_and_no_secrets(
     assert withings["installed"] is True
     assert withings["enabled"] is True
     assert withings["revoked"] is False
+    assert "updateAvailable" not in withings
+    assert "requiresCoreUpgrade" not in withings
     assert withings["display"]["title"]
     assert withings["icon"] == "withings"
 
@@ -307,3 +309,90 @@ async def test_revoked_integration_cannot_be_installed(catalog_context):
     assert exc.value.detail["code"] == "integration_revoked"
     assert exc.value.detail["reasonKey"] == "security_revoked"
     flow.validate_input.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_revoked_provider_execution_is_blocked_with_audit(catalog_context):
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from fastapi import HTTPException
+    from sqlalchemy import select
+
+    from app.models.audit_model import AuditEvent
+    from app.models.enums import IntegrationStatus
+    from app.models.user_integration import UserIntegration
+
+    owner = catalog_context["owner"]
+    async with AsyncSessionLocal() as db:
+        integration = (
+            (
+                await db.execute(
+                    select(UserIntegration).where(
+                        UserIntegration.user_id == owner["user_id"],
+                        UserIntegration.patient_id == owner["patient_id"],
+                        UserIntegration.provider == "withings",
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        assert integration is not None
+        integration_id = integration.id
+        row = await load_or_create_catalog_state(db)
+        row.state = {
+            "schemaVersion": 1,
+            "source": "bundled",
+            "knownRevocations": [revocation_record("withings", reason_key="security_revoked")],
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "state")
+        await db.commit()
+
+    provider = MagicMock()
+    provider.execute_custom_action = AsyncMock(return_value={"ok": True})
+    current_user = TokenData(
+        user_id=owner["user_id"],
+        tenant_id=owner["tenant_id"],
+        role="USER",
+    )
+    async with AsyncSessionLocal() as db:
+        with (
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_provider",
+                return_value=provider,
+            ),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await integrations_endpoint.execute_custom_action(
+                integration_id=str(integration_id),
+                action_id="probe",
+                patient_id=str(owner["patient_id"]),
+                payload=None,
+                current_user=current_user,
+                db=db,
+            )
+    assert exc.value.status_code == 409
+    assert exc.value.detail["code"] == "integration_revoked"
+    assert exc.value.detail["reasonKey"] == "security_revoked"
+    provider.execute_custom_action.assert_not_awaited()
+
+    async with AsyncSessionLocal() as db:
+        integration = await db.get(UserIntegration, integration_id)
+        assert integration is not None
+        assert integration.status == IntegrationStatus.ERROR
+        audits = list(
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "integration.revoked_disable",
+                        AuditEvent.resource_id == integration_id,
+                    )
+                )
+            ).scalars()
+        )
+    assert len(audits) == 1
+    assert (audits[0].new_value or {})["reasonKey"] == "security_revoked"
+    assert (audits[0].new_value or {})["trigger"] == "post_load_execution_check"

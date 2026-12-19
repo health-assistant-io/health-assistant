@@ -323,6 +323,47 @@ def _catalog_unavailable_http() -> HTTPException:
     )
 
 
+async def _guard_revoked_provider(
+    db: AsyncSession,
+    integration: Any,
+    domain: str,
+    *,
+    machine: bool = False,
+) -> None:
+    """Cross-process post-load guard: never execute a revoked provider."""
+    reason = await catalog_service.revoked_reason_for_provider(db, str(domain))
+    if reason is None:
+        return
+    if integration is not None and getattr(integration, "status", None) == IntegrationStatus.ACTIVE:
+        from app.services.audit.audit_service import log_audit_action
+
+        integration.status = IntegrationStatus.ERROR
+        await log_audit_action(
+            tenant_id=getattr(integration, "tenant_id", None),
+            user_id=getattr(integration, "user_id", None),
+            action="integration.revoked_disable",
+            resource_type="user_integration",
+            resource_id=getattr(integration, "id", None),
+            outcome="ok",
+            new_value={
+                "provider": str(domain),
+                "reasonKey": reason,
+                "trigger": "post_load_execution_check",
+            },
+            required=True,
+            session=db,
+        )
+        await db.commit()
+    raise HTTPException(
+        status_code=403 if machine else 409,
+        detail={
+            "code": "integration_revoked",
+            "reasonKey": reason,
+            "message": "This integration has been revoked.",
+        },
+    )
+
+
 def _etag_matches(if_none_match: str | None, etag: str) -> bool:
     if not if_none_match:
         return False
@@ -1478,6 +1519,7 @@ async def execute_custom_action(
         raise HTTPException(status_code=404, detail="Integration not found")
 
     domain = integration.provider
+    await _guard_revoked_provider(db, integration, domain)
     provider = integration_registry.get_provider(domain)
     if not provider:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
@@ -1537,6 +1579,7 @@ async def execute_notification_action(
     if integration.provider != domain:
         raise HTTPException(status_code=400, detail="Integration domain mismatch")
 
+    await _guard_revoked_provider(db, integration, domain)
     provider = integration_registry.get_provider(domain)
     if provider is None:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
@@ -1877,6 +1920,7 @@ async def sync_integration(
         raise HTTPException(status_code=404, detail="Active integration not found")
 
     domain = integration.provider
+    await _guard_revoked_provider(db, integration, domain)
     provider = integration_registry.get_provider(domain)
     if not provider:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
@@ -2153,6 +2197,8 @@ async def integration_webhook(
     # The secret is proven — the rest of the webhook runs under the
     # integration's tenant (ADR 0054 Phase 5).
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
+
+    await _guard_revoked_provider(db, integration, domain, machine=True)
 
     from app.models.enums import IntegrationSyncErrorClass
     from app.models.user_integration import IntegrationSyncLog
@@ -2559,6 +2605,8 @@ async def integration_api_proxy(
     # The secret is proven — the rest of the proxy runs under the
     # integration's tenant (ADR 0054 Phase 5).
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
+
+    await _guard_revoked_provider(db, integration, domain, machine=True)
 
     # BRG-028: the signed schema artifact shares the HMAC base path. It is a
     # virtual route (not a ``_ROUTES`` row), so intercept it here — after

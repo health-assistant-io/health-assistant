@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.extensions import polite_http
-from app.extensions.catalog.baseline import load_baseline_snapshot
+from app.extensions.catalog.baseline import baseline_snapshot_path, load_baseline_snapshot
 from app.extensions.catalog.canonical import CanonicalJSONError, canonical_bytes, loads_strict
 from app.extensions.catalog.device_catalog import DeviceCatalog
 from app.extensions.catalog.parse_catalog import (
@@ -49,6 +49,7 @@ from app.extensions.catalog.signing import (
     TrustAnchor,
     normalize_timestamp,
     parse_rfc3339_utc,
+    trust_anchor_path,
 )
 from app.extensions.extension_sources import SourceRefError, parse_url
 from app.extensions.polite_http import NetGuardConfig, PoliteHttpConfig, PoliteResponse
@@ -75,6 +76,7 @@ MAX_ERROR_MESSAGE_CHARS = 200
 MAX_IMPORT_BODY_BYTES = MAX_CATALOG_BYTES + 64 * 1024
 CATALOG_REFRESH_LOCK_KEY = "integration_catalog:refresh"
 CATALOG_REFRESH_LOCK_TTL_SECONDS = 300
+CATALOG_ADMIN_REFRESH_MIN_INTERVAL_SECONDS = 60
 
 CATALOG_NET_GUARD = NetGuardConfig(
     allowed_hosts=frozenset(),
@@ -89,6 +91,11 @@ CATALOG_MAX_REDIRECTS = 2
 CATALOG_RESPECT_ROBOTS = True
 CATALOG_PIN_RESOLVED_ADDRESS = True
 CATALOG_USER_AGENT = "NeuronectionHealthCatalog/1.0"
+#: Per-process persistent per-host token bucket shared by admin and worker
+#: refreshes (requests_per_minute=6). Multi-worker processes each keep their
+#: own bucket; the DB-backed admin minimum interval and Redis single-flight
+#: lock bound cross-process manual refresh throughput.
+CATALOG_RATE_LIMITER = polite_http.HostRateLimiter(requests_per_minute=CATALOG_REQUESTS_PER_MINUTE)
 
 _RELEASE_LOCK_SCRIPT = """
 if redis.call('get', KEYS[1]) == ARGV[1] then
@@ -102,8 +109,9 @@ _REVOCATION_ID_RE = re.compile(r"^[a-z][a-z0-9-]{2,39}$")
 _VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _REASON_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-_SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 _KNOWN_RECORD_KEYS = frozenset({"id", "version", "manifestDigest", "reasonKey", "revokedAt"})
+_REVOCATION_CACHE: dict[str, dict[str, str]] = {}
+_REVOCATION_CACHE_LIMIT = 16
 
 _SOURCE_ERROR_MESSAGES = {
     "URI_INVALID": "catalog source URL is not a valid https URL",
@@ -499,35 +507,15 @@ def _catalog_order_key(catalog: Catalog) -> tuple[datetime, str]:
     return (parse_rfc3339_utc(catalog.generated_at), catalog.catalog_version)
 
 
-def _semver_key(version: str) -> tuple[int, int, int, tuple[tuple[int, Any], ...]] | None:
-    match = _SEMVER_RE.match(version)
-    if match is None:
-        return None
-    prerelease = match.group(4)
-    parts: tuple[tuple[int, Any], ...] = ()
-    if prerelease:
-        parts = tuple(
-            (0, int(token)) if token.isdigit() else (1, token) for token in prerelease.split(".")
-        )
-    return (int(match.group(1)), int(match.group(2)), int(match.group(3)), parts)
-
-
-def _semver_gt(left: str, right: str) -> bool:
-    left_key = _semver_key(left)
-    right_key = _semver_key(right)
-    if left_key is None or right_key is None:
-        return False
-    left_main, right_main = left_key[:3], right_key[:3]
-    if left_main != right_main:
-        return left_main > right_main
-    left_pre, right_pre = left_key[3], right_key[3]
-    if not left_pre and not right_pre:
-        return False
-    if not left_pre:
-        return True
-    if not right_pre:
-        return False
-    return left_pre > right_pre
+def _offline_source_from(raw_source: Any) -> dict[str, Any]:
+    current = normalize_catalog_source(raw_source)
+    return {
+        "schemaVersion": CATALOG_SOURCE_SCHEMA_VERSION,
+        "mode": "offline",
+        "url": None,
+        "autoRefresh": current["autoRefresh"],
+        "refreshIntervalMinutes": current["refreshIntervalMinutes"],
+    }
 
 
 def revocation_matches_entry(
@@ -1055,6 +1043,63 @@ def _accepted_state(
     return state
 
 
+async def _read_source_snapshot(db: AsyncSession) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read source/state without holding a transaction across outbound HTTP."""
+    result = await db.execute(
+        select(IntegrationCatalogState.source, IntegrationCatalogState.state).where(
+            IntegrationCatalogState.key == DEFAULT_CATALOG_STATE_KEY
+        )
+    )
+    row = result.first()
+    if row is None:
+        source = default_catalog_source()
+        state: dict[str, Any] = {}
+    else:
+        raw_source, raw_state = row[0], row[1]
+        source = normalize_catalog_source(raw_source)
+        state = dict(raw_state) if isinstance(raw_state, Mapping) else {}
+    await db.rollback()
+    return source, state
+
+
+def _elapsed_since_last_check(state: Mapping[str, Any], now: datetime) -> float | None:
+    raw = state.get("lastCheckedAt")
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        checked = parse_rfc3339_utc(raw)
+    except ValueError:
+        return None
+    return (now - checked).total_seconds()
+
+
+def _refresh_interval_minutes(source: Mapping[str, Any]) -> int:
+    raw = source.get("refreshIntervalMinutes")
+    if (
+        isinstance(raw, int)
+        and not isinstance(raw, bool)
+        and MIN_REFRESH_INTERVAL_MINUTES <= raw <= MAX_REFRESH_INTERVAL_MINUTES
+    ):
+        return raw
+    return DEFAULT_REFRESH_INTERVAL_MINUTES
+
+
+def _worker_refresh_not_due(
+    state: Mapping[str, Any], source: Mapping[str, Any], now: datetime
+) -> bool:
+    elapsed = _elapsed_since_last_check(state, now)
+    if elapsed is None:
+        return False
+    return elapsed < _refresh_interval_minutes(source) * 60
+
+
+def _admin_refresh_throttled(state: Mapping[str, Any], now: datetime) -> bool:
+    elapsed = _elapsed_since_last_check(state, now)
+    if elapsed is None:
+        return False
+    return elapsed < CATALOG_ADMIN_REFRESH_MIN_INTERVAL_SECONDS
+
+
 async def refresh_catalog(
     db: AsyncSession,
     *,
@@ -1072,33 +1117,63 @@ async def refresh_catalog(
     robots: polite_http.RobotsCache | None = None,
     rng: Callable[[float], float] | None = None,
 ) -> dict[str, Any]:
-    """Guarded remote refresh with ordering, caps, revocation merge and audit."""
+    """Guarded remote refresh with ordering, caps, revocation merge and audit.
+
+    Source/state are read (and the read transaction closed) before the guarded
+    outbound HTTP fetch, so no ``FOR UPDATE`` row lock is held across network
+    I/O. After fetch/verify the row is locked and the current source/state is
+    re-read: a source URL/mode change while fetching discards the stale fetch
+    as ``skipped: source_changed``; otherwise ordering/idempotency/caps are
+    re-evaluated against the fresh state before persistence and audit.
+    """
     now_dt = _aware_now(now)
     now_iso = _iso(now_dt)
     try:
-        row = await load_or_create_catalog_state(db, for_update=True)
-        source = normalize_catalog_source(row.source)
-        previous_state = dict(row.state) if isinstance(row.state, Mapping) else {}
-        if source["mode"] != "remote" or not source.get("url"):
-            if commit:
-                await db.commit()
+        snapshot_source, snapshot_state = await _read_source_snapshot(db)
+        if snapshot_source["mode"] != "remote" or not snapshot_source.get("url"):
             return {"status": "skipped", "reason": "source_not_remote"}
-        if respect_auto_refresh and not source.get("autoRefresh", True):
-            if commit:
-                await db.commit()
+        if respect_auto_refresh and not snapshot_source.get("autoRefresh", True):
             return {"status": "skipped", "reason": "auto_refresh_disabled"}
+        if respect_auto_refresh and _worker_refresh_not_due(
+            snapshot_state, snapshot_source, now_dt
+        ):
+            return {
+                "status": "skipped",
+                "reason": "not_due",
+                "lastCheckedAt": snapshot_state.get("lastCheckedAt"),
+            }
+        if trigger == "admin" and _admin_refresh_throttled(snapshot_state, now_dt):
+            return {
+                "status": "throttled",
+                "code": "catalog_refresh_rate_limited",
+                "message": "catalog refresh is rate limited; try again shortly",
+                "lastCheckedAt": snapshot_state.get("lastCheckedAt"),
+            }
+        fetched_url = str(snapshot_source["url"])
+        active_rate = rate if rate is not None else CATALOG_RATE_LIMITER
         outcome, data = await _fetch_catalog_document(
-            str(source["url"]),
-            state=previous_state,
+            fetched_url,
+            state=snapshot_state,
             anchor=anchor,
             now=now_dt,
             client=client,
             resolver=resolver,
             sleep=sleep,
-            rate=rate,
+            rate=active_rate,
             robots=robots,
             rng=rng,
         )
+        row = await load_or_create_catalog_state(db, for_update=True)
+        source = normalize_catalog_source(row.source)
+        previous_state = dict(row.state) if isinstance(row.state, Mapping) else {}
+        if source["mode"] != "remote" or not source.get("url") or str(source["url"]) != fetched_url:
+            if commit:
+                await db.commit()
+            return {"status": "skipped", "reason": "source_changed"}
+        if respect_auto_refresh and not source.get("autoRefresh", True):
+            if commit:
+                await db.commit()
+            return {"status": "skipped", "reason": "auto_refresh_disabled"}
         if outcome == "error":
             result = await _persist_failure(
                 db,
@@ -1425,10 +1500,13 @@ async def update_catalog_source(
         mode_changed = previous_source.get("mode") != validated_mode
         cast(Any, row).source = new_source
         flag_modified(row, "source")
-        if (url_changed or mode_changed) and previous_state:
-            new_state = dict(previous_state)
+        if url_changed or mode_changed:
+            new_state = _normalized_state(previous_state)
             new_state["etag"] = None
             new_state["lastModified"] = None
+            new_state["lastError"] = None
+            new_state["lastCheckedAt"] = None
+            new_state["sourceUrl"] = canonical_url
             cast(Any, row).state = new_state
             flag_modified(row, "state")
         await _audit_catalog(
@@ -1548,6 +1626,7 @@ async def import_catalog_document(
     try:
         row = await load_or_create_catalog_state(db, for_update=True)
         previous_state = dict(row.state) if isinstance(row.state, Mapping) else {}
+        previous_source = normalize_catalog_source(row.source)
         if len(raw) > MAX_CATALOG_BYTES:
             result = await _persist_failure(
                 db,
@@ -1599,7 +1678,11 @@ async def import_catalog_document(
         if identical and not force:
             idempotent = _normalized_state(previous_state)
             idempotent["schemaVersion"] = CATALOG_STATE_SCHEMA_VERSION
+            idempotent["source"] = "offline"
+            idempotent["sourceUrl"] = None
+            idempotent["lastError"] = None
             idempotent["lastCheckedAt"] = now_iso
+            offline_source = _offline_source_from(previous_source)
             try:
                 _check_state_caps(idempotent)
             except CatalogServiceError as exc:
@@ -1620,6 +1703,8 @@ async def import_catalog_document(
                 return result
             cast(Any, row).state = idempotent
             flag_modified(row, "state")
+            cast(Any, row).source = offline_source
+            flag_modified(row, "source")
             await _audit_catalog(
                 db,
                 "integration_catalog.imported",
@@ -1758,6 +1843,8 @@ async def import_catalog_document(
         disabled_domains = await _disable_revoked_for_map(db, provider_map)
         cast(Any, row).state = new_state
         flag_modified(row, "state")
+        cast(Any, row).source = _offline_source_from(previous_source)
+        flag_modified(row, "source")
         audit_payload = {
             "source": "offline",
             "catalogVersion": catalog.catalog_version,
@@ -1957,14 +2044,87 @@ async def verify_startup_catalog(
     }
 
 
-async def revoked_domain_reasons(db: AsyncSession) -> dict[str, str]:
-    """Provider domain → reasonKey for registry initialization (best effort)."""
+def _file_stamp(path: Path) -> str:
     try:
-        resolved = await load_effective_catalog(db)
+        stat = path.stat()
+    except OSError:
+        return "missing"
+    return f"{stat.st_mtime_ns}:{stat.st_size}"
+
+
+def _revocation_cache_key(
+    row: IntegrationCatalogState | None,
+    *,
+    anchor: TrustAnchor | str | Path | None,
+) -> str | None:
+    if not isinstance(row, IntegrationCatalogState):
+        state: Mapping[str, Any] = {}
+        source: Mapping[str, Any] = default_catalog_source()
+    else:
+        state = row.state if isinstance(row.state, Mapping) else {}
+        source = normalize_catalog_source(row.source)
+    try:
+        known_hash = hashlib.sha256(
+            canonical_bytes(list(state.get("knownRevocations") or []))
+        ).hexdigest()
+    except (CanonicalJSONError, TypeError):
+        return None
+    if anchor is None:
+        anchor_token = "shipped"
+    elif isinstance(anchor, (str, Path)):
+        anchor_token = f"path:{anchor}:{_file_stamp(Path(anchor))}"
+    else:
+        anchor_token = f"obj:{id(anchor)}"
+    return "|".join(
+        (
+            _file_stamp(catalog_path()),
+            _file_stamp(trust_anchor_path()),
+            _file_stamp(baseline_snapshot_path()),
+            anchor_token,
+            str(source.get("mode")),
+            str(state.get("source")),
+            str(state.get("catalogDigest")),
+            "1" if state.get("envelope") is not None else "0",
+            known_hash,
+        )
+    )
+
+
+async def revoked_domain_reasons(
+    db: AsyncSession,
+    *,
+    anchor: TrustAnchor | str | Path | None = None,
+    now: datetime | None = None,
+) -> dict[str, str]:
+    """Provider domain → reasonKey with a small state-fingerprinted cache."""
+    row = await _read_state_row(db)
+    cache_key = _revocation_cache_key(row, anchor=anchor)
+    if cache_key is not None and cache_key in _REVOCATION_CACHE:
+        return dict(_REVOCATION_CACHE[cache_key])
+    try:
+        resolved = await load_effective_catalog(db, anchor=anchor, now=now, state_row=row)
         provider_map = revoked_provider_reasons(resolved.revocations)
     except CatalogServiceError:
         return {}
-    return {domain: revocation.reason_key for domain, revocation in provider_map.items()}
+    result = {domain: revocation.reason_key for domain, revocation in provider_map.items()}
+    if cache_key is not None:
+        if len(_REVOCATION_CACHE) >= _REVOCATION_CACHE_LIMIT:
+            _REVOCATION_CACHE.clear()
+        _REVOCATION_CACHE[cache_key] = dict(result)
+    return result
+
+
+async def revoked_reason_for_provider(
+    db: AsyncSession,
+    domain: str,
+    *,
+    anchor: TrustAnchor | str | Path | None = None,
+    now: datetime | None = None,
+) -> str | None:
+    """Post-load execution guard: reasonKey when the provider is revoked."""
+    reasons = await revoked_domain_reasons(db, anchor=anchor, now=now)
+    normalized = str(domain).replace("-", "_")
+    return reasons.get(normalized)
 
 
 async def acquire_catalog_refresh_lock() -> tuple[bool, str | None]:
@@ -2086,16 +2246,6 @@ def _entry_payload(
     revoked = bool(entry.revoked or revoked_match is not None)
     incompatible = bool(entry.incompatible)
     official = bool(entry.official_bundled and not revoked and not incompatible)
-    update_available = False
-    requires_core_upgrade = False
-    if (
-        entry.availability == "bundled"
-        and binding is not None
-        and entry.version is not None
-        and _semver_gt(entry.version, binding.version)
-    ):
-        update_available = True
-        requires_core_upgrade = True
     domain = entry.id.replace("-", "_")
     statuses = overlay_domains.get(domain, ())
     installed = bool(statuses)
@@ -2130,8 +2280,6 @@ def _entry_payload(
         "updateMode": trusted_entry.update_mode,
         "installed": installed,
         "enabled": enabled,
-        "updateAvailable": update_available,
-        "requiresCoreUpgrade": requires_core_upgrade,
         "incompatible": incompatible,
         "revoked": revoked,
         "reasonKey": reason_key,
@@ -2208,6 +2356,7 @@ __all__ = [
     "CATALOG_MODES",
     "CATALOG_NET_GUARD",
     "CATALOG_PIN_RESOLVED_ADDRESS",
+    "CATALOG_RATE_LIMITER",
     "CATALOG_READ_TIMEOUT",
     "CATALOG_REFRESH_LOCK_KEY",
     "CATALOG_REFRESH_LOCK_TTL_SECONDS",
@@ -2241,6 +2390,7 @@ __all__ = [
     "revocation_matches_provider",
     "revoked_domain_reasons",
     "revoked_provider_reasons",
+    "revoked_reason_for_provider",
     "serialize_device_catalog",
     "unload_revoked_domains",
     "update_catalog_source",

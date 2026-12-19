@@ -225,3 +225,81 @@ def test_celery_beat_schedules_catalog_refresh_every_six_hours():
     entry = celery_app.conf.beat_schedule["refresh-integration-catalog-every-6h"]
     assert entry["task"] == "app.workers.tasks.refresh_integration_catalog"
     assert entry["schedule"] == 21600.0
+
+
+@pytest.mark.asyncio
+async def test_worker_respects_refresh_interval_minutes(monkeypatch):
+    from datetime import UTC, datetime
+
+    clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
+    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    async with AsyncSessionLocal() as setup:
+        row = await load_or_create_catalog_state(setup)
+        row.source = {
+            "schemaVersion": 1,
+            "mode": "remote",
+            "url": REMOTE_URL,
+            "autoRefresh": True,
+            "refreshIntervalMinutes": 360,
+        }
+        row.state = {
+            "schemaVersion": 1,
+            "source": "remote",
+            "sourceUrl": REMOTE_URL,
+            "lastCheckedAt": "2026-12-20T11:55:00Z",
+            "knownRevocations": [],
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "source")
+        flag_modified(row, "state")
+        await setup.commit()
+
+    fetch = AsyncMock(return_value=("error", {"code": "unreachable", "message": "unreachable"}))
+    release = AsyncMock()
+    session = AsyncSessionLocal()
+    with (
+        patch.object(
+            catalog_service,
+            "acquire_catalog_refresh_lock",
+            AsyncMock(return_value=(True, "tok-interval-1")),
+        ),
+        patch.object(catalog_service, "release_catalog_refresh_lock", release),
+        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
+    ):
+        await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)
+    fetch.assert_not_awaited()
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        assert row.state["lastCheckedAt"] == "2026-12-20T11:55:00Z"
+
+    async with AsyncSessionLocal() as setup:
+        row = await load_or_create_catalog_state(setup)
+        state = dict(row.state)
+        state["lastCheckedAt"] = "2026-12-20T05:59:00Z"
+        row.state = state
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "state")
+        await setup.commit()
+
+    release = AsyncMock()
+    session = AsyncSessionLocal()
+    with (
+        patch.object(
+            catalog_service,
+            "acquire_catalog_refresh_lock",
+            AsyncMock(return_value=(True, "tok-interval-2")),
+        ),
+        patch.object(catalog_service, "release_catalog_refresh_lock", release),
+        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
+    ):
+        await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)
+    assert fetch.await_count == 1
+    release.assert_awaited_once_with("tok-interval-2")
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        assert row.state["lastCheckedAt"] == "2026-12-20T12:00:00Z"
+        assert row.state["lastError"]["code"] == "unreachable"

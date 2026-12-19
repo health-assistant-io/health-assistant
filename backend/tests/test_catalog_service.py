@@ -14,6 +14,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
+from app.extensions import polite_http
 from app.extensions.catalog.canonical import canonical_bytes, loads_strict
 from app.extensions.catalog.parse_catalog import MAX_CATALOG_BYTES
 from app.models.audit_model import AuditEvent
@@ -126,10 +127,12 @@ def _ok_handler(
     return handler
 
 
-async def _refresh(db, client, *, now=NOW, anchor=ANCHOR, respect_auto_refresh=False):
+async def _refresh(
+    db, client, *, now=NOW, anchor=ANCHOR, respect_auto_refresh=False, trigger="worker"
+):
     return await catalog_service.refresh_catalog(
         db,
-        trigger="admin",
+        trigger=trigger,
         anchor=anchor,
         now=now,
         client=client,
@@ -218,6 +221,8 @@ async def test_bundled_failure_is_critical_unavailable_and_startup_status(monkey
 @pytest.mark.asyncio
 async def test_guarded_fetch_denies_private_targets_even_with_settings_hatch(monkeypatch):
     monkeypatch.setattr(settings, "INTEGRATION_ALLOW_PRIVATE", True)
+    monkeypatch.setattr(settings, "INTEGRATION_ALLOWED_HOSTS", "catalog.example.test")
+    monkeypatch.setattr(settings, "INTEGRATION_BLOCK_PRIVATE_RANGES", False)
     called: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:  # pragma: no cover
@@ -852,6 +857,278 @@ async def test_revocations_disable_running_instances_and_refuse_install():
         flag_modified(row, "state")
         await db.commit()
         await catalog_service.assert_integration_installable(db, "withings", now=NOW)
+
+
+@pytest.mark.asyncio
+async def test_import_from_bundled_makes_effective_offline_and_persists_source():
+    raw = shipped_envelope_bytes()
+    shipped = loads_strict(raw)["signed"]
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        row.source = {
+            "schemaVersion": 1,
+            "mode": "bundled",
+            "url": None,
+            "autoRefresh": False,
+            "refreshIntervalMinutes": 720,
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "source")
+        await db.commit()
+        before = await catalog_service.load_effective_catalog(db)
+        assert before.source == "bundled"
+
+        imported = await catalog_service.import_catalog_document(db, raw, anchor=None, now=NOW)
+        assert imported["status"] == "imported"
+        row = await load_or_create_catalog_state(db)
+        assert row.source["mode"] == "offline"
+        assert row.source["url"] is None
+        assert row.source["autoRefresh"] is False
+        assert row.source["refreshIntervalMinutes"] == 720
+        effective = await catalog_service.load_effective_catalog(db)
+    assert effective.source == "offline"
+    assert effective.catalog.catalog_version == shipped["catalogVersion"]
+    assert effective.catalog.catalog_digest == imported["catalogDigest"]
+
+
+@pytest.mark.asyncio
+async def test_source_update_accepts_offline_mode_without_url():
+    async with AsyncSessionLocal() as db:
+        updated = await catalog_service.update_catalog_source(
+            db,
+            mode="offline",
+            url=None,
+            auto_refresh=True,
+            refresh_interval_minutes=90,
+        )
+        assert updated["status"] == "updated"
+        row = await load_or_create_catalog_state(db)
+        assert row.source["mode"] == "offline"
+        assert row.source["url"] is None
+        assert row.source["refreshIntervalMinutes"] == 90
+        with pytest.raises(catalog_service.CatalogServiceError) as exc:
+            await catalog_service.update_catalog_source(
+                db,
+                mode="offline",
+                url=REMOTE_URL,
+                auto_refresh=True,
+                refresh_interval_minutes=90,
+            )
+        assert exc.value.code == "catalog_source_invalid"
+
+
+@pytest.mark.asyncio
+async def test_revoked_domain_reasons_cache_refreshes_on_state_change():
+    async with AsyncSessionLocal() as db:
+        assert await catalog_service.revoked_domain_reasons(db) == {}
+        row = await load_or_create_catalog_state(db)
+        row.state = {
+            "schemaVersion": 1,
+            "source": "bundled",
+            "knownRevocations": [revocation_record("dev-dummy", reason_key="security")],
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "state")
+        await db.commit()
+        reasons = await catalog_service.revoked_domain_reasons(db)
+        assert reasons == {"dev_dummy": "security"}
+        assert await catalog_service.revoked_reason_for_provider(db, "dev_dummy") == ("security")
+        assert await catalog_service.revoked_reason_for_provider(db, "withings") is None
+
+
+@pytest.mark.asyncio
+async def test_source_change_clears_stale_source_url_and_last_error():
+    await _set_remote_source(REMOTE_URL)
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        state = dict(row.state)
+        state.update(
+            {
+                "etag": '"old"',
+                "lastModified": "LM",
+                "lastError": {"code": "unreachable", "message": "old failure"},
+                "lastCheckedAt": "2026-12-19T00:00:00Z",
+                "sourceUrl": REMOTE_URL,
+                "envelope": {"kept": True},
+            }
+        )
+        row.state = state
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "state")
+        await db.commit()
+
+        new_url = "https://catalog-status.example.test/integrations.json"
+        updated = await catalog_service.update_catalog_source(
+            db,
+            mode="remote",
+            url=new_url,
+            auto_refresh=True,
+            refresh_interval_minutes=360,
+        )
+        assert updated["status"] == "updated"
+        row = await load_or_create_catalog_state(db)
+        assert row.state["sourceUrl"] == new_url
+        assert row.state["lastError"] is None
+        assert row.state["lastCheckedAt"] is None
+        assert row.state["etag"] is None
+        assert row.state["lastModified"] is None
+        assert row.state["envelope"] == {"kept": True}
+        status = await catalog_service.get_catalog_source_status(db)
+        assert status["source"]["url"] == new_url
+        assert status["status"]["sourceUrl"] == new_url
+        assert status["status"]["lastError"] is None
+
+        await catalog_service.update_catalog_source(
+            db,
+            mode="bundled",
+            url=None,
+            auto_refresh=True,
+            refresh_interval_minutes=360,
+        )
+        row = await load_or_create_catalog_state(db)
+        assert row.state["sourceUrl"] is None
+        assert row.state["lastError"] is None
+        status = await catalog_service.get_catalog_source_status(db)
+        assert status["status"]["sourceUrl"] is None
+
+
+@pytest.mark.asyncio
+async def test_guarded_fetch_refuses_off_host_redirects():
+    await _set_remote_source()
+    for location in (
+        "https://evil.example.test/catalog.json",
+        "https://169.254.169.254/latest/meta-data",
+    ):
+        calls: list[httpx.Request] = []
+
+        def handler(
+            request: httpx.Request,
+            *,
+            redirect_location: str = location,
+            recorded: list[httpx.Request] = calls,
+        ) -> httpx.Response:
+            recorded.append(request)
+            if request.url.path == "/robots.txt":
+                return httpx.Response(404)
+            return httpx.Response(302, headers={"Location": redirect_location})
+
+        async with AsyncSessionLocal() as db:
+            async with _transport_client(handler) as client:
+                result = await catalog_service.refresh_catalog(
+                    db,
+                    trigger="worker",
+                    anchor=ANCHOR,
+                    now=NOW,
+                    client=client,
+                    resolver=_public_resolver,
+                    sleep=_noop_sleep,
+                    commit=True,
+                )
+            assert result["status"] == "failed"
+            assert result["code"] == "net-denied"
+            row = await load_or_create_catalog_state(db)
+            assert row.state["lastError"]["code"] == "net-denied"
+        assert calls
+        assert all(request.headers["host"] == "catalog.example.test" for request in calls)
+
+
+@pytest.mark.asyncio
+async def test_persistent_host_rate_limiter_throttles_consecutive_refreshes(monkeypatch):
+    clock = [100.0]
+    limiter = polite_http.HostRateLimiter(requests_per_minute=4, clock=lambda: clock[0])
+    monkeypatch.setattr(catalog_service, "CATALOG_RATE_LIMITER", limiter)
+    sleeps: list[float] = []
+
+    async def fake_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    raw, _ = signed_document(catalog_version="2026-12-20.5")
+    await _set_remote_source()
+    async with (
+        AsyncSessionLocal() as db,
+        _transport_client(_ok_handler({"raw": raw})) as client,
+    ):
+        for _ in range(3):
+            result = await catalog_service.refresh_catalog(
+                db,
+                trigger="worker",
+                anchor=ANCHOR,
+                now=NOW,
+                client=client,
+                resolver=_public_resolver,
+                sleep=fake_sleep,
+                commit=True,
+            )
+            assert result["status"] in ("refreshed", "unchanged")
+    assert any(seconds > 0 for seconds in sleeps)
+
+
+@pytest.mark.asyncio
+async def test_slow_fetch_does_not_block_source_update_and_discards_stale_fetch():
+    await _set_remote_source(REMOTE_URL)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_fetch(*args, **kwargs):
+        started.set()
+        await release.wait()
+        return ("error", {"code": "unreachable", "message": "catalog source is unreachable"})
+
+    new_url = "https://catalog-new.example.test/integrations.json"
+    with patch.object(catalog_service, "_fetch_catalog_document", side_effect=slow_fetch):
+
+        async def run_refresh():
+            async with AsyncSessionLocal() as db:
+                return await catalog_service.refresh_catalog(
+                    db,
+                    trigger="admin",
+                    anchor=ANCHOR,
+                    now=NOW,
+                    resolver=_public_resolver,
+                    sleep=_noop_sleep,
+                    commit=True,
+                )
+
+        refresh_task = asyncio.create_task(run_refresh())
+        await asyncio.wait_for(started.wait(), timeout=2.0)
+
+        async with AsyncSessionLocal() as db:
+            updated = await asyncio.wait_for(
+                catalog_service.update_catalog_source(
+                    db,
+                    mode="remote",
+                    url=new_url,
+                    auto_refresh=True,
+                    refresh_interval_minutes=360,
+                ),
+                timeout=2.0,
+            )
+        assert updated["status"] == "updated"
+        release.set()
+        result = await asyncio.wait_for(refresh_task, timeout=5.0)
+    assert result["status"] == "skipped"
+    assert result["reason"] == "source_changed"
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        assert row.source["url"] == new_url
+        assert row.state.get("lastError") is None
+        assert row.state.get("lastCheckedAt") is None
+
+
+@pytest.mark.asyncio
+async def test_update_notice_fields_are_absent_from_payload():
+    async with AsyncSessionLocal() as db:
+        resolved = await catalog_service.load_effective_catalog(db, now=NOW)
+    payload = catalog_service.build_catalog_payload(
+        resolved, patient_id="patient-1", overlay_entries=[]
+    )
+    entries = {entry["id"]: entry for entry in payload["catalog"]["integrations"]}
+    assert "updateAvailable" not in entries["withings"]
+    assert "requiresCoreUpgrade" not in entries["withings"]
+    assert entries["withings"]["updateMode"] == "bundled-with-core"
 
 
 @pytest.mark.asyncio

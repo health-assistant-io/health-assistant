@@ -22,6 +22,7 @@ _CATALOG_STATUS_FOR_CODE = {
     "catalog_unavailable": 503,
     "catalog_refresh_locked": 409,
     "catalog_refresh_not_configured": 409,
+    "catalog_refresh_rate_limited": 429,
     "catalog_stale": 409,
     "catalog_conflict": 409,
     "catalog_state_oversize": 413,
@@ -119,6 +120,8 @@ async def refresh_catalog_now(
                 "catalog_refresh_not_configured",
                 "Catalog source is not a configured remote URL.",
             )
+        if result["status"] == "throttled":
+            raise _catalog_error(str(result["code"]), str(result["message"]))
         catalog_service.unload_revoked_domains(result.get("revokedDomains") or [])
         return result
     except catalog_service.CatalogServiceError as exc:

@@ -179,18 +179,26 @@ row (`key='default'`, JSONB `source`/`state`) — not `system_settings` — and
 every writer serialises on `SELECT … FOR UPDATE` of that row in the same
 transaction as the required audit row and one commit. Source modes are
 `bundled` (default), `remote` (validated https URL via the family source
-grammar) and `offline`.
+grammar) and `offline`. A successful offline import switches the source mode to
+`offline` so the imported document is effective immediately from a bundled
+default or after a reset; changing the URL/mode clears cached validators, the
+stale `lastError`/`sourceUrl` status and `lastCheckedAt`, keeping the verified
+last-good catalog until a new verified fetch replaces it.
 
 Remote refresh fetches **only** through `polite_http.polite_get` with a literal
 `NetGuardConfig(allowed_hosts=frozenset(), allow_private=False,
 block_private_ranges=True)` (the product's `INTEGRATION_ALLOW_PRIVATE` /
-`INTEGRATION_ALLOWED_HOSTS` hatches never apply), exact-host domain scope,
-DNS-rebinding pinning, redirect revalidation (max 2), robots/rate limits, JSON
-content-type required, 512 KiB response cap and a non-empty preflight
-resolution; every HTTP failure/truncation/schema/signature refusal is typed,
-audited and leaves the last-good cache untouched. Conditional GET
-(`ETag`/`Last-Modified`) treats `304` as a successful check that updates only
-`lastCheckedAt`.
+`INTEGRATION_ALLOWED_HOSTS` / `INTEGRATION_BLOCK_PRIVATE_RANGES` hatches never
+apply), exact-host domain scope, DNS-rebinding pinning, redirect revalidation
+(max 2), robots/rate limits, a persistent per-host token bucket (documented
+per-process; manual admin refreshes are also throttled by a DB-backed minimum
+interval), JSON content-type required, 512 KiB response cap and a non-empty
+preflight resolution; every HTTP failure/truncation/schema/signature refusal
+is typed, audited and leaves the last-good cache untouched. The guarded fetch
+and verification run before taking the `FOR UPDATE` row lock; the writer then
+re-locks, re-reads the fresh source/state and discards a stale in-flight fetch
+if the source URL/mode changed. Conditional GET (`ETag`/`Last-Modified`) treats
+`304` as a successful check that updates only `lastCheckedAt`.
 
 Documents are ordered by `(UTC-normalized generatedAt, catalogVersion)`:
 strictly newer replaces; an equal key with the same digest is an idempotent
@@ -208,23 +216,28 @@ disabled (`integration.revoked_disable`, data preserved). `reset` restores
 `baseline` marker and `knownRevocations`.
 
 A Celery beat task (`refresh_integration_catalog`, every 6 hours) refreshes
-only when the source is `remote` and `autoRefresh` is enabled, guarded by the
-Redis single-flight lock `integration_catalog:refresh` (`SET token NX EX 300`,
+only when the source is `remote` and `autoRefresh` is enabled, skips while
+`lastCheckedAt` is within `refreshIntervalMinutes`, guarded by the Redis
+single-flight lock `integration_catalog:refresh` (`SET token NX EX 300`,
 compare-and-delete release of the worker's own token; a held lock skips the
 tick). Admin operations (`GET/POST /api/v1/admin/integrations/catalog/{source,
 refresh,import,reset}`) are SYSTEM_ADMIN-only, audited and use the same locks,
-caps and verification path.
+caps and verification path. A cached post-load revocation guard refuses custom
+actions, notification actions, manual sync and machine routes for a revoked
+provider in every process (with audit + DB disable) even before the next
+registry reload.
 
 ### Surfaces
 
 - `GET /api/v1/integrations/catalog?patient_id=*` — session-gated,
   schema-versioned verified catalog metadata + integration entries (with
-  bundled-manifest-derived capabilities/compatibility and T1
-  `requiresCoreUpgrade` notices) + embedded device catalog + the caller's
-  installed/enabled overlay scoped exactly like `/integrations/active`
-  (`user_id` + `patient_id`). `Cache-Control: private, no-store`, ETag with
-  `If-None-Match` 304 support; never tenant config, credentials or other
-  patients' rows.
+  bundled-manifest-derived capabilities/compatibility; T1
+  newer-version notice fields are deferred to W2 because the parser binds
+  bundled entries to the exact image manifest version/digest) + embedded
+  device catalog + the caller's installed/enabled overlay scoped exactly like
+  `/integrations/active` (`user_id` + `patient_id`). `Cache-Control: private,
+  no-store`, ETag with `If-None-Match` 304 support; never tenant config,
+  credentials or other patients' rows.
 - `GET /api/v1/integrations/catalog/assets/{asset_id}` — serves only
   manifest-listed PNG/WebP files from the bundled asset directory (id regex,
   resolved-path confinement, size/sha256 checks); unknown/traversal ids answer
