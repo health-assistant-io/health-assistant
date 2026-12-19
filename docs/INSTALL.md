@@ -222,6 +222,7 @@ docker compose --env-file .env -f docker/docker-compose.standalone.yml up -d
 - [ ] Set `DEBUG=false`
 - [ ] Set `HA_APP_ENV=production`
 - [ ] Use HTTPS/TLS (terminate at the reverse proxy)
+- [ ] Keep the bundled gateway on loopback (`HTTP_BIND=127.0.0.1`, the default); use `scripts/install.sh --bind 0.0.0.0` only with an explicitly approved guarded proxy/firewall, and verify the public origin does not answer without the edge
 - [ ] Configure firewall rules
 - [ ] Set up database backups — built in: `scripts/backup.sh`, restore into a throwaway target with `scripts/restore.sh --target <new-db> --yes` (never the live DB; see [docker/README.md → Backup & restore](../docker/README.md#backup--restore-drill) for the procedure, RPO/RTO and encryption), plus the in-app [Export & Import](./EXPORT_IMPORT.md) (FHIR Bundle + ZIP with SHA256 manifest)
 - [ ] Rate limiting is **built in** (Redis-backed, per-client-IP on `/auth/login`/`register`/`refresh`/`invite`)

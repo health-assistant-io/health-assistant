@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Standalone gateway defaults to loopback and deploy requires external origin-closure evidence.** `scripts/install.sh` now defaults `HTTP_BIND` to `127.0.0.1`, always persists it in `.env`, warns on non-loopback binds, and publishes on all interfaces only through an explicit non-loopback bind (`--bind 0.0.0.0`, or an explicit persisted/environment value); `scripts/update.sh` backfills a missing loopback bind for older installs; `docker/docker-compose.standalone.yml` defaults `${HTTP_BIND:-127.0.0.1}`. The Gitea deploy workflow writes `HTTP_BIND=127.0.0.1`, pins the shell bind to loopback, verifies the rendered compose stays loopback, and its `deploy-config` gate fails closed unless the `ORIGIN_CLOSED_EVIDENCE` secret is a single-line `origin_closed=pass:<reference>` value. The gate validates presence/format only; the real outside-vantage probe, freshness and evidence review remain external and operator-owned — a local 4xx check is not accepted as evidence and this change does not create a probe credential.
+
 ### Added
 
 - **AI-assisted persona metadata localization.** Adds the
