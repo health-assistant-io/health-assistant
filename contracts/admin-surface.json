@@ -956,19 +956,14 @@
             "requires_step_up": []
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "career",
-            "target_phase": "H0.3",
-            "expiry": "2027-06-30",
-            "allowlist": [
-              "/settings/tools/connected-clients"
-            ],
             "conformance": "backend/tests/test_mcp_tool_allowlist.py",
             "evidence": {
-              "run": "pending T3.2",
-              "command": "backend/tests/test_mcp_tool_allowlist.py (created in T3.2)",
+              "run": "local",
+              "command": "./scripts/run-tests.sh tests/test_mcp_tool_allowlist.py",
               "exit": 0,
-              "date": "2026-12-18"
+              "date": "2026-12-19"
             }
           },
           "audit": {

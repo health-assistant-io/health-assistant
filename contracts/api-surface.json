@@ -548,11 +548,7 @@
           ]
         },
         "tools.mcp-server": {
-          "status": "pending",
-          "owner": "career",
-          "phase": "H0.3",
-          "expiry": "2027-06-30",
-          "reason": "Plan 258 T3.2 implements canonical /api/v1/mcp-server + local /mcp alias, Connected clients and Career system admin policy; no aligned claim before conformance.",
+          "status": "aligned",
           "conformance": "backend/tests/test_mcp_bindings.py",
           "variants": [
             "user",
@@ -630,11 +626,7 @@
           ]
         },
         "tools.mcp-server": {
-          "status": "pending",
-          "owner": "study",
-          "phase": "H0.3",
-          "expiry": "2027-06-30",
-          "reason": "Plan 258 T3.1 implements Study Connected clients (user-only; admin n/a) and descriptor alias; no aligned claim before conformance.",
+          "status": "aligned",
           "conformance": "backend/tests/test_mcp_bindings.py",
           "variants": [
             "user"
