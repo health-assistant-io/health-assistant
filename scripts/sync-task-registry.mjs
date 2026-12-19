@@ -88,6 +88,7 @@ const orderedUnique = (values) => [...new Set(values)];
 function generateTs(payload) {
   const tasks = payload.tasks;
   const capabilities = orderedUnique(tasks.map((task) => task.capability));
+  const scopePolicies = orderedUnique(tasks.map((task) => task.scopePolicy));
   const triggers = orderedUnique(tasks.map((task) => task.trigger));
   const phiClasses = orderedUnique(tasks.map((task) => task.phiClass));
   const routes = [...orderedUnique(tasks.map((task) => task.route))].sort();
@@ -100,6 +101,7 @@ function generateTs(payload) {
           `    id: ${q(task.id)},`,
           `    labelKey: ${q(task.labelKey)},`,
           `    capability: ${q(task.capability)},`,
+          `    scopePolicy: ${q(task.scopePolicy)},`,
           `    trigger: ${q(task.trigger)},`,
           `    phiClass: ${q(task.phiClass)},`,
           `    acceptsPriority: ${task.acceptsPriority},`,
@@ -122,6 +124,7 @@ function generateTs(payload) {
 export const AI_TASK_REGISTRY_SCHEMA = ${payload.schema};
 
 export type AiTaskCapability = ${capabilities.map(q).join(' | ')};
+export type AiTaskScopePolicy = ${scopePolicies.map(q).join(' | ')};
 export type AiTaskTrigger = ${triggers.map(q).join(' | ')};
 export type AiTaskPhiClass = ${phiClasses.map(q).join(' | ')};
 export type AiTaskRoute = ${routes.map(q).join(' | ')};
@@ -130,6 +133,7 @@ export interface AiTaskDef {
   readonly id: string;
   readonly labelKey: string;
   readonly capability: AiTaskCapability;
+  readonly scopePolicy: AiTaskScopePolicy;
   readonly trigger: AiTaskTrigger;
   readonly phiClass: AiTaskPhiClass;
   readonly acceptsPriority: boolean;

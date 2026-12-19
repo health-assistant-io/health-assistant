@@ -15,7 +15,12 @@ from app.ai.providers.enums import ProviderType, TaskType
 from app.ai.providers.registry import ensure_wired_provider_type, get_llm_builder
 from app.ai.providers.resolution import resolve_task
 from app.ai.providers.task_defs import ensure_task_def, task_def_id
-from app.ai.providers.task_registry import TaskPhiClass, get_task_def
+from app.ai.providers.task_registry import (
+    TaskPhiClass,
+    get_task_def,
+    task_scope_allows,
+    validate_task_scope_allowed,
+)
 from app.ai.providers.workflows import build_workflows
 from app.ai.schemas.config import (
     AIConfigSummary,
@@ -173,6 +178,12 @@ def _model_snapshot(model: AIModel | None) -> dict[str, Any] | None:
         "max_tokens": model.max_tokens,
         "temperature": model.temperature,
     }
+
+
+def _assignment_allowed(assignment: AITaskAssignment) -> bool:
+    """True when the row's task policy permits its configuration scope."""
+    definition = get_task_def(assignment.task_type)
+    return definition is not None and task_scope_allows(definition, assignment.scope)
 
 
 def _assignment_snapshot(assignment: AITaskAssignment | None) -> dict[str, Any] | None:
@@ -718,7 +729,7 @@ class AIProviderService:
 
         query = query.order_by(AITaskAssignment.created_at, AITaskAssignment.id)
         result = await self.db.execute(query)
-        return list(result.scalars().unique().all())
+        return [row for row in result.scalars().unique().all() if _assignment_allowed(row)]
 
     async def create_task_assignment(
         self, assignment_data: AITaskAssignmentCreate
@@ -727,6 +738,7 @@ class AIProviderService:
         definition = get_task_def(assignment_data.task_type)
         if definition is None:
             raise ValueError(f"unknown task type '{assignment_data.task_type}'")
+        validate_task_scope_allowed(definition.id, assignment_data.scope)
         await ensure_task_def(self.db, definition.id)
         payload = assignment_data.model_dump()
         payload.pop("task_type", None)
@@ -757,6 +769,8 @@ class AIProviderService:
             return await self.get_task_assignment(assignment_id)
 
         before = await self.get_task_assignment(assignment_id)
+        if before is not None and before.task_type:
+            validate_task_scope_allowed(before.task_type, before.scope)
         before_snapshot = _assignment_snapshot(before)
         await self.db.execute(
             update(AITaskAssignment)
@@ -838,6 +852,11 @@ class AIProviderService:
         task_assignments: dict[str, TaskTypeAssignment] = {}
 
         for task_type in TaskType.all_values():
+            definition = get_task_def(task_type)
+            if definition is None:
+                continue
+            if scope is not None and not task_scope_allows(definition, scope):
+                continue
             assignment = await self.get_active_assignment_for_task(task_type, tenant_id, user_id)
             if assignment:
                 provider = (
@@ -848,6 +867,7 @@ class AIProviderService:
                 model = await self.get_model(assignment.model_id) if assignment.model_id else None
                 task_assignments[task_type] = TaskTypeAssignment(
                     task_type=task_type,
+                    scope_policy=definition.scope_policy,
                     provider=AIProviderResponse.model_validate(provider) if provider else None,
                     model=AIModelResponse.model_validate(model) if model else None,
                     assignment_id=assignment.id,

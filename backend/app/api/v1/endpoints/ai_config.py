@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.ai.providers import setup as byok_setup
 from app.ai.providers.enums import ProviderType
 from app.ai.providers.service import AIProviderService
-from app.ai.providers.task_registry import TaskPhiClass, get_task_def
+from app.ai.providers.task_registry import TaskPhiClass, get_task_def, task_scope_allows
 from app.ai.schemas.config import (
     AIConfigSummary,
     AIConfigUpdate,
@@ -571,6 +571,29 @@ def _guard_fallback(task_type: str, fallback_model_id: UUID | None) -> None:
         )
 
 
+def _guard_task_scope(task_type: str, scope: AIScope) -> None:
+    """Plan 260: refuse a task assignment outside its registry scope policy."""
+    definition = get_task_def(task_type)
+    if definition is None:
+        return
+    if not task_scope_allows(definition, scope):
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "task_scope_not_allowed",
+                "message": (
+                    f"Task '{definition.id}' cannot be configured at {str(scope).lower()} "
+                    f"scope (policy: {definition.scope_policy.value})."
+                ),
+            },
+        )
+
+
+def _assignment_scope_allowed(assignment: Any) -> bool:
+    definition = get_task_def(assignment.task_type)
+    return definition is not None and task_scope_allows(definition, assignment.scope)
+
+
 # Task assignment endpoints
 @assignments_router.post(
     "/tasks",
@@ -587,6 +610,7 @@ async def create_task_assignment(
 
     _guard_phi_allowed(assignment_data.task_type, assignment_data.phi_allowed)
     _guard_fallback(assignment_data.task_type, assignment_data.fallback_model_id)
+    _guard_task_scope(assignment_data.task_type, assignment_data.scope)
     check_scope_access(
         assignment_data.scope,
         current_user,
@@ -670,7 +694,7 @@ async def get_task_assignment(
     service = AIProviderService(db, actor=current_user)
     assignment = await service.get_task_assignment(assignment_id)
 
-    if not assignment:
+    if not assignment or not _assignment_scope_allowed(assignment):
         raise HTTPException(status_code=404, detail="Assignment not found")
 
     check_scope_access(
@@ -694,7 +718,7 @@ async def update_task_assignment(
     service = AIProviderService(db, actor=current_user)
 
     assignment = await service.get_task_assignment(assignment_id)
-    if not assignment:
+    if not assignment or not _assignment_scope_allowed(assignment):
         raise HTTPException(status_code=404, detail="Assignment not found")
 
     if assignment_data.phi_allowed is not None:
@@ -711,7 +735,13 @@ async def update_task_assignment(
 
     await _enforce_admin_scope(assignment.scope, current_user)
 
-    updated = await service.update_task_assignment(assignment_id, assignment_data)
+    try:
+        updated = await service.update_task_assignment(assignment_id, assignment_data)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "task_scope_not_allowed", "message": str(exc)},
+        ) from exc
 
     if not updated:
         raise HTTPException(status_code=404, detail="Assignment not found")
@@ -731,7 +761,7 @@ async def revoke_task_assignment(
     service = AIProviderService(db, actor=current_user)
 
     assignment = await service.get_task_assignment(assignment_id)
-    if not assignment:
+    if not assignment or not _assignment_scope_allowed(assignment):
         return None
 
     check_scope_access(

@@ -48,13 +48,15 @@ async def phi_ctx():
             await session.commit()
 
 
-async def _seed_assignment(ctx, *, task_type: str, phi_allowed: bool):
+async def _seed_assignment(
+    ctx, *, task_type: str, phi_allowed: bool, scope: AIScope = AIScope.USER
+):
     async with AsyncSessionLocal() as session:
         provider = AIProviderModel(
             name=f"Provider {uuid.uuid4().hex[:6]}",
-            scope=AIScope.USER,
-            tenant_id=ctx["tenant_id"],
-            user_id=ctx["user_id"],
+            scope=scope,
+            tenant_id=ctx["tenant_id"] if scope != AIScope.SYSTEM else None,
+            user_id=ctx["user_id"] if scope == AIScope.USER else None,
             provider_type="openai",
             api_base="https://api.openai.com/v1",
             api_key="test-key",
@@ -75,9 +77,9 @@ async def _seed_assignment(ctx, *, task_type: str, phi_allowed: bool):
         await session.flush()
         assignment = AITaskAssignment(
             task_type_id=task_def_id(task_type),
-            scope=AIScope.USER,
-            tenant_id=ctx["tenant_id"],
-            user_id=ctx["user_id"],
+            scope=scope,
+            tenant_id=ctx["tenant_id"] if scope != AIScope.SYSTEM else None,
+            user_id=ctx["user_id"] if scope == AIScope.USER else None,
             provider_id=provider.id,
             model_id=model.id,
             phi_allowed=phi_allowed,
@@ -135,9 +137,12 @@ async def test_phi_task_without_assignment_does_not_fall_back_to_env(phi_ctx) ->
 
 @pytest.mark.asyncio
 async def test_non_phi_task_is_not_gated(phi_ctx) -> None:
-    # The icon-suggestion task has no clinical prompt; it resolves without the
-    # opt-in.
-    await _seed_assignment(phi_ctx, task_type="suggest_category_icon", phi_allowed=False)
+    # The icon-suggestion task has no clinical prompt and is system-only; it
+    # resolves from the SYSTEM row without the opt-in even when a user/tenant
+    # context is supplied for the call.
+    await _seed_assignment(
+        phi_ctx, task_type="suggest_category_icon", phi_allowed=False, scope=AIScope.SYSTEM
+    )
 
     llm = await _get_llm(phi_ctx, "suggest_category_icon")
     assert isinstance(llm, BaseChatModel)

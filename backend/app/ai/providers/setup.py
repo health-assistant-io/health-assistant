@@ -26,6 +26,9 @@ Health deltas (recorded per plan 17 Phase 3 + plan 26 Phase 5):
   ``embed``. The decision kinds are health task types
   (``decision_tool_dispatch`` &c.); ADR-0036: setup binds only the
   ``decision`` default slot (kind slots inherit).
+* **Embeddings are system-only (plan 260).** The ``embed`` task is declared
+  ``system_only``; ``bind_embeddings`` gap-fills only at SYSTEM scope, so
+  tenant/user setup never binds the shared embeddings slot.
 * **Decision-only presets** (wire type ``decision``, e.g. ``typesafe``)
   validate via the decision probe (D13/D18) — one minimal typed question
   under the abort timeout; a classified failure persists nothing. They ride
@@ -57,7 +60,10 @@ from app.ai.providers.presets import ALL_PRESETS, decision_probe_model_id
 from app.ai.providers.registry import ensure_wired_provider_type
 from app.ai.providers.service import _provider_name_conflict, guard_api_base
 from app.ai.providers.task_defs import ensure_task_def, task_def_id
-from app.ai.providers.task_registry import setup_slot_task_id
+from app.ai.providers.task_registry import (
+    setup_slot_task_id,
+    validate_task_scope_allowed,
+)
 from app.core.encryption import decrypt_secret, encrypt_secret
 from app.core.errors import ConflictError
 from app.models.ai_provider_model import (
@@ -529,7 +535,8 @@ async def setup_provider_from_preset(
 
     Decision-only presets (wire type ``decision``) validate via the decision
     probe instead of a catalog fetch (D13); mixed presets carry their
-    decision models alongside the chat catalog.
+    decision models alongside the chat catalog. Embeddings (``embed``) are
+    system-only: non-system scopes skip the embeddings binding entirely.
     """
     options = options or SetupOptions()
     preset = ALL_PRESETS.get(preset_key)
@@ -742,7 +749,8 @@ async def setup_provider_from_preset(
             ),
             None,
         )
-    if options.bind_embeddings and embeddings_resolved_id:
+    system_scope = str(getattr(scope, "value", scope)).upper() == "SYSTEM"
+    if options.bind_embeddings and system_scope and embeddings_resolved_id:
         _, embeddings_model = await _slot_alive(
             db, scope, tenant_id, user_id, setup_slot_task_id("embeddings")
         )
@@ -838,6 +846,7 @@ async def set_default_model(
     """
     if TaskType.from_string(task) is None:
         raise ValueError(f"unknown task '{task}'")
+    validate_task_scope_allowed(task, provider.scope)
     model_name = model_name.strip()
     if not model_name:
         raise ValueError("model_name is required")

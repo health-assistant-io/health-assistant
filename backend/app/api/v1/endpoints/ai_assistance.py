@@ -11,7 +11,7 @@ from fastapi import (
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ai.assistance.service import AIAssistanceService
+from app.ai.assistance.service import ASSIST_TASK_IDS, AIAssistanceService
 from app.ai.assistance.stt import (
     ALLOWED_AUDIO_MIME as _ALLOWED_AUDIO_MIME,
 )
@@ -31,6 +31,7 @@ from app.ai.assistance.turns import (
 from app.ai.personas.audit import PERSONA_SWITCH, audit_persona
 from app.ai.personas.service import PersonaService
 from app.ai.providers.service import PHIProviderNotAllowedError
+from app.ai.providers.task_registry import get_task_def
 from app.ai.schemas.assistance import (
     AIAssistanceRequest,
     AIAssistanceResponse,
@@ -165,6 +166,15 @@ async def assist_user(
     _rl: None = Depends(rate_limit_user("ai_assist", max_requests=30, window=300)),
 ):
     """Get AI-driven assistance for various tasks (form filling, chat, etc.)"""
+    definition = get_task_def(request.task_type)
+    if definition is None or request.task_type not in ASSIST_TASK_IDS:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "unsupported_task_type",
+                "message": f"Unsupported AI assistance task '{request.task_type}'.",
+            },
+        )
     await _validate_patient_context(request.context, current_user, db)
     await _validate_owned_session(request.context, current_user, db)
     has_session = bool((request.context or {}).get("session_id"))

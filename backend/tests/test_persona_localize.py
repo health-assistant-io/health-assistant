@@ -554,6 +554,38 @@ async def test_admin_localize_requires_scope_and_step_up_and_blocks_phi(
 
 
 @pytest.mark.asyncio
+async def test_admin_localize_does_not_use_personal_override(
+    personas_on, localize_on, monkeypatch, async_client: AsyncClient
+):
+    tenant_id = await create_tenant("Localize Override Tenant")
+    admin = await create_user(role=Role.ADMIN, tenant_id=tenant_id)
+    await _enable_for(admin, scope=AIScope.USER)
+    await _enable_for(admin, scope=AIScope.TENANT)
+
+    async with AsyncSessionLocal() as db:
+        personal = await localize_mod._resolve_localize_assignment(db, tenant_id, admin.id)
+        admin_scope = await localize_mod._resolve_localize_assignment(db, tenant_id, None)
+    assert personal is not None and personal.assignment.scope == AIScope.USER
+    assert admin_scope is not None and admin_scope.assignment.scope == AIScope.TENANT
+
+    captured: list[tuple] = []
+
+    async def _capture_llm(self, task_type, tenant_id=None, user_id=None, **kwargs):
+        captured.append((task_type, tenant_id, user_id))
+        return FakeStructuredModel([_output(["el"])])
+
+    monkeypatch.setattr(AIProviderService, "get_llm", _capture_llm)
+    monkeypatch.setattr(localize_mod, "redis_client", FakeLocalizeRedis())
+    response = await async_client.post(
+        "/api/v1/admin/personas/localize",
+        json=_payload(),
+        headers=await auth_headers(admin, step_up=True),
+    )
+    assert response.status_code == 200, response.text
+    assert captured[-1] == ("persona_localize", tenant_id, None)
+
+
+@pytest.mark.asyncio
 async def test_locale_input_machine_provenance_and_source_change_clears_review(
     personas_on, async_client: AsyncClient
 ):
