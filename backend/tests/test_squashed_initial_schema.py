@@ -83,6 +83,8 @@ POST_BASELINE_TABLES = {
     "ai_tool_policy_sets": "0046_personas.py",
     "ai_tool_policies": "0046_personas.py",
     "ai_persona_media_assets": "0050_persona_media_assets.py",
+    "catalog_entry_versions": "0052_integration_catalog_model.py",
+    "integration_catalog_state": "0052_integration_catalog_model.py",
 }
 
 

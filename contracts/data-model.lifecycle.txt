@@ -129,6 +129,10 @@ telemetry_devices    :: operational  device identity registry
 erasure_requests     :: record       the erasure ledger; done rows replay against every restore
 retention_policies   :: operational  retention policy data (seeded defaults, operator-editable)
 
+# --- official integration catalog (ADR-0089 D3/D4) ---
+catalog_entry_versions :: record      immutable official bundled content versions (manifest digest; consent anchor)
+integration_catalog_state :: record   instance-scope catalog source/cache singleton (no tenant column)
+
 # --- extension source lane (plan 7) ---
 extension_sources    :: record       imported-content origins; erased with the tenant (system rows NULL-tenant)
 extension_source_versions :: record  immutable digest-pinned content versions (the consent anchor)

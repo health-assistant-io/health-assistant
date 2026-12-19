@@ -133,6 +133,11 @@ async def lifespan(app: FastAPI):
             _abort_or_warn(e, "System vocabulary seeding")
 
         try:
+            await boot.reconcile_official_catalog_baseline()
+        except Exception as e:
+            _abort_or_warn(e, "Official catalog baseline reconciliation")
+
+        try:
             await boot.initialize_integration_registry()
         except Exception as e:
             _abort_or_warn(e, "Integration registry initialization")

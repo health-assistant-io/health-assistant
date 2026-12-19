@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -32,6 +33,26 @@ from app.models.enums import IntegrationCredentialKind
 from app.models.user_integration import IntegrationCredential
 
 logger = logging.getLogger(__name__)
+
+CATALOG_BINDING_KEY = "_catalog_binding"
+CATALOG_MANIFEST_DIGEST_KEY = "_catalog_manifest_digest"
+SECRET_DECLARATION_DIGEST_KEY = "_secret_declaration_digest"
+CATALOG_BINDING_OFFICIAL_T1 = "official-t1"
+CATALOG_BINDING_KEYS = (
+    CATALOG_BINDING_KEY,
+    CATALOG_MANIFEST_DIGEST_KEY,
+    SECRET_DECLARATION_DIGEST_KEY,
+)
+
+
+class RestampOutcome(StrEnum):
+    """Typed outcome of :func:`restamp_credential` (no mutation on failure)."""
+
+    STAMPED = "stamped"
+    SKIPPED_REVOKED = "skipped_revoked"
+    ERROR = "error"
+    MISSING = "missing"
+    UNCHANGED = "unchanged"
 
 
 class CredentialError(ExtensionError):
@@ -145,6 +166,79 @@ async def read_credential(
     if row.revoked_at is not None:
         raise CredentialError("The stored credential was revoked — reconnect the source.")
     return _unseal(row.sealed_blob, context=str(integration.id))
+
+
+async def restamp_credential(
+    db: AsyncSession,
+    integration: Any,
+    kind: IntegrationCredentialKind | str,
+    extra: dict[str, Any],
+    *,
+    skip_if_stamped: bool = False,
+) -> RestampOutcome:
+    """Merge ``extra`` into an existing sealed payload without rotating its slot.
+
+    Only ``sealed_blob`` and ``kid`` change: scopes, access/refresh expiry,
+    ``rotated_at`` and ``revoked_at`` are never touched (``seal_credential``
+    remains the create/re-auth/rotation API). A revoked slot is skipped with
+    no mutation (``skipped_revoked``); a decryption failure leaves the row
+    untouched and returns ``error`` for the caller to audit. With
+    ``skip_if_stamped=True`` a payload that already carries every ``extra``
+    key returns ``unchanged`` without resealing.
+    """
+    row = await _load(db, integration, kind)
+    if row is None:
+        return RestampOutcome.MISSING
+    if row.revoked_at is not None:
+        return RestampOutcome.SKIPPED_REVOKED
+    try:
+        payload = _unseal(row.sealed_blob, context=str(integration.id))
+    except CredentialError:
+        return RestampOutcome.ERROR
+    if skip_if_stamped and all(key in payload for key in extra):
+        return RestampOutcome.UNCHANGED
+    merged = {**payload, **extra}
+    sealed_blob, kid = _seal(merged, context=str(integration.id))
+    row.sealed_blob = sealed_blob
+    row.kid = kid
+    await db.flush()
+    return RestampOutcome.STAMPED
+
+
+def is_catalog_stamped(payload: dict[str, Any] | None) -> bool:
+    """True when a payload carries the complete official catalog binding."""
+    return isinstance(payload, dict) and all(key in payload for key in CATALOG_BINDING_KEYS)
+
+
+def official_catalog_binding(provider: str) -> dict[str, str]:
+    """The official T1 binding extra derived from the bundled manifest.
+
+    Maps the product provider alias (underscored ``UserIntegration.provider``)
+    back to the bundled envelope id, derives ``manifest_digest`` from the raw
+    bundled manifest bytes and ``secret_declaration_digest`` from the envelope's
+    declared secret slots — no DB version lookup required, so W2/W3/catalog
+    code can stamp at seal time from ``integration.provider``.
+    """
+    from app.extensions.catalog.baseline import secret_declaration_digest
+    from app.extensions.catalog.parse_catalog import load_bundled_manifests
+
+    extension_id = str(provider).replace("_", "-")
+    binding = load_bundled_manifests().get(extension_id)
+    if binding is None:
+        raise ExtensionError(
+            "invalid",
+            f"provider {provider!r} has no bundled manifest binding",
+        )
+    return {
+        CATALOG_BINDING_KEY: CATALOG_BINDING_OFFICIAL_T1,
+        CATALOG_MANIFEST_DIGEST_KEY: binding.manifest_digest,
+        SECRET_DECLARATION_DIGEST_KEY: secret_declaration_digest(binding.envelope),
+    }
+
+
+def official_catalog_binding_for_integration(integration: Any) -> dict[str, str]:
+    """The official binding extra for one integration instance."""
+    return official_catalog_binding(str(getattr(integration, "provider", "")))
 
 
 async def revoke_credential(
