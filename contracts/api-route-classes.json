@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "contract": "api-route-classes",
+  "purpose": "Canonical closed route-class vocabulary, precedence and path normalization (schema 2; plan 258 T1.1 / ADR-0088). Extracted route inventories use the independent api-routes.extracted.schema.json schema 2. Vendored byte-identically into auth-kit and products; no parallel class/precedence constants in Python.",
+  "classes": [
+    "session",
+    "machine",
+    "management",
+    "public",
+    "bootstrap"
+  ],
+  "bootstrap_kinds": [
+    "exchange",
+    "refresh"
+  ],
+  "precedence": [
+    "exact",
+    "prefix",
+    "mount"
+  ],
+  "normalization": {
+    "reject_status": 400,
+    "encoded_separators": [
+      "%2f",
+      "%5c"
+    ],
+    "reject_dot_segments": true,
+    "reject_duplicate_slashes": true,
+    "reject_control_characters": true,
+    "reject_nul": true,
+    "trailing_slash": "strip-one-non-root",
+    "method_varies_class": false,
+    "unknown_method_status": 405,
+    "catch_all": {
+      "class": "session",
+      "fail_closed_status": 401
+    }
+  },
+  "bootstrap_rules": {
+    "exchange": {
+      "methods": [
+        "POST"
+      ],
+      "exact_paths": [
+        "/api/v1/auth/desktop/exchange",
+        "/api/v1/shell/exchange",
+        "/api/v1/me/mcp-clients/exchange"
+      ],
+      "loopback_peer": true,
+      "loopback_host": true,
+      "json_body": true,
+      "origin": "same-origin-loopback-or-absent-non-browser",
+      "session_authority": false,
+      "csrf_exempt": "code-proof-branch-only",
+      "no_store": true,
+      "rate_limited": true
+    },
+    "refresh": {
+      "methods": [
+        "POST"
+      ],
+      "exact_paths": [
+        "/api/v1/auth/refresh"
+      ],
+      "credential_sources": [
+        "refresh-cookie",
+        "bearer-refresh-token"
+      ],
+      "body": "ignored",
+      "origin": "configured-public-base-or-listener-loopback",
+      "loopback_host_bound": false,
+      "session_authority": false,
+      "csrf_exempt": true,
+      "no_store": true,
+      "rate_limited": true
+    }
+  },
+  "shell_exempt_metadata": {
+    "allowed_classes": [
+      "session"
+    ],
+    "meaning": "shell_exempt is metadata on owner-scoped session routes served to navigation; it never promotes a route to public or bypasses session auth."
+  }
+}
