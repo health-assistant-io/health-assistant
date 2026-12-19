@@ -260,7 +260,7 @@ def load_route_classes(path: Path | None = None) -> dict[str, Any]:
 
     The canonical file is the single source of classes, bootstrap kinds,
     precedence, normalization flags and bootstrap rules. Validation mirrors
-    ``dev/contracts/api-route-classes.schema.json`` exactly (closed values and
+    the canonical route-classes schema exactly (closed values and
     ordering); missing or malformed contract data fails loudly.
     """
     path = ROUTE_CLASSES_CONTRACT if path is None else path
