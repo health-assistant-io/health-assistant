@@ -45,6 +45,7 @@ from app.extensions.builtin.withings.mappers import (
 from app.extensions.errors import ExtensionError
 from app.models.fhir import Observation
 from app.models.telemetry_model import TelemetryDataModel, TelemetryDeviceModel
+from app.services.integration.integration_credentials import read_credential, seal_credential
 from app.services.integration.integration_sync_state import flush as flush_cursors
 from app.services.integration.integration_sync_state import hydrate as hydrate_cursors
 from app.services.integration.integration_sync_state import stream_health
@@ -121,7 +122,11 @@ def _token_body(**overrides) -> dict:
         "expires_in": 10800,
         "token_type": "Bearer",
     }
-    body.update(overrides)
+    for key, value in overrides.items():
+        if value is None:
+            body.pop(key, None)
+        else:
+            body[key] = value
     return body
 
 
@@ -144,6 +149,7 @@ def _fixture_server(
     activity_bodies: list[dict] | None = None,
     sleep_summary_bodies: list[dict] | None = None,
     sleep_series_bodies: list[dict] | None = None,
+    token_bodies: list[dict] | None = None,
 ) -> httpx.AsyncClient:
     """Mock Withings endpoints; each queue returns its responses in order
     (then an empty success envelope). Calls are recorded as ``(path, form)``
@@ -153,6 +159,7 @@ def _fixture_server(
     activity_queue = list(activity_bodies or [_activity_body([])])
     summary_queue = list(sleep_summary_bodies or [_sleep_body([])])
     series_queue = list(sleep_series_bodies or [_sleep_body([])])
+    token_queue = list(token_bodies or [])
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -160,7 +167,8 @@ def _fixture_server(
         if calls is not None:
             calls.append((path, form))
         if path == "/v2/oauth2":
-            return httpx.Response(200, json={"status": 0, "body": _token_body()})
+            body = token_queue.pop(0) if token_queue else _token_body()
+            return httpx.Response(200, json={"status": 0, "body": body})
         if path == "/measure":
             return httpx.Response(200, json=measure)
         if path == "/v2/measure":
@@ -224,6 +232,31 @@ def _sleep_series_record(start: int, end: int, state, **overrides) -> dict:
     record = {"startdate": start, "enddate": end, "state": state}
     record.update(overrides)
     return record
+
+
+async def _seal_payload(integration, payload: dict, *, live: bool = True) -> None:
+    async with AsyncSessionLocal() as db:
+        await seal_credential(
+            db,
+            integration,
+            "oauth2",
+            payload,
+            access_expires_at=(datetime.now(UTC) + timedelta(hours=2)) if live else None,
+            refresh_expires_at=(datetime.now(UTC) + timedelta(days=30)) if live else None,
+        )
+        await db.commit()
+
+
+async def _complete_reauthorize(integration, token_body: dict) -> None:
+    client = _fixture_server(token_bodies=[token_body])
+    provider = _provider(client)
+    _url, state = await provider.begin_oauth(integration, "https://app.example/cb")
+    pending = await provider._state_store.consume(state)
+    await provider.complete_oauth(integration, pending, "code-1")
+    async with AsyncSessionLocal() as db:
+        await db.merge(integration)
+        await db.commit()
+    await client.aclose()
 
 
 async def _make_integration(config: dict):
@@ -329,6 +362,41 @@ def test_activity_mapper_rejects_bad_fields_and_dates():
     assert observations == [] and counters["bad_records"] == 1
 
 
+def test_activity_mapper_rejects_negative_values():
+    date = _epoch(2026, 12, 18, 0, 0, 0)
+    observations, counters = activity_record_to_observations(
+        {
+            "date": date,
+            "steps": -1,
+            "distance": -2,
+            "calories": -3,
+            "totalcalories": -4,
+            "hr_average": -5,
+        },
+        patient_id="pt-1",
+    )
+    assert observations == []
+    assert counters == {"bad_records": 0, "bad_fields": 5, "ignored_fields": 0}
+
+
+def test_measure_mapper_fallback_external_id_includes_effective_epoch():
+    from app.extensions.builtin.withings.mappers import measuregrp_to_observations
+
+    d1 = _epoch(2026, 12, 18, 0, 0, 0)
+    d2 = d1 + 3600
+    first, _ = measuregrp_to_observations(
+        {"date": d1, "measures": [{"value": 72, "type": 11, "unit": 0}]},
+        patient_id="pt-1",
+    )
+    second, _ = measuregrp_to_observations(
+        {"date": d2, "measures": [{"value": 75, "type": 11, "unit": 0}]},
+        patient_id="pt-1",
+    )
+    assert first[0]["id"] == f"withings-measure-{d1}-0-11"
+    assert second[0]["id"] == f"withings-measure-{d2}-0-11"
+    assert first[0]["id"] != second[0]["id"]
+
+
 def test_sleep_summary_mapper_maps_duration_hr_and_rr():
     start = _epoch(2026, 12, 17, 23, 0, 0)
     end = _epoch(2026, 12, 18, 7, 0, 0)
@@ -356,6 +424,30 @@ def test_sleep_summary_mapper_maps_duration_hr_and_rr():
         {"date": "bad", "data": {}}, patient_id="pt-1"
     )
     assert empty == [] and bad_counters["bad_records"] == 1
+
+
+def test_sleep_summary_mapper_rejects_implausible_duration():
+    start = _epoch(2026, 12, 17, 23, 0, 0)
+    end = _epoch(2026, 12, 18, 7, 0, 0)
+    too_long = _sleep_summary_record(start, end)
+    too_long["data"]["sleep_state"]["total_sleep_time"] = 25 * 3600
+    observations, counters = sleep_summary_to_observations(too_long, patient_id="pt-1")
+    by_text = {obs["code"]["text"]: obs for obs in observations}
+    assert "Sleep duration" not in by_text
+    assert set(by_text) == {"Heart rate", "Respiratory rate"}
+    assert counters["bad_fields"] == 1
+
+    beyond_span = _sleep_summary_record(start, start + 3600)
+    beyond_span["data"]["sleep_state"]["total_sleep_time"] = 8000
+    observations, counters = sleep_summary_to_observations(beyond_span, patient_id="pt-1")
+    assert "Sleep duration" not in {obs["code"]["text"] for obs in observations}
+    assert counters["bad_fields"] == 1
+
+    negative = _sleep_summary_record(start, end)
+    negative["data"]["sleep_state"]["total_sleep_time"] = -60
+    observations, counters = sleep_summary_to_observations(negative, patient_id="pt-1")
+    assert "Sleep duration" not in {obs["code"]["text"] for obs in observations}
+    assert counters["bad_fields"] == 1
 
 
 def test_sleep_series_mapper_maps_states_to_sleep_stage_biomarker():
@@ -569,6 +661,9 @@ async def test_sync_pulls_activity_and_sleep_into_catalog_codes_and_cursors():
 
     paths = [path for path, _form in calls]
     assert "/v2/measure" in paths and "/v2/sleep" in paths
+    sleep_forms = [form for path, form in calls if path == "/v2/sleep"]
+    assert {form["action"][0] for form in sleep_forms} == {"getsummary", "get"}
+    assert all(form.get("data_fields") == ["hr,rr"] for form in sleep_forms)
 
     async with AsyncSessionLocal() as db:
         observations = (
@@ -584,6 +679,9 @@ async def test_sync_pulls_activity_and_sleep_into_catalog_codes_and_cursors():
         for obs in observations:
             text = obs.code.get("text")
             by_text.setdefault(text, []).append(obs)
+        assert all(
+            obs.biomarker_id is not None and obs.biomarker is not None for obs in observations
+        )
 
         assert len(by_text["Sleep Stage"]) == 4
         for obs in by_text["Sleep Stage"]:
@@ -600,16 +698,18 @@ async def test_sync_pulls_activity_and_sleep_into_catalog_codes_and_cursors():
         }
 
         duration = by_text["Sleep duration"][0]
-        assert duration.biomarker is not None
+        assert duration.biomarker.slug == "sleep-duration"
         assert duration.value_quantity["value"] == 7.0
         assert duration.value_quantity["unit"] == "h"
         assert duration.external_id.endswith(":duration")
 
         steps = by_text["Number of steps"][0]
+        assert steps.biomarker.slug == "number-of-steps"
         assert steps.value_quantity["value"] == 4321.0
         assert steps.value_quantity["unit"] == "count"
         assert steps.external_id == f"withings-activity-{activity_date}:steps"
         distance = by_text["Distance"][0]
+        assert distance.biomarker.slug == "distance"
         assert distance.value_quantity["value"] == 3200.5
         assert distance.value_quantity["unit"] == "m"
         assert distance.code["coding"][0] == {
@@ -618,11 +718,14 @@ async def test_sync_pulls_activity_and_sleep_into_catalog_codes_and_cursors():
             "display": "Distance",
         }
         calories = by_text["Calories Burned"][0]
+        assert calories.biomarker.slug == "calories-burned"
         assert calories.value_quantity["value"] == 350.0
         total = by_text["Total Calories"][0]
+        assert total.biomarker.slug == "total-calories"
         assert total.value_quantity["value"] == 1800.0
         rr = by_text["Respiratory rate"]
         assert len(rr) == 2, "sleep summary RR + one series interval RR"
+        assert {r.biomarker.slug for r in rr} == {"respiratory-rate"}
         assert {r.value_quantity["value"] for r in rr} == {14.0, 15.0}
 
         telemetry = (
@@ -748,23 +851,15 @@ async def test_pagination_and_configured_initial_window():
 @pytest.mark.asyncio
 async def test_scope_from_credential_payload_enables_new_pulls():
     integration = await _make_integration(_config(scope=None))
-    async with AsyncSessionLocal() as db:
-        from app.services.integration.integration_credentials import seal_credential
-
-        await seal_credential(
-            db,
-            integration,
-            "oauth2",
-            {
-                "client_secret": CLIENT_SECRET,
-                "access_token": "access-token-1",
-                "refresh_token": "refresh-token-1",
-                "scope": FULL_SCOPE,
-            },
-            access_expires_at=datetime.now(UTC) + timedelta(hours=2),
-            refresh_expires_at=datetime.now(UTC) + timedelta(days=30),
-        )
-        await db.commit()
+    await _seal_payload(
+        integration,
+        {
+            "client_secret": CLIENT_SECRET,
+            "access_token": "access-token-1",
+            "refresh_token": "refresh-token-1",
+            "scope": FULL_SCOPE,
+        },
+    )
     calls: list = []
     client = _fixture_server(calls)
     result = await _run_sync(integration, client)
@@ -845,6 +940,186 @@ async def test_reset_cursors_clears_activity_and_sleep_streams():
     await client.aclose()
 
 
+@pytest.mark.asyncio
+async def test_check_connection_reports_effective_scope_and_authorized_pulls():
+    integration = await _make_integration(_config(scope=LEGACY_SCOPE))
+    await _seal_payload(
+        integration,
+        {
+            "client_secret": CLIENT_SECRET,
+            "access_token": "access-token-1",
+            "refresh_token": "refresh-token-1",
+            "scope": FULL_SCOPE,
+        },
+    )
+    client = _fixture_server(calls=[], measure_body=_measure_body([]))
+    result = await _provider(client).execute_custom_action(integration, "check_connection")
+    kv = next(block for block in result["results"] if block["type"] == "kv")["items"]
+    assert kv["withings_scope"] == "user.activity,user.metrics", (
+        "the sealed token payload's scope is authoritative over stale config"
+    )
+    pulls = next(block for block in result["results"] if block["type"] == "list")["items"]
+    assert any("activity" in item for item in pulls)
+    assert any("sleep" in item for item in pulls)
+    assert not any("not authorized" in item for item in pulls)
+    await client.aclose()
+
+    legacy = await _make_integration(_config(scope=LEGACY_SCOPE))
+    await _seal_payload(
+        legacy,
+        {
+            "client_secret": CLIENT_SECRET,
+            "access_token": "access-token-1",
+            "refresh_token": "refresh-token-1",
+            "scope": LEGACY_SCOPE,
+        },
+    )
+    legacy_client = _fixture_server(calls=[], measure_body=_measure_body([]))
+    legacy_result = await _provider(legacy_client).execute_custom_action(legacy, "check_connection")
+    legacy_kv = next(block for block in legacy_result["results"] if block["type"] == "kv")["items"]
+    assert legacy_kv["withings_scope"] == LEGACY_SCOPE
+    legacy_pulls = next(block for block in legacy_result["results"] if block["type"] == "list")[
+        "items"
+    ]
+    assert any("not authorized" in item for item in legacy_pulls)
+    await legacy_client.aclose()
+
+
+# ---------------------------------------------------------------------------
+# Re-authorization scope consistency
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_fresh_oauth_records_returned_scope_and_never_overclaims_when_omitted():
+    base_config = {
+        "withings_client_id": CLIENT_ID,
+        "initial_window_days": 90,
+        "sync_interval": 60,
+    }
+    scoped = await _make_integration(dict(base_config))
+    await _seal_payload(scoped, {"client_secret": CLIENT_SECRET})
+    await _complete_reauthorize(
+        scoped,
+        _token_body(scope=FULL_SCOPE, access_token="fresh-access", refresh_token="fresh-refresh"),
+    )
+    fresh = await _load_integration(scoped.id)
+    assert fresh.user_config["withings_scope"] == FULL_SCOPE
+    async with AsyncSessionLocal() as db:
+        payload = await read_credential(db, fresh, "oauth2")
+    assert payload["scope"] == FULL_SCOPE
+    assert payload["client_secret"] == CLIENT_SECRET
+    assert payload["access_token"] == "fresh-access"
+    calls: list = []
+    client = _fixture_server(calls)
+    result = await _run_sync(scoped, client)
+    assert result.status == "success"
+    paths = [path for path, _form in calls]
+    assert "/v2/measure" in paths and "/v2/sleep" in paths
+    await client.aclose()
+
+    unscoped = await _make_integration(dict(base_config))
+    await _seal_payload(unscoped, {"client_secret": CLIENT_SECRET})
+    await _complete_reauthorize(
+        unscoped,
+        _token_body(scope=None, access_token="noscope-access", refresh_token="noscope-refresh"),
+    )
+    fresh_unscoped = await _load_integration(unscoped.id)
+    assert "withings_scope" not in fresh_unscoped.user_config
+    async with AsyncSessionLocal() as db:
+        payload_unscoped = await read_credential(db, fresh_unscoped, "oauth2")
+    assert "scope" not in payload_unscoped, "omitted server scope is never claimed as granted"
+    assert payload_unscoped["client_secret"] == CLIENT_SECRET
+    calls_unscoped: list = []
+    client_unscoped = _fixture_server(calls_unscoped)
+    result_unscoped = await _run_sync(unscoped, client_unscoped)
+    assert result_unscoped.status == "success"
+    assert [path for path, _form in calls_unscoped] == ["/measure"]
+    await client_unscoped.aclose()
+
+
+@pytest.mark.asyncio
+async def test_legacy_reauthorize_without_scope_preserves_metrics_only_grant():
+    old_config = {
+        "withings_client_id": CLIENT_ID,
+        "withings_userid": "363",
+        "withings_scope": LEGACY_SCOPE,
+        "initial_window_days": 90,
+        "sync_interval": 60,
+    }
+    integration = await _make_integration(old_config)
+    await _seal_payload(
+        integration,
+        {
+            "client_secret": CLIENT_SECRET,
+            "access_token": "legacy-access",
+            "refresh_token": "legacy-refresh",
+            "scope": LEGACY_SCOPE,
+        },
+    )
+    await _complete_reauthorize(
+        integration,
+        _token_body(scope=None, access_token="reaccess", refresh_token="refresh-new"),
+    )
+    fresh = await _load_integration(integration.id)
+    assert fresh.user_config["withings_scope"] == LEGACY_SCOPE
+    assert fresh.user_config["withings_userid"] == "363"
+    async with AsyncSessionLocal() as db:
+        payload = await read_credential(db, fresh, "oauth2")
+    assert payload["scope"] == LEGACY_SCOPE, "existing payload scope carries forward"
+    assert payload["client_secret"] == CLIENT_SECRET
+    assert payload["access_token"] == "reaccess"
+    assert payload["refresh_token"] == "refresh-new"
+
+    calls: list = []
+    client = _fixture_server(calls)
+    result = await _run_sync(integration, client)
+    assert result.status == "success"
+    assert [path for path, _form in calls] == ["/measure"]
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_legacy_reauthorize_with_wider_scope_enables_activity_and_sleep():
+    old_config = {
+        "withings_client_id": CLIENT_ID,
+        "withings_userid": "363",
+        "withings_scope": LEGACY_SCOPE,
+        "initial_window_days": 90,
+        "sync_interval": 60,
+    }
+    integration = await _make_integration(old_config)
+    await _seal_payload(
+        integration,
+        {
+            "client_secret": CLIENT_SECRET,
+            "access_token": "legacy-access",
+            "refresh_token": "legacy-refresh",
+            "scope": LEGACY_SCOPE,
+        },
+    )
+    await _complete_reauthorize(
+        integration,
+        _token_body(scope=FULL_SCOPE, access_token="reaccess2", refresh_token="refresh-new2"),
+    )
+    fresh = await _load_integration(integration.id)
+    assert fresh.user_config["withings_scope"] == FULL_SCOPE
+    async with AsyncSessionLocal() as db:
+        payload = await read_credential(db, fresh, "oauth2")
+    assert payload["scope"] == FULL_SCOPE
+    assert payload["client_secret"] == CLIENT_SECRET
+    assert payload["access_token"] == "reaccess2"
+    assert payload["refresh_token"] == "refresh-new2"
+
+    calls: list = []
+    client = _fixture_server(calls)
+    result = await _run_sync(integration, client)
+    assert result.status == "success"
+    paths = [path for path, _form in calls]
+    assert "/measure" in paths and "/v2/measure" in paths and "/v2/sleep" in paths
+    await client.aclose()
+
+
 # ---------------------------------------------------------------------------
 # 1.0.0 → 1.1.0 existing-instance upgrade path
 # ---------------------------------------------------------------------------
@@ -853,7 +1128,6 @@ async def test_reset_cursors_clears_activity_and_sleep_streams():
 @pytest.mark.asyncio
 async def test_upgrade_from_1_0_0_keeps_config_and_credential_without_reconsent():
     from app.extensions.builtin.withings.config_flow import WithingsConfigFlow
-    from app.services.integration.integration_credentials import read_credential
 
     old_config = {
         "withings_client_id": CLIENT_ID,
@@ -869,18 +1143,7 @@ async def test_upgrade_from_1_0_0_keeps_config_and_credential_without_reconsent(
         "refresh_token": "legacy-refresh-token",
         "scope": LEGACY_SCOPE,
     }
-    async with AsyncSessionLocal() as db:
-        from app.services.integration.integration_credentials import seal_credential
-
-        await seal_credential(
-            db,
-            integration,
-            "oauth2",
-            legacy_payload,
-            access_expires_at=datetime.now(UTC) + timedelta(hours=2),
-            refresh_expires_at=datetime.now(UTC) + timedelta(days=30),
-        )
-        await db.commit()
+    await _seal_payload(integration, legacy_payload)
 
     created = _epoch(2026, 12, 18, 8, 0, 0)
     calls: list = []

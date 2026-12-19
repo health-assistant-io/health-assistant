@@ -32,7 +32,7 @@
           "id": "pull",
           "file": "pull.md",
           "title": "Pull (Streams, Cursors & Canonical Units)",
-          "description": "What the connector pulls and where it lands: measure categories, activity summaries and sleep summaries + stages with canonical units, per-stream cursors (measure, activity, sleep), stable external ids, dedup and mapping-gap recording.",
+          "description": "What the connector pulls and where it lands: measure categories, activity summaries and sleep summaries + stages with canonical units, per-stream cursors (measure, activity, sleep), stable external ids, dedup, mapping-gap recording and unverified vendor assumptions to confirm before rollout.",
           "audience": "user"
         }
       ]

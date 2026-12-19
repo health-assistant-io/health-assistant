@@ -2,10 +2,9 @@
 
 Measure-group, activity-summary and sleep adapters that ride the existing
 mapping layer: the output is a plain FHIR R4 Observation dict which converts
-through :func:`app.extensions.sdk.fhir.fhir_observation_to_create` (or the
-provider's categorical-value equivalent) — the same ingest funnel every other
-connector uses — so the funnel owns the biomarker mapping, the telemetry split,
-canonical units and device registration.
+through :func:`app.extensions.sdk.fhir.fhir_observation_to_create` — the same
+ingest funnel every other connector uses — so the funnel owns the biomarker
+mapping, the telemetry split, canonical units and device registration.
 
 Mapping policy (closed, documented):
 
@@ -28,19 +27,27 @@ LOINC 41979-6 ("Calories Burned", kcal), ``totalcalories`` → custom
 ``total-calories`` ("Total Calories", kcal) and ``hr_average`` → LOINC 8867-4
 ("Heart rate", bpm). Other summary fields (activity intensity seconds,
 elevation, HR zones/min/max) are counted in ``ignored_fields`` rather than
-invented as catalog codes.
+invented as catalog codes. Negative or non-finite mapped values are rejected
+and counted in ``bad_fields``.
 
 Sleep (``v2/sleep``, ``action=getsummary`` and ``action=get``): the summary
 maps total sleep time → LOINC 93832-4 ("Sleep duration", h), the session's
 sleep HR average → LOINC 8867-4 ("Heart rate", bpm) and sleep respiratory
-rate average → LOINC 9279-1 ("Respiratory rate", breaths/min). The sleep
-series maps each stage interval's Withings ``state`` (0=awake, 1=light,
-2=deep, 3=REM — verified vendor convention assumed, see connector docs) to
-the seeded ``sleep-stage`` STATE biomarker (state codes AWAKE/LIGHT/DEEP/REM
-on the app-owned ``urn:uuid:health-assistant:custom-state`` system). Per-stage
-duration is not persisted as a quantity because the catalog defines
-``sleep-stage`` as categorical; the session duration carries the total. Sleep
-score, snoring and apnea fields have no catalog mapping and are counted in
+rate average → LOINC 9279-1 ("Respiratory rate", breaths/min). **Unverified
+vendor assumptions (see the connector's pull documentation):** the summary
+field shape (``data.sleep_state.total_sleep_time``, ``data.sleep_hr.avg``,
+``data.sleep_rr.avg``), that total sleep time is seconds, and that the series
+``state`` codes are 0=awake, 1=light, 2=deep, 3=REM. The summary duration is
+defensively guarded: negative values, values above :data:`MAX_PLAUSIBLE_SLEEP_SECONDS`
+(24 h) and values exceeding the session wall span by more than
+:data:`SLEEP_SPAN_TOLERANCE_SECONDS` are counted in ``bad_fields`` and not
+emitted, so a seconds/minutes unit mismatch cannot silently write an
+implausible duration. Valid stage intervals map to the seeded ``sleep-stage``
+STATE biomarker (AWAKE/LIGHT/DEEP/REM on the app-owned
+``urn:uuid:health-assistant:custom-state`` system). Per-stage duration is not
+persisted as a quantity because the catalog defines ``sleep-stage`` as
+categorical; total session duration carries the duration. Sleep score,
+snoring and apnea fields have no catalog mapping and are counted in
 ``ignored_fields`` — no vocabulary is invented.
 
 Every emitted row carries a stable ``id`` (Withings group/session/activity
@@ -58,6 +65,13 @@ from typing import Any
 #: A single inbound record larger than this is treated as hostile and
 #: rejected before any mapping work (same bound as the FHIR client).
 MAX_MEASUREGRP_JSON_CHARS = 400_000
+
+#: Defensive sanity bound for the unverified sleep-duration unit assumption
+#: (``total_sleep_time`` seconds): a summary longer than 24 h is a bad field.
+MAX_PLAUSIBLE_SLEEP_SECONDS = 24 * 3600
+#: Tolerance between reported sleep seconds and the session wall span
+#: (startdate..enddate) before the duration is rejected as implausible.
+SLEEP_SPAN_TOLERANCE_SECONDS = 3600
 
 WITHINGS_CODE_SYSTEM = "https://wbsapi.withings.net/measure-types"
 LOINC_SYSTEM = "http://loinc.org"
@@ -232,18 +246,20 @@ def _first_datetime(record: dict[str, Any], keys: tuple[str, ...]) -> datetime |
     return _datetime_from_epoch(epoch) if epoch is not None else None
 
 
-def _measure_external_id(grp: dict[str, Any], index: int, mtype: int) -> str | None:
+def _measure_external_id(grp: dict[str, Any], index: int, mtype: int, effective_epoch: int) -> str:
     grpid = grp.get("grpid")
-    if isinstance(grpid, bool) or not isinstance(grpid, (int, str)):
-        grpid = None
-    if isinstance(grpid, str) and not grpid.strip():
+    if (
+        isinstance(grpid, bool)
+        or not isinstance(grpid, (int, str))
+        or (isinstance(grpid, str) and not grpid.strip())
+    ):
         grpid = None
     if grpid is not None:
         return f"withings-measure-{grpid}-{index}-{mtype}"
     created = group_created_epoch(grp)
     if created is not None:
         return f"withings-measure-{created}-{index}-{mtype}"
-    return None
+    return f"withings-measure-{effective_epoch}-{index}-{mtype}"
 
 
 def _fhir_quantity(
@@ -316,12 +332,13 @@ def measuregrp_to_observations(
         if mtype in EXCLUDED_MEASURE_TYPES:
             counters["excluded_height"] += 1
             continue
-        obs_id = _measure_external_id(grp, index, mtype)
+        obs_id = _measure_external_id(grp, index, mtype, int(effective.timestamp()))
         mapped = MEASURE_TYPES.get(mtype)
         if mapped is None:
             counters["unmapped"] += 1
             observation: dict[str, Any] = {
                 "resourceType": "Observation",
+                "id": obs_id,
                 "status": "final",
                 "code": {
                     "coding": [
@@ -335,13 +352,11 @@ def measuregrp_to_observations(
                 "effectiveDateTime": effective.isoformat(),
                 "valueQuantity": {"value": value},
             }
-            if obs_id is not None:
-                observation["id"] = obs_id
             out.append(observation)
             continue
         loinc, display, unit = mapped
         observation = _fhir_quantity(
-            obs_id=obs_id or f"withings-measure-{index}-{mtype}",
+            obs_id=obs_id,
             code_system=LOINC_SYSTEM,
             code=loinc,
             display=display,
@@ -389,8 +404,8 @@ def activity_record_to_observations(
     """One Withings daily activity summary → FHIR Observation dicts.
 
     Counters: ``bad_records`` (no parseable date), ``bad_fields`` (a mapped
-    field carried a non-numeric value) and ``ignored_fields`` (fields with no
-    catalog mapping, counted rather than silently dropped).
+    field carried a non-numeric or negative value) and ``ignored_fields``
+    (fields with no catalog mapping, counted rather than silently dropped).
     """
     counters = {"bad_records": 0, "bad_fields": 0, "ignored_fields": 0}
     if not isinstance(record, dict):
@@ -409,7 +424,7 @@ def activity_record_to_observations(
         used_keys.update(keys)
         if not present:
             continue
-        if value is None:
+        if value is None or value < 0:
             counters["bad_fields"] += 1
             continue
         out.append(
@@ -439,10 +454,11 @@ def sleep_summary_to_observations(
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """One Withings sleep summary → FHIR Observation dicts.
 
-    Maps total sleep time (seconds → hours), sleep HR average and sleep
-    respiratory-rate average. The summary's stage aggregates (when present)
-    are not mapped as quantities: the catalog defines ``sleep-stage`` as the
-    categorical STATE biomarker supplied by the series endpoint.
+    Maps total sleep time (assumed seconds → hours, guarded against
+    implausible values), sleep HR average and sleep respiratory-rate average.
+    The summary's stage aggregates (when present) are not mapped as
+    quantities: the catalog defines ``sleep-stage`` as the categorical STATE
+    biomarker supplied by the series endpoint.
     """
     counters = {"bad_records": 0, "bad_fields": 0, "ignored_fields": 0}
     if not isinstance(record, dict):
@@ -497,7 +513,12 @@ def sleep_summary_to_observations(
             ),
         )
     if present:
-        if seconds is None or seconds < 0:
+        implausible = seconds is None or seconds < 0 or seconds > MAX_PLAUSIBLE_SLEEP_SECONDS
+        if not implausible and start_epoch is not None and end_epoch is not None:
+            wall_span = end_epoch - start_epoch
+            if wall_span > 0 and seconds > wall_span + SLEEP_SPAN_TOLERANCE_SECONDS:
+                implausible = True
+        if implausible:
             counters["bad_fields"] += 1
         else:
             out.append(
@@ -736,7 +757,9 @@ __all__ = [
     "EXCLUDED_MEASURE_TYPES",
     "LOINC_SYSTEM",
     "MAX_MEASUREGRP_JSON_CHARS",
+    "MAX_PLAUSIBLE_SLEEP_SECONDS",
     "MEASURE_TYPES",
+    "SLEEP_SPAN_TOLERANCE_SECONDS",
     "SLEEP_STAGES",
     "UCUM_SYSTEM",
     "WITHINGS_CODE_SYSTEM",

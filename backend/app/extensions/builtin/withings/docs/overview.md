@@ -39,7 +39,10 @@ observations with the gap recorded — never dropped.
 OAuth scope alongside `user.metrics`. An instance authorized on an earlier
 version with only `user.metrics` keeps its sealed credential and keeps
 pulling measures — no re-prompt — while sleep/activity stay off until you
-click **Authorize** again to grant the wider scope.
+click **Authorize** again to grant the wider scope. The scope syntax and
+sleep/activity vendor field shapes are **unverified assumptions** to
+confirm before rollout — see
+[Pull → Unverified vendor assumptions](pull.md#unverified-vendor-assumptions-follow-up-verification-item).
 
 **Withings free tier caveat:** Withings' free partner app tier is limited
 to about **10 linked users**. Each self-hosted administrator registers

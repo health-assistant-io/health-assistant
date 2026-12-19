@@ -243,9 +243,22 @@ class WithingsProvider(BaseHealthProvider):
                 f"Withings authorization failed — reconnect the source ({exc.code})."
             ) from exc
         new_payload, access_expires_at, refresh_expires_at = oauth.normalize_token(body)
+        server_scope = new_payload.get("scope")
+        existing_scope = payload.get("scope")
+        if isinstance(server_scope, str) and server_scope.strip():
+            effective_scope: str | None = server_scope.strip()
+        elif isinstance(existing_scope, str) and existing_scope.strip():
+            effective_scope = existing_scope.strip()
+        else:
+            effective_scope = None
+        merged_payload = {**payload, **new_payload}
+        if effective_scope is not None:
+            merged_payload["scope"] = effective_scope
+        else:
+            merged_payload.pop("scope", None)
         await self._reseal(
             integration,
-            {**payload, **new_payload},
+            merged_payload,
             access_expires_at,
             refresh_expires_at,
         )
@@ -253,11 +266,10 @@ class WithingsProvider(BaseHealthProvider):
         config = dict(integration.user_config or {})
         if isinstance(body.get("userid"), (str, int)):
             config["withings_userid"] = str(body["userid"])
-        scope = new_payload.get("scope")
-        if isinstance(scope, str) and scope.strip():
-            config["withings_scope"] = scope
+        if effective_scope is not None:
+            config["withings_scope"] = effective_scope
         else:
-            config["withings_scope"] = oauth.SCOPES
+            config.pop("withings_scope", None)
         integration.user_config = config
         return {"userid": config.get("withings_userid")}
 
@@ -311,10 +323,15 @@ class WithingsProvider(BaseHealthProvider):
         return self._payloads_from_fhir(accepted, integration)
 
     async def _granted_scopes(self, integration: UserIntegration) -> set[str]:
-        raw = self._config(integration).get("withings_scope")
-        if not isinstance(raw, str) or not raw.strip():
-            _row, payload = await self._load_slot(integration)
-            raw = payload.get("scope")
+        raw = None
+        _row, payload = await self._load_slot(integration)
+        scope = payload.get("scope")
+        if isinstance(scope, str) and scope.strip():
+            raw = scope
+        else:
+            config_scope = self._config(integration).get("withings_scope")
+            if isinstance(config_scope, str) and config_scope.strip():
+                raw = config_scope
         if not isinstance(raw, str) or not raw.strip():
             return set()
         return {part.lower() for part in raw.replace(",", " ").split() if part}
@@ -579,61 +596,22 @@ class WithingsProvider(BaseHealthProvider):
         )
         return accepted
 
-    @staticmethod
-    def _parse_effective(value: Any) -> datetime | None:
-        if not isinstance(value, str) or not value:
-            return None
-        cleaned = value[:-1] + "+00:00" if value.endswith("Z") else value
-        try:
-            return datetime.fromisoformat(cleaned)
-        except ValueError:
-            return None
-
-    def _fhir_observation_payload(
-        self, fhir_obs: dict[str, Any], integration: UserIntegration
-    ) -> Any | None:
-        vcc = fhir_obs.get("valueCodeableConcept")
-        if isinstance(vcc, dict):
-            code = fhir_obs.get("code")
-            effective = self._parse_effective(fhir_obs.get("effectiveDateTime"))
-            if not isinstance(code, dict) or effective is None:
-                return None
-            source_id = fhir_obs.get("id")
-            kwargs: dict[str, Any] = {
-                "tenant_id": integration.tenant_id,
-                "status": (fhir_obs.get("status") or "final").lower(),
-                "code": code,
-                "subject": {"reference": f"Patient/{integration.patient_id}"},
-                "effective_datetime": effective,
-                "value_codeable_concept": vcc,
-            }
-            if isinstance(source_id, str) and source_id:
-                kwargs["external_id"] = source_id[:255]
-            try:
-                from app.schemas.fhir.observation import ObservationCreate
-
-                return ObservationCreate(**kwargs)
-            except Exception as map_err:
-                logger.debug("sleep categorical map failed for %s: %s", integration.id, map_err)
-                return None
-        from app.extensions.sdk.fhir import fhir_observation_to_create
-
-        try:
-            return fhir_observation_to_create(
-                fhir_obs,
-                tenant_id=integration.tenant_id,
-                patient_id=integration.patient_id,
-            )
-        except Exception as map_err:
-            logger.debug("measure map failed for %s: %s", integration.id, map_err)
-            return None
-
     def _payloads_from_fhir(
         self, fhir_observations: list[dict[str, Any]], integration: UserIntegration
     ) -> list[Any]:
+        from app.extensions.sdk.fhir import fhir_observation_to_create
+
         out = []
         for fhir_obs in fhir_observations:
-            payload = self._fhir_observation_payload(fhir_obs, integration)
+            try:
+                payload = fhir_observation_to_create(
+                    fhir_obs,
+                    tenant_id=integration.tenant_id,
+                    patient_id=integration.patient_id,
+                )
+            except Exception as map_err:
+                logger.debug("observation map failed for %s: %s", integration.id, map_err)
+                payload = None
             if payload is not None:
                 out.append(payload)
         return out
@@ -738,7 +716,7 @@ class WithingsProvider(BaseHealthProvider):
                     {
                         "client_id": client_id,
                         "withings_user": binding or "unknown",
-                        "withings_scope": config.get("withings_scope") or "unknown",
+                        "withings_scope": ",".join(sorted(scopes)) if scopes else "unknown",
                         "groups_in_window": len(body.get("measuregrps") or []),
                     },
                 ),

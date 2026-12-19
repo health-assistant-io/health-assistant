@@ -43,24 +43,41 @@ Custom-named biomarkers match by their catalog display name; the seeded
 `AWAKE`, `LIGHT`, `DEEP`, `REM` on
 `urn:uuid:health-assistant:custom-state`.
 
-## Endpoints and assumptions
+## Unverified vendor assumptions (follow-up verification item)
 
-- Activity: `POST https://wbsapi.withings.net/v2/measure` with
-  `action=getactivity`, `startdate`/`enddate` epoch seconds and `offset`.
-- Sleep: `POST https://wbsapi.withings.net/v2/sleep` with
-  `action=getsummary` and `action=get`; requests include
-  `data_fields=hr,rr` where the vendor API supplies those series.
-- Sleep stage states are mapped by Withings' numeric state code
-  (`0` awake, `1` light, `2` deep, `3` REM; string names are tolerated too).
-- Sleep summary stage aggregates are not stored as stage durations — the
-  catalog models `sleep-stage` as categorical; total session duration is
-  stored quantitatively.
+The sleep and activity mappings below rely on the following vendor API
+shapes that were **not** confirmed against live Withings documentation or
+a sandbox while implementing this connector. Treat them as assumptions to
+verify before a live rollout — if any differs, consent can fail or values
+can land in the wrong unit/field:
 
-The ingest funnel resolves each value against the catalog
-(`BiomarkerDefinition`) and stores it with **canonical units**: the
-telemetry row keeps the canonical value/unit pair plus the untouched
-source pair as provenance, and the device that reported the measurement
-is registered (or reused) in the tenant's device registry.
+- **OAuth scope syntax:** `scope=user.metrics,user.activity` is assumed
+  comma-delimited with `user.activity` covering both activity and sleep.
+  A different delimiter or scope name would break the consent/exchange.
+- **Activity endpoint:** `POST https://wbsapi.withings.net/v2/measure`
+  with `action=getactivity`, `startdate`/`enddate` epoch seconds and
+  `offset`; response `body.activities[]` with `date` epoch, `steps`,
+  `distance` (metres), `calories` / `totalcalories` (kcal) and
+  `hr_average` (bpm).
+- **Sleep endpoints:** `POST https://wbsapi.withings.net/v2/sleep` with
+  `action=getsummary` and `action=get`; requests send `data_fields=hr,rr`.
+- **Sleep summary shape:** `body.series[].data.sleep_state.total_sleep_time`
+  is **seconds**, `data.sleep_hr.avg` is bpm and `data.sleep_rr.avg` is
+  breaths/min. If `total_sleep_time` is actually minutes/hours, duration
+  would be **60× off**; the mapper guards implausible values (negative,
+  >24 h, or exceeding the session span by >1 h) as `bad_fields`, but the
+  unit convention itself needs confirmation.
+- **Sleep series states:** `state` codes `0`=awake, `1`=light, `2`=deep,
+  `3`=REM (string names are also tolerated).
+- **Pagination:** response `offset` is interpreted as the **next-page
+  offset**, with `more` marking additional pages (bounded to 20 pages per
+  pull).
+
+No vendor documentation citation is asserted here; these are code-level
+assumptions to confirm against the vendor API before claiming verified
+support. Per-stage duration is not stored as a quantity because the
+catalog models `sleep-stage` as categorical; total session duration is
+stored quantitatively.
 
 The ingest funnel resolves each value against the catalog
 (`BiomarkerDefinition`) and stores it with **canonical units**: the
@@ -112,7 +129,9 @@ cursors:
   duration is not emitted as a quantity because the catalog defines that
   biomarker as categorical; total sleep duration carries the duration.
 - Sleep score, snoring and apnea signals have no catalog mapping and are
-  counted as ignored fields.
+  counted as ignored fields. Sleep duration and the vendor field shapes
+  above are unverified assumptions — see
+  [Unverified vendor assumptions](pull.md#unverified-vendor-assumptions-follow-up-verification-item).
 
 Both streams require the `user.activity` scope. An instance authorized on
 an earlier version with only `user.metrics` keeps pulling measures; sleep

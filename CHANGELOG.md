@@ -21,7 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cursors with stable `external_id` replay dedup and typed error mapping. The
   OAuth grant asks for `user.metrics` + `user.activity`; existing instances
   authorized with only `user.metrics` keep their config and sealed credential
-  and keep pulling measures until re-authorized. Connector docs, capabilities
+  and keep pulling measures until re-authorized. Scope derivation treats the
+  server-returned/sealed-token scope as authoritative (no over-claim when the
+  token response omits it); negative activity values and implausible sleep
+  durations are rejected as bad fields; vendor API shape/unit assumptions are
+  documented as follow-up verification items. Connector docs, capabilities
   proof and the Withings free-tier (~10 users) caveat updated.
 - **AI-assisted persona metadata localization.** Adds the
   default-unassigned, PHI-class `persona_localize` task (generated task types

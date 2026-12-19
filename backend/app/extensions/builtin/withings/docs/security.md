@@ -58,4 +58,8 @@ All outbound calls ride the platform's guarded HTTP runtime: redirects
 are re-validated per hop, private/loopback addresses are refused, and
 error details are capped and typed. Measure, activity and sleep payloads
 are size- and shape-checked before mapping; hostile records are rejected
-and counted, never written.
+and counted, never written. Negative activity values and implausible
+sleep durations (negative, >24 h, or beyond the session span) are rejected
+as bad fields rather than stored. The sleep/activity vendor shapes and
+duration unit remain unverified assumptions to confirm before rollout —
+see [Pull](pull.md#unverified-vendor-assumptions-follow-up-verification-item).
