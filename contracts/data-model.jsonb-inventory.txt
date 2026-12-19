@@ -162,6 +162,11 @@ tenants.settings :: keep-open   tenant settings
 users.mfa_pending :: keep-open   pending TOTP enrolment
 users.settings :: keep-open   user settings
 
+# --- official integration catalog (ADR-0089 D3/D4) ---
+catalog_entry_versions.envelope :: keep-open   the validated bundled manifest envelope (permission truth; never remote-supplied)
+integration_catalog_state.source :: keep-open   versioned instance catalog source settings envelope (admin-validated at write)
+integration_catalog_state.state :: keep-open   versioned verified catalog cache + status (bounded, signature-verified before store)
+
 # --- extension source lane (plan 7) ---
 extension_source_versions.envelope :: keep-open   the charter envelope manifest (open charter payload; capabilities read as data)
 extension_consents.scope_json :: keep-open   per-capability consent scope (charter-open payload)

@@ -52,6 +52,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   durations are rejected as bad fields; vendor API shape/unit assumptions are
   documented as follow-up verification items. Connector docs, capabilities
   proof and the Withings free-tier (~10 users) caveat updated.
+- **Official catalog persistence, unified digest-bound consent and one-time
+  baseline reconciliation.** Added the immutable `catalog_entry_versions`
+  sibling table and instance-scope `integration_catalog_state` singleton,
+  generalised `extension_consents` to bind to either imported versions or
+  official catalog versions (exactly-one-target CHECK, catalog unique
+  constraint), added `restamp_credential` and official `_catalog_*` credential
+  binding helpers, and wired the locked one-time boot reconciliation that
+  freezes the pre-ledger baseline versions, grants legacy T1 instances their
+  snapshot capabilities and restamps unstamped legacy credentials with
+  required same-transaction audits.
 - **AI-assisted persona metadata localization.** Adds the
   default-unassigned, PHI-class `persona_localize` task (generated task types
   and settings labels in all six locales), the default-off

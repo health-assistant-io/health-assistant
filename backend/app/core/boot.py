@@ -124,6 +124,20 @@ async def initialize_integration_registry() -> None:
             await integration_registry.initialize(db)
 
 
+async def reconcile_official_catalog_baseline() -> dict:
+    """One-time T1 catalog baseline consent/credential reconciliation
+    (ADR-0089 D3) under the boot system scope and its own session/commit."""
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+    from app.services.integration.catalog_baseline_service import (
+        reconcile_official_catalog_baseline as _reconcile,
+    )
+
+    with tenant_context.system_scope("boot:catalog-baseline"):
+        async with AsyncSessionLocal() as db:
+            return await _reconcile(db)
+
+
 async def seed_demo_data(database_url: str | None = None) -> None:
     """Seed the demo tenant + user + clinical data (§13 guards apply).
 

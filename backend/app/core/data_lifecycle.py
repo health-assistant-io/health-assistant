@@ -180,6 +180,9 @@ _CLASSES: dict[str, LifecycleClass] = {
     # --- data-lifecycle control plane --------------------------------------
     "erasure_requests": LifecycleClass.RECORD,
     "retention_policies": LifecycleClass.OPERATIONAL,
+    # --- official integration catalog (ADR-0089 D3/D4) ---------------------
+    "catalog_entry_versions": LifecycleClass.RECORD,
+    "integration_catalog_state": LifecycleClass.RECORD,
     # --- extension source lane (plan 7) -------------------------------------
     "extension_sources": LifecycleClass.RECORD,
     "extension_source_versions": LifecycleClass.RECORD,

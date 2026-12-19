@@ -10,14 +10,14 @@ The raw ``manifest.json`` bytes are **not** embedded: the snapshot carries
 the parsed envelope copy and the SHA-256 digest of the exact pre-ledger bytes.
 That frozen digest is bound to the artifact by the generator's freeze-time
 verification and by the catalog's ``baselineSnapshotDigest`` (SHA-256 of the
-raw snapshot bytes), so later manifest bumps cannot rewrite what legacy
+raw snapshot bytes), so later manifest bumps cannot rewrite what pre-ledger
 instances reconcile against.
 
 Provenance: generated once from
 ``backend/app/extensions/builtin/<name>/manifest.json`` at 2026-12-19 for the
 ledger-introducing release, sorted by manifest id. The file is **frozen**: a
 later release that bumps a bundled manifest keeps this snapshot unchanged so
-legacy instances reconcile against the previous content version.
+pre-ledger instances reconcile against the previous content version.
 
 The snapshot digest recorded in the signed catalog and the state marker is the
 SHA-256 lowercase hex of the exact raw ``baseline.snapshot.json`` bytes.
