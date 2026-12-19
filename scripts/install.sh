@@ -328,7 +328,7 @@ fi
 # ── host port ────────────────────────────────────────────────────────────────
 HTTP_PORT="${HTTP_PORT_ARG:-${HEALTH_HTTP_PORT:-$(env_value HTTP_PORT '')}}"
 [ -n "$HTTP_PORT" ] || HTTP_PORT="$DEFAULT_PORT"
-# ── bind address (loopback by default; explicit public flag or --bind) ──────
+# ── bind address (loopback by default; explicit --bind or env/persisted) ────
 HTTP_BIND="${BIND_ARG:-${HEALTH_HTTP_BIND:-$(env_value HTTP_BIND '')}}"
 [ -n "$HTTP_BIND" ] || HTTP_BIND="127.0.0.1"
 [ "$HTTP_BIND" = "localhost" ] && HTTP_BIND="127.0.0.1"   # compose needs an IP literal

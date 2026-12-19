@@ -897,8 +897,8 @@ jobs:
 
             # Restore the pre-deploy .env only when THIS run rewrote it (the
             # marker is removed before a deploy writes .env and written right
-            # after the atomic replacement). A failure before the rewrite must
-            # never overwrite the current .env with an older .env.prev.
+            # before the heredoc truncates it). A failure before the rewrite
+            # must never overwrite the current .env with an older .env.prev.
             ENV_WRITER_RUN="$(cat .deploy-env-written 2>/dev/null || true)"
             if [ "$ENV_WRITER_RUN" = "${{ github.run_id }}-${{ github.sha }}" ] \
                 && [ -f .env.prev ]; then

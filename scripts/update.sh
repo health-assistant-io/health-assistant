@@ -21,8 +21,9 @@
 #   bash scripts/update.sh -h|--help           # this help
 #
 # No git, no destructive data operations: this script never removes volumes
-# and never touches secrets in .env (the only writes are the image pins and
-# a comment recording the previous ones). Take a backup first —
+# and never touches secrets in .env (the only writes are the image pins,
+# previous-pin comments, and a missing non-secret HTTP_BIND loopback
+# backfill). Take a backup first —
 # scripts/backup.sh — pre-1.0 schema migrations have no downgrade path.
 #
 # Rollback: the previous pins are printed and kept as comments in .env —

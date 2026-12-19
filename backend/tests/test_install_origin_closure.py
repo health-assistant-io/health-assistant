@@ -41,6 +41,17 @@ def test_docker_compose_render_keeps_every_published_port_on_loopback():
     if shutil.which("docker") is None:
         return
     env = os.environ.copy()
+    for key in ("HTTP_BIND", "COMPOSE_FILE", "COMPOSE_PROFILES"):
+        env.pop(key, None)
+    version = subprocess.run(
+        ["docker", "compose", "version"],
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if version.returncode != 0:
+        return
     env.update(
         {
             "HA_SESSION_KEY": "x",
