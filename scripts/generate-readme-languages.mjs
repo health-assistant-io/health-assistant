@@ -22,7 +22,8 @@
 //   { "readme": "README.md",
 //     "translations": "scripts/translations/translations.toml",
 //     "catalog": "src/i18n/catalogs/languages.json",
-//     "intro": "The interface ships in {count} languages; ..." }
+//     "layout": "inline" }
+// The default table layout retains the optional intro and locale codes.
 //
 // No flag column on purpose: flags are countries, Windows renders flag emoji as
 // letter pairs, Markdown cannot mark a cell decorative, and brand copy bans
@@ -129,9 +130,17 @@ function catalogEntry(catalog, code) {
 }
 
 function renderBlock(config, locales, catalog) {
-  const rows = locales.map((code) => {
+  const entries = locales.map((code) => {
     const entry = catalogEntry(catalog, code);
     if (!entry) fail(`catalog has no entry for "${code}"`);
+    return entry;
+  });
+  if (config.layout === 'inline') {
+    const names = entries.map((entry) => entry.nativeName).join(' · ');
+    return [START, '## Languages', '', names, END].join('\n');
+  }
+  if (config.layout && config.layout !== 'table') fail('layout must be inline or table');
+  const rows = entries.map((entry) => {
     return `| ${entry.name} | ${entry.nativeName} | \`${entry.code}\` |`;
   });
   const intro = (config.intro ?? 'The interface ships in {count} languages.').replace(

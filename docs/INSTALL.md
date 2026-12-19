@@ -1,65 +1,21 @@
 # Self-Hosted Installation Guide
 
-Health Assistant is a self-hosted, open-source health records platform. You own the data and the infrastructure. This guide covers installing it on your own machine or server with Docker; a single command takes a fresh host to a running, configured instance — no clone, nothing built on your host. For running from source with hot-reload, see the [Development Guide](./DEVELOPMENT.md).
+Health Assistant is a self-hosted, open-source health records platform. You own the data and the infrastructure. This guide covers installing it on your own machine or server with Docker; the release installer downloads prebuilt images. For running from source with hot-reload, see the [Development Guide](./DEVELOPMENT.md).
 
 ## Quick Start — Docker (recommended)
 
 Docker is the fastest way to get up and running. Everything (UI, API, task monitor) is served behind a single built-in Nginx proxy; the host publishes port 8090 by default. You'll need: **Docker** with **Docker Compose v2** (Linux or WSL2) and **Python 3** + **openssl** (used once, by the installer, to generate your keys). The stack wants about 8 GB of RAM.
 
-### One-line install (recommended — no clone, no build)
+### Release installer
 
-The canonical entry point installs the **source-free release bundle**: the
-compose files, nginx configs, the installer and the backup/restore scripts,
-with the application images pinned to the exact digests the release
-published. There is no source tree on your host and nothing is built.
+[Download and review the release installer](dev/installation.md#release-installer) or [use the Neuronection redirect](dev/installation.md#website-download). Both install the same release bundle, initially accessible only on the server. Use the [SSH tunnel](dev/installation.md#connect-to-the-server) from another computer.
 
-```bash
-curl -fsSL https://neuronection.com/install/health.sh | bash
-```
-
-The URL is a redirect to the bootstrap asset attached to the latest stable
-GitHub release (`https://health-assistant.io/install.sh` redirects to the
-same asset). Prefer to read what runs:
-
-```bash
-curl -fsSL https://neuronection.com/install/health.sh -o install.sh
-less install.sh        # it is small on purpose
-bash install.sh
-```
-
-The bootstrap resolves the latest stable release (the versioned form
-`…/install/health/vX.Y.Z.sh` and `--ref vX.Y.Z` pin an exact one), downloads
-the runtime bundle with `manifest.json` and `SHA256SUMS`, **verifies the
-bundle's SHA-256 before extracting anything**, extracts to
-`~/health-assistant` and hands off to the bundle's own `scripts/install.sh`
-with your terminal attached. It never builds images, never generates
-secrets, never starts Compose, never runs as root, installs no packages and
-never falls back to `main` — a release is the only installable unit.
-
-Bootstrap flags: `--dir DIR` (default `~/health-assistant`), `--ref vX.Y.Z`,
-`--dry-run` (resolve, download, verify, print the hand-off — write nothing),
-`--version`, `--offline BUNDLE` (install from a local bundle + `SHA256SUMS`
-beside it), `--image KEY=REF` (advanced pin override), `--allow-root`
-(CI/disposable containers only) and `--` to forward the rest to
-`scripts/install.sh`. Environment overrides: `HEALTH_INSTALL_DIR`,
-`HEALTH_REF`, `HEALTH_BUNDLE`, `HEALTH_EXPECTED_SHA256`, `HEALTH_IMAGE`.
-Unknown flags fail with `--help`.
-
-```bash
-# examples
-curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --dir /srv/ha
-curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --dry-run
-curl -fsSL https://neuronection.com/install/health.sh | bash -s -- -- --http-port 8090
-bash install.sh --offline health-compose-v0.10.3.tar.gz --dir /srv/ha
-```
-
-The bundle's installer then:
+The bundle installer performs these steps.
 
 - refuses to run as root and checks Docker + Compose v2,
 - generates your `.env` (permissions **0600**, written under `umask 077`):
   all keys and passwords, the VAPID Web Push pair, production-oriented
-  defaults — it asks **one question** (the public app URL; non-interactive
-  runs take the `http://localhost` default),
+  defaults — the quick start supplies the local app URL,
 - pins the images to the release's **exact digests** from `manifest.json`
   (never `:latest`), verifies the rendered Compose model agrees before
   pulling,
@@ -71,68 +27,17 @@ The bundle's installer then:
 - prints the app URL, the health/readiness endpoints and the first-run setup
   URL.
 
-**Setup token:** the installer generates it, stores it in `.env`
-(`SETUP_TOKEN_MODE=env` — the 0600 file is the one permitted storage) and
-prints the one-click setup URL **once**, at the end. `--no-token`
-suppresses the print (the token stays in `.env`, see
-`SETUP_BOOTSTRAP_TOKEN`). The token is never written to an application log.
+**Setup token** — Follow the [first administrator instructions](dev/installation.md#first-administrator). Standalone Compose v0.17.1 does not pass the installer’s token to the backend. Treat both the startup log and installer output as private.
 
 Exit codes (the family installer contract): `0` ok · `1`
 usage/prerequisite · `2` download/verification/pull · `3` compose
 start or health-wait · `4` port conflict.
 
-Re-running any of this is safe: when the install directory already holds an
-install, the bootstrap skips the download and hands off to **that install's
-own** `scripts/install.sh` — which keeps `.env`, refreshes the images,
-recreates the stack and waits for the checks again.
+For an existing installation, see [updates](#updates) before rerunning the installer.
 
 ### Clone-based install (source checkout)
 
-Working from a clone runs the same installer against the repo layout:
-
-1. **Install Docker and Docker Compose**, then **clone the repository:**
-
-   ```bash
-   git clone https://github.com/health-assistant-io/health-assistant.git
-   cd health-assistant
-   ```
-
-2. **Run the installer:**
-
-   ```bash
-   ./scripts/install.sh
-   ```
-
-   The flow is the one above (env generation, port pre-flight, pin, pull,
-   up, health wait). Pin the release you cloned with `--image-tag X.Y.Z`
-   when the release's `manifest.json` is not beside the checkout — a
-   source-free bundle has nothing to build, so without a pin the installer
-   refuses.
-
-   > **Prefer explicit steps?** The interactive wizard `python3
-   > scripts/setup_env.py` (Quick Start is the default) still generates a
-   > complete `.env` in a source checkout; then start with `docker compose
-   > --env-file .env -f docker/docker-compose.standalone.yml up -d`.
-
-3. **Create your admin account (first-run setup wizard):**
-
-   Open the app URL the installer prints. On a fresh install the app detects that no admin exists and redirects you to the **setup wizard** instead of the login screen. Fill in the **organization name**, and choose an **admin email and password**.
-
-   > **There are no default login credentials.** The email and password you enter in the wizard are the ones you sign in with from then on.
-
-   - **Any production install needs the setup token**, including `http://localhost` — a host-level reverse proxy makes remote requests look local, so the peer address is not trusted as a bypass.
-   - The installer prints a **one-click setup URL** (`http://your-host/setup?token=…`) **once** at the end of a successful install (suppressed with `--no-token`; the token also lives in `.env` as `SETUP_BOOTSTRAP_TOKEN`). Lost it? Re-run the installer with `--no-token` suppressed off, or read `SETUP_BOOTSTRAP_TOKEN` in your `.env` — it is your file.
-
-4. **Verify it's working:**
-
-   ```bash
-   curl http://localhost:8090/health
-   # Expected: {"status":"healthy",...}
-   curl http://localhost:8090/ready
-   # Expected: {"status":"ready",...}
-   ```
-
-   Open the app URL in your browser and you'll see the login screen.
+Choose [Git checkout](dev/installation.md#git-checkout) to inspect the bootstrap and install the stable release or [manual Compose](dev/installation.md#manual-compose) to configure the stack yourself. A fresh checkout has no release manifest. Running the bundle installer directly requires explicit image pins.
 
 ### What the installer configures (and what it doesn't)
 
@@ -152,7 +57,7 @@ We provide two production deployment configurations:
 
 #### Flavor 1: Standalone (All-in-One)
 
-**Recommended for fresh VPS deployments.** Includes a fully configured Nginx reverse proxy running in a container. It routes traffic to the internal services and exposes only port 80.
+**Recommended for fresh VPS deployments.** Includes a fully configured Nginx reverse proxy running in a container. It routes traffic to the internal services and publishes `HTTP_PORT` (8090 by default).
 
 ```bash
 docker compose --env-file .env -f docker/docker-compose.standalone.yml up -d
@@ -252,13 +157,16 @@ In both cases set **`HA_COOKIE_SECURE=true`** so the `ha_access` / `ha_refresh` 
 
 ### Docker (recommended)
 
-Re-running the install one-liner updates in place: it reads the installed
-`manifest.json`, prints current → latest, and asks before upgrading (default
-**No**). Answer `y`, or pass `--upgrade` for a non-interactive run (scripts,
-cron, Ansible):
+Run the saved installer to compare the installed manifest with the latest release. For a Git installation, use `bash scripts/bootstrap.sh` in the installer checkout instead.
 
 ```bash
-curl -fsSL https://neuronection.com/install/health.sh | bash -s -- --upgrade
+bash ~/.local/share/neuronection/installers/health-bootstrap.sh
+```
+
+Answer **Yes** to upgrade. The default is **No**. For a planned unattended upgrade, use the following command instead.
+
+```bash
+bash ~/.local/share/neuronection/installers/health-bootstrap.sh --upgrade
 ```
 
 The pre-upgrade snapshot includes `.env` (mode 600). The first upgrade takes its
@@ -285,12 +193,12 @@ bundle over the install directory (the bundle carries no `.env`), places the
 new `manifest.json`, and runs the new release's `scripts/update.sh` — pins
 move, the stack is recreated and `/health` + `/ready` are awaited, with the
 previous pins kept for rollback. The previous tree is kept at `<install>.old`;
-re-run the one-liner with `--rollback` to swap it back. With no terminal it prints the `--upgrade`
+re-run the bootstrap with `--rollback` to swap it back. With no terminal it prints the `--upgrade`
 command instead of prompting and re-runs the current installer.
 
 An update moves the image pins to a new release — deliberately, with the
 previous pins kept for rollback. Download the new release bundle (the
-one-liner's exact-tag form or the release page), extract it **over your
+bootstrap's exact-tag form or the release page), extract it **over your
 install directory** (the bundle carries no `.env`, so your secrets survive),
 then run the bundle's updater:
 
@@ -481,7 +389,7 @@ If you prefer not to use `setup_env.py`, copy the template and fill in the requi
 cp .env.example .env
 ```
 
-You **must** generate your own `HA_SESSION_KEY` and `HA_REFRESH_KEY` (independent random values, ≥32 chars), `POSTGRES_PASSWORD`, `FLOWER_PASSWORD`, `REDIS_PASSWORD`, and `HA_DATA_KEY` (a base64url-encoded 32-byte Fernet key), plus the VAPID pair for production, and paste them into the `.env` file. `setup_env.py`'s Keys Only mode (`python3 scripts/setup_env.py --mode=3`) generates just the keys and leaves everything else at the template defaults.
+You **must** generate your own `HA_SESSION_KEY` and `HA_REFRESH_KEY` (independent random values, ≥32 chars), `POSTGRES_PASSWORD`, a distinct `HA_DB_PASSWORD`, `FLOWER_PASSWORD`, `REDIS_PASSWORD`, and `HA_DATA_KEY` (a base64url-encoded 32-byte Fernet key), plus the VAPID pair for production, and paste them into the `.env` file. `setup_env.py`'s Keys Only mode (`python3 scripts/setup_env.py --mode=3`) generates just the keys and leaves everything else at the template defaults.
 
 > **Key separation note:** `HA_SESSION_KEY` signs session-family JWTs, `HA_REFRESH_KEY` signs refresh JWTs only, and `HA_DATA_KEY` is the Fernet key for secrets at rest — no key is derived from another and no value may serve two purposes (the boot guard refuses). Verification is family-locked, so a token signed by the "wrong" key fails — rotating the session key invalidates only session tokens, and the data key never affects login. `HA_DATA_KEY_PREVIOUS` (comma-separated) holds prior Fernet keys accepted for decryption only, so rotating the at-rest key never orphans stored ciphertext: new writes seal under the primary, old values keep decrypting until re-sealed.
 
@@ -491,12 +399,12 @@ The first-run wizard's token protects a fresh instance from being claimed by a s
 
 | Mode | Behaviour | Recommended deploy |
 |---|---|---|
-| `env` *(what the installer writes)* | Seeds the token from `SETUP_BOOTSTRAP_TOKEN`; the launcher composes the wizard URL with `?token=<value>`. One-click; the token lives in the 0600 `.env` — the one permitted storage — and is printed once by the installer. | Bundle installs (the default the installer writes) + store bundlers (Umbrel/Runtipi/CasaOS/Cosmos) + Ansible/Terraform provisioning. |
-| `log` | Backend mints a one-time random token and writes it to the container log at first boot; the wizard requires it for non-localhost / non-dev requests. | Manual `.env`-by-hand installs behind an internet-exposed reverse proxy that deliberately chose not to pre-seed a token. |
+| `env` *(what the installer writes)* | Seeds the token from `SETUP_BOOTSTRAP_TOKEN`; the launcher composes the wizard URL with `?token=<value>`. One-click; the token lives in the 0600 `.env` — the one permitted storage — and is printed once by the installer. | Deployments that explicitly forward both setup variables. |
+| `log` | Backend mints a one-time random token and writes it to the container log at first boot; the production wizard requires it even on loopback. | Standalone Compose v0.17.1 on a private host. |
 | `time` | Tokenless for `SETUP_TOKEN_GRACE_MINUTES` (default 30) after first boot, then required (lazy-falls-back to `log` if no env token was set). | LAN/firewalled installs where the operator is the only one who can reach the app in the first half hour. |
 | `disabled` | Never require. Logs a security warning on every fresh boot. | Only behind a firewall / VPN / `127.0.0.1` bind — opt-in only. |
 
-Localhost requests and dev/test envs always skip the token in every mode. Store-bundle recipe (env mode):
+Production setup can require the token even over loopback. For an environment-based installation, explicitly pass both variables to the backend container.
 
 ```env
 SETUP_TOKEN_MODE=env

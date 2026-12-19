@@ -20,15 +20,7 @@ backups with a run ledger.
 
 ## Quick start (Docker Compose)
 
-```bash
-git clone https://github.com/neuronection/health-assistant.git
-cd health-assistant/core
-
-./scripts/install.sh            # generates .env (all secrets), pulls images, boots
-# or manually:
-cp .env.example .env            # set every REQUIRED secret (see below)
-docker compose --env-file .env -f docker/docker-compose.standalone.yml up -d
-```
+Choose the [release installer or manual Compose](installation.md). The release installer configures credentials and pins both application images. For manual Compose, use [the complete environment setup](installation.md#manual-compose) before starting the stack.
 
 - `docker/docker-compose.standalone.yml` — canonical single-host stack with
   the bundled nginx (HTTP + TLS variant via `docker/nginx-TLS.conf`).
