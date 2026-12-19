@@ -44,6 +44,21 @@ recorded, not dropped — the sync log names the Withings measure type.
 proposal flow). Future pulls map automatically; the raw rows remain as
 history.
 
+## Sleep or activity data is missing
+
+**Cause:** the instance was authorized with only `user.metrics` (before
+connector 1.1.0), or the Withings app has not synced those days.
+**Fix:** click **Authorize** again to grant `user.activity`; the existing
+sealed credential and configuration stay intact. Check **Check
+Connection** for the recorded scope and read the Debug pull logs.
+
+## Withings rejects the app for the wrong number of users
+
+Withings' free partner app tier is limited to about **10 linked users**.
+Each self-hosted administrator registers their own partner app with the
+deployment's callback URL
+(`…/api/v1/integrations/withings/oauth/callback`).
+
 ## The sync log mentions rejected measurements
 
 Withings returned measure groups that were oversized or had the wrong

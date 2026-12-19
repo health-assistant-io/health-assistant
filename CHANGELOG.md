@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Withings 1.1.0 — sleep and activity series.** The bundled Withings
+  connector now also pulls daily activity summaries (steps, distance,
+  calories, total calories, heart-rate average) and sleep summaries
+  (duration, sleep heart and respiratory rate) plus sleep stage series
+  (categorical `sleep-stage` states) behind per-stream `integration_sync_state`
+  cursors with stable `external_id` replay dedup and typed error mapping. The
+  OAuth grant asks for `user.metrics` + `user.activity`; existing instances
+  authorized with only `user.metrics` keep their config and sealed credential
+  and keep pulling measures until re-authorized. Connector docs, capabilities
+  proof and the Withings free-tier (~10 users) caveat updated.
 - **AI-assisted persona metadata localization.** Adds the
   default-unassigned, PHI-class `persona_localize` task (generated task types
   and settings labels in all six locales), the default-off

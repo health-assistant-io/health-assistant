@@ -5,6 +5,8 @@
 - A **Withings partner app** of your own (free at
   [partner.withings.com](https://partner.withings.com)): its **client id**
   and **client secret**, with your deployment's callback URL registered.
+  Withings' free partner tier is limited to about **10 linked users** —
+  each administrator uses their own app.
 - A Withings account with at least one device that has synced data.
 
 ## Connecting
@@ -17,10 +19,19 @@
 3. Save. The instance sits in *pending* with an **Authorize** banner.
 4. Click **Authorize**. Health Assistant redirects you to Withings'
    consent page; grant access and you are returned to the instance
-   landing. The authorization code is exchanged server-side, the
-   access/refresh token pair joins the sealed credential slot, and the
-   Withings user binding is recorded.
+   landing. The request asks for `user.metrics` (measurements) and
+   `user.activity` (activity summaries + sleep). The authorization code is
+   exchanged server-side, the access/refresh token pair joins the sealed
+   credential slot, and the Withings user binding is recorded.
 5. **Sync now** — the first pull covers the configured window.
+
+## Upgrading an existing instance
+
+An instance added on connector 1.0.0 (only `user.metrics` granted) keeps
+its configuration and sealed credential after the 1.1.0 update — it keeps
+pulling measures with no re-prompt and no credential rotation. To opt into
+sleep and activity, click **Authorize** again and approve the wider scope;
+the existing slot is resealed in place with the refreshed token pair.
 
 ## The account binding
 

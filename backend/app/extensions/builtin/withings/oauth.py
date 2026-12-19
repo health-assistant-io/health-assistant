@@ -37,9 +37,13 @@ from app.extensions.runtime.http import guarded_request
 AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2"
 TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2"
 MEASURE_URL = "https://wbsapi.withings.net/measure"
+ACTIVITY_URL = "https://wbsapi.withings.net/v2/measure"
+SLEEP_URL = "https://wbsapi.withings.net/v2/sleep"
 
-#: ``user.metrics`` covers the measure categories this connector pulls.
-SCOPES = "user.metrics"
+#: ``user.metrics`` covers the measure categories; ``user.activity`` covers
+#: the activity summaries and sleep endpoints. Multiple Withings scopes are
+#: comma-separated (vendor convention assumed; see connector docs).
+SCOPES = "user.metrics,user.activity"
 
 #: Access tokens are short-lived; the response carries ``expires_in``.
 ACCESS_TTL_FALLBACK_SECONDS = 3 * 3600
@@ -192,6 +196,56 @@ async def refresh_tokens(
     )
 
 
+async def _data_request(
+    client: httpx.AsyncClient,
+    url: str,
+    access_token: str,
+    data: dict[str, str],
+    *,
+    label: str,
+) -> dict[str, Any]:
+    """One Withings data-endpoint call behind the guarded transport.
+
+    The guarded runtime maps 401/403 → ``auth``, 429 → ``rate-limited``,
+    exhausted 5xx → ``provider`` and network/DNS failures → ``unreachable``;
+    other 4xx are non-retryable ``protocol``. ``status: 100`` (no data in the
+    window) is an empty successful pull; credential statuses are typed
+    ``auth`` and the in-envelope rate limit is ``rate-limited``.
+    """
+    response = await guarded_request(
+        client,
+        "POST",
+        url,
+        headers={"Accept": "application/json", "Authorization": f"Bearer {access_token}"},
+        data=data,
+    )
+    if response.status_code >= 400:
+        raise ExtensionError(
+            "protocol",
+            f"Withings {label} endpoint returned {response.status_code}",
+            status=response.status_code,
+        )
+    try:
+        envelope = response.json()
+    except ValueError as exc:
+        raise ExtensionError(
+            "protocol", f"non-JSON response from the Withings {label} endpoint"
+        ) from exc
+    if not isinstance(envelope, dict):
+        raise ExtensionError("protocol", f"malformed response from the Withings {label} endpoint")
+    status = envelope.get("status")
+    body = envelope.get("body")
+    if status == ENVELOPE_NO_DATA_STATUS:
+        return {}
+    if status != 0 or not isinstance(body, dict):
+        if status == ENVELOPE_RATE_LIMIT_STATUS:
+            raise ExtensionError("rate-limited", f"Withings rate-limited the {label} pull")
+        if status in AUTH_ENVELOPE_STATUSES:
+            raise ExtensionError("auth", f"Withings rejected the access token for the {label} pull")
+        raise ExtensionError("protocol", f"Withings {label} request failed (status {status!r})")
+    return body
+
+
 async def fetch_measuregrps(
     client: httpx.AsyncClient,
     access_token: str,
@@ -207,38 +261,67 @@ async def fetch_measuregrps(
     in-envelope rate limit raises ``rate-limited`` (the engine records the
     ``next_retry_at`` backoff as data).
     """
-    response = await guarded_request(
+    return await _data_request(
         client,
-        "POST",
         MEASURE_URL,
-        headers={"Accept": "application/json", "Authorization": f"Bearer {access_token}"},
-        data={"action": "getmeas", **form},
+        access_token,
+        {"action": "getmeas", **form},
+        label="measure",
     )
-    if response.status_code >= 400:
-        raise ExtensionError(
-            "protocol",
-            f"Withings measure endpoint returned {response.status_code}",
-            status=response.status_code,
-        )
-    try:
-        envelope = response.json()
-    except ValueError as exc:
-        raise ExtensionError(
-            "protocol", "non-JSON response from the Withings measure endpoint"
-        ) from exc
-    if not isinstance(envelope, dict):
-        raise ExtensionError("protocol", "malformed response from the Withings measure endpoint")
-    status = envelope.get("status")
-    body = envelope.get("body")
-    if status == ENVELOPE_NO_DATA_STATUS:
-        return {}
-    if status != 0 or not isinstance(body, dict):
-        if status == ENVELOPE_RATE_LIMIT_STATUS:
-            raise ExtensionError("rate-limited", "Withings rate-limited the measure pull")
-        if status in AUTH_ENVELOPE_STATUSES:
-            raise ExtensionError("auth", "Withings rejected the access token for the measure pull")
-        raise ExtensionError("protocol", f"Withings measure request failed (status {status!r})")
-    return body
+
+
+async def fetch_activity(
+    client: httpx.AsyncClient,
+    access_token: str,
+    form: dict[str, str],
+) -> dict[str, Any]:
+    """One Withings activity summary call (``v2/measure action=getactivity``).
+
+    Returns the unwrapped ``body`` (``activities`` + ``more``/``offset``).
+    """
+    return await _data_request(
+        client,
+        ACTIVITY_URL,
+        access_token,
+        {"action": "getactivity", **form},
+        label="activity",
+    )
+
+
+async def fetch_sleep_summary(
+    client: httpx.AsyncClient,
+    access_token: str,
+    form: dict[str, str],
+) -> dict[str, Any]:
+    """One Withings sleep summary call (``v2/sleep action=getsummary``).
+
+    Returns the unwrapped ``body`` (``series`` + ``more``/``offset``).
+    """
+    return await _data_request(
+        client,
+        SLEEP_URL,
+        access_token,
+        {"action": "getsummary", **form},
+        label="sleep summary",
+    )
+
+
+async def fetch_sleep_series(
+    client: httpx.AsyncClient,
+    access_token: str,
+    form: dict[str, str],
+) -> dict[str, Any]:
+    """One Withings sleep-series call (``v2/sleep action=get``).
+
+    Returns the unwrapped ``body`` (``series`` of stage intervals + paging).
+    """
+    return await _data_request(
+        client,
+        SLEEP_URL,
+        access_token,
+        {"action": "get", **form},
+        label="sleep series",
+    )
 
 
 def normalize_token(body: dict[str, Any]) -> dict[str, Any]:

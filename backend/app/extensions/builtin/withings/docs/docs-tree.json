@@ -8,7 +8,7 @@
           "id": "overview",
           "file": "overview.md",
           "title": "Overview",
-          "description": "Withings for Health Assistant, the self-hosted, open-source health records platform. An OAuth2 wearable connector that pulls your Withings scale, blood-pressure monitor and activity-tracker measurements into the Biomarker Engine's telemetry store.",
+          "description": "Withings for Health Assistant, the self-hosted, open-source health records platform. An OAuth2 wearable connector that pulls your Withings scale, blood-pressure monitor, activity-tracker and sleep measurements into the Biomarker Engine's telemetry/FHIR store.",
           "audience": "user"
         }
       ]
@@ -32,7 +32,7 @@
           "id": "pull",
           "file": "pull.md",
           "title": "Pull (Streams, Cursors & Canonical Units)",
-          "description": "What the connector pulls and where it lands: every measure category into the telemetry store with canonical units and a registered device — with the measure cursor, dedup and mapping-gap recording; sleep and activity are flagged as not wired.",
+          "description": "What the connector pulls and where it lands: measure categories, activity summaries and sleep summaries + stages with canonical units, per-stream cursors (measure, activity, sleep), stable external ids, dedup and mapping-gap recording.",
           "audience": "user"
         }
       ]

@@ -47,12 +47,15 @@ instance configuration and sync logs.
   connector.
 - **No shared Withings app.** You connect your own partner app — the
   client secret is yours, sealed, and rotatable.
-- **No sleep/activity pulls.** Flagged, not half-wired (see
-  [Pull](pull.md)).
+- **No unsupported-field vocabulary.** Withings fields with no catalog
+  mapping (activity intensity seconds, elevation, HR zones/min/max, sleep
+  score, snoring/apnea index, per-stage duration quantities) are counted
+  and ignored rather than inventing new catalog codes.
 
 ## Hostile-server posture
 
 All outbound calls ride the platform's guarded HTTP runtime: redirects
 are re-validated per hop, private/loopback addresses are refused, and
-error details are capped and typed. Measure payloads are size- and
-shape-checked before mapping.
+error details are capped and typed. Measure, activity and sleep payloads
+are size- and shape-checked before mapping; hostile records are rejected
+and counted, never written.
