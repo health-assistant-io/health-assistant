@@ -309,7 +309,7 @@
       "status": "shipped",
       "proofs": [
         "Pulls records from hospital FHIR servers over SMART-on-FHIR with PKCE",
-        "The bundled Withings connector pulls weight, blood pressure, heart rate and SpO2 over OAuth2",
+        "The bundled Withings connector pulls weight, blood pressure, heart rate, SpO2 plus activity and sleep over OAuth2",
         "The inbound webhook verifies HMAC-SHA256 signatures with replay protection",
         "Official bridge client SDKs ship for Python, TypeScript and Kotlin",
         "An MCP client connection exposes external tool servers to the assistant"

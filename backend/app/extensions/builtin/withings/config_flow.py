@@ -39,7 +39,11 @@ class WithingsConfigFlow(BaseConfigFlow):
                 "partner app. The client secret is sealed into the "
                 "encrypted credential store — it never appears in the "
                 "instance configuration. After saving, use Authorize to "
-                "run the Withings consent round-trip."
+                "run the Withings consent round-trip (requests "
+                "user.metrics and user.activity). Note: Withings' free "
+                "partner tier is limited to about 10 linked users; "
+                "register your app at partner.withings.com with this "
+                "deployment's callback URL."
             ),
             "data_schema": {
                 "type": "object",

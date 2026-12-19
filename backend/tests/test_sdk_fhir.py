@@ -103,6 +103,36 @@ def test_observation_to_create_accepts_value_string():
     assert created.value_string == "Positive"
 
 
+def test_observation_to_create_preserves_value_codeable_concept():
+    """STATE biomarkers carry FHIR ``valueCodeableConcept`` — the shared
+    converter keeps it instead of dropping a categorical result."""
+    value_cc = {
+        "coding": [
+            {
+                "system": "urn:uuid:health-assistant:custom-state",
+                "code": "LIGHT",
+                "display": "Light sleep",
+            }
+        ]
+    }
+    created = fhir_observation_to_create(
+        {
+            "resourceType": "Observation",
+            "id": "sleep-stage-1",
+            "status": "final",
+            "code": {"text": "Sleep Stage"},
+            "effectiveDateTime": "2026-12-18T07:00:00+00:00",
+            "valueCodeableConcept": value_cc,
+        },
+        tenant_id=uuid4(),
+        patient_id=uuid4(),
+    )
+    assert created is not None
+    assert created.value_codeable_concept == value_cc
+    assert created.value_quantity is None and created.value_string is None
+    assert created.external_id == "sleep-stage-1"
+
+
 def test_observation_to_create_preserves_category_list():
     # FHIR category is 0..* (a list of CodeableConcept). The SDK must keep the
     # canonical list shape from the source FHIR server (not flatten to a dict),
