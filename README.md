@@ -212,16 +212,16 @@ The app and its AI explanations are informational. Consult a qualified clinician
     <td width="50%" align="center" valign="bottom">
       <a href="https://github.com/health-assistant-io/health-assistant" title="Health Assistant on GitHub"><img src="https://api.iconify.design/mdi/github.svg?color=%230969da" width="18" height="18" align="middle" alt="Health Assistant on GitHub"></a>
       &nbsp;&nbsp;
-      <a href="https://health-assistant.io/docs" title="Health Assistant Docs"><img src="https://api.iconify.design/lucide/book-open.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Docs</a>
+      <a href="https://health-assistant.io/docs" title="Health Assistant Docs">Docs</a>
       &nbsp;&nbsp;
-      <a href="https://health-assistant.io" title="Health Assistant Website"><img src="https://api.iconify.design/lucide/globe.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Website</a>
+      <a href="https://health-assistant.io" title="Health Assistant Website">Website</a>
     </td>
     <td width="50%" align="center" valign="bottom">
       <a href="https://github.com/neuronection/career-assistant" title="Career Assistant on GitHub"><img src="https://api.iconify.design/mdi/github.svg?color=%230969da" width="18" height="18" align="middle" alt="Career Assistant on GitHub"></a>
       &nbsp;&nbsp;
-      <a href="https://github.com/neuronection/career-assistant/tree/main/docs" title="Career Assistant Docs"><img src="https://api.iconify.design/lucide/book-open.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Docs</a>
+      <a href="https://github.com/neuronection/career-assistant/tree/main/docs" title="Career Assistant Docs">Docs</a>
       &nbsp;&nbsp;
-      <a href="https://neuronection.com/en/career/" title="Career Assistant Website"><img src="https://api.iconify.design/lucide/globe.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Website</a>
+      <a href="https://neuronection.com/en/career/" title="Career Assistant Website">Website</a>
     </td>
   </tr>
   <tr>
@@ -242,16 +242,16 @@ The app and its AI explanations are informational. Consult a qualified clinician
     <td width="50%" align="center" valign="bottom">
       <a href="https://github.com/neuronection/study-assistant" title="Study Assistant on GitHub"><img src="https://api.iconify.design/mdi/github.svg?color=%230969da" width="18" height="18" align="middle" alt="Study Assistant on GitHub"></a>
       &nbsp;&nbsp;
-      <a href="https://github.com/neuronection/study-assistant/tree/main/docs" title="Study Assistant Docs"><img src="https://api.iconify.design/lucide/book-open.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Docs</a>
+      <a href="https://github.com/neuronection/study-assistant/tree/main/docs" title="Study Assistant Docs">Docs</a>
       &nbsp;&nbsp;
-      <a href="https://neuronection.com/en/study/" title="Study Assistant Website"><img src="https://api.iconify.design/lucide/globe.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Website</a>
+      <a href="https://neuronection.com/en/study/" title="Study Assistant Website">Website</a>
     </td>
     <td width="50%" align="center" valign="bottom">
       <a href="https://github.com/neuronection/desktop-assistant" title="Desktop Assistant on GitHub"><img src="https://api.iconify.design/mdi/github.svg?color=%230969da" width="18" height="18" align="middle" alt="Desktop Assistant on GitHub"></a>
       &nbsp;&nbsp;
-      <a href="https://github.com/neuronection/desktop-assistant/tree/main/docs" title="Desktop Assistant Docs"><img src="https://api.iconify.design/lucide/book-open.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Docs</a>
+      <a href="https://github.com/neuronection/desktop-assistant/tree/main/docs" title="Desktop Assistant Docs">Docs</a>
       &nbsp;&nbsp;
-      <a href="https://neuronection.com/en/desktop/" title="Desktop Assistant Website"><img src="https://api.iconify.design/lucide/globe.svg?color=%230969da" width="17" height="17" align="middle" alt=""> Website</a>
+      <a href="https://neuronection.com/en/desktop/" title="Desktop Assistant Website">Website</a>
     </td>
   </tr>
 </table>
