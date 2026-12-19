@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from types import MappingProxyType
 from unittest.mock import patch
@@ -542,6 +544,120 @@ async def test_required_audit_failure_rolls_back_the_locked_transaction():
             .all()
         )
         assert own_audits == []
+
+
+@pytest.mark.asyncio
+async def test_credential_restamp_audit_failure_rolls_back_whole_reconciliation():
+    _tenant_id, user_id, integration_id, integration = await _make_legacy()
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, integration, "oauth2", {"access_token": "at"})
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        before = await _credential(db, integration_id)
+        before_blob, before_kid = before.sealed_blob, before.kid
+
+    async def _fail(*_args, **_kwargs):
+        raise AuditWriteError("forced credential audit failure")
+
+    with patch.object(baseline, "log_audit_action", _fail):
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(AuditWriteError):
+                await baseline.reconcile_official_catalog_baseline(db)
+
+    async with AsyncSessionLocal() as db:
+        assert (await db.execute(select(IntegrationCatalogState))).scalars().all() == []
+        assert (await db.execute(select(CatalogEntryVersion))).scalars().all() == []
+        assert (
+            await db.execute(select(ExtensionConsent).where(ExtensionConsent.user_id == user_id))
+        ).scalars().all() == []
+        assert (
+            await db.execute(
+                select(AuditEvent).where(
+                    AuditEvent.action == "integration.consent_baseline",
+                    AuditEvent.user_id == user_id,
+                )
+            )
+        ).scalars().all() == []
+        after = await _credential(db, integration_id)
+        assert after.sealed_blob == before_blob
+        assert after.kid == before_kid
+        payload = await read_credential(db, integration, "oauth2")
+        assert CATALOG_BINDING_KEY not in payload
+
+
+@pytest.mark.asyncio
+async def test_concurrent_replicas_serialize_and_second_returns_already_reconciled():
+    snapshot = load_baseline_snapshot()
+    withings = snapshot.extensions["withings"]
+    _tenant_id, user_id, _integration_id, integration = await _make_legacy()
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, integration, "oauth2", {"access_token": "at"})
+        await db.commit()
+
+    entered = asyncio.Event()
+    original_load = baseline.load_or_create_catalog_state
+
+    async def _observed(db, *args, **kwargs):
+        entered.set()
+        return await original_load(db, *args, **kwargs)
+
+    async def _second():
+        async with AsyncSessionLocal() as db:
+            return await baseline.reconcile_official_catalog_baseline(db)
+
+    async with AsyncSessionLocal() as db1:
+        first = await baseline.reconcile_official_catalog_baseline(db1, commit=False)
+        assert first["status"] == "reconciled"
+        task = None
+        try:
+            with patch.object(baseline, "load_or_create_catalog_state", _observed):
+                task = asyncio.create_task(_second())
+                await asyncio.wait_for(entered.wait(), timeout=2)
+                with pytest.raises(TimeoutError):
+                    await asyncio.wait_for(asyncio.shield(task), timeout=0.25)
+                await db1.commit()
+                second = await asyncio.wait_for(task, timeout=5)
+        finally:
+            if task is not None and not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    assert second["status"] == "already_reconciled"
+    assert second["reconciledAt"] == first["reconciledAt"]
+    async with AsyncSessionLocal() as db:
+        states = (await db.execute(select(IntegrationCatalogState))).scalars().all()
+        assert len(states) == 1
+        assert "baseline" in states[0].state
+        versions = (await db.execute(select(CatalogEntryVersion))).scalars().all()
+        assert len(versions) == len(snapshot.extensions)
+        consents = (
+            (
+                await db.execute(
+                    select(ExtensionConsent).where(
+                        ExtensionConsent.user_id == user_id,
+                        ExtensionConsent.catalog_entry_version_id
+                        == catalog_entry_version_id("withings", withings.manifest_digest),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert sorted(row.capability for row in consents) == sorted(withings.capabilities)
+        audits = (
+            (await db.execute(select(AuditEvent).where(AuditEvent.user_id == user_id)))
+            .scalars()
+            .all()
+        )
+        baseline_audits = [row for row in audits if row.action == "integration.consent_baseline"]
+        stamp_audits = [
+            row for row in audits if row.action == "integration.credential_baseline_stamp"
+        ]
+        assert len(baseline_audits) == 1
+        assert len(stamp_audits) == 1
+        payload = await read_credential(db, integration, "oauth2")
+        assert payload[CATALOG_BINDING_KEY] == CATALOG_BINDING_OFFICIAL_T1
 
 
 @pytest.mark.asyncio

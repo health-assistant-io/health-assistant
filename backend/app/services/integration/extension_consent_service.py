@@ -25,9 +25,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.extensions import lifecycle
@@ -392,6 +393,13 @@ async def create_baseline_grants(
     (existing explicit decisions stay untouched); writes GRANTED rows for the
     target's declared capabilities with ``decided_by=None`` and audits
     ``integration.consent_baseline`` in the same transaction.
+
+    Callers outside baseline reconciliation must hold the singleton
+    ``integration_catalog_state`` row lock (or otherwise serialize) around
+    this call: the initial existence check is a fast path while the inserts
+    themselves are ``ON CONFLICT DO NOTHING`` so a concurrent duplicate never
+    raises a unique violation and never auto-grants on top of an explicit row
+    committed by the lock holder.
     """
     if not isinstance(catalog_entry_version, CatalogEntryVersion):
         raise ExtensionError("invalid", "baseline grants require a catalog entry version")
@@ -411,22 +419,50 @@ async def create_baseline_grants(
     if not capabilities:
         return []
     now = decided_at or datetime.now(UTC)
-    rows = [
-        ExtensionConsent(
-            tenant_id=tenant_id,
-            user_id=user_id,
-            version_id=None,
-            catalog_entry_version_id=catalog_entry_version.id,
-            capability=capability,
-            decision=ExtensionConsentDecision.GRANTED,
-            scope_json={},
-            decided_at=now,
-            decided_by=None,
+    values: list[dict[str, Any]] = []
+    for capability in capabilities:
+        values.append(
+            {
+                "id": uuid4(),
+                "tenant_id": tenant_id,
+                "user_id": user_id,
+                "version_id": None,
+                "catalog_entry_version_id": catalog_entry_version.id,
+                "capability": capability,
+                "decision": ExtensionConsentDecision.GRANTED,
+                "scope_json": {},
+                "decided_at": now,
+                "decided_by": None,
+            }
         )
-        for capability in capabilities
-    ]
-    db.add_all(rows)
-    await db.flush()
+    inserted_ids: list[UUID] = list(
+        (
+            await db.execute(
+                pg_insert(ExtensionConsent)
+                .values(values)
+                .on_conflict_do_nothing(
+                    index_elements=["user_id", "catalog_entry_version_id", "capability"]
+                )
+                .returning(ExtensionConsent.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not inserted_ids:
+        return []
+    rows = list(
+        (
+            await db.execute(
+                select(ExtensionConsent)
+                .where(ExtensionConsent.id.in_(inserted_ids))
+                .order_by(ExtensionConsent.capability)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    inserted_capabilities = sorted(str(row.capability) for row in rows)
     from app.services.audit.audit_service import log_audit_action
 
     await log_audit_action(
@@ -440,7 +476,7 @@ async def create_baseline_grants(
             "extensionId": catalog_entry_version.extension_id,
             "manifestDigest": catalog_entry_version.manifest_digest,
             "version": catalog_entry_version.version,
-            "capabilities": capabilities,
+            "capabilities": inserted_capabilities,
             "decidedBy": None,
         },
         required=True,

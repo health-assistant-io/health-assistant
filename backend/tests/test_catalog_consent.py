@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 
 import pytest
@@ -353,3 +354,64 @@ async def test_imported_lane_unchanged_and_target_validation():
 
         await db.delete(official)
         await db.flush()
+
+
+@pytest.mark.asyncio
+async def test_create_baseline_grants_concurrent_race_is_idempotent():
+    extension_id = f"consent-race-{uuid.uuid4().hex[:8]}"
+    async with AsyncSessionLocal() as db:
+        tenant_id, user_id = await _seed_identity(db)
+        official = _official(extension_id, "1.0.0", ["sync", "secrets"], "c")
+        db.add(official)
+        capabilities = sorted(official.envelope["capabilities"])
+        await db.commit()
+        official_id = official.id
+
+    async def _attempt() -> int:
+        async with AsyncSessionLocal() as db:
+            version = await db.get(CatalogEntryVersion, official_id)
+            assert version is not None
+            rows = await consents.create_baseline_grants(
+                db,
+                user_id=user_id,
+                tenant_id=tenant_id,
+                catalog_entry_version=version,
+            )
+            await db.commit()
+            return len(rows)
+
+    first, second = await asyncio.wait_for(asyncio.gather(_attempt(), _attempt()), timeout=15)
+    assert sorted((first, second)) == [0, len(capabilities)]
+
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (
+                await db.execute(
+                    select(ExtensionConsent).where(
+                        ExtensionConsent.user_id == user_id,
+                        ExtensionConsent.catalog_entry_version_id == official_id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert sorted(str(row.capability) for row in rows) == capabilities
+        assert all(row.decision is ExtensionConsentDecision.GRANTED for row in rows)
+        assert all(row.decided_by is None for row in rows)
+        audit_count = (
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "integration.consent_baseline",
+                        AuditEvent.resource_id == official_id,
+                        AuditEvent.user_id == user_id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert len(audit_count) == 1
+        await db.delete(await db.get(CatalogEntryVersion, official_id))
+        await db.commit()
