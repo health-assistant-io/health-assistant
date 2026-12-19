@@ -21,32 +21,35 @@ Category order matches the schema order: `wearables`, `rings_bands`,
 
 ## Sources and provenance
 
-All figures below were retrieved on 2026-12-19 from **secondary summaries** of
-syndicated market trackers. The primary IDC and Omdia reports are paid and were
-not directly accessed; do not present these links as primary sources or use
-any number in external marketing copy before checking the primary report.
+All figures below came from an earlier research pass and were **not
+re-retrieved on 2026-12-19** (this follow-up pass had no external search); they
+are **secondary summaries** of syndicated market trackers. The primary IDC and
+Omdia reports are paid and were not directly accessed; do not present these
+links as primary sources or use any number in external marketing copy before
+checking the primary report.
 
 - **IDC Worldwide Quarterly Wearable Device Tracker, Q2 2026** — figures as
   reported by secondary summaries of the tracker (for example the fitness
   wearable statistics summary at
-  <https://www.rirlift.com/blog/fitness-wearable-statistics>, retrieved
-  2026-12-19). Reported: ~148M wearables shipped, smartwatch shipments −4.2%
-  YoY; Huawei the top smartwatch vendor at 18.8% vs Apple at 17.2%; Xiaomi at
-  45.9% of wrist bands; Oura at 67% of rings; Garmin at 27.9% of remaining
-  categories. Primary tracker report not directly linked; figure provenance is
-  a third-party summary.
+  <https://www.rirlift.com/blog/fitness-wearable-statistics>, link recorded in
+  an earlier pass and not re-retrieved on 2026-12-19). Reported: ~148M
+  wearables shipped, smartwatch shipments −4.2% YoY; Huawei the top smartwatch
+  vendor at 18.8% vs Apple at 17.2%; Xiaomi at 45.9% of wrist bands; Oura at
+  67% of rings; Garmin at 27.9% of remaining categories. Primary tracker report
+  not directly linked; figure provenance is a third-party summary.
 - **Smart Analytics Global, Q2 2026 wrist wearables** — market summary page at
   <https://smartanalyticsglobal.com/sag-global-wrist-wearable-market-q2-2026>
-  (retrieved 2026-12-19). Reported: Huawei 19%, Xiaomi 18%, Apple 16% of all
-  wrist wearables; true smartwatch Apple 46%, Huawei 23%, Garmin 12%;
-  screenless bands Whoop 54%, Amazfit 21%, Polar 14%. Secondary
-  market-research summary; underlying panel data not audited.
+  (link recorded in an earlier pass, not re-retrieved on 2026-12-19).
+  Reported: Huawei 19%, Xiaomi 18%, Apple 16% of all wrist wearables; true
+  smartwatch Apple 46%, Huawei 23%, Garmin 12%; screenless bands Whoop 54%,
+  Amazfit 21%, Polar 14%. Secondary market-research summary; underlying panel
+  data not audited.
 - **Omdia, Q3 2026 smartwatch figures** — figures as reported in a secondary
   smartwatch statistics summary at
-  <https://axis-intelligence.com/smartwatch-statistics> (retrieved
-  2026-12-19). Reported wrist-wear units: Apple 8.1M, Huawei 7.1M, Xiaomi
-  4.3M, Samsung 3.5M, Garmin 2.7M. Primary Omdia report not directly linked;
-  treat as secondary provenance.
+  <https://axis-intelligence.com/smartwatch-statistics> (link recorded in an
+  earlier pass, not re-retrieved on 2026-12-19). Reported wrist-wear units:
+  Apple 8.1M, Huawei 7.1M, Xiaomi 4.3M, Samsung 3.5M, Garmin 2.7M. Primary
+  Omdia report not directly linked; treat as secondary provenance.
 
 ## Ranked coverage by category
 

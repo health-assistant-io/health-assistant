@@ -29,6 +29,8 @@ from app.extensions.catalog import (
 from app.extensions.catalog.device_catalog import MAX_DEVICES, MAX_NOTES_CHARS
 
 BUILTIN_DIR = Path(__file__).resolve().parents[1] / "app" / "extensions" / "builtin"
+PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.acme.demo"
+HTTP_PLAY_STORE_URL = "http://play.google.com/store/apps/details?id=com.acme.demo"
 
 REQUIRED_DEVICE_IDS = frozenset(
     {
@@ -239,7 +241,7 @@ def test_rejects_unexpected_keys_at_every_object_level() -> None:
                     companionApps={
                         "android": {
                             "packageId": "com.acme.demo",
-                            "storeUrl": "https://play.google.com/store/apps/details?id=com.acme.demo",
+                            "storeUrl": PLAY_STORE_URL,
                             "extra": True,
                         }
                     }
@@ -253,7 +255,7 @@ def test_rejects_unexpected_keys_at_every_object_level() -> None:
                     companionApps={
                         "windows": {
                             "packageId": "com.acme.demo",
-                            "storeUrl": "https://play.google.com/store/apps/details?id=com.acme.demo",
+                            "storeUrl": PLAY_STORE_URL,
                         }
                     }
                 )
@@ -517,7 +519,7 @@ def test_rejects_bad_companion_app_shapes() -> None:
                 _device(
                     companionApps={
                         "android": {
-                            "storeUrl": "https://play.google.com/store/apps/details?id=com.acme.demo"
+                            "storeUrl": PLAY_STORE_URL,
                         }
                     }
                 )
@@ -530,7 +532,7 @@ def test_rejects_bad_companion_app_shapes() -> None:
                     companionApps={
                         "android": {
                             "packageId": "com.acme.demo",
-                            "storeUrl": "http://play.google.com/store/apps/details?id=com.acme.demo",
+                            "storeUrl": HTTP_PLAY_STORE_URL,
                         }
                     }
                 )
