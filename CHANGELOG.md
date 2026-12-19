@@ -24,8 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   revocations empty), a frozen pre-ledger baseline snapshot
   (`baseline.snapshot.json`/`baseline.py`), and
   `scripts/generate_integration_catalog.py --write/--check` with the CI drift
-  gate. No DB, API, consent, mobile or UI surfaces yet; production signing key
-  provisioning (HITL-1) remains required before release.
+  gate, and the concise key-rotation runbook
+  (`backend/app/extensions/catalog/KEY_ROTATION.md`). No DB, API, consent,
+  mobile or UI surfaces yet; production signing key provisioning (HITL-1)
+  remains required before release.
 - **Ranked device catalog content and validator.** Added the curated
   `device_catalog` package (`backend/app/extensions/catalog/`) with
   `devices.json` (32 model-level wearable and home-medical devices across six

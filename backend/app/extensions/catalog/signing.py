@@ -63,9 +63,11 @@ ERROR_CODES = frozenset(
         "catalog_asset_invalid",
         "catalog_baseline_invalid",
         "catalog_checksum_mismatch",
+        "catalog_conflict",
         "catalog_device_invalid",
         "catalog_document_oversize",
         "catalog_entry_duplicate",
+        "catalog_entry_mismatch",
         "catalog_key_expired",
         "catalog_key_revoked",
         "catalog_key_unknown",
@@ -78,8 +80,11 @@ ERROR_CODES = frozenset(
         "catalog_signature_invalid",
         "catalog_signature_missing",
         "catalog_signing_key_invalid",
+        "catalog_stale",
+        "catalog_state_oversize",
         "catalog_trust_anchor_invalid",
         "catalog_trust_anchor_private_key",
+        "catalog_unavailable",
         "catalog_unsupported_version",
     }
 )
@@ -363,7 +368,15 @@ def sign_detached(signed: Any, private_key: Ed25519PrivateKey) -> str:
 
 
 def verify_detached(signed: Any, signature: str, public_key: Ed25519PublicKey) -> bool:
-    """Verify a base64url detached signature over ``canonical_bytes(signed)``."""
+    """Verify a base64url detached signature over ``canonical_bytes(signed)``.
+
+    Contract: returns ``False`` for a well-formed 64-byte base64url signature
+    that does not verify (tampered payload, wrong key, bit-flipped signature).
+    Raises a typed :class:`CatalogVerificationError` for malformed signature
+    encodings (``catalog_signature_invalid``) or a non-canonical signed object
+    (``catalog_schema_invalid``) — callers can distinguish malformed input from
+    a cryptographic mismatch.
+    """
     try:
         payload = canonical_bytes(signed)
     except CanonicalJSONError:
@@ -449,8 +462,12 @@ def verify_signatures(
     if now is None:
         current = utc_now()
     else:
-        current = now if now.tzinfo is not None else now.replace(tzinfo=UTC)
-        current = current.astimezone(UTC)
+        if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+            _fail(
+                "catalog_schema_invalid",
+                "verification time must be a timezone-aware datetime",
+            )
+        current = now.astimezone(UTC)
     verified: list[str] = []
     failures: list[str] = []
     for entry in entries:

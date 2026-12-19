@@ -11,19 +11,35 @@ to trusting payload fields and never includes raw payload text in the error.
 This layer is pure artifact parsing (no DB, no network); the bundled
 ``catalog.json`` is the default signed artifact and ``trust-anchor.json`` the
 default trust anchor.
+
+Tier and permission truth: the catalog ``tier`` must be ``"Official"`` in this
+release (``Verified``/``Community`` are reserved and refused);
+``IntegrationEntry.official_bundled`` is the derived authority — a bundled
+entry bound to the image manifest's raw-byte digest with version/apiVersion/
+kindVersion/kind/capabilities/dataClasses equal to the validated manifest and
+not revoked/incompatible. For ``planned`` stubs the ``tier`` field is
+display-only and ``official_bundled`` is always ``False``; a stub never grants
+install or permission authority.
+
+Bundled manifest identity is derived from ``builtin/*/manifest.json`` by
+default; every bundled entry without a manifest binding is refused typed.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, NoReturn
 from urllib.parse import parse_qs, urlsplit
 
+from app.extensions import contract
 from app.extensions.catalog.canonical import (
     CanonicalJSONError,
     canonical_bytes,
@@ -50,6 +66,7 @@ from app.extensions.contract import CONNECTOR_KIND_VERSION, ENVELOPE_API_VERSION
 CATALOG_SCHEMA_VERSION = 1
 ENVELOPE_SCHEMA_VERSION = 1
 MAX_CATALOG_BYTES = 512 * 1024
+MAX_MANIFEST_BYTES = 512 * 1024
 MAX_INTEGRATIONS = 200
 MAX_REVOCATIONS = 1000
 MAX_ASSETS = 256
@@ -64,6 +81,7 @@ MAX_DESCRIPTION_CHARS = 400
 MAX_CHANGELOG_CHARS = 4000
 MAX_DOCS_PATH_CHARS = 256
 MAX_URL_CHARS = 512
+BUILTIN_DIR = Path(__file__).resolve().parents[1] / "builtin"
 
 TIERS = ("Official", "Verified", "Community")
 AVAILABILITIES = ("bundled", "planned")
@@ -121,6 +139,7 @@ _DATA_CLASS_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _REASON_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 _LOCALE_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")
 _ASSET_FILE_RE = re.compile(r"^(?!.*\.\.)[a-z0-9][a-z0-9.-]*\.(png|webp)$")
+_ANDROID_PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _SIGNED_KEYS = frozenset(
     {
@@ -199,6 +218,21 @@ class AssetManifest:
 
 
 @dataclass(frozen=True)
+class BundledManifest:
+    """Validated image manifest binding for a bundled T1 integration."""
+
+    extension_id: str
+    manifest_digest: str
+    version: str
+    api_version: str
+    kind_version: int
+    kind: str
+    capabilities: tuple[str, ...]
+    data_classes: tuple[str, ...]
+    envelope: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
 class Display:
     title: str
     summary: str
@@ -235,6 +269,7 @@ class IntegrationEntry:
     update_mode: str
     revoked: bool
     incompatible: bool
+    official_bundled: bool = False
 
     @property
     def compatible(self) -> bool:
@@ -279,11 +314,14 @@ class Catalog:
     devices: DeviceCatalog
     revocations: tuple[Revocation, ...]
     verified_key_ids: tuple[str, ...]
+    verified_active_key_ids: tuple[str, ...]
     catalog_digest: str
     signed_canonical: bytes
 
     @property
     def verified_key_id(self) -> str:
+        if self.verified_active_key_ids:
+            return self.verified_active_key_ids[0]
         return self.verified_key_ids[0]
 
     def get(self, integration_id: str) -> IntegrationEntry:
@@ -293,6 +331,205 @@ class Catalog:
             raise CatalogVerificationError(
                 "catalog_reference_invalid", "unknown integration id"
             ) from None
+
+
+@lru_cache(maxsize=1)
+def _contract_bundle() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    contracts_dir = Path(__file__).resolve().parents[4] / "contracts"
+    try:
+        schema = json.loads(
+            (contracts_dir / "extension-manifest.schema.json").read_text(encoding="utf-8")
+        )
+        docs_schema = json.loads(
+            (contracts_dir / "docs-tree.schema.json").read_text(encoding="utf-8")
+        )
+        charter = json.loads((contracts_dir / "extension-charter.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        _fail("catalog_entry_mismatch", "bundled manifest contract set is unavailable")
+    profile = None
+    for candidate in charter.get("hostProfiles", {}).get("profiles", []):
+        if candidate.get("product") == "health-assistant":
+            profile = candidate
+            break
+    if profile is None:
+        _fail("catalog_entry_mismatch", "health-assistant host profile is unavailable")
+    return schema, docs_schema, charter, profile
+
+
+def _manifest_binding_from_envelope(
+    envelope: Mapping[str, Any],
+    extension_id: str,
+    manifest_digest: str,
+) -> BundledManifest:
+    if not isinstance(extension_id, str) or not _ENTRY_ID_RE.match(extension_id):
+        _fail("catalog_entry_mismatch", "bundled manifest id is invalid")
+    if not isinstance(manifest_digest, str) or not _HEX64_RE.match(manifest_digest):
+        _fail("catalog_entry_mismatch", "bundled manifest digest is invalid")
+    if not isinstance(envelope, Mapping) or envelope.get("id") != extension_id:
+        _fail("catalog_entry_mismatch", "bundled manifest envelope id mismatch")
+    version = envelope.get("version")
+    if not isinstance(version, str) or not _VERSION_RE.match(version):
+        _fail("catalog_entry_mismatch", "bundled manifest version is invalid")
+    api_version = envelope.get("apiVersion")
+    if not isinstance(api_version, str) or not _API_VERSION_RE.match(api_version):
+        _fail("catalog_entry_mismatch", "bundled manifest apiVersion is invalid")
+    kind_version = envelope.get("kindVersion")
+    if (
+        isinstance(kind_version, bool)
+        or not isinstance(kind_version, int)
+        or not 0 <= kind_version <= 9999
+    ):
+        _fail("catalog_entry_mismatch", "bundled manifest kindVersion is invalid")
+    kind = envelope.get("kind")
+    if kind not in KINDS:
+        _fail("catalog_entry_mismatch", "bundled manifest kind is invalid")
+    raw_capabilities = envelope.get("capabilities")
+    if not isinstance(raw_capabilities, list) or not raw_capabilities or len(raw_capabilities) > 16:
+        _fail("catalog_entry_mismatch", "bundled manifest capabilities are invalid")
+    capabilities: list[str] = []
+    for capability in raw_capabilities:
+        if not isinstance(capability, str) or capability not in CAPABILITIES:
+            _fail("catalog_entry_mismatch", "bundled manifest capabilities are invalid")
+        if capability in capabilities:
+            _fail("catalog_entry_mismatch", "bundled manifest capabilities are duplicated")
+        capabilities.append(capability)
+    item_schema = envelope.get("itemSchema")
+    properties = item_schema.get("properties") if isinstance(item_schema, Mapping) else None
+    data_classes = sorted(str(key) for key in properties) if isinstance(properties, Mapping) else []
+    for data_class in data_classes:
+        if not _DATA_CLASS_RE.match(data_class):
+            _fail("catalog_entry_mismatch", "bundled manifest data classes are invalid")
+    return BundledManifest(
+        extension_id=extension_id,
+        manifest_digest=manifest_digest,
+        version=version,
+        api_version=api_version,
+        kind_version=kind_version,
+        kind=str(kind),
+        capabilities=tuple(capabilities),
+        data_classes=tuple(data_classes),
+        envelope=dict(envelope),
+    )
+
+
+def load_bundled_manifests(
+    bundled_dir: str | Path | None = None,
+) -> Mapping[str, BundledManifest]:
+    """Load and validate every bundled ``manifest.json`` under ``builtin/``.
+
+    The extension key is the manifest envelope ``id`` (hyphenated; e.g.
+    ``dev-dummy``, ``health-assistant-bridge``). The digest is the SHA-256 of
+    the exact raw manifest bytes.
+    """
+    base = Path(bundled_dir) if bundled_dir is not None else BUILTIN_DIR
+    schema, docs_schema, charter, profile = _contract_bundle()
+    try:
+        items = sorted(base.iterdir())
+    except OSError:
+        _fail("catalog_entry_mismatch", "bundled manifests directory is unreadable")
+    bindings: dict[str, BundledManifest] = {}
+    for item_path in items:
+        manifest_path = item_path / "manifest.json"
+        if not item_path.is_dir() or not manifest_path.is_file():
+            continue
+        try:
+            with manifest_path.open("rb") as handle:
+                raw = handle.read(MAX_MANIFEST_BYTES + 1)
+        except OSError:
+            _fail("catalog_entry_mismatch", "a bundled manifest could not be read")
+        if len(raw) > MAX_MANIFEST_BYTES:
+            _fail("catalog_entry_mismatch", "a bundled manifest exceeds the size cap")
+        try:
+            manifest = loads_strict(raw, max_bytes=MAX_MANIFEST_BYTES)
+        except CanonicalJSONError:
+            _fail("catalog_entry_mismatch", "a bundled manifest is not valid strict JSON")
+        if not isinstance(manifest, Mapping):
+            _fail("catalog_entry_mismatch", "a bundled manifest must be an object")
+        problems = contract.validate_registration(
+            manifest,
+            schema=schema,
+            bundled=True,
+            profile=profile,
+            docs_root=item_path,
+            docs_schema=docs_schema,
+            charter=charter,
+            byte_size=len(raw),
+        )
+        if problems:
+            _fail(
+                "catalog_entry_mismatch",
+                "a bundled manifest failed registration validation",
+            )
+        extension_id = manifest.get("id")
+        if not isinstance(extension_id, str):
+            _fail("catalog_entry_mismatch", "a bundled manifest has no id")
+        if extension_id in bindings:
+            _fail("catalog_entry_mismatch", "duplicate bundled manifest id")
+        bindings[extension_id] = _manifest_binding_from_envelope(
+            manifest, extension_id, hashlib.sha256(raw).hexdigest()
+        )
+    if not bindings:
+        _fail("catalog_entry_mismatch", "no bundled manifests found")
+    return MappingProxyType(bindings)
+
+
+def bundled_manifest_digests(bundled_dir: str | Path | None = None) -> dict[str, str]:
+    """Map each bundled extension id to the SHA-256 of its raw manifest bytes."""
+    return {
+        extension_id: binding.manifest_digest
+        for extension_id, binding in load_bundled_manifests(bundled_dir).items()
+    }
+
+
+def _resolve_bundled_bindings(
+    bundled_manifests: Mapping[str, BundledManifest | Mapping[str, Any]] | None,
+    bundled_manifest_digests: Mapping[str, str] | None,
+) -> tuple[Mapping[str, BundledManifest], frozenset[str]]:
+    if bundled_manifests is None and bundled_manifest_digests is None:
+        bindings = load_bundled_manifests()
+        return bindings, frozenset(bindings)
+    digest_overrides = bundled_manifest_digests or {}
+    if not isinstance(digest_overrides, Mapping):
+        _fail("catalog_entry_mismatch", "bundled manifest digest map is invalid")
+    for key, digest_value in digest_overrides.items():
+        if (
+            not isinstance(key, str)
+            or not isinstance(digest_value, str)
+            or not _HEX64_RE.match(digest_value)
+        ):
+            _fail("catalog_entry_mismatch", "bundled manifest digest map is invalid")
+    resolved: dict[str, BundledManifest] = {}
+    if bundled_manifests is None:
+        image_bindings = load_bundled_manifests()
+        for extension_id, digest in digest_overrides.items():
+            base = image_bindings.get(extension_id)
+            if base is not None:
+                resolved[extension_id] = replace(base, manifest_digest=digest)
+        return MappingProxyType(resolved), frozenset(digest_overrides)
+    if not isinstance(bundled_manifests, Mapping):
+        _fail("catalog_entry_mismatch", "bundled manifests input is invalid")
+    all_ids = set(bundled_manifests) | set(digest_overrides)
+    for extension_id, raw_binding in bundled_manifests.items():
+        if not isinstance(extension_id, str):
+            _fail("catalog_entry_mismatch", "bundled manifest binding key is invalid")
+        if isinstance(raw_binding, BundledManifest):
+            resolved_binding = raw_binding
+            if resolved_binding.extension_id != extension_id:
+                _fail("catalog_entry_mismatch", "bundled manifest binding id mismatch")
+        elif isinstance(raw_binding, Mapping):
+            bound_digest = digest_overrides.get(extension_id)
+            if not isinstance(bound_digest, str):
+                _fail("catalog_entry_mismatch", "bundled manifest binding lacks a digest")
+            resolved_binding = _manifest_binding_from_envelope(
+                raw_binding, extension_id, bound_digest
+            )
+        else:
+            _fail("catalog_entry_mismatch", "bundled manifest binding is invalid")
+        override = digest_overrides.get(extension_id)
+        if override is not None and override != resolved_binding.manifest_digest:
+            resolved_binding = replace(resolved_binding, manifest_digest=override)
+        resolved[extension_id] = resolved_binding
+    return MappingProxyType(resolved), frozenset(all_ids)
 
 
 def catalog_path() -> Path:
@@ -453,7 +690,8 @@ def _parse_asset_manifest_document(
             if target.is_symlink() or not target.is_file():
                 _fail("catalog_asset_invalid", f"{where}.file is missing")
             try:
-                content = target.read_bytes()
+                with target.open("rb") as handle:
+                    content = handle.read(MAX_ASSET_BYTES + 1)
             except OSError:
                 _fail("catalog_asset_invalid", f"{where}.file could not be read")
             if len(content) != size or len(content) > MAX_ASSET_BYTES:
@@ -483,7 +721,8 @@ def load_asset_manifest(
     """Read and validate the bundled asset manifest (optionally verifying files)."""
     source = Path(path) if path is not None else assets_manifest_path()
     try:
-        raw = source.read_bytes()
+        with source.open("rb") as handle:
+            raw = handle.read(MAX_ASSET_MANIFEST_BYTES + 1)
     except OSError:
         _fail("catalog_asset_invalid", "asset manifest could not be read")
     if len(raw) > MAX_ASSET_MANIFEST_BYTES:
@@ -563,6 +802,32 @@ def _parse_display(raw: Any, where: str) -> Display:
     )
 
 
+def _validate_store_link_url(url: str, host: str, where: str) -> None:
+    parsed = urlsplit(url)
+    if parsed.port is not None or parsed.netloc.lower() != host:
+        _fail("catalog_schema_invalid", f"{where} has an invalid store URL authority")
+    if parsed.fragment:
+        _fail("catalog_schema_invalid", f"{where} must not carry a fragment")
+    if host == "play.google.com":
+        if parsed.path != "/store/apps/details":
+            _fail("catalog_schema_invalid", f"{where} is not a Play Store details URL")
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        ids = query.get("id")
+        if (
+            set(query.keys()) != {"id"}
+            or not isinstance(ids, list)
+            or len(ids) != 1
+            or len(ids[0]) > 255
+            or not _ANDROID_PACKAGE_RE.match(ids[0])
+        ):
+            _fail("catalog_schema_invalid", f"{where} lacks a valid Play Store package id")
+    elif host == "apps.apple.com":
+        if not parsed.path.startswith("/app/") or len(parsed.path) <= len("/app/"):
+            _fail("catalog_schema_invalid", f"{where} is not an App Store /app/ URL")
+    else:
+        _fail("catalog_schema_invalid", f"{where} is not a store host")
+
+
 def _parse_links(raw: Any, where: str) -> tuple[Link, ...]:
     if not isinstance(raw, list) or len(raw) > MAX_LINKS:
         _fail("catalog_schema_invalid", f"{where} must be a bounded list")
@@ -578,9 +843,11 @@ def _parse_links(raw: Any, where: str) -> tuple[Link, ...]:
         host = urlsplit(url).hostname or ""
         if host not in LINK_HOST_ALLOWLIST:
             _fail("catalog_schema_invalid", f"{item_where}.url host is not allowlisted")
-        if kind == "vendor-store" and host not in STORE_LINK_HOSTS:
-            _fail("catalog_schema_invalid", f"{item_where}.url is not a store host")
-        if kind != "vendor-store" and host in STORE_LINK_HOSTS:
+        if kind == "vendor-store":
+            if host not in STORE_LINK_HOSTS:
+                _fail("catalog_schema_invalid", f"{item_where}.url is not a store host")
+            _validate_store_link_url(url, host, f"{item_where}.url")
+        elif host in STORE_LINK_HOSTS:
             _fail("catalog_schema_invalid", f"{item_where}.kind disagrees with the host")
         links.append(Link(kind=str(kind), url=url))
     return tuple(links)
@@ -659,6 +926,11 @@ def _parse_entry(
     tier = raw.get("tier")
     if tier not in TIERS:
         _fail("catalog_schema_invalid", f"{where}.tier is invalid")
+    if tier != "Official":
+        _fail(
+            "catalog_entry_mismatch",
+            f"{where}.tier is reserved and not allowed in this release",
+        )
     availability = raw.get("availability")
     if availability not in AVAILABILITIES:
         _fail("catalog_schema_invalid", f"{where}.availability is invalid")
@@ -736,6 +1008,7 @@ def _parse_entry(
         or kind not in ("connector", "bridge")
         or kind_version > CONNECTOR_KIND_VERSION
     )
+    official_bundled = availability == "bundled" and not revoked and not incompatible
     return IntegrationEntry(
         id=entry_id,
         version=version,
@@ -757,6 +1030,7 @@ def _parse_entry(
         update_mode=str(update_mode),
         revoked=revoked,
         incompatible=incompatible,
+        official_bundled=official_bundled,
     )
 
 
@@ -801,8 +1075,8 @@ def _parse_signed_payload(
     signed: Mapping[str, Any],
     *,
     asset_ids: frozenset[str],
-    bundled_manifest_digests: Mapping[str, str] | None,
-    bundled_integration_ids: Iterable[str],
+    bundled_bindings: Mapping[str, BundledManifest],
+    bundled_ids: frozenset[str],
 ) -> tuple[
     int,
     int,
@@ -860,24 +1134,40 @@ def _parse_signed_payload(
         entries[entry.id] = entry
         order.append(entry.id)
     entry_ids = frozenset(entries)
-    if bundled_manifest_digests is not None:
-        for entry in entries.values():
-            if entry.availability == "bundled":
-                expected_digest = bundled_manifest_digests.get(entry.id)
-                if expected_digest is None or entry.manifest_digest != expected_digest:
-                    _fail(
-                        "catalog_manifest_digest_mismatch",
-                        f"integration {entry.id} manifestDigest does not match the image",
-                    )
-            elif entry.id in bundled_manifest_digests:
+    for entry in entries.values():
+        if entry.availability == "bundled":
+            binding = bundled_bindings.get(entry.id)
+            if binding is None:
+                _fail(
+                    "catalog_entry_mismatch",
+                    f"integration {entry.id} has no bundled manifest binding",
+                )
+            if entry.manifest_digest != binding.manifest_digest:
                 _fail(
                     "catalog_manifest_digest_mismatch",
-                    f"integration {entry.id} is planned but exists in the image",
+                    f"integration {entry.id} manifestDigest does not match the image",
                 )
+            if (
+                entry.version != binding.version
+                or entry.api_version != binding.api_version
+                or entry.kind_version != binding.kind_version
+                or entry.kind != binding.kind
+                or set(entry.capabilities) != set(binding.capabilities)
+                or set(entry.data_classes) != set(binding.data_classes)
+            ):
+                _fail(
+                    "catalog_entry_mismatch",
+                    f"integration {entry.id} metadata disagrees with the bundled manifest",
+                )
+        elif entry.id in bundled_ids:
+            _fail(
+                "catalog_entry_mismatch",
+                f"integration {entry.id} is planned but exists in the image",
+            )
     raw_devices = signed.get("devices")
     if not isinstance(raw_devices, Mapping):
         _fail("catalog_schema_invalid", "devices must be an object")
-    known_ids = entry_ids | frozenset(PLANNED_INTEGRATION_IDS) | frozenset(bundled_integration_ids)
+    known_ids = entry_ids | frozenset(PLANNED_INTEGRATION_IDS) | bundled_ids
     try:
         device_catalog = parse_device_catalog(raw_devices, known_integration_ids=known_ids)
     except DeviceCatalogError:
@@ -888,8 +1178,8 @@ def _parse_signed_payload(
         for route in device.routes:
             if route.integration_id is None:
                 continue
-            entry = entries.get(route.integration_id)
-            if entry is None:
+            target_entry = entries.get(route.integration_id)
+            if target_entry is None:
                 _fail(
                     "catalog_reference_invalid",
                     "device route integrationId does not resolve to a catalog entry",
@@ -897,7 +1187,7 @@ def _parse_signed_payload(
             if (
                 route.kind == "cloud"
                 and route.status in ("supported", "via_relay")
-                and entry.availability != "bundled"
+                and target_entry.availability != "bundled"
             ):
                 _fail(
                     "catalog_reference_invalid",
@@ -919,15 +1209,10 @@ def _parse_signed_payload(
 
 def _read_capped(path: Path, limit: int, *, code: str) -> bytes:
     try:
-        stat = path.stat()
-    except OSError:
-        _fail(code, "catalog document could not be read")
-    if not path.is_file():
-        _fail(code, "catalog document could not be read")
-    if stat.st_size > limit:
-        _fail("catalog_document_oversize", "catalog document exceeds the size cap")
-    try:
-        raw = path.read_bytes()
+        if not path.is_file():
+            _fail(code, "catalog document could not be read")
+        with path.open("rb") as handle:
+            raw = handle.read(limit + 1)
     except OSError:
         _fail(code, "catalog document could not be read")
     if len(raw) > limit:
@@ -939,8 +1224,9 @@ def load_verified_catalog(
     source: str | Path | bytes | bytearray | memoryview,
     anchor: TrustAnchor | str | Path | None = None,
     *,
-    now: Any | None = None,
+    now: datetime | None = None,
     assets: AssetManifest | None = None,
+    bundled_manifests: Mapping[str, BundledManifest | Mapping[str, Any]] | None = None,
     bundled_manifest_digests: Mapping[str, str] | None = None,
     bundled_integration_ids: Iterable[str] = (),
 ) -> Catalog:
@@ -948,7 +1234,15 @@ def load_verified_catalog(
 
     ``source`` is a filesystem path or the raw document bytes. ``anchor`` is a
     parsed :class:`TrustAnchor`, an anchor path, or ``None`` for the shipped
-    anchor; ``now`` is the injectable verification time (aware UTC datetime).
+    anchor; ``now`` is the injectable verification time (a timezone-aware
+    datetime; naive/non-datetime values are refused typed).
+
+    Bundled manifest identity is derived from the image's
+    ``builtin/*/manifest.json`` by default (pass ``bundled_manifests`` or
+    ``bundled_manifest_digests`` only in tests/tools). Every bundled catalog
+    entry must match a supplied binding by raw-byte digest and by the
+    manifest-derived version/apiVersion/kindVersion/kind/capabilities/
+    dataClasses; no bundled entry is accepted without a binding.
     """
     if isinstance(source, (str, Path)):
         raw = _read_capped(
@@ -991,6 +1285,15 @@ def load_verified_catalog(
         _fail("catalog_schema_invalid", "catalog signed payload must be an object")
     parse_signature_entries(document.get("signatures"))
     verified_key_ids = verify_signatures(signed, document.get("signatures"), trust_anchor, now=now)
+    verified_active_key_ids = tuple(
+        key_id
+        for key_id in verified_key_ids
+        if (key := trust_anchor.get(key_id)) is not None and key.status == "active"
+    )
+    resolved_bindings, all_bundled_ids = _resolve_bundled_bindings(
+        bundled_manifests, bundled_manifest_digests
+    )
+    bundled_ids = frozenset(all_bundled_ids) | frozenset(bundled_integration_ids)
     (
         schema_version,
         catalog_schema_version,
@@ -1004,8 +1307,8 @@ def load_verified_catalog(
     ) = _parse_signed_payload(
         signed,
         asset_ids=asset_manifest.ids(),
-        bundled_manifest_digests=bundled_manifest_digests,
-        bundled_integration_ids=bundled_integration_ids,
+        bundled_bindings=resolved_bindings,
+        bundled_ids=bundled_ids,
     )
     try:
         signed_canonical = canonical_bytes(signed)
@@ -1023,19 +1326,22 @@ def load_verified_catalog(
         devices=device_catalog,
         revocations=revocations,
         verified_key_ids=verified_key_ids,
+        verified_active_key_ids=verified_active_key_ids,
         catalog_digest=catalog_digest,
         signed_canonical=signed_canonical,
     )
 
 
 def load_bundled_catalog(anchor: TrustAnchor | str | Path | None = None) -> Catalog:
-    """Verify-before-parse the shipped bundled ``catalog.json``."""
-    return load_verified_catalog(catalog_path(), anchor)
+    """Verify-before-parse the shipped bundled ``catalog.json`` against the image manifests."""
+    bindings = load_bundled_manifests()
+    return load_verified_catalog(catalog_path(), anchor, bundled_manifests=bindings)
 
 
 __all__ = [
     "ASSET_MEDIA_TYPES",
     "AVAILABILITIES",
+    "BUILTIN_DIR",
     "CAPABILITIES",
     "CATALOG_SCHEMA_VERSION",
     "CATEGORIES",
@@ -1047,6 +1353,7 @@ __all__ = [
     "MAX_CHANGELOG_CHARS",
     "MAX_DESCRIPTION_CHARS",
     "MAX_INTEGRATIONS",
+    "MAX_MANIFEST_BYTES",
     "MAX_REVOCATIONS",
     "MAX_SUMMARY_CHARS",
     "MAX_TITLE_CHARS",
@@ -1054,6 +1361,7 @@ __all__ = [
     "UPDATE_MODES",
     "AssetManifest",
     "AssetRecord",
+    "BundledManifest",
     "Catalog",
     "Display",
     "IntegrationEntry",
@@ -1061,9 +1369,11 @@ __all__ = [
     "Revocation",
     "assets_dir",
     "assets_manifest_path",
+    "bundled_manifest_digests",
     "catalog_path",
     "entry_checksum",
     "load_asset_manifest",
     "load_bundled_catalog",
+    "load_bundled_manifests",
     "load_verified_catalog",
 ]

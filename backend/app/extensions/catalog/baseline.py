@@ -6,6 +6,13 @@ never reads the current filesystem. It intentionally embeds a full copy of
 each validated manifest envelope, its raw-byte manifest digest, version,
 contract version, capabilities and credential declaration digest.
 
+The raw ``manifest.json`` bytes are **not** embedded: the snapshot carries
+the parsed envelope copy and the SHA-256 digest of the exact pre-ledger bytes.
+That frozen digest is bound to the artifact by the generator's freeze-time
+verification and by the catalog's ``baselineSnapshotDigest`` (SHA-256 of the
+raw snapshot bytes), so later manifest bumps cannot rewrite what legacy
+instances reconcile against.
+
 Provenance: generated once from
 ``backend/app/extensions/builtin/<name>/manifest.json`` at 2026-12-19 for the
 ledger-introducing release, sorted by manifest id. The file is **frozen**: a
@@ -205,27 +212,28 @@ def parse_baseline_snapshot(document: Any, *, raw_digest: str | None = None) -> 
     )
 
 
-def baseline_snapshot_digest(path: str | Path | None = None) -> str:
-    """SHA-256 lowercase hex of the exact raw snapshot file bytes."""
-    source = Path(path) if path is not None else baseline_snapshot_path()
+def _read_capped_snapshot(path: Path) -> bytes:
     try:
-        raw = source.read_bytes()
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_BASELINE_BYTES + 1)
     except OSError:
         _fail("baseline snapshot could not be read")
     if len(raw) > MAX_BASELINE_BYTES:
         _fail("baseline snapshot exceeds the size cap")
+    return raw
+
+
+def baseline_snapshot_digest(path: str | Path | None = None) -> str:
+    """SHA-256 lowercase hex of the exact raw snapshot file bytes."""
+    source = Path(path) if path is not None else baseline_snapshot_path()
+    raw = _read_capped_snapshot(source)
     return hashlib.sha256(raw).hexdigest()
 
 
 def load_baseline_snapshot(path: str | Path | None = None) -> BaselineSnapshot:
-    """Read, digest and validate the frozen baseline snapshot."""
+    """Read, digest and validate the frozen baseline snapshot (capped read)."""
     source = Path(path) if path is not None else baseline_snapshot_path()
-    try:
-        raw = source.read_bytes()
-    except OSError:
-        _fail("baseline snapshot could not be read")
-    if len(raw) > MAX_BASELINE_BYTES:
-        _fail("baseline snapshot exceeds the size cap")
+    raw = _read_capped_snapshot(source)
     try:
         document = loads_strict(raw, max_bytes=MAX_BASELINE_BYTES)
     except CanonicalJSONError:

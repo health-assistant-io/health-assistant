@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.extensions.catalog import signing
 from app.extensions.catalog.signing import (
+    ERROR_CODES,
     CatalogVerificationError,
     b64url_encode,
     decode_signature,
@@ -84,6 +85,25 @@ def test_sign_and_verify_detached_roundtrip_and_tamper() -> None:
     )
     other = _key()
     assert verify_detached(signed, signature, other.public_key()) is False
+
+
+def test_verify_detached_malformed_input_raises_typed_while_mismatch_returns_false() -> None:
+    key = _key()
+    signed = _signed()
+    signature = sign_detached(signed, key)
+    _expect_code(
+        "catalog_signature_invalid",
+        lambda: verify_detached(signed, signature[:-1] + "=", key.public_key()),
+    )
+    _expect_code(
+        "catalog_signature_invalid",
+        lambda: verify_detached(signed, "not-a-signature", key.public_key()),
+    )
+    _expect_code(
+        "catalog_schema_invalid",
+        lambda: verify_detached({"bad": object()}, signature, key.public_key()),
+    )
+    assert verify_detached({"other": 1}, signature, key.public_key()) is False
 
 
 def test_signature_encoding_is_strict_unpadded_base64url() -> None:
@@ -340,6 +360,43 @@ def test_trust_anchor_rejects_private_key_material(tmp_path: Path) -> None:
     )
 
 
+def test_verify_signatures_rejects_non_aware_time() -> None:
+    key = _key()
+    signed = _signed()
+    anchor = _anchor(_key_doc("key-a", key))
+    entry = [_sig_entry("key-a", key, signed)]
+    _expect_code(
+        "catalog_schema_invalid",
+        lambda: verify_signatures(signed, entry, anchor, now="2026-12-19T12:00:00Z"),
+    )
+    _expect_code(
+        "catalog_schema_invalid",
+        lambda: verify_signatures(signed, entry, anchor, now=datetime(2026, 12, 19, 12, 0, 0)),
+    )
+    _expect_code(
+        "catalog_schema_invalid",
+        lambda: verify_signatures(signed, entry, anchor, now=12345),
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "catalog_unavailable",
+        "catalog_entry_mismatch",
+        "catalog_stale",
+        "catalog_conflict",
+        "catalog_state_oversize",
+    ],
+)
+def test_adr_error_codes_are_closed_and_messages_are_bounded(code: str) -> None:
+    assert code in ERROR_CODES
+    error = CatalogVerificationError(code, "x" * 500)
+    assert error.code == code
+    assert len(error.message) == 200
+    assert error.message in str(error)
+
+
 def test_shipped_trust_anchor_loads_and_is_ed25519() -> None:
     anchor = load_trust_anchor()
     assert anchor.order
@@ -348,7 +405,7 @@ def test_shipped_trust_anchor_loads_and_is_ed25519() -> None:
         assert key is not None
         assert key.alg == "Ed25519"
         assert key.status in ("active", "verify-only", "revoked")
-    assert "catalog-2026-12-19-a" in anchor.keys
+    assert all(key_id in anchor.keys for key_id in anchor.order)
 
 
 def test_private_signing_key_loader_supports_pem_and_raw(tmp_path: Path) -> None:
