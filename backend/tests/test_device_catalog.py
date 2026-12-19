@@ -16,20 +16,19 @@ import pytest
 from app.extensions.catalog import (
     AVAILABILITIES,
     CATEGORIES,
+    PLANNED_INTEGRATION_IDS,
     PLATFORMS,
     ROUTE_KINDS,
     ROUTE_STATUSES,
+    ROUTE_STATUSES_BY_KIND,
     CatalogError,
     catalog_path,
     load_device_catalog,
     parse_device_catalog,
 )
+from app.extensions.catalog.device_catalog import MAX_DEVICES, MAX_NOTES_CHARS
 
 BUILTIN_DIR = Path(__file__).resolve().parents[1] / "app" / "extensions" / "builtin"
-
-#: Builtin integration ids come from the bundled manifests; planned ids are
-#: documented in RANKING.md and named by planned cloud routes.
-PLANNED_INTEGRATION_IDS = frozenset({"dexcom", "oura", "whoop", "google-health", "omron"})
 
 REQUIRED_DEVICE_IDS = frozenset(
     {
@@ -69,13 +68,17 @@ REQUIRED_DEVICE_IDS = frozenset(
 )
 
 
-def _known_integration_ids() -> frozenset[str]:
-    builtin = {
+def _builtin_integration_ids() -> frozenset[str]:
+    return frozenset(
         json.loads(manifest.read_text(encoding="utf-8"))["id"]
         for manifest in sorted(BUILTIN_DIR.glob("*/manifest.json"))
-    }
+    )
+
+
+def _known_integration_ids() -> frozenset[str]:
+    builtin = _builtin_integration_ids()
     assert {"withings"} <= builtin
-    return frozenset(builtin) | PLANNED_INTEGRATION_IDS
+    return builtin | PLANNED_INTEGRATION_IDS
 
 
 def _device(**overrides: object) -> dict:
@@ -92,7 +95,11 @@ def _device(**overrides: object) -> dict:
 
 
 def _document(*devices: dict) -> dict:
-    return {"schemaVersion": 1, "devices": list(devices) or [_device()]}
+    return {
+        "schemaVersion": 1,
+        "updated": "2026-12-19",
+        "devices": list(devices) or [_device()],
+    }
 
 
 def _parse(document: dict, known: frozenset[str] = frozenset({"withings"})):
@@ -184,6 +191,16 @@ def test_vocabularies_match_documented_sets() -> None:
     assert ROUTE_KINDS == ("health_connect", "cloud", "gadgetbridge", "apple_export", "healthkit")
     assert ROUTE_STATUSES == ("supported", "via_relay", "planned", "no_public_api")
     assert AVAILABILITIES == ("available", "planned")
+    assert ROUTE_STATUSES_BY_KIND == {
+        "health_connect": ("via_relay", "planned"),
+        "cloud": ("supported", "planned", "no_public_api"),
+        "gadgetbridge": ("planned",),
+        "apple_export": ("planned",),
+        "healthkit": ("planned",),
+    }
+    assert frozenset({"dexcom", "oura", "whoop", "google-health", "omron"}) == (
+        PLANNED_INTEGRATION_IDS
+    )
 
 
 def test_rejects_platform_kind_mismatch() -> None:
@@ -193,6 +210,145 @@ def test_rejects_platform_kind_mismatch() -> None:
                 _device(routes=[{"platform": "ios", "kind": "health_connect", "status": "planned"}])
             )
         )
+
+
+def test_rejects_unexpected_keys_at_every_object_level() -> None:
+    with pytest.raises(CatalogError, match="unexpected key"):
+        _parse({**_document(), "extra": True})
+    with pytest.raises(CatalogError, match="unexpected key"):
+        _parse(_document(_device(extra=True)))
+    with pytest.raises(CatalogError, match="unexpected key"):
+        _parse(
+            _document(
+                _device(
+                    routes=[
+                        {
+                            "platform": "android",
+                            "kind": "health_connect",
+                            "status": "via_relay",
+                            "extra": True,
+                        }
+                    ]
+                )
+            )
+        )
+    with pytest.raises(CatalogError, match="unexpected key"):
+        _parse(
+            _document(
+                _device(
+                    companionApps={
+                        "android": {
+                            "packageId": "com.acme.demo",
+                            "storeUrl": "https://play.google.com/store/apps/details?id=com.acme.demo",
+                            "extra": True,
+                        }
+                    }
+                )
+            )
+        )
+    with pytest.raises(CatalogError, match="unknown platform"):
+        _parse(
+            _document(
+                _device(
+                    companionApps={
+                        "windows": {
+                            "packageId": "com.acme.demo",
+                            "storeUrl": "https://play.google.com/store/apps/details?id=com.acme.demo",
+                        }
+                    }
+                )
+            )
+        )
+
+
+@pytest.mark.parametrize(
+    ("route", "match"),
+    [
+        (
+            {"platform": "android", "kind": "health_connect", "status": "no_public_api"},
+            "not valid for health_connect",
+        ),
+        (
+            {"platform": "android", "kind": "health_connect", "status": "supported"},
+            "not valid for health_connect",
+        ),
+        (
+            {"platform": "ios", "kind": "healthkit", "status": "supported"},
+            "not valid for healthkit",
+        ),
+        (
+            {"platform": "ios", "kind": "healthkit", "status": "via_relay"},
+            "not valid for healthkit",
+        ),
+        (
+            {"platform": "ios", "kind": "apple_export", "status": "via_relay"},
+            "not valid for apple_export",
+        ),
+        (
+            {"platform": "android", "kind": "gadgetbridge", "status": "supported"},
+            "not valid for gadgetbridge",
+        ),
+        (
+            {"platform": "android", "kind": "gadgetbridge", "status": "via_relay"},
+            "not valid for gadgetbridge",
+        ),
+        (
+            {
+                "platform": "android",
+                "kind": "cloud",
+                "integrationId": "withings",
+                "status": "via_relay",
+            },
+            "not valid for cloud",
+        ),
+    ],
+)
+def test_rejects_incoherent_kind_status_pairs(route: dict, match: str) -> None:
+    with pytest.raises(CatalogError, match=match):
+        _parse(_document(_device(routes=[route])))
+
+
+@pytest.mark.parametrize(
+    ("route", "expected_status"),
+    [
+        ({"platform": "ios", "kind": "healthkit", "status": "planned"}, "planned"),
+        ({"platform": "ios", "kind": "apple_export", "status": "planned"}, "planned"),
+        ({"platform": "android", "kind": "gadgetbridge", "status": "planned"}, "planned"),
+        (
+            {
+                "platform": "android",
+                "kind": "cloud",
+                "integrationId": "withings",
+                "status": "planned",
+            },
+            "planned",
+        ),
+    ],
+)
+def test_accepts_planned_status_for_unshipped_route_kinds(
+    route: dict, expected_status: str
+) -> None:
+    catalog = _parse(_document(_device(routes=[route])))
+    assert catalog.get("demo-watch").routes[0].status == expected_status
+
+
+@pytest.mark.parametrize(
+    ("updated", "match"),
+    [
+        (None, "updated"),
+        ("19-12-2026", "ISO date"),
+        ("2026-12-19T00:00:00", "ISO date"),
+        ("2026-13-40", "valid calendar date"),
+    ],
+)
+def test_rejects_missing_or_bad_updated_date(updated: str | None, match: str) -> None:
+    document = _document()
+    if updated is None:
+        del document["updated"]
+    else:
+        document["updated"] = updated
+    with pytest.raises(CatalogError, match=match):
+        _parse(document)
 
 
 @pytest.mark.parametrize(
@@ -323,6 +479,88 @@ def test_rejects_bad_schema_version() -> None:
         _parse({"schemaVersion": True, "devices": [_device()]})
 
 
+def test_load_rejects_missing_file_and_malformed_json(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.json"
+    with pytest.raises(CatalogError, match="could not be read"):
+        load_device_catalog(missing, known_integration_ids=frozenset({"withings"}))
+    malformed = tmp_path / "malformed.json"
+    malformed.write_text("{not valid json", encoding="utf-8")
+    with pytest.raises(CatalogError, match="not valid JSON"):
+        load_device_catalog(malformed, known_integration_ids=frozenset({"withings"}))
+    non_object = tmp_path / "list.json"
+    non_object.write_text("[]", encoding="utf-8")
+    with pytest.raises(CatalogError, match="must be an object"):
+        load_device_catalog(non_object, known_integration_ids=frozenset({"withings"}))
+
+
+def test_rejects_too_many_devices() -> None:
+    devices = [_device(id=f"device-{index}") for index in range(MAX_DEVICES + 1)]
+    with pytest.raises(CatalogError, match="more than 500 entries"):
+        _parse(_document(*devices))
+
+
+def test_rejects_duplicate_aliases_and_oversized_notes() -> None:
+    with pytest.raises(CatalogError, match="duplicate entries"):
+        _parse(_document(_device(aliases=["Same", "Same"])))
+    with pytest.raises(CatalogError, match="longer than"):
+        _parse(_document(_device(notes="x" * (MAX_NOTES_CHARS + 1))))
+
+
+def test_rejects_bad_companion_app_shapes() -> None:
+    with pytest.raises(CatalogError, match="must be an object"):
+        _parse(_document(_device(companionApps=[])))
+    with pytest.raises(CatalogError, match="must be an object"):
+        _parse(_document(_device(companionApps={"android": "com.acme.demo"})))
+    with pytest.raises(CatalogError, match="package id"):
+        _parse(
+            _document(
+                _device(
+                    companionApps={
+                        "android": {
+                            "storeUrl": "https://play.google.com/store/apps/details?id=com.acme.demo"
+                        }
+                    }
+                )
+            )
+        )
+    with pytest.raises(CatalogError, match="storeUrl"):
+        _parse(
+            _document(
+                _device(
+                    companionApps={
+                        "android": {
+                            "packageId": "com.acme.demo",
+                            "storeUrl": "http://play.google.com/store/apps/details?id=com.acme.demo",
+                        }
+                    }
+                )
+            )
+        )
+    with pytest.raises(CatalogError, match="storeUrl"):
+        _parse(
+            _document(
+                _device(
+                    companionApps={
+                        "ios": {
+                            "packageId": "com.acme.demo-app",
+                        }
+                    }
+                )
+            )
+        )
+
+
+def test_shipped_catalog_parses_with_builtin_and_planned_ids() -> None:
+    builtin = _builtin_integration_ids()
+    known = builtin | PLANNED_INTEGRATION_IDS
+    assert {"withings", "dexcom"} <= known
+    catalog = load_device_catalog(catalog_path(), known_integration_ids=known)
+    assert catalog.order
+    for device in catalog.devices.values():
+        for route in device.routes:
+            assert route.status in ROUTE_STATUSES_BY_KIND[route.kind]
+
+
 def test_shipped_catalog_parses_and_covers_categories_and_required_models() -> None:
     known = _known_integration_ids()
     assert {"withings", "dexcom"} <= known
@@ -356,6 +594,12 @@ def test_shipped_catalog_flags_uncertain_claims() -> None:
         "masimo-mightysat",
         "wellue-o2ring",
         "withings-beamo",
+        "renpho-scale",
+        "eufy-scale",
+        "tanita-scale",
     ):
         notes = (catalog.get(device_id).notes or "").lower()
         assert "verify" in notes, f"{device_id} needs a verification note"
+    for device_id in ("withings-scanwatch", "withings-bpm-connect", "withings-body-plus"):
+        notes = (catalog.get(device_id).notes or "").lower()
+        assert "verify current support" not in notes

@@ -32,6 +32,30 @@ the id must exist in the caller's ``known_integration_ids`` (shipped or
 planned modules). A cloud route with status ``no_public_api`` carries no
 ``integrationId`` (there is nothing to connect yet). Non-cloud routes never
 carry one. Icons are bundled asset keys (slugs), never URLs.
+
+Allowed status per route kind (incoherent pairs are rejected):
+
+``health_connect``
+    ``via_relay`` (platform relay from the vendor app) or ``planned``.
+``cloud``
+    ``supported`` (shipped connector), ``planned`` (future connector) or
+    ``no_public_api`` (no public patient-facing API; only on cloud).
+``gadgetbridge``
+    ``planned`` only: Gadgetbridge model support and its export path are not
+    shipped/verified yet, so the route cannot claim a working relay.
+``apple_export``
+    ``planned`` only: Apple Health export import is not shipped yet.
+``healthkit``
+    ``planned`` only: the iOS app does not exist yet.
+
+The parser is strict about shape: unexpected keys are rejected at every object
+level (top-level, device, route and companion-app entries) so a typo or a
+future field fails at startup instead of being silently ignored; adding a
+field or enum value requires a new ``schemaVersion``. Aliases must be unique
+within a device and the top-level ``updated`` field must be an ISO date
+(``YYYY-MM-DD``). The bundled ``PLANNED_INTEGRATION_IDS`` names the planned
+integration module ids referenced by planned cloud routes so consumers can
+pass ``builtin ids | PLANNED_INTEGRATION_IDS`` as ``known_integration_ids``.
 """
 
 from __future__ import annotations
@@ -40,6 +64,7 @@ import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any
@@ -61,12 +86,49 @@ ROUTE_KINDS = ("health_connect", "cloud", "gadgetbridge", "apple_export", "healt
 ROUTE_STATUSES = ("supported", "via_relay", "planned", "no_public_api")
 AVAILABILITIES = ("available", "planned")
 
+ROUTE_STATUSES_BY_KIND: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "health_connect": ("via_relay", "planned"),
+        "cloud": ("supported", "planned", "no_public_api"),
+        "gadgetbridge": ("planned",),
+        "apple_export": ("planned",),
+        "healthkit": ("planned",),
+    }
+)
+
+#: Planned integration module ids referenced by planned cloud routes before
+#: the connector ships (planned ids are not bundled manifests yet). Consumers
+#: (catalog endpoint, bridge, tests) pass
+#: ``builtin manifest ids | PLANNED_INTEGRATION_IDS`` as
+#: ``known_integration_ids`` so the shipped catalog validates without
+#: pretending the connectors exist.
+PLANNED_INTEGRATION_IDS: frozenset[str] = frozenset(
+    {"dexcom", "oura", "whoop", "google-health", "omron"}
+)
+
 _PLATFORM_ONLY_KINDS = {
     "health_connect": "android",
     "gadgetbridge": "android",
     "apple_export": "ios",
     "healthkit": "ios",
 }
+_DOCUMENT_KEYS = frozenset({"schemaVersion", "updated", "devices"})
+_DEVICE_KEYS = frozenset(
+    {
+        "id",
+        "vendor",
+        "model",
+        "category",
+        "aliases",
+        "availability",
+        "routes",
+        "companionApps",
+        "icon",
+        "notes",
+    }
+)
+_ROUTE_KEYS = frozenset({"platform", "kind", "status", "integrationId"})
+_COMPANION_APP_KEYS = frozenset({"packageId", "storeUrl"})
 
 MAX_DEVICES = 500
 MAX_ID_CHARS = 64
@@ -79,6 +141,7 @@ MAX_URL_CHARS = 512
 MAX_PACKAGE_ID_CHARS = 255
 
 _SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ANDROID_PACKAGE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$")
 _IOS_BUNDLE_RE = re.compile(r"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
 _PACKAGE_ID_RE = {
@@ -148,6 +211,12 @@ class DeviceCatalog:
 
     def ids_for_category(self, category: str) -> tuple[str, ...]:
         return tuple(device.id for device in self.for_category(category))
+
+
+def _reject_unknown_keys(row: Mapping[str, Any], allowed: frozenset[str], where: str) -> None:
+    unknown = sorted(str(key) for key in row if key not in allowed)
+    if unknown:
+        raise CatalogError(f"{where} has unexpected key(s): {', '.join(unknown)}")
 
 
 def _require_str(row: Mapping[str, Any], key: str, where: str, *, max_chars: int) -> str:
@@ -223,18 +292,25 @@ def _string_list(value: Any, where: str, *, max_items: int, max_chars: int) -> t
 def _parse_route(raw: Any, where: str, known_integration_ids: frozenset[str]) -> Route:
     if not isinstance(raw, Mapping):
         raise CatalogError(f"{where} must be an object")
+    _reject_unknown_keys(raw, _ROUTE_KEYS, where)
     platform = _require_str(raw, "platform", where, max_chars=16)
     if platform not in PLATFORMS:
         raise CatalogError(f"{where}.platform {platform!r} is not in {list(PLATFORMS)}")
     kind = _require_str(raw, "kind", where, max_chars=32)
     if kind not in ROUTE_KINDS:
         raise CatalogError(f"{where}.kind {kind!r} is not in {list(ROUTE_KINDS)}")
-    status = _require_str(raw, "status", where, max_chars=32)
-    if status not in ROUTE_STATUSES:
-        raise CatalogError(f"{where}.status {status!r} is not in {list(ROUTE_STATUSES)}")
     expected_platform = _PLATFORM_ONLY_KINDS.get(kind)
     if expected_platform is not None and platform != expected_platform:
         raise CatalogError(f"{where}.kind {kind!r} is only valid on {expected_platform}")
+    status = _require_str(raw, "status", where, max_chars=32)
+    if status not in ROUTE_STATUSES:
+        raise CatalogError(f"{where}.status {status!r} is not in {list(ROUTE_STATUSES)}")
+    allowed_statuses = ROUTE_STATUSES_BY_KIND[kind]
+    if status not in allowed_statuses:
+        raise CatalogError(
+            f"{where}.status {status!r} is not valid for {kind} routes "
+            f"(allowed: {list(allowed_statuses)})"
+        )
     integration_id = raw.get("integrationId")
     if kind == "cloud":
         if status == "no_public_api":
@@ -268,6 +344,7 @@ def _parse_companion_apps(raw: Any, where: str) -> Mapping[str, CompanionApp]:
         app_where = f"{where}.companionApps.{platform}"
         if not isinstance(app_raw, Mapping):
             raise CatalogError(f"{app_where} must be an object")
+        _reject_unknown_keys(app_raw, _COMPANION_APP_KEYS, app_where)
         package_id = _package_id(app_raw.get("packageId"), platform, f"{app_where}.packageId")
         store_url = _https_url(app_raw.get("storeUrl"), f"{app_where}.storeUrl")
         apps[platform] = CompanionApp(
@@ -281,6 +358,7 @@ def _parse_companion_apps(raw: Any, where: str) -> Mapping[str, CompanionApp]:
 def _parse_device(raw: Any, where: str, known_integration_ids: frozenset[str]) -> Device:
     if not isinstance(raw, Mapping):
         raise CatalogError(f"{where} must be an object")
+    _reject_unknown_keys(raw, _DEVICE_KEYS, where)
     device_id = _slug(raw.get("id"), f"{where}.id", max_chars=MAX_ID_CHARS)
     vendor = _slug(raw.get("vendor"), f"{where}.vendor", max_chars=MAX_VENDOR_CHARS)
     model = _require_str(raw, "model", where, max_chars=MAX_MODEL_CHARS)
@@ -344,9 +422,17 @@ def parse_device_catalog(
     """Validate and freeze a device catalog document (raises :class:`CatalogError`)."""
     if not isinstance(document, Mapping):
         raise CatalogError("device catalog must be an object")
+    _reject_unknown_keys(document, _DOCUMENT_KEYS, "device catalog")
     schema = document.get("schemaVersion")
     if isinstance(schema, bool) or not isinstance(schema, int) or schema != SCHEMA_VERSION:
         raise CatalogError(f"unsupported schemaVersion {schema!r}")
+    updated = document.get("updated")
+    if not isinstance(updated, str) or not _ISO_DATE_RE.match(updated):
+        raise CatalogError(f"updated must be an ISO date (YYYY-MM-DD), got {updated!r}")
+    try:
+        date.fromisoformat(updated)
+    except ValueError as exc:
+        raise CatalogError(f"updated must be a valid calendar date, got {updated!r}") from exc
     known = frozenset(known_integration_ids)
     raw_devices = document.get("devices")
     if not isinstance(raw_devices, list) or not raw_devices:
@@ -388,9 +474,11 @@ __all__ = [
     "AVAILABILITIES",
     "CATEGORIES",
     "CONTRACT",
+    "PLANNED_INTEGRATION_IDS",
     "PLATFORMS",
     "ROUTE_KINDS",
     "ROUTE_STATUSES",
+    "ROUTE_STATUSES_BY_KIND",
     "SCHEMA_VERSION",
     "CatalogError",
     "CompanionApp",

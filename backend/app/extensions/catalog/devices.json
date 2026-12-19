@@ -64,7 +64,7 @@
         { "platform": "android", "kind": "cloud", "integrationId": "google-health", "status": "planned" },
         { "platform": "ios", "kind": "cloud", "integrationId": "google-health", "status": "planned" }
       ],
-      "notes": "Health Connect relay via the Fitbit/Google Health companion app — verify the current companion app package after the Fitbit-to-Google Health transition. Google Health API v4 cloud connector planned; the Fitbit Web API retired 2026-09-30."
+      "notes": "Health Connect relay via the Fitbit/Google Health companion app; the companion app package may change with the Fitbit-to-Google Health transition (re-check at release). Google Health API v4 cloud connector planned; the Fitbit Web API is retired."
     },
     {
       "id": "fitbit-tracker",
@@ -85,7 +85,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.fitbit.FitbitMobile"
         }
       },
-      "notes": "Health Connect relay via the Fitbit mobile app (verify current write support). Fitbit Web API retired 2026-09-30; Google Health API v4 is the successor and its cloud connector is planned only."
+      "notes": "Health Connect relay via the Fitbit mobile app. Fitbit Web API retired 2026-09-30; Google Health API v4 is the successor and its cloud connector is planned only."
     },
     {
       "id": "huawei-watch",
@@ -117,7 +117,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.polar.androidpolarflow"
         }
       },
-      "notes": "Health Connect relay via Polar Flow (verify current Health Connect write support). Polar Flow writes to Apple Health on iOS (HealthKit route planned). No direct Polar cloud connector in this release."
+      "notes": "Health Connect relay via Polar Flow. Polar Flow writes to Apple Health on iOS (HealthKit route planned). No direct Polar cloud connector in this release."
     },
     {
       "id": "withings-scanwatch",
@@ -138,7 +138,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector is supported for mapped measure categories (heart rate, SpO2, temperature, weight, blood pressure); sleep and activity series are not wired yet. Health Connect relay via the Withings app — verify current support."
+      "notes": "Withings cloud connector is supported for mapped measure categories (heart rate, SpO2, temperature, weight, blood pressure); sleep and activity series are not wired yet. Health Connect relay via the Withings app."
     },
     {
       "id": "oura-ring",
@@ -297,7 +297,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector maps blood-pressure and heart-rate measures. Health Connect relay via the Withings app — verify current support."
+      "notes": "Withings cloud connector maps blood-pressure and heart-rate measures. Health Connect relay via the Withings app."
     },
     {
       "id": "withings-bpm-core",
@@ -318,7 +318,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector maps blood-pressure and heart-rate measures. BPM Core adds ECG — verify whether ECG is exposed through the measures API. Health Connect relay via the Withings app — verify current support."
+      "notes": "Withings cloud connector maps blood-pressure and heart-rate measures. BPM Core adds ECG — verify whether ECG is exposed through the measures API. Health Connect relay via the Withings app."
     },
     {
       "id": "withings-body-plus",
@@ -339,7 +339,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector maps weight and body-fat measures. Health Connect relay via the Withings app — verify current support."
+      "notes": "Withings cloud connector maps weight and body-fat measures. Health Connect relay via the Withings app."
     },
     {
       "id": "withings-body-comp",
@@ -360,7 +360,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector maps weight and body-fat measures; additional body-composition metrics are not mapped yet. Health Connect relay via the Withings app — verify current support."
+      "notes": "Withings cloud connector maps weight and body-fat measures; additional body-composition metrics are not mapped yet. Health Connect relay via the Withings app."
     },
     {
       "id": "renpho-scale",
@@ -370,7 +370,7 @@
       "aliases": ["Renpho Health scale"],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
+        { "platform": "android", "kind": "health_connect", "status": "planned" },
         { "platform": "ios", "kind": "healthkit", "status": "planned" }
       ],
       "notes": "Verify before shipping: Renpho Health app Health Connect write support varies by model and region. No direct cloud connector."
@@ -383,7 +383,7 @@
       "aliases": ["Eufy Smart Scale P2"],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
+        { "platform": "android", "kind": "health_connect", "status": "planned" },
         { "platform": "ios", "kind": "healthkit", "status": "planned" }
       ],
       "notes": "Verify before shipping: EufyLife app Health Connect write support varies by model and region. No direct cloud connector."
@@ -396,7 +396,7 @@
       "aliases": ["Tanita BC-401", "Tanita RD-545"],
       "availability": "available",
       "routes": [
-        { "platform": "android", "kind": "health_connect", "status": "via_relay" },
+        { "platform": "android", "kind": "health_connect", "status": "planned" },
         { "platform": "ios", "kind": "healthkit", "status": "planned" }
       ],
       "notes": "Verify before shipping: Tanita app Health Connect write support varies by model and region. No direct cloud connector."
@@ -494,7 +494,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector maps body-temperature measures (types 12 and 71). Health Connect relay via the Withings app — verify current support."
+      "notes": "Withings cloud connector maps body-temperature measures (types 12 and 71). Health Connect relay via the Withings app."
     },
     {
       "id": "withings-beamo",
