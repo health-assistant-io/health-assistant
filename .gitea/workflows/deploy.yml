@@ -470,7 +470,7 @@ jobs:
             # Write environmental configs using secrets stored in Gitea Repo Settings.
             # Mark before truncating .env so any failure after this point
             # restores .env.prev on rollback.
-            printf '%s\n' '${{ github.run_id }}-${{ github.sha }}' > .deploy-env-written
+            printf '%s\n' '${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}' > .deploy-env-written
             cat << 'EOF' > .env
             REGISTRY=__DEPLOY_REGISTRY__
             REPOSITORY=__DEPLOY_REPOSITORY__
@@ -597,11 +597,14 @@ jobs:
                 echo "::error::deploy env writer lost HTTP_BIND=127.0.0.1; refusing to start the stack."
                 exit 1
             }
-            COMPOSE_HOST_BINDS="$(docker compose -f docker-compose.standalone.yml config --format json 2>/dev/null \
-                | grep -o '"host_ip"[[:space:]]*:[[:space:]]*"[^"]*"' || true)"
-            if ! printf '%s\n' "$COMPOSE_HOST_BINDS" \
+            COMPOSE_JSON="$(docker compose -f docker-compose.standalone.yml config --format json 2>/dev/null || true)"
+            COMPOSE_HOST_BINDS="$(printf '%s\n' "$COMPOSE_JSON" | grep -o '"host_ip"[[:space:]]*:[[:space:]]*"[^"]*"' || true)"
+            COMPOSE_PUBLISHED="$(printf '%s\n' "$COMPOSE_JSON" | grep -o '"published"[[:space:]]*:' || true)"
+            if [ "$(printf '%s\n' "$COMPOSE_PUBLISHED" | grep -c . || true)" -eq 0 ] \
+                || [ "$(printf '%s\n' "$COMPOSE_HOST_BINDS" | grep -c . || true)" -ne "$(printf '%s\n' "$COMPOSE_PUBLISHED" | grep -c . || true)" ] \
+                || ! printf '%s\n' "$COMPOSE_HOST_BINDS" \
                     | awk -F'"' '$4 != "127.0.0.1" { bad=1 } END { if (NR == 0) bad=1; exit bad }'; then
-                echo "::error::rendered compose is not loopback-only (got: ${COMPOSE_HOST_BINDS:-<none>}); refusing to start the stack."
+                echo "::error::rendered compose is not loopback-only for every published port (got: ${COMPOSE_HOST_BINDS:-<none>}); refusing to start the stack."
                 exit 1
             fi
 
@@ -680,9 +683,10 @@ jobs:
             # ── Point of no return ───────────────────────────────────────────
             # The live stack is about to be replaced. Record this run so the
             # rollback step can tell a real post-switch failure from a fresh
-            # checkout whose deploy step never got this far. run_id + sha
-            # keeps the marker unique even when run_id is absent.
-            printf '%s\n' '${{ github.run_id }}-${{ github.sha }}' > .deploy-switched
+            # checkout whose deploy step never got this far. run_id +
+            # run_attempt + sha keeps the marker unique even when run_id is
+            # absent.
+            printf '%s\n' '${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}' > .deploy-switched
 
             LEGACY_PROJECT="$(basename "$PWD")"
             NEW_PROJECT="$(grep -E '^STACK_NAME=' .env | head -n1 | cut -d= -f2- || true)"
@@ -900,32 +904,44 @@ jobs:
             # before the heredoc truncates it). A failure before the rewrite
             # must never overwrite the current .env with an older .env.prev.
             ENV_WRITER_RUN="$(cat .deploy-env-written 2>/dev/null || true)"
-            if [ "$ENV_WRITER_RUN" = "${{ github.run_id }}-${{ github.sha }}" ] \
-                && [ -f .env.prev ]; then
-                echo "Restoring .env from .env.prev"
-                cp -p .env.prev .env
-                chmod 600 .env
-            fi
-            # Keep the attempted app-role secret (recorded by the deploy step
-            # after its pre-flight). The app role may already be synced to it,
-            # the deployed compose requires the variable to render, and on the
-            # first deploy with the two-role split .env.prev has no value at
-            # all. Every other setting comes from .env.prev.
-            ATTEMPTED_HA_DB_PASSWORD="$(
-                grep -E '^ATTEMPTED_HA_DB_PASSWORD=' .deploy-previous.env 2>/dev/null \
-                    | head -n1 | cut -d= -f2- || true
-            )"
-            if [ -n "$ATTEMPTED_HA_DB_PASSWORD" ]; then
-                ATTEMPTED_ESCAPED="$(printf '%s' "$ATTEMPTED_HA_DB_PASSWORD" | sed -e 's/[\\&|]/\\&/g')"
-                if grep -qE '^HA_DB_PASSWORD=' .env; then
-                    sed -i "s|^HA_DB_PASSWORD=.*$|HA_DB_PASSWORD=${ATTEMPTED_ESCAPED}|" .env
-                else
-                    printf 'HA_DB_PASSWORD=%s\n' "$ATTEMPTED_HA_DB_PASSWORD" >> .env
+            if [ "$ENV_WRITER_RUN" = "${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}" ]; then
+                if [ -f .env.prev ]; then
+                    echo "Restoring .env from .env.prev"
+                    cp -p .env.prev .env
+                    chmod 600 .env
+                fi
+                if [ -f .env ]; then
+                    # Restored/aborted .env stays on disk with the loopback
+                    # gateway bind; explicit public exposure requires a new
+                    # operator decision, not a stale rollback file.
+                    if grep -qE '^HTTP_BIND=' .env; then
+                        sed -i "s|^HTTP_BIND=.*$|HTTP_BIND=127.0.0.1|" .env
+                    else
+                        printf 'HTTP_BIND=127.0.0.1\n' >> .env
+                    fi
+                fi
+                # Keep the attempted app-role secret (recorded by the deploy
+                # step after its pre-flight). The app role may already be
+                # synced to it, the deployed compose requires the variable to
+                # render, and on the first deploy with the two-role split
+                # .env.prev has no value at all. Every other setting comes from
+                # .env.prev.
+                ATTEMPTED_HA_DB_PASSWORD="$(
+                    grep -E '^ATTEMPTED_HA_DB_PASSWORD=' .deploy-previous.env 2>/dev/null \
+                        | head -n1 | cut -d= -f2- || true
+                )"
+                if [ -n "$ATTEMPTED_HA_DB_PASSWORD" ]; then
+                    ATTEMPTED_ESCAPED="$(printf '%s' "$ATTEMPTED_HA_DB_PASSWORD" | sed -e 's/[\\&|]/\\&/g')"
+                    if grep -qE '^HA_DB_PASSWORD=' .env; then
+                        sed -i "s|^HA_DB_PASSWORD=.*$|HA_DB_PASSWORD=${ATTEMPTED_ESCAPED}|" .env
+                    else
+                        printf 'HA_DB_PASSWORD=%s\n' "$ATTEMPTED_HA_DB_PASSWORD" >> .env
+                    fi
                 fi
             fi
 
             SWITCH_RUN="$(cat .deploy-switched 2>/dev/null || true)"
-            if [ "$SWITCH_RUN" != "${{ github.run_id }}-${{ github.sha }}" ]; then
+            if [ "$SWITCH_RUN" != "${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}" ]; then
                 echo "This run did not switch the stack (or the marker is absent) — nothing to roll back."
                 exit 0
             fi
@@ -992,6 +1008,7 @@ jobs:
                 echo "::warning::Reconcile the schema before the next deploy (see docker/README.md → rollback/update)."
             fi
             rm -f .deploy-switched
+            rm -f .deploy-env-written
 
       # Success-only and dangling-only. `-a` is deliberately absent: tagged
       # images (including the previous release the rollback path restored) are
@@ -1052,4 +1069,5 @@ jobs:
                 echo "::warning::Could not tag a previous image as rollback-${{ env.STACK_NAME }}; skipping prune so no rollback image can be removed."
             fi
             rm -f .deploy-switched
+            rm -f .deploy-env-written
             echo "Deployment completed successfully! 🎉"
