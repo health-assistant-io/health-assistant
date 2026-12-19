@@ -396,3 +396,303 @@ async def test_revoked_provider_execution_is_blocked_with_audit(catalog_context)
     assert len(audits) == 1
     assert (audits[0].new_value or {})["reasonKey"] == "security_revoked"
     assert (audits[0].new_value or {})["trigger"] == "post_load_execution_check"
+
+
+# ---------------------------------------------------------------------------
+# Post-load revocation guard: remaining execution paths
+# ---------------------------------------------------------------------------
+
+_REVOKED_SECRET = "a-very-strong-secret-1234"
+
+
+async def _seed_withings_revocation(owner, *, reason_key: str = "security_revoked"):
+    from sqlalchemy import select
+
+    from app.models.enums import IntegrationStatus
+    from app.models.user_integration import UserIntegration
+
+    async with AsyncSessionLocal() as db:
+        integration = (
+            (
+                await db.execute(
+                    select(UserIntegration).where(
+                        UserIntegration.user_id == owner["user_id"],
+                        UserIntegration.patient_id == owner["patient_id"],
+                        UserIntegration.provider == "withings",
+                        UserIntegration.status == IntegrationStatus.ACTIVE,
+                    )
+                )
+            )
+            .scalars()
+            .first()
+        )
+        assert integration is not None
+        row = await load_or_create_catalog_state(db)
+        row.state = {
+            "schemaVersion": 1,
+            "source": "bundled",
+            "knownRevocations": [revocation_record("withings", reason_key=reason_key)],
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "state")
+        await db.commit()
+        return integration.id
+
+
+async def _seed_machine_integration(owner, *, secret_field: str) -> object:
+
+    from app.models.enums import IntegrationStatus
+    from app.models.user_integration import UserIntegration
+
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    async with AsyncSessionLocal() as db:
+        integration = await db.get(UserIntegration, integration_id)
+        assert integration is not None
+        integration.user_config = {secret_field: _REVOKED_SECRET}
+        row = await load_or_create_catalog_state(db)
+        row.state = {
+            "schemaVersion": 1,
+            "source": "bundled",
+            "knownRevocations": [revocation_record("withings", reason_key="security_revoked")],
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "state")
+        await db.commit()
+        assert integration.status == IntegrationStatus.ACTIVE
+        return integration_id
+
+
+async def _assert_revoked_disable_audit(integration_id, *, expected: bool) -> None:
+    from sqlalchemy import select
+
+    from app.models.audit_model import AuditEvent
+    from app.models.enums import IntegrationStatus
+    from app.models.user_integration import UserIntegration
+
+    async with AsyncSessionLocal() as db:
+        integration = await db.get(UserIntegration, integration_id)
+        assert integration is not None
+        audits = list(
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "integration.revoked_disable",
+                        AuditEvent.resource_id == integration_id,
+                    )
+                )
+            ).scalars()
+        )
+        if not expected:
+            assert integration.status == IntegrationStatus.ACTIVE
+            assert audits == []
+            return
+        assert integration.status == IntegrationStatus.ERROR
+        assert len(audits) == 1
+        assert (audits[0].new_value or {})["reasonKey"] == "security_revoked"
+        assert (audits[0].new_value or {})["trigger"] == "post_load_execution_check"
+
+
+def _machine_request(body: bytes, headers: dict | None = None, method: str = "POST"):
+    from unittest.mock import AsyncMock, MagicMock
+
+    request = MagicMock()
+    request.method = method
+    request.headers = headers or {}
+    request.url = MagicMock()
+    request.url.query = ""
+    request.body = AsyncMock(return_value=body)
+    return request
+
+
+@pytest.mark.asyncio
+async def test_revoked_provider_notification_action_is_blocked(catalog_context):
+    from fastapi import HTTPException
+
+    owner = catalog_context["owner"]
+    integration_id = await _seed_withings_revocation(owner)
+    current_user = TokenData(user_id=owner["user_id"], tenant_id=owner["tenant_id"], role="USER")
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as exc:
+            await integrations_endpoint.execute_notification_action(
+                domain="withings",
+                integration_id=str(integration_id),
+                action_id="ack",
+                payload={},
+                current_user=current_user,
+                db=db,
+            )
+    assert exc.value.status_code == 409
+    assert exc.value.detail["code"] == "integration_revoked"
+    assert exc.value.detail["reasonKey"] == "security_revoked"
+    await _assert_revoked_disable_audit(integration_id, expected=True)
+
+
+@pytest.mark.asyncio
+async def test_revoked_provider_manual_sync_is_blocked(catalog_context):
+    from fastapi import HTTPException
+
+    owner = catalog_context["owner"]
+    integration_id = await _seed_withings_revocation(owner)
+    current_user = TokenData(user_id=owner["user_id"], tenant_id=owner["tenant_id"], role="USER")
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as exc:
+            await integrations_endpoint.sync_integration(
+                integration_id=str(integration_id),
+                patient_id=str(owner["patient_id"]),
+                current_user=current_user,
+                db=db,
+            )
+    assert exc.value.status_code == 409
+    assert exc.value.detail["code"] == "integration_revoked"
+    assert exc.value.detail["reasonKey"] == "security_revoked"
+    await _assert_revoked_disable_audit(integration_id, expected=True)
+
+
+@pytest.mark.asyncio
+async def test_revoked_provider_webhook_requires_signature_then_blocks(catalog_context):
+    import hashlib
+    import hmac
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from fastapi import HTTPException
+
+    owner = catalog_context["owner"]
+    integration_id = await _seed_machine_integration(owner, secret_field="webhook_secret")
+    body = b'{"type":"heart_rate","value":72}'
+    provider = MagicMock()
+    provider.handle_webhook = AsyncMock(return_value=[])
+
+    async with AsyncSessionLocal() as db:
+        with (
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_provider",
+                return_value=provider,
+            ),
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_config_flow",
+                return_value=None,
+            ),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await integrations_endpoint.integration_webhook(
+                domain="withings",
+                integration_id=str(integration_id),
+                request=_machine_request(body, {}),
+                db=db,
+            )
+    assert exc.value.status_code == 401
+    provider.handle_webhook.assert_not_awaited()
+    await _assert_revoked_disable_audit(integration_id, expected=False)
+
+    signature = hmac.new(_REVOKED_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    async with AsyncSessionLocal() as db:
+        with (
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_provider",
+                return_value=provider,
+            ),
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_config_flow",
+                return_value=None,
+            ),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await integrations_endpoint.integration_webhook(
+                domain="withings",
+                integration_id=str(integration_id),
+                request=_machine_request(body, {"X-Webhook-Signature": signature}),
+                db=db,
+            )
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "integration_revoked"
+    assert exc.value.detail["reasonKey"] == "security_revoked"
+    provider.handle_webhook.assert_not_awaited()
+    await _assert_revoked_disable_audit(integration_id, expected=True)
+
+
+@pytest.mark.asyncio
+async def test_revoked_provider_api_proxy_requires_signature_then_blocks(catalog_context):
+    import hashlib
+    import hmac
+    import time
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from fastapi import HTTPException
+
+    owner = catalog_context["owner"]
+    integration_id = await _seed_machine_integration(owner, secret_field="api_secret")
+    provider = MagicMock()
+    provider.handle_api_request = AsyncMock(return_value={"ok": True})
+
+    async with AsyncSessionLocal() as db:
+        with (
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_provider",
+                return_value=provider,
+            ),
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_config_flow",
+                return_value=None,
+            ),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await integrations_endpoint.integration_api_proxy(
+                domain="withings",
+                integration_id=str(integration_id),
+                path="data",
+                request=_machine_request(b"", {}),
+                db=db,
+            )
+    assert exc.value.status_code == 401
+    provider.handle_api_request.assert_not_awaited()
+    await _assert_revoked_disable_audit(integration_id, expected=False)
+
+    timestamp = int(time.time())
+    canonical = f"POST\ndata\n{timestamp}\n".encode()
+    signature = hmac.new(_REVOKED_SECRET.encode(), canonical, hashlib.sha256).hexdigest()
+    async with AsyncSessionLocal() as db:
+        with (
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_provider",
+                return_value=provider,
+            ),
+            patch.object(
+                integrations_endpoint.integration_registry,
+                "get_config_flow",
+                return_value=None,
+            ),
+            pytest.raises(HTTPException) as exc,
+        ):
+            await integrations_endpoint.integration_api_proxy(
+                domain="withings",
+                integration_id=str(integration_id),
+                path="data",
+                request=_machine_request(
+                    b"",
+                    {
+                        "X-Api-Signature": signature,
+                        "X-Api-Timestamp": str(timestamp),
+                    },
+                ),
+                db=db,
+            )
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "integration_revoked"
+    assert exc.value.detail["reasonKey"] == "security_revoked"
+    provider.handle_api_request.assert_not_awaited()
+    await _assert_revoked_disable_audit(integration_id, expected=True)

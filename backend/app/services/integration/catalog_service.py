@@ -77,6 +77,7 @@ MAX_IMPORT_BODY_BYTES = MAX_CATALOG_BYTES + 64 * 1024
 CATALOG_REFRESH_LOCK_KEY = "integration_catalog:refresh"
 CATALOG_REFRESH_LOCK_TTL_SECONDS = 300
 CATALOG_ADMIN_REFRESH_MIN_INTERVAL_SECONDS = 60
+CATALOG_WORKER_REFRESH_TOLERANCE_SECONDS = 120
 
 CATALOG_NET_GUARD = NetGuardConfig(
     allowed_hosts=frozenset(),
@@ -1090,7 +1091,9 @@ def _worker_refresh_not_due(
     elapsed = _elapsed_since_last_check(state, now)
     if elapsed is None:
         return False
-    return elapsed < _refresh_interval_minutes(source) * 60
+    return (
+        elapsed + CATALOG_WORKER_REFRESH_TOLERANCE_SECONDS < _refresh_interval_minutes(source) * 60
+    )
 
 
 def _admin_refresh_throttled(state: Mapping[str, Any], now: datetime) -> bool:
@@ -2365,6 +2368,7 @@ __all__ = [
     "CATALOG_SOURCE_SCHEMA_VERSION",
     "CATALOG_STATE_SCHEMA_VERSION",
     "CATALOG_USER_AGENT",
+    "CATALOG_WORKER_REFRESH_TOLERANCE_SECONDS",
     "DEFAULT_REFRESH_INTERVAL_MINUTES",
     "MAX_CATALOG_BYTES",
     "MAX_ERROR_MESSAGE_CHARS",

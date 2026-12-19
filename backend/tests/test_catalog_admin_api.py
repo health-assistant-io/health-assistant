@@ -558,3 +558,61 @@ async def test_offline_import_is_effective_from_bundled_and_after_reset(
     assert after_reset_import["source"] == "offline"
     assert after_reset_import["catalogVersion"] == imported_version
     assert after_reset_import["catalogDigest"] == imported_digest
+
+
+@pytest.mark.asyncio
+async def test_admin_refresh_source_changed_during_fetch_returns_typed_409(
+    async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
+):
+    source = await async_client.post(
+        "/api/v1/admin/integrations/catalog/source",
+        json={
+            "mode": "remote",
+            "url": REMOTE_URL,
+            "autoRefresh": True,
+            "refreshIntervalMinutes": 360,
+        },
+        headers=system_admin_headers,
+    )
+    assert source.status_code == 200
+
+    async def _flip_source_while_fetching(*_args, **_kwargs):
+        async with AsyncSessionLocal() as other:
+            row = await load_or_create_catalog_state(other)
+            row.source = {
+                "schemaVersion": 1,
+                "mode": "bundled",
+                "url": None,
+                "autoRefresh": True,
+                "refreshIntervalMinutes": 360,
+            }
+            from sqlalchemy.orm.attributes import flag_modified
+
+            flag_modified(row, "source")
+            await other.commit()
+        return ("error", {"code": "unreachable", "message": "unreachable"})
+
+    monkeypatch.setattr(
+        catalog_service,
+        "_fetch_catalog_document",
+        AsyncMock(side_effect=_flip_source_while_fetching),
+    )
+    monkeypatch.setattr(
+        catalog_service,
+        "acquire_catalog_refresh_lock",
+        AsyncMock(return_value=(True, "tok-race")),
+    )
+    release_mock = AsyncMock()
+    monkeypatch.setattr(catalog_service, "release_catalog_refresh_lock", release_mock)
+
+    raced = await async_client.post(
+        "/api/v1/admin/integrations/catalog/refresh", headers=system_admin_headers
+    )
+    assert raced.status_code == 409, raced.text
+    assert raced.json()["detail"]["code"] == "catalog_source_changed"
+    release_mock.assert_awaited_once_with("tok-race")
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        assert row.source["mode"] == "bundled"
+        # The stale fetch outcome was discarded, not persisted as a failure.
+        assert not row.state.get("lastError")

@@ -23,6 +23,7 @@ _CATALOG_STATUS_FOR_CODE = {
     "catalog_refresh_locked": 409,
     "catalog_refresh_not_configured": 409,
     "catalog_refresh_rate_limited": 429,
+    "catalog_source_changed": 409,
     "catalog_stale": 409,
     "catalog_conflict": 409,
     "catalog_state_oversize": 413,
@@ -116,6 +117,11 @@ async def refresh_catalog_now(
         if result["status"] == "failed":
             raise _catalog_error(str(result["code"]), str(result["message"]))
         if result["status"] == "skipped":
+            if result.get("reason") == "source_changed":
+                raise _catalog_error(
+                    "catalog_source_changed",
+                    "Catalog source changed during refresh — retry.",
+                )
             raise _catalog_error(
                 "catalog_refresh_not_configured",
                 "Catalog source is not a configured remote URL.",

@@ -221,10 +221,12 @@ async def test_worker_failure_keeps_last_good_and_audits_refresh_failed():
     )
 
 
-def test_celery_beat_schedules_catalog_refresh_every_six_hours():
-    entry = celery_app.conf.beat_schedule["refresh-integration-catalog-every-6h"]
+def test_celery_beat_schedules_catalog_refresh_hourly():
+    entry = celery_app.conf.beat_schedule["refresh-integration-catalog-hourly"]
     assert entry["task"] == "app.workers.tasks.refresh_integration_catalog"
-    assert entry["schedule"] == 21600.0
+    assert entry["schedule"] == 3600.0
+    # The 6h default cadence is gated by refreshIntervalMinutes, not the beat.
+    assert catalog_service.DEFAULT_REFRESH_INTERVAL_MINUTES == 360
 
 
 @pytest.mark.asyncio
@@ -303,3 +305,55 @@ async def test_worker_respects_refresh_interval_minutes(monkeypatch):
         row = await load_or_create_catalog_state(db)
         assert row.state["lastCheckedAt"] == "2026-12-20T12:00:00Z"
         assert row.state["lastError"]["code"] == "unreachable"
+
+
+@pytest.mark.asyncio
+async def test_worker_refresh_interval_tolerates_beat_boundary_drift(monkeypatch):
+    """A tick landing a hair under the interval (truncation/dispatch jitter)
+    must refresh, not skip a beat and drift the cadence to 12h."""
+    from datetime import UTC, datetime
+
+    clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
+    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    async with AsyncSessionLocal() as setup:
+        row = await load_or_create_catalog_state(setup)
+        row.source = {
+            "schemaVersion": 1,
+            "mode": "remote",
+            "url": REMOTE_URL,
+            "autoRefresh": True,
+            "refreshIntervalMinutes": 360,
+        }
+        # 90s under the 6h interval: within the 120s tolerance → due.
+        row.state = {
+            "schemaVersion": 1,
+            "source": "remote",
+            "sourceUrl": REMOTE_URL,
+            "lastCheckedAt": "2026-12-20T06:01:30Z",
+            "knownRevocations": [],
+        }
+        from sqlalchemy.orm.attributes import flag_modified
+
+        flag_modified(row, "source")
+        flag_modified(row, "state")
+        await setup.commit()
+
+    fetch = AsyncMock(return_value=("error", {"code": "unreachable", "message": "unreachable"}))
+    release = AsyncMock()
+    session = AsyncSessionLocal()
+    with (
+        patch.object(
+            catalog_service,
+            "acquire_catalog_refresh_lock",
+            AsyncMock(return_value=(True, "tok-boundary")),
+        ),
+        patch.object(catalog_service, "release_catalog_refresh_lock", release),
+        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
+    ):
+        await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)
+    assert fetch.await_count == 1
+    release.assert_awaited_once_with("tok-boundary")
+    async with AsyncSessionLocal() as db:
+        row = await load_or_create_catalog_state(db)
+        assert row.state["lastCheckedAt"] == "2026-12-20T12:00:00Z"

@@ -215,9 +215,11 @@ disabled (`integration.revoked_disable`, data preserved). `reset` restores
 `bundled` and clears the remote envelope/validators while preserving the
 `baseline` marker and `knownRevocations`.
 
-A Celery beat task (`refresh_integration_catalog`, every 6 hours) refreshes
+A Celery beat task (`refresh_integration_catalog`, hourly beat) refreshes
 only when the source is `remote` and `autoRefresh` is enabled, skips while
-`lastCheckedAt` is within `refreshIntervalMinutes`, guarded by the Redis
+`lastCheckedAt` is within `refreshIntervalMinutes` (with a 120 s tolerance so
+a tick landing slightly under the interval never skips a beat; the effective
+floor is the hourly beat cadence), guarded by the Redis
 single-flight lock `integration_catalog:refresh` (`SET token NX EX 300`,
 compare-and-delete release of the worker's own token; a held lock skips the
 tick). Admin operations (`GET/POST /api/v1/admin/integrations/catalog/{source,
