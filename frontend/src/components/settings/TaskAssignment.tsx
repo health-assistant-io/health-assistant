@@ -30,6 +30,14 @@ import {
   isDecisionTask,
   type AiTaskDef,
 } from '../../generated/taskRegistry';
+import {
+  aiApiScopeFor,
+  aiScopeLabelKey,
+  isEmbeddingsModel,
+  isInheritedProviderScope,
+  isScopePolicyAllowedAt,
+  isTaskAllowedAtScope,
+} from '../../utils/aiTaskScope';
 import { Button } from '../ui/Button';
 import { ProviderSetupModal } from './byok/ProviderSetupModal';
 
@@ -61,30 +69,36 @@ function taskRow(task: AiTaskDef) {
 }
 
 /** The uniform "Default models" rows (plan 29 uniform ruling + ADR-0037
- *  single-slot defaults): one picker per capability default. */
-const DEFAULT_SLOT_TASKS = AI_TASKS.filter(
-  (task) => task.capabilityDefault && !isDecisionTask(task.id),
-).map(taskRow);
+ *  single-slot defaults): one picker per capability default. Tasks and
+ *  defaults are filtered by the active surface's scope policy (plan 260). */
+const defaultSlotRowsFor = (allowedTasks: readonly AiTaskDef[]) =>
+  allowedTasks.filter((task) => task.capabilityDefault && !isDecisionTask(task.id)).map(taskRow);
 
 /** ADR-0036: the decision default row rides the "Default models" section like
  *  every capability default (single picker; the kind rows carry the PHI opt-in
  *  explicitly below). */
-const DECISION_DEFAULT_ROW = {
-  ...taskRow(AI_TASK_DEFS[DECISION_DEFAULT_TASK_TYPE]),
-  hintKey: 'settings.ai.task_decision_default_hint',
+const decisionDefaultRowFor = (allowedTasks: readonly AiTaskDef[]) => {
+  const def = AI_TASK_DEFS[DECISION_DEFAULT_TASK_TYPE];
+  if (!def || !allowedTasks.some((task) => task.id === def.id)) return null;
+  return {
+    ...taskRow(def),
+    hintKey: 'settings.ai.task_decision_default_hint',
+  };
 };
 
 /** Decision kind slots (plan 26 / ADR-0032): generated health task ids for the
  *  family `decision:<cap>` slots. Empty = inherits the Default decision model. */
-const DECISION_SLOT_TASKS = AI_DECISION_TASK_IDS.map((taskId) => ({
-  ...taskRow(AI_TASK_DEFS[taskId]),
-  hintKey: `settings.ai.slot_${taskId}_hint`,
-}));
+const decisionSlotRowsFor = (allowedTasks: readonly AiTaskDef[]) =>
+  AI_DECISION_TASK_IDS.filter((taskId) =>
+    allowedTasks.some((task) => task.id === taskId),
+  ).map((taskId) => ({
+    ...taskRow(AI_TASK_DEFS[taskId]),
+    hintKey: `settings.ai.slot_${taskId}_hint`,
+  }));
 
 /** Every remaining specialist task (no capability default, no decision slot). */
-const SPECIALIST_TASK_ROWS = AI_TASKS.filter(
-  (task) => !task.capabilityDefault && !isDecisionTask(task.id),
-).map(taskRow);
+const specialistTaskRowsFor = (allowedTasks: readonly AiTaskDef[]) =>
+  allowedTasks.filter((task) => !task.capabilityDefault && !isDecisionTask(task.id)).map(taskRow);
 
 /** One Decision kinds group row (single-picker ruling, 2026-10-14):
  *  composed from the library `ModelPicker` — no explicit inherit option:
@@ -184,6 +198,16 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     error,
     clearError,
   } = useAIConfigStore();
+  const apiScope = aiApiScopeFor(scope);
+  const allowedTasks = AI_TASKS.filter((task) => {
+    if (!isTaskAllowedAtScope(task, scope)) return false;
+    const summaryPolicy = configSummary?.tasks?.[task.id]?.scope_policy;
+    return summaryPolicy ? isScopePolicyAllowedAt(summaryPolicy, scope) : true;
+  });
+  const defaultSlotTasks = defaultSlotRowsFor(allowedTasks);
+  const decisionDefaultRow = decisionDefaultRowFor(allowedTasks);
+  const decisionSlotTasks = decisionSlotRowsFor(allowedTasks);
+  const specialistTaskRows = specialistTaskRowsFor(allowedTasks);
   const [setupOpen, setSetupOpen] = useState(false);
   const [presets, setPresets] = useState<Record<string, ProviderPreset> | null>(null);
 
@@ -216,13 +240,22 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     return null;
   }, [presets, providers]);
 
-  const assignmentFor = (taskType: string) =>
-    taskAssignments.find((a) => a.task_type === taskType && !a.revoked_at);
+  const assignmentFor = (taskType: string) => {
+    if (!isTaskAllowedAtScope(AI_TASK_DEFS[taskType], scope)) return undefined;
+    return taskAssignments.find(
+      (a) =>
+        a.task_type === taskType &&
+        !a.revoked_at &&
+        (!a.scope || a.scope === apiScope),
+    );
+  };
 
   const catalog: ModelPickerProvider[] = useMemo(() => {
     const groups: Record<string, ModelPickerProvider> = {};
     for (const model of models) {
       if (!model.is_active) continue;
+      if (scope !== 'global' && isEmbeddingsModel(model)) continue;
+      const capabilities = model.capabilities?.length ? model.capabilities : ['text'];
       groups[model.provider_id] = groups[model.provider_id] ?? {
         id: model.provider_id,
         name: providers.find((p) => p.id === model.provider_id)?.name ?? `#${model.provider_id}`,
@@ -231,11 +264,14 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
       groups[model.provider_id].models.push({
         id: model.id,
         name: model.name || model.model_name,
-        capabilities: model.capabilities?.length ? model.capabilities : ['text'],
+        capabilities:
+          scope === 'global'
+            ? capabilities
+            : capabilities.filter((cap) => cap !== 'embeddings'),
       });
     }
     return Object.values(groups);
-  }, [providers, models]);
+  }, [providers, models, scope]);
 
   const decisionCatalog: ModelPickerProvider[] = useMemo(
     () =>
@@ -252,10 +288,10 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
 
   const value: Record<string, string | null> = {};
   for (const task of [
-    ...DEFAULT_SLOT_TASKS,
-    ...SPECIALIST_TASK_ROWS,
-    ...DECISION_SLOT_TASKS.map((entry) => ({ value: entry.value as string })),
-    DECISION_DEFAULT_ROW,
+    ...defaultSlotTasks,
+    ...specialistTaskRows,
+    ...decisionSlotTasks.map((entry) => ({ value: entry.value as string })),
+    ...(decisionDefaultRow ? [decisionDefaultRow] : []),
   ]) {
     value[task.value] = assignmentFor(task.value)?.model_id ?? null;
   }
@@ -268,8 +304,11 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
   // shown only while that row resolves. Overridden kinds show the model
   // name in the trigger and get no meta line.
   const decisionDefaultId = value[DECISION_DEFAULT_TASK_TYPE] ?? null;
+  const decisionDefaultSummary = configSummary?.tasks?.[DECISION_DEFAULT_TASK_TYPE];
   const decisionDefaultName =
     decisionCatalog.flatMap((p) => p.models).find((m) => m.id === decisionDefaultId)?.name ??
+    decisionDefaultSummary?.model?.name ??
+    decisionDefaultSummary?.model?.model_name ??
     null;
   const inheritedLabel = t('settings.ai.inherited');
   const defaultsToLabel = decisionDefaultName
@@ -282,7 +321,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
   if (!decisionDefaultId) {
     let resolved: string | null = null;
     let uniform = true;
-    for (const task of DECISION_SLOT_TASKS) {
+    for (const task of decisionSlotTasks) {
       const kindModel = value[task.value] ?? null;
       if (!kindModel) {
         uniform = false;
@@ -298,6 +337,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
   }
 
   const assign = async (taskType: string, modelId: string | null) => {
+    if (!isTaskAllowedAtScope(AI_TASK_DEFS[taskType], scope)) return;
     const existing = assignmentFor(taskType);
     if (!modelId) {
       if (existing) {
@@ -305,9 +345,10 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
       }
       return;
     }
-    const providerId = models.find((m) => m.id === modelId)?.provider_id;
-    const apiScope =
-      scope === 'global' ? 'SYSTEM' : scope === 'tenant' ? 'TENANT' : 'USER';
+    const selectedModel = models.find((m) => m.id === modelId);
+    if (!selectedModel) return;
+    if (scope !== 'global' && isEmbeddingsModel(selectedModel)) return;
+    const providerId = selectedModel.provider_id;
     if (existing) {
       await updateTaskAssignment(existing.id, {
         provider_id: providerId,
@@ -333,9 +374,12 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     {
       id: 'defaults',
       label: t('settings.ai.section_defaults'),
-      description: t('settings.ai.section_defaults_hint'),
+      description:
+        scope === 'global'
+          ? t('settings.ai.section_defaults_hint')
+          : t('settings.ai.section_defaults_hint_no_embeddings'),
       tasks: [
-        ...DEFAULT_SLOT_TASKS.map((task) => ({
+        ...defaultSlotTasks.map((task) => ({
           id: task.value,
           label: t(task.labelKey),
           requires: task.requires,
@@ -343,19 +387,23 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
         })),
         // ADR-0036: the decision default row rides the uniform section
         // like every capability default (single picker per ADR-0037).
-        {
-          id: DECISION_DEFAULT_ROW.value,
-          label: t(DECISION_DEFAULT_ROW.labelKey),
-          description: t(DECISION_DEFAULT_ROW.hintKey),
-          requires: DECISION_DEFAULT_ROW.requires,
-          icon: DECISION_DEFAULT_ROW.icon,
-        },
+        ...(decisionDefaultRow
+          ? [
+              {
+                id: decisionDefaultRow.value,
+                label: t(decisionDefaultRow.labelKey),
+                description: t(decisionDefaultRow.hintKey),
+                requires: decisionDefaultRow.requires,
+                icon: decisionDefaultRow.icon,
+              },
+            ]
+          : []),
       ],
     },
     {
       id: 'other',
       label: t('settings.ai.section_tasks'),
-      tasks: SPECIALIST_TASK_ROWS.map((task) => ({
+      tasks: specialistTaskRows.map((task) => ({
         id: task.value,
         label: t(task.labelKey),
         requires: task.requires,
@@ -371,15 +419,46 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
   };
 
   const defaultTaskIds = new Set([
-    ...DEFAULT_SLOT_TASKS.map((task) => task.value),
-    DECISION_DEFAULT_ROW.value,
+    ...defaultSlotTasks.map((task) => task.value),
+    ...(decisionDefaultRow ? [decisionDefaultRow.value] : []),
   ]);
   const overrideCount = taskAssignments.filter(
-    (assignment) => !assignment.revoked_at && !defaultTaskIds.has(assignment.task_type),
+    (assignment) =>
+      !assignment.revoked_at &&
+      (!assignment.scope || assignment.scope === apiScope) &&
+      isTaskAllowedAtScope(AI_TASK_DEFS[assignment.task_type], scope) &&
+      !defaultTaskIds.has(assignment.task_type),
   ).length;
+
+  const renderInheritedMeta = (taskId: string) => {
+    const summaryTask = configSummary?.tasks?.[taskId];
+    const providerScope = summaryTask?.provider?.scope;
+    if (!providerScope || !isInheritedProviderScope(providerScope, apiScope)) return null;
+    return (
+      <p
+        className="text-xs italic text-gray-500 dark:text-gray-400"
+        data-testid={`task-inherited-${taskId}`}
+      >
+        {t('settings.ai.inherited_from', { scope: t(aiScopeLabelKey(providerScope)) })}
+      </p>
+    );
+  };
 
   const renderMeta = (task: { id: string }) => {
     const assigned = assignmentFor(task.id);
+    const taskDef = AI_TASK_DEFS[task.id];
+    const summaryScopePolicy = configSummary?.tasks?.[task.id]?.scope_policy;
+    const scopePolicy = summaryScopePolicy ?? taskDef?.scopePolicy;
+    if (scope === 'global' && scopePolicy === 'system_only') {
+      return (
+        <p
+          className="text-xs italic text-gray-500 dark:text-gray-400"
+          data-testid={`task-system-only-${task.id}`}
+        >
+          {t('settings.ai.system_only_hint')}
+        </p>
+      );
+    }
     // The decision default row: D17 PHI opt-in + the empty-default
     // hint/suggestion + the D7 Simplify chip.
     if (task.id === DECISION_DEFAULT_TASK_TYPE) {
@@ -399,6 +478,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
           ) : null}
           {!assigned ? (
             <div className="space-y-1">
+              {renderInheritedMeta(task.id)}
               <p className="text-xs italic text-gray-400 dark:text-gray-500">
                 {t('settings.ai.decision_defaults_empty_hint')}
                 {suggestedDecisionDefault
@@ -433,8 +513,10 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
     }
     if (isDecisionSlot(task.id)) return null;
     if (assigned) return null;
+    const inheritedMeta = renderInheritedMeta(task.id);
+    if (inheritedMeta) return inheritedMeta;
     return (
-      <p className="text-xs italic text-gray-500 dark:text-gray-400">
+      <p className="text-xs italic text-gray-500 dark:text-gray-500">
         {t('settings.ai.not_assigned_hint', {
           scope:
             scope === 'user'
@@ -460,9 +542,16 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
         </div>
       ) : null}
       {error ? (
-        <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-100 p-3 dark:border-red-900/50 dark:bg-red-900/30">
+        <div
+          role="alert"
+          className="flex items-center justify-between rounded-lg border border-red-200 bg-red-100 p-3 dark:border-red-900/50 dark:bg-red-900/30"
+        >
           <span className="text-sm text-red-700 dark:text-red-300">{error}</span>
-          <button onClick={clearError} className="px-2 py-1 text-xs font-bold underline">
+          <button
+            type="button"
+            onClick={clearError}
+            className="px-2 py-1 text-xs font-bold underline"
+          >
             {t('settings.ai.dismiss')}
           </button>
         </div>
@@ -524,7 +613,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
                 {t('settings.ai.decision_privacy')}
               </p>
             </div>
-            {DECISION_SLOT_TASKS.map((task) => {
+            {decisionSlotTasks.map((task) => {
               const kindModel = value[task.value] ?? null;
               const kindAssigned = assignmentFor(task.value);
               return (
@@ -540,6 +629,7 @@ export const TaskAssignment: React.FC<TaskAssignmentProps> = ({
                   disabled={isLoading}
                   meta={
                     <div className="space-y-1">
+                      {!kindModel ? renderInheritedMeta(task.value) : null}
                       {!kindModel && defaultsToLabel ? (
                         <p className="text-xs text-gray-500 dark:text-gray-400">{defaultsToLabel}</p>
                       ) : null}

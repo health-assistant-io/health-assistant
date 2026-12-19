@@ -173,6 +173,7 @@ const STRINGS: Record<string, string> = {
   'settings.ai.setup.slot_chat': 'Text / chat',
   'settings.ai.setup.slot_vision': 'Vision',
   'settings.ai.setup.slot_stt': 'Transcription',
+  'settings.ai.setup.slot_embeddings': 'Embeddings',
   'settings.ai.task_decision_default': 'Default decision model',
   'settings.ai.slot_decision_tool_dispatch': 'Tool dispatch',
   'settings.ai.slot_decision_boolean_gate': 'Boolean gate',
@@ -225,9 +226,11 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-function renderModal(onManual = vi.fn()) {
+function renderModal(onManual = vi.fn(), scope: 'global' | 'tenant' | 'user' = 'user') {
   const onClose = vi.fn();
-  render(<ProviderSetupModal open onClose={onClose} onManual={onManual} />);
+  render(
+    <ProviderSetupModal open onClose={onClose} onManual={onManual} scope={scope} />,
+  );
   return { onClose, onManual };
 }
 
@@ -573,5 +576,107 @@ describe('ProviderSetupModal', () => {
     );
     expect(setupProvider).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('hides embeddings binding on user and tenant setup and sends bind_embeddings: false', async () => {
+    const user = userEvent.setup();
+    setupProvider.mockResolvedValue(SETUP_OK);
+    renderModal(vi.fn(), 'user');
+    await user.click(await screen.findByRole('button', { name: /Ollama/ }));
+    await user.click(screen.getByRole('button', { name: 'Set up automatically' }));
+    expect(await screen.findByText('Default assignments')).toBeInTheDocument();
+    expect(screen.queryByText('Embeddings')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(setupProvider).toHaveBeenLastCalledWith(
+        'ollama',
+        expect.objectContaining({
+          options: expect.objectContaining({ bind_embeddings: false }),
+        }),
+      ),
+    );
+  });
+
+  it('offers embeddings binding on system setup and sends bind_embeddings: true', async () => {
+    const user = userEvent.setup();
+    setupProvider.mockResolvedValue(SETUP_OK);
+    renderModal(vi.fn(), 'global');
+    await user.click(await screen.findByRole('button', { name: /Ollama/ }));
+    await user.click(screen.getByRole('button', { name: 'Set up automatically' }));
+    expect(await screen.findByText('Default assignments')).toBeInTheDocument();
+    expect(screen.getByText('Embeddings')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(setupProvider).toHaveBeenLastCalledWith(
+        'ollama',
+        expect.objectContaining({
+          options: expect.objectContaining({ bind_embeddings: true }),
+        }),
+      ),
+    );
+  });
+
+  it('filters embedding curated models out of user setup review', async () => {
+    const user = userEvent.setup();
+    listProviderPresets.mockResolvedValue({
+      ...PRESETS,
+      presets: {
+        ...PRESETS.presets,
+        openai: {
+          ...PRESETS.presets.openai,
+          curated_models: ['gpt-5.6-terra', 'text-embedding-3-small'],
+        },
+      },
+    });
+    setupProvider.mockResolvedValue(SETUP_OK);
+    renderModal(vi.fn(), 'user');
+    await user.click(await screen.findByText('OpenAI'));
+    await user.type(await screen.findByLabelText('API Key'), 'sk-test');
+    await user.click(screen.getByRole('button', { name: 'Set up automatically' }));
+    expect(await screen.findByText('Models to add')).toBeInTheDocument();
+    expect(screen.queryByText('text-embedding-3-small')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(setupProvider).toHaveBeenLastCalledWith(
+        'openai',
+        expect.objectContaining({
+          options: expect.objectContaining({
+            curated_ids: ['gpt-5.6-terra'],
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('keeps embedding curated models in system setup review', async () => {
+    const user = userEvent.setup();
+    listProviderPresets.mockResolvedValue({
+      ...PRESETS,
+      presets: {
+        ...PRESETS.presets,
+        openai: {
+          ...PRESETS.presets.openai,
+          curated_models: ['gpt-5.6-terra', 'text-embedding-3-small'],
+        },
+      },
+    });
+    setupProvider.mockResolvedValue(SETUP_OK);
+    renderModal(vi.fn(), 'global');
+    await user.click(await screen.findByText('OpenAI'));
+    await user.type(await screen.findByLabelText('API Key'), 'sk-test');
+    await user.click(screen.getByRole('button', { name: 'Set up automatically' }));
+    expect(await screen.findByText('Models to add')).toBeInTheDocument();
+    expect(screen.getByText('text-embedding-3-small')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(setupProvider).toHaveBeenLastCalledWith(
+        'openai',
+        expect.objectContaining({
+          options: expect.objectContaining({
+            curated_ids: ['gpt-5.6-terra', 'text-embedding-3-small'],
+          }),
+        }),
+      ),
+    );
   });
 });

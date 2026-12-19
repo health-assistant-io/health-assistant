@@ -67,6 +67,7 @@ const STRINGS: Record<string, string> = {
   'settings.ai.caps_text': 'Text',
   'settings.ai.caps_vision': 'Vision',
   'settings.ai.caps_stt': 'Speech-to-text',
+  'settings.ai.caps_embeddings': 'Embeddings',
   'settings.ai.caps_label': 'Capabilities',
   'settings.ai.caps_hint': 'Capabilities decide which tasks can use this model.',
   'settings.ai.add_model': 'Add model',
@@ -103,6 +104,10 @@ vi.mock('react-i18next', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.models = models;
+  store.fetchExternalModels = vi
+    .fn()
+    .mockResolvedValue([{ id: 'gpt-4o-mini' }, { id: 'whisper-1' }]);
 });
 
 describe('ModelsTab', () => {
@@ -177,5 +182,54 @@ describe('ModelsTab', () => {
     expect(showConfirmation).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Delete Model', confirmVariant: 'danger' }),
     );
+  });
+
+  it('hides embeddings capability and embedding models on user and tenant surfaces', async () => {
+    const user = userEvent.setup();
+    const embeddingModel: AIModel = {
+      id: 'm-embed',
+      provider_id: 'prov-1',
+      name: 'Embed Small',
+      model_name: 'text-embedding-3-small',
+      capabilities: ['embeddings'],
+      is_active: true,
+      max_tokens: null,
+      temperature: null,
+    };
+    store.models = [...models, embeddingModel];
+    store.fetchExternalModels = vi
+      .fn()
+      .mockResolvedValue([{ id: 'gpt-4o-mini' }, { id: 'text-embedding-3-small' }]);
+    render(<ModelsTab scope="user" />);
+    expect(screen.queryByText('text-embedding-3-small')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Add model' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).queryByRole('button', { name: 'Embeddings' }),
+    ).not.toBeInTheDocument();
+    store.models = models;
+  });
+
+  it('keeps the embeddings capability and embedding models on the system surface', async () => {
+    const user = userEvent.setup();
+    const embeddingModel: AIModel = {
+      id: 'm-embed',
+      provider_id: 'prov-1',
+      name: 'Embed Small',
+      model_name: 'text-embedding-3-small',
+      capabilities: ['embeddings'],
+      is_active: true,
+      max_tokens: null,
+      temperature: null,
+    };
+    store.models = [...models, embeddingModel];
+    render(<ModelsTab scope="global" />);
+    expect(screen.getAllByText('text-embedding-3-small').length).toBeGreaterThan(0);
+    await user.click(await screen.findByRole('button', { name: 'Add model' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('button', { name: 'Embeddings' }),
+    ).toBeInTheDocument();
+    store.models = models;
   });
 });
