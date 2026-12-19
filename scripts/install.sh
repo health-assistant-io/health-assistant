@@ -28,7 +28,8 @@
 #   bash scripts/install.sh --app-url http://box.example.com:8090   # the URL users open (APP_URL): CORS,
 #                                                         #   OAuth redirects, the setup link — and the
 #                                                         #   Host header the app accepts
-#   bash scripts/install.sh --bind 127.0.0.1            # publish on loopback only (behind your own proxy)
+#   bash scripts/install.sh --public-bind            # explicitly publish on all interfaces (only behind a guarded proxy/firewall)
+#   bash scripts/install.sh --bind 127.0.0.1            # explicit loopback bind (the default)
 #   bash scripts/install.sh --no-token                 # never print the setup token
 #   bash scripts/install.sh --reset --yes              # wipe stack volumes, reinstall
 #   bash scripts/install.sh --reset --yes --reset-all  # also wipe user uploads
@@ -71,7 +72,7 @@ source "$SCRIPT_DIR/lib-docker.sh"
 
 # ── flags ───────────────────────────────────────────────────────────────────
 ENV_ONLY=0 NO_PULL=0 NO_WAIT=0 AUTO_PORTS=0 NO_PORTS=0 RESET=0 RESET_YES=0 RESET_ALL=0
-NO_TOKEN=0 IMAGE_TAG_ARG="" HTTP_PORT_ARG="" APP_URL_FLAG="" BIND_ARG="" ALLOW_ROOT="${ALLOW_ROOT:-}"
+NO_TOKEN=0 IMAGE_TAG_ARG="" HTTP_PORT_ARG="" APP_URL_FLAG="" BIND_ARG="" PUBLIC_BIND=0 ALLOW_ROOT="${ALLOW_ROOT:-}"
 case "${ALLOW_ROOT:-}" in 1|true|TRUE|yes|YES) ALLOW_ROOT=1 ;; *) ALLOW_ROOT="" ;; esac
 IMAGE_ARGS=()   # --image values (KEY=REF), resolved after the config load
 while [ "$#" -gt 0 ]; do
@@ -99,6 +100,8 @@ while [ "$#" -gt 0 ]; do
         --bind)
             [ "$#" -ge 2 ] || die "--bind needs an IP address"
             BIND_ARG="$2"; shift ;;
+        --public-bind)
+            PUBLIC_BIND=1 ;;
         --http-port)
             [ "$#" -ge 2 ] || die "--http-port needs a value"
             case "$2" in ''|*[!0-9]*) die "--http-port needs a numeric PORT (got: $2)" ;; esac
@@ -110,6 +113,12 @@ while [ "$#" -gt 0 ]; do
     esac
     shift
 done
+if [ "$PUBLIC_BIND" -eq 1 ]; then
+    if [ -n "$BIND_ARG" ] && [ "$BIND_ARG" != "0.0.0.0" ]; then
+        die "--bind and --public-bind conflict (got --bind $BIND_ARG); choose one"
+    fi
+    BIND_ARG="0.0.0.0"
+fi
 
 # ── pre-flight ──────────────────────────────────────────────────────────────
 # No root, no sudo (the installer contract): the stack runs entirely through
@@ -327,9 +336,9 @@ fi
 # ── host port ────────────────────────────────────────────────────────────────
 HTTP_PORT="${HTTP_PORT_ARG:-${HEALTH_HTTP_PORT:-$(env_value HTTP_PORT '')}}"
 [ -n "$HTTP_PORT" ] || HTTP_PORT="$DEFAULT_PORT"
-# ── bind address (optional; default 0.0.0.0, loopback behind your proxy) ───
+# ── bind address (loopback by default; explicit public flag or --bind) ──────
 HTTP_BIND="${BIND_ARG:-${HEALTH_HTTP_BIND:-$(env_value HTTP_BIND '')}}"
-[ -n "$HTTP_BIND" ] || HTTP_BIND="0.0.0.0"
+[ -n "$HTTP_BIND" ] || HTTP_BIND="127.0.0.1"
 [ "$HTTP_BIND" = "localhost" ] && HTTP_BIND="127.0.0.1"   # compose needs an IP literal
 case "$HTTP_BIND" in
     *[!0-9.]*) die "--bind must be an IP address like 127.0.0.1 (got: $HTTP_BIND)" ;;
@@ -520,13 +529,11 @@ if [ "$HTTP_PORT" != "$(env_value HTTP_PORT '')" ]; then
     set_env_value HTTP_PORT "$HTTP_PORT"
     echo -e "${GREEN}Set HTTP_PORT=${HTTP_PORT} (saved in ${ENV_FILE}).${NC}"
 fi
-# Persist the bind only when explicitly chosen: a re-run with no input
-# must stay a byte-for-byte no-op on the env file.
-if [ -n "$BIND_ARG" ] || [ -n "${HEALTH_HTTP_BIND:-}" ]; then
-    if [ "$HTTP_BIND" != "$(env_value HTTP_BIND '')" ]; then
-        set_env_value HTTP_BIND "$HTTP_BIND"
-        echo -e "${GREEN}Set HTTP_BIND=${HTTP_BIND} (saved in ${ENV_FILE}).${NC}"
-    fi
+# Persist the resolved bind on every install/update path so the effective
+# address is explicit and stable (loopback unless explicitly published).
+if [ "$HTTP_BIND" != "$(env_value HTTP_BIND '')" ]; then
+    set_env_value HTTP_BIND "$HTTP_BIND"
+    echo -e "${GREEN}Set HTTP_BIND=${HTTP_BIND} (saved in ${ENV_FILE}).${NC}"
 fi
 # The port may have moved in the pre-flight below; keep the URLs honest.
 HTTP_PORT="$(env_value HTTP_PORT "$HTTP_PORT")"

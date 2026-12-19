@@ -231,6 +231,7 @@ jobs:
           VM_HOST: ${{ secrets.VM_HOST }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           HA_DB_PASSWORD: ${{ secrets.HA_DB_PASSWORD }}
+          ORIGIN_CLOSED_EVIDENCE: ${{ secrets.ORIGIN_CLOSED_EVIDENCE }}
         run: |
           if [ -n "$REGISTRY_HOST" ] && [ -n "$REGISTRY_TOKEN" ]; then
             echo "registry=true" >> "$GITHUB_OUTPUT"
@@ -245,6 +246,18 @@ jobs:
             # Fail the config gate, by name, before any build or SSH.
             if [ -z "$HA_DB_PASSWORD" ]; then
               echo "::error::Deployment Config Gate: HA_DB_PASSWORD is not set. Add the HA_DB_PASSWORD repository secret (a strong, URL-safe value distinct from POSTGRES_PASSWORD) before deploying."
+              exit 1
+            fi
+            # Origin closure: an outside-vantage probe must prove the
+            # public origin does not answer without the guarded edge before
+            # this deploy may run. Missing or malformed evidence fails closed
+            # here, before any image build or SSH.
+            if [ -z "$ORIGIN_CLOSED_EVIDENCE" ]; then
+              echo "::error::Deployment Config Gate: ORIGIN_CLOSED_EVIDENCE is not set. Run the external outside-vantage origin-closure probe and add the origin_closed=pass:<reference> repository secret before deploying."
+              exit 1
+            fi
+            if ! printf '%s' "$ORIGIN_CLOSED_EVIDENCE" | grep -Eq '^origin_closed=pass:[A-Za-z0-9._~:/=+-]+$'; then
+              echo "::error::Deployment Config Gate: ORIGIN_CLOSED_EVIDENCE must be origin_closed=pass:<outside-vantage-reference> from an external probe (not a local 4xx check). The stack was not touched."
               exit 1
             fi
             echo "deploy=true" >> "$GITHUB_OUTPUT"
@@ -519,6 +532,9 @@ jobs:
             BACKEND_BIND=${{ secrets.BACKEND_BIND || '127.0.0.1' }}
             FRONTEND_BIND=${{ secrets.FRONTEND_BIND || '127.0.0.1' }}
             FLOWER_BIND=${{ secrets.FLOWER_BIND || '127.0.0.1' }}
+            # Gateway published host interface: loopback by default so the
+            # origin is closed; the guarded tunnel/proxy is the public edge.
+            HTTP_BIND=127.0.0.1
             
             # AI / OCR API Key and Model Customization
             OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}
@@ -562,6 +578,10 @@ jobs:
                 HTTP_PORT_DERIVED="${{ secrets.HTTP_PORT }}"
             fi
             sed -i "s|^HTTP_PORT=.*$|HTTP_PORT=${HTTP_PORT_DERIVED}|" .env
+            grep -qx 'HTTP_BIND=127.0.0.1' .env || {
+                echo "::error::deploy env writer lost HTTP_BIND=127.0.0.1; refusing to start the stack."
+                exit 1
+            }
 
             # ── App DB credential pre-flight (ADR-0064) ─────────────────────
             # HA_DB_PASSWORD is the DML app role's secret and is interpolated

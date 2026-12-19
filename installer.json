@@ -32,6 +32,7 @@
     "http-port",
     "app-url",
     "bind",
+    "public-bind",
     "env-only",
     "reset",
     "yes",

@@ -265,6 +265,27 @@ seed_env() { # DIR
 
 product_cases() {
 
+# ── HTTP_BIND default/persistence + explicit public flag ────────────────────
+say "${HARNESS_YELLOW}install.sh: HTTP_BIND defaults to loopback, persists and needs --public-bind${HARNESS_NC}"
+SB="$(new_sandbox bind-default "$FREE_PORT")"
+seed_env "$SB"
+harness_run "$SB" install.sh --env-only
+assert_eq "existing .env install with no bind input exits 0" "$RUN_STATUS" "0"
+assert_contains "missing HTTP_BIND persists loopback default" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+harness_run "$SB" install.sh --env-only
+assert_contains "re-run keeps persisted loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+harness_run "$SB" install.sh --env-only --public-bind
+assert_eq "--public-bind exits 0" "$RUN_STATUS" "0"
+assert_contains "--public-bind persists explicit 0.0.0.0" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=0.0.0.0"
+harness_run "$SB" install.sh --env-only
+assert_contains "subsequent no-input re-run preserves explicit prior bind" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=0.0.0.0"
+harness_run "$SB" install.sh --env-only --bind 127.0.0.1
+assert_eq "--bind loopback exits 0" "$RUN_STATUS" "0"
+assert_contains "--bind loopback persists 127.0.0.1" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+harness_run "$SB" install.sh --env-only --bind 127.0.0.1 --public-bind
+assert_eq "conflicting --bind and --public-bind exits 1" "$RUN_STATUS" "1"
+assert_contains "conflict names both flags" "$CASE_OUT" "--public-bind conflict"
+
 # ── help / unknown flags / root refusal ───────────────────────────────────────
 say "${HARNESS_YELLOW}install.sh: --help, unknown flags, root refusal${HARNESS_NC}"
 SB="$(new_sandbox help "$FREE_PORT")"
@@ -272,6 +293,7 @@ harness_run "$SB" install.sh --help
 assert_eq "--help exits 0" "$RUN_STATUS" "0"
 assert_contains "help names --image-tag" "$CASE_OUT" "--image-tag"
 assert_contains "help names --http-port" "$CASE_OUT" "--http-port"
+assert_contains "help names --public-bind" "$CASE_OUT" "--public-bind"
 assert_contains "help names --no-token" "$CASE_OUT" "--no-token"
 assert_contains "help names --reset --yes" "$CASE_OUT" "--reset --yes"
 assert_contains "help names the exit codes" "$CASE_OUT" "4 port conflict"
@@ -364,6 +386,7 @@ assert_not_contains "--env-only starts nothing" "$RUN_CALLS" "up -d"
 
 say "${HARNESS_YELLOW}install.sh: fresh .env is 0600 and fully generated${HARNESS_NC}"
 assert_eq ".env is 0600" "$(stat -c %a "$SB/.env")" "600"
+assert_contains "fresh .env persists loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
 if grep -qE '^(POSTGRES_PASSWORD=secure_password_here|HA_DB_PASSWORD=secure_app_password_here|REDIS_PASSWORD=change_me_redis_password|FLOWER_PASSWORD=change_this_to_a_secure_password|HA_SESSION_KEY=$|HA_REFRESH_KEY=$|HA_DATA_KEY=$)' "$SB/.env"; then
     bad "placeholders were replaced by generated secrets"
 else
@@ -471,7 +494,8 @@ BEFORE_SHA="$(sha256sum "$SB/.env" | awk '{print $1}')"
 harness_run "$SB" install.sh --env-only
 assert_eq "existing .env run exits 0" "$RUN_STATUS" "0"
 assert_contains "existing .env is announced" "$CASE_OUT" "leaving it untouched"
-assert_eq "existing .env is byte-identical" "$(sha256sum "$SB/.env" | awk '{print $1}')" "$BEFORE_SHA"
+assert_contains "existing .env persists loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+assert_eq "existing .env other lines are byte-identical" "$(grep -v '^HTTP_BIND=' "$SB/.env" | sha256sum | awk '{print $1}')" "$BEFORE_SHA"
 assert_not_contains "existing .env run starts nothing" "$RUN_CALLS" "up -d"
 
 SB="$(new_sandbox rerun "$FREE_PORT")"
