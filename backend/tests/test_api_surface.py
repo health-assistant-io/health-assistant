@@ -19,8 +19,8 @@ from typing import Any
 
 import pytest
 from starlette.applications import Starlette
-from starlette.routing import Mount, Route
 from starlette.responses import PlainTextResponse
+from starlette.routing import Mount, Route
 
 from app.main import app
 
