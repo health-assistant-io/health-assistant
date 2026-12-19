@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Ranked device catalog content and validator.** Added the curated
+  `device_catalog` package (`backend/app/extensions/catalog/`) with
+  `devices.json` (32 model-level wearable and home-medical devices across six
+  categories, ranked with per-platform Health Connect, cloud, Gadgetbridge,
+  Apple Health export and HealthKit route statuses), a pure frozen
+  `parse_device_catalog` validator (schemaVersion 1, enum/URL/package-id/
+  icon/referential-integrity checks), the research note `RANKING.md` with
+  public market-share sources and verify-before-shipping flags, and parser/
+  coverage tests in `backend/tests/test_device_catalog.py`. No UI, connector
+  or catalog endpoint changes yet.
 - **AI-assisted persona metadata localization.** Adds the
   default-unassigned, PHI-class `persona_localize` task (generated task types
   and settings labels in all six locales), the default-off
