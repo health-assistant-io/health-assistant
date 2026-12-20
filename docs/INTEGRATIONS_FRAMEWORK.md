@@ -28,7 +28,7 @@ end — see [the source lane](#the-imported-extension-source-lane).
    - **Users** connect their individual accounts, provide credentials, and control sync preferences. Users can create **multiple instances** of the same integration (e.g., tracking two separate IoT scales).
 3. **Dynamic Schema Setup (Config Flow)**: Instead of hardcoding forms in React, integrations expose a JSON Schema. The frontend dynamically generates the setup UI.
 4. **Dynamic Documentation Trees**: The framework supports both simple (`README.md`) and complex, multi-page documentation structures. Complex integrations can define a `docs/docs-tree.json` file, which the backend parses and serves to the frontend to render interactive, nested navigation menus directly within the application.
-5. **Unified Sync Engine**: A background Celery beat fires `sync_active_integrations` every 60 seconds. Each `UserIntegration` row has its own `sync_interval` (default 15 min) — the beat checks each integration's `last_synced_at + sync_interval` and skips the ones that aren't due yet. Per-integration dedup is enforced via a Redis lock (`sync_lock:{integration_id}`, `SET NX EX 600`) so overlapping beats **or a manual Sync Now** don't double-write Observations/telemetry. Sync cursors and health are **rows** in `integration_sync_state` (one per stream/cursor key), and backoff is data: a failed sync writes `next_retry_at` from the provider's `Retry-After` or an exponential streak, and the next beat reads that column (see [typed errors](dev/sdk/reference.md#the-15-extension-error-codes)). Both the background task and the manual sync endpoint delegate to a shared `IntegrationSyncService.run_sync` pipeline: pull → **ingest funnel** (`services/integrations/integration_ingest.py`: observations → biomarker-map/dedup/telemetry-split, documents → document pipeline, appointments → clinical-event surface) → catalog proposals → HITL proposals → notifications → push → flush cursors + stream health → log → commit. Each opt-in stage runs only when the extension's manifest declares the matching charter capability (`push`, `notify`, `chat-tools`) or data class (`document`, `clinical_event`, …) — declared data, gated at registration; provider methods are never probed.
+5. **Unified Sync Engine**: A background Celery beat fires `sync_active_integrations` every 60 seconds. Each `UserIntegration` row has its own `sync_interval` (default 15 min) — the beat checks each integration's `last_synced_at + sync_interval` and skips the ones that aren't due yet. Per-integration dedup is enforced via a Redis lock (`sync_lock:{integration_id}`, `SET NX EX 600`) so overlapping beats **or a manual Sync Now** don't double-write Observations/telemetry. Sync cursors and health are **rows** in `integration_sync_state` (one per stream/cursor key), and backoff is data: a failed sync writes `next_retry_at` from the provider's `Retry-After` or an exponential streak, and the next beat reads that column (see [typed errors](dev/sdk/reference.md#the-15-extension-error-codes)). Both the background task and the manual sync endpoint delegate to a shared `IntegrationSyncService.run_sync` pipeline: pull → **ingest funnel** (`services/integration/integration_ingest.py`: observations → biomarker-map/dedup/telemetry-split, documents → document pipeline, appointments → clinical-event surface) → catalog proposals → HITL proposals → notifications → push → flush cursors + stream health → log → commit. Each opt-in stage runs only when the extension's manifest declares the matching charter capability (`push`, `notify`, `chat-tools`) or data class (`document`, `clinical_event`, …) — declared data, gated at registration; provider methods are never probed.
 6. **Secure Webhook + API Proxy Routing**: The system provides dedicated inbound routes for integrations that push or two-way-sync data:
    - `POST /api/v1/integrations/{domain}/webhook/{integration_id}` — HMAC-authenticated machine route. A `webhook_secret` is **auto-provisioned at instance creation** (shown once; stored Fernet-encrypted) and is **mandatory** — the UUID routes but never authenticates. Signature: HMAC-SHA256 over the raw body (`X-Webhook-Signature*`); add `X-Webhook-Timestamp` for the replay-proof canonical scheme. Webhook success/failure triggers the same notification dispatch as `run_sync`.
    - `ANY /api/v1/integrations/{domain}/api/{integration_id}/{path}` — generic two-way proxy, HMAC-authenticated with the instance's `api_secret` (`X-Api-Signature` HMAC-SHA256; `X-Api-Timestamp` for replay protection). The UUID identifies the instance but never authenticates it — secret-less traffic is rejected with 401 (fail-closed). See [API.md → Integrations](API.md#integrations); see [the signed routes](dev/sdk/reference.md#endpoints-the-apiv1integrations-prefix)).
@@ -120,7 +120,7 @@ Adding a connector is an **extension plus rows, never a migration**:
    `refresh_expires_at` columns drive the refresh-before-pull gate: a due
    refresh reseals the slot in place, a failed refresh raises the typed
    `auth` error before any data call.
-5. Every write goes through `services/integrations/integration_ingest.py`:
+5. Every write goes through `services/integration/integration_ingest.py`:
    `ingest_observations` (biomarker mapping, dedup, telemetry split,
    mapping-gap recording), `ingest_telemetry` (slug registry + device
    registration + canonical units), `ingest_documents` (the canonical document
@@ -212,9 +212,41 @@ The bundled **official catalog** (`backend/app/extensions/catalog/catalog.json`
 — generated deterministically from the bundled `manifest.json` bytes plus the
 curated metadata and `devices.json`, Ed25519-signed and verified against
 `trust-anchor.json`) is the authority for integration metadata and the ranked
-device catalog, with the nested signature check, revocation list,
-key-rotation/offline-import policy and threat model documented in the
-catalog package (`backend/app/extensions/catalog/KEY_ROTATION.md`).
+device catalog. The signing model, trust-anchor schema, key rotation,
+emergency key revocation, entry revocation and baseline-snapshot rules are in
+the [signing key rotation and revocation runbook](../backend/app/extensions/catalog/KEY_ROTATION.md);
+the ranked device list, provenance and verify-before-shipping flags are in the
+[device catalog research note](../backend/app/extensions/catalog/RANKING.md).
+
+### Device catalog (`devices.json`)
+
+`backend/app/extensions/catalog/devices.json` is the curated, model-level
+device catalog (`schemaVersion: 1`, `updated: YYYY-MM-DD`, 32 devices across
+six categories: `wearables`, `rings_bands`, `blood_pressure`, `scales_body`,
+`cgm_glucose`, `oximetry_thermometry`; ranked within each category by the
+research note). Status lives on the **route**, never on the device: a device
+carries `id`, `vendor`, `model`, `category`, `aliases`, `availability`
+(`available | planned`), `routes[]`, optional `companionApps` per platform
+(`{packageId, storeUrl}`), optional bundled `icon` asset id and plain-text
+`notes`. Each route declares `platform` (`android | ios`), `kind`
+(`health_connect | cloud | gadgetbridge | apple_export | healthkit`) and
+`status` (`supported | via_relay | planned | no_public_api`); incoherent
+kind/status pairs (for example `health_connect` + `supported`) are rejected.
+Cloud routes name the integration module via `integrationId` (shipped
+`withings`, or the planned ids `dexcom`, `oura`, `whoop`, `google-health`,
+`omron`); a `no_public_api` cloud route carries none.
+
+The parser is strict: unexpected keys are rejected at every object level,
+ids/aliases are unique and bounded, enums are closed, `storeUrl` must be
+https, and the signed-catalog validator enforces referential integrity (every
+`integrationId` resolves to an entry in the same signed payload; a cloud route
+with `supported`/`via_relay` requires a bundled integration entry; a device
+icon must be a bundled asset id) plus the store-link allowlist (Android
+`play.google.com/store/apps/details?id=<packageId>` with the declared package
+id; iOS `apps.apple.com/app/<id>`; no arbitrary schemes). The validated device
+catalog is embedded in the signed payload, served by the catalog API and the
+bridge route, and mirrored by the Android app as a generated bundled copy
+(from this same `devices.json`).
 
 ### Effective resolution and fail-closed behaviour
 
@@ -236,12 +268,14 @@ The instance-level source lives in the singleton `integration_catalog_state`
 row (`key='default'`, JSONB `source`/`state`) — not `system_settings` — and
 every writer serialises on `SELECT … FOR UPDATE` of that row in the same
 transaction as the required audit row and one commit. Source modes are
-`bundled` (default), `remote` (validated https URL via the family source
-grammar) and `offline`. A successful offline import switches the source mode to
-`offline` so the imported document is effective immediately from a bundled
-default or after a reset; changing the URL/mode clears cached validators, the
-stale `lastError`/`sourceUrl` status and `lastCheckedAt`, keeping the verified
-last-good catalog until a new verified fetch replaces it.
+`bundled` (default), `remote` (validated https URL via the extension source
+grammar; URL allowed only in remote mode) and `offline` (no URL). The source
+also carries `autoRefresh` (default true) and `refreshIntervalMinutes`
+(default 360, accepted range 1–10080). A successful offline import switches the
+source mode to `offline` so the imported document is effective immediately from
+a bundled default or after a reset; changing the URL/mode clears cached
+validators, the stale `lastError`/`sourceUrl` status and `lastCheckedAt`,
+keeping the verified last-good catalog until a new verified fetch replaces it.
 
 Remote refresh fetches **only** through `polite_http.polite_get` with a literal
 `NetGuardConfig(allowed_hosts=frozenset(), allow_private=False,
@@ -281,11 +315,162 @@ floor is the hourly beat cadence), guarded by the Redis
 single-flight lock `integration_catalog:refresh` (`SET token NX EX 300`,
 compare-and-delete release of the worker's own token; a held lock skips the
 tick). Admin operations (`GET/POST /api/v1/admin/integrations/catalog/{source,
-refresh,import,reset}`) are SYSTEM_ADMIN-only, audited and use the same locks,
-caps and verification path. A cached post-load revocation guard refuses custom
+refresh,import,reset}`) are SYSTEM_ADMIN-only (session + CSRF, existing admin
+route policy), audited and use the same locks, caps and verification path.
+Manual `POST /api/v1/admin/integrations/catalog/refresh` additionally enforces
+a DB-backed **60 s minimum interval** between admin refreshes (`429
+catalog_refresh_rate_limited` while within it); a held lock answers `409
+catalog_refresh_locked`, a non-remote source `409 catalog_refresh_not_configured`,
+and a source changed mid-fetch `409 catalog_source_changed` (retry). The only
+other per-host throttle is the in-process persistent token bucket (6 requests
+per minute; see residuals). A cached post-load revocation guard refuses custom
 actions, notification actions, manual sync and machine routes for a revoked
 provider in every process (with audit + DB disable) even before the next
 registry reload.
+
+### Catalog operations runbook
+
+**Configure the source (SYSTEM_ADMIN).**
+
+```bash
+# Read the safe source configuration + derived status (no envelope, no secrets)
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "$BASE/api/v1/admin/integrations/catalog/source"
+
+# Opt into a signed remote source (https only)
+curl -s -X POST "$BASE/api/v1/admin/integrations/catalog/source" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"mode":"remote","url":"https://catalog.example.org/integration-catalog.json","autoRefresh":true,"refreshIntervalMinutes":360}'
+```
+
+The URL is validated by the extension-source grammar (https only, 12–512
+chars, no userinfo/`@`, query, fragment, backslash or whitespace) both before
+saving and before every fetch. It is stored as non-secret configuration and is
+visible in the admin status and audit row, so **never put a secret or token in
+the URL** (query parameters and userinfo are rejected anyway). Use `mode:
+"bundled"` to return to the image default, or `mode: "offline"` (with
+`url: null`) after an offline import. Changing URL or mode clears cached
+validators, `lastError`, `sourceUrl` and `lastCheckedAt` while keeping the
+verified last-good catalog until a new verified fetch replaces it.
+
+**Refresh.**
+
+- The hourly Celery beat refreshes when `mode == "remote"` and `autoRefresh` is
+  true, skipping while `lastCheckedAt` is within `refreshIntervalMinutes`
+  (120 s tolerance). A held Redis lock skips the tick.
+- A manual `POST .../catalog/refresh` is synchronous, single-flight and
+  throttled to one per 60 s (`429 catalog_refresh_rate_limited`); conditional
+  GET (`ETag`/`Last-Modified`) treats `304` as success and updates only
+  `lastCheckedAt`.
+- Every HTTP/transport/format/signature/schema/ordering/cap failure is typed,
+  audited, written to `lastError` (bounded safe message) and leaves the
+  last-good cache untouched.
+
+**Offline import (air-gapped instances).**
+
+```bash
+curl -s -X POST "$BASE/api/v1/admin/integrations/catalog/import" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  --data-binary @integration-catalog.json
+```
+
+The body is the signed envelope (raw object or `{document, force}` wrapper;
+≤512 KiB document / ≤576 KiB request buffer), verified before parsing with the
+same signature, schema, ordering, revocation and cap rules as a remote fetch.
+A successful import switches `source.mode` to `offline` (remote URL cleared) so
+the imported document is effective immediately. An older/conflicting document
+is refused `409 catalog_stale`/`catalog_conflict` unless an explicit
+`force=true` (query or body) is supplied; a forced import is audited
+`integration_catalog.import_forced` and still merges revocations monotonically.
+
+**Reset.**
+
+`POST .../catalog/reset` restores the `bundled` source defaults and clears the
+remote envelope/validators, while preserving the one-time `baseline` marker and
+the monotone `knownRevocations` high-water set; it is audited
+`integration_catalog.reset`.
+
+**Check status and audit trail.**
+
+`GET .../catalog/source` returns `{source: {mode, url, autoRefresh,
+refreshIntervalMinutes}, status: {available, unavailableCode, source,
+sourceUrl, catalogVersion, catalogDigest, verifiedKeyId, generatedAt,
+fetchedAt, lastCheckedAt, lastSuccessAt, lastError: {code, message}|null}}` —
+never the envelope, credentials or raw remote text. Audit actions on
+`integration_catalog`: `source_updated`, `refreshed`, `refresh_failed`,
+`state_cap_refused`, `imported`, `import_forced`, `reset`; integration
+lifecycle actions: `integration.catalog_install`, `integration.consent_recorded`,
+`integration.consent_baseline`, `integration.credential_baseline_stamp`,
+`integration.enable`, `integration.pause`, `integration.uninstall`,
+`integration.revoked_disable`.
+
+**Scenario table.**
+
+| Scenario | Behaviour | Effective catalog / impact | Audit / status |
+|---|---|---|---|
+| Remote unreachable / 5xx / robots-denied / non-JSON / truncated / oversize / bad signature or schema / stale or conflicting document | Typed refusal; last-good cache untouched; `lastError` recorded | Effective catalog remains last-good, then bundled; existing providers keep serving | `integration_catalog.refresh_failed` (`state_cap_refused` for cap refusals); `lastCheckedAt`/`lastError` updated |
+| Cached last-good document fails re-verification (revoked/expired signing key, tampered bytes, stale anchor) | Cache discarded on load (re-verified against current anchor every read) | Falls back to the verified bundled catalog | Logged warning; no new audit row required |
+| Bundled catalog signature/schema/baseline failure (CRITICAL) | Catalog endpoints answer typed `503 catalog_unavailable`; install/enable/consent refused; already-registered providers keep serving | Catalog unavailable (fail-closed); record platform unaffected | Logged CRITICAL at startup/verification |
+| Older or conflicting document imported without `force` | Refused `409 catalog_stale` / `409 catalog_conflict`; last-good untouched | Effective catalog unchanged | `integration_catalog.refresh_failed`; `lastError` updated |
+| Forced offline import (`force=true`) of older/conflicting document | Explicit audited override; document installed, revocations still merged monotonically | Effective catalog becomes the imported document (source `offline`) | `integration_catalog.imported` + `integration_catalog.import_forced` |
+| Revocation of an integration entry (bundled via core upgrade, or remote/imported signed document) | Install/enable/consent refused `409 integration_revoked` with `reasonKey`; provider not registered at boot; ACTIVE instances disabled; post-load guard refuses actions, notification actions, manual sync and machine routes | Existing revoked instance is disabled with data preserved; uninstall remains the user's choice | `integration.revoked_disable`; `reasonKey` mapped to host-dictionary copy with English fallback |
+| Malformed remote catalog fetched by admin or beat | Request/beat never crashes; typed error returned/recorded; last-good and admin status remain readable | Effective catalog unchanged (last-good → bundled) | `integration_catalog.refresh_failed` |
+| Source URL changed while a guarded fetch is in flight | Fetch is discarded after re-locking and re-reading the fresh source/state (`409 catalog_source_changed` for manual refresh) | New source applies; last-good kept until a verified fetch | `integration_catalog.source_updated` for the change |
+
+**What is never leaked.**
+
+- `GET /api/v1/integrations/catalog` returns only the caller's own overlay for
+  the requested `patient_id` (scoped exactly like `/integrations/active`), with
+  `Cache-Control: private, no-store`; the bridge `GET /catalog` is scoped
+  strictly to the bridge integration row's `(tenant_id, user_id, patient_id)`
+  and requires `patient:read` plus live patient reach. No tenant configuration,
+  credentials/secrets, tokens, other patients' rows or PHI appear in either
+  response, the admin source status or the catalog state cache.
+- Audit rows and `lastError` carry ids, digests, keyIds, typed codes and
+  bounded safe messages — never raw exception text, raw remote payload text,
+  credential material or URL credentials.
+- Catalog strings are plain text; icons/screenshots are bundled asset ids
+  served same-origin (PNG/WebP only); links are typed and host-allowlisted
+  (same-origin relative paths or https store/vendor hosts); clients never
+  fetch catalog-supplied remote URLs or render catalog text as HTML/Markdown.
+
+**Known residuals.**
+
+- **Eventual revocation consistency:** revocations apply at startup, the next
+  successful refresh/import or a manual refresh (bounded by the beat interval
+  or a core upgrade for bundled revocations). A stale last-good document
+  lacking a brand-new remote revocation stays effective until the next
+  verified refresh; an instance already mid-sync can finish its current
+  operation.
+- **Per-process refresh throttle:** the 6 req/min token bucket is in-process
+  (each worker process keeps its own bucket); cross-process manual refresh
+  throughput is bounded by the DB-backed 60 s minimum interval and the Redis
+  single-flight lock, and a Redis outage degrades single-flight to
+  best-effort (row locking still serializes state writes).
+- **T1 update notice is display-only:** a newer catalog version for a bundled
+  integration reports `updateAvailable` / `requiresCoreUpgrade`; there is no
+  in-place update/rollback — the newer code arrives only with a core upgrade.
+- **`catalogMismatch` is defence-in-depth:** production manifest-digest
+  disagreement is refused at whole-document verification
+  (`catalog_manifest_digest_mismatch`) before a payload exists; the entry flag
+  and `catalog_entry_mismatch` refusal only guard a verifier-bypassed or
+  resolved entry.
+- **Monotone revocations and forced import:** `knownRevocations` is never
+  removed by a new document, a forced import or `reset`; a dedicated audited
+  clearing action is not exposed in this release. Only an explicit audited
+  `force=true` import can install older metadata (revocations still merge
+  monotonically). No cryptographic freshness attestation exists beyond the
+  signed `generatedAt`/`catalogVersion` ordering.
+- **Signer compromise / trust-anchor changes:** rotation, emergency key
+  revocation and entry revocation require a reviewed core release for bundled
+  artifacts; a compromised signer can mislead display text/device statuses
+  within allowlists or revoke entries, but cannot ship code/config, change
+  permission definitions or bypass asset/link allowlists. See the
+  [signing key rotation and revocation runbook](../backend/app/extensions/catalog/KEY_ROTATION.md).
+- **Air-gapped / self-hosted networks:** remote refresh is off by default;
+  leave the source `bundled` or use offline import. Note the catalog fetch
+  cannot be relaxed by `INTEGRATION_ALLOW_PRIVATE` / `INTEGRATION_ALLOWED_HOSTS`
+  / `INTEGRATION_BLOCK_PRIVATE_RANGES` by design.
 
 ### Surfaces
 
@@ -329,7 +514,26 @@ registry reload.
   bundled `devices.json`/catalog (unknown response fields are ignored).
 - `GET /api/v1/admin/integrations/catalog/source` — safe source config and
   derived status (no envelope, no secrets); `POST` updates it; `POST
-  /refresh`/`/import`/`/reset` perform the guarded operations above.
+  /refresh`/`/import`/`/reset` perform the guarded operations above. These
+  catalog-admin operations are API routes in this release; the admin
+  Integrations screen continues to manage global enable/disable.
+- **Web UX:** **Settings → Integrations** loads `GET /api/v1/integrations/catalog`
+  with loading/empty/error states and a typed `503 catalog_unavailable`
+  fallback to `/available` + `/active`; official entries show available,
+  installing, installed, paused, T1 core-upgrade notice, incompatible, revoked
+  (host-dictionary `reasonKey` copy with generic English fallback) and failed
+  states, the **Details → Permissions → Configure → Done** flow, pause/resume,
+  uninstall retention summary and the instance diagnostics panel (last run,
+  error class, backoff/rate-limit/circuit state). A grouped, searchable,
+  filterable **device catalog** section shows per-platform routes and setup
+  steps, validated companion-app/catalog links and cloud-route one-click
+  connect.
+- **Android UX:** `Profile › Devices & apps` shows Health Connect connected
+  apps plus the supported device catalog, with the generated bundled copy as
+  the offline fallback and a signed bridge `GET /catalog` refresh (cached
+  last-good overlay, stale notice on failed refresh, silent bundled fallback
+  when the route is absent, the kill-switch is off or the response is
+  unavailable). See [Mobile Sync](MOBILE_SYNC.md) for the refresh/cache rules.
 
 ### Install, permissions and lifecycle (official bundled entries)
 

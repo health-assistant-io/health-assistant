@@ -29,13 +29,15 @@ The mental model in three bullets:
   pipeline maps, dedups and persists them — a provider never touches a
   table directly.
 
-## The five bundled extensions
+## The bundled extensions
 
 | Extension | id (kind) | Demonstrates |
 |---|---|---|
 | Developer Dummy Data | `dev-dummy` (bridge) | The full surface: pull/push, inbound webhook, two-way API, chat tools, notifications, clinical events, examinations, catalog/HITL proposals, documents. The reference provider and the contract test-bed. |
 | Health Assistant Bridge | `health-assistant-bridge` (bridge) | The signed two-way API for mobile/headless clients + the published sub-API schema; official Python/TypeScript/Kotlin client SDKs ship beside it. |
 | FHIR Server (Hospital Sync) | `fhir-server` (connector) | SMART-on-FHIR OAuth (PKCE + dynamic client registration), tokenless FHIR, pull and push (conditional update). |
+| FHIR Client (Keyed Pull) | `fhir-client` (connector) | Pull-only FHIR R4 client against a static access token, with per-resource cursors and sealed credentials. |
+| Withings | `withings` (connector) | OAuth2 partner-app connector (sealed `oauth2` slot, refresh-before-pull) pulling measures plus activity and sleep summaries/stage series. |
 | MCP Client | `mcp-client` (connector) | An MCP client connection — remote tools exposed to the chat assistant. |
 | Universal Webhook | `webhook` (bridge) | The generic inbound webhook receiver with reusable parsers. |
 

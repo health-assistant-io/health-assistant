@@ -20,7 +20,11 @@ Work through the layers:
 1. **Client id/secret** — confirm both against the Withings partner
    console (a typo fails the exchange, not the redirect).
 2. **Callback URL** — the partner app must register your deployment's
-   `…/api/v1/integrations/withings/oauth/callback` address exactly.
+   exact `{APP_URL}/api/v1/integrations/withings/oauth/callback` address
+   (for example
+   `https://health.example.org/api/v1/integrations/withings/oauth/callback`).
+   Confirm `APP_URL` is the canonical public base URL and matches the URL
+   registered in the Withings partner console character for character.
 3. **Check Connection** — reports the first broken layer (config,
    credential, Withings reachability).
 
@@ -56,8 +60,8 @@ Connection** for the recorded scope and read the Debug pull logs.
 
 Withings' free partner app tier is limited to about **10 linked users**.
 Each self-hosted administrator registers their own partner app with the
-deployment's callback URL
-(`…/api/v1/integrations/withings/oauth/callback`).
+deployment's exact callback URL
+(`{APP_URL}/api/v1/integrations/withings/oauth/callback`).
 
 ## The sync log mentions rejected measurements
 
@@ -72,3 +76,8 @@ status; the rest of the pull is unaffected.
 honors the provider's retry hint: the failure is recorded with a
 `next_retry_at` backoff and the next cycle resumes automatically — no
 action needed.
+
+## Related
+
+- [Overview](overview.md) · [Connection](connection.md) · [Pull](pull.md) ·
+  [Security](security.md)

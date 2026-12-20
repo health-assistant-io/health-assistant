@@ -20,7 +20,7 @@
           "id": "connection",
           "file": "connection.md",
           "title": "Connection & Authorization",
-          "description": "Connect a Withings account through your own Withings partner app: client id, the sealed client secret, the OAuth consent round-trip, the account binding, and what Check Connection validates.",
+          "description": "Connect a Withings account through your own Withings partner app: client id, the self-hosted callback URL ({APP_URL}/api/v1/integrations/withings/oauth/callback), the sealed client secret, the OAuth consent round-trip, the account binding, and what Check Connection validates.",
           "audience": "user"
         }
       ]
@@ -56,7 +56,7 @@
           "id": "troubleshooting",
           "file": "troubleshooting.md",
           "title": "Troubleshooting",
-          "description": "Diagnose a Withings integration: reconnect prompts after a revoked authorization, a pending instance that never authorizes, empty pulls, unmapped measure types, hostile-payload rejections and rate-limit backoff.",
+          "description": "Diagnose a Withings integration: reconnect prompts after a revoked authorization, a pending instance that never authorizes, callback URL mismatches, missing sleep/activity scope, empty pulls, unmapped measure types, hostile-payload rejections and rate-limit backoff.",
           "audience": "user"
         }
       ]

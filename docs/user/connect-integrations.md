@@ -7,8 +7,11 @@ Health Assistant — nothing third-party is loaded into your server.
 
 ## The catalog
 
-**Settings → Integrations** lists what's available. Seven integrations
-ship today:
+**Settings → Integrations** lists what's available from the server's
+signed official catalog (bundled with the image; a system admin can opt
+into a signed remote source or import one offline — see the
+[Integrations Framework](../INTEGRATIONS_FRAMEWORK.md#catalog-operations-runbook)).
+Seven integrations ship today:
 
 | Integration | What it does |
 |---|---|
@@ -16,25 +19,62 @@ ship today:
 | Health Assistant Bridge | A signed two-way connection for your mobile app or custom client |
 | FHIR Server (Hospital Sync) | Connects to a hospital EHR via OAuth2 (SMART-on-FHIR) or a tokenless local FHIR server |
 | FHIR Client (Keyed Pull) | Pulls records from an external FHIR R4 server that issues a static access token |
-| Withings | Pulls your Withings scale, blood-pressure monitor and tracker measurements through your own Withings partner app (OAuth2) |
+| Withings | Pulls your Withings scale, blood-pressure monitor, heart-rate/SpO2/temperature measures, activity summaries and sleep summaries/stages through your own Withings partner app (OAuth2) |
 | MCP Client | Exposes an external tool server's tools to the AI assistant |
 | Universal Webhook | Receives signed webhooks from any sender you control |
+
+A **device catalog** section on the same page lists supported wearable and
+home-medical device models grouped by category (searchable and filterable).
+Each device shows its connection route per platform — Health Connect relay
+(via the vendor companion app), cloud connector, Gadgetbridge, Apple Health
+export or HealthKit — and its status, setup steps, and a validated companion
+app store link. Cloud routes open the vendor integration's install flow in
+one click; relay devices explain the companion app + Health Connect setup.
+No vendor logos or remote assets are loaded — icons are bundled.
 
 ## Connecting — the flow
 
 1. **Open the integration** from the catalog and read its documentation
    (each card carries a Documentation dialog with setup guidance).
-2. **Create an instance** — a connection bound to one patient. A user
+2. **Review permissions** — the official catalog's install flow is
+   **Details → Permissions → Configure → Done**. The permission prompt is
+   derived only from the bundled integration manifest (capabilities and data
+   classes), never from catalog display text. A new capability added by an
+   upgrade requires fresh consent; unchanged grants carry over; a denial
+   blocks enabling the integration until it is granted.
+3. **Create an instance** — a connection bound to one patient. A user
    with several patients (or several wearable accounts) creates one
    instance each; per-user limits apply per integration.
-3. **Fill the config form** — what it asks depends on the integration:
+4. **Fill the config form** — what it asks depends on the integration:
    an instance name, a sync interval, which metrics to generate, or only
    a server URL for OAuth integrations.
-4. **Authorize** (OAuth integrations only) — the instance sits in
+5. **Authorize** (OAuth integrations only) — the instance sits in
    *pending* with an "Authorize" banner until the server's OAuth
    round-trip finishes with the upstream.
-5. **Sync** — "Sync now" pulls immediately; the background cycle
+6. **Sync** — "Sync now" pulls immediately; the background cycle
    thereafter follows each instance's own interval.
+
+## Pausing, resuming and uninstalling
+
+- **Pause** stops syncing and machine traffic for that instance while
+  keeping its records and configuration; the integration list shows it as
+  *paused*. **Resume** re-checks revocation, compatibility and consent
+  before re-enabling.
+- **Uninstall** removes the instance, its sealed credentials, sync state,
+  sync history and debug logs, and keeps stored observations/clinical
+  records, consent decisions, audit events, revoked share links and
+  deactivated mobile push targets. The confirmation states that
+  `dataRetention` split explicitly.
+- The instance's **diagnostics** panel shows the latest run, error class,
+  request count, backoff/rate-limit state and circuit-breaker state
+  (`closed` / `open` / `half_open`). When the breaker is open, background
+  retries pause until the cooldown or a probe; a manual **Sync now** is
+  allowed as a probe at most once per 60 seconds and answers a typed `429`
+  while throttled.
+- An integration revoked by the catalog can no longer be installed or
+  enabled; an already-active instance is disabled (data preserved) with a
+  localized reason. Revocation is re-checked at startup, refresh and every
+  execution path.
 
 ## Machine secrets (bridges and webhooks)
 
@@ -72,8 +112,18 @@ standard OAuth consent round-trip:
 
 - the config form asks for **your own Withings partner app's** client id
   (non-secret) and client secret (sealed on save) — you register the
-  free partner app at partner.withings.com with your deployment's
-  callback URL,
+  free partner app at partner.withings.com with your deployment's exact
+  callback URL, `{APP_URL}/api/v1/integrations/withings/oauth/callback`
+  (for example
+  `https://health.example.org/api/v1/integrations/withings/oauth/callback`;
+  set `APP_URL` to your canonical public base URL). Withings' free partner
+  tier is limited to about **10 linked users** — each self-hosted
+  administrator uses their own app,
+- the consent request asks for `user.metrics` and `user.activity`
+  (`user.activity` covers activity summaries and sleep); an instance
+  authorized before connector 1.1.0 keeps its configuration and sealed
+  credential and keeps pulling measures — click **Authorize** again to
+  grant the wider scope for sleep/activity,
 - **Authorize** runs the consent round-trip: Withings' consent page, then
   the access/refresh token pair joins the SAME sealed credential slot as
   the client secret, and the Withings account binding is recorded as

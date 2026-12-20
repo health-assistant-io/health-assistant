@@ -22,7 +22,7 @@ family law (one source: `app/extensions/polite_http.py`).
 | `path-denied` | no | Outside the root allowlist / traversal escape. Never retried with the same arguments. |
 | `net-denied` | no | The SSRF guard blocked the request (reserved range, forbidden scheme, unallowed host hop). Non-retryable config-class: logged, the instance stays ACTIVE (the historical SSRFBlock semantics). |
 | `auth` | after-config-change | Upstream rejected credentials (401/403 class) → the instance flips to **ERROR** (reconnect prompt). Never retried with the same credentials. |
-| `rate-limited` | after-delay | 429 engaged; `retry_after_seconds`/`retry_after_ms` surface the `Retry-After` payload → the worker writes a Redis cooldown key (`sync_cooldown:{integration_id}`, TTL clamped `[60s, 1h]`). |
+| `rate-limited` | after-delay | 429 engaged; `retry_after_seconds`/`retry_after_ms` surface the `Retry-After` payload → the worker writes `next_retry_at` on the instance's `integration_sync_state` rows (later of the hint and the exponential streak, capped at 1 h; backoff is data — no Redis cooldown key). |
 | `unreachable` | yes | Transport-level failure before an HTTP verdict. |
 | `protocol` | after-config-change | Wire-shape violation from the endpoint (malformed payload, unexpected content type). |
 | `provider` | yes | Upstream server failure (5xx after retries). |
@@ -51,13 +51,15 @@ answer plain-string `{"detail": "..."}` (SDKs decode both shapes —
 ## Status vocabularies
 
 **Instance status** (`UserIntegration.status`): `ACTIVE` · `PENDING`
-(awaits OAuth) · `ERROR` (auth failure; reconnect prompt).
+(awaits OAuth) · `PAUSED` (user-paused; sync beat, machine routes and
+overlay skip it) · `ERROR` (auth failure / revoked; reconnect prompt) ·
+`EXPIRED` (credential expired; reconnect prompt).
 
 **Sync status** (`sync_status` on the views + `IntegrationSyncLog`):
 `ok` → last sync succeeded · `error` → failure (with
 `consecutive_failures`) · per-run statuses `success` / `partial`
-(`dropped_invalid > 0`) / `skipped` (another sync holds the lock, or a
-rate-limit cooldown) / `failed`.
+(`dropped_invalid > 0`) / `skipped` (another sync holds the lock, or the
+backoff/circuit gate is active) / `failed`.
 
 **Bridge `bridge_features` (closed, append-only):** `exam_enrichment` ·
 `ai_assistant` · `ai_streaming` · `device_catalog`. Absence of a flag = feature
@@ -110,8 +112,10 @@ map** (`validate_and_filter_observations` +
 docs / 50 MiB/sync) → `pull_medications` / `pull_allergies` /
 `pull_immunizations` → `get_notifications` (≥1 persisted observation) →
 `push_data` (declared `push`) → `IntegrationSyncLog` + `last_synced_at`
-stamp → commit. Redis locks: `sync_lock:{iid}` around runs,
-`sync_cooldown:{iid}` after rate-limits.
+stamp → commit. Redis lock: `sync_lock:{iid}` around runs. Rate-limit and
+failure backoff are DATA on `integration_sync_state` (`next_retry_at`,
+`consecutive_failures`), including the derived circuit breaker — no
+`sync_cooldown` key.
 
 ## Settings knobs (env)
 
@@ -119,16 +123,16 @@ stamp → commit. Redis locks: `sync_lock:{iid}` around runs,
 |---|---|---|
 | `HA_DATA_KEY` (+ `_PREVIOUS` ring) | — (dev: ephemeral) | The Fernet at-rest key for every secret slot |
 | `INTEGRATION_MAX_TOOLS_PER_SESSION` | 20 | Integration tools merged per chat turn |
-| `INTEGRATION_ALLOWED_HOSTS` | `""` | SSRF escape hatch (extra allowed hosts) |
-| `INTEGRATION_BLOCK_PRIVATE_RANGES` | `true` | SSRF private-range posture |
-| `INTEGRATION_ALLOW_PRIVATE` | `false` | SSRF private allow (trusted LAN targets) |
+| `INTEGRATION_ALLOWED_HOSTS` | `""` | SSRF escape hatch (extra allowed hosts; never applies to the official catalog fetch) |
+| `INTEGRATION_BLOCK_PRIVATE_RANGES` | `true` | SSRF private-range posture (catalog fetch always blocks private ranges) |
+| `INTEGRATION_ALLOW_PRIVATE` | `false` | SSRF private allow (trusted LAN targets; no effect on the official catalog fetch) |
+| `BRIDGE_CATALOG_ENABLED` | `false` | Signed bridge `GET /catalog` kill-switch (off → typed `404 feature_disabled`; advertised as `surface_flags.catalog` when on) |
 | `INTEGRATION_MAX_PROPOSALS_PER_SYNC` | 50 (module constant) | Catalog-proposal cap per sync |
 | `INTEGRATION_MAX_HITL_PROPOSALS_PER_SYNC` | 20 (module constant) | HITL cap per sync |
 | `INTEGRATION_MAX_DOCS_PER_SYNC` | 20 (module constant) | Document cap per sync |
 | `INTEGRATION_MAX_DOC_BYTES_PER_SYNC` | 50 MiB (module constant) | Document byte cap per sync |
 | `HA_RATELIMIT_AI` | 30/5min | The web + bridge AI budget (0 = disabled) |
 | `MCP_*` | see the MCP table | MCP Client limits/errors/allowlist (mcp_client docs) |
-| `INTEGRATION_RATE_LIMIT_*` | — | rate-limit cooldown window constants (sync service) |
 
 ## The driver cadence (workers)
 
@@ -139,6 +143,11 @@ stamp → commit. Redis locks: `sync_lock:{iid}` around runs,
   beat — their ingestion is push-driven by design.
 - Manual "Sync Now" and the beat share `run_sync`; the Redis lock makes
   concurrency safe rather than double-writing.
+- The official catalog has its own hourly beat (`refresh_integration_catalog`):
+  it refreshes only `remote` sources with `autoRefresh` enabled, honours
+  `refreshIntervalMinutes` (default 360), and is single-flight via the Redis
+  `integration_catalog:refresh` lock. A manual admin refresh is throttled to
+  one per 60 s (`429 catalog_refresh_rate_limited`).
 
 ## Where to read the code
 

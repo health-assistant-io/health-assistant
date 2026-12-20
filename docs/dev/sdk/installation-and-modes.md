@@ -54,7 +54,7 @@ Consequently:
 
 - **Enabled by default** (`admin-curated`): `SystemIntegration.is_enabled`
   defaults to available; an explicit false row skips the domain at boot
-  (`admin → integrations` in the UI; `POST /api/v1/integrations/admin/{domain}/enable|disable`
+  (`admin → integrations` in the UI; `POST /api/v1/admin/integrations/{domain}/enable|disable`
   server-side vs `GET /available`+`/active`).
 - The config-flow endpoints refuse **disabled** domains with
   `400 Integration is not enabled by system admin.`
