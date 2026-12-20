@@ -30,7 +30,8 @@
         "null"
       ],
       "maxLength": 500,
-      "pattern": "^/(?!/)"
+      "pattern": "^/(?!/)(?!.*(?:\\\\|[\\s\\u0000-\\u001f\\u007f-\\u009f]))(?!.*%(?:0[0-9a-fA-F]|1[0-9a-fA-F]|20|2[fF]|5[cC]|7[fF]))",
+      "$comment": "Same-origin authenticated path or null; same rule as the envelope. Rejects backslashes, whitespace/control characters, percent-encoded controls/separators and external URLs."
     }
   }
 }

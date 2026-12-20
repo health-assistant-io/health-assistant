@@ -117,6 +117,44 @@
         },
         "updatedAt": "2026-12-08T12:00:00Z"
       }
+    },
+    {
+      "name": "study-avatar-query",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/api/v1/me/profile/avatar?v=0f2b9f4e",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "study-empty-full-name",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
     }
   ],
   "validSummary": [
@@ -136,6 +174,15 @@
         "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
         "displayName": "Alex",
         "avatarUrl": "/api/v1/me/profile/avatar"
+      }
+    },
+    {
+      "name": "summary-avatar-query",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": "/api/v1/me/profile/avatar?v=0f2b9f4e"
       }
     }
   ],
@@ -351,6 +398,25 @@
       }
     },
     {
+      "name": "details-missing-product",
+      "reason": "missing required property 'product'",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
       "name": "unknown-product",
       "reason": "not in enum",
       "doc": {
@@ -389,6 +455,341 @@
         },
         "updatedAt": "2026-12-08"
       }
+    },
+    {
+      "name": "avatar-backslash",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/\\evil.example/x",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-encoded-backslash",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/%5Cevil.example/x",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-control-char",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/api/\u0001avatar",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-newline",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/api/\navatar",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-whitespace",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/api/ avatar",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-encoded-newline",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/api/%0aavatar",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-protocol-relative",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "//evil.example/x",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "avatar-encoded-slash",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": "/%2f%2fevil.example/x",
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "displayName-too-long",
+      "reason": "longer than maxLength 160",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "fullName-too-long",
+      "reason": "longer than maxLength 200",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "bio-too-long",
+      "reason": "longer than maxLength 2000",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "bad-email",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "not-an-email",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "timezone-alias-est",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "EST",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "timezone-alias-gmt",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "GMT",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "timezone-alias-cet",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "CET",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study"
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
+      "name": "details-too-many-keys",
+      "reason": "more than maxProperties 16",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "Europe/Athens",
+        "links": [],
+        "details": {
+          "schemaVersion": 1,
+          "product": "study",
+          "key1": 1,
+          "key2": 2,
+          "key3": 3,
+          "key4": 4,
+          "key5": 5,
+          "key6": 6,
+          "key7": 7,
+          "key8": 8,
+          "key9": 9,
+          "key10": 10,
+          "key11": 11,
+          "key12": 12,
+          "key13": 13,
+          "key14": 14,
+          "key15": 15
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
     }
   ],
   "invalidSummary": [
@@ -411,6 +812,36 @@
         "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
         "displayName": "Alex",
         "avatarUrl": null
+      }
+    },
+    {
+      "name": "summary-avatar-backslash",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": "/\\evil.example/x"
+      }
+    },
+    {
+      "name": "summary-avatar-control",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": "/api/\u0000avatar"
+      }
+    },
+    {
+      "name": "summary-avatar-whitespace",
+      "reason": "does not match pattern",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "avatarUrl": "/api/ avatar"
       }
     }
   ]
