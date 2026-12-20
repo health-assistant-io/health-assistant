@@ -120,27 +120,37 @@
     {
       "method": "POST",
       "name": "import_catalog_document_api_v1_admin_integrations_catalog_import_post",
-      "path": "/api/v1/admin/integrations/catalog/import"
+      "path": "/api/v1/admin/integrations/catalog/import",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "refresh_catalog_now_api_v1_admin_integrations_catalog_refresh_post",
-      "path": "/api/v1/admin/integrations/catalog/refresh"
+      "path": "/api/v1/admin/integrations/catalog/refresh",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "reset_catalog_source_api_v1_admin_integrations_catalog_reset_post",
-      "path": "/api/v1/admin/integrations/catalog/reset"
+      "path": "/api/v1/admin/integrations/catalog/reset",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_source_api_v1_admin_integrations_catalog_source_get",
-      "path": "/api/v1/admin/integrations/catalog/source"
+      "path": "/api/v1/admin/integrations/catalog/source",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "update_catalog_source_api_v1_admin_integrations_catalog_source_post",
-      "path": "/api/v1/admin/integrations/catalog/source"
+      "path": "/api/v1/admin/integrations/catalog/source",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
@@ -2890,12 +2900,16 @@
     {
       "method": "GET",
       "name": "get_integration_catalog_api_v1_integrations_catalog_get",
-      "path": "/api/v1/integrations/catalog"
+      "path": "/api/v1/integrations/catalog",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
       "name": "get_catalog_asset_api_v1_integrations_catalog_assets__asset_id__get",
-      "path": "/api/v1/integrations/catalog/assets/{asset_id}"
+      "path": "/api/v1/integrations/catalog/assets/{asset_id}",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
@@ -2963,12 +2977,16 @@
     {
       "method": "GET",
       "name": "get_integration_diagnostics_api_v1_integrations_instance__integration_id__diagnostics_get",
-      "path": "/api/v1/integrations/instance/{integration_id}/diagnostics"
+      "path": "/api/v1/integrations/instance/{integration_id}/diagnostics",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "pause_integration_api_v1_integrations_instance__integration_id__pause_post",
-      "path": "/api/v1/integrations/instance/{integration_id}/pause"
+      "path": "/api/v1/integrations/instance/{integration_id}/pause",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
@@ -2994,7 +3012,9 @@
     {
       "method": "POST",
       "name": "resume_integration_api_v1_integrations_instance__integration_id__resume_post",
-      "path": "/api/v1/integrations/instance/{integration_id}/resume"
+      "path": "/api/v1/integrations/instance/{integration_id}/resume",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
@@ -3062,12 +3082,16 @@
     {
       "method": "GET",
       "name": "get_integration_consent_api_v1_integrations__domain__consent_get",
-      "path": "/api/v1/integrations/{domain}/consent"
+      "path": "/api/v1/integrations/{domain}/consent",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "POST",
       "name": "record_integration_consent_api_v1_integrations__domain__consent_post",
-      "path": "/api/v1/integrations/{domain}/consent"
+      "path": "/api/v1/integrations/{domain}/consent",
+      "route_class": "session",
+      "source": "router"
     },
     {
       "method": "GET",
