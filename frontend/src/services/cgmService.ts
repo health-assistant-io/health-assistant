@@ -30,8 +30,8 @@ export interface CgmBurdenStat extends CgmRangeStat {
 
 export interface CgmMetrics {
   meanGlucose: number;
-  standardDeviation: number;
-  coefficientOfVariationPercent: number;
+  standardDeviation: number | null;
+  coefficientOfVariationPercent: number | null;
   gmi: CgmGmi;
   timeInRange: CgmRangeStat;
   timeBelowRange: {

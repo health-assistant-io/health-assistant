@@ -79,6 +79,61 @@ describe('AgpChart', () => {
     expect(screen.getByText('Target range 70–180')).toBeInTheDocument();
   });
 
+  it('reflects overridden thresholds in the legend and reference lines', () => {
+    render(
+      <AgpChart
+        bins={makeAgpBins()}
+        thresholds={{
+          veryLow: 50,
+          low: 65,
+          high: 190,
+          veryHigh: 260,
+          unit: 'mg/dL',
+        }}
+        unit="mg/dL"
+      />,
+    );
+
+    expect(screen.getByText('Target range 65–190')).toBeInTheDocument();
+    const lowLine = screen.getByTestId('agp-threshold-low');
+    const highLine = screen.getByTestId('agp-threshold-high');
+    expect(lowLine.parentElement).toHaveTextContent('Below 65');
+    expect(highLine.parentElement).toHaveTextContent('Above 190');
+    expect(Number(lowLine.getAttribute('y1'))).toBeGreaterThan(
+      Number(highLine.getAttribute('y1')),
+    );
+  });
+
+  it('renders all 48 bins with null statistics and em dashes in the table', async () => {
+    const user = userEvent.setup();
+    const nullBins = makeAgpBins().map(bin => ({
+      ...bin,
+      count: 0,
+      p10: null,
+      p25: null,
+      p50: null,
+      p75: null,
+      p90: null,
+      mean: null,
+    }));
+    render(
+      <AgpChart bins={nullBins} thresholds={THRESHOLDS} unit="mg/dL" />,
+    );
+
+    expect(screen.getByRole('img')).toBeInTheDocument();
+    expect(screen.getAllByTestId('agp-bin')).toHaveLength(48);
+    expect(screen.queryByTestId('agp-band-p10-p90')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agp-band-p25-p75')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agp-median-line')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Show AGP data table' }));
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(49);
+    expect(within(table).getAllByText('—')).toHaveLength(288);
+    expect(within(table).getByText('00:00–00:30')).toBeInTheDocument();
+    expect(within(table).getByText('23:30–24:00')).toBeInTheDocument();
+  });
+
   it('toggles an accessible 48-row data table from the keyboard', async () => {
     const user = userEvent.setup();
     renderChart();

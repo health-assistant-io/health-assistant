@@ -1602,6 +1602,7 @@
       "error_invalid_window": "所选时间窗口无效。请选择 1 到 90 天。",
       "error_invalid_timezone": "时区无效。请检查浏览器时区后重试。",
       "error_invalid_thresholds": "血糖阈值无效。",
+      "error_reading_limit_exceeded": "此血糖分析请求超出了支持的读数上限。请选择更短的时段。",
       "error_generic": "无法加载血糖分析。请重试。",
       "empty_title": "此期间没有血糖读数",
       "empty_body": "所选窗口中没有已存储的血糖读数。请记录或同步读数后重试。",

@@ -102,8 +102,10 @@ export const CgmAnalyticsTab: React.FC<CgmAnalyticsTabProps> = ({
         return t('biomarkers.cgm.error_invalid_timezone');
       case 'cgm_invalid_thresholds':
         return t('biomarkers.cgm.error_invalid_thresholds');
+      case 'cgm_reading_limit_exceeded':
+        return t('biomarkers.cgm.error_reading_limit_exceeded');
       default:
-        return error.message || t('biomarkers.cgm.error_generic');
+        return t('biomarkers.cgm.error_generic');
     }
   }, [error, t]);
 

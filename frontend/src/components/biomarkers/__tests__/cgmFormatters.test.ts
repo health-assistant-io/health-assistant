@@ -23,9 +23,11 @@ describe('cgmFormatters', () => {
   it('formats numbers, percents, glucose and GMI safely', () => {
     expect(formatNumber(1234.6, 0)).toBe('1,235');
     expect(formatNumber(null)).toBe('—');
+    expect(formatNumber(null, 1)).toBe('—');
     expect(formatNumber(Number.NaN, 1)).toBe('—');
     expect(formatPercent(72.5, 1)).toBe('72.5%');
     expect(formatPercent(undefined)).toBe('—');
+    expect(formatPercent(null, 1)).toBe('—');
     expect(formatGlucose(118.4, 'mg/dL', 0)).toBe('118 mg/dL');
     expect(formatGmi(6.4)).toBe('6.4%');
   });

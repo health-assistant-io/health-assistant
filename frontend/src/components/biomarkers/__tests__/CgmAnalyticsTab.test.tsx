@@ -108,7 +108,7 @@ describe('CgmAnalyticsTab', () => {
     expect(screen.getByText('Mean glucose')).toBeInTheDocument();
     expect(screen.getByText('118 mg/dL')).toBeInTheDocument();
     expect(screen.getByText('6.4%')).toBeInTheDocument();
-    expect(screen.getByText('Reliable estimate — 21 days with data')).toBeInTheDocument();
+    expect(screen.getByText('Reliable estimate — days with data: 21')).toBeInTheDocument();
     expect(
       screen.getByText('GMI is an estimate derived from mean glucose, not a lab HbA1c.'),
     ).toBeInTheDocument();
@@ -165,6 +165,7 @@ describe('CgmAnalyticsTab', () => {
     renderTab();
 
     expect(await screen.findByText('Target range 65–190 mg/dL')).toBeInTheDocument();
+    expect(screen.getByText('Target range 65–190')).toBeInTheDocument();
     expect(screen.getAllByText('Below 65').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Below 50').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Above 190').length).toBeGreaterThanOrEqual(2);
@@ -186,14 +187,32 @@ describe('CgmAnalyticsTab', () => {
     renderTab();
 
     expect(
-      await screen.findByText('Low confidence — 6 days with data (14+ recommended)'),
+      await screen.findByText('Low confidence — days with data: 6 (14+ recommended)'),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Reliable estimate — 6 days with data'),
+      screen.queryByText('Reliable estimate — days with data: 6'),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText('GMI is an estimate derived from mean glucose, not a lab HbA1c.'),
     ).toBeInTheDocument();
+  });
+
+  it('renders an em dash for null single-reading SD and CV', async () => {
+    getCgmAnalyticsMock.mockResolvedValueOnce(
+      makeCgmResponse({
+        metrics: makeCgmMetrics({
+          standardDeviation: null,
+          coefficientOfVariationPercent: null,
+        }),
+      }),
+    );
+    renderTab();
+
+    expect(await screen.findByText('Time in range')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.getByText('SD — mg/dL')).toBeInTheDocument();
+    const cvLabel = screen.getByText('CV');
+    expect(cvLabel.parentElement).toHaveTextContent('—');
   });
 
   it('renders the AGP chart when available and expands its data table', async () => {
@@ -320,6 +339,10 @@ describe('CgmAnalyticsTab', () => {
   it.each([
     ['cgm_invalid_timezone', 'The time zone is invalid. Check your browser time zone and try again.'],
     ['cgm_invalid_thresholds', 'The glucose thresholds are invalid.'],
+    [
+      'cgm_reading_limit_exceeded',
+      'This glucose analytics request exceeds the supported reading limit. Choose a shorter period.',
+    ],
   ])('maps typed 400 code %s to localized copy', async (code, copy) => {
     getCgmAnalyticsMock.mockRejectedValueOnce({
       response: { status: 400, data: { detail: { code, message: 'server detail' } } },
@@ -329,7 +352,7 @@ describe('CgmAnalyticsTab', () => {
     expect(alert).toHaveTextContent(copy);
   });
 
-  it('renders an unknown server message as plain text and falls back when absent', async () => {
+  it('uses localized generic copy for unknown error codes instead of raw server text', async () => {
     getCgmAnalyticsMock.mockRejectedValueOnce({
       response: {
         status: 400,
@@ -340,7 +363,8 @@ describe('CgmAnalyticsTab', () => {
     });
     const { container } = renderTab();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('<img src=x onerror=alert(1)>');
+    expect(alert).toHaveTextContent('Unable to load glucose analytics. Try again.');
+    expect(alert).not.toHaveTextContent('<img src=x onerror=alert(1)>');
     expect(container.querySelector('img')).toBeNull();
   });
 
