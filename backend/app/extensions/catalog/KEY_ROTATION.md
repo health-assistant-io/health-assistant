@@ -52,11 +52,21 @@ laptop: only the org's release signing environment holds them.
   is read-only in the image). Tests use synthetic fixture keys/anchors only;
   fixture keys never appear in the production anchor.
 
-## 2. Provisional key to production key (HITL-1)
+## 2. Production key provisioning (HITL-1 — completed 2026-12-20)
 
-The shipped anchor currently carries the provisional development/test key
-`catalog-2026-12-19-a` (`status: "active"`). **Before any release signing the
-release owner must provision the production Ed25519 key pair (HITL-1):**
+The production Ed25519 key pair for the release owner was provisioned and
+recorded in `trust-anchor.json`:
+
+- `catalog-2026-12-20-a` — `status: "active"`, `notBefore:
+  2026-12-20T00:00:00Z`, `notAfter: null`, public key
+  `wz-IwEyJZKfHwk6c_pvSP0X-Jg_5LA86QsNKhDwHg2Y`; the bundled catalog is signed
+  with this key (private key held in the release owner's secret store, never
+  in the repository/image/logs/database).
+- `catalog-2026-12-19-a` — the provisional development key, now
+  `status: "revoked"`; it must never sign a release artifact.
+
+**Any future key provisioning or replacement follows the same procedure
+(HITL-1 re-run):**
 
 1. Generate the production Ed25519 key pair in the org's approved offline /
    release environment. Store the private key in the release secret store
