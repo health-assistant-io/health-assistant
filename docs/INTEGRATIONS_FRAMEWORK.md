@@ -244,6 +244,22 @@ registry reload.
   manifest-listed PNG/WebP files from the bundled asset directory (id regex,
   resolved-path confinement, size/sha256 checks); unknown/traversal ids answer
   typed 404.
+- Signed bridge `GET /catalog` (`_api_catalog` in
+  `builtin/health_assistant_bridge/provider.py`) — HMAC-authenticated through
+  the existing API proxy, behind the `BRIDGE_CATALOG_ENABLED` kill-switch
+  (default off → typed `404 feature_disabled`; advertised as
+  `surface_flags.catalog` and `bridge_features.device_catalog`). Returns the
+  flattened verified catalog + embedded device catalog + `{integrationId,
+  enabled, status}` overlay scoped strictly to the bridge integration row's
+  `(tenant_id, user_id, patient_id)`; requires `patient:read` and live patient
+  reach (hidden 404 outside reach), `catalogEtag` is the canonical response
+  SHA-256, the response budget is ≤256 KiB (`503 catalog_unavailable`), and no
+  tenant config, credentials, other patients or PHI are included. Regenerated
+  in the same commit: bridge schema/OpenAPI/fixtures, `route-methods.json`,
+  Python/Kotlin/TS model layers, SDK clients and the golden
+  `integrations/health-assistant-bridge/conformance/fixtures/catalog.json`.
+  Old cores omit the route; clients treat it as unreported and use their
+  bundled `devices.json`/catalog (unknown response fields are ignored).
 - `GET /api/v1/admin/integrations/catalog/source` — safe source config and
   derived status (no envelope, no secrets); `POST` updates it; `POST
   /refresh`/`/import`/`/reset` perform the guarded operations above.

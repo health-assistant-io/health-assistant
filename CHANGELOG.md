@@ -13,6 +13,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Signed bridge `GET /catalog` route for the mobile app (ADR-0089 W5).**
+  Added `_api_catalog` to the bridge route table (HMAC-authenticated through
+  the existing API proxy) behind the new `BRIDGE_CATALOG_ENABLED` kill-switch
+  (default off → typed `404 feature_disabled`; advertised as
+  `surface_flags.catalog` and `bridge_features.device_catalog`). Returns the
+  flattened verified official catalog + embedded device catalog + `{integrationId,
+  enabled, status}` installed overlay scoped strictly to the bridge
+  integration row's `(tenant_id, user_id, patient_id)`, requiring
+  `patient:read` and live patient reach (hidden 404 outside reach). Includes
+  T1 `updateAvailable`/`requiresCoreUpgrade` notice fields (consumed
+  defensively), `catalogDigest` matching the web catalog, `catalogEtag` as
+  the canonical response SHA-256, a ≤256 KiB response budget (`503
+  catalog_unavailable`), and no tenant config, credentials, other patients,
+  PHI or raw error detail. Registered `catalog`/`device_catalog` in the
+  bridge feature vocabulary, added a golden fixture at
+  `integrations/health-assistant-bridge/conformance/fixtures/catalog.json`,
+  regenerated the bridge schema/OpenAPI/fixtures, `route-methods.json`,
+  Python/Kotlin/TS model layers and SDK clients (including the pre-existing
+  unmapped summary/share-links route methods), and documented old-core
+  tolerance (missing route → bundled catalog fallback, unknown fields
+  ignored).
 - **Official signed integration catalog service, guarded refresh/import and
   catalog API.** Added `services/integration/catalog_service.py` with effective
   resolution (verified last-good cache → verified bundled catalog → typed

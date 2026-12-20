@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 140,
+  "componentCount": 151,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -54,6 +54,56 @@
       "ts": "L2"
     },
     "BridgeStatus": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "CatalogCompanionApp": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogCompanionApps": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogCompat": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogDevice": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogDeviceRoute": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogDisplay": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogInstalledIntegration": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogIntegration": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogLink": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CatalogResponse": {
       "kotlin": "L2",
       "python": "L2",
       "ts": "L2"
@@ -154,6 +204,11 @@
       "ts": "L2"
     },
     "DeltaFrame": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "DeviceCatalog": {
       "kotlin": "L1",
       "python": "L1",
       "ts": "L1"

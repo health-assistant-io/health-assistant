@@ -398,7 +398,7 @@ def _authored_components(extracted):
                     ),
                     {"type": "null"},
                 ],
-                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
+                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants, catalog). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
             },
         },
         required=["status"],
@@ -410,8 +410,20 @@ def _authored_components(extracted):
             "latest_sdks": {"python": "1.4.0", "ts": "1.4.0", "kotlin": "0.6.0"},
             "frontend_base_url": "http://localhost:3000",
             "server_version": "1.7.0",
-            "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming"],
-            "surface_flags": ["timeline", "search", "summary", "share_links", "grants"],
+            "bridge_features": [
+                "exam_enrichment",
+                "ai_assistant",
+                "ai_streaming",
+                "device_catalog",
+            ],
+            "surface_flags": [
+                "timeline",
+                "search",
+                "summary",
+                "share_links",
+                "grants",
+                "catalog",
+            ],
         },
     )
     c["UnsignedStatus"] = _obj(
@@ -419,6 +431,304 @@ def _authored_components(extracted):
         required=["status", "server_time"],
         description="The tokenless liveness probe answer (pre-pairing; leaks nothing else)",
         example={"status": "active", "server_time": 1794936000},
+    )
+
+    # --- signed official catalog + device catalog (ADR-0089 §6) ----------
+    c["CatalogCompat"] = _obj(
+        {
+            "apiVersion": _nullable(_s()),
+            "kindVersion": _nullable({"type": "integer"}),
+            "kind": _nullable(_s()),
+        },
+        required=["apiVersion", "kindVersion", "kind"],
+        description="Compatibility metadata bound to the bundled manifest, never catalog-supplied copy",
+        example={"apiVersion": "extension/v1", "kindVersion": 1, "kind": "connector"},
+    )
+    c["CatalogDisplay"] = _obj(
+        {
+            "title": _s("Plain text"),
+            "summary": _s("Plain text"),
+            "description": _nullable(_s("Plain text")),
+            "changelog": _nullable(_s("Plain text")),
+            "locales": _open("Localized plain-text display strings keyed by locale tag"),
+        },
+        required=["title", "summary", "description", "changelog", "locales"],
+        description="Display metadata rendered as plain text (never HTML/Markdown)",
+        example={
+            "title": "Withings",
+            "summary": "Sync Withings health data.",
+            "description": "Body scale and sleep/activity data from Withings.",
+            "changelog": None,
+            "locales": {},
+        },
+    )
+    c["CatalogLink"] = _obj(
+        {"kind": _s("Closed link kind"), "url": _s("Allowlisted URL")},
+        required=["kind", "url"],
+        example={"kind": "docs", "url": "https://health-assistant.io/docs/integrations/withings"},
+    )
+    c["CatalogIntegration"] = _obj(
+        {
+            "id": _s(),
+            "version": _nullable(_s()),
+            "tier": _nullable(_s("Official | null for planned/revoked/incompatible entries")),
+            "officialBundled": {"type": "boolean"},
+            "availability": {"type": "string", "enum": ["bundled", "planned"]},
+            "manifestDigest": _nullable(_s("sha256 hex of the bundled manifest bytes")),
+            "capabilities": _arr(_s()),
+            "dataClasses": _arr(_s()),
+            "compat": {"$ref": "#/components/CatalogCompat"},
+            "categories": _arr(_s()),
+            "display": {"$ref": "#/components/CatalogDisplay"},
+            "icon": _nullable(_s("Bundled asset id, never a URL")),
+            "screenshots": _arr(_s("Bundled asset id, never a URL")),
+            "docs": _nullable(_s("Same-origin docs route")),
+            "links": _arr({"$ref": "#/components/CatalogLink"}),
+            "updateMode": _s("bundled-with-core"),
+            "installed": {"type": "boolean"},
+            "enabled": {"type": "boolean"},
+            "updateAvailable": {"type": "boolean"},
+            "requiresCoreUpgrade": {"type": "boolean"},
+            "incompatible": {"type": "boolean"},
+            "revoked": {"type": "boolean"},
+            "reasonKey": _nullable(_s("Typed message key; never remote display text")),
+        },
+        required=[
+            "id",
+            "version",
+            "tier",
+            "officialBundled",
+            "availability",
+            "manifestDigest",
+            "capabilities",
+            "dataClasses",
+            "compat",
+            "categories",
+            "display",
+            "icon",
+            "screenshots",
+            "docs",
+            "links",
+            "updateMode",
+            "installed",
+            "enabled",
+            "updateAvailable",
+            "requiresCoreUpgrade",
+            "incompatible",
+            "revoked",
+            "reasonKey",
+        ],
+        description="One catalog entry with bundled-manifest permission truth and caller-scoped install state",
+        example={
+            "id": "withings",
+            "version": "1.1.0",
+            "tier": "Official",
+            "officialBundled": True,
+            "availability": "bundled",
+            "manifestDigest": "0" * 64,
+            "capabilities": ["sync", "secrets"],
+            "dataClasses": ["observation", "sleep"],
+            "compat": {"apiVersion": "extension/v1", "kindVersion": 1, "kind": "connector"},
+            "categories": ["wearables", "health"],
+            "display": {
+                "title": "Withings",
+                "summary": "Sync Withings health data.",
+                "description": None,
+                "changelog": None,
+                "locales": {},
+            },
+            "icon": "withings",
+            "screenshots": [],
+            "docs": "/api/v1/integrations/withings/documentation",
+            "links": [],
+            "updateMode": "bundled-with-core",
+            "installed": True,
+            "enabled": True,
+            "updateAvailable": False,
+            "requiresCoreUpgrade": False,
+            "incompatible": False,
+            "revoked": False,
+            "reasonKey": None,
+        },
+    )
+    c["CatalogDeviceRoute"] = _obj(
+        {
+            "platform": _s("android | ios"),
+            "kind": _s("health_connect | cloud | gadgetbridge | apple_export | healthkit"),
+            "status": _s("supported | via_relay | planned | no_public_api"),
+            "integrationId": _nullable(_s("Catalog entry id (cloud routes)")),
+        },
+        required=["platform", "kind", "status"],
+        example={"platform": "android", "kind": "health_connect", "status": "supported"},
+    )
+    c["CatalogCompanionApp"] = _obj(
+        {"packageId": _s(), "storeUrl": _s("https store URL")},
+        required=["packageId", "storeUrl"],
+        example={
+            "packageId": "com.sec.android.app.shealth",
+            "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth",
+        },
+    )
+    c["CatalogCompanionApps"] = _obj(
+        {
+            "android": _nullable({"$ref": "#/components/CatalogCompanionApp"}),
+            "ios": _nullable({"$ref": "#/components/CatalogCompanionApp"}),
+        },
+        description="Typed companion-app entries keyed by platform",
+        example={
+            "android": {
+                "packageId": "com.sec.android.app.shealth",
+                "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth",
+            }
+        },
+    )
+    c["CatalogDevice"] = _obj(
+        {
+            "id": _s(),
+            "vendor": _s(),
+            "model": _s(),
+            "category": _s(),
+            "aliases": _arr(_s()),
+            "availability": _s("available | planned"),
+            "routes": _arr({"$ref": "#/components/CatalogDeviceRoute"}),
+            "companionApps": _nullable({"$ref": "#/components/CatalogCompanionApps"}),
+            "icon": _nullable(_s("Bundled asset id")),
+            "notes": _nullable(_s("Plain text")),
+        },
+        required=["id", "vendor", "model", "category", "aliases", "availability", "routes"],
+        example={
+            "id": "galaxy-watch",
+            "vendor": "samsung",
+            "model": "Samsung Galaxy Watch",
+            "category": "wearables",
+            "aliases": ["Galaxy Watch"],
+            "availability": "available",
+            "routes": [{"platform": "android", "kind": "health_connect", "status": "via_relay"}],
+            "companionApps": {
+                "android": {
+                    "packageId": "com.sec.android.app.shealth",
+                    "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth",
+                }
+            },
+            "notes": "Health Connect relay via Samsung Health.",
+        },
+    )
+    c["DeviceCatalog"] = _obj(
+        {
+            "schemaVersion": {"type": "integer"},
+            "devices": _arr({"$ref": "#/components/CatalogDevice"}),
+        },
+        required=["schemaVersion", "devices"],
+        description="The embedded device catalog (same shape as the web catalog)",
+        example={
+            "schemaVersion": 1,
+            "devices": [c.get("CatalogDevice", {}).get("examples", [{}])[0]],
+        },
+    )
+    c["CatalogInstalledIntegration"] = _obj(
+        {
+            "integrationId": _s("Catalog entry id (provider domain with underscores → hyphens)"),
+            "enabled": {"type": "boolean"},
+            "status": _s("Instance status (ACTIVE | PENDING | ERROR)"),
+        },
+        required=["integrationId", "enabled", "status"],
+        example={"integrationId": "withings", "enabled": True, "status": "ACTIVE"},
+    )
+    c["CatalogResponse"] = _obj(
+        {
+            "schemaVersion": {"type": "integer"},
+            "feature": {"type": "string", "enum": ["device_catalog"]},
+            "catalogVersion": _s(),
+            "catalogDigest": _s("sha256:<hex> of the verified signed catalog object"),
+            "catalogEtag": _s("sha256:<hex> of the canonical response minus catalogEtag"),
+            "generatedAt": _s("ISO 8601 UTC"),
+            "integrations": _arr({"$ref": "#/components/CatalogIntegration"}),
+            "devices": {"$ref": "#/components/DeviceCatalog"},
+            "installed": _arr({"$ref": "#/components/CatalogInstalledIntegration"}),
+        },
+        required=[
+            "schemaVersion",
+            "feature",
+            "catalogVersion",
+            "catalogDigest",
+            "catalogEtag",
+            "generatedAt",
+            "integrations",
+            "devices",
+            "installed",
+        ],
+        description=(
+            "Signed GET /catalog answer (ADR-0089 §6), flattened: verified official "
+            "catalog + embedded device catalog + the bridge integration's "
+            "(user_id, patient_id) installed overlay. Never tenant config, credentials, "
+            "other patients or PHI; unknown response fields are ignored by clients."
+        ),
+        example={
+            "schemaVersion": 1,
+            "feature": "device_catalog",
+            "catalogVersion": "2026-12-19.1",
+            "catalogDigest": "sha256:" + "1" * 64,
+            "catalogEtag": "sha256:" + "2" * 64,
+            "generatedAt": "2026-12-19T00:00:00Z",
+            "integrations": [
+                {
+                    "id": "withings",
+                    "version": "1.1.0",
+                    "tier": "Official",
+                    "officialBundled": True,
+                    "availability": "bundled",
+                    "manifestDigest": "0" * 64,
+                    "capabilities": ["sync", "secrets"],
+                    "dataClasses": ["observation", "sleep"],
+                    "compat": {
+                        "apiVersion": "extension/v1",
+                        "kindVersion": 1,
+                        "kind": "connector",
+                    },
+                    "categories": ["wearables", "health"],
+                    "display": {
+                        "title": "Withings",
+                        "summary": "Sync Withings health data.",
+                        "description": None,
+                        "changelog": None,
+                        "locales": {},
+                    },
+                    "icon": "withings",
+                    "screenshots": [],
+                    "docs": "/api/v1/integrations/withings/documentation",
+                    "links": [],
+                    "updateMode": "bundled-with-core",
+                    "installed": True,
+                    "enabled": True,
+                    "updateAvailable": False,
+                    "requiresCoreUpgrade": False,
+                    "incompatible": False,
+                    "revoked": False,
+                    "reasonKey": None,
+                }
+            ],
+            "devices": {
+                "schemaVersion": 1,
+                "devices": [
+                    {
+                        "id": "galaxy-watch",
+                        "vendor": "samsung",
+                        "model": "Samsung Galaxy Watch",
+                        "category": "wearables",
+                        "aliases": ["Galaxy Watch"],
+                        "availability": "available",
+                        "routes": [
+                            {
+                                "platform": "android",
+                                "kind": "health_connect",
+                                "status": "via_relay",
+                            }
+                        ],
+                    }
+                ],
+            },
+            "installed": [{"integrationId": "withings", "enabled": True, "status": "ACTIVE"}],
+        },
     )
 
     # --- read envelope ----------------------------------------------------
@@ -935,9 +1245,7 @@ def _authored_components(extracted):
     c["SearchRequest"] = _obj(
         {
             "q": _s("Free-text query; the bridge requires at least 3 characters"),
-            "types": _nullable(
-                _s("Comma-separated entity types; omit to search all")
-            ),
+            "types": _nullable(_s("Comma-separated entity types; omit to search all")),
             "limit": _nullable(
                 {"type": "integer", "description": "Max hits per entity type (1-20)"}
             ),
@@ -952,14 +1260,10 @@ def _authored_components(extracted):
     c["TimelineRequest"] = _obj(
         {
             "cursor": _nullable(_s("Opaque continuation cursor from the previous page")),
-            "type": _nullable(
-                _s("Comma-separated entity types; omit to merge every kind")
-            ),
+            "type": _nullable(_s("Comma-separated entity types; omit to merge every kind")),
             "from": _nullable(_s("ISO 8601 lower bound (inclusive)")),
             "to": _nullable(_s("ISO 8601 upper bound (inclusive)")),
-            "limit": _nullable(
-                {"type": "integer", "description": "Page size (1-100; default 50)"}
-            ),
+            "limit": _nullable({"type": "integer", "description": "Page size (1-100; default 50)"}),
         },
         description=(
             "Bridge timeline request (W3.0.6). Filters travel in the signed "
@@ -989,7 +1293,9 @@ def _authored_components(extracted):
     )
     c["SummarySource"] = _obj(
         {
-            "kind": _s("observation | examination | document | medication | allergy | vaccine | clinical_event"),
+            "kind": _s(
+                "observation | examination | document | medication | allergy | vaccine | clinical_event"
+            ),
             "id": _s("Source row id — every number/item traces to one"),
             "date": _nullable(_s("ISO 8601")),
             "label": _nullable(_s()),
@@ -1051,7 +1357,9 @@ def _authored_components(extracted):
             "sections": _arr(
                 _obj(
                     {
-                        "kind": _s("changes | conditions | medications | allergies | vaccines | results | visits"),
+                        "kind": _s(
+                            "changes | conditions | medications | allergies | vaccines | results | visits"
+                        ),
                         "items": _arr({"$ref": "#/components/SummaryItem"}),
                     },
                     required=["kind", "items"],
@@ -1092,9 +1400,7 @@ def _authored_components(extracted):
                 "type": "integer",
                 "description": "6 (default) or 8 digits; the server generates it",
             },
-            "since": _nullable(
-                _s("ISO date anchor; same 12-month window as POST /summary")
-            ),
+            "since": _nullable(_s("ISO date anchor; same 12-month window as POST /summary")),
             "locale": _nullable(_s("Language tag used for the frozen artifact")),
         },
         example={"expiry_days": 7, "passcode_length": 6, "since": "2026-09-12", "locale": "el"},
@@ -1189,9 +1495,7 @@ def _authored_components(extracted):
     )
     c["TimelineItem"] = _obj(
         {
-            "type": _s(
-                "observation | examination | document | clinical_event | dose"
-            ),
+            "type": _s("observation | examination | document | clinical_event | dose"),
             "id": _s(),
             "title": _nullable(_s()),
             "subtitle": _nullable(_s()),
@@ -1477,9 +1781,7 @@ def _authored_components(extracted):
     dose_create = copy.deepcopy(ex["DoseEventCreate"])
     dose_props = dose_create.get("properties", {})
     dose_props.pop("patient_id", None)
-    dose_create["required"] = [
-        r for r in dose_create.get("required", []) if r != "patient_id"
-    ]
+    dose_create["required"] = [r for r in dose_create.get("required", []) if r != "patient_id"]
     dose_create["description"] = (
         "DoseEventCreate as the bridge accepts it; patient_id is pinned "
         "server-side to the bound patient"
@@ -2549,6 +2851,7 @@ def _response_table(authored):
             "oneOf": ["UnsignedStatus", "BridgeStatus"],
             "description": "Unsigned probe → UnsignedStatus; signed → the full BridgeStatus discovery payload",
         },
+        ("GET", "catalog"): comp("CatalogResponse"),
         ("POST", "map"): comp("MapResponse"),
         ("POST", "sync"): comp("SyncResponse"),
         ("GET", "observations/latest"): env("ObservationPoint"),
@@ -2945,6 +3248,17 @@ def _error_fixtures():
             "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS",
         },
         {
+            "status": 503,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "catalog_unavailable",
+                    "message": "The integration catalog is unavailable.",
+                }
+            },
+            "note": "GET /catalog — bundled catalog verification failed or the response exceeds the 256 KiB budget",
+        },
+        {
             "status": 409,
             "typed": True,
             "body": {
@@ -3106,6 +3420,7 @@ def _component_examples(components, by_key):
     """Route → example payload pairs the SDK suites deserialize (the wall)."""
     wanted = [
         ("GET", "status", None, "BridgeStatus"),
+        ("GET", "catalog", None, "CatalogResponse"),
         ("POST", "map", "MapRequest", "MapResponse"),
         ("POST", "sync", "SyncRequest", "SyncResponse"),
         ("POST", "ai/chat", "ChatTurnRequest", "ChatTurnResult"),

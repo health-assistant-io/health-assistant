@@ -13,6 +13,7 @@ import java.io.File
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -99,5 +100,12 @@ class ModelsConformanceTest {
             covered++
         }
         assertEquals(ConformanceRegistry.typedCount, covered)
+    }
+
+    @Test
+    fun `catalog response ignores unknown response fields`() {
+        val payload = conformance()["CatalogResponse"]!!.jsonObject["decode"]!!.jsonObject
+        val extended = JsonObject(payload + mapOf("futureField" to JsonPrimitive("ignored")))
+        assertNotNull(decode("CatalogResponse", extended))
     }
 }
