@@ -53,7 +53,8 @@ level (top-level, device, route and companion-app entries) so a typo or a
 future field fails at startup instead of being silently ignored; adding a
 field or enum value requires a new ``schemaVersion``. Aliases must be unique
 within a device and the top-level ``updated`` field must be an ISO date
-(``YYYY-MM-DD``). The bundled ``PLANNED_INTEGRATION_IDS`` names the planned
+(``YYYY-MM-DD``). A document holds at most 200 devices and each device at most
+8 routes (ADR-0089 §6). The bundled ``PLANNED_INTEGRATION_IDS`` names the planned
 integration module ids referenced by planned cloud routes so consumers can
 pass ``builtin ids | PLANNED_INTEGRATION_IDS`` as ``known_integration_ids``.
 """
@@ -130,7 +131,8 @@ _DEVICE_KEYS = frozenset(
 _ROUTE_KEYS = frozenset({"platform", "kind", "status", "integrationId"})
 _COMPANION_APP_KEYS = frozenset({"packageId", "storeUrl"})
 
-MAX_DEVICES = 500
+MAX_DEVICES = 200
+MAX_ROUTES = 8
 MAX_ID_CHARS = 64
 MAX_VENDOR_CHARS = 80
 MAX_MODEL_CHARS = 120
@@ -374,6 +376,8 @@ def _parse_device(raw: Any, where: str, known_integration_ids: frozenset[str]) -
     routes_raw = raw.get("routes")
     if not isinstance(routes_raw, list) or not routes_raw:
         raise CatalogError(f"{where}.routes must be a non-empty list")
+    if len(routes_raw) > MAX_ROUTES:
+        raise CatalogError(f"{where}.routes has more than {MAX_ROUTES} entries")
     routes: list[Route] = []
     seen_routes: set[tuple[str, str]] = set()
     for index, route_raw in enumerate(routes_raw):

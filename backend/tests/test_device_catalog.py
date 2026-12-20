@@ -26,7 +26,7 @@ from app.extensions.catalog import (
     load_device_catalog,
     parse_device_catalog,
 )
-from app.extensions.catalog.device_catalog import MAX_DEVICES, MAX_NOTES_CHARS
+from app.extensions.catalog.device_catalog import MAX_DEVICES, MAX_NOTES_CHARS, MAX_ROUTES
 
 BUILTIN_DIR = Path(__file__).resolve().parents[1] / "app" / "extensions" / "builtin"
 PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.acme.demo"
@@ -495,10 +495,22 @@ def test_load_rejects_missing_file_and_malformed_json(tmp_path: Path) -> None:
         load_device_catalog(non_object, known_integration_ids=frozenset({"withings"}))
 
 
+def test_catalog_caps_match_adr() -> None:
+    assert MAX_DEVICES == 200
+    assert MAX_ROUTES == 8
+
+
 def test_rejects_too_many_devices() -> None:
     devices = [_device(id=f"device-{index}") for index in range(MAX_DEVICES + 1)]
-    with pytest.raises(CatalogError, match="more than 500 entries"):
+    with pytest.raises(CatalogError, match=f"more than {MAX_DEVICES} entries"):
         _parse(_document(*devices))
+
+
+def test_rejects_too_many_routes() -> None:
+    route = {"platform": "android", "kind": "health_connect", "status": "via_relay"}
+    routes = [dict(route) for _ in range(MAX_ROUTES + 1)]
+    with pytest.raises(CatalogError, match=f"more than {MAX_ROUTES} entries"):
+        _parse(_document(_device(routes=routes)))
 
 
 def test_rejects_duplicate_aliases_and_oversized_notes() -> None:
@@ -581,9 +593,22 @@ def test_shipped_catalog_parses_and_covers_categories_and_required_models() -> N
             assert any(route.kind == "cloud" for route in device.routes)
 
 
-def test_shipped_catalog_flags_uncertain_claims() -> None:
+def test_shipped_catalog_notes_are_user_facing_and_flag_uncertain_claims() -> None:
     known = _known_integration_ids()
     catalog = load_device_catalog(catalog_path(), known_integration_ids=known)
+    forbidden = (
+        "verify",
+        "re-check",
+        "before shipping",
+        "before listing",
+        "contested",
+        "unverified",
+    )
+    for device in catalog.devices.values():
+        notes = (device.notes or "").lower()
+        for term in forbidden:
+            assert term not in notes, f"{device.id} notes contain internal wording {term!r}"
+    uncertainty_markers = ("not yet confirmed", "varies by model and region", "depends on")
     for device_id in (
         "huawei-watch",
         "huawei-band",
@@ -601,7 +626,9 @@ def test_shipped_catalog_flags_uncertain_claims() -> None:
         "tanita-scale",
     ):
         notes = (catalog.get(device_id).notes or "").lower()
-        assert "verify" in notes, f"{device_id} needs a verification note"
+        assert any(marker in notes for marker in uncertainty_markers), (
+            f"{device_id} needs an uncertainty note"
+        )
     for device_id in ("withings-scanwatch", "withings-bpm-connect", "withings-body-plus"):
         notes = (catalog.get(device_id).notes or "").lower()
         assert "verify current support" not in notes

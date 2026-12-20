@@ -163,10 +163,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   categories, ranked with per-platform Health Connect, cloud, Gadgetbridge,
   Apple Health export and HealthKit route statuses), a pure frozen
   `parse_device_catalog` validator (schemaVersion 1, enum/URL/package-id/
-  icon/referential-integrity checks), the research note `RANKING.md` with
-  public market-share sources and verify-before-shipping flags, and parser/
-  coverage tests in `backend/tests/test_device_catalog.py`. No UI, connector
-  or catalog endpoint changes yet.
+  icon/referential-integrity checks, caps of 200 devices and 8 routes per
+  device), the research note `RANKING.md` with public market-share sources and
+  user-facing uncertainty notes, and parser/coverage tests in
+  `backend/tests/test_device_catalog.py`. No UI, connector or catalog endpoint
+  changes yet.
 - **Withings 1.1.0 — sleep and activity series.** The bundled Withings
   connector now also pulls daily activity summaries (steps, distance,
   calories, total calories, heart-rate average) and sleep summaries

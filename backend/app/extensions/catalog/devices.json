@@ -112,7 +112,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Health Connect relay via the Fitbit/Google Health companion app; the companion app package may change with the Fitbit-to-Google Health transition (re-check at release). Google Health API v4 cloud connector planned; the Fitbit Web API was reported retired — verify."
+      "notes": "Health Connect relay via the Fitbit/Google Health companion app; the companion app package may change with the Fitbit-to-Google Health transition. Google Health API v4 cloud connector planned; the Fitbit Web API was reported retired on 2026-09-30."
     },
     {
       "id": "fitbit-tracker",
@@ -156,7 +156,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.fitbit.FitbitMobile"
         }
       },
-      "notes": "Health Connect relay via the Fitbit mobile app. Fitbit Web API reported retired 2026-09-30 — verify; Google Health API v4 is the successor and its cloud connector is planned only."
+      "notes": "Health Connect relay via the Fitbit mobile app. The Fitbit Web API was reported retired on 2026-09-30; Google Health API v4 is the successor and its cloud connector is planned only."
     },
     {
       "id": "huawei-watch",
@@ -180,7 +180,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Huawei Health to Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path. No direct Huawei cloud connector."
+      "notes": "Huawei Health to Health Connect write support is not yet confirmed. Gadgetbridge fallback depends on supported models and export path. No direct Huawei cloud connector."
     },
     {
       "id": "polar-watch",
@@ -363,7 +363,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Ultrahuman app Health Connect and HealthKit write support is unverified. No direct cloud connector planned."
+      "notes": "Ultrahuman app Health Connect and HealthKit write support is not yet confirmed. No direct cloud connector planned."
     },
     {
       "id": "xiaomi-smart-band",
@@ -394,7 +394,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Mi Fitness/Zepp Life Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path."
+      "notes": "Mi Fitness/Zepp Life Health Connect write support is not yet confirmed. Gadgetbridge fallback depends on supported models and export path."
     },
     {
       "id": "amazfit-band",
@@ -423,7 +423,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Zepp app Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path."
+      "notes": "Zepp app Health Connect write support is not yet confirmed. Gadgetbridge fallback depends on supported models and export path."
     },
     {
       "id": "huawei-band",
@@ -447,7 +447,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Huawei Health to Health Connect write support is unclear. Gadgetbridge fallback requires verifying supported models and export path."
+      "notes": "Huawei Health to Health Connect write support is not yet confirmed. Gadgetbridge fallback depends on supported models and export path."
     },
     {
       "id": "omron-evolv",
@@ -613,7 +613,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.withings.wiscale2"
         }
       },
-      "notes": "Withings cloud connector maps blood-pressure and heart-rate measures. BPM Core adds ECG — verify whether ECG is exposed through the measures API. Health Connect relay via the Withings app."
+      "notes": "Withings cloud connector maps blood-pressure and heart-rate measures. BPM Core adds ECG; ECG exposure through the Withings measures API is not yet confirmed. Health Connect relay via the Withings app."
     },
     {
       "id": "withings-body-plus",
@@ -719,7 +719,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Renpho Health app Health Connect write support varies by model and region. No direct cloud connector."
+      "notes": "Renpho Health app Health Connect write support varies by model and region. No direct cloud connector."
     },
     {
       "id": "eufy-scale",
@@ -742,7 +742,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: EufyLife app Health Connect write support varies by model and region. No direct cloud connector."
+      "notes": "EufyLife app Health Connect write support varies by model and region. No direct cloud connector."
     },
     {
       "id": "tanita-scale",
@@ -766,7 +766,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Tanita app Health Connect write support varies by model and region. No direct cloud connector."
+      "notes": "Tanita app Health Connect write support varies by model and region. No direct cloud connector."
     },
     {
       "id": "dexcom-g7",
@@ -802,7 +802,7 @@
           "storeUrl": "https://play.google.com/store/apps/details?id=com.dexcom.g7"
         }
       },
-      "notes": "Dexcom API v3 partner application in progress — cloud route planned. Health Connect relay for G7 is contested — verify before shipping."
+      "notes": "Dexcom API v3 partner application in progress — cloud route planned. Health Connect relay for G7 is not yet confirmed."
     },
     {
       "id": "dexcom-g6",
@@ -852,7 +852,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Dexcom API v3 eligibility varies by region and model (Dexcom One) — verify before shipping; cloud route planned."
+      "notes": "Dexcom API v3 eligibility varies by region and model (Dexcom One); cloud route planned."
     },
     {
       "id": "freestyle-libre-2",
@@ -880,7 +880,7 @@
           "status": "planned"
         }
       ],
-      "notes": "No public patient API; cloud route is clinic/aggregator only and no direct connector is planned. Health Connect relay is not assumed — verify in region/app. Catalog availability marked planned."
+      "notes": "No public patient API; cloud route is clinic/aggregator only and no direct connector is planned. Health Connect relay depends on your region and the Libre app. Listed as planned."
     },
     {
       "id": "freestyle-libre-3",
@@ -908,7 +908,7 @@
           "status": "planned"
         }
       ],
-      "notes": "No public patient API; cloud route is clinic/aggregator only and no direct connector is planned. Health Connect relay is not assumed — verify in region/app. Catalog availability marked planned."
+      "notes": "No public patient API; cloud route is clinic/aggregator only and no direct connector is planned. Health Connect relay depends on your region and the Libre app. Listed as planned."
     },
     {
       "id": "withings-thermo",
@@ -984,7 +984,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Withings BeamO availability and measure exposure through the Withings API are unverified — verify before listing as available; cloud route planned."
+      "notes": "Withings BeamO availability and measure exposure through the Withings API are not yet confirmed; cloud route planned."
     },
     {
       "id": "masimo-mightysat",
@@ -1013,7 +1013,7 @@
           "status": "planned"
         }
       ],
-      "notes": "No public patient API for Masimo MightySat; Health Connect relay via the Masimo app is unverified — verify before shipping."
+      "notes": "No public patient API for Masimo MightySat; Health Connect relay via the Masimo app is not yet confirmed."
     },
     {
       "id": "wellue-o2ring",
@@ -1037,7 +1037,7 @@
           "status": "planned"
         }
       ],
-      "notes": "Verify before shipping: Wellue app Health Connect and HealthKit write support is unverified; no public cloud API is assumed."
+      "notes": "Wellue app Health Connect and HealthKit write support is not yet confirmed; no public cloud API is assumed."
     }
   ]
 }

@@ -131,8 +131,9 @@ share is claimed for this category.
 
 The parser is strict: unexpected keys are rejected at every object level
 (top-level, device, route and companion-app entries), aliases must be unique
-within a device, `updated` must be an ISO date (`YYYY-MM-DD`), and adding a
-field or enum value requires a new `schemaVersion`.
+within a device, `updated` must be an ISO date (`YYYY-MM-DD`), a document holds
+at most 200 devices and each device at most 8 routes (ADR-0089 §6), and adding
+a field or enum value requires a new `schemaVersion`.
 
 Status lives on each route, not on the device (a model can be relay-supported
 on Android and cloud-planned on iOS). Allowed status per route kind (incoherent
@@ -167,8 +168,8 @@ External search was not available in this pass, so no vendor deep-link URLs
 are recorded here (do not invent or cite an unverified URL). When checking,
 use the vendor's official documentation or support portal named in each row
 and record the verified URL and date next to the change. Entries marked
-`planned` or with "verify" in their `notes` in `devices.json` must not be
-presented as working routes until then.
+`planned` or whose `notes` in `devices.json` state that support is not yet
+confirmed must not be presented as working routes until then.
 
 1. **Huawei Health → Health Connect** — `unverified as of 2026-12-19`; write
    support is unclear (device/model-dependent). Check the official Huawei
