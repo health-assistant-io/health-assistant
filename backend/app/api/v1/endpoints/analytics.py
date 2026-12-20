@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,8 @@ from app.services.analytics import (
     get_category_analytics,
     get_dashboard_data,
 )
+from app.services.analytics.cgm import resolve_thresholds, resolve_timezone, resolve_window
+from app.services.analytics.cgm_query import CGMReadingLimitExceeded, get_cgm_analytics
 from app.services.auth.access import apply_patient_scope, check_patient_access
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -99,6 +101,64 @@ async def get_anomalies_endpoint(
         db=db,
     )
     return result
+
+
+@router.get("/cgm")
+async def get_cgm_analytics_endpoint(
+    patient_id: str = Query(...),
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+    days: str | None = Query(None),
+    biomarker_code: str | None = Query(None),
+    timezone: str = Query("UTC"),
+    very_low: str | None = Query(None),
+    low: str | None = Query(None),
+    high: str | None = Query(None),
+    very_high: str | None = Query(None),
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stored glucose summary metrics, burden episodes and AGP modal-day bins."""
+    patient = await check_patient_access(patient_id, current_user, db)
+    try:
+        start, end, window_days = resolve_window(start_date, end_date, days)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "cgm_invalid_window", "message": str(exc)},
+        ) from None
+    try:
+        thresholds = resolve_thresholds(very_low, low, high, very_high)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "cgm_invalid_thresholds", "message": str(exc)},
+        ) from None
+    try:
+        timezone_name, _ = resolve_timezone(timezone)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "cgm_invalid_timezone", "message": str(exc)},
+        ) from None
+    try:
+        return await get_cgm_analytics(
+            db,
+            tenant_id=str(current_user.tenant_id),
+            patient_id=patient.id,
+            patient_ref=str(patient.id),
+            start=start,
+            end=end,
+            days_in_window=window_days,
+            timezone_name=timezone_name,
+            biomarker_code=biomarker_code,
+            thresholds=thresholds,
+        )
+    except CGMReadingLimitExceeded as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "cgm_reading_limit_exceeded", "message": str(exc)},
+        ) from None
 
 
 @router.get("/reference-ranges")

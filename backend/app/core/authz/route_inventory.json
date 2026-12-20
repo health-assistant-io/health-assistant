@@ -673,6 +673,11 @@
       "owner": "analytics"
     },
     {
+      "route": "GET /api/v1/analytics/cgm",
+      "route_class": "session",
+      "owner": "analytics"
+    },
+    {
       "route": "GET /api/v1/analytics/dashboard",
       "route_class": "session",
       "owner": "analytics"

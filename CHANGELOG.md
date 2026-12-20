@@ -17,6 +17,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **CGM glucose summary analytics API.** Added `GET /api/v1/analytics/cgm`,
+  patient-access-checked and tenant/patient scoped over stored
+  `fhir_observations` glucose readings. Returns schema-versioned summary
+  metrics in canonical mg/dL (mmol/L converted via glucose molar mass; invalid
+  or unconvertible rows counted as skipped), configurable consensus thresholds
+  (defaults 54/70/180/250 mg/dL, validated), sample SD, CV%, time in range,
+  time below/above range, hypo/hyper burden with contiguous-run episodes, a
+  GMI estimate with reliability flag, 48 × 30-minute AGP modal-day bins in the
+  requested IANA timezone with minimum-days/coverage gating, and a data-quality
+  block; empty windows return `200` with null metrics and a documented
+  informational disclaimer. Supports date/datetime or days windows (max 90
+  days), explicit LOINC code/slug selection with Blood Glucose `2339-0` default
+  and `glucose-fasting` `2345-7` fallback, and typed 400 errors for invalid
+  windows, timezones, thresholds and oversized result sets. Added route/authz
+  artifacts, API and integrations docs, capability proof and tests.
+
 - **Official integration install, consent, lifecycle and diagnostics APIs.**
   Added `GET/POST /api/v1/integrations/{domain}/consent` deriving the
   permission prompt from the bundled manifest matching the digest and

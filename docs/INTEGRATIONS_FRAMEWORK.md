@@ -86,6 +86,24 @@ The helper stamps the `performer` reference (`Integration/<id>`) on FHIR rows th
 When a user views an integration's details in the UI, the frontend requests `/api/v1/integrations/{domain}/documentation`. The backend checks the integration's root folder for a `docs/docs-tree.json`. If found, it parses the JSON tree and returns it alongside the requested markdown file. The frontend uses this metadata to dynamically render a sidebar navigation menu, allowing users to browse complex SDK references or setup guides without leaving the platform.
 
 
+## CGM analytics (stored glucose observations)
+
+`GET /api/v1/analytics/cgm` computes server-side glucose summary analytics from
+existing `fhir_observations` readings (no separate CGM schema or migration):
+canonical mg/dL with `mmol/L` converted through the glucose molar mass, mean,
+sample standard deviation, CV%, time in range (default 70–180 mg/dL), time
+below/above range, hypo/hyper burden episodes, a GMI estimate, and a 24-hour
+Ambulatory Glucose Profile in the requested IANA timezone. Thresholds are
+configurable per request within `0 < veryLow < low < high < veryHigh <= 1000`;
+AGP is available only with at least 5 distinct local days and 70% coverage of
+expected 5-minute readings (288/day). The endpoint is patient-scoped and
+returns informational statistics with a disclaimer — no diagnosis or treatment
+claims. The Blood Glucose code `2339-0` (slugs `glucose`/`blood-glucose`) is
+preferred, with a `glucose-fasting` (`2345-7`) fallback when no `2339-0`
+definitions or observations exist. When the Dexcom connector is approved, its
+estimated glucose values map to `2339-0` with mg/dL ↔ mmol/L normalization at
+ingest so they feed this same analytics endpoint.
+
 ## Adding a data source (connector framework)
 
 Adding a connector is an **extension plus rows, never a migration**:
