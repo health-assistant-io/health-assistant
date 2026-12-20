@@ -3621,7 +3621,9 @@
       "incompatible": "Incompatible con esta versión del servidor",
       "revoked": "Revocado",
       "failed": "Fallido",
-      "planned": "Planificado"
+      "planned": "Planificado",
+      "pending": "Configuración pendiente",
+      "expired": "Caducado: es necesario volver a conectar"
     },
     "catalog": {
       "untitled": "Integración",
@@ -3688,7 +3690,11 @@
       "doneTitle": "{{name}} está configurado",
       "doneHint": "Puede pausarlo, reconfigurarlo o eliminarlo desde la lista de integraciones.",
       "doneClose": "Listo",
-      "changelogTitle": "Qué cambió"
+      "changelogTitle": "Qué cambió",
+      "alreadyInstalledHint": "Esta integración ya está instalada. Gestione la instancia existente desde Sus integraciones.",
+      "repairDoneTitle": "{{name}} está activado",
+      "repairDoneHint": "Se reanudó la instancia existente. Puede pausarla o eliminarla desde Sus integraciones.",
+      "repairError": "No se pudo activar la integración."
     },
     "list": {
       "resumed": "Integración reanudada.",
@@ -3698,7 +3704,10 @@
       "pausedTitle": "Esta integración está en pausa",
       "pausedHint": "Las integraciones en pausa dejan de sincronizarse. Los registros existentes permanecen.",
       "resuming": "Reanudando…",
-      "resumeAction": "Reanudar integración"
+      "resumeAction": "Reanudar integración",
+      "chooseInstance": "Esta integración tiene varias instancias. Elija la que desea gestionar en Sus integraciones.",
+      "noInstance": "No se encontró ninguna instancia instalada para esta integración.",
+      "backToIntegrations": "Ir a integraciones"
     },
     "reasons": {
       "revoked": "Esta integración ha sido revocada y ya no se puede activar.",
@@ -3926,6 +3935,26 @@
         "canceled": "Cancelado",
         "mappingGap": "Brecha de mapeo",
         "credential": "Problema de credenciales"
+      },
+      "notReported": "No informado",
+      "instanceStatus": {
+        "active": "Activo",
+        "paused": "En pausa",
+        "error": "Error",
+        "pending": "Configuración pendiente",
+        "expired": "Caducado",
+        "disabled": "Desactivado",
+        "unknown": "Estado desconocido"
+      },
+      "runStatusLabels": {
+        "success": "Éxito",
+        "failed": "Fallido",
+        "error": "Error",
+        "partial": "Parcial",
+        "running": "En ejecución",
+        "pending": "Pendiente",
+        "skipped": "Omitido",
+        "unknown": "Estado desconocido"
       }
     },
     "devices": {
@@ -3947,7 +3976,8 @@
       "routesEmpty": "No hay rutas listadas para este dispositivo.",
       "platform": {
         "android": "Android",
-        "ios": "iOS"
+        "ios": "iOS",
+        "unknown": "Plataforma"
       },
       "platformIosOnly": "La app de iOS aún no está disponible. Las rutas de iOS se muestran solo a título informativo.",
       "routeKind": {
@@ -3962,7 +3992,8 @@
         "supported": "Compatible hoy",
         "via_relay": "Funciona mediante retransmisión de Health Connect",
         "planned": "Planificado",
-        "no_public_api": "Sin API pública de pacientes"
+        "no_public_api": "Sin API pública de pacientes",
+        "unknown": "Estado no disponible"
       },
       "setup": {
         "health_connect": "Instale la app complementaria del proveedor, empareje el dispositivo y permita que la app escriba en Health Connect. Health Assistant lee esos tipos de registro desde Health Connect.",
@@ -3996,8 +4027,10 @@
         "blood_pressure": "Presión arterial",
         "scales_body": "Básculas y composición corporal",
         "cgm_glucose": "MCG y glucosa",
-        "oximetry_thermometry": "Oximetría y termometría"
-      }
+        "oximetry_thermometry": "Oximetría y termometría",
+        "unknown": "Otra categoría"
+      },
+      "iosCloudInfo": "El conector en la nube de {{name}} se ejecuta en el servidor y se puede conectar desde la web o Android. La app de iOS aún no está disponible."
     }
   },
   "not_found": {

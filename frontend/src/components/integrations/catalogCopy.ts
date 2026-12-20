@@ -50,6 +50,15 @@ export function makeTranslate(raw: unknown): Translate {
   return translate as Translate;
 }
 
+/** Own-property dictionary lookup; prototype keys (constructor/__proto__) miss. */
+export function ownLookup<T>(
+  dict: Record<string, T>,
+  key: string | null | undefined,
+): T | undefined {
+  if (typeof key !== 'string') return undefined;
+  return Object.prototype.hasOwnProperty.call(dict, key) ? dict[key] : undefined;
+}
+
 // --- Reason keys (ADR-0089 §6: known-key host dictionary + generic fallback) ---
 
 const REASON_COPY: Record<string, { key: string; fallback: string }> = {
@@ -111,15 +120,13 @@ const REASON_FALLBACK_EN = 'This integration is unavailable';
  * missing keys render the generic English fallback — never the raw key.
  */
 export function reasonMessage(reasonKey: string | null | undefined, t: Translate): string {
-  if (typeof reasonKey === 'string') {
-    const known = REASON_COPY[reasonKey];
-    if (known) return t(known.key, known.fallback);
-  }
+  const known = ownLookup(REASON_COPY, reasonKey);
+  if (known) return t(known.key, known.fallback);
   return t(REASON_FALLBACK_KEY, REASON_FALLBACK_EN);
 }
 
 export function isKnownReasonKey(reasonKey: string | null | undefined): boolean {
-  return typeof reasonKey === 'string' && Object.prototype.hasOwnProperty.call(REASON_COPY, reasonKey);
+  return ownLookup(REASON_COPY, reasonKey) !== undefined;
 }
 
 // --- Capability copy (bundled host dictionary keyed by bundled capability id) ---
@@ -280,11 +287,11 @@ const CAPABILITY_COPY: Record<string, CapabilityCopy> = {
 const CAPABILITY_IDS = Object.keys(CAPABILITY_COPY);
 
 export function isKnownCapability(id: string): boolean {
-  return Object.prototype.hasOwnProperty.call(CAPABILITY_COPY, id);
+  return ownLookup(CAPABILITY_COPY, id) !== undefined;
 }
 
 export function capabilityLabel(id: string, t: Translate): string {
-  const copy = CAPABILITY_COPY[id];
+  const copy = ownLookup(CAPABILITY_COPY, id);
   if (!copy) {
     return t('integrationCatalog.capabilities.unknownLabel', 'Additional access');
   }
@@ -292,7 +299,7 @@ export function capabilityLabel(id: string, t: Translate): string {
 }
 
 export function capabilityDescription(id: string, t: Translate): string {
-  const copy = CAPABILITY_COPY[id];
+  const copy = ownLookup(CAPABILITY_COPY, id);
   if (!copy) {
     return t(
       'integrationCatalog.capabilities.unknownDescription',
@@ -351,7 +358,7 @@ const DATA_CLASS_COPY: Record<string, CopyEntry> = {
 };
 
 export function dataClassLabel(id: string, t: Translate): string {
-  const copy = DATA_CLASS_COPY[id];
+  const copy = ownLookup(DATA_CLASS_COPY, id);
   if (!copy) {
     return t('integrationCatalog.dataClasses.unknownLabel', 'Health data');
   }
@@ -365,6 +372,8 @@ export type CatalogEntryState =
   | 'installing'
   | 'installed'
   | 'paused'
+  | 'pending'
+  | 'expired'
   | 'update-available'
   | 'incompatible'
   | 'revoked'
@@ -375,6 +384,8 @@ export interface CatalogEntryStatus {
   state: CatalogEntryState;
   installed: boolean;
   paused: boolean;
+  pending: boolean;
+  expired: boolean;
   failed: boolean;
   updateAvailable: boolean;
   requiresCoreUpgrade: boolean;
@@ -400,7 +411,21 @@ export function catalogEntryStatus(
     installed &&
     !enabled &&
     !failed &&
-    (upper.includes('PAUSED') || upper.length === 0 || !upper.some((s) => s === 'ACTIVE'));
+    (upper.includes('PAUSED') ||
+      (upper.length === 0 && Boolean(entry.installed) && entry.enabled === false));
+  const pending =
+    installed &&
+    !enabled &&
+    !failed &&
+    !paused &&
+    upper.includes('PENDING');
+  const expired =
+    installed &&
+    !enabled &&
+    !failed &&
+    !paused &&
+    !pending &&
+    upper.includes('EXPIRED');
   const updateAvailable = Boolean(entry.updateAvailable || entry.requiresCoreUpgrade);
   const requiresCoreUpgrade = Boolean(entry.requiresCoreUpgrade ?? updateAvailable);
 
@@ -410,6 +435,8 @@ export function catalogEntryStatus(
   else if (planned) state = 'planned';
   else if (failed) state = 'failed';
   else if (paused) state = 'paused';
+  else if (expired) state = 'expired';
+  else if (pending) state = 'pending';
   else if (installed) state = 'installed';
   else if (updateAvailable) state = 'update-available';
   else state = 'available';
@@ -418,6 +445,8 @@ export function catalogEntryStatus(
     state,
     installed,
     paused,
+    pending,
+    expired,
     failed,
     updateAvailable,
     requiresCoreUpgrade,
@@ -439,6 +468,10 @@ export function stateLabel(state: CatalogEntryState, t: Translate): string {
       return t('integrationCatalog.status.installed', 'Installed');
     case 'paused':
       return t('integrationCatalog.status.paused', 'Paused');
+    case 'pending':
+      return t('integrationCatalog.status.pending', 'Pending setup');
+    case 'expired':
+      return t('integrationCatalog.status.expired', 'Expired — reconnect required');
     case 'update-available':
       return t(
         'integrationCatalog.status.updateAvailable',
@@ -486,7 +519,7 @@ export function localizedDisplay(
   }
   let localized: Partial<Record<'title' | 'summary' | 'description' | 'changelog', string>> = {};
   for (const candidate of candidates) {
-    const match = locales[candidate];
+    const match = ownLookup(locales, candidate);
     if (match && typeof match === 'object') {
       localized = match;
       break;
@@ -657,15 +690,15 @@ const DEVICE_CATEGORY_COPY: Record<string, { key: string; fallback: string }> = 
 };
 
 export function deviceCategoryLabel(category: string, t: Translate): string {
-  const copy = DEVICE_CATEGORY_COPY[category];
-  if (!copy) return category;
+  const copy = ownLookup(DEVICE_CATEGORY_COPY, category);
+  if (!copy) return t('integrationCatalog.devices.category.unknown', 'Other category');
   return t(copy.key, copy.fallback);
 }
 
 export function devicePlatformLabel(platform: string, t: Translate): string {
   if (platform === 'android') return t('integrationCatalog.devices.platform.android', 'Android');
   if (platform === 'ios') return t('integrationCatalog.devices.platform.ios', 'iOS');
-  return platform;
+  return t('integrationCatalog.devices.platform.unknown', 'Platform');
 }
 
 const ROUTE_KIND_COPY: Record<string, { key: string; fallback: string }> = {
@@ -692,7 +725,7 @@ const ROUTE_KIND_COPY: Record<string, { key: string; fallback: string }> = {
 };
 
 export function routeKindLabel(kind: string, t: Translate): string {
-  const copy = ROUTE_KIND_COPY[kind];
+  const copy = ownLookup(ROUTE_KIND_COPY, kind);
   if (!copy) return t('integrationCatalog.devices.routeKind.unknown', 'Connection route');
   return t(copy.key, copy.fallback);
 }
@@ -717,8 +750,8 @@ const ROUTE_STATUS_COPY: Record<string, { key: string; fallback: string }> = {
 };
 
 export function routeStatusLabel(status: string, t: Translate): string {
-  const copy = ROUTE_STATUS_COPY[status];
-  if (!copy) return t('integrationCatalog.devices.routeStatus.planned', 'Planned');
+  const copy = ownLookup(ROUTE_STATUS_COPY, status);
+  if (!copy) return t('integrationCatalog.devices.routeStatus.unknown', 'Status unavailable');
   return t(copy.key, copy.fallback);
 }
 
@@ -751,7 +784,7 @@ const SETUP_STEPS_COPY: Record<string, { key: string; fallback: string }> = {
 };
 
 export function routeSetupSteps(kind: string, t: Translate): string {
-  const copy = SETUP_STEPS_COPY[kind];
+  const copy = ownLookup(SETUP_STEPS_COPY, kind);
   if (!copy) {
     return t(
       'integrationCatalog.devices.setup.unknown',
@@ -840,9 +873,111 @@ const ERROR_CLASS_COPY: Record<string, CopyEntry> = {
 
 export function errorClassLabel(errorClass: string | null | undefined, t: Translate): string | null {
   if (!errorClass) return null;
-  const copy = ERROR_CLASS_COPY[errorClass];
+  const copy = ownLookup(ERROR_CLASS_COPY, errorClass);
   if (!copy) {
     return t('integrationCatalog.diagnostics.errorClassUnknown', 'Unknown error');
+  }
+  return t(copy.key, copy.fallback);
+}
+
+const INSTANCE_STATUS_COPY: Record<string, { key: string; fallback: string }> = {
+  ACTIVE: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.active',
+    fallback: 'Active',
+  },
+  active: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.active',
+    fallback: 'Active',
+  },
+  PAUSED: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.paused',
+    fallback: 'Paused',
+  },
+  paused: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.paused',
+    fallback: 'Paused',
+  },
+  ERROR: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.error',
+    fallback: 'Error',
+  },
+  error: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.error',
+    fallback: 'Error',
+  },
+  PENDING: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.pending',
+    fallback: 'Pending setup',
+  },
+  pending: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.pending',
+    fallback: 'Pending setup',
+  },
+  EXPIRED: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.expired',
+    fallback: 'Expired',
+  },
+  expired: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.expired',
+    fallback: 'Expired',
+  },
+  DISABLED: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.disabled',
+    fallback: 'Disabled',
+  },
+  disabled: {
+    key: 'integrationCatalog.diagnostics.instanceStatus.disabled',
+    fallback: 'Disabled',
+  },
+};
+
+export function instanceStatusLabel(status: string | null | undefined, t: Translate): string {
+  const copy = ownLookup(INSTANCE_STATUS_COPY, status);
+  if (!copy) {
+    return t('integrationCatalog.diagnostics.instanceStatus.unknown', 'Unknown status');
+  }
+  return t(copy.key, copy.fallback);
+}
+
+const RUN_STATUS_COPY: Record<string, { key: string; fallback: string }> = {
+  success: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.success',
+    fallback: 'Success',
+  },
+  succeeded: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.success',
+    fallback: 'Success',
+  },
+  failed: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.failed',
+    fallback: 'Failed',
+  },
+  error: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.error',
+    fallback: 'Error',
+  },
+  partial: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.partial',
+    fallback: 'Partial',
+  },
+  running: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.running',
+    fallback: 'Running',
+  },
+  pending: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.pending',
+    fallback: 'Pending',
+  },
+  skipped: {
+    key: 'integrationCatalog.diagnostics.runStatusLabels.skipped',
+    fallback: 'Skipped',
+  },
+};
+
+export function runStatusLabel(status: string | null | undefined, t: Translate): string {
+  const copy = ownLookup(RUN_STATUS_COPY, status);
+  if (!copy) {
+    return t('integrationCatalog.diagnostics.runStatusLabels.unknown', 'Unknown status');
   }
   return t(copy.key, copy.fallback);
 }
@@ -929,7 +1064,7 @@ export const DEFAULT_UNINSTALL_RETAINED_IDS = [
 ] as const;
 
 export function deletedRetentionLabel(id: string, t: Translate): string {
-  const copy = DELETED_COPY[id];
+  const copy = ownLookup(DELETED_COPY, id);
   if (!copy) {
     return t('integrationCatalog.uninstall.unknownDeleted', 'Other integration data is deleted');
   }
@@ -937,7 +1072,7 @@ export function deletedRetentionLabel(id: string, t: Translate): string {
 }
 
 export function retainedRetentionLabel(id: string, t: Translate): string {
-  const copy = RETAINED_COPY[id];
+  const copy = ownLookup(RETAINED_COPY, id);
   if (!copy) {
     return t('integrationCatalog.uninstall.unknownRetained', 'Other data is kept');
   }

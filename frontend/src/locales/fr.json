@@ -3460,7 +3460,9 @@
       "incompatible": "Incompatible avec cette version du serveur",
       "revoked": "Révoqué",
       "failed": "Échec",
-      "planned": "Prévu"
+      "planned": "Prévu",
+      "pending": "Configuration en attente",
+      "expired": "Expiré — reconnexion requise"
     },
     "catalog": {
       "untitled": "Intégration",
@@ -3527,7 +3529,11 @@
       "doneTitle": "{{name}} est configuré",
       "doneHint": "Vous pouvez le mettre en pause, le reconfigurer ou le supprimer de la liste des intégrations.",
       "doneClose": "Terminé",
-      "changelogTitle": "Ce qui a changé"
+      "changelogTitle": "Ce qui a changé",
+      "alreadyInstalledHint": "Cette intégration est déjà installée. Gérez l'instance existante depuis Vos intégrations.",
+      "repairDoneTitle": "{{name}} est activé",
+      "repairDoneHint": "L'instance existante a été reprise. Vous pouvez la mettre en pause ou la supprimer depuis Vos intégrations.",
+      "repairError": "Impossible d'activer l'intégration."
     },
     "list": {
       "resumed": "Intégration reprise.",
@@ -3537,7 +3543,10 @@
       "pausedTitle": "Cette intégration est en pause",
       "pausedHint": "Les intégrations en pause cessent de se synchroniser. Les enregistrements existants restent.",
       "resuming": "Reprise…",
-      "resumeAction": "Reprendre l'intégration"
+      "resumeAction": "Reprendre l'intégration",
+      "chooseInstance": "Cette intégration a plusieurs instances. Choisissez celle à gérer dans Vos intégrations.",
+      "noInstance": "Aucune instance installée n'a été trouvée pour cette intégration.",
+      "backToIntegrations": "Aller aux intégrations"
     },
     "reasons": {
       "revoked": "Cette intégration a été révoquée et ne peut plus être activée.",
@@ -3765,6 +3774,26 @@
         "canceled": "Annulé",
         "mappingGap": "Lacune de mappage",
         "credential": "Problème d'identifiants"
+      },
+      "notReported": "Non communiqué",
+      "instanceStatus": {
+        "active": "Actif",
+        "paused": "En pause",
+        "error": "Erreur",
+        "pending": "Configuration en attente",
+        "expired": "Expiré",
+        "disabled": "Désactivé",
+        "unknown": "Statut inconnu"
+      },
+      "runStatusLabels": {
+        "success": "Réussi",
+        "failed": "Échec",
+        "error": "Erreur",
+        "partial": "Partiel",
+        "running": "En cours",
+        "pending": "En attente",
+        "skipped": "Ignoré",
+        "unknown": "Statut inconnu"
       }
     },
     "devices": {
@@ -3786,7 +3815,8 @@
       "routesEmpty": "Aucune voie répertoriée pour cet appareil.",
       "platform": {
         "android": "Android",
-        "ios": "iOS"
+        "ios": "iOS",
+        "unknown": "Plateforme"
       },
       "platformIosOnly": "L'application iOS n'est pas encore disponible. Les voies iOS sont affichées à titre informatif uniquement.",
       "routeKind": {
@@ -3801,7 +3831,8 @@
         "supported": "Pris en charge aujourd'hui",
         "via_relay": "Fonctionne via le relais Health Connect",
         "planned": "Prévu",
-        "no_public_api": "Aucune API patient publique"
+        "no_public_api": "Aucune API patient publique",
+        "unknown": "Statut indisponible"
       },
       "setup": {
         "health_connect": "Installez l'application compagnon du fournisseur, associez l'appareil, puis autorisez l'application à écrire dans Health Connect. Health Assistant lit ces types d'enregistrements depuis Health Connect.",
@@ -3835,8 +3866,10 @@
         "blood_pressure": "Tension artérielle",
         "scales_body": "Pèse-personnes et composition corporelle",
         "cgm_glucose": "MCG et glucose",
-        "oximetry_thermometry": "Oxymétrie et thermométrie"
-      }
+        "oximetry_thermometry": "Oxymétrie et thermométrie",
+        "unknown": "Autre catégorie"
+      },
+      "iosCloudInfo": "Le connecteur cloud de {{name}} s'exécute sur le serveur et peut être connecté depuis le web ou Android. L'application iOS n'est pas encore disponible."
     }
   },
   "not_found": {

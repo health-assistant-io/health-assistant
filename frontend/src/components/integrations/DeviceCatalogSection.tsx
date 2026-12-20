@@ -23,6 +23,7 @@ interface Props {
   loading?: boolean;
   error?: string | null;
   onConnectIntegration: (entry: CatalogIntegrationEntry) => void;
+  onManageEntry: (entry: CatalogIntegrationEntry) => void;
 }
 
 const DeviceCatalogSection: React.FC<Props> = ({
@@ -31,6 +32,7 @@ const DeviceCatalogSection: React.FC<Props> = ({
   loading = false,
   error = null,
   onConnectIntegration,
+  onManageEntry,
 }) => {
   const { t: rawT } = useTranslation();
   const t = makeTranslate(rawT);
@@ -255,6 +257,10 @@ const DeviceCatalogSection: React.FC<Props> = ({
           onConnectIntegration={(entry) => {
             setSelected(null);
             onConnectIntegration(entry);
+          }}
+          onManageEntry={(entry) => {
+            setSelected(null);
+            onManageEntry(entry);
           }}
         />
       )}

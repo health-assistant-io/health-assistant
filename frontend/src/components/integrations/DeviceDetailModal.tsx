@@ -1,16 +1,19 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ExternalLink, Info, Smartphone } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 import CatalogAssetIcon from './CatalogAssetIcon';
+import IntegrationDocsDialog from './IntegrationDocsDialog';
 import {
+  catalogDomainOf,
   catalogEntryStatus,
   deviceCategoryLabel,
   devicePlatformLabel,
   isSafeSameOriginPath,
   localizedDisplay,
   makeTranslate,
+  ownLookup,
   reasonMessage,
   routeKindLabel,
   routeSetupSteps,
@@ -19,6 +22,7 @@ import {
   validateStoreLink,
 } from './catalogCopy';
 import type {
+  CatalogCompanionApp,
   CatalogDevice,
   CatalogDeviceRoute,
   CatalogIntegrationEntry,
@@ -30,6 +34,7 @@ interface Props {
   integrations: CatalogIntegrationEntry[];
   onClose: () => void;
   onConnectIntegration: (entry: CatalogIntegrationEntry) => void;
+  onManageEntry: (entry: CatalogIntegrationEntry) => void;
 }
 
 const LINK_LABEL_KEY: Record<string, { key: string; fallback: string }> = {
@@ -52,9 +57,11 @@ const DeviceDetailModal: React.FC<Props> = ({
   integrations,
   onClose,
   onConnectIntegration,
+  onManageEntry,
 }) => {
   const { t: rawT, i18n } = useTranslation();
   const t = makeTranslate(rawT);
+  const [docsDomain, setDocsDomain] = useState<string | null>(null);
   const byId = useMemo(() => {
     const map = new Map<string, CatalogIntegrationEntry>();
     for (const entry of integrations) map.set(entry.id, entry);
@@ -72,7 +79,7 @@ const DeviceDetailModal: React.FC<Props> = ({
     .filter((item): item is { link: CatalogLink; href: string } => Boolean(item.href));
 
   const renderLink = (link: CatalogLink, href: string) => {
-    const label = LINK_LABEL_KEY[link.kind];
+    const label = ownLookup(LINK_LABEL_KEY, link.kind);
     return (
       <li key={href}>
         <a
@@ -90,7 +97,9 @@ const DeviceDetailModal: React.FC<Props> = ({
   };
 
   const renderRoute = (route: CatalogDeviceRoute, index: number) => {
-    const app = device.companionApps?.[route.platform];
+    const app = device.companionApps
+      ? ownLookup(device.companionApps as Record<string, CatalogCompanionApp>, route.platform)
+      : undefined;
     const storeHref =
       app && typeof app.storeUrl === 'string'
         ? validateStoreLink(app.storeUrl, route.platform, app.packageId)
@@ -100,6 +109,7 @@ const DeviceDetailModal: React.FC<Props> = ({
     const entryDisplay = entry ? localizedDisplay(entry.display, i18n?.language ?? 'en') : null;
     const entryTitle = entryDisplay?.title || (entry ? t('integrationCatalog.catalog.untitled', 'Integration') : '');
     const isCloud = route.kind === 'cloud';
+    const isIos = route.platform === 'ios';
     const cloudAvailable =
       isCloud &&
       route.status === 'supported' &&
@@ -180,12 +190,27 @@ const DeviceDetailModal: React.FC<Props> = ({
           </div>
         )}
 
-        {isCloud && cloudAvailable && entry && entryStatus && (
+        {isCloud && cloudAvailable && entry && entryStatus && isIos && (
+          <p
+            className="mt-2 text-xs text-gray-500 dark:text-gray-400"
+            data-testid="device-ios-cloud-info"
+          >
+            {t(
+              'integrationCatalog.devices.iosCloudInfo',
+              'The {{name}} cloud connector runs on the server and can be connected from the web or Android. The iOS app is not available yet.',
+              { name: entryTitle },
+            )}
+          </p>
+        )}
+
+        {isCloud && cloudAvailable && entry && entryStatus && !isIos && (
           <div className="mt-3">
             <Button
               size="sm"
               data-testid={`device-cloud-connect-${entry.id}`}
-              onClick={() => onConnectIntegration(entry)}
+              onClick={() =>
+                entryStatus.installed ? onManageEntry(entry) : onConnectIntegration(entry)
+              }
             >
               {entryStatus.installed
                 ? t('integrationCatalog.devices.cloudOpen', 'Open {{name}} settings', {
@@ -227,6 +252,7 @@ const DeviceDetailModal: React.FC<Props> = ({
   };
 
   return (
+    <>
     <Modal
       open
       onOpenChange={(open) => {
@@ -348,14 +374,15 @@ const DeviceDetailModal: React.FC<Props> = ({
                 )
                 .map((entry) => (
                   <li key={`docs-${entry.id}`}>
-                    <a
-                      href={entry.docs as string}
+                    <button
+                      type="button"
                       data-testid="device-docs-link"
+                      onClick={() => setDocsDomain(catalogDomainOf(entry.id))}
                       className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
                     >
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       {t('integrationCatalog.flow.documentation', 'Documentation')}
-                    </a>
+                    </button>
                   </li>
                 ))}
             </ul>
@@ -369,6 +396,10 @@ const DeviceDetailModal: React.FC<Props> = ({
         </div>
       </div>
     </Modal>
+    {docsDomain && (
+      <IntegrationDocsDialog domain={docsDomain} onClose={() => setDocsDomain(null)} />
+    )}
+    </>
   );
 };
 

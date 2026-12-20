@@ -61,8 +61,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   showing `dataRetention` deleted/retained lists; a grouped, searchable,
   filterable device catalog with per-platform route setup steps, validated
   companion-app/catalog links and cloud-route one-click connect; the
-  instance diagnostics panel; PAUSED status in lists and instance detail
-  with resume; and full locale coverage with keyboard/ARIA accessibility.
+  instance diagnostics panel with localized instance/run status labels and
+  truthful "not reported" optional blocks; PAUSED status in lists and instance
+  detail with resume; installed/paused/failed catalog entries route Manage to
+  the existing instance detail (pending/expired shown truthfully, never as
+  paused); stale patient-switch catalog responses are ignored and silent
+  refresh failures keep the loaded catalog; and full locale coverage with
+  keyboard/ARIA accessibility.
 - **Integration sync circuit breaker, scaffold/conformance tooling and
   compatibility policy.** The existing backoff-as-data sync-state rows now
   drive a closed/open/half-open circuit breaker: five consecutive failures

@@ -2,7 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DeviceCatalogSection from './DeviceCatalogSection';
+import { clearCatalogAssetCache } from './CatalogAssetIcon';
 import { integrationService, type CatalogDevice, type CatalogIntegrationEntry } from '../../services/integrationService';
+
+vi.mock('./IntegrationDocsDialog', () => ({
+  default: ({ domain, onClose }: { domain: string; onClose: () => void }) => (
+    <div data-testid="mock-docs-dialog">
+      {domain}
+      <button type="button" onClick={onClose}>close docs</button>
+    </div>
+  ),
+}));
 
 vi.mock('../../services/integrationService', () => ({
   integrationService: {
@@ -112,6 +122,7 @@ const devices: CatalogDevice[] = [
 
 function renderSection(overrides: Partial<React.ComponentProps<typeof DeviceCatalogSection>> = {}) {
   const onConnect = overrides.onConnectIntegration ?? vi.fn();
+  const onManage = overrides.onManageEntry ?? vi.fn();
   const view = render(
     <DeviceCatalogSection
       devices={overrides.devices ?? devices}
@@ -119,14 +130,16 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof DeviceCata
       loading={overrides.loading}
       error={overrides.error}
       onConnectIntegration={onConnect}
+      onManageEntry={onManage}
     />,
   );
-  return { ...view, onConnect };
+  return { ...view, onConnect, onManage };
 }
 
 describe('DeviceCatalogSection — grouped device catalog with routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearCatalogAssetCache();
     vi.mocked(integrationService.getCatalogAsset).mockRejectedValue(new Error('404'));
   });
 
@@ -210,10 +223,30 @@ describe('DeviceCatalogSection — grouped device catalog with routes', () => {
     expect(storeLink.getAttribute('target')).toBe('_blank');
     expect(storeLink.getAttribute('rel')).toBe('noopener noreferrer');
 
+    // Android cloud route is actionable; iOS routes are information only
+    const iosRoute = screen.getByTestId('device-route-ios-cloud');
+    expect(iosRoute.querySelector('[data-testid="device-cloud-connect-withings"]')).toBeNull();
+    expect(iosRoute.textContent).toContain('cloud connector runs on the server');
     const connectButtons = screen.getAllByTestId('device-cloud-connect-withings');
-    expect(connectButtons.length).toBe(2);
+    expect(connectButtons.length).toBe(1);
     await user.click(connectButtons[0]);
     expect(onConnect).toHaveBeenCalledWith(integrations[0]);
+  });
+
+  it('opens an installed entry from a device cloud route via its real management path', async () => {
+    const user = userEvent.setup();
+    const installedIntegration: CatalogIntegrationEntry = {
+      ...integrations[0],
+      installed: true,
+      enabled: true,
+    };
+    const { onConnect, onManage } = renderSection({ integrations: [installedIntegration] });
+    await user.click(screen.getByTestId('device-card-withings-scanwatch'));
+    const button = screen.getByTestId('device-cloud-connect-withings');
+    expect(button.textContent).toContain('Open Withings settings');
+    await user.click(button);
+    expect(onManage).toHaveBeenCalledWith(installedIntegration);
+    expect(onConnect).not.toHaveBeenCalled();
   });
 
   it('shows truthful unavailable status for planned and no-public-API cloud routes', async () => {
@@ -287,10 +320,10 @@ describe('DeviceCatalogSection — grouped device catalog with routes', () => {
     renderSection({ devices: [devices[1]], integrations: [linkedIntegration] });
     await user.click(screen.getByTestId('device-card-withings-scanwatch'));
     expect(screen.getAllByTestId('device-external-link')).toHaveLength(1);
-    const docs = screen.getByTestId('device-docs-link') as HTMLAnchorElement;
-    expect(docs.getAttribute('href')).toBe('/api/v1/integrations/withings/documentation');
     expect(document.querySelector('a[href^="data:"]')).toBeNull();
     expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+    await user.click(screen.getByTestId('device-docs-link'));
+    expect((await screen.findByTestId('mock-docs-dialog')).textContent).toContain('withings');
   });
 
   it('uses the bundled fallback icon when the asset is missing and never fetches unknown ids', async () => {

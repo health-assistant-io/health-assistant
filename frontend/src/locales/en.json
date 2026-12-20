@@ -3300,7 +3300,9 @@
       "incompatible": "Incompatible with this server version",
       "revoked": "Revoked",
       "failed": "Failed",
-      "planned": "Planned"
+      "planned": "Planned",
+      "pending": "Pending setup",
+      "expired": "Expired — reconnect required"
     },
     "catalog": {
       "untitled": "Integration",
@@ -3367,7 +3369,11 @@
       "doneTitle": "{{name}} is configured",
       "doneHint": "You can pause, reconfigure or remove it from the integrations list.",
       "doneClose": "Done",
-      "changelogTitle": "What changed"
+      "changelogTitle": "What changed",
+      "alreadyInstalledHint": "This integration is already installed. Manage the existing instance from Your Integrations.",
+      "repairDoneTitle": "{{name}} is enabled",
+      "repairDoneHint": "The existing instance was resumed. You can pause or remove it from Your Integrations.",
+      "repairError": "Could not enable the integration."
     },
     "list": {
       "resumed": "Integration resumed.",
@@ -3377,7 +3383,10 @@
       "pausedTitle": "This integration is paused",
       "pausedHint": "Paused integrations stop syncing. Existing records stay in place.",
       "resuming": "Resuming…",
-      "resumeAction": "Resume integration"
+      "resumeAction": "Resume integration",
+      "chooseInstance": "This integration has several instances. Choose the one to manage in Your Integrations.",
+      "noInstance": "No installed instance was found for this integration.",
+      "backToIntegrations": "Go to integrations"
     },
     "reasons": {
       "revoked": "This integration has been revoked and can no longer be enabled.",
@@ -3605,6 +3614,26 @@
         "canceled": "Canceled",
         "mappingGap": "Mapping gap",
         "credential": "Credential problem"
+      },
+      "notReported": "Not reported",
+      "instanceStatus": {
+        "active": "Active",
+        "paused": "Paused",
+        "error": "Error",
+        "pending": "Pending setup",
+        "expired": "Expired",
+        "disabled": "Disabled",
+        "unknown": "Unknown status"
+      },
+      "runStatusLabels": {
+        "success": "Success",
+        "failed": "Failed",
+        "error": "Error",
+        "partial": "Partial",
+        "running": "Running",
+        "pending": "Pending",
+        "skipped": "Skipped",
+        "unknown": "Unknown status"
       }
     },
     "devices": {
@@ -3626,7 +3655,8 @@
       "routesEmpty": "No routes listed for this device.",
       "platform": {
         "android": "Android",
-        "ios": "iOS"
+        "ios": "iOS",
+        "unknown": "Platform"
       },
       "platformIosOnly": "The iOS app is not available yet. iOS routes are shown for information only.",
       "routeKind": {
@@ -3641,7 +3671,8 @@
         "supported": "Supported today",
         "via_relay": "Works via Health Connect relay",
         "planned": "Planned",
-        "no_public_api": "No public patient API"
+        "no_public_api": "No public patient API",
+        "unknown": "Status unavailable"
       },
       "setup": {
         "health_connect": "Install the vendor companion app, pair the device, then allow the app to write to Health Connect. Health Assistant reads those record types from Health Connect.",
@@ -3675,8 +3706,10 @@
         "blood_pressure": "Blood pressure",
         "scales_body": "Scales & body composition",
         "cgm_glucose": "CGM & glucose",
-        "oximetry_thermometry": "Oximetry & thermometry"
-      }
+        "oximetry_thermometry": "Oximetry & thermometry",
+        "unknown": "Other category"
+      },
+      "iosCloudInfo": "The {{name}} cloud connector runs on the server and can be connected from the web or Android. The iOS app is not available yet."
     }
   },
   "not_found": {

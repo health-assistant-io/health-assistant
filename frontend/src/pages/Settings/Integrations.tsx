@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   integrationService,
   type ActiveIntegration,
@@ -40,10 +40,25 @@ import { usePatientStore } from '../../store/slices/patientSlice';
 
 type FlowStep = 'details' | 'permissions' | 'configure';
 
+interface RepairRequest {
+  domain: string;
+  instanceId: string;
+  missingCapabilities: string[];
+}
+
+interface FlowRepair {
+  instanceId: string;
+  patientId: string;
+}
+
 const Integrations: React.FC = () => {
   const { t: rawT, i18n } = useTranslation();
   const t = makeTranslate(rawT);
+  const navigate = useNavigate();
+  const location = useLocation();
   const { currentPatient } = usePatientStore();
+  const requestSeq = useRef(0);
+  const mountedRef = useRef(true);
   const [catalog, setCatalog] = useState<CatalogPayload | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -56,6 +71,8 @@ const Integrations: React.FC = () => {
   const [flowEntry, setFlowEntry] = useState<CatalogIntegrationEntry | null>(null);
   const [flowInitialStep, setFlowInitialStep] = useState<FlowStep>('details');
   const [flowMissing, setFlowMissing] = useState<string[]>([]);
+  const [flowRepair, setFlowRepair] = useState<FlowRepair | null>(null);
+  const [pendingRepair, setPendingRepair] = useState<RepairRequest | null>(null);
   const [installingId, setInstallingId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
   const [toggleBusyId, setToggleBusyId] = useState<string | null>(null);
@@ -63,20 +80,27 @@ const Integrations: React.FC = () => {
   const [pageFix, setPageFix] = useState<{ label: string; onFix: () => void } | null>(null);
   const [pageStatus, setPageStatus] = useState<string | null>(null);
 
-  const loadData = async (options: { silent?: boolean } = {}) => {
-    if (!currentPatient) return;
+  const loadData = async (options: { silent?: boolean; patientId?: string } = {}) => {
+    const targetPatientId = options.patientId ?? currentPatient?.id;
+    if (!targetPatientId) return;
     const silent = options.silent === true;
+    const requestId = ++requestSeq.current;
+    const active = () => mountedRef.current && requestId === requestSeq.current;
     if (!silent) setCatalogLoading(true);
-    setCatalogError(null);
-    setCatalogUnavailable(false);
+    if (active()) {
+      setCatalogError(null);
+      setCatalogUnavailable(false);
+    }
     try {
-      const payload = await integrationService.getCatalog(currentPatient.id);
+      const payload = await integrationService.getCatalog(targetPatientId);
+      if (!active()) return;
       if (
         !payload ||
         typeof payload !== 'object' ||
         !payload.catalog ||
         !Array.isArray(payload.catalog.integrations)
       ) {
+        if (silent) return;
         setCatalogUnavailable(true);
         setCatalogError(
           t(
@@ -85,13 +109,15 @@ const Integrations: React.FC = () => {
           ),
         );
         setCatalog(null);
-        await loadFallback(currentPatient.id);
+        await loadFallback(targetPatientId, requestId);
       } else {
         setCatalog(payload);
         setFallbackAvailable([]);
         setFallbackActive([]);
       }
     } catch (error) {
+      if (!active()) return;
+      if (silent) return;
       const info = errorDetailOf(error);
       const unavailable = info.code === 'catalog_unavailable' || info.status === 503;
       setCatalogUnavailable(unavailable);
@@ -107,21 +133,24 @@ const Integrations: React.FC = () => {
             ),
       );
       setCatalog(null);
-      await loadFallback(currentPatient.id);
+      await loadFallback(targetPatientId, requestId);
     } finally {
-      if (!silent) setCatalogLoading(false);
+      if (active() && !silent) setCatalogLoading(false);
     }
   };
 
-  const loadFallback = async (patientId: string) => {
+  const loadFallback = async (patientId: string, requestId: number) => {
+    const active = () => mountedRef.current && requestId === requestSeq.current;
     try {
       const [availData, activeData] = await Promise.all([
         integrationService.getAvailable(),
         integrationService.getActive(patientId),
       ]);
+      if (!active()) return;
       setFallbackAvailable(Array.isArray(availData) ? availData : []);
       setFallbackActive(Array.isArray(activeData) ? activeData : []);
     } catch (error) {
+      if (!active()) return;
       console.error('Failed to load fallback integrations', error);
       setFallbackAvailable([]);
       setFallbackActive([]);
@@ -129,7 +158,19 @@ const Integrations: React.FC = () => {
   };
 
   useEffect(() => {
-    void loadData();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestSeq.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    const patientId = currentPatient?.id;
+    void loadData({ patientId });
+    return () => {
+      requestSeq.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPatient]);
 
@@ -172,12 +213,77 @@ const Integrations: React.FC = () => {
     entry: CatalogIntegrationEntry,
     step: FlowStep = 'details',
     missing: string[] = [],
+    repair: FlowRepair | null = null,
   ) => {
     setFlowEntry(entry);
     setFlowInitialStep(step);
     setFlowMissing(missing);
-    setInstallingId(entry.installed ? null : entry.id);
+    setFlowRepair(repair);
+    setInstallingId(entry.installed || repair ? null : entry.id);
   };
+
+  const handleManageEntry = (entry: CatalogIntegrationEntry) => {
+    const domain = catalogDomainOf(entry.id);
+    const instances = overlayInstalled.filter((instance) => instance.domain === domain);
+    if (instances.length === 1) {
+      navigate(`/settings/integrations/${instances[0].id}`);
+      return;
+    }
+    if (instances.length > 1) {
+      setPageStatus(
+        t(
+          'integrationCatalog.list.chooseInstance',
+          'This integration has several instances. Choose the one to manage in Your Integrations.',
+        ),
+      );
+      document.getElementById('your-integrations')?.scrollIntoView?.();
+      return;
+    }
+    setPageError(
+      t(
+        'integrationCatalog.list.noInstance',
+        'No installed instance was found for this integration.',
+      ),
+    );
+  };
+
+  const locationRepair = (
+    location.state as { openPermissions?: Partial<RepairRequest> } | null
+  )?.openPermissions;
+
+  useEffect(() => {
+    if (
+      locationRepair &&
+      typeof locationRepair.domain === 'string' &&
+      typeof locationRepair.instanceId === 'string'
+    ) {
+      setPendingRepair({
+        domain: locationRepair.domain,
+        instanceId: locationRepair.instanceId,
+        missingCapabilities: Array.isArray(locationRepair.missingCapabilities)
+          ? locationRepair.missingCapabilities.filter(
+              (capability): capability is string => typeof capability === 'string',
+            )
+          : [],
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key]);
+
+  useEffect(() => {
+    if (!pendingRepair || !catalog || !currentPatient) return;
+    const entry = catalogEntries.find(
+      (item) => catalogDomainOf(item.id) === pendingRepair.domain,
+    );
+    if (entry) {
+      openFlow(entry, 'permissions', pendingRepair.missingCapabilities, {
+        instanceId: pendingRepair.instanceId,
+        patientId: currentPatient.id,
+      });
+    }
+    setPendingRepair(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingRepair, catalog, catalogEntries, currentPatient]);
 
   const handleToggleEnabled = async (
     instance: IntegrationInstanceView,
@@ -214,10 +320,14 @@ const Integrations: React.FC = () => {
           instance.metadata?.domain ?? instance.extensionId ?? '',
         );
         const entry = catalogEntries.find((item) => catalogDomainOf(item.id) === domain);
-        if (entry) {
+        if (entry && currentPatient) {
           setPageFix({
             label: t('integrationCatalog.list.reviewPermissions', 'Review permissions'),
-            onFix: () => openFlow(entry, 'permissions', info.missingCapabilities ?? []),
+            onFix: () =>
+              openFlow(entry, 'permissions', info.missingCapabilities ?? [], {
+                instanceId: instance.id,
+                patientId: currentPatient.id,
+              }),
           });
         }
       } else if (
@@ -395,19 +505,24 @@ const Integrations: React.FC = () => {
             overlayInstalled={overlayInstalled}
             installingId={installingId}
             onOpenEntry={(entry) => openFlow(entry, 'details')}
+            onManageEntry={handleManageEntry}
           />
 
           <DeviceCatalogSection
             devices={catalogDevices}
             integrations={catalogEntries}
             onConnectIntegration={(entry) => openFlow(entry, 'details')}
+            onManageEntry={handleManageEntry}
           />
         </>
       )}
 
       {!catalog && catalogError && (
         <>
-          <div className="mb-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-dark-border dark:bg-dark-surface">
+          <div
+            id="your-integrations"
+            className="mb-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-dark-border dark:bg-dark-surface"
+          >
             <div className="border-b border-gray-200 px-4 py-5 dark:border-dark-border sm:px-6">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {t('integrationCatalog.catalog.yourTitle', 'Your Integrations')}
@@ -539,10 +654,12 @@ const Integrations: React.FC = () => {
           status={catalogEntryStatus(flowEntry, statusesForEntry(flowEntry))}
           initialStep={flowInitialStep}
           missingCapabilities={flowMissing}
+          repair={flowRepair}
           onClose={() => {
             setFlowEntry(null);
             setInstallingId(null);
             setFlowMissing([]);
+            setFlowRepair(null);
           }}
           onChanged={() => {
             setInstallingId(null);

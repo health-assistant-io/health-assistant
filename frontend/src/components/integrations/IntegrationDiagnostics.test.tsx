@@ -86,6 +86,8 @@ describe('IntegrationDiagnostics', () => {
     expect(screen.getByRole('status').textContent).toContain('Loading diagnostics');
     expect(await screen.findByTestId('diagnostics-summary')).toBeTruthy();
     expect(integrationService.getDiagnostics).toHaveBeenCalledWith('inst-1', 'pat-1');
+    expect(screen.getByTestId('diagnostics-status').textContent).toBe('Error');
+    expect(screen.getByTestId('diagnostics-run-status').textContent).toBe('Failed');
     expect(screen.getByTestId('diagnostics-request-count').textContent).toBe('7');
     expect(screen.getByTestId('diagnostics-error-class').textContent).toBe('Authentication failed');
     expect(screen.getByTestId('diagnostics-last-run').textContent).toContain('Authentication failed');
@@ -117,6 +119,7 @@ describe('IntegrationDiagnostics', () => {
     });
     render(<IntegrationDiagnostics integrationId="inst-1" patientId="pat-1" />);
     await screen.findByTestId('diagnostics-summary');
+    expect(screen.getByTestId('diagnostics-status').textContent).toBe('Active');
     expect(screen.getByTestId('diagnostics-error-class').textContent).toBe('Unknown error');
     expect(screen.getByTestId('diagnostics-error-class').textContent).not.toContain(
       'some-raw-remote-text',
@@ -128,6 +131,30 @@ describe('IntegrationDiagnostics', () => {
       'No stream state recorded yet',
     );
     expect(screen.getByTestId('diagnostics-circuit-state').textContent).toBe('Closed');
+  });
+
+  it('does not fabricate optional blocks or raw status enums when fields are absent', async () => {
+    vi.mocked(integrationService.getDiagnostics).mockResolvedValue({
+      integrationId: 'inst-1',
+      status: 'mystery-raw-status',
+      requestCount: 0,
+      lastRun: null,
+      streams: [],
+    });
+    render(<IntegrationDiagnostics integrationId="inst-1" patientId="pat-1" />);
+    await screen.findByTestId('diagnostics-summary');
+    expect(screen.getByTestId('diagnostics-status').textContent).toBe('Unknown status');
+    expect(screen.getByTestId('diagnostics-status').textContent).not.toContain('mystery-raw-status');
+    expect(screen.getByTestId('diagnostics-backoff-missing').textContent).toBe('Not reported');
+    expect(screen.getByTestId('diagnostics-rate-limit-missing').textContent).toBe('Not reported');
+    expect(screen.getByTestId('diagnostics-circuit-missing').textContent).toBe('Not reported');
+    expect(screen.queryByTestId('diagnostics-circuit-state')).toBeNull();
+    const blocks = `${screen.getByTestId('diagnostics-backoff').textContent} ${screen
+      .getByTestId('diagnostics-rate-limit')
+      .textContent} ${screen.getByTestId('diagnostics-circuit').textContent}`;
+    expect(blocks).not.toContain('Closed');
+    expect(blocks).not.toContain('Not rate-limited');
+    expect(blocks).not.toContain('Retry scheduled');
   });
 
   it('shows a typed error with retry and recovers', async () => {

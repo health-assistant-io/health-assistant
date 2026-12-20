@@ -3436,7 +3436,9 @@
       "incompatible": "与此服务器版本不兼容",
       "revoked": "已撤销",
       "failed": "失败",
-      "planned": "计划中"
+      "planned": "计划中",
+      "pending": "待设置",
+      "expired": "已过期——需要重新连接"
     },
     "catalog": {
       "untitled": "集成",
@@ -3503,7 +3505,11 @@
       "doneTitle": "{{name}} 已配置",
       "doneHint": "您可以在集成列表中暂停、重新配置或移除它。",
       "doneClose": "完成",
-      "changelogTitle": "变更内容"
+      "changelogTitle": "变更内容",
+      "alreadyInstalledHint": "此集成已安装。请在“您的集成”中管理现有实例。",
+      "repairDoneTitle": "{{name}} 已启用",
+      "repairDoneHint": "现有实例已恢复。您可以在“您的集成”中暂停或移除它。",
+      "repairError": "无法启用集成。"
     },
     "list": {
       "resumed": "集成已恢复。",
@@ -3513,7 +3519,10 @@
       "pausedTitle": "此集成已暂停",
       "pausedHint": "暂停的集成会停止同步，已有记录保持不变。",
       "resuming": "正在恢复…",
-      "resumeAction": "恢复集成"
+      "resumeAction": "恢复集成",
+      "chooseInstance": "此集成有多个实例。请在“您的集成”中选择要管理的实例。",
+      "noInstance": "未找到此集成的已安装实例。",
+      "backToIntegrations": "前往集成"
     },
     "reasons": {
       "revoked": "此集成已被撤销，无法再启用。",
@@ -3741,6 +3750,26 @@
         "canceled": "已取消",
         "mappingGap": "映射缺失",
         "credential": "凭据问题"
+      },
+      "notReported": "未报告",
+      "instanceStatus": {
+        "active": "活跃",
+        "paused": "已暂停",
+        "error": "错误",
+        "pending": "待设置",
+        "expired": "已过期",
+        "disabled": "已停用",
+        "unknown": "未知状态"
+      },
+      "runStatusLabels": {
+        "success": "成功",
+        "failed": "失败",
+        "error": "错误",
+        "partial": "部分完成",
+        "running": "运行中",
+        "pending": "等待中",
+        "skipped": "已跳过",
+        "unknown": "未知状态"
       }
     },
     "devices": {
@@ -3762,7 +3791,8 @@
       "routesEmpty": "此设备未列出连接方式。",
       "platform": {
         "android": "Android",
-        "ios": "iOS 平台"
+        "ios": "iOS 平台",
+        "unknown": "平台"
       },
       "platformIosOnly": "iOS 应用尚未可用。iOS 连接方式仅供参考。",
       "routeKind": {
@@ -3777,7 +3807,8 @@
         "supported": "现已支持",
         "via_relay": "通过 Health Connect 中继工作",
         "planned": "计划中",
-        "no_public_api": "无公开患者 API"
+        "no_public_api": "无公开患者 API",
+        "unknown": "状态不可用"
       },
       "setup": {
         "health_connect": "安装供应商配套应用，配对该设备，然后允许该应用写入 Health Connect。Health Assistant 会从 Health Connect 读取这些记录类型。",
@@ -3811,8 +3842,10 @@
         "blood_pressure": "血压",
         "scales_body": "体重秤与身体成分",
         "cgm_glucose": "持续血糖监测与血糖",
-        "oximetry_thermometry": "血氧与体温测量"
-      }
+        "oximetry_thermometry": "血氧与体温测量",
+        "unknown": "其他类别"
+      },
+      "iosCloudInfo": "{{name}} 云连接器在服务器上运行，可从网页或 Android 连接。iOS 应用尚未可用。"
     }
   },
   "not_found": {

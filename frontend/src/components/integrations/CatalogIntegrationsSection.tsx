@@ -24,6 +24,7 @@ interface Props {
   error?: string | null;
   onRetry?: () => void;
   onOpenEntry: (entry: CatalogIntegrationEntry) => void;
+  onManageEntry: (entry: CatalogIntegrationEntry) => void;
 }
 
 const CatalogIntegrationsSection: React.FC<Props> = ({
@@ -34,6 +35,7 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
   error = null,
   onRetry,
   onOpenEntry,
+  onManageEntry,
 }) => {
   const { t: rawT, i18n } = useTranslation();
   const t = makeTranslate(rawT);
@@ -168,12 +170,10 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
                   const reasonKey =
                     status.reasonKey ??
                     (status.revoked ? 'revoked' : status.incompatible ? 'incompatible' : null);
-                  const actionLabel =
-                    status.state === 'installed' ||
-                    status.state === 'paused' ||
-                    status.state === 'failed'
-                      ? t('integrationCatalog.catalog.manage', 'Manage')
-                      : t('integrationCatalog.catalog.install', 'Install');
+                  const isManage = status.installed && !unavailable;
+                  const actionLabel = isManage
+                    ? t('integrationCatalog.catalog.manage', 'Manage')
+                    : t('integrationCatalog.catalog.install', 'Install');
                   return (
                     <li key={entry.id}>
                       <article
@@ -208,9 +208,14 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
                                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                                   status.state === 'installed'
                                     ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
-                                    : status.state === 'paused' || status.state === 'planned'
+                                    : status.state === 'paused' ||
+                                        status.state === 'planned' ||
+                                        status.state === 'pending'
                                       ? 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200'
-                                      : status.revoked || status.incompatible || status.failed
+                                      : status.revoked ||
+                                          status.incompatible ||
+                                          status.failed ||
+                                          status.state === 'expired'
                                         ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                                         : 'border border-gray-200 text-gray-700 dark:border-dark-border dark:text-gray-200'
                                 }`}
@@ -287,7 +292,9 @@ const CatalogIntegrationsSection: React.FC<Props> = ({
                             size="sm"
                             variant={unavailable ? 'outline' : 'default'}
                             disabled={unavailable || installing}
-                            onClick={() => onOpenEntry(entry)}
+                            onClick={() =>
+                              isManage ? onManageEntry(entry) : onOpenEntry(entry)
+                            }
                             data-testid={`catalog-action-${entry.id}`}
                           >
                             {actionLabel}

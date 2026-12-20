@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import IntegrationDetail from './IntegrationDetail';
 import { integrationService } from '../../services/integrationService';
 
@@ -126,12 +126,19 @@ const activeDetails = {
   status: 'ACTIVE',
 };
 
+function ListLocationProbe() {
+  const location = useLocation();
+  return (
+    <div data-testid="integrations-list-page" data-state={JSON.stringify(location.state ?? null)} />
+  );
+}
+
 function renderDetail() {
   return render(
     <MemoryRouter initialEntries={['/settings/integrations/inst-2']}>
       <Routes>
         <Route path="/settings/integrations/:id" element={<IntegrationDetail />} />
-        <Route path="/settings/integrations" element={<div data-testid="integrations-list-page" />} />
+        <Route path="/settings/integrations" element={<ListLocationProbe />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -175,7 +182,7 @@ describe('IntegrationDetail — paused status, resume and diagnostics', () => {
     expect(screen.getByText('statusOk')).toBeTruthy();
   });
 
-  it('shows a typed consent_required resume error with a review action', async () => {
+  it('shows a typed consent_required resume error and routes to Permissions repair with missingCapabilities', async () => {
     const user = userEvent.setup();
     vi.mocked(integrationService.resumeIntegration).mockRejectedValue({
       response: {
@@ -195,8 +202,52 @@ describe('IntegrationDetail — paused status, resume and diagnostics', () => {
     const error = await screen.findByTestId('detail-lifecycle-error');
     expect(error.textContent).toContain('Grant all required permissions');
     expect(error.textContent).not.toContain('consent_required');
-    expect(screen.getByText('Review permissions')).toBeTruthy();
+    expect(screen.getByTestId('detail-lifecycle-action').textContent).toBe('Review permissions');
     expect(screen.getByTestId('detail-paused-badge')).toBeTruthy();
+    await user.click(screen.getByTestId('detail-lifecycle-action'));
+    const probe = await screen.findByTestId('integrations-list-page');
+    const state = JSON.parse(probe.getAttribute('data-state') ?? 'null');
+    expect(state).toMatchObject({
+      openPermissions: {
+        domain: 'withings',
+        instanceId: 'inst-2',
+        missingCapabilities: ['sync'],
+      },
+    });
+  });
+
+  it('offers Go to integrations for revoked/incompatible errors and retry for network errors', async () => {
+    const user = userEvent.setup();
+    vi.mocked(integrationService.resumeIntegration).mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: { detail: { code: 'integration_revoked', reasonKey: 'security_revoked' } },
+      },
+    });
+    const first = renderDetail();
+    await screen.findByTestId('detail-resume-button');
+    await user.click(screen.getByTestId('detail-resume-button'));
+    expect((await screen.findByTestId('detail-lifecycle-error')).textContent).toContain('security');
+    expect(screen.getByTestId('detail-lifecycle-action').textContent).toBe('Go to integrations');
+    await user.click(screen.getByTestId('detail-lifecycle-action'));
+    expect(await screen.findByTestId('integrations-list-page')).toBeTruthy();
+    first.unmount();
+    vi.mocked(integrationService.resumeIntegration).mockReset();
+
+    vi.mocked(integrationService.resumeIntegration)
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockResolvedValueOnce({ status: 'ACTIVE' });
+    const second = renderDetail();
+    await screen.findByTestId('detail-resume-button');
+    await user.click(screen.getByTestId('detail-resume-button'));
+    const error = await screen.findByTestId('detail-lifecycle-error');
+    expect(error.textContent).toContain('Network Error');
+    expect(screen.getByTestId('detail-lifecycle-action').textContent).toBe('Try again');
+    await user.click(screen.getByTestId('detail-lifecycle-action'));
+    await waitFor(() =>
+      expect(integrationService.resumeIntegration).toHaveBeenCalledTimes(2),
+    );
+    second.unmount();
   });
 
   it('replaces the generic confirm with the retention dialog from the danger zone', async () => {

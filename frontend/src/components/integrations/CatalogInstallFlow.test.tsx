@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CatalogInstallFlow from './CatalogInstallFlow';
+import { clearCatalogAssetCache } from './CatalogAssetIcon';
 import { integrationService, type CatalogIntegrationEntry } from '../../services/integrationService';
 
 vi.mock('../../services/integrationService', () => ({
@@ -12,6 +13,7 @@ vi.mock('../../services/integrationService', () => ({
     submitConfigFlow: vi.fn(),
     getCatalogAsset: vi.fn(),
     getDocumentation: vi.fn(),
+    resumeIntegration: vi.fn(),
   },
 }));
 
@@ -95,6 +97,7 @@ function setup(props: Partial<React.ComponentProps<typeof CatalogInstallFlow>> =
       status={props.status}
       initialStep={props.initialStep}
       missingCapabilities={props.missingCapabilities}
+      repair={props.repair}
       onClose={onClose}
       onChanged={onChanged}
     />,
@@ -105,6 +108,7 @@ function setup(props: Partial<React.ComponentProps<typeof CatalogInstallFlow>> =
 describe('CatalogInstallFlow — Details → Permissions → Configure → Done', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearCatalogAssetCache();
     vi.mocked(integrationService.getCatalogAsset).mockRejectedValue(new Error('404'));
     vi.mocked(integrationService.getDocumentation).mockResolvedValue({ markdown: '# Docs' });
   });
@@ -183,7 +187,36 @@ describe('CatalogInstallFlow — Details → Permissions → Configure → Done'
     expect(screen.getByTestId('catalog-mismatch-notice').textContent).toContain(
       'did not match the bundled integration',
     );
+    expect(screen.getByTestId('flow-installed-hint').textContent).toContain('already installed');
+    expect(screen.getByTestId('flow-details-continue').hasAttribute('disabled')).toBe(true);
     third.unmount();
+  });
+
+  it('repairs consent for an existing instance by resuming it, never creating a duplicate', async () => {
+    const user = userEvent.setup();
+    const onChanged = vi.fn();
+    vi.mocked(integrationService.getConsent).mockResolvedValue(consent);
+    vi.mocked(integrationService.recordConsent).mockResolvedValue({
+      ...consent,
+      decisions: { sync: 'granted', secrets: 'granted' },
+    });
+    vi.mocked(integrationService.resumeIntegration).mockResolvedValue({ status: 'ACTIVE' });
+    setup({
+      entry: entry({ installed: true, enabled: false }),
+      initialStep: 'permissions',
+      repair: { instanceId: 'inst-2', patientId: 'pat-1' },
+      onChanged,
+    });
+    await screen.findByTestId('permission-row-sync');
+    await user.click(screen.getByTestId('consent-save'));
+    await waitFor(() =>
+      expect(integrationService.resumeIntegration).toHaveBeenCalledWith('inst-2', 'pat-1'),
+    );
+    expect(integrationService.submitConfigFlow).not.toHaveBeenCalled();
+    expect(integrationService.getConfigFlow).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalled();
+    expect(await screen.findByTestId('flow-step-done')).toBeTruthy();
+    expect(screen.getByTestId('flow-step-done').textContent).toContain('Withings is enabled');
   });
 
   it('walks the full install flow and refreshes on success', async () => {

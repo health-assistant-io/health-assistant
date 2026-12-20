@@ -40,7 +40,10 @@ const IntegrationDetail: React.FC = () => {
   const [showRemove, setShowRemove] = useState(false);
   const [removedOnDetail, setRemovedOnDetail] = useState(false);
   const [resuming, setResuming] = useState(false);
-  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  const [lifecycleError, setLifecycleError] = useState<{
+    message: string;
+    action?: { label: string; onAction: () => void };
+  } | null>(null);
   // Per-integration notification kinds (null = not yet loaded; empty array =
   // provider declares none → tab stays hidden). Read from the unified
   // /notifications/preferences endpoint scoped to this instance.
@@ -202,12 +205,53 @@ const IntegrationDetail: React.FC = () => {
       await loadDetails();
     } catch (error) {
       const info = errorDetailOf(error);
-      setLifecycleError(
+      const message =
         info.code || info.reasonKey
           ? reasonMessage(info.reasonKey ?? info.code, t)
           : info.message ||
-              t('integrationCatalog.list.toggleError', 'Could not update the integration.'),
-      );
+              t('integrationCatalog.list.toggleError', 'Could not update the integration.');
+      const code = info.code ?? '';
+      if (code === 'consent_required' && details?.domain) {
+        setLifecycleError({
+          message,
+          action: {
+            label: t('integrationCatalog.list.reviewPermissions', 'Review permissions'),
+            onAction: () =>
+              navigate('/settings/integrations', {
+                state: {
+                  openPermissions: {
+                    domain: details.domain,
+                    instanceId: id,
+                    missingCapabilities: info.missingCapabilities ?? [],
+                  },
+                },
+              }),
+          },
+        });
+      } else if (
+        code === 'integration_revoked' ||
+        code === 'incompatible' ||
+        code === 'catalog_entry_mismatch' ||
+        code === 'catalog_unavailable'
+      ) {
+        setLifecycleError({
+          message,
+          action: {
+            label: t('integrationCatalog.list.backToIntegrations', 'Go to integrations'),
+            onAction: () => navigate('/settings/integrations'),
+          },
+        });
+      } else {
+        setLifecycleError({
+          message,
+          action: {
+            label: t('integrationCatalog.catalog.retry', 'Try again'),
+            onAction: () => {
+              void handleResume();
+            },
+          },
+        });
+      }
     } finally {
       setResuming(false);
     }
@@ -297,14 +341,17 @@ const IntegrationDetail: React.FC = () => {
           data-testid="detail-lifecycle-error"
           className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300"
         >
-          <span>{lifecycleError}</span>
-          <button
-            type="button"
-            onClick={() => navigate('/settings/integrations')}
-            className="text-xs font-semibold underline"
-          >
-            {t('integrationCatalog.list.reviewPermissions', 'Review permissions')}
-          </button>
+          <span>{lifecycleError.message}</span>
+          {lifecycleError.action && (
+            <button
+              type="button"
+              onClick={lifecycleError.action.onAction}
+              data-testid="detail-lifecycle-action"
+              className="text-xs font-semibold underline"
+            >
+              {lifecycleError.action.label}
+            </button>
+          )}
         </div>
       )}
 

@@ -3,6 +3,32 @@ import { Plug } from 'lucide-react';
 import { integrationService } from '../../services/integrationService';
 
 const ASSET_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_ASSET_CACHE_ENTRIES = 64;
+
+const assetPromiseCache = new Map<string, Promise<Blob | null>>();
+
+function loadAsset(assetId: string): Promise<Blob | null> {
+  const cached = assetPromiseCache.get(assetId);
+  if (cached) return cached;
+  const pending = integrationService
+    .getCatalogAsset(assetId)
+    .then((blob) => (blob ? blob : null))
+    .catch(() => {
+      assetPromiseCache.delete(assetId);
+      return null;
+    });
+  assetPromiseCache.set(assetId, pending);
+  if (assetPromiseCache.size > MAX_ASSET_CACHE_ENTRIES) {
+    const oldest = assetPromiseCache.keys().next().value;
+    if (typeof oldest === 'string') assetPromiseCache.delete(oldest);
+  }
+  return pending;
+}
+
+/** Test/reset hook for the module-level asset promise cache. */
+export function clearCatalogAssetCache(): void {
+  assetPromiseCache.clear();
+}
 
 interface Props {
   assetId?: string | null;
@@ -13,7 +39,9 @@ interface Props {
 /**
  * Bundled catalog icon by asset id (ADR-0089 §7). Never accepts a URL: ids
  * outside the manifest slug grammar are ignored, and a failed/missing asset
- * renders the bundled fallback icon so the layout never shifts.
+ * renders the bundled fallback icon so the layout never shifts. Assets are
+ * fetched once per id (module-level in-flight/result cache); each component
+ * owns and revokes its object URL.
  */
 const CatalogAssetIcon: React.FC<Props> = ({ assetId, className = 'h-10 w-10', iconClassName = 'h-5 w-5' }) => {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
@@ -24,18 +52,13 @@ const CatalogAssetIcon: React.FC<Props> = ({ assetId, className = 'h-10 w-10', i
     if (!validId) return;
     let cancelled = false;
     let created: string | null = null;
-    integrationService
-      .getCatalogAsset(validId)
-      .then((blob) => {
-        if (cancelled) return;
-        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && blob) {
-          created = URL.createObjectURL(blob);
-          setObjectUrl(created);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setObjectUrl(null);
-      });
+    loadAsset(validId).then((blob) => {
+      if (cancelled || !blob) return;
+      if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        created = URL.createObjectURL(blob);
+        setObjectUrl(created);
+      }
+    });
     return () => {
       cancelled = true;
       if (created && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {

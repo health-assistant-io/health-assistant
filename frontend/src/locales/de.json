@@ -3448,7 +3448,9 @@
       "incompatible": "Mit dieser Serverversion nicht kompatibel",
       "revoked": "Widerrufen",
       "failed": "Fehlgeschlagen",
-      "planned": "Geplant"
+      "planned": "Geplant",
+      "pending": "Ausstehende Einrichtung",
+      "expired": "Abgelaufen — erneut verbinden erforderlich"
     },
     "catalog": {
       "untitled": "Integration",
@@ -3515,7 +3517,11 @@
       "doneTitle": "{{name}} ist konfiguriert",
       "doneHint": "Sie können es pausieren, neu konfigurieren oder aus der Integrationsliste entfernen.",
       "doneClose": "Fertig",
-      "changelogTitle": "Was sich geändert hat"
+      "changelogTitle": "Was sich geändert hat",
+      "alreadyInstalledHint": "Diese Integration ist bereits installiert. Verwalten Sie die vorhandene Instanz unter Ihre Integrationen.",
+      "repairDoneTitle": "{{name}} ist aktiviert",
+      "repairDoneHint": "Die vorhandene Instanz wurde fortgesetzt. Sie können sie unter Ihre Integrationen pausieren oder entfernen.",
+      "repairError": "Die Integration konnte nicht aktiviert werden."
     },
     "list": {
       "resumed": "Integration fortgesetzt.",
@@ -3525,7 +3531,10 @@
       "pausedTitle": "Diese Integration ist pausiert",
       "pausedHint": "Pausierte Integrationen beenden die Synchronisierung. Bestehende Datensätze bleiben erhalten.",
       "resuming": "Wird fortgesetzt…",
-      "resumeAction": "Integration fortsetzen"
+      "resumeAction": "Integration fortsetzen",
+      "chooseInstance": "Diese Integration hat mehrere Instanzen. Wählen Sie die zu verwaltende unter Ihre Integrationen.",
+      "noInstance": "Für diese Integration wurde keine installierte Instanz gefunden.",
+      "backToIntegrations": "Zu den Integrationen"
     },
     "reasons": {
       "revoked": "Diese Integration wurde widerrufen und kann nicht mehr aktiviert werden.",
@@ -3753,6 +3762,26 @@
         "canceled": "Abgebrochen",
         "mappingGap": "Zuordnungslücke",
         "credential": "Problem mit Zugangsdaten"
+      },
+      "notReported": "Nicht gemeldet",
+      "instanceStatus": {
+        "active": "Aktiv",
+        "paused": "Pausiert",
+        "error": "Fehler",
+        "pending": "Ausstehende Einrichtung",
+        "expired": "Abgelaufen",
+        "disabled": "Deaktiviert",
+        "unknown": "Unbekannter Status"
+      },
+      "runStatusLabels": {
+        "success": "Erfolg",
+        "failed": "Fehlgeschlagen",
+        "error": "Fehler",
+        "partial": "Teilweise",
+        "running": "Läuft",
+        "pending": "Ausstehend",
+        "skipped": "Übersprungen",
+        "unknown": "Unbekannter Status"
       }
     },
     "devices": {
@@ -3774,7 +3803,8 @@
       "routesEmpty": "Für dieses Gerät sind keine Wege aufgeführt.",
       "platform": {
         "android": "Android",
-        "ios": "iOS"
+        "ios": "iOS",
+        "unknown": "Plattform"
       },
       "platformIosOnly": "Die iOS-App ist noch nicht verfügbar. iOS-Wege werden nur zur Information angezeigt.",
       "routeKind": {
@@ -3789,7 +3819,8 @@
         "supported": "Heute unterstützt",
         "via_relay": "Funktioniert über Health-Connect-Relay",
         "planned": "Geplant",
-        "no_public_api": "Keine öffentliche Patienten-API"
+        "no_public_api": "Keine öffentliche Patienten-API",
+        "unknown": "Status nicht verfügbar"
       },
       "setup": {
         "health_connect": "Installieren Sie die Begleit-App des Anbieters, koppeln Sie das Gerät und erlauben Sie der App, in Health Connect zu schreiben. Health Assistant liest diese Datensatztypen aus Health Connect.",
@@ -3823,8 +3854,10 @@
         "blood_pressure": "Blutdruck",
         "scales_body": "Waagen & Körperzusammensetzung",
         "cgm_glucose": "CGM & Glukose",
-        "oximetry_thermometry": "Pulsoximetrie & Thermometrie"
-      }
+        "oximetry_thermometry": "Pulsoximetrie & Thermometrie",
+        "unknown": "Andere Kategorie"
+      },
+      "iosCloudInfo": "Der Cloud-Konnektor von {{name}} läuft auf dem Server und kann über das Web oder Android verbunden werden. Die iOS-App ist noch nicht verfügbar."
     }
   },
   "not_found": {

@@ -8,8 +8,10 @@ import {
   circuitStateLabel,
   errorClassLabel,
   errorDetailOf,
+  instanceStatusLabel,
   makeTranslate,
   reasonMessage,
+  runStatusLabel,
 } from './catalogCopy';
 
 interface Props {
@@ -69,12 +71,13 @@ const IntegrationDiagnostics: React.FC<Props> = ({
   }, [integrationId, patientId, reloadKey]);
 
   const lastRun = data?.lastRun ?? null;
-  const backoff = data?.backoff ?? {};
-  const rateLimit = data?.rateLimit ?? {};
-  const circuit = data?.circuit ?? {};
+  const backoff = data?.backoff;
+  const rateLimit = data?.rateLimit;
+  const circuit = data?.circuit;
   const streams = Array.isArray(data?.streams) ? data.streams : [];
   const errorClassText = errorClassLabel(data?.errorClass, t);
-  const circuitStateText = circuitStateLabel(circuit.state, t);
+  const circuitStateText = circuit ? circuitStateLabel(circuit.state, t) : null;
+  const numOrDash = (value: unknown) => (typeof value === 'number' ? String(value) : '—');
 
   return (
     <section
@@ -157,7 +160,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                 {t('integrationCatalog.diagnostics.status', 'Status')}
               </dt>
               <dd className="mt-1 text-sm font-semibold text-gray-900 dark:text-dark-text" data-testid="diagnostics-status">
-                {data.status || '—'}
+                {data.status ? instanceStatusLabel(data.status, t) : '—'}
               </dd>
             </div>
             <div className="rounded-xl border border-gray-100 bg-gray-50 p-3 dark:border-dark-border dark:bg-dark-bg">
@@ -199,7 +202,9 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   <dt className="text-gray-500 dark:text-gray-400">
                     {t('integrationCatalog.diagnostics.runStatus', 'Run status')}
                   </dt>
-                  <dd className="font-medium text-gray-900 dark:text-dark-text">{lastRun.status || '—'}</dd>
+                  <dd className="font-medium text-gray-900 dark:text-dark-text" data-testid="diagnostics-run-status">
+                    {lastRun.status ? runStatusLabel(lastRun.status, t) : '—'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-gray-500 dark:text-gray-400">
@@ -249,15 +254,22 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               <h4 className="text-sm font-semibold text-gray-900 dark:text-dark-text">
                 {t('integrationCatalog.diagnostics.backoffTitle', 'Backoff')}
               </h4>
+              {!backoff ? (
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="diagnostics-backoff-missing">
+                  {t('integrationCatalog.diagnostics.notReported', 'Not reported')}
+                </p>
+              ) : (
               <dl className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-gray-500 dark:text-gray-400">
                     {t('integrationCatalog.diagnostics.backoffState', 'Retry state')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {backoff.active
-                      ? t('integrationCatalog.diagnostics.backoffActive', 'Retry scheduled')
-                      : t('integrationCatalog.diagnostics.backoffInactive', 'No retry scheduled')}
+                    {typeof backoff.active === 'boolean'
+                      ? backoff.active
+                        ? t('integrationCatalog.diagnostics.backoffActive', 'Retry scheduled')
+                        : t('integrationCatalog.diagnostics.backoffInactive', 'No retry scheduled')
+                      : '—'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -273,10 +285,11 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     {t('integrationCatalog.diagnostics.consecutiveFailures', 'Consecutive failures')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof backoff.consecutiveFailures === 'number' ? backoff.consecutiveFailures : 0}
+                    {numOrDash(backoff.consecutiveFailures)}
                   </dd>
                 </div>
               </dl>
+              )}
             </div>
 
             <div
@@ -286,15 +299,22 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               <h4 className="text-sm font-semibold text-gray-900 dark:text-dark-text">
                 {t('integrationCatalog.diagnostics.rateLimitTitle', 'Rate limit')}
               </h4>
+              {!rateLimit ? (
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="diagnostics-rate-limit-missing">
+                  {t('integrationCatalog.diagnostics.notReported', 'Not reported')}
+                </p>
+              ) : (
               <dl className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-gray-500 dark:text-gray-400">
                     {t('integrationCatalog.diagnostics.rateLimitState', 'Limit state')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {rateLimit.limited
-                      ? t('integrationCatalog.diagnostics.rateLimitLimited', 'Rate-limited')
-                      : t('integrationCatalog.diagnostics.rateLimitClear', 'Not rate-limited')}
+                    {typeof rateLimit.limited === 'boolean'
+                      ? rateLimit.limited
+                        ? t('integrationCatalog.diagnostics.rateLimitLimited', 'Rate-limited')
+                        : t('integrationCatalog.diagnostics.rateLimitClear', 'Not rate-limited')
+                      : '—'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -310,10 +330,11 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     {t('integrationCatalog.diagnostics.retryAfterSeconds', 'Retry after (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof rateLimit.retryAfterSeconds === 'number' ? rateLimit.retryAfterSeconds : 0}
+                    {numOrDash(rateLimit.retryAfterSeconds)}
                   </dd>
                 </div>
               </dl>
+              )}
             </div>
 
             <div
@@ -323,13 +344,18 @@ const IntegrationDiagnostics: React.FC<Props> = ({
               <h4 className="text-sm font-semibold text-gray-900 dark:text-dark-text">
                 {t('integrationCatalog.diagnostics.circuitTitle', 'Circuit breaker')}
               </h4>
+              {!circuit ? (
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400" data-testid="diagnostics-circuit-missing">
+                  {t('integrationCatalog.diagnostics.notReported', 'Not reported')}
+                </p>
+              ) : (
               <dl className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between gap-2">
                   <dt className="text-gray-500 dark:text-gray-400">
                     {t('integrationCatalog.diagnostics.circuitState', 'State')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text" data-testid="diagnostics-circuit-state">
-                    {circuitStateText}
+                    {circuitStateText || '—'}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -337,9 +363,9 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     {t('integrationCatalog.diagnostics.consecutiveFailures', 'Consecutive failures')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof circuit.consecutive_failures === 'number' ? circuit.consecutive_failures : 0}
+                    {numOrDash(circuit.consecutive_failures)}
                     {' / '}
-                    {typeof circuit.threshold === 'number' ? circuit.threshold : 0}
+                    {numOrDash(circuit.threshold)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -347,7 +373,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     {t('integrationCatalog.diagnostics.circuitCooldown', 'Open cooldown (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof circuit.cooldown_seconds === 'number' ? circuit.cooldown_seconds : 0}
+                    {numOrDash(circuit.cooldown_seconds)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -363,7 +389,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     {t('integrationCatalog.diagnostics.circuitRetryAfter', 'Retry after (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof circuit.retry_after_seconds === 'number' ? circuit.retry_after_seconds : 0}
+                    {numOrDash(circuit.retry_after_seconds)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -371,9 +397,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                     {t('integrationCatalog.diagnostics.circuitProbeInterval', 'Manual probe interval (seconds)')}
                   </dt>
                   <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof circuit.manual_probe_interval_seconds === 'number'
-                      ? circuit.manual_probe_interval_seconds
-                      : 0}
+                    {numOrDash(circuit.manual_probe_interval_seconds)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -393,6 +417,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   </dd>
                 </div>
               </dl>
+              )}
             </div>
           </div>
 

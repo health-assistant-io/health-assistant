@@ -6,14 +6,21 @@ import {
   circuitStateLabel,
   dataClassLabel,
   deletedRetentionLabel,
+  deviceCategoryLabel,
+  devicePlatformLabel,
   errorClassLabel,
   errorDetailOf,
+  instanceStatusLabel,
   isKnownReasonKey,
   isSafeSameOriginPath,
   localizedDisplay,
   makeTranslate,
   reasonMessage,
   retainedRetentionLabel,
+  routeKindLabel,
+  routeSetupSteps,
+  routeStatusLabel,
+  runStatusLabel,
   stateLabel,
   validateCatalogLink,
   validateStoreLink,
@@ -96,7 +103,7 @@ describe('catalogCopy host dictionaries and policy helpers', () => {
     );
   });
 
-  it('maps catalog entry states including paused, failed, update, incompatible and revoked', () => {
+  it('maps catalog entry states including paused, pending, expired, failed, update, incompatible and revoked', () => {
     const base = { id: 'withings', availability: 'bundled' as const };
     expect(catalogEntryStatus(base, []).state).toBe('available');
     expect(catalogEntryStatus({ ...base, installed: true, enabled: true }, ['ACTIVE']).state).toBe(
@@ -106,6 +113,27 @@ describe('catalogCopy host dictionaries and policy helpers', () => {
     expect(paused.state).toBe('paused');
     expect(paused.paused).toBe(true);
     expect(paused.canInstall).toBe(true);
+    // statuses absent: installed && !enabled is paused
+    const pausedNoOverlay = catalogEntryStatus({ ...base, installed: true, enabled: false }, []);
+    expect(pausedNoOverlay.state).toBe('paused');
+    expect(pausedNoOverlay.paused).toBe(true);
+    // PENDING is never paused
+    const pending = catalogEntryStatus({ ...base, installed: true, enabled: false }, ['PENDING']);
+    expect(pending.state).toBe('pending');
+    expect(pending.paused).toBe(false);
+    expect(pending.pending).toBe(true);
+    // EXPIRED is never paused
+    const expired = catalogEntryStatus({ ...base, installed: true, enabled: false }, ['EXPIRED']);
+    expect(expired.state).toBe('expired');
+    expect(expired.paused).toBe(false);
+    expect(expired.expired).toBe(true);
+    // statuses present, none ACTIVE/PAUSED/ERROR: still not paused
+    expect(
+      catalogEntryStatus(
+        { ...base, installed: true, enabled: false },
+        ['PENDING', 'EXPIRED'],
+      ).paused,
+    ).toBe(false);
     const failed = catalogEntryStatus({ ...base, installed: true, enabled: false }, ['ERROR']);
     expect(failed.state).toBe('failed');
     const update = catalogEntryStatus(
@@ -129,6 +157,43 @@ describe('catalogCopy host dictionaries and policy helpers', () => {
     expect(planned.canInstall).toBe(false);
     expect(stateLabel('paused', t)).toBe('Paused');
     expect(stateLabel('installing', t)).toContain('Installing');
+    expect(stateLabel('pending', t)).toBe('Pending setup');
+    expect(stateLabel('expired', t)).toBe('Expired — reconnect required');
+  });
+
+  it('falls back safely for prototype-property dictionary keys', () => {
+    const protoKeys = ['constructor', '__proto__', 'toString', 'hasOwnProperty'];
+    for (const key of protoKeys) {
+      expect(reasonMessage(key, t)).toBe('This integration is unavailable');
+      expect(isKnownReasonKey(key)).toBe(false);
+      expect(capabilityLabel(key, t)).toBe('Additional access');
+      expect(capabilityDescription(key, t)).toContain('does not describe');
+      expect(dataClassLabel(key, t)).toBe('Health data');
+      expect(deviceCategoryLabel(key, t)).toBe('Other category');
+      expect(devicePlatformLabel(key, t)).toBe('Platform');
+      expect(routeKindLabel(key, t)).toBe('Connection route');
+      expect(routeStatusLabel(key, t)).toBe('Status unavailable');
+      expect(routeSetupSteps(key, t)).toContain('not documented');
+      expect(errorClassLabel(key, t)).toBe('Unknown error');
+      expect(deletedRetentionLabel(key, t)).toBe('Other integration data is deleted');
+      expect(retainedRetentionLabel(key, t)).toBe('Other data is kept');
+      expect(instanceStatusLabel(key, t)).toBe('Unknown status');
+      expect(runStatusLabel(key, t)).toBe('Unknown status');
+    }
+  });
+
+  it('localizes instance and run status enums with safe unknown fallback', () => {
+    expect(instanceStatusLabel('ACTIVE', t)).toBe('Active');
+    expect(instanceStatusLabel('paused', t)).toBe('Paused');
+    expect(instanceStatusLabel('ERROR', t)).toBe('Error');
+    expect(instanceStatusLabel('PENDING', t)).toBe('Pending setup');
+    expect(instanceStatusLabel('EXPIRED', t)).toBe('Expired');
+    expect(instanceStatusLabel('mystery', t)).toBe('Unknown status');
+    expect(instanceStatusLabel(null, t)).toBe('Unknown status');
+    expect(runStatusLabel('success', t)).toBe('Success');
+    expect(runStatusLabel('failed', t)).toBe('Failed');
+    expect(runStatusLabel('partial', t)).toBe('Partial');
+    expect(runStatusLabel('mystery', t)).toBe('Unknown status');
   });
 
   it('validates store links: accepts allowlisted https store URLs only', () => {

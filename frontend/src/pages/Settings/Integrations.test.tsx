@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import Integrations from './Integrations';
+import { clearCatalogAssetCache } from '../../components/integrations/CatalogAssetIcon';
 import { integrationService } from '../../services/integrationService';
 import type {
   ActiveIntegration,
@@ -48,10 +49,11 @@ vi.mock('../../services/integrationService', () => ({
   },
 }));
 
-vi.mock('../../store/slices/patientSlice', () => {
-  const patient = { id: 'pat-1' };
-  return { usePatientStore: () => ({ currentPatient: patient }) };
-});
+const patientState = vi.hoisted(() => ({ current: { id: 'pat-1' } }));
+
+vi.mock('../../store/slices/patientSlice', () => ({
+  usePatientStore: () => ({ currentPatient: patientState.current }),
+}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -67,31 +69,6 @@ vi.mock('react-i18next', () => ({
       return template.replace(/{{(\w+)}}/g, (_, name: string) => String(opts[name] ?? ''));
     },
   }),
-}));
-
-vi.mock('../../components/integrations/CatalogInstallFlow', () => ({
-  default: ({
-    entry,
-    initialStep,
-    missingCapabilities,
-    onClose,
-  }: {
-    entry: { id: string };
-    initialStep?: string;
-    missingCapabilities?: string[];
-    onClose: () => void;
-  }) => (
-    <div
-      data-testid="install-flow"
-      data-entry={entry.id}
-      data-step={initialStep ?? 'details'}
-      data-missing={(missingCapabilities ?? []).join(',')}
-    >
-      <button type="button" onClick={onClose}>
-        close flow
-      </button>
-    </div>
-  ),
 }));
 
 const available: IntegrationManifest[] = [
@@ -220,6 +197,32 @@ const catalog: CatalogPayload = {
         revoked: true,
         reasonKey: 'security_revoked',
       },
+      {
+        id: 'mcp-client',
+        version: '2.0.0',
+        availability: 'bundled',
+        display: { title: 'MCP Client', summary: 'Connect MCP servers.' },
+        capabilities: ['chat-tools'],
+        dataClasses: [],
+        icon: 'mcp-client',
+        categories: ['developer'],
+        installed: false,
+        enabled: false,
+        incompatible: false,
+        revoked: false,
+        reasonKey: null,
+      },
+      {
+        id: 'fhir-server',
+        version: '1.0.0',
+        availability: 'bundled',
+        display: { title: 'FHIR Server', summary: 'Hospital FHIR sync.' },
+        installed: true,
+        enabled: false,
+        incompatible: false,
+        revoked: false,
+        reasonKey: null,
+      },
     ],
     devices: {
       schemaVersion: 1,
@@ -268,25 +271,57 @@ const catalog: CatalogPayload = {
         last_synced_at: null,
         sync_status: { status: 'ok', consecutive_failures: 0 },
       },
+      {
+        id: 'inst-3',
+        domain: 'fhir_server',
+        instance_name: 'Hospital Sync',
+        status: 'ERROR',
+        last_synced_at: null,
+        sync_status: { status: 'failing', consecutive_failures: 4 },
+      },
     ],
   },
 };
+
+function DetailProbe() {
+  const { id } = useParams<{ id: string }>();
+  return <div data-testid="detail-page" data-id={id} />;
+}
+
+function ListProbe() {
+  const location = useLocation();
+  return (
+    <div data-testid="integrations-list-page" data-state={JSON.stringify(location.state ?? null)} />
+  );
+}
+
+function appElement(
+  initialEntry: string | { pathname: string; state?: unknown } = '/settings/integrations',
+) {
+  return (
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <Routes>
+        <Route path="/settings/integrations" element={<Integrations />} />
+        <Route path="/settings/integrations/:id" element={<DetailProbe />} />
+        <Route path="/settings/integrations/probe-list" element={<ListProbe />} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
 
 function setup() {
   vi.mocked(integrationService.getCatalog).mockResolvedValue(catalog);
   vi.mocked(integrationService.getAvailable).mockResolvedValue(available);
   vi.mocked(integrationService.getActive).mockResolvedValue(fallbackActive);
   vi.mocked(integrationService.getCatalogAsset).mockRejectedValue(new Error('404'));
-  return render(
-    <MemoryRouter>
-      <Integrations />
-    </MemoryRouter>,
-  );
+  return render(appElement());
 }
 
 describe('Integrations page (catalog-driven)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    patientState.current = { id: 'pat-1' };
+    clearCatalogAssetCache();
     vi.mocked(integrationService.getCatalogAsset).mockRejectedValue(new Error('404'));
   });
 
@@ -347,14 +382,41 @@ describe('Integrations page (catalog-driven)', () => {
     expect(screen.getByTestId('device-group-cgm_glucose')).toBeTruthy();
   });
 
-  it('opens the install flow from a catalog entry', async () => {
+  it('opens the install flow for an uninstalled catalog entry', async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByTestId('catalog-integrations-section');
-    await user.click(screen.getByTestId('catalog-action-webhook'));
-    const flow = screen.getByTestId('install-flow');
-    expect(flow.getAttribute('data-entry')).toBe('webhook');
+    await user.click(screen.getByTestId('catalog-action-mcp-client'));
+    const flow = await screen.findByTestId('catalog-install-flow');
     expect(flow.getAttribute('data-step')).toBe('details');
+    expect(screen.getAllByText('MCP Client').length).toBeGreaterThan(0);
+    expect(integrationService.submitConfigFlow).not.toHaveBeenCalled();
+  });
+
+  it('routes installed, paused and failed entries to their existing instance detail', async () => {
+    const user = userEvent.setup();
+    const first = setup();
+    await screen.findByTestId('catalog-integrations-section');
+
+    await user.click(screen.getByTestId('catalog-action-webhook'));
+    expect((await screen.findByTestId('detail-page')).getAttribute('data-id')).toBe('inst-1');
+    first.unmount();
+
+    const second = setup();
+    await screen.findByTestId('catalog-integrations-section');
+    await user.click(screen.getByTestId('catalog-action-withings'));
+    expect((await screen.findByTestId('detail-page')).getAttribute('data-id')).toBe('inst-2');
+    second.unmount();
+
+    setup();
+    await screen.findByTestId('catalog-integrations-section');
+    expect(screen.getByTestId('catalog-state-fhir-server').textContent).toContain('Failed');
+    await user.click(screen.getByTestId('catalog-action-fhir-server'));
+    expect((await screen.findByTestId('detail-page')).getAttribute('data-id')).toBe('inst-3');
+
+    expect(integrationService.submitConfigFlow).not.toHaveBeenCalled();
+    expect(integrationService.getConfigFlow).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('catalog-install-flow')).toBeNull();
   });
 
   it('renders empty states when the catalog has no integrations or devices', async () => {
@@ -461,14 +523,24 @@ describe('Integrations page (catalog-driven)', () => {
         },
       },
     });
+    vi.mocked(integrationService.getConsent).mockResolvedValue({
+      extensionId: 'withings',
+      domain: 'withings',
+      version: '1.1.0',
+      manifestDigest: 'a'.repeat(64),
+      capabilities: ['sync', 'secrets'],
+      dataClasses: ['observation'],
+      decisions: {},
+      echo: { digest: 'a'.repeat(64), capabilities: ['sync', 'secrets'], version: '1.1.0' },
+    });
     await user.click(screen.getByTestId('integration-instance-toggle-inst-2'));
     const alert = await screen.findByTestId('integrations-page-error');
     expect(alert.textContent).toContain('Grant all required permissions');
     await user.click(screen.getByTestId('integrations-page-error-fix'));
-    const flow = screen.getByTestId('install-flow');
-    expect(flow.getAttribute('data-entry')).toBe('withings');
+    const flow = await screen.findByTestId('catalog-install-flow');
     expect(flow.getAttribute('data-step')).toBe('permissions');
-    expect(flow.getAttribute('data-missing')).toBe('sync');
+    expect(await screen.findByTestId('missing-capabilities-alert')).toBeTruthy();
+    expect(screen.getByTestId('permission-row-sync').getAttribute('data-highlighted')).toBe('true');
   });
 
   it('surfaces a revoked resume error with retry instead of the raw reason key', async () => {
@@ -486,6 +558,140 @@ describe('Integrations page (catalog-driven)', () => {
     expect(alert.textContent).toContain('security');
     expect(alert.textContent).not.toContain('security_revoked');
     expect(screen.getByTestId('integrations-page-error-fix').textContent).toBe('Try again');
+  });
+
+  it('opens the Permissions repair flow from instance-detail route state and resumes the existing instance', async () => {
+    const user = userEvent.setup();
+    vi.mocked(integrationService.getCatalog).mockResolvedValue(catalog);
+    vi.mocked(integrationService.getAvailable).mockResolvedValue(available);
+    vi.mocked(integrationService.getActive).mockResolvedValue(fallbackActive);
+    vi.mocked(integrationService.getCatalogAsset).mockRejectedValue(new Error('404'));
+    vi.mocked(integrationService.getConsent).mockResolvedValue({
+      extensionId: 'withings',
+      domain: 'withings',
+      version: '1.1.0',
+      manifestDigest: 'a'.repeat(64),
+      capabilities: ['sync', 'secrets'],
+      dataClasses: ['observation'],
+      decisions: {},
+      echo: { digest: 'a'.repeat(64), capabilities: ['sync', 'secrets'], version: '1.1.0' },
+    });
+    vi.mocked(integrationService.recordConsent).mockResolvedValue({
+      extensionId: 'withings',
+      domain: 'withings',
+      version: '1.1.0',
+      manifestDigest: 'a'.repeat(64),
+      capabilities: ['sync', 'secrets'],
+      dataClasses: ['observation'],
+      decisions: { sync: 'granted', secrets: 'granted' },
+      echo: { digest: 'a'.repeat(64), capabilities: ['sync', 'secrets'], version: '1.1.0' },
+    });
+    vi.mocked(integrationService.resumeIntegration).mockResolvedValue({ status: 'ACTIVE' });
+
+    render(
+      appElement({
+        pathname: '/settings/integrations',
+        state: {
+          openPermissions: {
+            domain: 'withings',
+            instanceId: 'inst-2',
+            missingCapabilities: ['sync'],
+          },
+        },
+      }),
+    );
+
+    const flow = await screen.findByTestId('catalog-install-flow');
+    expect(flow.getAttribute('data-step')).toBe('permissions');
+    expect(await screen.findByTestId('missing-capabilities-alert')).toBeTruthy();
+    await user.click(screen.getByTestId('consent-save'));
+    await waitFor(() =>
+      expect(integrationService.resumeIntegration).toHaveBeenCalledWith('inst-2', 'pat-1'),
+    );
+    expect(integrationService.submitConfigFlow).not.toHaveBeenCalled();
+    expect(integrationService.getConfigFlow).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('flow-step-done')).toBeTruthy();
+  });
+
+  it('ignores an out-of-order old-patient catalog response after a patient switch', async () => {
+    let resolveOld: (value: CatalogPayload) => void = () => undefined;
+    let resolveNew: (value: CatalogPayload) => void = () => undefined;
+    vi.mocked(integrationService.getCatalog).mockImplementation(
+      (patientId: string) =>
+        new Promise<CatalogPayload>((resolve) => {
+          if (patientId === 'pat-1') resolveOld = resolve;
+          else resolveNew = resolve;
+        }),
+    );
+    const view = render(appElement());
+    await waitFor(() => expect(integrationService.getCatalog).toHaveBeenCalledWith('pat-1'));
+
+    patientState.current = { id: 'pat-2' };
+    view.rerender(appElement());
+    await waitFor(() => expect(integrationService.getCatalog).toHaveBeenCalledWith('pat-2'));
+
+    const catalogNew: CatalogPayload = {
+      ...catalog,
+      overlay: {
+        patientId: 'pat-2',
+        installed: [
+          {
+            id: 'inst-new',
+            domain: 'webhook',
+            instance_name: 'New Patient',
+            status: 'ACTIVE',
+            last_synced_at: null,
+            sync_status: { status: 'ok', consecutive_failures: 0 },
+          },
+        ],
+      },
+    };
+    const catalogOld: CatalogPayload = {
+      ...catalog,
+      overlay: {
+        patientId: 'pat-1',
+        installed: [
+          {
+            id: 'inst-old',
+            domain: 'webhook',
+            instance_name: 'Old Patient',
+            status: 'ACTIVE',
+            last_synced_at: null,
+            sync_status: { status: 'ok', consecutive_failures: 0 },
+          },
+        ],
+      },
+    };
+
+    await act(async () => {
+      resolveNew(catalogNew);
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('New Patient')).toBeTruthy();
+
+    await act(async () => {
+      resolveOld(catalogOld);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(screen.queryByText('Old Patient')).toBeNull());
+    expect(screen.getByText('New Patient')).toBeTruthy();
+  });
+
+  it('keeps the loaded catalog when a silent refresh after a toggle fails', async () => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('integration-instance-inst-1');
+    vi.mocked(integrationService.pauseIntegration).mockResolvedValue({ status: 'PAUSED' });
+    vi.mocked(integrationService.getCatalog).mockRejectedValueOnce(new Error('Network Error'));
+
+    await user.click(screen.getByTestId('integration-instance-toggle-inst-1'));
+    await waitFor(() =>
+      expect(integrationService.pauseIntegration).toHaveBeenCalledWith('inst-1', 'pat-1'),
+    );
+    await waitFor(() => expect(integrationService.getCatalog).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('catalog-integrations-section')).toBeTruthy();
+    expect(screen.getByTestId('catalog-entry-webhook')).toBeTruthy();
+    expect(screen.queryByTestId('catalog-unavailable-banner')).toBeNull();
   });
 
   it('uninstalls through the retention confirmation dialog', async () => {

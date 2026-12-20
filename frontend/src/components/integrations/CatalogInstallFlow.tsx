@@ -13,15 +13,21 @@ import {
   catalogDomainOf,
   catalogEntryStatus,
   dataClassLabel,
+  errorDetailOf,
   isSafeSameOriginPath,
   localizedDisplay,
   makeTranslate,
+  ownLookup,
   reasonMessage,
   stateLabel,
   validateCatalogLink,
   type CatalogEntryStatus,
 } from './catalogCopy';
-import type { CatalogIntegrationEntry, ConsentPayload } from '../../services/integrationService';
+import {
+  integrationService,
+  type CatalogIntegrationEntry,
+  type ConsentPayload,
+} from '../../services/integrationService';
 
 type Step = 'details' | 'permissions' | 'configure' | 'done';
 
@@ -32,6 +38,7 @@ interface Props {
   status?: CatalogEntryStatus;
   initialStep?: Step;
   missingCapabilities?: string[];
+  repair?: { instanceId: string; patientId: string } | null;
   onClose: () => void;
   onChanged?: () => void;
 }
@@ -56,6 +63,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
   status,
   initialStep = 'details',
   missingCapabilities = EMPTY_CAPABILITIES,
+  repair = null,
   onClose,
   onChanged,
 }) => {
@@ -65,6 +73,8 @@ const CatalogInstallFlow: React.FC<Props> = ({
   const [missing, setMissing] = useState<string[]>(missingCapabilities);
   const [consentPayload, setConsentPayload] = useState<ConsentPayload | null>(null);
   const [docsOpen, setDocsOpen] = useState(false);
+  const [repairing, setRepairing] = useState(false);
+  const [repairError, setRepairError] = useState<string | null>(null);
   const stepRef = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
 
@@ -157,6 +167,17 @@ const CatalogInstallFlow: React.FC<Props> = ({
               );
             })}
           </ol>
+
+          {repairError && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              data-testid="flow-repair-error"
+              className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300"
+            >
+              {repairError}
+            </div>
+          )}
 
           {step === 'details' && (
             <section className="space-y-4" data-testid="flow-step-details">
@@ -303,7 +324,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
                   {links.length > 0 && (
                     <ul className="mt-3 space-y-1">
                       {links.map(({ link, href }) => {
-                        const label = LINK_LABEL_KEY[link.kind];
+                        const label = ownLookup(LINK_LABEL_KEY, link.kind);
                         return (
                           <li key={href}>
                             <a
@@ -330,13 +351,26 @@ const CatalogInstallFlow: React.FC<Props> = ({
                 </div>
               </div>
 
+              {entryStatus.installed && !repair && (
+                <p
+                  role="status"
+                  data-testid="flow-installed-hint"
+                  className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+                >
+                  {t(
+                    'integrationCatalog.flow.alreadyInstalledHint',
+                    'This integration is already installed. Manage the existing instance from Your Integrations.',
+                  )}
+                </p>
+              )}
+
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-dark-border">
                 <Button variant="ghost" size="sm" onClick={onClose}>
                   {t('integrationCatalog.flow.cancel', 'Cancel')}
                 </Button>
                 <Button
                   onClick={() => setStep('permissions')}
-                  disabled={!canInstall}
+                  disabled={!canInstall || (entryStatus.installed && !repair) || repairing}
                   data-testid="flow-details-continue"
                 >
                   {t('integrationCatalog.flow.detailsContinue', 'Continue to permissions')}
@@ -351,10 +385,38 @@ const CatalogInstallFlow: React.FC<Props> = ({
                 domain={domain}
                 missingCapabilities={missing}
                 initialPayload={missing.length > 0 ? null : consentPayload}
-                onBack={() => setStep('details')}
+                onBack={repair ? onClose : () => setStep('details')}
                 onCompleted={(payload) => {
                   setConsentPayload(payload);
                   setMissing([]);
+                  if (repair) {
+                    void (async () => {
+                      setRepairing(true);
+                      setRepairError(null);
+                      try {
+                        await integrationService.resumeIntegration(
+                          repair.instanceId,
+                          repair.patientId,
+                        );
+                        onChanged?.();
+                        setStep('done');
+                      } catch (err) {
+                        const info = errorDetailOf(err);
+                        setRepairError(
+                          info.code || info.reasonKey
+                            ? reasonMessage(info.reasonKey ?? info.code, t)
+                            : info.message ||
+                                t(
+                                  'integrationCatalog.flow.repairError',
+                                  'Could not enable the integration.',
+                                ),
+                        );
+                      } finally {
+                        setRepairing(false);
+                      }
+                    })();
+                    return;
+                  }
                   setStep('configure');
                 }}
               />
@@ -393,13 +455,20 @@ const CatalogInstallFlow: React.FC<Props> = ({
             >
               <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" aria-hidden="true" />
               <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                {t('integrationCatalog.flow.doneTitle', '{{name}} is configured', { name: title })}
+                {repair
+                  ? t('integrationCatalog.flow.repairDoneTitle', '{{name}} is enabled', { name: title })
+                  : t('integrationCatalog.flow.doneTitle', '{{name}} is configured', { name: title })}
               </h3>
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                {t(
-                  'integrationCatalog.flow.doneHint',
-                  'You can pause, reconfigure or remove it from the integrations list.',
-                )}
+                {repair
+                  ? t(
+                      'integrationCatalog.flow.repairDoneHint',
+                      'The existing instance was resumed. You can pause or remove it from Your Integrations.',
+                    )
+                  : t(
+                      'integrationCatalog.flow.doneHint',
+                      'You can pause, reconfigure or remove it from the integrations list.',
+                    )}
               </p>
               <Button
                 onClick={() => {
