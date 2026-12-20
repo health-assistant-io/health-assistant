@@ -336,9 +336,36 @@
               "ai.task.update",
               "ai.default.set"
             ],
+            "property-assistant": [
+              "ai.provider.update"
+            ],
             "study-assistant": [
-              "admin.ai.task.update",
-              "admin.ai.default.set"
+              "admin.ai.provider_setup",
+              "admin.ai.provider_create",
+              "admin.ai.provider_update",
+              "admin.ai.provider_delete",
+              "admin.ai.provider_test",
+              "admin.ai.provider_models_discover",
+              "admin.ai.model_create",
+              "admin.ai.model_update",
+              "admin.ai.model_delete",
+              "admin.ai.task_update",
+              "admin.ai.task_default",
+              "admin.ai.task_budget",
+              "admin.ai.default.set",
+              "admin.ai.course_task_update",
+              "admin.ai.course_task_default",
+              "ai.user.provider_setup",
+              "ai.user.provider_update",
+              "ai.user.provider_delete",
+              "ai.user.provider_test",
+              "ai.user.provider_models_discover",
+              "ai.user.default.set",
+              "ai.user.model_create",
+              "ai.user.model_update",
+              "ai.user.model_delete",
+              "ai.user.task_update",
+              "ai.user.task_default"
             ]
           },
           "fields": [
@@ -509,24 +536,27 @@
           "placement": {
             "shell": "settings",
             "settings_home": {
-              "tab": "ai"
+              "tab": "ai-admin"
             }
           },
           "ui_routes": {
-            "system": "/settings?tab=ai"
+            "system": "/settings?tab=ai-admin",
+            "user": "/settings?tab=ai"
           },
           "scopes": [
-            "system"
+            "system",
+            "user"
           ],
           "route_floor": {
-            "system": "system"
+            "system": "system",
+            "user": "user"
           },
           "visibility": {
-            "owner_field": null,
-            "scope_predicate": "actor.system",
-            "read_scope": "system",
-            "write_scope": "system",
-            "list_test": "tests/test_admin_surface.py::test_ai_task_scope"
+            "owner_field": "user_id",
+            "scope_predicate": "user_id = actor.id",
+            "read_scope": "system/user",
+            "write_scope": "system/user",
+            "list_test": "backend/tests/test_ai_user_scope_api.py::test_personal_crud_hides_cross_user_and_system_ids"
           },
           "adoption": {
             "status": "aligned",
@@ -558,9 +588,10 @@
           },
           "defaulting": {
             "chain": [
+              "user",
               "system"
             ],
-            "scope_field": null,
+            "scope_field": "user_id",
             "lock_action": "lock"
           },
           "locking": {
@@ -569,6 +600,82 @@
               "system"
             ],
             "unlock_action": "lock"
+          }
+        },
+        "property-assistant": {
+          "placement": {
+            "shell": "settings",
+            "settings_home": {
+              "tab": "ai-admin"
+            }
+          },
+          "ui_routes": {
+            "system": "/settings/ai-admin",
+            "user": "/settings/ai"
+          },
+          "scopes": [
+            "system",
+            "user"
+          ],
+          "route_floor": {
+            "system": "system",
+            "user": "user"
+          },
+          "visibility": {
+            "owner_field": "user_id",
+            "scope_predicate": "user_id = actor.id",
+            "read_scope": "system/user",
+            "write_scope": "system/user",
+            "list_test": "backend/tests/ai_user_scope/test_ai_task_scope.py::test_ai_task_scope"
+          },
+          "defaulting": {
+            "chain": [
+              "user",
+              "system"
+            ],
+            "scope_field": "user_id",
+            "lock_action": "lock"
+          },
+          "locking": {
+            "field": "locked",
+            "owner_scope": [
+              "system"
+            ],
+            "unlock_action": "lock"
+          },
+          "delete_semantics": "none",
+          "safety": {
+            "destructive": [],
+            "bulk_max": 50,
+            "bulk_erase_forbidden": true,
+            "requires_step_up": [
+              "update",
+              "lock"
+            ],
+            "step_up": {
+              "mode": "mechanism",
+              "test": "backend/tests/ai_admin/test_step_up.py::test_ai_system_write_requires_ai_config_proof"
+            }
+          },
+          "audit": {
+            "transactional": true
+          },
+          "adoption": {
+            "status": "pending",
+            "owner": "property",
+            "target_phase": "T2/T3 (plan 260)",
+            "expiry": "2027-06-30",
+            "allowlist": [
+              "/settings/ai",
+              "/settings/ai-admin"
+            ],
+            "conformance": "frontend/src/tests/adminSurface.test.ts",
+            "evidence": {
+              "run": "plan-260-t1-contract-freeze",
+              "command": "scripts/check-admin-surface.sh --strict --workspace <workspace>",
+              "exit": 1,
+              "date": "2026-12-20"
+            }
           }
         }
       }
@@ -1967,6 +2074,16 @@
       "admin_role": "is_admin",
       "route_manifest": "contracts/admin-routes.json",
       "conformance": "frontend/src/features/settings/adminSurface.test.ts"
+    },
+    "property-assistant": {
+      "implemented_scopes": [
+        "system",
+        "user"
+      ],
+      "permission_source": "role_flag",
+      "admin_role": "is_admin",
+      "route_manifest": "contracts/admin-routes.json",
+      "conformance": "frontend/src/tests/adminSurface.test.ts"
     },
     "desktop-assistant": {
       "status": "n/a",

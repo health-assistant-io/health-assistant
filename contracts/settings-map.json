@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "contract": "settings-map",
-  "updated": "2026-12-18",
+  "updated": "2026-12-20",
   "purpose": "One family taxonomy for settings surfaces: what a setting IS decides where it LIVES. Canonical per ADR-0033 / ADR-0031 (sync-and-gate): this file is the master; product repos vendor it byte-identical under contracts/ and scripts/verify-wiring.sh flags drift. A setting may not ship (or move) in any product without a domain entry (or adopter line) here.",
   "groups": {
     "ai": {
@@ -32,11 +32,12 @@
         "section": "providers"
       },
       "secrets": "product secret store (OS keyring / Fernet atrest) — never a plaintext column",
-      "scope": "user + system (multi-user web) / profile (local-first desktop)",
+      "scope": "user account (`users.id`, shared across profiles) + tenant + system (multi-user web; class-D desktop keeps both personal and system surfaces under the implicit owner) / profile (class-L local-first desktop)",
       "adopters": {
         "desktop-assistant": "aligned",
         "study-assistant": "aligned",
         "career-assistant": "aligned",
+        "property-assistant": "pending (plan 260 T2/T3: personal ai + admin ai-admin; /api/v1/me/ai/* preset-only)",
         "health-assistant/core": "aligned"
       }
     },
@@ -50,11 +51,12 @@
         "section": "models"
       },
       "secrets": "none",
-      "scope": "user + system (multi-user web) / profile (local-first desktop)",
+      "scope": "user account (`users.id`, shared across profiles) + tenant + system (multi-user web; class-D desktop keeps both personal and system surfaces under the implicit owner) / profile (class-L local-first desktop)",
       "adopters": {
         "desktop-assistant": "aligned",
         "study-assistant": "aligned",
         "career-assistant": "aligned",
+        "property-assistant": "pending (plan 260 T2/T3: personal ai + admin ai-admin; /api/v1/me/ai/* preset-only)",
         "health-assistant/core": "aligned"
       }
     },
@@ -68,11 +70,12 @@
         "section": "tasks"
       },
       "secrets": "none",
-      "scope": "user > system fallback (multi-user web) / profile (local-first desktop)",
+      "scope": "user account > tenant > system fallback where tenant exists (multi-user web; class-D desktop keeps both personal and system surfaces under the implicit owner) / profile (class-L local-first desktop)",
       "adopters": {
         "desktop-assistant": "aligned",
         "study-assistant": "aligned",
         "career-assistant": "aligned",
+        "property-assistant": "pending (plan 260 T2/T3: personal ai + admin ai-admin; task scope_policy system_only/user_overridable, embeddings system-only, no budget)",
         "health-assistant/core": "aligned"
       }
     },
@@ -821,7 +824,7 @@
         {
           "id": "ai",
           "group": "ai",
-          "admin": true,
+          "scope": "user",
           "sections": [
             {
               "id": "providers",
@@ -842,7 +845,34 @@
               ]
             }
           ],
-          "note": "hosts exactly ai.* since plan 27 Phase 2 — legacy ?section=skills|mcp deep links redirect to the tools tab"
+          "note": "personal AI configuration (user-account scope, visible to every authenticated user) per ADR-0069 amendment 2026-12-20; hosts exactly ai.* since plan 27 Phase 2 — legacy ?section=skills|mcp deep links redirect to the tools tab; the admin instance surface is ai-admin"
+        },
+        {
+          "id": "ai-admin",
+          "group": "ai",
+          "admin": true,
+          "scope": "system",
+          "sections": [
+            {
+              "id": "providers",
+              "domains": [
+                "ai.providers"
+              ]
+            },
+            {
+              "id": "models",
+              "domains": [
+                "ai.models"
+              ]
+            },
+            {
+              "id": "tasks",
+              "domains": [
+                "ai.tasks"
+              ]
+            }
+          ],
+          "note": "instance AI configuration (system scope, admins only) per ADR-0069 amendment 2026-12-20 — the personal surface is ai; embeddings stay system-only and resolution is course > user > system"
         },
         {
           "id": "tools",
@@ -956,13 +986,14 @@
         "general",
         "account",
         "ai",
+        "ai-admin",
         "tools",
         "personas-admin",
         "data",
         "users",
         "developer"
       ],
-      "notes": "Plan 82 H1 shipped 2026-12-08: sidebar-footer picker removed; the account menu is the only quick switch; General and onboarding keep the shared picker. General inventory/split (H2) remains staged; theme is UserMenu-only today."
+      "notes": "Plan 82 H1 shipped 2026-12-08: sidebar-footer picker removed; the account menu is the only quick switch; General and onboarding keep the shared picker. General inventory/split (H2) remains staged; theme is UserMenu-only today. ADR-0069 amendment 2026-12-20 splits Study AI into personal ai (user scope, all authenticated users) and admin ai-admin (system scope, admins), both hosting providers/models/tasks; embeddings remain system-only. Frontend tab rendering follows with T5."
     },
     "career-assistant": {
       "tabs": [
@@ -1307,6 +1338,125 @@
       ],
       "notes": "Plan 82 H2 shipped 2026-12-08: /settings lands General; /settings/appearance remains the visualization page; onlyKeys runs after isRelevant/allowed_levels; mobile.* stays system-only. Plan 87c T5: Settings → Personas (user) and tenant/system admin persona surfaces over tools.personas; PHI attestation and a tenant/system tool ceiling."
     },
+    "property-assistant": {
+      "tabs": [
+        {
+          "id": "profile",
+          "group": "app",
+          "note": "identity route /profile; profile selection never scopes AI (personal AI is keyed by users.id)"
+        },
+        {
+          "id": "account",
+          "group": "app",
+          "note": "account settings and sign-out; personal AI is account-scoped and shared across profiles"
+        },
+        {
+          "id": "currency",
+          "group": "app"
+        },
+        {
+          "id": "household",
+          "group": "app"
+        },
+        {
+          "id": "notifications",
+          "group": "app"
+        },
+        {
+          "id": "ai",
+          "group": "ai",
+          "scope": "user",
+          "sections": [
+            {
+              "id": "providers",
+              "domains": [
+                "ai.providers"
+              ]
+            },
+            {
+              "id": "models",
+              "domains": [
+                "ai.models"
+              ]
+            },
+            {
+              "id": "tasks",
+              "domains": [
+                "ai.tasks"
+              ]
+            }
+          ],
+          "note": "personal AI configuration (user-account scope keyed by users.id, shared across profiles, every authenticated user) per ADR-0069 amendment 2026-12-20 / plan 260; owner-implicit /api/v1/me/ai/* is preset-only (no custom/local/base_url, no budget, embeddings hidden), and system-only tasks are omitted; the admin instance surface is ai-admin"
+        },
+        {
+          "id": "ai-admin",
+          "group": "ai",
+          "admin": true,
+          "scope": "system",
+          "sections": [
+            {
+              "id": "providers",
+              "domains": [
+                "ai.providers"
+              ]
+            },
+            {
+              "id": "models",
+              "domains": [
+                "ai.models"
+              ]
+            },
+            {
+              "id": "tasks",
+              "domains": [
+                "ai.tasks"
+              ]
+            }
+          ],
+          "note": "instance AI configuration (system scope, admins on web; a desktop class-D implicit local owner sees both ai and ai-admin tabs while web-only admin pages stay hidden) per ADR-0069 / plan 260; canonical /api/v1/ai/* with AI_CONFIG step-up on web system writes, hidden-404 before step-up for non-admin; embeddings and embeddings-adjacent tasks are system-only; legacy /api/v1/admin/ai remains a compat-window alias until 2027-06-30"
+        },
+        {
+          "id": "maps",
+          "group": "app"
+        },
+        {
+          "id": "privacyData",
+          "group": "app"
+        },
+        {
+          "id": "appearance",
+          "group": "app",
+          "note": "theme and appearance"
+        },
+        {
+          "id": "observability",
+          "group": "app"
+        },
+        {
+          "id": "about",
+          "group": "app"
+        }
+      ],
+      "url_grammar": "route",
+      "quick_switch": "none",
+      "quick_switch_target": "none",
+      "target_tabs": [
+        "general",
+        "profile",
+        "account",
+        "currency",
+        "household",
+        "notifications",
+        "ai",
+        "ai-admin",
+        "maps",
+        "privacyData",
+        "appearance",
+        "observability",
+        "about"
+      ],
+      "notes": "Plan 260 T1 contract freeze: Property class-D AI scope (personal ai + admin ai-admin, desktop owner sees both; class-L desktop-assistant stays a single local surface). The product block records the shipped SETTINGS_TABS plus the ai-admin home added by plan 260 T3; target_tabs adds general for the family General rule (INV-10). Backend/frontend adoption remains pending T2/T3."
+    },
     "world-knowledge-assistant": {
       "tabs": [
         {
@@ -1423,6 +1573,28 @@
         "routes": {
           "profile": "/profile",
           "account": "/settings/security",
+          "notification_inbox": "/notifications",
+          "notification_preferences": "/settings/notifications"
+        }
+      },
+      "property-assistant": {
+        "user_menu": {
+          "surface": "account-menu",
+          "order": [
+            "identity",
+            "profile",
+            "settings",
+            "notifications",
+            "about",
+            "logout"
+          ],
+          "extras": [
+            "admin"
+          ]
+        },
+        "routes": {
+          "profile": "/profile",
+          "account": "/settings/account",
           "notification_inbox": "/notifications",
           "notification_preferences": "/settings/notifications"
         }
