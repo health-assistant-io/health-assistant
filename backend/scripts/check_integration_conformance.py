@@ -429,17 +429,19 @@ def _check_structure_shell(repo_root: Path) -> list[str]:
         if not (repo_root / required).exists():
             problems.append(f"required structure path is missing: {required}")
     script = repo_root / "scripts" / "check-extensions-structure.sh"
-    if script.is_file():
-        proc = subprocess.run(
-            ["bash", str(script), "--strict"],
-            cwd=str(repo_root),
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        if proc.returncode != 0:
-            lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
-            problems.append("check-extensions-structure.sh failed: " + "; ".join(lines[:5]))
+    if not script.is_file():
+        problems.append("check-extensions-structure.sh is missing — the structure probe cannot run")
+        return problems
+    proc = subprocess.run(
+        ["bash", str(script), "--strict"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    if proc.returncode != 0:
+        lines = [line for line in (proc.stdout + proc.stderr).splitlines() if line.strip()]
+        problems.append("check-extensions-structure.sh failed: " + "; ".join(lines[:5]))
     return problems
 
 

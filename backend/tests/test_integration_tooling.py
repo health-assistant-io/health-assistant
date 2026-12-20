@@ -49,12 +49,40 @@ def _copy_repo(tmp_path: Path) -> Path:
         REPO_ROOT / "backend" / "scripts" / "generate_integration_catalog.py",
         scripts_dir / "generate_integration_catalog.py",
     )
+    (target / "scripts").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        REPO_ROOT / "scripts" / "check-extensions-structure.sh",
+        target / "scripts" / "check-extensions-structure.sh",
+    )
     services_dir = target / "backend" / "app" / "services"
     services_dir.mkdir(parents=True, exist_ok=True)
-    (services_dir / "integration_sync_service.py").write_text(
-        '"""Placeholder for the isolated conformance fixture tree."""\n',
-        encoding="utf-8",
+    shutil.copy2(
+        REPO_ROOT / "backend" / "app" / "services" / "integration_sync_service.py",
+        services_dir / "integration_sync_service.py",
     )
+    ai_dir = target / "backend" / "app" / "ai"
+    ai_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        REPO_ROOT / "backend" / "app" / "ai" / "mcp_client_factory.py",
+        ai_dir / "mcp_client_factory.py",
+    )
+    shutil.copytree(
+        REPO_ROOT / "integrations" / "health-assistant-bridge",
+        target / "integrations" / "health-assistant-bridge",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    extensions_dir = target / "backend" / "app" / "extensions"
+    for vendored in (
+        "polite_http.py",
+        "contract.py",
+        "conformance.py",
+        "extension_sources.py",
+        "hitl-proposal-kinds.json",
+    ):
+        shutil.copy2(
+            REPO_ROOT / "backend" / "app" / "extensions" / vendored,
+            extensions_dir / vendored,
+        )
     return target
 
 
@@ -210,6 +238,12 @@ def test_conformance_detects_curated_and_layout_drift(isolated_repo: Path) -> No
     provider.unlink()
     problems = conformance.check_repo(isolated_repo)
     assert any("missing required file provider.py" in problem for problem in problems)
+
+
+def test_conformance_fails_when_structure_script_is_missing(isolated_repo: Path) -> None:
+    (isolated_repo / "scripts" / "check-extensions-structure.sh").unlink()
+    problems = conformance.check_repo(isolated_repo)
+    assert any("check-extensions-structure.sh is missing" in problem for problem in problems)
 
 
 def test_catalog_document_is_strict_canonical(isolated_repo: Path) -> None:

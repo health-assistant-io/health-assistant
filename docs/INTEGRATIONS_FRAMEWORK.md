@@ -67,8 +67,8 @@ Because the system allows multiple instances of the same integration (e.g., conf
 
 - **closed** — below the threshold; normal backoff applies.
 - **open** — threshold reached and the cooldown gate is still in the future. The beat skips with the typed `circuit_open` reason and `run_sync` returns a typed skipped result for non-manual runs, so a failing connector pauses retries without breaking the sync loop or pages.
-- **half-open** — the cooldown elapsed. The next scheduled run is the single probe; **success closes** the breaker (resets `consecutive_failures`, clears `next_retry_at`), **failure re-arms** the open cooldown.
-- **manual Sync Now** is an explicit operator probe and is allowed even while open (the Redis lock still serialises it); a successful manual run closes the breaker and a failed one re-arms it.
+- **half-open** — the cooldown elapsed. The next scheduled run is the single probe; **success closes** the breaker (resets `consecutive_failures` and clears `next_retry_at` on **every** sync-state row of the instance, including provider keyed cursor rows, while preserving cursor values), **failure re-arms** the open cooldown. A row with a spent failure budget but no timing columns at all is treated as half-open so it self-heals on the next run.
+- **manual Sync Now** is an explicit operator probe and is allowed even while open (the Redis lock still serialises it), throttled to one probe per **60 s** per instance measured from the last failure timestamp; within the interval `run_sync` returns a typed skipped `circuit_probe_throttled` result (the sync endpoint should map it to `429`/typed `circuit_probe_throttled`; the vendor rate-limit backoff remains the backstop). A successful manual run closes the breaker on all rows and a failed one re-arms it.
 
 Diagnostics code can call `circuit_state(row, now)`, `circuit_state_for_rows(rows, now)`, `is_circuit_open(value, now)`, `is_circuit_tripped(value, now)`, `circuit_snapshot(rows, now)` and the async `integration_circuit_snapshot(db, integration, now)` in `services/integration/integration_sync_state.py`; `stream_health` carries the derived `circuit_state` per stream row.
 

@@ -28,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,6 +58,9 @@ CIRCUIT_FAILURE_THRESHOLD = 5
 #: ``now + this`` once the threshold is reached, so the half-open probe
 #: happens only after the cooldown has elapsed.
 CIRCUIT_OPEN_COOLDOWN_SECONDS = 900
+#: Minimum interval between manual Sync Now probes while the breaker is OPEN,
+#: measured from the last recorded failure timestamp.
+CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS = 60
 
 CIRCUIT_STATE_CLOSED = "closed"
 CIRCUIT_STATE_OPEN = "open"
@@ -317,6 +320,36 @@ async def record_success(
         entry.dirty = False
 
 
+async def reset_failure_state(
+    db: AsyncSession,
+    integration: Any,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Clear the failure/backoff fields on every sync-state row of a success.
+
+    An integration run that succeeds closes the breaker for the whole
+    instance: provider keyed cursor rows and the root stream rows all leave
+    the failure streak together. Cursor/key/stream fields are never touched
+    (only ``consecutive_failures``, ``next_retry_at``, ``last_error_at``,
+    ``last_error_class`` and ``updated_at``).
+    """
+    now = now or datetime.now(UTC)
+    result = await db.execute(
+        update(IntegrationSyncState)
+        .where(IntegrationSyncState.user_integration_id == integration.id)
+        .values(
+            consecutive_failures=0,
+            next_retry_at=None,
+            last_error_at=None,
+            last_error_class=None,
+            updated_at=now,
+        )
+    )
+    await db.flush()
+    return int(result.rowcount or 0)
+
+
 async def record_failure(
     db: AsyncSession,
     integration: Any,
@@ -417,15 +450,18 @@ def circuit_state(row: Any, now: datetime | None = None) -> str:
 
     ``closed`` below the failure threshold, ``open`` while the cooldown
     gate is still in the future, and ``half_open`` once the cooldown has
-    elapsed so the next scheduled run is the single probe. The state is
-    always derived from the existing row columns — never stored elsewhere.
+    elapsed so the next scheduled run is the single probe. A row with a
+    spent failure budget but no timing columns at all is treated as
+    ``half_open`` (probe allowed) so it self-heals on the next run instead
+    of staying open forever. The state is always derived from the existing
+    row columns — never stored elsewhere.
     """
     now = now or datetime.now(UTC)
     if _circuit_failures(row) < CIRCUIT_FAILURE_THRESHOLD:
         return CIRCUIT_STATE_CLOSED
     open_until = circuit_open_until(row)
     if open_until is None:
-        return CIRCUIT_STATE_OPEN
+        return CIRCUIT_STATE_HALF_OPEN
     return CIRCUIT_STATE_OPEN if now < open_until else CIRCUIT_STATE_HALF_OPEN
 
 
@@ -515,6 +551,7 @@ def circuit_snapshot(rows: Any, now: datetime | None = None) -> dict[str, Any]:
         "consecutive_failures": failures,
         "threshold": CIRCUIT_FAILURE_THRESHOLD,
         "cooldown_seconds": CIRCUIT_OPEN_COOLDOWN_SECONDS,
+        "manual_probe_interval_seconds": CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS,
         "open_until": open_until,
         "retry_after_seconds": retry_after_seconds,
         "last_error_class": error_class,

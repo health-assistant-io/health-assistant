@@ -79,6 +79,18 @@ def test_circuit_state_threshold_open_half_open_closed():
     assert state_service.circuit_snapshot([], BASE)["state"] == "closed"
 
 
+def test_missing_timestamps_treat_tripped_row_as_half_open_probe():
+    row = _row(
+        state_service.CIRCUIT_FAILURE_THRESHOLD,
+        last_error_at=None,
+        next_retry_at=None,
+    )
+    assert state_service.circuit_state(row, BASE) == "half_open"
+    assert state_service.is_circuit_open(row, BASE) is False
+    assert state_service.is_circuit_tripped(row, BASE) is True
+    assert state_service.circuit_state_for_rows([row], BASE) == "half_open"
+
+
 def test_aggregate_state_uses_worst_row():
     closed = _row(0)
     half_open = _row(
@@ -282,7 +294,7 @@ async def test_background_sync_skips_while_open_and_manual_probe_closes(integrat
                     db,
                     row,
                     "io",
-                    now=datetime.now(UTC) - timedelta(seconds=5) + timedelta(milliseconds=index),
+                    now=datetime.now(UTC) - timedelta(seconds=120) + timedelta(milliseconds=index),
                 )
             await db.commit()
 
@@ -327,3 +339,161 @@ async def test_background_sync_skips_while_open_and_manual_probe_closes(integrat
     stored = await _stored_row(integration.id)
     assert stored.consecutive_failures == 0
     assert state_service.circuit_state(stored) == "closed"
+
+
+@pytest.mark.asyncio
+async def test_successful_sync_resets_keyed_cursor_rows_and_preserves_cursors(integration):
+    from app.extensions.registry import integration_registry
+    from app.services import integration_sync_service as svc
+
+    fixed_now = datetime.now(UTC)
+    old_failure = fixed_now - timedelta(seconds=120)
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration.id))
+        ).scalar_one()
+        await state_service.hydrate(db, row)
+        state_service.set_cursor(row, IntegrationSyncStream.OBSERVATIONS, "cursor-obs")
+        state_service.set_cursor(
+            row,
+            IntegrationSyncStream.TELEMETRY,
+            "cursor-telemetry",
+            key="activity",
+        )
+        assert await state_service.flush(db, row) == 2
+        for _ in range(state_service.CIRCUIT_FAILURE_THRESHOLD):
+            await state_service.record_failure(db, row, "io", now=old_failure)
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        rows = list(
+            (
+                await db.execute(
+                    select(IntegrationSyncState).where(
+                        IntegrationSyncState.user_integration_id == integration.id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert {(r.stream.value, r.cursor_key) for r in rows} == {
+            ("observations", ""),
+            ("telemetry", "activity"),
+        }
+        assert all(r.consecutive_failures == state_service.CIRCUIT_FAILURE_THRESHOLD for r in rows)
+        assert state_service.circuit_state_for_rows(rows, fixed_now) == "open"
+
+    provider = _Provider()
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration.id))
+        ).scalar_one()
+        with (
+            patch.object(svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))),
+            patch.object(svc, "_release_lock", AsyncMock()),
+            patch.object(svc, "post_sync_notifications", AsyncMock()),
+            patch.object(integration_registry, "has_capability", lambda domain, cap: False),
+        ):
+            result = await svc.run_sync(db, row, provider, source="manual")
+    assert result.status == "success"
+
+    async with AsyncSessionLocal() as db:
+        rows = list(
+            (
+                await db.execute(
+                    select(IntegrationSyncState).where(
+                        IntegrationSyncState.user_integration_id == integration.id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert len(rows) == 2
+        for record in rows:
+            assert record.consecutive_failures == 0
+            assert record.next_retry_at is None
+            assert record.last_error_at is None
+            assert record.last_error_class is None
+        by_key = {(record.stream.value, record.cursor_key): record for record in rows}
+        assert by_key[("observations", "")].cursor_value == "cursor-obs"
+        assert by_key[("telemetry", "activity")].cursor_value == "cursor-telemetry"
+        assert state_service.circuit_state_for_rows(rows, fixed_now) == "closed"
+
+        row = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration.id))
+        ).scalar_one()
+        await state_service.record_failure(db, row, "io", now=fixed_now + timedelta(seconds=1))
+        await db.commit()
+        after_one = list(
+            (
+                await db.execute(
+                    select(IntegrationSyncState).where(
+                        IntegrationSyncState.user_integration_id == integration.id
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert all(r.consecutive_failures == 1 for r in after_one)
+        assert state_service.circuit_state_for_rows(
+            after_one, fixed_now + timedelta(seconds=2)
+        ) == ("closed"), "one failure after a full reset must not re-open the breaker"
+
+
+@pytest.mark.asyncio
+async def test_manual_probe_is_throttled_while_open_then_allowed(integration):
+    from app.extensions.registry import integration_registry
+    from app.services import integration_sync_service as svc
+
+    fixed_now = datetime.now(UTC)
+    failure_at = fixed_now - timedelta(seconds=10)
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration.id))
+        ).scalar_one()
+        await state_service.hydrate(db, row)
+        for _ in range(state_service.CIRCUIT_FAILURE_THRESHOLD):
+            await state_service.record_failure(db, row, "io", now=failure_at)
+        await db.commit()
+
+    clock = {"now": failure_at + timedelta(seconds=10)}
+    throttled_provider = _Provider()
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration.id))
+        ).scalar_one()
+        with (
+            patch.object(svc, "_now", lambda: clock["now"]),
+            patch.object(svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))),
+            patch.object(svc, "_release_lock", AsyncMock()),
+            patch.object(svc, "post_sync_notifications", AsyncMock()),
+        ):
+            result = await svc.run_sync(db, row, throttled_provider, source="manual")
+    assert result.status == "skipped"
+    assert result.error_type == "circuit_probe_throttled"
+    assert throttled_provider.pulled is False
+    assert (await _stored_row(integration.id)).consecutive_failures == (
+        state_service.CIRCUIT_FAILURE_THRESHOLD
+    )
+
+    clock["now"] = failure_at + timedelta(
+        seconds=state_service.CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS + 1
+    )
+    allowed_provider = _Provider()
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(UserIntegration).where(UserIntegration.id == integration.id))
+        ).scalar_one()
+        with (
+            patch.object(svc, "_now", lambda: clock["now"]),
+            patch.object(svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))),
+            patch.object(svc, "_release_lock", AsyncMock()),
+            patch.object(svc, "post_sync_notifications", AsyncMock()),
+            patch.object(integration_registry, "has_capability", lambda domain, cap: False),
+        ):
+            result = await svc.run_sync(db, row, allowed_provider, source="manual")
+    assert result.status == "success"
+    assert state_service.circuit_state(await _stored_row(integration.id)) == "closed"

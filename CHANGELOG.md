@@ -18,8 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   drive a closed/open/half-open circuit breaker: five consecutive failures
   spend the error budget and floor `next_retry_at` at a 900 s cooldown, the
   beat skips OPEN integrations with a typed `circuit_open` reason, the
-  cooldown end allows a half-open probe, success resets the streak, and a
-  manual Sync Now acts as an explicit probe. Added
+  cooldown end allows a half-open probe, success resets the streak on every
+  sync-state row (keyed cursor rows included; cursor values preserved), and
+  a manual Sync Now acts as an explicit probe throttled to one per 60 s per
+  instance (`circuit_probe_throttled`). Added
   `scripts/scaffold_integration.py` (bundled T1 skeleton with manifest,
   provider, config flow, docs tree, conformance test, curated entry and
   placeholder asset) and `scripts/check_integration_conformance.py --check`
