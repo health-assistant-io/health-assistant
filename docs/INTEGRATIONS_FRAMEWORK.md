@@ -212,10 +212,12 @@ The bundled **official catalog** (`backend/app/extensions/catalog/catalog.json`
 — generated deterministically from the bundled `manifest.json` bytes plus the
 curated metadata and `devices.json`, Ed25519-signed and verified against
 `trust-anchor.json`) is the authority for integration metadata and the ranked
-device catalog. The signing model, trust-anchor schema, key rotation,
-emergency key revocation, entry revocation and baseline-snapshot rules are in
-the [signing key rotation and revocation runbook](../backend/app/extensions/catalog/KEY_ROTATION.md);
-the ranked device list, provenance and verify-before-shipping flags are in the
+device catalog. The complete
+[signing guide — why the catalog is signed, architecture, key generation and
+custody, signing, rotation, revocation and troubleshooting](../backend/app/extensions/catalog/KEY_ROTATION.md)
+covers the trust model, trust-anchor schema, key rotation, emergency key
+revocation, entry revocation and baseline-snapshot rules; the ranked device
+list, provenance and sources are in the
 [device catalog research note](../backend/app/extensions/catalog/RANKING.md).
 
 ### Device catalog (`devices.json`)
