@@ -9,15 +9,24 @@ medication or document data (H6/D9).
 can move on security events such as a failed login. Health has no narrower
 profile row to give, so the UI documents it as the account-row time and never
 implies a profile edit.
+
+``timezone`` maps the account's stored IANA zone only when it satisfies the
+family contract (``UTC`` or ``Area/City``); unset, invalid and alias values
+(``GMT``/``EST``/``CET``) project as ``null``.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
+from app.core.timezones import MAX_TIMEZONE_LENGTH, valid_timezone
 from app.models.enums import Role
 from app.models.user_model import UserModel
 from app.schemas.user_profile import HealthProfileDetails, UserProfileEnvelope
+
+# Mirrors ``timezone.pattern`` in contracts/user-profile.schema.json.
+_TIMEZONE_PATTERN = re.compile(r"^(?:UTC|[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+)+)$")
 
 
 def effective_display_name(user: UserModel) -> str:
@@ -32,6 +41,27 @@ def effective_display_name(user: UserModel) -> str:
     email = (user.email or "").strip()
     local_part = email.split("@", 1)[0].strip()
     return (local_part or email or "user")[:160]
+
+
+def envelope_timezone(raw: str | None) -> str | None:
+    """Map a stored user timezone onto the envelope's contract field.
+
+    Only ``UTC`` or a zoneinfo-backed ``Area/City`` name matching the vendored
+    schema pattern within 64 characters is emitted; unknown names, fixed
+    abbreviations/aliases (``GMT``, ``EST``, ``CET``), offsets and blank
+    values become ``None`` instead of a schema-invalid envelope.
+    """
+    if not isinstance(raw, str):
+        return None
+    candidate = raw.strip()
+    if not candidate or len(candidate) > MAX_TIMEZONE_LENGTH:
+        return None
+    zone = valid_timezone(candidate)
+    if zone is None or len(zone) > MAX_TIMEZONE_LENGTH:
+        return None
+    if _TIMEZONE_PATTERN.fullmatch(zone) is None:
+        return None
+    return zone
 
 
 def _role_value(user: UserModel) -> str:
@@ -50,7 +80,7 @@ def build_user_profile_envelope(user: UserModel) -> UserProfileEnvelope:
         email=user.email,
         avatarUrl=None,
         bio="",
-        timezone=None,
+        timezone=envelope_timezone(user.timezone),
         links=[],
         details=HealthProfileDetails(
             schemaVersion=1,

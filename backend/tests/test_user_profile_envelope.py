@@ -15,9 +15,13 @@ from uuid import uuid4
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 
+from app.core.database import AsyncSessionLocal
 from app.extensions.contract import validate as validate_contract
 from app.models.enums import Role
+from app.models.user_model import UserModel
+from app.services.user_profile_service import envelope_timezone
 
 from ._auth_helpers import auth_headers, create_tenant, create_user, make_user_headers
 
@@ -60,6 +64,13 @@ def _parse_timestamp(value: str) -> datetime:
     return parsed
 
 
+async def _store_raw_timezone(user_id, raw: str | None) -> None:
+    """Store a raw account zone directly, bypassing the PATCH validator."""
+    async with AsyncSessionLocal() as session:
+        await session.execute(update(UserModel).where(UserModel.id == user_id).values(timezone=raw))
+        await session.commit()
+
+
 @pytest.mark.asyncio
 async def test_get_profile_returns_schema_valid_envelope(async_client: AsyncClient):
     user, headers = await make_user_headers(role=Role.USER, full_name="Ada Lovelace")
@@ -85,6 +96,67 @@ async def test_get_profile_returns_schema_valid_envelope(async_client: AsyncClie
     assert envelope["details"]["tenantId"] == str(user.tenant_id)
     assert envelope["details"]["role"] == "USER"
     _parse_timestamp(envelope["updatedAt"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("timezone", ["UTC", "Europe/Athens"])
+async def test_profile_maps_a_valid_user_timezone(async_client: AsyncClient, timezone: str):
+    user, headers = await make_user_headers(role=Role.USER, full_name="Zone User")
+
+    set_response = await async_client.patch(
+        "/api/v1/me/timezone", headers=headers, json={"timezone": timezone}
+    )
+    assert set_response.status_code == 200, set_response.text
+    assert set_response.json()["timezone"] == timezone
+
+    response = await async_client.get("/api/v1/me/profile", headers=headers)
+
+    assert response.status_code == 200, response.text
+    envelope = response.json()
+    _assert_schema_valid(envelope)
+    assert envelope["timezone"] == timezone
+    assert envelope["fullName"] == "Zone User"
+    assert envelope["email"] == user.email
+    assert envelope["avatarUrl"] is None
+    assert envelope["bio"] == ""
+    assert envelope["links"] == []
+    assert set(envelope["details"]) == {
+        "schemaVersion",
+        "product",
+        "tenantId",
+        "role",
+    }
+    assert envelope["details"]["tenantId"] == str(user.tenant_id)
+    assert envelope["details"]["role"] == "USER"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "raw_timezone",
+    [None, "", "GMT", "EST", "CET", "Not/AZone", "UTC+2", "Europe/Athens/Invalid"],
+)
+async def test_profile_maps_unset_or_invalid_timezone_to_null(
+    async_client: AsyncClient, raw_timezone: str | None
+):
+    user, headers = await make_user_headers(role=Role.USER, full_name="No Zone")
+    await _store_raw_timezone(user.id, raw_timezone)
+
+    response = await async_client.get("/api/v1/me/profile", headers=headers)
+
+    assert response.status_code == 200, response.text
+    envelope = response.json()
+    _assert_schema_valid(envelope)
+    assert envelope["timezone"] is None
+    blob = json.dumps(envelope).lower()
+    for token in FORBIDDEN_DETAIL_TOKENS:
+        assert token not in blob, f"envelope leaked {token!r}: {blob}"
+
+
+@pytest.mark.parametrize("raw_timezone", [None, "", "   ", "GMT", "EST", "CET", "UTC+2", "A" * 65])
+def test_envelope_timezone_guard_rejects_non_contract_values(
+    raw_timezone: str | None,
+):
+    assert envelope_timezone(raw_timezone) is None
 
 
 @pytest.mark.asyncio
