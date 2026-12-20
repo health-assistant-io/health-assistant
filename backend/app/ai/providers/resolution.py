@@ -214,8 +214,9 @@ async def _load_pair(
     """Load a provider/model pair only when it is valid at the row's scope.
 
     Defense in depth for resolution: even if a row was written outside the API
-    (seed, migration, legacy data), a provider/model owned by another tenant or
-    user — or a model attached to a different provider — is never returned.
+    (seed, migration, or older/imported data), a provider/model owned by another
+    tenant or user — or a model attached to a different provider — is never
+    returned.
     """
     provider = None
     model = None
