@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Standalone gateway defaults to loopback and deploy requires external origin-closure evidence.** `scripts/install.sh` now defaults `HTTP_BIND` to `127.0.0.1`, always persists it in `.env`, warns on non-loopback binds, and publishes on all interfaces only through an explicit non-loopback bind (`--bind 0.0.0.0`, or an explicit persisted/environment value); `scripts/update.sh` backfills a missing loopback bind for older installs; `docker/docker-compose.standalone.yml` defaults `${HTTP_BIND:-127.0.0.1}`. The Gitea deploy workflow writes `HTTP_BIND=127.0.0.1`, pins the shell bind to loopback, verifies the rendered compose stays loopback, and its `deploy-config` gate fails closed unless the `ORIGIN_CLOSED_EVIDENCE` secret is a single-line `origin_closed=pass:<reference>` value. The gate validates presence/format only; the real outside-vantage probe, freshness and evidence review remain external and operator-owned — a local 4xx check is not accepted as evidence and this change does not create a probe credential.
+
 ### Added
 
 - **Official integration install, consent, lifecycle and diagnostics APIs.**
@@ -192,6 +196,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   freezes the pre-ledger baseline versions, grants legacy T1 instances their
   snapshot capabilities and restamps unstamped legacy credentials with
   required same-transaction audits.
+- **AI settings task-scope UI.** Personal, tenant and system task pickers filter by the task registry's `scope_policy` (personal hides system-only and tenant-overridable tasks; tenant hides system-only tasks; system shows all assignable tasks including system-only and embeddings), provider setup and model management keep embeddings system-only (hidden binding, capability and catalog entries on user/tenant surfaces), inherited task assignments show their source scope, and stale disallowed writes surface the backend `422 task_scope_not_allowed` detail.
+- **Explicit Health AI task-scope policy and system-only embeddings.** Every task registry entry now declares `scope_policy` (`system_only` for `embed`, `suggest_category_icon`, `generate_category_icon`; `tenant_overridable` for `define_anatomy_graph`; `user_overridable` for the personal text/form/definition/chat/transcription/persona-localization/decision tasks). Resolution and capability-default fallback enforce the policy (`system_only` ignores tenant/user rows and fallbacks; `tenant_overridable` preserves tenant > system and ignores user; `user_overridable` keeps user > tenant > system), stray disallowed rows stay invisible, and the decision funnel uses the same gate. Admin/system persona localization resolves without a personal user override; background NLP callers without a user keep the tenant layer. Generated TypeScript/Python registry projections and `/ai-config/summary` tasks expose `scope_policy`; personal/tenant task listings omit disallowed rows and assignment writes reject them with `422 task_scope_not_allowed`, while system admins configure all tasks. Embeddings are system-only: user/tenant setup never binds `embed`, and user/tenant embed assignments/set-default are rejected (shared vector spaces unchanged). `/assist` validates dispatchable task types (`422 unsupported_task_type` for unknown/non-assistable ids) and runs system-only tasks with no account context.
 - **AI-assisted persona metadata localization.** Adds the
   default-unassigned, PHI-class `persona_localize` task (generated task types
   and settings labels in all six locales), the default-off
@@ -339,6 +345,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Task assignments refuse foreign or out-of-scope provider/model references.** Primary and fallback provider/model IDs are validated before persistence (existence, active rows, model-owned-by-provider relation and scope/tenant/user visibility) and resolution filters loaded pairs by the assignment's own scope/tenant/user as defense in depth. SYSTEM assignments require SYSTEM providers, TENANT assignments allow their tenant's provider or an inherited SYSTEM provider, USER assignments allow their own personal provider or an inherited SYSTEM provider; cross-tenant, cross-user, cross-scope, missing/inactive or mismatched references answer `422 assignment_reference_invalid` without key material, while setup/set-default and valid inherited assignments keep working.
 - **AI provider/model conflicts, embeddings assignment and error details.** Duplicate provider names (per scope) and duplicate model ids/labels return typed `409` conflicts; the embeddings slot requires `embeddings` (not `text`) and non-chat model kinds stay slot-exclusive; multimodal embeddings models can declare `text`/`vision` input modalities; the frontend renders well-defined API error details (string, 422 array or structured message) instead of axios's generic status message.
 - **Global unit creation is SYSTEM_ADMIN-only.** `POST /api/v1/biomarkers/units`
   now returns 403 before doing any work for non-system callers instead of

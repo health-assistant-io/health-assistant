@@ -82,7 +82,7 @@ services:
   nginx:
     image: nginx:1.30.6-alpine
     ports:
-      - "\${HTTP_PORT:-$port}:80"
+      - "\${HTTP_BIND:-127.0.0.1}:\${HTTP_PORT:-$port}:80"
   postgres:
     image: timescale/timescaledb:2.32.0-pg16
     ports:
@@ -265,6 +265,25 @@ seed_env() { # DIR
 
 product_cases() {
 
+# ── HTTP_BIND default/persistence + explicit public opt-in ──────────────────
+say "${HARNESS_YELLOW}install.sh: HTTP_BIND defaults to loopback, persists and needs an explicit override${HARNESS_NC}"
+SB="$(new_sandbox bind-default "$FREE_PORT")"
+seed_env "$SB"
+harness_run "$SB" install.sh --env-only
+assert_eq "existing .env install with no bind input exits 0" "$RUN_STATUS" "0"
+assert_contains "missing HTTP_BIND persists loopback default" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+harness_run "$SB" install.sh --env-only
+assert_contains "re-run keeps persisted loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+harness_run "$SB" install.sh --env-only --bind 0.0.0.0
+assert_eq "explicit --bind 0.0.0.0 exits 0" "$RUN_STATUS" "0"
+assert_contains "explicit --bind persists 0.0.0.0" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=0.0.0.0"
+assert_contains "explicit public bind prints a loud warning" "$CASE_OUT" "non-loopback HTTP_BIND=0.0.0.0"
+harness_run "$SB" install.sh --env-only
+assert_contains "subsequent no-input re-run preserves explicit prior bind" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=0.0.0.0"
+harness_run "$SB" install.sh --env-only --bind 127.0.0.1
+assert_eq "--bind loopback exits 0" "$RUN_STATUS" "0"
+assert_contains "--bind loopback persists 127.0.0.1" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+
 # ── help / unknown flags / root refusal ───────────────────────────────────────
 say "${HARNESS_YELLOW}install.sh: --help, unknown flags, root refusal${HARNESS_NC}"
 SB="$(new_sandbox help "$FREE_PORT")"
@@ -272,6 +291,7 @@ harness_run "$SB" install.sh --help
 assert_eq "--help exits 0" "$RUN_STATUS" "0"
 assert_contains "help names --image-tag" "$CASE_OUT" "--image-tag"
 assert_contains "help names --http-port" "$CASE_OUT" "--http-port"
+assert_contains "help names --bind 0.0.0.0 opt-in" "$CASE_OUT" "--bind 0.0.0.0"
 assert_contains "help names --no-token" "$CASE_OUT" "--no-token"
 assert_contains "help names --reset --yes" "$CASE_OUT" "--reset --yes"
 assert_contains "help names the exit codes" "$CASE_OUT" "4 port conflict"
@@ -364,6 +384,7 @@ assert_not_contains "--env-only starts nothing" "$RUN_CALLS" "up -d"
 
 say "${HARNESS_YELLOW}install.sh: fresh .env is 0600 and fully generated${HARNESS_NC}"
 assert_eq ".env is 0600" "$(stat -c %a "$SB/.env")" "600"
+assert_contains "fresh .env persists loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
 if grep -qE '^(POSTGRES_PASSWORD=secure_password_here|HA_DB_PASSWORD=secure_app_password_here|REDIS_PASSWORD=change_me_redis_password|FLOWER_PASSWORD=change_this_to_a_secure_password|HA_SESSION_KEY=$|HA_REFRESH_KEY=$|HA_DATA_KEY=$)' "$SB/.env"; then
     bad "placeholders were replaced by generated secrets"
 else
@@ -471,7 +492,8 @@ BEFORE_SHA="$(sha256sum "$SB/.env" | awk '{print $1}')"
 harness_run "$SB" install.sh --env-only
 assert_eq "existing .env run exits 0" "$RUN_STATUS" "0"
 assert_contains "existing .env is announced" "$CASE_OUT" "leaving it untouched"
-assert_eq "existing .env is byte-identical" "$(sha256sum "$SB/.env" | awk '{print $1}')" "$BEFORE_SHA"
+assert_contains "existing .env persists loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
+assert_eq "existing .env other lines are byte-identical" "$(grep -v '^HTTP_BIND=' "$SB/.env" | sha256sum | awk '{print $1}')" "$BEFORE_SHA"
 assert_not_contains "existing .env run starts nothing" "$RUN_CALLS" "up -d"
 
 SB="$(new_sandbox rerun "$FREE_PORT")"
@@ -626,12 +648,15 @@ assert_contains "rollback command printed" "$CASE_OUT" "--image backend=$OLD_BAC
 assert_contains "update pulls" "$RUN_CALLS" " pull"
 assert_contains "update recreates the stack" "$RUN_CALLS" "up -d"
 assert_not_contains "update removes no volumes" "$RUN_CALLS" "volume rm"
+assert_contains "update backfills missing loopback HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=127.0.0.1"
 
 SB="$(new_sandbox update-keep "$FREE_PORT" "$OLD_BACKEND_PIN" "$OLD_FRONTEND_PIN")"
 rm "$SB/manifest.json"
 seed_env "$SB"
+printf 'HTTP_BIND=0.0.0.0\n' >> "$SB/.env"
 harness_run "$SB" update.sh
 assert_eq "update without a new pin exits 0" "$RUN_STATUS" "0"
+assert_contains "update preserves explicit existing HTTP_BIND" "$(grep '^HTTP_BIND=' "$SB/.env")" "HTTP_BIND=0.0.0.0"
 assert_contains "current pin kept" "$CASE_OUT" "No new pin found"
 assert_contains "backend pin unchanged in .env" "$(grep '^HA_BACKEND_IMAGE=' "$SB/.env")" "HA_BACKEND_IMAGE=$OLD_BACKEND_PIN"
 

@@ -149,12 +149,12 @@ async def test_empty_specialist_inherits_the_capability_default(res_ctx):
 
     async with AsyncSessionLocal() as db:
         resolved = await resolve_task(
-            db, "define_anatomy_graph", res_ctx["tenant_id"], res_ctx["user_id"]
+            db, "define_biomarker", res_ctx["tenant_id"], res_ctx["user_id"]
         )
     assert resolved is not None
     assert resolved.hop is ResolutionHop.DEFAULT
     assert resolved.task_id == "default"
-    assert resolved.requested_task_id == "define_anatomy_graph"
+    assert resolved.requested_task_id == "define_biomarker"
     assert resolved.model.id == default_model.id
 
 

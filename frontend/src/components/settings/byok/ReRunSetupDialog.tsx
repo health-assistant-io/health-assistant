@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, Database, Eye, Loader2, Mic, Type, Volume2, Wrench } from 'lucide-react';
+import { SwitchRow } from '@neuronection/assistant-ui';
 import { SetupReview, type SetupReviewOptions } from '@neuronection/assistant-ui/setup-review';
 import {
   aiConfigApi,
   DECISION_DEFAULT_TASK_TYPE,
+  type ProviderPreset,
   type ProviderSetupErrorDetail,
 } from '../../../api/aiConfig';
 import { apiDetail } from '../../../api/axios';
 import { useAIConfigStore } from '../../../store/slices/aiConfigSlice';
 import type { AIProvider } from '../../../api/aiConfig';
+import type { AiConfigScope } from '../../../utils/aiTaskScope';
 import { Button } from '../../ui/Button';
 import { Modal } from '../../ui/Modal';
 
@@ -29,7 +32,7 @@ export const CAP_ICONS: Record<string, typeof Type> = {
 /** Display-only capability guess for curated model cards (§15 review). */
 export function guessCaps(externalId: string): string[] {
   const id = externalId.toLowerCase();
-  if (id.includes('embedding') || id.includes('bge')) return ['embeddings'];
+  if (id.includes('embed') || id.includes('bge')) return ['embeddings'];
   if (/(whisper|transcribe|stt)/.test(id)) return ['stt'];
   if (/(^tts|tts-|speech|voice)/.test(id)) return ['tts'];
   const caps = ['text'];
@@ -45,7 +48,7 @@ export function guessCaps(externalId: string): string[] {
 export const ReRunSetupDialog: React.FC<{
   provider: AIProvider;
   onClose: () => void;
-  scope?: 'global' | 'tenant' | 'user';
+  scope?: AiConfigScope;
 }> = ({ provider, onClose, scope = 'user' }) => {
   const { t } = useTranslation();
   const setupProvider = useAIConfigStore((state) => state.setupProvider);
@@ -53,7 +56,7 @@ export const ReRunSetupDialog: React.FC<{
 
   const presetKey = provider.preset_key ?? '';
   const [preset, setPreset] = useState<
-    (import('../../../api/aiConfig').ProviderPreset & { curated_models?: string[] | null }) | null
+    (ProviderPreset & { curated_models?: string[] | null }) | null
   >(null);
 
   const [options, setOptions] = useState<SetupReviewOptions>({
@@ -63,6 +66,7 @@ export const ReRunSetupDialog: React.FC<{
     bindStt: true,
     bindDecision: true,
   });
+  const [bindEmbeddings, setBindEmbeddings] = useState(provider.scope === 'SYSTEM');
   const initialized = useRef(false);
   useEffect(() => {
     if (!presetKey) return;
@@ -72,11 +76,23 @@ export const ReRunSetupDialog: React.FC<{
       .catch(() => setPreset(null));
   }, [presetKey]);
 
+  const curatedForProvider = (entry: ProviderPreset | null): string[] => {
+    const list = entry?.curated_models ?? [];
+    if (provider.scope === 'SYSTEM') return list;
+    return list.filter(
+      (id) =>
+        id !== entry?.embeddings_model &&
+        !/embed|bge/i.test(id) &&
+        !guessCaps(id).includes('embeddings'),
+    );
+  };
+
   useEffect(() => {
     if (!initialized.current && preset?.curated_models) {
       initialized.current = true;
-      setOptions((current) => ({ ...current, curatedIds: preset.curated_models ?? [] }));
+      setOptions((current) => ({ ...current, curatedIds: curatedForProvider(preset) }));
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 
   const [error, setError] = useState<ProviderSetupErrorDetail | null>(null);
@@ -92,6 +108,8 @@ export const ReRunSetupDialog: React.FC<{
 
   const decisionDeclared = (preset?.decision_models?.length ?? 0) > 0;
   const bindDecision = decisionDeclared && options.bindDecision;
+  const supportsEmbeddings =
+    provider.scope === 'SYSTEM' && Boolean(preset?.embeddings_model);
 
   const reviewSlots = [
     {
@@ -143,10 +161,13 @@ export const ReRunSetupDialog: React.FC<{
         api_key: null,
         scope: scope === 'global' ? 'SYSTEM' : scope === 'tenant' ? 'TENANT' : 'USER',
         options: {
-          curated_ids: preset?.curated_models ? options.curatedIds : undefined,
+          curated_ids: preset?.curated_models
+            ? options.curatedIds.filter((id) => curatedForProvider(preset).includes(id))
+            : undefined,
           bind_chat: options.bindChat,
           bind_vision: options.bindVision,
           bind_stt: options.bindStt,
+          bind_embeddings: supportsEmbeddings && bindEmbeddings,
           bind_decision: bindDecision,
         },
       });
@@ -171,7 +192,7 @@ export const ReRunSetupDialog: React.FC<{
           {t('settings.ai.setup.review.key_note', { name: provider.name })}
         </p>
         <SetupReview
-          models={(preset?.curated_models ?? []).map((modelId) => ({
+          models={curatedForProvider(preset).map((modelId) => ({
             id: modelId,
             name: modelId,
             caps: guessCaps(modelId),
@@ -183,6 +204,14 @@ export const ReRunSetupDialog: React.FC<{
           footnote={t('settings.ai.setup.review.footnote')}
           onOptionsChange={setOptions}
         />
+        {supportsEmbeddings ? (
+          <SwitchRow
+            label={t('settings.ai.setup.review.fill_embeddings')}
+            checked={bindEmbeddings}
+            onCheckedChange={setBindEmbeddings}
+            currentValue={nowLabel('embed')}
+          />
+        ) : null}
         <SetupErrorPanel error={error} plainError={plainError} />
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>

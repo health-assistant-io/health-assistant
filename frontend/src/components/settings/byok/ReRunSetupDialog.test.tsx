@@ -85,6 +85,7 @@ const STRINGS: Record<string, string> = {
   'settings.ai.setup.review.fill_text': 'Fill text/chat default',
   'settings.ai.setup.review.fill_vision': 'Fill vision default',
   'settings.ai.setup.review.fill_decision': 'Set the default decision model',
+  'settings.ai.setup.review.fill_embeddings': 'Fill embeddings default',
   'settings.ai.setup.review.now': 'now: {{model}}',
   'settings.ai.setup.review.unset': 'not set',
   'settings.ai.setup.review.footnote':
@@ -194,6 +195,78 @@ describe('ReRunSetupDialog (five-bind review body)', () => {
         'openrouter',
         expect.objectContaining({
           options: expect.objectContaining({ bind_decision: false }),
+        }),
+      ),
+    );
+  });
+
+  it('hides the embeddings switch for user and tenant providers and sends bind_embeddings: false', async () => {
+    const MISTRAL_PRESET = {
+      ...OPENAI_PRESET,
+      key: 'mistral',
+      name: 'Mistral',
+      curated_models: ['mistral-large-latest', 'mistral-embed'],
+      embeddings_model: 'mistral-embed',
+    };
+    listProviderPresets.mockResolvedValue({
+      order: ['mistral'],
+      presets: { mistral: MISTRAL_PRESET },
+      disabled: {},
+    });
+    const user = userEvent.setup();
+    renderDialog({ ...PROVIDER, scope: 'USER', preset_key: 'mistral', name: 'Mistral' });
+
+    await screen.findByText('Fill text/chat default');
+    expect(
+      screen.queryByRole('switch', { name: /Fill embeddings default/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('mistral-embed')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(setupProvider).toHaveBeenCalledWith(
+        'mistral',
+        expect.objectContaining({
+          options: expect.objectContaining({
+            bind_embeddings: false,
+            curated_ids: ['mistral-large-latest'],
+          }),
+        }),
+      ),
+    );
+  });
+
+  it('offers the embeddings switch for system providers and sends bind_embeddings', async () => {
+    const MISTRAL_PRESET = {
+      ...OPENAI_PRESET,
+      key: 'mistral',
+      name: 'Mistral',
+      curated_models: ['mistral-large-latest', 'mistral-embed'],
+      embeddings_model: 'mistral-embed',
+    };
+    listProviderPresets.mockResolvedValue({
+      order: ['mistral'],
+      presets: { mistral: MISTRAL_PRESET },
+      disabled: {},
+    });
+    const user = userEvent.setup();
+    renderDialog({ ...PROVIDER, scope: 'SYSTEM', preset_key: 'mistral', name: 'Mistral' });
+
+    const embeddingsSwitch = await screen.findByRole('switch', {
+      name: /Fill embeddings default/,
+    });
+    expect(embeddingsSwitch).toBeChecked();
+    expect(screen.getByText('mistral-embed')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(setupProvider).toHaveBeenCalledWith(
+        'mistral',
+        expect.objectContaining({
+          options: expect.objectContaining({
+            bind_embeddings: true,
+            curated_ids: ['mistral-large-latest', 'mistral-embed'],
+          }),
         }),
       ),
     );

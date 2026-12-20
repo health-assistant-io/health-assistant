@@ -130,9 +130,6 @@ async def _resolve_localize_assignment(
     tenant_id: UUID | None,
     user_id: UUID | None,
 ) -> Any | None:
-    if tenant_id is None and user_id is None:
-        return None
-
     def _accept_phi(candidate: Any) -> str | None:
         if not candidate.assignment.phi_allowed:
             return "not approved for PHI-class prompts"
@@ -584,7 +581,7 @@ class PersonaLocalizeService:
             await PersonaService(self.db).check_phi(
                 scope=scope,
                 tenant_id=tenant_id,
-                user_id=user_id,
+                user_id=actor_id or user_id,
                 persona_id=persona_id,
                 name=name,
                 description=description,

@@ -36,6 +36,7 @@ from app.ai.providers.task_registry import (
     TASK_IDS,
     TASKS,
     TaskPhiClass,
+    TaskScopePolicy,
     TaskTrigger,
     capability_default_task,
 )
@@ -142,6 +143,7 @@ def test_registry_fields_use_closed_vocabularies():
     for task in TASKS:
         assert task.trigger in set(TaskTrigger)
         assert task.phi_class in set(TaskPhiClass)
+        assert task.scope_policy in set(TaskScopePolicy)
         assert AICallRoute(task.route.value) in routes
         assert task.accepts_priority is False, (
             "the single-slot law deleted priority (ADR-0037) — no task may re-introduce it"
@@ -196,7 +198,9 @@ def test_generated_typescript_carries_every_task():
     for task in TASKS:
         assert f'id: "{task.id}"' in source, f"{task.id} missing from the generated TS registry"
         assert f'labelKey: "{task.label_key}"' in source
+        assert f'scopePolicy: "{task.scope_policy.value}"' in source
     assert "AI_TASKS" in source and "AI_TASK_DEFS" in source
+    assert "AiTaskScopePolicy" in source
 
 
 def test_task_def_ids_are_pinned_by_the_namespace_contract():
