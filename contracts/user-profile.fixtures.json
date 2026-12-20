@@ -398,6 +398,25 @@
       }
     },
     {
+      "name": "details-missing-product",
+      "reason": "missing required property 'product'",
+      "doc": {
+        "schemaVersion": 1,
+        "userId": "0f2b9f4e-5b7a-4f2e-9b7a-4c1d2e3f4a5b",
+        "displayName": "Alex",
+        "fullName": "Alex Doe",
+        "email": "alex@example.com",
+        "avatarUrl": null,
+        "bio": "",
+        "timezone": "UTC",
+        "links": [],
+        "details": {
+          "schemaVersion": 1
+        },
+        "updatedAt": "2026-12-08T12:00:00Z"
+      }
+    },
+    {
       "name": "unknown-product",
       "reason": "not in enum",
       "doc": {

@@ -67,7 +67,7 @@
       ],
       "maxLength": 64,
       "pattern": "^(?:UTC|[A-Za-z0-9_+\\-]+(?:/[A-Za-z0-9_+\\-]+)+)$",
-      "$comment": "IANA UTC or Area/City zone, or null. Fixed abbreviations/aliases (GMT, EST, CET) and UTC offsets are rejected; the backend validates with zoneinfo and rejects or normalizes aliases to canonical IANA names. Health maps a valid zone or null."
+      "$comment": "IANA UTC or Area/City zone, or null. Fixed abbreviations/aliases (GMT, EST, CET) and UTC offsets are rejected by the schema. Study PATCH rejects alias/offset values with zoneinfo; legacy Area/City link names remain schema-valid and are not necessarily canonicalized; Career/Health read paths guard/map schema-invalid values (null or canonical). Health maps a valid zone or null."
     },
     "links": {
       "type": "array",
@@ -79,7 +79,7 @@
     },
     "details": {
       "$ref": "#/$defs/details",
-      "$comment": "Product-owned detail document; family schema checks only the object/version/product keys and the top-level key cap. Each product service enforces the serialized 16 KB cap."
+      "$comment": "Product-owned detail document; family schema checks only the object/version/product keys and the top-level key cap. details is server-constructed/read-only today (no writer; fixed emitters cannot exceed 16 KB); a future details writer must enforce the serialized 16 KB cap in its product service."
     },
     "updatedAt": {
       "type": "string",
@@ -127,7 +127,7 @@
       ],
       "additionalProperties": true,
       "maxProperties": 16,
-      "$comment": "At most 16 top-level keys. Values remain product-owned bounded metadata; the serialized 16 KB cap is enforced by the product service, not by this schema.",
+      "$comment": "At most 16 top-level keys. Values remain product-owned bounded metadata. No details writer exists today (server-constructed/read-only; fixed emitters cannot exceed 16 KB); when a writer lands, that product service must enforce the serialized 16 KB cap before persisting/emitting — this schema does not enforce byte size.",
       "properties": {
         "schemaVersion": {
           "type": "integer",
