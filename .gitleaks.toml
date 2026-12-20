@@ -34,3 +34,23 @@ description = "B13 weak-password test fixture"
 paths = ['''^backend/tests/test_security_hygiene\.py$''']
 regexTarget = "line"
 regexes = ['''POSTGRES_PASSWORD\s*=\s*"''']
+
+[[allowlists]]
+description = "frozen catalog baseline snapshot carries manifest SHA-256 digests only (no secrets)"
+paths = ['''^backend/app/extensions/catalog/baseline\.snapshot\.json$''']
+
+[[allowlists]]
+description = "catalog signing tests use synthetic Ed25519 fixture keys only"
+paths = ['''^backend/tests/_catalog_testing\.py$''', '''^backend/tests/test_catalog_signing\.py$''']
+
+[[allowlists]]
+description = "catalog revocation tests use a synthetic HMAC test value"
+paths = ['''^backend/tests/test_catalog_api\.py$''']
+regexTarget = "line"
+regexes = ['''^_REVOKED_SECRET\s*=\s*"''']
+
+[[allowlists]]
+description = "catalog signing guide documents public keys and public-key fingerprints only"
+paths = ['''^backend/app/extensions/catalog/KEY_ROTATION\.md$''']
+regexTarget = "line"
+regexes = ['''public key raw bytes''', '''a8edcf914f24f0fe499d71fb592dc0bae24cc325d717f89a1a2f2ceaaf8bb564''']
