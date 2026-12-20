@@ -347,12 +347,14 @@ The bundled install flow is **Details → Permissions → Configure → Done**:
    missing echo, undeclared capability or bad decision is a typed `invalid`
    refusal with no rows written; revoked, incompatible or digest-mismatched
    entries are refused typed (`integration_revoked` with `reasonKey`,
-   `incompatible`, `catalog_entry_mismatch`). Carry-over for unchanged
-   capabilities resolves each capability from the **most recent** prior
-   official digest that has a decision row for it: granted carries forward
-   (`decided_by = null`, audited `carriedOver`), an explicit newer denial is
-   never resurrected by an older grant, and a partial POST persists the
-   carried rows before recording the posted decisions so GET stays complete.
+   `incompatible`, `catalog_entry_mismatch`). Carry-over is limited to
+   capabilities declared by the **immediately preceding** official digest and
+   then resolves each eligible capability from the most recent prior decision
+   row: granted carries forward (`decided_by = null`, audited `carriedOver`),
+   an explicit newer denial is never resurrected by an older grant, a
+   removed-then-re-added capability requires fresh explicit consent, and a
+   partial POST persists the carried rows before recording the posted decisions
+   so GET stays complete.
 3. `POST /api/v1/integrations/{domain}/config-flow` creating a **new**
    instance requires granted consent for every capability declared by the
    bundled manifest (`409 consent_required` + `missingCapabilities` otherwise)

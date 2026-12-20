@@ -2180,6 +2180,14 @@ async def _decision_rows(
     return {str(row.capability): _decision_value(row.decision) for row in rows}
 
 
+def _version_capabilities(row: CatalogEntryVersion) -> set[str]:
+    envelope = row.envelope if isinstance(row.envelope, Mapping) else {}
+    raw = envelope.get("capabilities") or []
+    if not isinstance(raw, list):
+        return set()
+    return {str(capability) for capability in raw if isinstance(capability, str)}
+
+
 async def _previous_decisions(
     db: AsyncSession,
     *,
@@ -2187,13 +2195,18 @@ async def _previous_decisions(
     binding: BundledManifest,
     exclude_id: Any = None,
 ) -> dict[str, str]:
-    """Resolve each declared capability from the most recent prior decision row.
+    """Resolve each eligible declared capability from the most recent prior decision row.
 
-    Versions are walked newest → oldest; for a capability the first version that
-    carries ANY consent decision row for it decides the outcome (granted keeps
-    the grant, denied blocks it — an explicit denial on a newer version always
-    wins over an older grant). Versions with no decision row for that capability
-    fall through to older ones; versions with no rows at all are skipped.
+    Eligibility is ``binding.capabilities ∩ running_caps`` where
+    ``running_caps`` come from the immediately preceding ``catalog_entry_versions``
+    row (newest prior by created_at): a capability removed in the previous digest
+    and re-added later is newly added relative to the running version and must
+    never inherit a pre-removal grant. For eligible capabilities the versions are
+    walked newest → oldest; the first version carrying ANY consent decision row
+    for the capability decides the outcome (granted keeps the grant, denied
+    blocks it — an explicit denial on a newer version always wins over an older
+    grant). Versions with no decision row for a capability fall through to older
+    ones; versions with no rows at all are skipped.
     """
     stmt = select(CatalogEntryVersion).where(
         CatalogEntryVersion.extension_id == binding.extension_id
@@ -2201,14 +2214,21 @@ async def _previous_decisions(
     if exclude_id is not None:
         stmt = stmt.where(CatalogEntryVersion.id != exclude_id)
     stmt = stmt.order_by(CatalogEntryVersion.created_at.desc(), CatalogEntryVersion.id.desc())
-    versions = (await db.execute(stmt)).scalars().all()
-    remaining = set(binding.capabilities)
+    versions = [
+        row
+        for row in (await db.execute(stmt)).scalars().all()
+        if isinstance(row, CatalogEntryVersion)
+    ]
+    if not versions:
+        return {}
+    running_caps = _version_capabilities(versions[0])
+    remaining = set(binding.capabilities) & running_caps
+    if not remaining:
+        return {}
     resolved: dict[str, str] = {}
     for previous in versions:
         if not remaining:
             break
-        if not isinstance(previous, CatalogEntryVersion):
-            continue
         decisions = await _decision_rows(db, user_id=user_id, catalog_entry_version_id=previous.id)
         if not decisions:
             continue
@@ -2329,8 +2349,10 @@ async def get_catalog_consent_payload(
     """Read the effective decisions for the bundled manifest digest.
 
     Current explicit rows win; capabilities without a current row inherit the
-    most recent prior decision (granted retained, denied not resurrected). This
-    merge keeps GET truthful after a partial POST and for pre-existing digests.
+    most recent prior decision only when the immediately preceding digest also
+    declared them (granted retained, denied not resurrected; removed-then-
+    re-added capabilities need fresh consent). This merge keeps GET truthful
+    after a partial POST and for pre-existing digests.
     """
     row = await load_catalog_entry_version(db, binding)
     current = (

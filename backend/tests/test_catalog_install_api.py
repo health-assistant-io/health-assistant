@@ -1063,6 +1063,7 @@ async def _seed_consent_version(
     version: str,
     created_at: datetime,
     decisions: dict[str, str] | None = None,
+    envelope_capabilities: list[str] | None = None,
 ) -> uuid.UUID:
     binding = _binding(extension_id)
     row_id = catalog_entry_version_id(extension_id, digest)
@@ -1076,7 +1077,11 @@ async def _seed_consent_version(
                 envelope={
                     "id": extension_id,
                     "version": version,
-                    "capabilities": list(binding.capabilities),
+                    "capabilities": list(
+                        envelope_capabilities
+                        if envelope_capabilities is not None
+                        else binding.capabilities
+                    ),
                 },
                 contract_version="extension/v1",
                 secret_declaration_digest="b" * 64,
@@ -1263,6 +1268,67 @@ async def test_partial_consent_post_persists_carry_over_and_keeps_get_complete(
         f"/api/v1/integrations/instance/{integration_id}/resume?patient_id={owner['patient_id']}",
         headers=owner["headers"],
     )
+    assert resumed.status_code == 200, resumed.text
+
+
+@pytest.mark.asyncio
+async def test_removed_then_readded_capability_requires_fresh_consent(
+    async_client: AsyncClient, world
+):
+    owner = world["owner"]
+    binding = _binding("withings")
+    cap_a, cap_b = binding.capabilities[0], binding.capabilities[1]
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="6" * 64,
+        version="1.0.0",
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        decisions={cap_a: "granted"},
+        envelope_capabilities=[cap_a, cap_b],
+    )
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="7" * 64,
+        version="2.0.0",
+        created_at=datetime(2026, 1, 2, tzinfo=UTC),
+        decisions={cap_b: "granted"},
+        envelope_capabilities=[cap_b],
+    )
+    preview = await async_client.get(
+        "/api/v1/integrations/withings/consent", headers=owner["headers"]
+    )
+    assert preview.status_code == 200
+    assert preview.json()["decisions"] == {cap_b: "granted"}
+    assert cap_a not in preview.json()["decisions"]
+
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+    resume_url = (
+        f"/api/v1/integrations/instance/{integration_id}/resume?patient_id={owner['patient_id']}"
+    )
+    refused = await async_client.post(resume_url, headers=owner["headers"])
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "consent_required"
+    assert refused.json()["detail"]["missingCapabilities"] == [cap_a]
+
+    posted = await async_client.post(
+        "/api/v1/integrations/withings/consent",
+        headers=owner["headers"],
+        json={"decisions": {cap_a: "granted"}, "echo": _echo(binding)},
+    )
+    assert posted.status_code == 200, posted.text
+    assert posted.json()["decisions"] == {cap_a: "granted", cap_b: "granted"}
+
+    resumed = await async_client.post(resume_url, headers=owner["headers"])
     assert resumed.status_code == 200, resumed.text
 
 
