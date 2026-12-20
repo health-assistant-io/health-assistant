@@ -29,13 +29,15 @@ The mental model in three bullets:
   pipeline maps, dedups and persists them — a provider never touches a
   table directly.
 
-## The five bundled extensions
+## The bundled extensions
 
 | Extension | id (kind) | Demonstrates |
 |---|---|---|
 | Developer Dummy Data | `dev-dummy` (bridge) | The full surface: pull/push, inbound webhook, two-way API, chat tools, notifications, clinical events, examinations, catalog/HITL proposals, documents. The reference provider and the contract test-bed. |
 | Health Assistant Bridge | `health-assistant-bridge` (bridge) | The signed two-way API for mobile/headless clients + the published sub-API schema; official Python/TypeScript/Kotlin client SDKs ship beside it. |
 | FHIR Server (Hospital Sync) | `fhir-server` (connector) | SMART-on-FHIR OAuth (PKCE + dynamic client registration), tokenless FHIR, pull and push (conditional update). |
+| FHIR Client (Keyed Pull) | `fhir-client` (connector) | Pull-only FHIR R4 client against a static access token, with per-resource cursors and sealed credentials. |
+| Withings | `withings` (connector) | OAuth2 partner-app connector (sealed `oauth2` slot, refresh-before-pull) pulling measures plus activity and sleep summaries/stage series. |
 | MCP Client | `mcp-client` (connector) | An MCP client connection — remote tools exposed to the chat assistant. |
 | Universal Webhook | `webhook` (bridge) | The generic inbound webhook receiver with reusable parsers. |
 
@@ -56,12 +58,13 @@ deployment needs them and they hold clinical law (tenant isolation, audit,
 FHIR validation). Don't reach for an extension to add a utility endpoint —
 extensions exist to move *external* data in and out.
 
-**Imported extensions (git sources) are not part of health's host profile
-today** — the steady state is bundled-only, admin-curated. An extension
-author is effectively a contributor to this repo, which is why the authoring
-bar is "reviewed with the product". External clients meet the *already
-written* surface: the bridge kind and its client SDKs are how outside
-parties join the data — see the
+**Imported extensions (git sources) are not enabled on health's host profile
+today** — the steady state is admin-curated bundled T1 plus T3-MCP (git
+import deferred; T2 refused by the host profile). An extension author is
+effectively a contributor to this repo, which is why the authoring bar is
+"reviewed with the product". External clients meet the *already written*
+surface: the bridge kind and its client SDKs are how outside parties join
+the data — see the
 [bridge recipe](examples-and-use-cases.md#recipe-5--the-bridge-as-the-mobile-headless-transport)
 and the per-SDK quickstarts under `integrations/health-assistant-bridge/`.
 

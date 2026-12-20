@@ -46,7 +46,7 @@ patient is an **instance** — its own
 
 The charter's closed set of extension shapes; health hosts `connector`
 (outbound data flows: pull/sync + push) and `bridge` (inbound surfaces:
-`inbound-webhook` / `inbound-api`). Three of the five bundled extensions
+`inbound-webhook` / `inbound-api`). Three of the seven bundled extensions
 are bridges (`dev_dummy`, `webhook`, `health_assistant_bridge`), which is
 why inbound machinery is a first-class surface here.
 

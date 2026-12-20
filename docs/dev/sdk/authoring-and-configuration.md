@@ -645,10 +645,11 @@ Errors are `ExtensionError` — one closed 15-code enum + capped detail
 - `rate-limited` — skips the current sync cycle gracefully; exhaustion of
   429 retries raises it automatically. Carries `retry_after_seconds`
   (from the last seen `Retry-After`, both integer-seconds and HTTP-date
-  forms per RFC 7231); when set, the worker writes a Redis cooldown key
-  `sync_cooldown:{integration_id}` with TTL clamped `[60s, 1h]` so the
-  60-second beat doesn't re-stampede a closed window. Degrades gracefully
-  when Redis is down.
+  forms per RFC 7231); when set, the worker writes `next_retry_at` on every
+  `integration_sync_state` row of the instance (the later of the hint and
+  the exponential streak, capped at 1 h) so the 60-second beat doesn't
+  re-stampede a closed window. Backoff is data; there is no Redis cooldown
+  key, and the same rows drive the circuit breaker.
 - `invalid` — the configuration is invalid and the user must
   **reconfigure** (a malformed SMART discovery, a DCR rejection, a secret
   key that can't decrypt a stored value) — distinct from `auth`

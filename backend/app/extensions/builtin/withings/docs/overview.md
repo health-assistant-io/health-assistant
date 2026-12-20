@@ -46,7 +46,10 @@ confirm before rollout — see
 
 **Withings free tier caveat:** Withings' free partner app tier is limited
 to about **10 linked users**. Each self-hosted administrator registers
-their own partner app and callback URL (`…/api/v1/integrations/withings/oauth/callback`).
+their own partner app and callback URL
+(`{APP_URL}/api/v1/integrations/withings/oauth/callback`, with `APP_URL`
+set to the deployment's public base URL — see
+[Connection](connection.md#what-you-need)).
 
 ## What it deliberately does not pull
 

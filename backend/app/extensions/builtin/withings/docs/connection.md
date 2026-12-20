@@ -7,6 +7,15 @@
   and **client secret**, with your deployment's callback URL registered.
   Withings' free partner tier is limited to about **10 linked users** —
   each administrator uses their own app.
+- **Your deployment's redirect URI** — register this exact URL in the Withings
+  partner console:
+  `{APP_URL}/api/v1/integrations/withings/oauth/callback`.
+  `APP_URL` is the server's configured public base URL (for example
+  `https://health.example.org` gives
+  `https://health.example.org/api/v1/integrations/withings/oauth/callback`).
+  Each self-hosted instance uses its own URL; Withings requires an exact
+  match. Set `APP_URL` to your canonical public URL (when unset the server
+  falls back to the request's base URL, which can vary behind proxies).
 - A Withings account with at least one device that has synced data.
 
 ## Connecting
@@ -20,7 +29,10 @@
 4. Click **Authorize**. Health Assistant redirects you to Withings'
    consent page; grant access and you are returned to the instance
    landing. The request asks for `user.metrics` (measurements) and
-   `user.activity` (activity summaries + sleep). The authorization code is
+   `user.activity` (activity summaries + sleep) — shipped as the
+   comma-delimited scope `user.metrics,user.activity` (see
+   [Pull → Unverified vendor assumptions](pull.md#unverified-vendor-assumptions-follow-up-verification-item)
+   for the verification item). The authorization code is
    exchanged server-side, the access/refresh token pair joins the sealed
    credential slot, and the Withings user binding is recorded.
 5. **Sync now** — the first pull covers the configured window.
@@ -57,3 +69,14 @@ the current encryption key; the previous ciphertext becomes unreadable.
 If you revoke the app's access on Withings' side, the next refresh fails
 closed — the instance flips to an error state and asks you to reconnect
 (see [Security](security.md)).
+
+## Related
+
+- [Overview](overview.md) — what the connector pulls and how it is
+  structured.
+- [Pull](pull.md) — streams, cursors, canonical units, dedup and the
+  unverified vendor assumptions to confirm before rollout.
+- [Security](security.md) — sealed credential storage, fail-closed refresh
+  and tenant isolation.
+- [Troubleshooting](troubleshooting.md) — reconnect prompts, pending
+  instances, callback mismatches, empty pulls and rate limits.

@@ -225,14 +225,18 @@ confirmed must not be presented as working routes until then.
     connector remains the supported path and maps the documented measure
     categories. No separate verification flag is attached.
 
-## Follow-up: store-link host allowlisting
+## Store-link validation
 
-The parser enforces https-only, no userinfo, whitespace rejection and bounded
-length for every `storeUrl`, and validates `packageId` syntax per platform. It
-does **not** yet host-allowlist `storeUrl` against the store domains or match
-the URL's `id` query parameter to `packageId`; that link-policy work is
-deliberately deferred to the W1/W2 catalog UI/link-policy follow-up so this
-schema change does not over-restrict legitimate store links.
+The standalone `device_catalog.parse_device_catalog` parser enforces
+https-only, no userinfo, whitespace rejection and bounded length for every
+`storeUrl`, and validates `packageId` syntax per platform. The full signed
+catalog validator (`parse_catalog.load_verified_catalog` /
+`_validate_device_links`) additionally enforces the store-link allowlist: an
+Android companion link must be
+`https://play.google.com/store/apps/details?id=<packageId>` with the query's
+only parameter equal to the declared `packageId`, and an iOS link must be an
+`https://apps.apple.com/app/...` URL. Any mismatch or other host is refused as
+`catalog_reference_invalid`.
 
 ## Trademark and asset policy
 

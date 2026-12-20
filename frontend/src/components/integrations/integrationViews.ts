@@ -152,7 +152,7 @@ export function instanceGroups(
   });
 }
 
-/** Catalog wire entry → the legacy manifest shape used by the instances
+/** Catalog wire entry → the existing manifest shape used by the instances
  * list/grouping and the docs/config-flow domain lookup (catalog ids are
  * hyphenated; domains are underscored). */
 export function manifestFromCatalogEntry(
