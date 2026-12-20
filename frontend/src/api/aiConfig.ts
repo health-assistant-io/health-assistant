@@ -3,6 +3,7 @@ import {
   AI_DECISION_DEFAULT_TASK_ID,
   AI_DECISION_TASK_IDS,
   isDecisionTask,
+  type AiTaskScopePolicy,
 } from '../generated/taskRegistry';
 
 export interface AIProvider {
@@ -138,6 +139,8 @@ export interface AITaskAssignmentCreate {
 /** A resolved task-type → provider+model assignment (config summary entry). */
 export interface TaskAssignment {
   task_type: string;
+  /** Registry-declared task scope policy (plan 260). */
+  scope_policy?: AiTaskScopePolicy;
   provider?: AIProvider;
   model?: AIModel;
   assignment_id?: string;

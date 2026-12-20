@@ -910,8 +910,8 @@ async def test_setup_options_are_honored_and_use_contract_names(
 async def test_setup_endpoint_six_bind_body_and_embeddings_outcome(
     async_client, user_ctx, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The wire body accepts ``bind_embeddings`` (snake_case, R5) and the
-    outcome carries ``assigned_embeddings_model``."""
+    """The wire body accepts ``bind_embeddings`` (snake_case, R5); a
+    non-system setup never binds the system-only ``embed`` slot."""
     tenant_id, user_id = user_ctx["tenant_id"], user_ctx["user_id"]
     install_catalog(monkeypatch, wire_catalog(["mistral-large-latest", "mistral-embed"]))
     response = await async_client.post(
@@ -921,10 +921,9 @@ async def test_setup_endpoint_six_bind_body_and_embeddings_outcome(
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["assigned_embeddings_model"] == "mistral-embed"
+    assert body["assigned_embeddings_model"] is None
+    assert await slot_of(tenant_id, user_id, "embed") is None
 
-    # bind off through the same body: the outcome binds nothing and the
-    # existing (never-clobbered) binding survives
     install_catalog(monkeypatch, wire_catalog(["mistral-large-latest", "mistral-embed"]))
     response = await async_client.post(
         "/api/v1/ai-config/providers/mistral/setup",
@@ -933,11 +932,7 @@ async def test_setup_endpoint_six_bind_body_and_embeddings_outcome(
     )
     assert response.status_code == 200, response.text
     assert response.json()["assigned_embeddings_model"] is None
-    row = await slot_of(tenant_id, user_id, "embed")
-    assert row is not None
-    async with AsyncSessionLocal() as session:
-        model = await session.get(AIModel, row.model_id)
-        assert model is not None and model.model_name == "mistral-embed"
+    assert await slot_of(tenant_id, user_id, "embed") is None
 
 
 async def test_setup_endpoint_maps_classified_errors_to_the_15_body(
@@ -1600,13 +1595,8 @@ async def test_case_23_phi_scope_guard_explicit_opt_in_only(async_client, user_c
         },
         headers=user_ctx["headers"],
     )
-    assert icon_assignment.status_code == 201, icon_assignment.text
-    smuggled = await async_client.put(
-        f"/api/v1/ai-config/task-assignments/{icon_assignment.json()['id']}",
-        json={"phi_allowed": True},
-        headers=user_ctx["headers"],
-    )
-    assert smuggled.status_code == 422
+    assert icon_assignment.status_code == 422, icon_assignment.text
+    assert icon_assignment.json()["detail"]["code"] == "task_scope_not_allowed"
 
 
 def test_case_23b_probe_model_id_derives_from_canonical_data() -> None:
@@ -1634,63 +1624,96 @@ async def test_case_24_embeddings_default_gapfills_empty_slot(
     user_ctx, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """§15 embeddings wave: the preset's docs-verified embeddings default
-    gap-fills the EMPTY ``embed`` slot (``bind_embeddings``; empty slots
-    only — never a live binding).
+    gap-fills the EMPTY ``embed`` slot at SYSTEM scope (``bind_embeddings``;
+    empty slots only — never a live binding).
 
     ``mistral`` is the enabled preset whose data exercises the full path
     today (no curated allowlist, so the fetched catalog persists whole and
     the docs-verified ``mistral-embed`` default resolves in it).
     """
-    tenant_id, user_id = user_ctx["tenant_id"], user_ctx["user_id"]
     install_catalog(monkeypatch, wire_catalog(["mistral-large-latest", "mistral-embed"]))
-    async with AsyncSessionLocal() as db:
-        outcome = await byok_setup.setup_provider_from_preset(
-            db, "mistral", "sk-key", scope=AIScope.USER, tenant_id=tenant_id, user_id=user_id
-        )
-
-    assert outcome.assigned_embeddings_model == "mistral-embed"
-    row = await slot_of(tenant_id, user_id, "embed")
-    assert row is not None and row.model_id is not None
-    async with AsyncSessionLocal() as session:
-        embeddings_model = await session.get(AIModel, row.model_id)
-        assert embeddings_model is not None
-        assert embeddings_model.model_name == "mistral-embed"
-        assert embeddings_model.get_capabilities() == ["embeddings"]
-
-    # never clobbers: a live embeddings binding survives re-setup
-    other = await _seed_model(outcome.provider_id, "my-embed", ["embeddings"])
     async with AsyncSessionLocal() as session:
         await session.execute(
-            update(AITaskAssignment).where(AITaskAssignment.id == row.id).values(model_id=other.id)
+            delete(AITaskAssignment).where(
+                AITaskAssignment.scope == AIScope.SYSTEM,
+                AITaskAssignment.task_type_id == task_def_id("embed"),
+            )
+        )
+        await session.execute(
+            delete(AIProviderModel).where(
+                AIProviderModel.scope == AIScope.SYSTEM,
+                AIProviderModel.provider_type == "openai",
+                AIProviderModel.api_base == "https://api.mistral.ai/v1",
+            )
         )
         await session.commit()
     async with AsyncSessionLocal() as db:
-        outcome_two = await byok_setup.setup_provider_from_preset(
-            db, "mistral", "sk-key", scope=AIScope.USER, tenant_id=tenant_id, user_id=user_id
+        outcome = await byok_setup.setup_provider_from_preset(
+            db, "mistral", "sk-key", scope=AIScope.SYSTEM, tenant_id=None, user_id=None
         )
-    assert outcome_two.assigned_embeddings_model is None
-    refreshed = await slot_of(tenant_id, user_id, "embed")
-    assert refreshed is not None and refreshed.model_id == other.id
+    try:
+        assert outcome.assigned_embeddings_model == "mistral-embed"
+        row = await slot_of(None, None, "embed")
+        assert row is not None and row.model_id is not None
+        async with AsyncSessionLocal() as session:
+            embeddings_model = await session.get(AIModel, row.model_id)
+            assert embeddings_model is not None
+            assert embeddings_model.model_name == "mistral-embed"
+            assert embeddings_model.get_capabilities() == ["embeddings"]
+
+        # never clobbers: a live embeddings binding survives re-setup
+        other = await _seed_model(outcome.provider_id, "my-embed", ["embeddings"])
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                update(AITaskAssignment)
+                .where(AITaskAssignment.id == row.id)
+                .values(model_id=other.id)
+            )
+            await session.commit()
+        async with AsyncSessionLocal() as db:
+            outcome_two = await byok_setup.setup_provider_from_preset(
+                db, "mistral", "sk-key", scope=AIScope.SYSTEM, tenant_id=None, user_id=None
+            )
+        assert outcome_two.assigned_embeddings_model is None
+        refreshed = await slot_of(None, None, "embed")
+        assert refreshed is not None and refreshed.model_id == other.id
+    finally:
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                delete(AITaskAssignment).where(AITaskAssignment.provider_id == outcome.provider_id)
+            )
+            await session.execute(
+                delete(AIProviderModel).where(AIProviderModel.id == outcome.provider_id)
+            )
+            await session.commit()
 
 
 async def test_case_25_bind_embeddings_off_binds_nothing(
     user_ctx, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    tenant_id, user_id = user_ctx["tenant_id"], user_ctx["user_id"]
     install_catalog(monkeypatch, wire_catalog(["mistral-large-latest", "mistral-embed"]))
     async with AsyncSessionLocal() as db:
         outcome = await byok_setup.setup_provider_from_preset(
             db,
             "mistral",
             "sk-key",
-            scope=AIScope.USER,
-            tenant_id=tenant_id,
-            user_id=user_id,
+            scope=AIScope.SYSTEM,
+            tenant_id=None,
+            user_id=None,
             options=byok_setup.SetupOptions(bind_embeddings=False),
         )
-
-    assert outcome.assigned_embeddings_model is None
-    assert await slot_of(tenant_id, user_id, "embed") is None
+    try:
+        assert outcome.assigned_embeddings_model is None
+        assert await slot_of(None, None, "embed") is None
+    finally:
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                delete(AITaskAssignment).where(AITaskAssignment.provider_id == outcome.provider_id)
+            )
+            await session.execute(
+                delete(AIProviderModel).where(AIProviderModel.id == outcome.provider_id)
+            )
+            await session.commit()
 
 
 async def test_duplicate_provider_and_model_names_return_typed_conflicts(async_client, user_ctx):
@@ -1742,7 +1765,9 @@ async def test_duplicate_provider_and_model_names_return_typed_conflicts(async_c
     assert dup_label.status_code == 409, dup_label.text
 
 
-async def test_embedding_model_serves_embed_slot_but_not_text_slot(async_client, user_ctx):
+async def test_embedding_model_serves_embed_slot_but_not_text_slot(
+    async_client, user_ctx, system_admin_headers
+):
     suffix = uuid.uuid4().hex[:8]
     provider = await async_client.post(
         "/api/v1/ai-config/providers",
@@ -1750,33 +1775,78 @@ async def test_embedding_model_serves_embed_slot_but_not_text_slot(async_client,
             "name": f"Embeddings {suffix}",
             "provider_type": "openai",
             "api_base": "https://api.openai.com/v1",
+            "scope": "SYSTEM",
+        },
+        headers=system_admin_headers,
+    )
+    assert provider.status_code == 201, provider.text
+    provider_id = provider.json()["id"]
+    try:
+        model = await async_client.post(
+            f"/api/v1/ai-config/providers/{provider_id}/models",
+            json={
+                "provider_id": provider_id,
+                "name": "Multimodal Embeddings",
+                "model_name": f"embed-multi-{suffix}",
+                "capabilities": ["embeddings", "text", "vision"],
+            },
+            headers=system_admin_headers,
+        )
+        assert model.status_code == 201, model.text
+        assigned = await async_client.put(
+            f"/api/v1/ai-config/providers/{provider_id}/set-default",
+            json={"model_name": f"embed-multi-{suffix}", "task": "embed"},
+            headers=system_admin_headers,
+        )
+        assert assigned.status_code == 200, assigned.text
+        rejected = await async_client.put(
+            f"/api/v1/ai-config/providers/{provider_id}/set-default",
+            json={"model_name": f"embed-multi-{suffix}", "task": "default"},
+            headers=system_admin_headers,
+        )
+        assert rejected.status_code == 422, rejected.text
+        assert "embeddings" in rejected.json()["detail"]
+    finally:
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                delete(AITaskAssignment).where(
+                    AITaskAssignment.provider_id == uuid.UUID(provider_id)
+                )
+            )
+            await session.execute(
+                delete(AIProviderModel).where(AIProviderModel.id == uuid.UUID(provider_id))
+            )
+            await session.commit()
+
+    # A personal provider can never bind the system-only embeddings slot.
+    user_provider = await async_client.post(
+        "/api/v1/ai-config/providers",
+        json={
+            "name": f"User embeddings {suffix}",
+            "provider_type": "openai",
+            "api_base": "https://api.openai.com/v1",
             "scope": "USER",
         },
         headers=user_ctx["headers"],
     )
-    assert provider.status_code == 201, provider.text
-    provider_id = provider.json()["id"]
-    model = await async_client.post(
-        f"/api/v1/ai-config/providers/{provider_id}/models",
+    assert user_provider.status_code == 201, user_provider.text
+    user_provider_id = user_provider.json()["id"]
+    user_model = await async_client.post(
+        f"/api/v1/ai-config/providers/{user_provider_id}/models",
         json={
-            "provider_id": provider_id,
-            "name": "Multimodal Embeddings",
-            "model_name": f"embed-multi-{suffix}",
-            "capabilities": ["embeddings", "text", "vision"],
+            "provider_id": user_provider_id,
+            "name": "User Embeddings",
+            "model_name": f"embed-user-{suffix}",
+            "capabilities": ["embeddings"],
         },
         headers=user_ctx["headers"],
     )
-    assert model.status_code == 201, model.text
-    assigned = await async_client.put(
-        f"/api/v1/ai-config/providers/{provider_id}/set-default",
-        json={"model_name": f"embed-multi-{suffix}", "task": "embed"},
+    assert user_model.status_code == 201, user_model.text
+    denied = await async_client.put(
+        f"/api/v1/ai-config/providers/{user_provider_id}/set-default",
+        json={"model_name": f"embed-user-{suffix}", "task": "embed"},
         headers=user_ctx["headers"],
     )
-    assert assigned.status_code == 200, assigned.text
-    rejected = await async_client.put(
-        f"/api/v1/ai-config/providers/{provider_id}/set-default",
-        json={"model_name": f"embed-multi-{suffix}", "task": "default"},
-        headers=user_ctx["headers"],
-    )
-    assert rejected.status_code == 422, rejected.text
-    assert "embeddings" in rejected.json()["detail"]
+    assert denied.status_code == 422, denied.text
+    detail = denied.json()["detail"].lower()
+    assert "system" in detail or "not configurable" in detail

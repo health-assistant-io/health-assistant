@@ -67,6 +67,7 @@ from app.ai.personas.resolve import (
 )
 from app.ai.personas.service import PersonaService
 from app.ai.providers.service import AIProviderService
+from app.ai.providers.task_registry import TaskScopePolicy, get_task_def
 from app.core.config import settings
 from app.models.system_setting import SystemSetting
 from app.models.tenant_model import TenantModel
@@ -90,6 +91,23 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
+
+#: The task types this service has an execution handler for. Registry
+#: validation + scope policy are enforced before resolution; unknown ids never
+#: reach the gateway.
+ASSIST_TASK_IDS: frozenset[str] = frozenset(
+    {
+        "fill_biomarker_form",
+        "fill_medication_form",
+        "magic_fill_examination",
+        "define_biomarker",
+        "define_medication",
+        "define_anatomy_graph",
+        "suggest_category_icon",
+        "generate_category_icon",
+        "chat",
+    }
+)
 
 
 class AIAssistanceService:
@@ -156,6 +174,10 @@ class AIAssistanceService:
         the trust boundary; image bytes bypass the text guard (the HITL wall
         remains the structural defence for any clinical write they motivate).
         """
+        task_definition = get_task_def(task_type)
+        if task_definition is None or task_type not in ASSIST_TASK_IDS:
+            raise ValueError(f"Unknown task type: {task_type}")
+
         if user_input:
             guard_result = check_user_input_safety(user_input, context=f"assist:{task_type}")
             if guard_result.get("blocked"):
@@ -165,6 +187,10 @@ class AIAssistanceService:
                 )
 
         validated_images = validate_chat_images(images) if task_type == "chat" else []
+
+        if task_definition.scope_policy is TaskScopePolicy.SYSTEM_ONLY:
+            tenant_id = None
+            user_id = None
 
         llm = await self.ai_provider_service.get_llm(task_type, tenant_id, user_id)
 

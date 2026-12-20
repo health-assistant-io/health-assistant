@@ -118,7 +118,7 @@ export const AIConfig: React.FC<AIConfigProps> = ({
         )}
 
         {activeTab === 'models' && (
-          <ModelsTab />
+          <ModelsTab scope={scope} />
         )}
 
         {activeTab === 'tasks' && (

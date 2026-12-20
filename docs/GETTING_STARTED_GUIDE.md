@@ -89,7 +89,10 @@ vLLM/Ollama, or a self-hosted gateway).
    (e.g. `gpt-4o-mini`).
 4. On the **Task Assignments** tab, pick which model handles which task
    (OCR, structured extraction, chat). Defaults are sensible — you can
-   leave them.
+   leave them. Personal settings can override only user-configurable tasks
+   and show assignments inherited from the tenant or instance with their
+   source scope; system-only tasks (including embeddings) are configured
+   only by administrators at the higher tiers.
 
 That's it. AI features are now live. If you skip this, the rest of this
 guide still works; you'll just enter lab data manually instead of having

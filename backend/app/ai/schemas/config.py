@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.ai.providers.task_registry import TaskScopePolicy
 from app.models.enums import AIModelCapability, AIScope
 
 
@@ -323,9 +324,14 @@ class AIProviderWithModelsResponse(BaseModel):
 
 
 class TaskTypeAssignment(BaseModel):
-    """Schema for task type with its assignment"""
+    """Schema for task type with its assignment.
+
+    ``scope_policy`` is the registry-declared policy (plan 260), exposed so
+    personal/tenant surfaces can filter allowed tasks without a second list.
+    """
 
     task_type: str
+    scope_policy: TaskScopePolicy
     provider: AIProviderResponse | None
     model: AIModelResponse | None
     assignment_id: UUID | None

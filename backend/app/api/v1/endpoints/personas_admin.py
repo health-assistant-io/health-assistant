@@ -441,7 +441,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
             payload,
             scope=scope,
             tenant_id=_tenant_for(scope, current_user),
-            user_id=current_user.user_id,
+            user_id=None,
             actor_id=current_user.user_id,
             persona_id=persona_id,
         )
