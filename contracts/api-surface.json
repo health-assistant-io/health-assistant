@@ -145,7 +145,7 @@
           }
         ]
       },
-      "note": "Model access only; admin authz is enforced inside the handler on the same path (ADR-0069). Study's class-D personal account overrides live on the product-local owner-implicit /me/ai/providers family (ADR-0069 amendment 2026-12-20); /ai/providers stays the system admin path. Property adopts the same class-D shape under plan 260: owner-implicit personal /me/ai/providers (account-scoped users.id shared across profiles, preset-only, no custom/local/base_url, no budget, embeddings hidden) plus system /ai/providers with AI_CONFIG step-up and hidden-404 on web; the owner-implicit personal marker is recorded on this resource note and in the pending product row below. Legacy /admin/ai is a compat-window prefix alias of /ai/* (route-property-ai-admin-legacy) until 2027-06-30; there is no per-resource /admin/ai/providers path."
+      "note": "Model access only; admin authz is enforced inside the handler on the same path (ADR-0069). Study's class-D personal account overrides live on the product-local owner-implicit /me/ai/providers family (ADR-0069 amendment 2026-12-20); /ai/providers stays the system admin path. Property adopts the same class-D shape under plan 260: owner-implicit personal /me/ai/providers (account-scoped users.id shared across profiles, preset-only, no custom/local/base_url, no budget, embeddings hidden) plus consolidated system /api/v1/ai config/presets/usage/test with AI_CONFIG step-up and hidden-404 on web (no per-resource /ai/providers route); the owner-implicit personal marker and product-scoped paths are recorded on this resource note and in the aligned product row below. Legacy /admin/ai is a compat-window prefix alias of /ai/* (route-property-ai-admin-legacy) until 2027-06-30; there is no per-resource /admin/ai/providers path."
     },
     {
       "id": "ai.models",
@@ -171,7 +171,7 @@
           }
         ]
       },
-      "note": "Model access only; admin authz is enforced inside the handler on the same path (ADR-0069). Study's class-D personal account overrides live on the product-local owner-implicit /me/ai/models family (ADR-0069 amendment 2026-12-20); /ai/models stays the system path and embeddings are system-only. Property adopts the same class-D shape under plan 260: owner-implicit personal /me/ai/models (account-scoped users.id shared across profiles, preset-only, no budget, embeddings hidden) plus system /ai/models with AI_CONFIG step-up and hidden-404 on web; the owner-implicit personal marker is recorded on this resource note and in the pending product row below. Legacy /admin/ai is a compat-window prefix alias of /ai/* (route-property-ai-admin-legacy) until 2027-06-30; there is no per-resource /admin/ai/models path."
+      "note": "Model access only; admin authz is enforced inside the handler on the same path (ADR-0069). Study's class-D personal account overrides live on the product-local owner-implicit /me/ai/models family (ADR-0069 amendment 2026-12-20); /ai/models stays the system path and embeddings are system-only. Property adopts the same class-D shape under plan 260: owner-implicit personal /me/ai/models (account-scoped users.id shared across profiles, preset-only, no budget, embeddings hidden) plus consolidated system /api/v1/ai config (including models) with AI_CONFIG step-up and hidden-404 on web (no per-resource /ai/models route); the owner-implicit personal marker and product-scoped paths are recorded on this resource note and in the aligned product row below. Legacy /admin/ai is a compat-window prefix alias of /ai/* (route-property-ai-admin-legacy) until 2027-06-30; there is no per-resource /admin/ai/models path."
     },
     {
       "id": "ai.tasks",
@@ -198,7 +198,7 @@
           }
         ]
       },
-      "note": "Model assignment only; admin authz is enforced inside the handler on the same path (ADR-0069). Study's class-D personal account overrides live on the product-local owner-implicit /me/ai/tasks family (ADR-0069 amendment 2026-12-20, resolution course > user > system, embeddings system-only, no budget); /ai/tasks stays the system admin path. Property adopts the same class-D shape under plan 260: owner-implicit personal /me/ai/tasks (account-scoped users.id shared across profiles, preset-only, task scope_policy user_overridable only — system_only tasks omitted/rejected and stray user rows ignored, embeddings system-only, no budget) plus system /ai/tasks with AI_CONFIG step-up and hidden-404 on web; the owner-implicit personal marker is recorded on this resource note and in the pending product row below. Legacy /admin/ai is a compat-window prefix alias of /ai/* (route-property-ai-admin-legacy) until 2027-06-30; there is no per-resource /admin/ai/tasks path."
+      "note": "Model assignment only; admin authz is enforced inside the handler on the same path (ADR-0069). Study's class-D personal account overrides live on the product-local owner-implicit /me/ai/tasks family (ADR-0069 amendment 2026-12-20, resolution course > user > system, embeddings system-only, no budget); /ai/tasks stays the system admin path. Property adopts the same class-D shape under plan 260: owner-implicit personal /me/ai/tasks (account-scoped users.id shared across profiles, preset-only, task scope_policy user_overridable only — system_only tasks omitted/rejected and stray user rows ignored, embeddings system-only, no budget) plus consolidated system /api/v1/ai config/usage (including task assignments and budgets) with AI_CONFIG step-up and hidden-404 on web (no per-resource /ai/tasks route); the owner-implicit personal marker and product-scoped paths are recorded on this resource note and in the aligned product row below. Legacy /admin/ai is a compat-window prefix alias of /ai/* (route-property-ai-admin-legacy) until 2027-06-30; there is no per-resource /admin/ai/tasks path."
     },
     {
       "id": "tools.catalog",
@@ -720,37 +720,47 @@
       "http": "required",
       "resources": {
         "ai.providers": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "property",
-          "phase": "T2 (plan 260)",
-          "expiry": "2027-06-30",
-          "reason": "Plan 260 T1 freeze: Property adopts owner-implicit personal /me/ai/providers (account-scoped users.id shared across profiles, preset-only, no custom/local/base_url, no budget, embeddings hidden) and system /ai/providers with AI_CONFIG step-up and hidden-404 on web; legacy /admin/ai stays compat-window until 2027-06-30.",
           "conformance": "backend/tests/test_api_surface.py",
           "variants": [
             "user"
-          ]
+          ],
+          "paths": {
+            "user": [
+              "/me/ai/providers",
+              "/me/ai/presets",
+              "/ai"
+            ]
+          }
         },
         "ai.models": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "property",
-          "phase": "T2 (plan 260)",
-          "expiry": "2027-06-30",
-          "reason": "Plan 260 T1 freeze: Property adopts owner-implicit personal /me/ai/models (account-scoped users.id shared across profiles, preset-only, no budget, embeddings hidden) and system /ai/models with AI_CONFIG step-up and hidden-404 on web; legacy /admin/ai stays compat-window until 2027-06-30.",
           "conformance": "backend/tests/test_api_surface.py",
           "variants": [
             "user"
-          ]
+          ],
+          "paths": {
+            "user": [
+              "/me/ai/models",
+              "/ai"
+            ]
+          }
         },
         "ai.tasks": {
-          "status": "pending",
+          "status": "aligned",
           "owner": "property",
-          "phase": "T2 (plan 260)",
-          "expiry": "2027-06-30",
-          "reason": "Plan 260 T1 freeze: Property adopts owner-implicit personal /me/ai/tasks (account-scoped users.id shared across profiles, task scope_policy user_overridable only, system_only tasks omitted/rejected and stray user rows ignored, embeddings system-only, no budget) and system /ai/tasks with AI_CONFIG step-up and hidden-404 on web; legacy /admin/ai stays compat-window until 2027-06-30.",
           "conformance": "backend/tests/test_api_surface.py",
           "variants": [
             "user"
-          ]
+          ],
+          "paths": {
+            "user": [
+              "/me/ai/tasks",
+              "/ai"
+            ]
+          }
         }
       }
     },

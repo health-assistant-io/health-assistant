@@ -37,7 +37,7 @@
         "desktop-assistant": "aligned",
         "study-assistant": "aligned",
         "career-assistant": "aligned",
-        "property-assistant": "pending (plan 260 T2/T3: personal ai + admin ai-admin; /api/v1/me/ai/* preset-only)",
+        "property-assistant": "aligned",
         "health-assistant/core": "aligned"
       }
     },
@@ -56,7 +56,7 @@
         "desktop-assistant": "aligned",
         "study-assistant": "aligned",
         "career-assistant": "aligned",
-        "property-assistant": "pending (plan 260 T2/T3: personal ai + admin ai-admin; /api/v1/me/ai/* preset-only)",
+        "property-assistant": "aligned",
         "health-assistant/core": "aligned"
       }
     },
@@ -75,7 +75,7 @@
         "desktop-assistant": "aligned",
         "study-assistant": "aligned",
         "career-assistant": "aligned",
-        "property-assistant": "pending (plan 260 T2/T3: personal ai + admin ai-admin; task scope_policy system_only/user_overridable, embeddings system-only, no budget)",
+        "property-assistant": "aligned",
         "health-assistant/core": "aligned"
       }
     },
@@ -1455,7 +1455,7 @@
         "observability",
         "about"
       ],
-      "notes": "Plan 260 T1 contract freeze: Property class-D AI scope (personal ai + admin ai-admin, desktop owner sees both; class-L desktop-assistant stays a single local surface). The product block records the shipped SETTINGS_TABS plus the ai-admin home added by plan 260 T3; target_tabs adds general for the family General rule (INV-10). Backend/frontend adoption remains pending T2/T3."
+      "notes": "Plan 260 T1 contract freeze: Property class-D AI scope (personal ai + admin ai-admin, desktop owner sees both; class-L desktop-assistant stays a single local surface). The product block records the shipped SETTINGS_TABS plus the ai-admin home added by plan 260 T3; target_tabs adds general for the family General rule (INV-10). Plan 260 T2/T3 shipped 2026-12-20: personal ai (preset-only /api/v1/me/ai/*, account-scoped users.id shared across profiles, system-only tasks omitted) and system ai-admin (/api/v1/ai/* with AI_CONFIG step-up; legacy /api/v1/admin/ai compat alias until 2027-06-30) are implemented."
     },
     "world-knowledge-assistant": {
       "tabs": [

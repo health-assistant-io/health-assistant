@@ -337,7 +337,16 @@
               "ai.default.set"
             ],
             "property-assistant": [
-              "ai.provider.update"
+              "ai.provider.update",
+              "ai.user.model_create",
+              "ai.user.model_delete",
+              "ai.user.model_update",
+              "ai.user.provider_delete",
+              "ai.user.provider_models_discover",
+              "ai.user.provider_setup",
+              "ai.user.provider_update",
+              "ai.user.task_default",
+              "ai.user.task_update"
             ],
             "study-assistant": [
               "admin.ai.provider_setup",
@@ -626,7 +635,7 @@
             "scope_predicate": "user_id = actor.id",
             "read_scope": "system/user",
             "write_scope": "system/user",
-            "list_test": "backend/tests/ai_user_scope/test_ai_task_scope.py::test_ai_task_scope"
+            "list_test": "backend/tests/ai_user_scope/test_ai_task_scope.py::test_task_policy_table_is_complete_and_reconciles_stray_keys"
           },
           "defaulting": {
             "chain": [
@@ -654,26 +663,20 @@
             ],
             "step_up": {
               "mode": "mechanism",
-              "test": "backend/tests/ai_admin/test_step_up.py::test_ai_system_write_requires_ai_config_proof"
+              "test": "backend/tests/ai_user_scope/test_ai_user_scope_api.py::test_system_authz_404_before_step_up_proof_and_alias_headers"
             }
           },
           "audit": {
             "transactional": true
           },
           "adoption": {
-            "status": "pending",
+            "status": "aligned",
             "owner": "property",
-            "target_phase": "T2/T3 (plan 260)",
-            "expiry": "2027-06-30",
-            "allowlist": [
-              "/settings/ai",
-              "/settings/ai-admin"
-            ],
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
-              "run": "plan-260-t1-contract-freeze",
-              "command": "scripts/check-admin-surface.sh --strict --workspace <workspace>",
-              "exit": 1,
+              "run": "plan-260-property-ai-scope",
+              "command": "pnpm -C frontend exec vitest run src/tests/adminSurface.test.ts src/tests/settingsMap.test.ts",
+              "exit": 0,
               "date": "2026-12-20"
             }
           }
