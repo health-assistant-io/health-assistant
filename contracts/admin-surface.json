@@ -635,7 +635,7 @@
             "scope_predicate": "user_id = actor.id",
             "read_scope": "system/user",
             "write_scope": "system/user",
-            "list_test": "backend/tests/ai_user_scope/test_ai_task_scope.py::test_task_policy_table_is_complete_and_reconciles_stray_keys"
+            "list_test": "backend/tests/ai_user_scope/test_ai_user_scope_api.py::test_personal_tasks_defaults_overrides_and_audit"
           },
           "defaulting": {
             "chain": [
@@ -674,8 +674,8 @@
             "owner": "property",
             "conformance": "frontend/src/tests/adminSurface.test.ts",
             "evidence": {
-              "run": "plan-260-property-ai-scope",
-              "command": "pnpm -C frontend exec vitest run src/tests/adminSurface.test.ts src/tests/settingsMap.test.ts",
+              "run": "property-assistant/frontend",
+              "command": "npm test -- --run src/tests/adminSurface.test.ts src/tests/settingsMap.test.ts",
               "exit": 0,
               "date": "2026-12-20"
             }
