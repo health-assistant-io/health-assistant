@@ -259,13 +259,15 @@ async def run_sync(
     from app.services.integration.integration_ingest import (
         IngestReport,
     )
-    from app.services.integration.integration_sync_state import flush as flush_cursors
     from app.services.integration.integration_sync_state import (
+        CIRCUIT_STATE_OPEN,
         hydrate,
+        integration_circuit_snapshot,
         record_failure,
         record_success,
         restore_identity,
     )
+    from app.services.integration.integration_sync_state import flush as flush_cursors
 
     started = _now()
     acquired, lock_key = await _try_acquire_lock(integration.id)
@@ -291,6 +293,25 @@ async def run_sync(
         # any pull: a revoked/unreadable slot fails closed (typed ``auth``)
         # instead of syncing unauthenticated.
         await hydrate(db, integration)
+        # Circuit breaker is derived from the existing sync-state rows
+        # (``consecutive_failures`` + ``next_retry_at``). Scheduled/background
+        # runs skip while the breaker is OPEN with a typed reason; a manual
+        # Sync Now is an explicit probe (the Redis lock still serialises it)
+        # and a success closes the breaker on every stream row it touched.
+        circuit = await integration_circuit_snapshot(db, integration, now=started)
+        if source != "manual" and circuit["state"] == CIRCUIT_STATE_OPEN:
+            logger.info(
+                "Skipping sync for %s: circuit breaker open until %s",
+                integration.provider,
+                circuit["open_until"],
+            )
+            return SyncResult(
+                status="skipped",
+                error="Circuit breaker is open; retries are paused until the cooldown elapses.",
+                error_type="circuit_open",
+                started_at=started,
+                completed_at=_now(),
+            )
         await require_credentials(db, integration)
         from app.services.integration.integration_principals import (
             provision_for_integration,

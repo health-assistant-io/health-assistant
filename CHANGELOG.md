@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Integration sync circuit breaker, scaffold/conformance tooling and
+  compatibility policy.** The existing backoff-as-data sync-state rows now
+  drive a closed/open/half-open circuit breaker: five consecutive failures
+  spend the error budget and floor `next_retry_at` at a 900 s cooldown, the
+  beat skips OPEN integrations with a typed `circuit_open` reason, the
+  cooldown end allows a half-open probe, success resets the streak, and a
+  manual Sync Now acts as an explicit probe. Added
+  `scripts/scaffold_integration.py` (bundled T1 skeleton with manifest,
+  provider, config flow, docs tree, conformance test, curated entry and
+  placeholder asset) and `scripts/check_integration_conformance.py --check`
+  (registration contract, layout, vocabularies, docs tree, curated/catalog
+  digest binding, generator drift gate and structure probe), and documented
+  the N-1 minor compatibility policy, the integration decision rule, the
+  deferred `extension_records` home and the circuit-breaker states in
+  `docs/INTEGRATIONS_FRAMEWORK.md`.
 - **Official signed integration catalog service, guarded refresh/import and
   catalog API.** Added `services/integration/catalog_service.py` with effective
   resolution (verified last-good cache → verified bundled catalog → typed

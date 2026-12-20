@@ -63,6 +63,15 @@ Because the system allows multiple instances of the same integration (e.g., conf
 
 **Backoff is data (`next_retry_at`):** when `run_sync` catches a typed `rate-limited` error carrying a `Retry-After` hint, it writes `next_retry_at` on every `integration_sync_state` row of that instance (the later of the hint and the exponential streak, capped at 1 h). A success resets `consecutive_failures` and clears the gate. The beat runs one query per cycle (`backoff_gate`) and skips instances whose retry gate is still in the future — no Redis cooldown key, no code-embedded state, and the manual Sync Now path reuses the same rows.
 
+**Circuit breaker (derived from the same rows):** the error budget is a threshold of `5` consecutive failures on the stream rows; `record_failure` floors `next_retry_at` at `now + 900 s` once the threshold is reached. States are derived from `consecutive_failures` + `next_retry_at` (no parallel table or state):
+
+- **closed** — below the threshold; normal backoff applies.
+- **open** — threshold reached and the cooldown gate is still in the future. The beat skips with the typed `circuit_open` reason and `run_sync` returns a typed skipped result for non-manual runs, so a failing connector pauses retries without breaking the sync loop or pages.
+- **half-open** — the cooldown elapsed. The next scheduled run is the single probe; **success closes** the breaker (resets `consecutive_failures`, clears `next_retry_at`), **failure re-arms** the open cooldown.
+- **manual Sync Now** is an explicit operator probe and is allowed even while open (the Redis lock still serialises it); a successful manual run closes the breaker and a failed one re-arms it.
+
+Diagnostics code can call `circuit_state(row, now)`, `circuit_state_for_rows(rows, now)`, `is_circuit_open(value, now)`, `is_circuit_tripped(value, now)`, `circuit_snapshot(rows, now)` and the async `integration_circuit_snapshot(db, integration, now)` in `services/integration/integration_sync_state.py`; `stream_health` carries the derived `circuit_state` per stream row.
+
 ### 5. Webhooks (Push)
 When a third party pushes data to the unique `/api/v1/integrations/{domain}/webhook/{integration_id}` URL, the framework intercepts it, loads the specific `UserIntegration` matching that UUID, **verifies the mandatory HMAC signature** (the UUID is only a routing key, never a credential), and hands the payload off to the provider's `handle_webhook()` (see [webhook handlers](dev/sdk/authoring-and-configuration.md#webhook-handlers-opt-in-push)). Every bundled parser schema-validates its payload first (`app/extensions/builtin/webhook/validation.py`: bounded size/depth/nodes, section lists of objects, declared field types) and rejects an invalid delivery with a typed `protocol`/`invalid` error — the route persists a typed failure row (`error_class`) and answers `4xx` with `{"code", "message"}`. Nothing is swallowed: a malformed body, a hostile payload and a parser crash all become visible rows. Failures fire the same auth/data-failure escalation path (owner + tenant admins).
 
@@ -128,6 +137,55 @@ Adding a connector is an **extension plus rows, never a migration**:
    `IntegrationSyncLog` row with `error_class` and updates
    `last_error_class`/`consecutive_failures`/`next_retry_at` on the stream
    rows. Providers never return an empty list to hide an error.
+
+## Compatibility policy
+
+Bundled integrations follow a **N-1 minor** compatibility policy: the host
+supports the current minor and the immediately preceding minor of the
+extension contract (`extension/v1`, kind version `1`), and a manifest outside
+that range is refused with a typed incompatible message rather than silently
+loaded. New bundled code ships with core upgrades; a catalog entry can only
+advertise a newer bundled version as requiring a core upgrade. Data-model
+changes stay additive within a minor.
+
+When deciding where a new capability belongs, use this rule: **a new
+capability ships as an integration when it talks to an external system,
+brings its own data model, or can be optional**; if it is none of those and
+is intrinsic to the record platform, it belongs in core. `extension_records`
+(extension-owned data tables) is the future home for extension-owned data
+and is deferred until a connector in scope needs it.
+
+## Maintainer tooling: scaffold and conformance
+
+Create a new bundled T1 integration skeleton (manifest, provider, config flow,
+docs tree and pages, conformance smoke test, curated catalog entry and a
+bundled placeholder icon asset) with:
+
+```bash
+cd backend
+uv run python scripts/scaffold_integration.py acme-health \
+  --name "Acme Health" \
+  --description "Sync data from Acme Health devices."
+```
+
+Real catalog artifacts are release-signed; regenerate and sign the catalog
+with `uv run python scripts/generate_integration_catalog.py --write
+--sign-key-file <key>` (or verify the drift gate with `--check`).
+
+Check every bundled integration with:
+
+```bash
+cd backend
+uv run python scripts/check_integration_conformance.py --check
+```
+
+The conformance check validates the manifest registration contract, required
+layout (provider + config-flow classes, docs tree and pages), the closed
+capability and data-class vocabularies, curated/catalog entry binding with the
+manifest digest and version, the deterministic catalog drift gate, and the
+extension structure probe. `--check` exits non-zero on any drift. Use
+`--integration <id>` to scope to one integration or `--repo-root <path>` for
+an isolated fixture tree.
 
 ---
 

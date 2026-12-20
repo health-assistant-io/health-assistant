@@ -256,19 +256,30 @@ async def test_telemetry_stream_uses_the_device_and_canonical_unit_seam(ctx):
         integration = (
             await db.execute(select(UserIntegration).where(UserIntegration.id == ctx.id))
         ).scalar_one()
-        # The slug registry requires a declared telemetry biomarker.
-        db.add(
-            BiomarkerDefinition(
-                id=uuid.uuid4(),
-                slug="heart-rate",
-                coding_system="loinc",
-                code="8867-4",
-                name="Heart rate",
-                is_telemetry=True,
-                tenant_id=None,
+        # The slug registry requires a declared telemetry biomarker. The
+        # shared test DB keeps system rows across runs, so reuse an existing
+        # heart-rate definition instead of failing on the unique index.
+        existing = (
+            await db.execute(
+                select(BiomarkerDefinition).where(
+                    BiomarkerDefinition.slug == "heart-rate",
+                    BiomarkerDefinition.tenant_id.is_(None),
+                )
             )
-        )
-        await db.commit()
+        ).scalar_one_or_none()
+        if existing is None:
+            db.add(
+                BiomarkerDefinition(
+                    id=uuid.uuid4(),
+                    slug="heart-rate",
+                    coding_system="loinc",
+                    code="8867-4",
+                    name="Heart rate",
+                    is_telemetry=True,
+                    tenant_id=None,
+                )
+            )
+            await db.commit()
 
         readings = [
             funnel.TelemetryReading(

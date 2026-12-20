@@ -395,6 +395,7 @@
         "One validated manifest gates every declared capability at registration",
         "BaseHealthProvider, BaseConfigFlow and ObservationBuilder ship in the SDK",
         "OAuth2 + PKCE, rate-limit handling and cursor-based delta sync included",
+        "A scaffold script and conformance check keep bundled integrations on-contract",
         "A ten-chapter doc set starts with a ten-minute quickstart"
       ],
       "metric": {
