@@ -36,6 +36,7 @@ OUT = HERE.parent / "route-methods.json"
 ROUTE_METHODS = {
     # Discovery
     ("GET", "status"): ("get_status", "getStatus"),
+    ("GET", "catalog"): ("get_catalog", "getCatalog"),
     # Ingest
     ("POST", "sync"): ("sync_data", "syncData"),
     ("POST", "map"): ("request_mapping", "requestMapping"),
@@ -53,6 +54,11 @@ ROUTE_METHODS = {
     ("POST", "timeline"): ("read_timeline", "readTimeline"),
     ("GET", "grants"): ("list_grants", "listGrants"),
     ("DELETE", "grants/{grant_id}"): ("revoke_grant", "revokeGrant"),
+    # Visit summary + share links (W3.4)
+    ("POST", "summary"): ("read_summary", "readSummary"),
+    ("GET", "share-links"): ("list_share_links", "listShareLinks"),
+    ("POST", "share-links"): ("create_share_link", "createShareLink"),
+    ("DELETE", "share-links/{link_id}"): ("revoke_share_link", "revokeShareLink"),
     # Clinical reads
     ("GET", "medications"): ("read_medications", "readMedications"),
     ("GET", "allergies"): ("read_allergies", "readAllergies"),

@@ -114,6 +114,8 @@ const REQUIRED_ID = new Set([
   "getMessages",
   "unregisterDevice",
   "resumeStream",
+  "revokeGrant",
+  "revokeShareLink",
 ]);
 
 function argsFor(name) {

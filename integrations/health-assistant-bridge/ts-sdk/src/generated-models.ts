@@ -3,6 +3,7 @@
 // schema; hand-edits are overwritten by regeneration (plan 32 ADR-0040 D11).
 
 export type BridgeErrorCode =
+  "catalog_unavailable" |
   "challenge_invalid" |
   "feature_disabled" |
   "hitl_conflict" |
@@ -19,7 +20,8 @@ export type BridgeErrorCode =
 export type BridgeFeature =
   "exam_enrichment" |
   "ai_assistant" |
-  "ai_streaming";
+  "ai_streaming" |
+  "device_catalog";
 
 export type StreamEventName =
   "citation" |
@@ -35,6 +37,7 @@ export type StreamEventName =
   "tool_call";
 
 export const BRIDGE_ERROR_CODES = [
+  "catalog_unavailable",
   "challenge_invalid",
   "feature_disabled",
   "hitl_conflict",
@@ -63,7 +66,7 @@ export const STREAM_EVENT_NAMES = [
   "tool_call",
 ] as const;
 
-export const BRIDGE_FEATURE_FLAGS = ["exam_enrichment","ai_assistant","ai_streaming"] as const;
+export const BRIDGE_FEATURE_FLAGS = ["exam_enrichment","ai_assistant","ai_streaming","device_catalog"] as const;
 
 export interface Allergy {
   id: string;
@@ -172,6 +175,104 @@ export interface BridgeStatus {
   server_version?: string | null;
   bridge_features?: string[];
   surface_flags?: string[] | null;
+}
+
+export interface CatalogCompanionApp {
+  packageId: string;
+  storeUrl: string;
+}
+
+export interface CatalogCompanionApps {
+/** Typed companion-app entries keyed by platform */
+  android?: CatalogCompanionApp | null;
+  ios?: CatalogCompanionApp | null;
+}
+
+export interface CatalogCompat {
+/** Compatibility metadata bound to the bundled manifest, never catalog-supplied copy */
+  apiVersion: string | null;
+  kindVersion: number | null;
+  kind: string | null;
+}
+
+export interface CatalogDevice {
+  id: string;
+  vendor: string;
+  model: string;
+  category: string;
+  aliases: string[];
+  availability: string;
+  routes: CatalogDeviceRoute[];
+  companionApps?: CatalogCompanionApps | null;
+  icon?: string | null;
+  notes?: string | null;
+}
+
+export interface CatalogDeviceRoute {
+  platform: string;
+  kind: string;
+  status: string;
+  integrationId?: string | null;
+}
+
+export interface CatalogDisplay {
+/** Display metadata rendered as plain text (never HTML/Markdown) */
+  title: string;
+  summary: string;
+  description: string | null;
+  changelog: string | null;
+  locales: Record<string, unknown>;
+}
+
+export interface CatalogInstalledIntegration {
+  integrationId: string;
+  enabled: boolean;
+  status: string;
+}
+
+export interface CatalogIntegration {
+/** One catalog entry with bundled-manifest permission truth and caller-scoped install state */
+  id: string;
+  version: string | null;
+  tier: string | null;
+  officialBundled: boolean;
+  availability: "bundled" | "planned";
+  manifestDigest: string | null;
+  capabilities: string[];
+  dataClasses: string[];
+  compat: CatalogCompat;
+  categories: string[];
+  display: CatalogDisplay;
+  icon: string | null;
+  screenshots: string[];
+  docs: string | null;
+  links: CatalogLink[];
+  updateMode: string;
+  installed: boolean;
+  enabled: boolean;
+  updateAvailable: boolean;
+  requiresCoreUpgrade: boolean;
+  incompatible: boolean;
+  revoked: boolean;
+  reasonKey: string | null;
+}
+
+export interface CatalogLink {
+  kind: string;
+  url: string;
+}
+
+export interface CatalogResponse {
+/** Signed GET /catalog answer (ADR-0089 §6), flattened: verified official catalog + embedded device catalog + the bridge integration's (user_id, patient_id) installed overlay. Never tenant config, credentials, other patients or PHI; unknown response fields are ignored by clients. */
+  schemaVersion: number;
+  feature: "device_catalog";
+  catalogVersion: string;
+  catalogDigest: string;
+  catalogEtag: string;
+  generatedAt: string;
+  integrations: CatalogIntegration[];
+  devices: DeviceCatalog;
+  installed: CatalogInstalledIntegration[];
 }
 
 export interface ChangesResponse {
@@ -416,6 +517,12 @@ export interface DeltaFrame {
   event: "delta";
   text: string;
   kind?: string;
+}
+
+export interface DeviceCatalog {
+/** The embedded device catalog (same shape as the web catalog) */
+  schemaVersion: number;
+  devices: CatalogDevice[];
 }
 
 export interface DeviceConfirmRequest {

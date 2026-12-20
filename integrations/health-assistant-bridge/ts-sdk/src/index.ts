@@ -7,6 +7,7 @@ import type {
   AllergyUpdateRequest,
   BiomarkerSummary,
   BridgeStatus,
+  CatalogResponse,
   ChangesResponse,
   ChatMessage,
   ChatTurnResult,
@@ -61,8 +62,13 @@ import type {
   SearchResponse,
   SessionListResponse,
   SessionRenameResult,
+  ShareLinkCreated,
+  ShareLinkCreateRequest,
+  ShareLinkSummary,
   StatusAck,
   SuccessAck,
+  SummaryRequest,
+  SummaryResponse,
   SyncRequest,
   SyncResponse,
   TimelineItem,
@@ -84,6 +90,7 @@ export type {
   AllergyUpdateRequest,
   BiomarkerSummary,
   BridgeStatus,
+  CatalogResponse,
   ChangesResponse,
   ChatMessage,
   ChatTurnResult,
@@ -137,8 +144,13 @@ export type {
   SearchResponse,
   SessionListResponse,
   SessionRenameResult,
+  ShareLinkCreated,
+  ShareLinkCreateRequest,
+  ShareLinkSummary,
   StatusAck,
   SuccessAck,
+  SummaryRequest,
+  SummaryResponse,
   SyncRequest,
   SyncResponse,
   TimelineItem,
@@ -346,6 +358,17 @@ export class HealthAssistantBridgeClient {
       );
     }
     return data;
+  }
+
+  /**
+   * Fetch the signed official catalog + device catalog + bound overlay.
+   *
+   * A 404 (`feature_disabled` on an older server or with the kill-switch off)
+   * is treated as unreported: callers fall back to the bundled device catalog.
+   * Unknown response fields are ignored.
+   */
+  async getCatalog(): Promise<CatalogResponse> {
+    return this.json<CatalogResponse>("GET", "/catalog");
   }
 
   /** Ask the Health Assistant AI to map unrecognized metrics. */
@@ -787,6 +810,32 @@ export class HealthAssistantBridgeClient {
   /** Revoke one of the bound patient's access grants (idempotent). */
   async revokeGrant(grantId: string): Promise<GrantSummary> {
     return this.json<GrantSummary>("DELETE", `/grants/${grantId}`);
+  }
+
+  /** Render the deterministic visit summary (signed body parameters). */
+  async readSummary(params: SummaryRequest = {}): Promise<SummaryResponse> {
+    return this.json<SummaryResponse>("POST", "/summary", this.body(params));
+  }
+
+  /** List the bound patient's share links (never tokens). */
+  async listShareLinks(): Promise<ReadEnvelope<ShareLinkSummary>> {
+    return this.json<ReadEnvelope<ShareLinkSummary>>("GET", "/share-links");
+  }
+
+  /** Create a frozen share link (passcode returned once). */
+  async createShareLink(
+    request: ShareLinkCreateRequest,
+  ): Promise<ShareLinkCreated> {
+    return this.json<ShareLinkCreated>(
+      "POST",
+      "/share-links",
+      this.body(request),
+    );
+  }
+
+  /** Revoke one of the bound patient's share links. */
+  async revokeShareLink(linkId: string): Promise<ShareLinkSummary> {
+    return this.json<ShareLinkSummary>("DELETE", `/share-links/${linkId}`);
   }
 
   /** Download the stored file bytes. */
