@@ -2,6 +2,25 @@ import api from '../api/axios';
 import { db } from './db';
 import { DataSourceType } from '../types/biomarker';
 
+export { getCgmAnalytics } from './cgmService';
+export type {
+  CgmAgp,
+  CgmAgpBin,
+  CgmAgpReason,
+  CgmAnalyticsParams,
+  CgmAnalyticsResponse,
+  CgmBurdenStat,
+  CgmGmi,
+  CgmMetrics,
+  CgmQuality,
+  CgmRangeStat,
+  CgmSource,
+  CgmThresholdOverrides,
+  CgmThresholdRangeStat,
+  CgmThresholds,
+  CgmWindow,
+} from './cgmService';
+
 export async function getDashboardData(
   _tenantId: string,
   patientId?: string,

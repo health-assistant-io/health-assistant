@@ -18,6 +18,8 @@ import { Biomarker } from '../../types/biomarker';
 import { TimePeriod, DEFAULT_AGGREGATIONS, AggregationBucket, getCutoffDate } from '../../config/timeRanges';
 import { MigrationProgressIndicator } from '../../components/biomarkers/MigrationProgressIndicator';
 import { BiomarkerSnapshotCard } from '../../components/biomarkers/BiomarkerSnapshotCard';
+import { CgmAnalyticsTab } from '../../components/biomarkers/CgmAnalyticsTab';
+import { isGlucoseBiomarker } from '../../components/biomarkers/cgmFormatters';
 import { LogBiomarkerReadingModal } from '../../components/biomarkers/LogBiomarkerReadingModal';
 import { EditBiomarkerReadingModal } from '../../components/biomarkers/EditBiomarkerReadingModal';
 import { deleteObservation, getObservation } from '../../services/observationService';
@@ -32,8 +34,8 @@ import {
   BiomarkerTrendTab,
 } from '../../components/biomarkers/tabs';
 
-type BiomarkerTabId = 'snapshot' | 'trend' | 'info' | 'history' | 'relations' | 'technical';
-const VALID_TABS: BiomarkerTabId[] = ['snapshot', 'trend', 'info', 'history', 'relations', 'technical'];
+type BiomarkerTabId = 'snapshot' | 'trend' | 'cgm' | 'info' | 'history' | 'relations' | 'technical';
+const VALID_TABS: BiomarkerTabId[] = ['snapshot', 'trend', 'cgm', 'info', 'history', 'relations', 'technical'];
 
 const BiomarkerDetail: React.FC = () => {
   const { t } = useTranslation();
@@ -66,6 +68,7 @@ const BiomarkerDetail: React.FC = () => {
   const sanitizeTab = (tab: string | undefined): BiomarkerTabId => {
     if (tab && VALID_TABS.includes(tab as BiomarkerTabId)) {
       if (tab === 'snapshot' && !isBelowXl) return 'trend';
+      if (tab === 'cgm' && biomarker && !isGlucoseBiomarker(biomarker)) return 'trend';
       return tab as BiomarkerTabId;
     }
     return 'trend';
@@ -94,6 +97,15 @@ const BiomarkerDetail: React.FC = () => {
     setActiveTab(tab);
     navigate(`/biomarkers/details/${decodedId}/${tab}`, { replace: true });
   };
+
+  // A deep link to /cgm on a non-glucose biomarker falls back to Trend once
+  // the definition loads (the tab itself is only offered for glucose family).
+  useEffect(() => {
+    if (biomarker && activeTab === 'cgm' && !isGlucoseBiomarker(biomarker)) {
+      handleTabChange('trend');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [biomarker?.id, biomarker?.code, biomarker?.slug, activeTab]);
 
   const [dateRange, setDateRange] = useState<TimePeriod>('all-time');
   const [aggregation, setAggregation] = useState<AggregationBucket | null>(null);
@@ -364,6 +376,9 @@ const BiomarkerDetail: React.FC = () => {
       ? [{ id: 'snapshot' as BiomarkerTabId, label: t('biomarkers.tab_snapshot', 'Snapshot'), icon: LayoutDashboard }]
       : []),
     { id: 'trend', label: t('biomarkers.tab_trend', 'Trend'), icon: TrendingUp },
+    ...(isGlucoseBiomarker(biomarker)
+      ? [{ id: 'cgm' as BiomarkerTabId, label: t('biomarkers.tab_cgm'), icon: Activity }]
+      : []),
     { id: 'info', label: t('biomarkers.tab_clinical', 'Clinical'), icon: Info },
     { id: 'history', label: t('biomarkers.tab_history', 'History'), icon: Calendar },
     { id: 'relations', label: t('biomarkers.tab_relations', 'Relations'), icon: Share2 },
@@ -380,6 +395,7 @@ const BiomarkerDetail: React.FC = () => {
       ),
     },
     trend: { title: t('biomarkers.longitudinal_trend'), description: t('biomarkers.tab_trend_desc') },
+    cgm: { title: t('biomarkers.tab_cgm'), description: t('biomarkers.tab_cgm_desc') },
     info: { title: t('biomarkers.clinical_significance'), description: t('biomarkers.tab_clinical_desc') },
     history: { title: t('biomarkers.observations'), description: t('biomarkers.tab_history_desc') },
     relations: { title: t('biomarkers.tab_relations', 'Relations'), description: t('biomarkers.tab_relations_desc') },
@@ -479,6 +495,9 @@ const BiomarkerDetail: React.FC = () => {
                   aggregation={aggregation}
                   setAggregation={setAggregation}
                 />
+              )}
+              {activeTab === 'cgm' && isGlucoseBiomarker(biomarker) && (
+                <CgmAnalyticsTab biomarker={biomarker} patientId={currentPatient.id} />
               )}
               {activeTab === 'info' && <BiomarkerInfoTab biomarker={biomarker} />}
               {activeTab === 'history' && (
