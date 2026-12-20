@@ -27,11 +27,16 @@ from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from app.extensions import polite_http
-from app.extensions.catalog.baseline import baseline_snapshot_path, load_baseline_snapshot
+from app.extensions import lifecycle, polite_http
+from app.extensions.catalog.baseline import (
+    baseline_snapshot_path,
+    load_baseline_snapshot,
+    secret_declaration_digest,
+)
 from app.extensions.catalog.canonical import CanonicalJSONError, canonical_bytes, loads_strict
 from app.extensions.catalog.device_catalog import DeviceCatalog
 from app.extensions.catalog.parse_catalog import (
@@ -43,6 +48,7 @@ from app.extensions.catalog.parse_catalog import (
     catalog_path,
     load_bundled_manifests,
     load_verified_catalog,
+    semver_gt,
 )
 from app.extensions.catalog.signing import (
     CatalogVerificationError,
@@ -51,14 +57,19 @@ from app.extensions.catalog.signing import (
     parse_rfc3339_utc,
     trust_anchor_path,
 )
+from app.extensions.contract import CONNECTOR_KIND_VERSION, ENVELOPE_API_VERSION
+from app.extensions.errors import ExtensionError
 from app.extensions.extension_sources import SourceRefError, parse_url
 from app.extensions.polite_http import NetGuardConfig, PoliteHttpConfig, PoliteResponse
-from app.models.enums import IntegrationStatus
+from app.models.enums import ExtensionConsentDecision, IntegrationStatus
 from app.models.extension_catalog_model import (
     DEFAULT_CATALOG_STATE_KEY,
+    CatalogEntryVersion,
     IntegrationCatalogState,
+    catalog_entry_version_id,
     load_or_create_catalog_state,
 )
+from app.models.extension_source_model import ExtensionConsent
 from app.models.user_integration import UserIntegration
 from app.services.audit.audit_service import log_audit_action
 
@@ -137,11 +148,30 @@ _OVERSIZE_CODES = frozenset({"catalog_state_oversize", "catalog_document_oversiz
 class CatalogServiceError(ValueError):
     """Typed catalogue refusal (bounded ``code`` + safe ``message``)."""
 
-    def __init__(self, code: str, message: str, *, reason_key: str | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        reason_key: str | None = None,
+        details: Mapping[str, Any] | None = None,
+    ) -> None:
         self.code = code if _CODE_RE.match(code) else "catalog_error"
         self.message = (message or "catalog operation refused")[:MAX_ERROR_MESSAGE_CHARS]
         self.reason_key = reason_key
+        self.details: dict[str, Any] = dict(details) if details else {}
         super().__init__(f"{self.code}: {self.message}")
+
+
+@dataclass(frozen=True)
+class BundledEntryContext:
+    """A resolved official bundled entry (manifest binding + effective entry)."""
+
+    resolved: ResolvedCatalog
+    binding: BundledManifest
+    entry: IntegrationEntry
+    extension_id: str
+    domain: str
 
 
 @dataclass(frozen=True)
@@ -1986,6 +2016,350 @@ async def assert_integration_installable(
     return resolved
 
 
+def _find_extension_id(
+    resolved: ResolvedCatalog, bindings: Mapping[str, BundledManifest], domain: str
+) -> str | None:
+    normalized = str(domain).replace("-", "_")
+    for extension_id in bindings:
+        if extension_id.replace("-", "_") == normalized:
+            return extension_id
+    for extension_id in resolved.catalog.integrations:
+        if extension_id.replace("-", "_") == normalized:
+            return extension_id
+    return None
+
+
+def _bundled_entry_context(
+    resolved: ResolvedCatalog,
+    bindings: Mapping[str, BundledManifest],
+    domain: str,
+) -> BundledEntryContext:
+    extension_id = _find_extension_id(resolved, bindings, domain)
+    if extension_id is None:
+        raise CatalogServiceError("integration_not_found", "Integration not found.")
+    binding = bindings.get(extension_id)
+    effective_entry = resolved.catalog.integrations.get(extension_id)
+    bundled_entry = resolved.bundled.integrations.get(extension_id)
+    if binding is None:
+        entry = effective_entry or bundled_entry
+        if entry is not None and entry.availability == "planned":
+            raise CatalogServiceError(
+                "integration_planned",
+                "This integration is planned and not available yet.",
+            )
+        raise CatalogServiceError(
+            "integration_not_bundled",
+            "This integration is not a bundled official integration.",
+        )
+    entry = effective_entry or bundled_entry
+    if entry is None or entry.availability != "bundled":
+        raise CatalogServiceError(
+            "catalog_entry_mismatch",
+            "The catalog entry does not match the bundled integration.",
+        )
+    if entry.manifest_digest != binding.manifest_digest:
+        raise CatalogServiceError(
+            "catalog_entry_mismatch",
+            "The catalog entry digest does not match the bundled integration.",
+        )
+    revocation = revocation_matches_provider(resolved.revocations, extension_id, binding)
+    if revocation is None and entry.revoked:
+        revocation = revocation_matches_entry(resolved.revocations, entry)
+        if revocation is None:
+            raise CatalogServiceError(
+                "integration_revoked",
+                "This integration has been revoked.",
+                reason_key="revoked",
+            )
+    if revocation is not None:
+        raise CatalogServiceError(
+            "integration_revoked",
+            "This integration has been revoked.",
+            reason_key=revocation.reason_key,
+        )
+    if (
+        entry.incompatible
+        or binding.api_version != ENVELOPE_API_VERSION
+        or binding.kind_version > CONNECTOR_KIND_VERSION
+        or binding.kind not in ("connector", "bridge")
+    ):
+        raise CatalogServiceError(
+            "incompatible",
+            "This integration is not compatible with this server.",
+            reason_key="incompatible",
+        )
+    return BundledEntryContext(
+        resolved=resolved,
+        binding=binding,
+        entry=entry,
+        extension_id=extension_id,
+        domain=extension_id.replace("-", "_"),
+    )
+
+
+async def resolve_bundled_entry_context(
+    db: AsyncSession,
+    domain: str,
+    *,
+    anchor: TrustAnchor | str | Path | None = None,
+    now: datetime | None = None,
+) -> BundledEntryContext:
+    """Resolve one official bundled entry with typed refusals + bundled truth."""
+    try:
+        resolved = await load_effective_catalog(db, anchor=anchor, now=now)
+    except CatalogServiceError:
+        raise
+    bindings = _load_bundled_bindings()
+    return _bundled_entry_context(resolved, bindings, domain)
+
+
+async def load_catalog_entry_version(
+    db: AsyncSession, binding: BundledManifest
+) -> CatalogEntryVersion | None:
+    """Load the immutable official version row for a bundled manifest digest."""
+    result = await db.execute(
+        select(CatalogEntryVersion).where(
+            CatalogEntryVersion.extension_id == binding.extension_id,
+            CatalogEntryVersion.manifest_digest == binding.manifest_digest,
+        )
+    )
+    row = result.scalar_one_or_none()
+    return row if isinstance(row, CatalogEntryVersion) else None
+
+
+async def ensure_catalog_entry_version(
+    db: AsyncSession, binding: BundledManifest
+) -> CatalogEntryVersion:
+    """Idempotently create/load the official version row for this manifest digest."""
+    try:
+        secret_digest = secret_declaration_digest(binding.envelope)
+    except CatalogVerificationError as exc:
+        raise CatalogServiceError(
+            "catalog_entry_mismatch", "The bundled manifest declaration is invalid."
+        ) from exc
+    values = {
+        "id": catalog_entry_version_id(binding.extension_id, binding.manifest_digest),
+        "extension_id": binding.extension_id,
+        "version": binding.version,
+        "manifest_digest": binding.manifest_digest,
+        "envelope": dict(binding.envelope),
+        "contract_version": binding.api_version,
+        "secret_declaration_digest": secret_digest,
+    }
+    await db.execute(pg_insert(CatalogEntryVersion).values(**values).on_conflict_do_nothing())
+    row = await load_catalog_entry_version(db, binding)
+    if row is None:
+        raise CatalogServiceError(
+            "catalog_parse_error", "the official catalog entry version could not be stored"
+        )
+    return row
+
+
+def _decision_value(raw: Any) -> str:
+    if isinstance(raw, ExtensionConsentDecision):
+        return raw.value
+    return str(raw)
+
+
+async def _decision_rows(
+    db: AsyncSession, *, user_id: Any, catalog_entry_version_id: Any
+) -> dict[str, str]:
+    rows = (
+        (
+            await db.execute(
+                select(ExtensionConsent).where(
+                    ExtensionConsent.user_id == user_id,
+                    ExtensionConsent.catalog_entry_version_id == catalog_entry_version_id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {str(row.capability): _decision_value(row.decision) for row in rows}
+
+
+async def _previous_grants(
+    db: AsyncSession,
+    *,
+    user_id: Any,
+    binding: BundledManifest,
+    exclude_id: Any = None,
+) -> set[str]:
+    stmt = select(CatalogEntryVersion).where(
+        CatalogEntryVersion.extension_id == binding.extension_id
+    )
+    if exclude_id is not None:
+        stmt = stmt.where(CatalogEntryVersion.id != exclude_id)
+    stmt = stmt.order_by(CatalogEntryVersion.created_at.desc(), CatalogEntryVersion.id.desc())
+    rows = (await db.execute(stmt)).scalars().all()
+    from app.services.integration import extension_consent_service as consent_service
+
+    declared = set(binding.capabilities)
+    for previous in rows:
+        if not isinstance(previous, CatalogEntryVersion):
+            continue
+        grants = await consent_service.granted_capabilities(
+            db, user_id=user_id, catalog_entry_version=previous
+        )
+        surviving = grants & declared
+        if surviving:
+            return surviving
+    return set()
+
+
+async def _carry_over_if_needed(
+    db: AsyncSession,
+    *,
+    user_id: Any,
+    tenant_id: Any,
+    binding: BundledManifest,
+    current_row: CatalogEntryVersion,
+) -> list[ExtensionConsent]:
+    existing = (
+        await db.execute(
+            select(ExtensionConsent.id)
+            .where(
+                ExtensionConsent.user_id == user_id,
+                ExtensionConsent.catalog_entry_version_id == current_row.id,
+            )
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return []
+    previous_rows = (
+        (
+            await db.execute(
+                select(CatalogEntryVersion)
+                .where(
+                    CatalogEntryVersion.extension_id == binding.extension_id,
+                    CatalogEntryVersion.id != current_row.id,
+                )
+                .order_by(CatalogEntryVersion.created_at.desc(), CatalogEntryVersion.id.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    from app.services.integration import extension_consent_service as consent_service
+
+    for previous in previous_rows:
+        if not isinstance(previous, CatalogEntryVersion):
+            continue
+        grants = await consent_service.granted_capabilities(
+            db, user_id=user_id, catalog_entry_version=previous
+        )
+        if not grants:
+            continue
+        return await consent_service.carry_over_grants(
+            db,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            running=previous,
+            incoming=current_row,
+        )
+    return []
+
+
+def consent_payload(binding: BundledManifest, decisions: Mapping[str, str]) -> dict[str, Any]:
+    """The bundled-manifest-derived consent response shape (host echo included)."""
+    return {
+        "extensionId": binding.extension_id,
+        "domain": binding.extension_id.replace("-", "_"),
+        "version": binding.version,
+        "manifestDigest": binding.manifest_digest,
+        "capabilities": list(binding.capabilities),
+        "dataClasses": list(binding.data_classes),
+        "decisions": dict(sorted(decisions.items())),
+        "echo": lifecycle.consent_echo(dict(binding.envelope), binding.manifest_digest),
+    }
+
+
+async def get_catalog_consent_payload(
+    db: AsyncSession, *, user_id: Any, binding: BundledManifest
+) -> dict[str, Any]:
+    """Read the current decisions for the bundled manifest digest."""
+    row = await load_catalog_entry_version(db, binding)
+    if row is not None:
+        decisions = await _decision_rows(db, user_id=user_id, catalog_entry_version_id=row.id)
+        if decisions:
+            return consent_payload(binding, decisions)
+        exclude_id = row.id
+    else:
+        decisions = {}
+        exclude_id = None
+    prior = await _previous_grants(db, user_id=user_id, binding=binding, exclude_id=exclude_id)
+    for capability in sorted(prior):
+        decisions.setdefault(capability, "granted")
+    return consent_payload(binding, decisions)
+
+
+async def require_catalog_consent(
+    db: AsyncSession,
+    *,
+    user_id: Any,
+    tenant_id: Any,
+    binding: BundledManifest,
+) -> CatalogEntryVersion:
+    """Ensure every declared capability is granted for the current digest."""
+    current = await ensure_catalog_entry_version(db, binding)
+    await _carry_over_if_needed(
+        db,
+        user_id=user_id,
+        tenant_id=tenant_id,
+        binding=binding,
+        current_row=current,
+    )
+    decisions = await _decision_rows(db, user_id=user_id, catalog_entry_version_id=current.id)
+    granted = {cap for cap, value in decisions.items() if value == "granted"}
+    missing = sorted(set(binding.capabilities) - granted)
+    if missing:
+        raise CatalogServiceError(
+            "consent_required",
+            "Consent is required for all declared capabilities before enabling this integration.",
+            reason_key="consent_required",
+            details={"missingCapabilities": missing},
+        )
+    return current
+
+
+async def record_catalog_consent(
+    db: AsyncSession,
+    *,
+    user_id: Any,
+    tenant_id: Any,
+    binding: BundledManifest,
+    decisions: Mapping[str, Any],
+    echo: Any,
+    decided_by: Any,
+) -> CatalogEntryVersion:
+    """Verify the host echo and record official consent rows in this transaction."""
+    if not isinstance(decisions, Mapping) or any(
+        not isinstance(key, str) or not isinstance(value, str) for key, value in decisions.items()
+    ):
+        raise ExtensionError("invalid", "decisions must map capability names to granted|denied")
+    if echo is None:
+        raise ExtensionError(
+            "invalid",
+            "the consent echo must carry exactly {digest, capabilities, version}",
+        )
+    lifecycle.verify_consent_echo(echo, dict(binding.envelope), binding.manifest_digest)
+    current = await ensure_catalog_entry_version(db, binding)
+    from app.services.integration import extension_consent_service as consent_service
+
+    await consent_service.record_decisions(
+        db,
+        user_id=user_id,
+        tenant_id=tenant_id,
+        catalog_entry_version=current,
+        decisions=dict(decisions),
+        decided_by=decided_by,
+        echo=echo,
+    )
+    return current
+
+
 async def verify_startup_catalog(
     db: AsyncSession,
     *,
@@ -2224,11 +2598,24 @@ def _entry_payload(
     overlay_domains: Mapping[str, Sequence[str]],
 ) -> dict[str, Any]:
     binding = bindings.get(entry.id) if entry.availability == "bundled" else None
+    if binding is None and entry.id in bindings:
+        binding = bindings[entry.id]
     trusted_entry = entry
     if binding is not None:
         bundled_entry = resolved.bundled.integrations.get(entry.id)
         if bundled_entry is not None:
             trusted_entry = bundled_entry
+    catalog_mismatch = bool(
+        binding is not None and entry.manifest_digest != binding.manifest_digest
+    )
+    update_available = False
+    if (
+        binding is not None
+        and not catalog_mismatch
+        and entry.availability == "bundled"
+        and entry.version is not None
+    ):
+        update_available = semver_gt(str(entry.version), binding.version)
     if binding is not None:
         version = binding.version
         manifest_digest: str | None = binding.manifest_digest
@@ -2281,6 +2668,9 @@ def _entry_payload(
         "docs": trusted_entry.docs,
         "links": [{"kind": link.kind, "url": link.url} for link in trusted_entry.links],
         "updateMode": trusted_entry.update_mode,
+        "updateAvailable": update_available,
+        "requiresCoreUpgrade": update_available,
+        "catalogMismatch": catalog_mismatch,
         "installed": installed,
         "enabled": enabled,
         "incompatible": incompatible,
@@ -2375,21 +2765,29 @@ __all__ = [
     "MAX_IMPORT_BODY_BYTES",
     "MAX_KNOWN_REVOCATIONS",
     "MAX_STATE_BYTES",
+    "BundledEntryContext",
     "CatalogServiceError",
     "ResolvedCatalog",
     "acquire_catalog_refresh_lock",
     "add_catalog_etag",
     "assert_integration_installable",
     "build_catalog_payload",
+    "consent_payload",
     "default_catalog_source",
     "disable_revoked_instances",
+    "ensure_catalog_entry_version",
+    "get_catalog_consent_payload",
     "get_catalog_source_status",
     "import_catalog_document",
+    "load_catalog_entry_version",
     "load_effective_catalog",
     "normalize_catalog_source",
+    "record_catalog_consent",
     "refresh_catalog",
     "release_catalog_refresh_lock",
+    "require_catalog_consent",
     "reset_catalog",
+    "resolve_bundled_entry_context",
     "revocation_matches_entry",
     "revocation_matches_provider",
     "revoked_domain_reasons",

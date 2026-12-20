@@ -298,18 +298,24 @@ async def list_active_integrations(
 _CATALOG_ASSET_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
+_CATALOG_ERROR_STATUS = {
+    "catalog_unavailable": 503,
+    "integration_not_found": 404,
+    "integration_planned": 404,
+    "integration_not_bundled": 404,
+    "URI_INVALID": 400,
+    "NET_DENIED": 400,
+    "catalog_source_invalid": 400,
+}
+
+
 def _catalog_service_http_error(exc: catalog_service.CatalogServiceError) -> HTTPException:
-    if exc.code == "catalog_unavailable":
-        status_code = 503
-    elif exc.code == "integration_revoked":
-        status_code = 409
-    elif exc.code in ("URI_INVALID", "NET_DENIED", "catalog_source_invalid"):
-        status_code = 400
-    else:
-        status_code = 409
+    status_code = _CATALOG_ERROR_STATUS.get(exc.code, 409)
     detail: dict[str, Any] = {"code": exc.code, "message": exc.message}
     if exc.reason_key is not None:
         detail["reasonKey"] = exc.reason_key
+    for key, value in exc.details.items():
+        detail.setdefault(key, value)
     return HTTPException(status_code=status_code, detail=detail)
 
 
@@ -683,6 +689,72 @@ async def get_integration_api_schema(
         raise HTTPException(status_code=500, detail="Failed to load API schema") from e
 
 
+@router.get("/{domain}/consent")
+async def get_integration_consent(
+    domain: str,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Bundled-manifest-derived consent state for one official integration."""
+    try:
+        entry_ctx = await catalog_service.resolve_bundled_entry_context(db, domain)
+        return await catalog_service.get_catalog_consent_payload(
+            db,
+            user_id=current_user.user_id,
+            binding=entry_ctx.binding,
+        )
+    except catalog_service.CatalogServiceError as exc:
+        raise _catalog_service_http_error(exc) from None
+
+
+@router.post("/{domain}/consent")
+async def record_integration_consent(
+    domain: str,
+    body: dict[str, Any] = Body(...),
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Record echo-verified consent decisions for an official integration."""
+    if (
+        not isinstance(body, dict)
+        or "decisions" not in body
+        or set(body.keys()) - {"decisions", "echo"}
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "invalid",
+                "message": "the consent body must carry decisions and echo",
+            },
+        )
+    try:
+        entry_ctx = await catalog_service.resolve_bundled_entry_context(db, domain)
+        await catalog_service.record_catalog_consent(
+            db,
+            user_id=current_user.user_id,
+            tenant_id=current_user.tenant_id,
+            binding=entry_ctx.binding,
+            decisions=body.get("decisions"),
+            echo=body.get("echo"),
+            decided_by=current_user.user_id,
+        )
+        payload = await catalog_service.get_catalog_consent_payload(
+            db,
+            user_id=current_user.user_id,
+            binding=entry_ctx.binding,
+        )
+        await db.commit()
+        return payload
+    except ExtensionError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409, detail={"code": exc.code, "message": exc.detail}
+        ) from None
+    except catalog_service.CatalogServiceError as exc:
+        await db.rollback()
+        raise _catalog_service_http_error(exc) from None
+
+
 @router.get("/{domain}/config-flow", response_model=dict[str, Any])
 async def get_config_flow(
     domain: str,
@@ -728,7 +800,7 @@ async def submit_config_flow(
         raise HTTPException(status_code=404, detail="Integration config flow not found")
 
     try:
-        await catalog_service.assert_integration_installable(db, domain)
+        entry_ctx = await catalog_service.resolve_bundled_entry_context(db, domain)
     except catalog_service.CatalogServiceError as exc:
         raise _catalog_service_http_error(exc) from None
 
@@ -744,6 +816,18 @@ async def submit_config_flow(
             "dryRun": True,
             "fields": sorted(str(key) for key in validated_config),
         }
+
+    if not integration_id:
+        try:
+            await catalog_service.require_catalog_consent(
+                db,
+                user_id=current_user.user_id,
+                tenant_id=current_user.tenant_id,
+                binding=entry_ctx.binding,
+            )
+        except catalog_service.CatalogServiceError as exc:
+            await db.rollback()
+            raise _catalog_service_http_error(exc) from None
 
     # Extract instance_name if provided, otherwise default to domain
     instance_name = validated_config.pop("instance_name", domain.capitalize())
@@ -806,6 +890,7 @@ async def submit_config_flow(
             )
 
     generated: dict[str, str] = {}
+    created_integration: UserIntegration | None = None
     # Check if this is an update to an existing instance
     if existing is not None:
         existing.user_config = validated_config
@@ -874,6 +959,7 @@ async def submit_config_flow(
         )
         db.add(new_integration)
         integration_row = new_integration
+        created_integration = new_integration
 
     try:
         from app.services.integration.integration_principals import (
@@ -899,6 +985,27 @@ async def submit_config_flow(
     except Exception:
         await db.rollback()
         raise HTTPException(status_code=400, detail="Storing the credential failed.")
+
+    if created_integration is not None:
+        from app.services.audit.audit_service import log_audit_action
+
+        await log_audit_action(
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.user_id,
+            action="integration.catalog_install",
+            resource_type="user_integration",
+            resource_id=created_integration.id,
+            outcome="ok",
+            new_value={
+                "provider": domain,
+                "extensionId": entry_ctx.binding.extension_id,
+                "version": entry_ctx.binding.version,
+                "manifestDigest": entry_ctx.binding.manifest_digest,
+                "capabilities": list(entry_ctx.binding.capabilities),
+            },
+            required=True,
+            session=db,
+        )
 
     await db.commit()
     response_payload: dict[str, Any] = {"message": "Integration configured successfully."}
@@ -1278,6 +1385,39 @@ async def get_integration_details(
     }
 
 
+@router.get("/instance/{integration_id}/diagnostics")
+async def get_integration_diagnostics(
+    integration_id: str,
+    patient_id: str,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Caller-scoped diagnostics from existing sync state/log rows (no secrets)."""
+    from app.services.integration.integration_diagnostics import build_diagnostics
+
+    try:
+        integration_uuid = UUID(integration_id)
+        patient_uuid = UUID(patient_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "invalid", "message": "Invalid UUID format for integration or patient"},
+        )
+    stmt = select(UserIntegration).where(
+        UserIntegration.id == integration_uuid,
+        UserIntegration.user_id == current_user.user_id,
+        UserIntegration.patient_id == patient_uuid,
+        UserIntegration.tenant_id == current_user.tenant_id,
+    )
+    integration = (await db.execute(stmt)).scalar_one_or_none()
+    if not integration:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "integration_not_found", "message": "Integration not found."},
+        )
+    return await build_diagnostics(db, integration)
+
+
 @router.get("/instance/{integration_id}/debug-logs")
 async def get_integration_debug_logs(
     integration_id: str,
@@ -1357,6 +1497,161 @@ async def toggle_integration_debug(
     return {
         "message": f"Debug mode {'enabled' if integration.is_debug_enabled else 'disabled'}.",
         "is_debug_enabled": integration.is_debug_enabled,
+    }
+
+
+async def _load_owned_instance_for_lifecycle(
+    db: AsyncSession,
+    integration_id: str,
+    *,
+    current_user: TokenData,
+    patient_id: str | None = None,
+) -> UserIntegration:
+    try:
+        integration_uuid = UUID(integration_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "invalid", "message": "Invalid integration ID"},
+        )
+    stmt = select(UserIntegration).where(
+        UserIntegration.id == integration_uuid,
+        UserIntegration.user_id == current_user.user_id,
+        UserIntegration.tenant_id == current_user.tenant_id,
+    )
+    if patient_id is not None:
+        try:
+            patient_uuid = UUID(patient_id)
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "invalid", "message": "Invalid patient ID"},
+            )
+        stmt = stmt.where(UserIntegration.patient_id == patient_uuid)
+    integration = (await db.execute(stmt)).scalar_one_or_none()
+    if not integration:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "integration_not_found", "message": "Integration not found."},
+        )
+    return integration
+
+
+@router.post("/instance/{integration_id}/pause")
+async def pause_integration(
+    integration_id: str,
+    patient_id: str | None = None,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Pause an instance: the sync beat, machine routes and overlay skip it."""
+    from app.services.audit.audit_service import log_audit_action
+
+    integration = await _load_owned_instance_for_lifecycle(
+        db, integration_id, current_user=current_user, patient_id=patient_id
+    )
+    try:
+        await catalog_service.assert_integration_installable(db, integration.provider)
+    except catalog_service.CatalogServiceError as exc:
+        raise _catalog_service_http_error(exc) from None
+    if integration.status == IntegrationStatus.PAUSED:
+        return {
+            "id": str(integration.id),
+            "domain": integration.provider,
+            "status": IntegrationStatus.PAUSED.value,
+            "message": "Integration is already paused.",
+        }
+    previous_status = (
+        integration.status.value
+        if hasattr(integration.status, "value")
+        else str(integration.status)
+    )
+    integration.status = IntegrationStatus.PAUSED
+    await log_audit_action(
+        tenant_id=integration.tenant_id,
+        user_id=current_user.user_id,
+        action="integration.pause",
+        resource_type="user_integration",
+        resource_id=integration.id,
+        outcome="ok",
+        new_value={
+            "provider": integration.provider,
+            "previousStatus": previous_status,
+            "status": IntegrationStatus.PAUSED.value,
+        },
+        required=True,
+        session=db,
+    )
+    await db.commit()
+    return {
+        "id": str(integration.id),
+        "domain": integration.provider,
+        "status": IntegrationStatus.PAUSED.value,
+        "message": "Integration paused.",
+    }
+
+
+@router.post("/instance/{integration_id}/resume")
+async def resume_integration(
+    integration_id: str,
+    patient_id: str | None = None,
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Resume an instance after re-checking revocation, compatibility and consent."""
+    from app.services.audit.audit_service import log_audit_action
+
+    integration = await _load_owned_instance_for_lifecycle(
+        db, integration_id, current_user=current_user, patient_id=patient_id
+    )
+    try:
+        entry_ctx = await catalog_service.resolve_bundled_entry_context(db, integration.provider)
+        await catalog_service.require_catalog_consent(
+            db,
+            user_id=current_user.user_id,
+            tenant_id=current_user.tenant_id,
+            binding=entry_ctx.binding,
+        )
+    except catalog_service.CatalogServiceError as exc:
+        await db.rollback()
+        raise _catalog_service_http_error(exc) from None
+    if integration.status == IntegrationStatus.ACTIVE:
+        return {
+            "id": str(integration.id),
+            "domain": integration.provider,
+            "status": IntegrationStatus.ACTIVE.value,
+            "message": "Integration is already enabled.",
+        }
+    previous_status = (
+        integration.status.value
+        if hasattr(integration.status, "value")
+        else str(integration.status)
+    )
+    integration.status = IntegrationStatus.ACTIVE
+    await log_audit_action(
+        tenant_id=integration.tenant_id,
+        user_id=current_user.user_id,
+        action="integration.enable",
+        resource_type="user_integration",
+        resource_id=integration.id,
+        outcome="ok",
+        new_value={
+            "provider": integration.provider,
+            "previousStatus": previous_status,
+            "status": IntegrationStatus.ACTIVE.value,
+            "extensionId": entry_ctx.binding.extension_id,
+            "version": entry_ctx.binding.version,
+            "manifestDigest": entry_ctx.binding.manifest_digest,
+        },
+        required=True,
+        session=db,
+    )
+    await db.commit()
+    return {
+        "id": str(integration.id),
+        "domain": integration.provider,
+        "status": IntegrationStatus.ACTIVE.value,
+        "message": "Integration enabled.",
     }
 
 
@@ -1464,6 +1759,38 @@ async def remove_integration(
         retire_push_target_ids=target_ids,
     )
 
+    from app.services.audit.audit_service import log_audit_action
+
+    retention = {
+        "deleted": [
+            "integration_instance",
+            "integration_credentials",
+            "integration_sync_state",
+            "integration_sync_history",
+            "integration_debug_logs",
+            "integration_principal",
+        ],
+        "retained": [
+            "stored_observations_and_clinical_records",
+            "consent_decisions",
+            "audit_events",
+        ],
+    }
+    await log_audit_action(
+        tenant_id=existing.tenant_id,
+        user_id=current_user.user_id,
+        action="integration.uninstall",
+        resource_type="user_integration",
+        resource_id=existing.id,
+        outcome="ok",
+        new_value={
+            "provider": existing.provider,
+            "dataRetention": retention,
+        },
+        required=True,
+        session=db,
+    )
+
     await db.delete(existing)
     # Flush so the FK's SET NULL has run before deciding which targets are
     # still unbound; the ``integration_id IS NULL`` guard means a target that
@@ -1482,7 +1809,10 @@ async def remove_integration(
             )
         )
     await db.commit()
-    return {"message": "Integration removed successfully."}
+    return {
+        "message": "Integration removed successfully.",
+        "dataRetention": retention,
+    }
 
 
 @router.post("/instance/{integration_id}/action/{action_id}")

@@ -541,20 +541,25 @@ public docs tree.
 | `GET /api/v1/integrations/host-profile` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/instance/{integration_id}/debug-logs` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/instance/{integration_id}/details` | `session` | `integration:connect` | `own` | `integrations` |
+| `GET /api/v1/integrations/instance/{integration_id}/diagnostics` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/instance/{integration_id}/proposals` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/{domain}/api/{integration_id}/{path:path}` | `tokenless_hmac` | — (auth/class mechanism) | — | `integration-hmac` |
 | `GET /api/v1/integrations/{domain}/config-flow` | `session` | `integration:connect` | `own` | `integrations` |
+| `GET /api/v1/integrations/{domain}/consent` | `session` | `integration:consent` | `own` | `integration-consent-official` |
 | `GET /api/v1/integrations/{domain}/documentation` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/{domain}/oauth/callback` | `session` | `integration:connect` | `own` | `integrations` |
 | `GET /api/v1/integrations/{domain}/schema` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/instance/{integration_id}/action/{action_id}` | `session` | `integration:connect` | `own` | `integrations` |
+| `POST /api/v1/integrations/instance/{integration_id}/pause` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}/resolve` | `session` | `integration:connect` | `own` | `integrations` |
+| `POST /api/v1/integrations/instance/{integration_id}/resume` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/instance/{integration_id}/rotate-secret` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/instance/{integration_id}/sync` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/instance/{integration_id}/toggle-debug` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/{domain}/api/{integration_id}/{path:path}` | `tokenless_hmac` | — (auth/class mechanism) | — | `integration-hmac` |
 | `POST /api/v1/integrations/{domain}/config-flow` | `session` | `integration:connect` | `own` | `integrations` |
+| `POST /api/v1/integrations/{domain}/consent` | `session` | `integration:consent` | `own` | `integration-consent-official` |
 | `POST /api/v1/integrations/{domain}/notification-action/{integration_id}/{action_id}` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/{domain}/oauth/start` | `session` | `integration:connect` | `own` | `integrations` |
 | `POST /api/v1/integrations/{domain}/webhook/{integration_id}` | `tokenless_hmac` | — (auth/class mechanism) | — | `integration-hmac` |
@@ -952,6 +957,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 605 routes resolve under the central resolver; 486 session routes enforce a permission + scope at the gate.
+- 610 routes resolve under the central resolver; 491 session routes enforce a permission + scope at the gate.
 - 119 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

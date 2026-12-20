@@ -196,6 +196,36 @@ def entry_checksum(entry: Mapping[str, Any]) -> str:
     return hashlib.sha256(raw).hexdigest()
 
 
+def _semver_parts(version: str) -> tuple[tuple[int, int, int], tuple[tuple[int, Any], ...] | None]:
+    core, separator, prerelease = version.partition("-")
+    major, minor, patch = (int(part) for part in core.split("."))
+    if not separator:
+        return (major, minor, patch), None
+    identifiers: list[tuple[int, Any]] = []
+    for identifier in prerelease.split("."):
+        if identifier.isdigit():
+            identifiers.append((0, int(identifier)))
+        else:
+            identifiers.append((1, identifier))
+    return (major, minor, patch), tuple(identifiers)
+
+
+def semver_gt(candidate: str, baseline: str) -> bool:
+    """Whether ``candidate`` is semver-newer than ``baseline`` (fail-safe false)."""
+    try:
+        candidate_core, candidate_pre = _semver_parts(str(candidate))
+        baseline_core, baseline_pre = _semver_parts(str(baseline))
+    except (TypeError, ValueError):
+        return False
+    if candidate_core != baseline_core:
+        return candidate_core > baseline_core
+    if candidate_pre is None:
+        return baseline_pre is not None
+    if baseline_pre is None:
+        return False
+    return candidate_pre > baseline_pre
+
+
 @dataclass(frozen=True)
 class AssetRecord:
     id: str
@@ -1148,8 +1178,7 @@ def _parse_signed_payload(
                     f"integration {entry.id} manifestDigest does not match the image",
                 )
             if (
-                entry.version != binding.version
-                or entry.api_version != binding.api_version
+                entry.api_version != binding.api_version
                 or entry.kind_version != binding.kind_version
                 or entry.kind != binding.kind
                 or set(entry.capabilities) != set(binding.capabilities)
@@ -1376,4 +1405,5 @@ __all__ = [
     "load_bundled_catalog",
     "load_bundled_manifests",
     "load_verified_catalog",
+    "semver_gt",
 ]

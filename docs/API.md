@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 524 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
+> 529 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -521,27 +521,36 @@ PATIENT_ID="5e0c..."
 curl -s http://localhost:8000/api/v1/integrations/available \
   -H "Authorization: Bearer $TOKEN" | jq '.[] | {domain, name, version}'
 
-# 2. Read the config flow schema for the integration you want
+# 2. Read the bundled-manifest permission prompt and echo
+curl -s http://localhost:8000/api/v1/integrations/withings/consent \
+  -H "Authorization: Bearer $TOKEN" | jq
+
+# 3. Grant every declared capability (echo is the host-derived object from step 2)
+curl -s -X POST http://localhost:8000/api/v1/integrations/withings/consent \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"decisions": {"sync": "granted", "secrets": "granted"},
+       "echo": {"digest": "<manifestDigest>", "capabilities": ["sync", "secrets"], "version": "1.1.0"}}' | jq
+
+# 4. Read the config flow schema for the integration you want
 curl -s http://localhost:8000/api/v1/integrations/withings/config-flow \
   -H "Authorization: Bearer $TOKEN" | jq
 
-# 3. Submit config (provider-specific payload) — returns the new instance id
+# 5. Submit config (provider-specific payload) — creating an instance requires granted consent
 curl -s -X POST "http://localhost:8000/api/v1/integrations/withings/config-flow?patient_id=$PATIENT_ID" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"access_token": "...", "refresh_token": "..."}' | jq
-# → { "id": "int-uuid", "status": "ACTIVE", ... }
 
 INTEGRATION_ID="<id from above>"
 
-# 4. Manual sync (also auto-runs every sync_interval via the beat)
+# 6. Manual sync (also auto-runs every sync_interval via the beat)
 curl -s -X POST "http://localhost:8000/api/v1/integrations/instance/$INTEGRATION_ID/sync?patient_id=$PATIENT_ID" \
   -H "Authorization: Bearer $TOKEN" | jq
 # → { "message": "Sync completed", "metrics_synced": 12, "pulled": 47,
 #     "dropped_invalid": 0, "status": "ACTIVE", "last_synced_at": "..." }
 ```
 
-For OAuth-based providers (Garmin, Withings, Apple Health), substitute steps 3–4
+For OAuth-based providers (Garmin, Withings, Apple Health), substitute steps 4–6
 with the OAuth start/callback flow — see
 [INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md).
 
@@ -1474,11 +1483,13 @@ systems that don't carry the platform JWT.
 |---|---|---|---|---|---|
 | `GET` | `/integrations/available` | any | — | `List[{domain, manifest}]` | Manifests of every integration the `SYSTEM_ADMIN` has enabled (`SystemIntegration.is_enabled == True`). |
 | `GET` | `/integrations/active?patient_id=*` | any | `patient_id` * | `List[{id, domain, instance_name, status, last_synced_at}]` | User's `UserIntegration` rows for a patient context. |
-| `GET` | `/integrations/catalog?patient_id=*` | any (`ls`) | `patient_id` * | schema-versioned `{schemaVersion, catalogEtag, catalog: {catalogVersion, catalogSchemaVersion, catalogDigest, source, verifiedKeyId, generatedAt, integrations[], devices}, overlay: {patientId, installed[]}}` | Verified signed official catalog + device catalog; overlay scoped exactly like `/active` (`user_id` + `patient_id`); `Cache-Control: private, no-store`; supports `If-None-Match` 304; typed `503 catalog_unavailable` when the bundled catalog fails verification. |
+| `GET` | `/integrations/catalog?patient_id=*` | any (`ls`) | `patient_id` * | schema-versioned `{schemaVersion, catalogEtag, catalog: {catalogVersion, catalogSchemaVersion, catalogDigest, source, verifiedKeyId, generatedAt, integrations[], devices}, overlay: {patientId, installed[]}}` | Verified signed official catalog + device catalog; overlay scoped exactly like `/active` (`user_id` + `patient_id`); `Cache-Control: private, no-store`; supports `If-None-Match` 304; typed `503 catalog_unavailable` when the bundled catalog fails verification. Each bundled entry declares `updateMode: "bundled-with-core"`, `updateAvailable`/`requiresCoreUpgrade` (true only when the verified catalog advertises a semver-newer version for the same manifest digest — a display-only core-upgrade notice; permission/version/compat authority stays the bundled manifest) and `catalogMismatch` (true only when a non-authoritative digest disagreement was stripped; never grants claims). |
 | `GET` | `/integrations/catalog/assets/{asset_id}` | any (session) | — | PNG/WebP bytes | Serves only ids listed in the bundled asset manifest (id regex + path confinement + sha256/size checks); `Cache-Control: private, max-age=3600`, ETag/304; unknown/traversal → typed `404 catalog_asset_not_found`; `503 catalog_unavailable` when bundled verification fails. |
 | `GET` | `/integrations/{domain}/documentation?file=?` | any | — | markdown dict | Reads markdown docs (docs-tree.json → README.md → DOCS.md). Path-traversal mitigated. |
 | `GET` | `/integrations/{domain}/config-flow` | any | — | schema dict | The config UI schema. 400 if not enabled by admin, 404 if no config flow. |
-| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). Revoked integrations answer typed `409 integration_revoked`; catalog-unavailable answers `503 catalog_unavailable`. |
+| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). Creating an instance requires granted consent for every capability declared by the bundled manifest (else `409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`) and audits `integration.catalog_install`. Revoked/incompatible/digest-mismatch integrations answer typed `409 integration_revoked` (with `reasonKey`)/`409 incompatible`/`409 catalog_entry_mismatch`; catalog-unavailable answers `503 catalog_unavailable`. |
+| `GET` | `/integrations/{domain}/consent` | any | — | `{extensionId, domain, version, manifestDigest, capabilities[], dataClasses[], decisions{cap: granted\|denied}, echo{digest, capabilities, version}}` | Derived only from the bundled manifest matching the digest and the shared consent ledger (`catalog_entry_versions` + `extension_consents`); unchanged grants from a prior bundled digest are shown as carried over. Typed refusals: `404 integration_not_found` / `integration_planned` / `integration_not_bundled`; `409 integration_revoked` with `reasonKey`; `409 incompatible` with `reasonKey`; `409 catalog_entry_mismatch`; `503 catalog_unavailable`. |
+| `POST` | `/integrations/{domain}/consent` | any | `{decisions: {capability: "granted"\|"denied"}, echo: {digest, capabilities, version}}` | same shape as `GET` with updated `decisions` | Echo is verified against the bundled manifest digest/capabilities/version before anything is written; a forged echo, missing echo, undeclared capability or bad decision is `409 {code: "invalid", message}` with no rows written. Valid requests write one consent row per decided capability plus the required `integration.consent_recorded` audit in one transaction. Same typed catalog refusals as `GET`. |
 
 ### OAuth (Authorization Code + PKCE)
 
@@ -1492,9 +1503,12 @@ systems that don't carry the platform JWT.
 | Method | Path | Auth | Query | Response | Notes |
 |---|---|---|---|---|---|
 | `GET` | `/integrations/instance/{integration_id}/details` | any | `patient_id` * | detail dict | Status, masked `user_config`, sync history (last 20), exposed biomarkers, recent data (30 obs), synced examinations, custom actions. |
+| `GET` | `/integrations/instance/{integration_id}/diagnostics` | any (caller-scoped like details) | `patient_id` * | `{integrationId, domain, status, generatedAt, lastRun{status, startedAt, completedAt, recordsSynced, errorClass}, lastAttemptAt, errorClass, requestCount, backoff{active, nextRetryAt, consecutiveFailures}, rateLimit{limited, nextRetryAt, retryAfterSeconds, lastErrorClass}, circuit{state, consecutive_failures, threshold, cooldown_seconds, open_until, retry_after_seconds, last_error_class, last_error_at, last_success_at}, streams[]}` | Derived from existing `integration_sync_logs` and `integration_sync_state` rows only (no parallel state, no secrets/raw error text); `requestCount` is the number of recorded sync runs for the instance; `circuit.state` is `closed \| open \| half_open` (threshold 5 consecutive failures, 900 s open cooldown, derived from `consecutive_failures`/`next_retry_at`/`last_error_at`). Unknown/foreign user or patient → typed `404 integration_not_found`; bad UUID → typed `400 invalid`. |
 | `GET` | `/integrations/instance/{integration_id}/debug-logs` | any | `patient_id` *, `limit?=200` | list of log dicts | `IntegrationDebugLog` rows. |
 | `POST` | `/integrations/instance/{integration_id}/toggle-debug` | any | `patient_id` * | `{message, is_debug_enabled}` |  |
-| `DELETE` | `/integrations/instance/{integration_id}` | any | `patient_id` * | `{message}` | Best-effort revokes OAuth tokens (RFC 7009). |
+| `POST` | `/integrations/instance/{integration_id}/pause` | any | `patient_id?` | `{id, domain, status: "PAUSED", message}` | Flips `UserIntegration.status` to `PAUSED` (sync beat/machine routes skip non-ACTIVE instances; the installed overlay reports `PAUSED` and catalog `enabled: false`), audits `integration.pause`. Idempotent on an already-paused instance. Typed `409 integration_revoked` (with `reasonKey`) when the provider is revoked; `404 integration_not_found` for a foreign user/patient. |
+| `POST` | `/integrations/instance/{integration_id}/resume` | any | `patient_id?` | `{id, domain, status: "ACTIVE", message}` | Re-checks revocation/compatibility/digest before re-enabling; requires granted consent for every bundled-manifest capability for the current digest (unchanged grants from a prior official digest carry forward; newly added capabilities `409 consent_required` with `missingCapabilities`), then flips `PAUSED`/non-active to `ACTIVE` and audits `integration.enable`. Typed `409 integration_revoked`/`incompatible`/`catalog_entry_mismatch`/`consent_required`; `404 integration_not_found` for a foreign user/patient. |
+| `DELETE` | `/integrations/instance/{integration_id}` | any | `patient_id` * | `{message, dataRetention{deleted[], retained[]}}` | Uninstalls: best-effort OAuth token revocation (RFC 7009), revokes share links/principals, removes the instance plus `integration_credentials`, `integration_sync_state`, `integration_sync_history` and `integration_debug_logs`, audits `integration.uninstall`. Stored observations/clinical records, consent decisions and audit events stay. |
 | `POST` | `/integrations/instance/{integration_id}/action/{action_id}` | any | `patient_id` * | provider ActionResult | 400 if the provider doesn't implement `execute_custom_action`. |
 | `POST` | `/integrations/instance/{integration_id}/rotate-secret` | any | — | `{secret}` | Regenerates the HMAC `api_secret` (shown once; stored Fernet-encrypted); 500 on other failures. Runs every opt-in hook the provider supports (events / exams / catalog-proposals / HITL-proposals / documents). |
 

@@ -560,6 +560,7 @@ class BiomarkerValueType(enum.StrEnum):
 class IntegrationStatus(enum.StrEnum):
     PENDING = "PENDING"
     ACTIVE = "ACTIVE"
+    PAUSED = "PAUSED"
     EXPIRED = "EXPIRED"
     ERROR = "ERROR"
 

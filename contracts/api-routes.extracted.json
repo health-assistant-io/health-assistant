@@ -2155,6 +2155,16 @@
     },
     {
       "method": "GET",
+      "name": "get_integration_diagnostics_api_v1_integrations_instance__integration_id__diagnostics_get",
+      "path": "/api/v1/integrations/instance/{integration_id}/diagnostics"
+    },
+    {
+      "method": "POST",
+      "name": "pause_integration_api_v1_integrations_instance__integration_id__pause_post",
+      "path": "/api/v1/integrations/instance/{integration_id}/pause"
+    },
+    {
+      "method": "GET",
       "name": "list_integration_proposals_api_v1_integrations_instance__integration_id__proposals_get",
       "path": "/api/v1/integrations/instance/{integration_id}/proposals"
     },
@@ -2167,6 +2177,11 @@
       "method": "POST",
       "name": "resolve_integration_proposal_api_v1_integrations_instance__integration_id__proposals__proposal_id__resolve_post",
       "path": "/api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}/resolve"
+    },
+    {
+      "method": "POST",
+      "name": "resume_integration_api_v1_integrations_instance__integration_id__resume_post",
+      "path": "/api/v1/integrations/instance/{integration_id}/resume"
     },
     {
       "method": "POST",
@@ -2212,6 +2227,16 @@
       "method": "POST",
       "name": "submit_config_flow_api_v1_integrations__domain__config_flow_post",
       "path": "/api/v1/integrations/{domain}/config-flow"
+    },
+    {
+      "method": "GET",
+      "name": "get_integration_consent_api_v1_integrations__domain__consent_get",
+      "path": "/api/v1/integrations/{domain}/consent"
+    },
+    {
+      "method": "POST",
+      "name": "record_integration_consent_api_v1_integrations__domain__consent_post",
+      "path": "/api/v1/integrations/{domain}/consent"
     },
     {
       "method": "GET",

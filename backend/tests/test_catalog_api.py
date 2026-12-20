@@ -124,8 +124,9 @@ async def test_catalog_payload_verified_scoped_and_no_secrets(
     assert withings["installed"] is True
     assert withings["enabled"] is True
     assert withings["revoked"] is False
-    assert "updateAvailable" not in withings
-    assert "requiresCoreUpgrade" not in withings
+    assert withings["updateAvailable"] is False
+    assert withings["requiresCoreUpgrade"] is False
+    assert withings["catalogMismatch"] is False
     assert withings["display"]["title"]
     assert withings["icon"] == "withings"
 

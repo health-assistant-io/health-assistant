@@ -1119,15 +1119,16 @@ async def test_slow_fetch_does_not_block_source_update_and_discards_stale_fetch(
 
 
 @pytest.mark.asyncio
-async def test_update_notice_fields_are_absent_from_payload():
+async def test_update_notice_fields_are_false_for_equal_bundled_version():
     async with AsyncSessionLocal() as db:
         resolved = await catalog_service.load_effective_catalog(db, now=NOW)
     payload = catalog_service.build_catalog_payload(
         resolved, patient_id="patient-1", overlay_entries=[]
     )
     entries = {entry["id"]: entry for entry in payload["catalog"]["integrations"]}
-    assert "updateAvailable" not in entries["withings"]
-    assert "requiresCoreUpgrade" not in entries["withings"]
+    assert entries["withings"]["updateAvailable"] is False
+    assert entries["withings"]["requiresCoreUpgrade"] is False
+    assert entries["withings"]["catalogMismatch"] is False
     assert entries["withings"]["updateMode"] == "bundled-with-core"
 
 

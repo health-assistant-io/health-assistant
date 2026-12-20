@@ -669,7 +669,8 @@
         "Catalog documents are Ed25519-verified against a shipped trust anchor before any parsing or persistence",
         "Remote refresh requires a validated https URL and an SSRF-guarded fetch; failures keep the last-good or bundled catalog",
         "Permissions and compatibility come from the bundled manifests, never from remote catalog text",
-        "Revocations disable affected integrations and refuse new installs; the catalogue API returns only the caller's own overlay"
+        "Revocations disable affected integrations and refuse new installs; the catalogue API returns only the caller's own overlay",
+        "Installing an official integration requires echo-verified capability consent and reports pause/uninstall retention truthfully"
       ],
       "links": [
         {

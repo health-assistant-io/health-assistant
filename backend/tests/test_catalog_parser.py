@@ -508,7 +508,6 @@ def test_tier_must_be_official_and_official_authority_is_derived() -> None:
     [
         ("capabilities", []),
         ("capabilities", ["sync", "secrets"]),
-        ("version", "1.0.1"),
         ("apiVersion", "extension/v2"),
         ("kindVersion", 2),
         ("kind", "bridge"),

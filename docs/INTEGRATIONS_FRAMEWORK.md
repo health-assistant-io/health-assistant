@@ -233,10 +233,14 @@ registry reload.
 
 - `GET /api/v1/integrations/catalog?patient_id=*` — session-gated,
   schema-versioned verified catalog metadata + integration entries (with
-  bundled-manifest-derived capabilities/compatibility; T1
-  newer-version notice fields are deferred to W2 because the parser binds
-  bundled entries to the exact image manifest version/digest) + embedded
-  device catalog + the caller's installed/enabled overlay scoped exactly like
+  bundled-manifest-derived capabilities/compatibility and the T1
+  `updateMode: "bundled-with-core"`, `updateAvailable`/`requiresCoreUpgrade`
+  display notice: a verified catalog may advertise a semver-newer version for
+  a bundled entry whose manifest digest matches the image, which means a core
+  upgrade exists — nothing becomes installable/upgradable in place, and the
+  bundled manifest remains the permission/version/compat authority; a digest
+  mismatch contributes no claims and keeps bundled truth) + embedded device
+  catalog + the caller's installed/enabled overlay scoped exactly like
   `/integrations/active` (`user_id` + `patient_id`). `Cache-Control: private,
   no-store`, ETag with `If-None-Match` 304 support; never tenant config,
   credentials or other patients' rows.
@@ -247,6 +251,61 @@ registry reload.
 - `GET /api/v1/admin/integrations/catalog/source` — safe source config and
   derived status (no envelope, no secrets); `POST` updates it; `POST
   /refresh`/`/import`/`/reset` perform the guarded operations above.
+
+### Install, permissions and lifecycle (official bundled entries)
+
+The bundled install flow is **Details → Permissions → Configure → Done**:
+
+1. `GET /api/v1/integrations/{domain}/consent` derives the permission prompt
+   from the **bundled manifest** matching the catalog digest only: `{extensionId,
+   version, manifestDigest, capabilities, dataClasses, decisions, echo}` where
+   `echo = {digest, capabilities, version}`. Catalog display text cannot add,
+   remove or reword what is claimed to be accessed.
+2. `POST /api/v1/integrations/{domain}/consent` writes digest-bound decisions
+   (`{capability: "granted" | "denied"}`) behind that host echo through the
+   shared consent ledger (`catalog_entry_versions` + `extension_consents`,
+   audited `integration.consent_recorded`) in one transaction. A forged echo,
+   missing echo, undeclared capability or bad decision is a typed `invalid`
+   refusal with no rows written; revoked, incompatible or digest-mismatched
+   entries are refused typed (`integration_revoked` with `reasonKey`,
+   `incompatible`, `catalog_entry_mismatch`).
+3. `POST /api/v1/integrations/{domain}/config-flow` creating a **new**
+   instance requires granted consent for every capability declared by the
+   bundled manifest (`409 consent_required` + `missingCapabilities` otherwise)
+   and audits `integration.catalog_install` (plus existing audits). Updating an
+   existing instance keeps working; unrelated dry-run validation creates
+   nothing.
+4. `POST /api/v1/integrations/instance/{id}/pause` flips the persisted
+   `UserIntegration.status` to `PAUSED` (audited `integration.pause`): the
+   sync beat, machine routes and overlay all derive paused from that column —
+   paused instances stop syncing, and the catalog entry reports `enabled:
+   false` while `installed: true`.
+5. `POST /api/v1/integrations/instance/{id}/resume` re-checks revocation,
+   compatibility and digest, requires granted consent for every capability for
+   the current bundled digest (unchanged grants from a prior official digest
+   carry forward; newly added capabilities are never auto-granted), flips the
+   instance back to `ACTIVE` and audits `integration.enable`.
+6. `DELETE /api/v1/integrations/instance/{id}` uninstalls (audited
+   `integration.uninstall`): the instance row and its sealed credentials, sync
+   state/history and debug logs are deleted; stored observations/clinical
+   records, consent decisions and audit events stay. The response includes a
+   `dataRetention {deleted[], retained[]}` summary.
+
+### Diagnostics
+
+`GET /api/v1/integrations/instance/{id}/diagnostics?patient_id=*` (caller-scoped
+exactly like `details`) projects only existing `integration_sync_logs` and
+`integration_sync_state` rows: `lastRun {status, startedAt, completedAt,
+recordsSynced, errorClass}`, `lastAttemptAt`, `errorClass`, `requestCount`
+(recorded sync runs), `backoff {active, nextRetryAt, consecutiveFailures}`,
+`rateLimit {limited, nextRetryAt, retryAfterSeconds, lastErrorClass}`, and
+`circuit {state, consecutive_failures, threshold, cooldown_seconds, open_until,
+retry_after_seconds, last_error_class, last_error_at, last_success_at}` plus
+per-stream health (`streams[]` including `circuit_state`). The circuit breaker
+is derived from the same backoff-as-data columns (`consecutive_failures`,
+`next_retry_at`, `last_error_at`): threshold 5 consecutive failures, 900 s open
+cooldown, `closed | open | half_open`, reset by a success — no parallel state
+table/column, no secrets, no raw exception text.
 
 ---
 

@@ -199,6 +199,34 @@ async def make_integration(
     return integration_id
 
 
+async def grant_official_consent(
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    extension_id: str = "dev-dummy",
+    decisions: dict[str, str] | None = None,
+):
+    """Persist official consent rows for the bundled manifest digest."""
+    from app.extensions.catalog.parse_catalog import load_bundled_manifests
+    from app.services.integration import catalog_service
+    from app.services.integration import extension_consent_service as consents
+
+    binding = load_bundled_manifests()[extension_id]
+    chosen = decisions or dict.fromkeys(binding.capabilities, "granted")
+    async with AsyncSessionLocal() as db:
+        row = await catalog_service.ensure_catalog_entry_version(db, binding)
+        await consents.record_decisions(
+            db,
+            user_id=user_id,
+            tenant_id=tenant_id,
+            catalog_entry_version=row,
+            decisions=chosen,
+            decided_by=user_id,
+        )
+        await db.commit()
+    return binding
+
+
 __all__ = [
     "NOW",
     "TEST_KEY",
@@ -207,6 +235,7 @@ __all__ = [
     "combined_anchor",
     "create_org_user",
     "create_patient",
+    "grant_official_consent",
     "make_integration",
     "revocation_record",
     "shipped_envelope_bytes",

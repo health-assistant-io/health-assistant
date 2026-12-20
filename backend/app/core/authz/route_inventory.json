@@ -1108,6 +1108,11 @@
       "owner": "integrations"
     },
     {
+      "route": "GET /api/v1/integrations/instance/{integration_id}/diagnostics",
+      "route_class": "session",
+      "owner": "integrations"
+    },
+    {
       "route": "GET /api/v1/integrations/instance/{integration_id}/proposals",
       "route_class": "session",
       "owner": "integrations"
@@ -1124,6 +1129,11 @@
     },
     {
       "route": "GET /api/v1/integrations/{domain}/config-flow",
+      "route_class": "session",
+      "owner": "integrations"
+    },
+    {
+      "route": "GET /api/v1/integrations/{domain}/consent",
       "route_class": "session",
       "owner": "integrations"
     },
@@ -2364,7 +2374,17 @@
       "owner": "integrations"
     },
     {
+      "route": "POST /api/v1/integrations/instance/{integration_id}/pause",
+      "route_class": "session",
+      "owner": "integrations"
+    },
+    {
       "route": "POST /api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}/resolve",
+      "route_class": "session",
+      "owner": "integrations"
+    },
+    {
+      "route": "POST /api/v1/integrations/instance/{integration_id}/resume",
       "route_class": "session",
       "owner": "integrations"
     },
@@ -2390,6 +2410,11 @@
     },
     {
       "route": "POST /api/v1/integrations/{domain}/config-flow",
+      "route_class": "session",
+      "owner": "integrations"
+    },
+    {
+      "route": "POST /api/v1/integrations/{domain}/consent",
       "route_class": "session",
       "owner": "integrations"
     },

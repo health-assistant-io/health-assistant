@@ -13,6 +13,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Official integration install, consent, lifecycle and diagnostics APIs.**
+  Added `GET/POST /api/v1/integrations/{domain}/consent` deriving the
+  permission prompt from the bundled manifest matching the digest and
+  recording echo-verified digest-bound decisions into the shared
+  `catalog_entry_versions` + `extension_consents` ledger (audited
+  `integration.consent_recorded`; forged echo/undeclared capability typed
+  `invalid` with no writes; revoked/incompatible/digest-mismatch typed
+  refusals). Creating an instance through `POST /{domain}/config-flow` now
+  requires granted consent for every declared capability and audits
+  `integration.catalog_install`. Added `POST
+  /api/v1/integrations/instance/{id}/pause` and `/resume` (new persisted
+  `PAUSED` integration status; pause stops sync/machine routes and is audited
+  `integration.pause`, resume re-checks revocation/compatibility/consent with
+  unchanged-capability carry-over and is audited `integration.enable`),
+  `integration.uninstall` audit plus a truthful `dataRetention`
+  `{deleted, retained}` uninstall response, and
+  `GET /api/v1/integrations/instance/{id}/diagnostics` (last run, error class,
+  request count, backoff/next_retry_at, rate-limit and circuit-breaker state
+  from existing sync logs/state rows, caller-scoped, no secrets). Official
+  catalog entries now carry the T1 display-only `updateAvailable` /
+  `requiresCoreUpgrade` notice with `updateMode: "bundled-with-core"` (newer
+  advertised version for the same bundled manifest digest never changes
+  permissions/version/compat authority; digest mismatch contributes no claims)
+  and `catalogMismatch`. Added route-gate/authz artifacts, docs and tests.
 - **Official signed integration catalog service, guarded refresh/import and
   catalog API.** Added `services/integration/catalog_service.py` with effective
   resolution (verified last-good cache → verified bundled catalog → typed
