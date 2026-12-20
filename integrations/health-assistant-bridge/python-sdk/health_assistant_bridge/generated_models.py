@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 T = TypeVar("T")
 
 
-BridgeErrorCode = Literal["challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
+BridgeErrorCode = Literal["catalog_unavailable", "challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
-BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming"]
+BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming", "device_catalog"]
 
 class Allergy(BaseModel):
     id: str
@@ -113,6 +113,94 @@ class BridgeStatus(BaseModel):
     server_version: Optional[str] = None
     bridge_features: List[str] = Field(default_factory=list)
     surface_flags: Optional[List[str]] = None
+
+class CatalogCompanionApp(BaseModel):
+    packageId: str
+    storeUrl: str
+
+class CatalogCompanionApps(BaseModel):
+    """Typed companion-app entries keyed by platform"""
+    android: Optional['CatalogCompanionApp'] = None
+    ios: Optional['CatalogCompanionApp'] = None
+
+class CatalogCompat(BaseModel):
+    """Compatibility metadata bound to the bundled manifest, never catalog-supplied copy"""
+    apiVersion: Optional[str]
+    kindVersion: Optional[int]
+    kind: Optional[str]
+
+class CatalogDevice(BaseModel):
+    id: str
+    vendor: str
+    model: str
+    category: str
+    aliases: List[str]
+    availability: str
+    routes: List['CatalogDeviceRoute']
+    companionApps: Optional['CatalogCompanionApps'] = None
+    icon: Optional[str] = None
+    notes: Optional[str] = None
+
+class CatalogDeviceRoute(BaseModel):
+    platform: str
+    kind: str
+    status: str
+    integrationId: Optional[str] = None
+
+class CatalogDisplay(BaseModel):
+    """Display metadata rendered as plain text (never HTML/Markdown)"""
+    title: str
+    summary: str
+    description: Optional[str]
+    changelog: Optional[str]
+    locales: Dict[str, Any]
+
+class CatalogInstalledIntegration(BaseModel):
+    integrationId: str
+    enabled: bool
+    status: str
+
+class CatalogIntegration(BaseModel):
+    """One catalog entry with bundled-manifest permission truth and caller-scoped install state"""
+    id: str
+    version: Optional[str]
+    tier: Optional[str]
+    officialBundled: bool
+    availability: Literal["bundled", "planned"]
+    manifestDigest: Optional[str]
+    capabilities: List[str]
+    dataClasses: List[str]
+    compat: 'CatalogCompat'
+    categories: List[str]
+    display: 'CatalogDisplay'
+    icon: Optional[str]
+    screenshots: List[str]
+    docs: Optional[str]
+    links: List['CatalogLink']
+    updateMode: str
+    installed: bool
+    enabled: bool
+    updateAvailable: bool
+    requiresCoreUpgrade: bool
+    incompatible: bool
+    revoked: bool
+    reasonKey: Optional[str]
+
+class CatalogLink(BaseModel):
+    kind: str
+    url: str
+
+class CatalogResponse(BaseModel):
+    """Signed GET /catalog answer (ADR-0089 §6), flattened: verified official catalog + embedded device catalog + the bridge integration's (user_id, patient_id) installed overlay. Never tenant config, credentials, other patients or PHI; unknown response fields are ignored by clients."""
+    schemaVersion: int
+    feature: Literal["device_catalog"]
+    catalogVersion: str
+    catalogDigest: str
+    catalogEtag: str
+    generatedAt: str
+    integrations: List['CatalogIntegration']
+    devices: 'DeviceCatalog'
+    installed: List['CatalogInstalledIntegration']
 
 class ChangesResponse(BaseModel):
     """Unified delta for incremental sync; soft/hard DELETES are not represented — clients must full-resync periodically"""
@@ -338,6 +426,11 @@ class DeltaFrame(BaseModel):
     event: Literal["delta"]
     text: str
     kind: Optional[str] = None
+
+class DeviceCatalog(BaseModel):
+    """The embedded device catalog (same shape as the web catalog)"""
+    schemaVersion: int
+    devices: List['CatalogDevice']
 
 class DeviceConfirmRequest(BaseModel):
     challenge_id: str

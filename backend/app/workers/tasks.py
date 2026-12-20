@@ -522,10 +522,18 @@ async def sync_active_integrations(self):
             # Backoff is DATA (plan 8 W3): every stream row carries
             # ``next_retry_at``. One query tells the cycle which integrations
             # an upstream (or a failure streak) asked us to leave alone; no
-            # Redis key, no code-embedded cooldown state.
-            from app.services.integration.integration_sync_state import backoff_gate
+            # Redis key, no code-embedded cooldown state. The circuit breaker
+            # is derived from those same rows (no parallel state) so the skip
+            # carries a typed reason and a half-open probe proceeds after the
+            # cooldown has elapsed.
+            from app.services.integration.integration_sync_state import (
+                backoff_gate,
+                circuit_statuses,
+            )
 
-            retry_gate = await backoff_gate(db, [i.id for i in active_integrations])
+            active_ids = [i.id for i in active_integrations]
+            retry_gate = await backoff_gate(db, active_ids)
+            circuit_by_id = await circuit_statuses(db, active_ids)
 
             # Snapshot the loop-decision fields before any sync runs:
             # ``run_sync``'s error paths roll the session back, and a
@@ -543,12 +551,14 @@ async def sync_active_integrations(self):
                 start_time = datetime.datetime.now(datetime.UTC)
 
                 retry_at = retry_gate.get(integration_id)
-                if retry_at is not None:
+                circuit_state = circuit_by_id.get(integration_id)
+                if retry_at is not None or circuit_state == "open":
                     logger.debug(
-                        "Skipping sync for %s (user %s): next_retry_at=%s",
+                        "Skipping sync for %s (user %s): reason=%s next_retry_at=%s",
                         provider_slug,
                         user_id,
-                        retry_at.isoformat(),
+                        "circuit_open" if circuit_state == "open" else "backoff",
+                        retry_at.isoformat() if retry_at is not None else None,
                     )
                     continue
 

@@ -42,6 +42,7 @@ published schema's `errors.codes` is extracted from the live code):
 | `hitl_conflict` | 409 | The HITL proposal records a different outcome (a repeat of the same decision is idempotent, 200). |
 | `validation` | 400 | Malformed input or a failed guard. |
 | `stt_failed` | 502 | The upstream speech-to-text provider failed on `/ai/transcribe`. |
+| `catalog_unavailable` | 503 | `GET /catalog` — the verified bundled catalog failed verification or the response exceeds the 256 KiB budget; the client falls back to its bundled device catalog. |
 
 Wire shape: `{"detail": {"code": ..., "message": ...}}`; legacy servers
 answer plain-string `{"detail": "..."}` (SDKs decode both shapes —
@@ -59,13 +60,15 @@ answer plain-string `{"detail": "..."}` (SDKs decode both shapes —
 rate-limit cooldown) / `failed`.
 
 **Bridge `bridge_features` (closed, append-only):** `exam_enrichment` ·
-`ai_assistant` · `ai_streaming`. Absence of a flag = feature
+`ai_assistant` · `ai_streaming` · `device_catalog`. Absence of a flag = feature
 unavailable — clients degrade gracefully, never error.
 
 **Bridge `surface_flags` (runtime kill-switches):** `timeline` · `search` ·
-`summary` · `share_links` · `grants`. The list carries only the enabled
-surfaces; absent on older servers, where clients keep the `404
-feature_disabled` fallback.
+`summary` · `share_links` · `grants` · `catalog`. The list carries only the
+enabled surfaces; absent on older servers, where clients keep the `404
+feature_disabled` fallback. `catalog` gates the signed bridge `GET /catalog`
+(`BRIDGE_CATALOG_ENABLED`, default off) — when absent/404 the client uses its
+bundled device catalog and ignores unknown response fields.
 
 **`frontend_base_url` / `latest_sdks` / `cursor`:** the signed-status
 discovery payload fields (see the bridge's api-reference table).

@@ -1,6 +1,6 @@
 {
   "generatedFrom": "bridge-api.schema.json",
-  "routeCount": 76,
+  "routeCount": 81,
   "routes": {
     "DELETE ai/sessions/{session_id}": {
       "python": "delete_session",
@@ -42,6 +42,10 @@
       "python": "delete_trigger",
       "ts": "deleteTrigger"
     },
+    "DELETE share-links/{link_id}": {
+      "python": "revoke_share_link",
+      "ts": "revokeShareLink"
+    },
     "DELETE vaccines/{vaccine_id}": {
       "python": "delete_vaccine",
       "ts": "deleteVaccine"
@@ -61,6 +65,10 @@
     "GET biomarkers": {
       "python": "read_biomarkers",
       "ts": "readBiomarkers"
+    },
+    "GET catalog": {
+      "python": "get_catalog",
+      "ts": "getCatalog"
     },
     "GET changes": {
       "python": "get_changes",
@@ -161,6 +169,10 @@
     "GET observations/latest": {
       "python": "read_observations_latest",
       "ts": "readObservationsLatest"
+    },
+    "GET share-links": {
+      "python": "list_share_links",
+      "ts": "listShareLinks"
     },
     "GET status": {
       "python": "get_status",
@@ -265,6 +277,14 @@
     "POST search": {
       "python": "search_records",
       "ts": "searchRecords"
+    },
+    "POST share-links": {
+      "python": "create_share_link",
+      "ts": "createShareLink"
+    },
+    "POST summary": {
+      "python": "read_summary",
+      "ts": "readSummary"
     },
     "POST sync": {
       "python": "sync_data",
