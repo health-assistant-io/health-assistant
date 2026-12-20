@@ -1022,14 +1022,21 @@ async def submit_config_flow(
 # ---------------- OAuth round-trip (opt-in via config_flow.is_oauth) ----------------
 
 
-async def _load_enabled_oauth(domain: str, db: AsyncSession):
-    """Resolve the enabled system integration + provider + config_flow for an OAuth domain."""
+async def _load_enabled_oauth(domain: str, db: AsyncSession, *, current_user: TokenData):
+    """Resolve the enabled OAuth integration after catalog, revocation and consent gates."""
     # Integrations are enabled by default — only an explicit admin disable blocks this.
     if await is_domain_disabled(db, domain):
         raise HTTPException(status_code=400, detail="Integration is not enabled by system admin.")
     try:
-        await catalog_service.assert_integration_installable(db, domain)
+        entry_ctx = await catalog_service.resolve_bundled_entry_context(db, domain)
+        await catalog_service.require_catalog_consent(
+            db,
+            user_id=current_user.user_id,
+            tenant_id=current_user.tenant_id,
+            binding=entry_ctx.binding,
+        )
     except catalog_service.CatalogServiceError as exc:
+        await db.rollback()
         raise _catalog_service_http_error(exc) from None
     provider = integration_registry.get_provider(domain)
     config_flow = integration_registry.get_config_flow(domain)
@@ -1055,7 +1062,7 @@ async def oauth_start(
     ``authorize_url``. The PKCE verifier + SMART endpoints + ``integration_id``/
     ``user_id`` are stored under an opaque ``state`` in Redis (short TTL).
     """
-    provider, _ = await _load_enabled_oauth(domain, db)
+    provider, _ = await _load_enabled_oauth(domain, db, current_user=current_user)
 
     try:
         integration_uuid = UUID(integration_id)
@@ -1070,6 +1077,11 @@ async def oauth_start(
     existing = (await db.execute(stmt)).scalar_one_or_none()
     if not existing:
         raise HTTPException(status_code=404, detail="Integration instance not found")
+    if existing.provider != domain:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "invalid", "message": "Integration domain mismatch"},
+        )
 
     # INT-M4 (audit 2026-08): pin the redirect URI to the configured
     # public APP_URL — never the client-supplied Host header (DCR
@@ -1111,7 +1123,7 @@ async def oauth_callback(
     for tokens via the provider, persists them encrypted, flips the instance
     to ACTIVE, then 302-redirects to the SPA ``/connected`` landing.
     """
-    provider, _ = await _load_enabled_oauth(domain, db)
+    provider, _ = await _load_enabled_oauth(domain, db, current_user=current_user)
 
     pending = await OAuthStateStore().consume(state)
     if not pending:
@@ -1143,6 +1155,11 @@ async def oauth_callback(
     integration = (await db.execute(stmt)).scalar_one_or_none()
     if not integration:
         raise HTTPException(status_code=404, detail="Integration instance not found.")
+    if integration.provider != domain:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "invalid", "message": "Integration domain mismatch"},
+        )
 
     try:
         await provider.complete_oauth(integration, pending, code)
@@ -1153,7 +1170,8 @@ async def oauth_callback(
         )
         return Response(status_code=302, headers={"Location": redirect})
 
-    integration.status = IntegrationStatus.ACTIVE
+    if integration.status == IntegrationStatus.PENDING:
+        integration.status = IntegrationStatus.ACTIVE
     await db.commit()
 
     redirect = (
@@ -1550,10 +1568,6 @@ async def pause_integration(
     integration = await _load_owned_instance_for_lifecycle(
         db, integration_id, current_user=current_user, patient_id=patient_id
     )
-    try:
-        await catalog_service.assert_integration_installable(db, integration.provider)
-    except catalog_service.CatalogServiceError as exc:
-        raise _catalog_service_http_error(exc) from None
     if integration.status == IntegrationStatus.PAUSED:
         return {
             "id": str(integration.id),
@@ -1561,6 +1575,10 @@ async def pause_integration(
             "status": IntegrationStatus.PAUSED.value,
             "message": "Integration is already paused.",
         }
+    try:
+        await catalog_service.assert_integration_installable(db, integration.provider)
+    except catalog_service.CatalogServiceError as exc:
+        raise _catalog_service_http_error(exc) from None
     previous_status = (
         integration.status.value
         if hasattr(integration.status, "value")
@@ -1604,17 +1622,31 @@ async def resume_integration(
     integration = await _load_owned_instance_for_lifecycle(
         db, integration_id, current_user=current_user, patient_id=patient_id
     )
+    entry_ctx: catalog_service.BundledEntryContext | None
     try:
         entry_ctx = await catalog_service.resolve_bundled_entry_context(db, integration.provider)
-        await catalog_service.require_catalog_consent(
-            db,
-            user_id=current_user.user_id,
-            tenant_id=current_user.tenant_id,
-            binding=entry_ctx.binding,
-        )
     except catalog_service.CatalogServiceError as exc:
-        await db.rollback()
-        raise _catalog_service_http_error(exc) from None
+        if exc.code in ("integration_not_bundled", "integration_not_found"):
+            try:
+                await catalog_service.assert_integration_installable(db, integration.provider)
+            except catalog_service.CatalogServiceError as rev_exc:
+                await db.rollback()
+                raise _catalog_service_http_error(rev_exc) from None
+            entry_ctx = None
+        else:
+            await db.rollback()
+            raise _catalog_service_http_error(exc) from None
+    if entry_ctx is not None:
+        try:
+            await catalog_service.require_catalog_consent(
+                db,
+                user_id=current_user.user_id,
+                tenant_id=current_user.tenant_id,
+                binding=entry_ctx.binding,
+            )
+        except catalog_service.CatalogServiceError as exc:
+            await db.rollback()
+            raise _catalog_service_http_error(exc) from None
     if integration.status == IntegrationStatus.ACTIVE:
         return {
             "id": str(integration.id),
@@ -1628,6 +1660,19 @@ async def resume_integration(
         else str(integration.status)
     )
     integration.status = IntegrationStatus.ACTIVE
+    audit_value: dict[str, Any] = {
+        "provider": integration.provider,
+        "previousStatus": previous_status,
+        "status": IntegrationStatus.ACTIVE.value,
+    }
+    if entry_ctx is not None:
+        audit_value.update(
+            {
+                "extensionId": entry_ctx.binding.extension_id,
+                "version": entry_ctx.binding.version,
+                "manifestDigest": entry_ctx.binding.manifest_digest,
+            }
+        )
     await log_audit_action(
         tenant_id=integration.tenant_id,
         user_id=current_user.user_id,
@@ -1635,14 +1680,7 @@ async def resume_integration(
         resource_type="user_integration",
         resource_id=integration.id,
         outcome="ok",
-        new_value={
-            "provider": integration.provider,
-            "previousStatus": previous_status,
-            "status": IntegrationStatus.ACTIVE.value,
-            "extensionId": entry_ctx.binding.extension_id,
-            "version": entry_ctx.binding.version,
-            "manifestDigest": entry_ctx.binding.manifest_digest,
-        },
+        new_value=audit_value,
         required=True,
         session=db,
     )
@@ -1667,19 +1705,27 @@ async def remove_integration(
     """
     try:
         integration_uuid = UUID(integration_id)
+        patient_uuid = UUID(patient_id)
     except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid integration ID")
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "invalid", "message": "Invalid UUID format for integration or patient"},
+        )
 
     stmt = select(UserIntegration).where(
         UserIntegration.id == integration_uuid,
         UserIntegration.user_id == current_user.user_id,
-        UserIntegration.patient_id == patient_id,
+        UserIntegration.patient_id == patient_uuid,
+        UserIntegration.tenant_id == current_user.tenant_id,
     )
     result = await db.execute(stmt)
     existing = result.scalar_one_or_none()
 
     if not existing:
-        raise HTTPException(status_code=404, detail="Integration not found")
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "integration_not_found", "message": "Integration not found"},
+        )
 
     # Best-effort token revocation on disconnect (RFC 7009) — prevents stale
     # tokens from lingering on the remote server. Wrapped in try/except so a
@@ -1774,6 +1820,8 @@ async def remove_integration(
             "stored_observations_and_clinical_records",
             "consent_decisions",
             "audit_events",
+            "revoked_share_links",
+            "deactivated_mobile_push_targets",
         ],
     }
     await log_audit_action(
@@ -1850,6 +1898,11 @@ async def execute_custom_action(
 
     domain = integration.provider
     await _guard_revoked_provider(db, integration, domain)
+    if integration.status != IntegrationStatus.ACTIVE:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "integration_not_active", "message": "Integration is not active."},
+        )
     provider = integration_registry.get_provider(domain)
     if not provider:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
@@ -1910,6 +1963,11 @@ async def execute_notification_action(
         raise HTTPException(status_code=400, detail="Integration domain mismatch")
 
     await _guard_revoked_provider(db, integration, domain)
+    if integration.status != IntegrationStatus.ACTIVE:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "integration_not_active", "message": "Integration is not active."},
+        )
     provider = integration_registry.get_provider(domain)
     if provider is None:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
@@ -2260,6 +2318,24 @@ async def sync_integration(
     result = await run_sync(db, integration, provider, source="manual")
 
     if result.status == "skipped":
+        if result.error_type == "circuit_open":
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "code": "circuit_open",
+                    "message": "The integration circuit breaker is open; retries are paused until "
+                    "the cooldown elapses.",
+                },
+            )
+        if result.error_type == "circuit_probe_throttled":
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "code": "circuit_probe_throttled",
+                    "message": "A manual sync probe is throttled while the circuit breaker is "
+                    "open; try again after the probe interval.",
+                },
+            )
         raise HTTPException(
             status_code=409,
             detail="A sync is already in progress for this integration. Try again in a moment.",

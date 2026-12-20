@@ -37,6 +37,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   advertised version for the same bundled manifest digest never changes
   permissions/version/compat authority; digest mismatch contributes no claims)
   and `catalogMismatch`. Added route-gate/authz artifacts, docs and tests.
+  Hardened in review: explicit newer denials are never resurrected by older
+  grants and partial consent POSTs persist unchanged carry-over; OAuth
+  start/callback enforce catalog/consent/domain and only flip PENDING→ACTIVE;
+  manual sync maps circuit skips to typed 429; pause is idempotent before
+  catalog checks and non-bundled pause/resume are consistent; custom/
+  notification actions require an ACTIVE instance; diagnostics pass through
+  the merged circuit snapshot (including `manual_probe_interval_seconds`) and
+  follow the latest run's error class; uninstall validates patient UUID and
+  reports revoked share links/deactivated push targets as retained; consent
+  upserts are conflict-safe under concurrent writes.
 - **Integration sync circuit breaker, scaffold/conformance tooling and
   compatibility policy.** The existing backoff-as-data sync-state rows now
   drive a closed/open/half-open circuit breaker: five consecutive failures

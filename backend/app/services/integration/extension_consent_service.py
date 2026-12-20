@@ -239,8 +239,8 @@ async def record_decisions(
             f"{(target.envelope or {}).get('version')!r} — refusing to record",
         )
     column = _consent_column(target)
-    rows: list[ExtensionConsent] = []
     decided_values: dict[str, str] = {}
+    validated: list[tuple[str, ExtensionConsentDecision]] = []
     now = datetime.now(UTC)
     for capability, raw in sorted(decisions.items()):
         try:
@@ -251,20 +251,23 @@ async def record_decisions(
                 f"consent decision must be one of "
                 f"{[member.value for member in ExtensionConsentDecision]} — got {raw!r}",
             ) from None
+        validated.append((capability, decision))
         decided_values[capability] = decision.value
-        stmt = select(ExtensionConsent).where(
-            ExtensionConsent.user_id == user_id,
-            column == target.id,
-            ExtensionConsent.capability == capability,
-        )
-        row = (await db.execute(stmt)).scalar_one_or_none()
-        if row is None:
-            target_kwargs = (
-                {"catalog_entry_version_id": target.id}
-                if target.official
-                else {"version_id": target.id}
-            )
-            row = ExtensionConsent(
+    if not validated:
+        return []
+    target_kwargs = (
+        {"catalog_entry_version_id": target.id} if target.official else {"version_id": target.id}
+    )
+    conflict_constraint = (
+        "uq_extension_consents_user_catalog_cap"
+        if target.official
+        else "uq_extension_consents_user_version_cap"
+    )
+    for capability, decision in validated:
+        stmt = (
+            pg_insert(ExtensionConsent)
+            .values(
+                id=uuid4(),
                 tenant_id=tenant_id,
                 user_id=user_id,
                 capability=capability,
@@ -274,13 +277,32 @@ async def record_decisions(
                 decided_by=decided_by,
                 **target_kwargs,
             )
-            db.add(row)
-        else:
-            cast(Any, row).decision = decision
-            cast(Any, row).decided_at = now
-            cast(Any, row).decided_by = decided_by
-        rows.append(row)
+            .on_conflict_do_update(
+                constraint=conflict_constraint,
+                set_={
+                    "decision": decision,
+                    "decided_at": now,
+                    "decided_by": decided_by,
+                },
+            )
+        )
+        await db.execute(stmt)
     await db.flush()
+    rows = list(
+        (
+            await db.execute(
+                select(ExtensionConsent)
+                .where(
+                    ExtensionConsent.user_id == user_id,
+                    column == target.id,
+                    ExtensionConsent.capability.in_(sorted(decided_values)),
+                )
+                .order_by(ExtensionConsent.capability)
+            )
+        )
+        .scalars()
+        .all()
+    )
     if rows and target.official:
         from app.services.audit.audit_service import log_audit_action
 

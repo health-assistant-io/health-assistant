@@ -68,7 +68,7 @@ Because the system allows multiple instances of the same integration (e.g., conf
 - **closed** — below the threshold; normal backoff applies.
 - **open** — threshold reached and the cooldown gate is still in the future. The beat skips with the typed `circuit_open` reason and `run_sync` returns a typed skipped result for non-manual runs, so a failing connector pauses retries without breaking the sync loop or pages.
 - **half-open** — the cooldown elapsed. The next scheduled run is the single probe; **success closes** the breaker (resets `consecutive_failures` and clears `next_retry_at` on **every** sync-state row of the instance, including provider keyed cursor rows, while preserving cursor values), **failure re-arms** the open cooldown. A row with a spent failure budget but no timing columns at all is treated as half-open so it self-heals on the next run.
-- **manual Sync Now** is an explicit operator probe and is allowed even while open (the Redis lock still serialises it), throttled to one probe per **60 s** per instance measured from the last failure timestamp; within the interval `run_sync` returns a typed skipped `circuit_probe_throttled` result (the sync endpoint should map it to `429`/typed `circuit_probe_throttled`; the vendor rate-limit backoff remains the backstop). A successful manual run closes the breaker on all rows and a failed one re-arms it.
+- **manual Sync Now** is an explicit operator probe and is allowed even while open (the Redis lock still serialises it), throttled to one probe per **60 s** per instance measured from the last failure timestamp; within the interval `run_sync` returns a typed skipped `circuit_probe_throttled` result and the sync endpoint maps circuit skips to typed `429 {code: "circuit_open" | "circuit_probe_throttled"}` (a lock-held skip keeps `409`; the vendor rate-limit backoff remains the backstop). A successful manual run closes the breaker on all rows and a failed one re-arms it.
 
 Diagnostics code can call `circuit_state(row, now)`, `circuit_state_for_rows(rows, now)`, `is_circuit_open(value, now)`, `is_circuit_tripped(value, now)`, `circuit_snapshot(rows, now)` and the async `integration_circuit_snapshot(db, integration, now)` in `services/integration/integration_sync_state.py`; `stream_health` carries the derived `circuit_state` per stream row.
 
@@ -296,12 +296,17 @@ registry reload.
   display notice: a verified catalog may advertise a semver-newer version for
   a bundled entry whose manifest digest matches the image, which means a core
   upgrade exists — nothing becomes installable/upgradable in place, and the
-  bundled manifest remains the permission/version/compat authority; a digest
-  mismatch contributes no claims and keeps bundled truth) + embedded device
-  catalog + the caller's installed/enabled overlay scoped exactly like
-  `/integrations/active` (`user_id` + `patient_id`). `Cache-Control: private,
-  no-store`, ETag with `If-None-Match` 304 support; never tenant config,
-  credentials or other patients' rows.
+  bundled manifest remains the permission/version/compat authority) + embedded
+  device catalog + the caller's installed/enabled overlay scoped exactly like
+  `/integrations/active` (`user_id` + `patient_id`). Manifest-digest mismatch
+  is refused fail-closed at the **whole-document** verification layer
+  (`catalog_manifest_digest_mismatch`, keeping the last-good/bundled catalog)
+  before any payload is built; the entry-level `catalogMismatch` boolean and
+  the `catalog_entry_mismatch` consent/install refusal are defensive
+  (defence-in-depth for a verifier-bypassed/resolved entry — never the
+  production mismatch path). `Cache-Control: private, no-store`, ETag with
+  `If-None-Match` 304 support; never tenant config, credentials or other
+  patients' rows.
 - `GET /api/v1/integrations/catalog/assets/{asset_id}` — serves only
   manifest-listed PNG/WebP files from the bundled asset directory (id regex,
   resolved-path confinement, size/sha256 checks); unknown/traversal ids answer
@@ -342,7 +347,12 @@ The bundled install flow is **Details → Permissions → Configure → Done**:
    missing echo, undeclared capability or bad decision is a typed `invalid`
    refusal with no rows written; revoked, incompatible or digest-mismatched
    entries are refused typed (`integration_revoked` with `reasonKey`,
-   `incompatible`, `catalog_entry_mismatch`).
+   `incompatible`, `catalog_entry_mismatch`). Carry-over for unchanged
+   capabilities resolves each capability from the **most recent** prior
+   official digest that has a decision row for it: granted carries forward
+   (`decided_by = null`, audited `carriedOver`), an explicit newer denial is
+   never resurrected by an older grant, and a partial POST persists the
+   carried rows before recording the posted decisions so GET stays complete.
 3. `POST /api/v1/integrations/{domain}/config-flow` creating a **new**
    instance requires granted consent for every capability declared by the
    bundled manifest (`409 consent_required` + `missingCapabilities` otherwise)
@@ -353,17 +363,28 @@ The bundled install flow is **Details → Permissions → Configure → Done**:
    `UserIntegration.status` to `PAUSED` (audited `integration.pause`): the
    sync beat, machine routes and overlay all derive paused from that column —
    paused instances stop syncing, and the catalog entry reports `enabled:
-   false` while `installed: true`.
+   false` while `installed: true`. An already-paused instance returns
+   idempotent `200` before any catalog check; non-bundled providers can be
+   paused/resumed with the same revocation check and without the bundled
+   consent lane.
 5. `POST /api/v1/integrations/instance/{id}/resume` re-checks revocation,
    compatibility and digest, requires granted consent for every capability for
    the current bundled digest (unchanged grants from a prior official digest
-   carry forward; newly added capabilities are never auto-granted), flips the
-   instance back to `ACTIVE` and audits `integration.enable`.
+   carry forward; newer explicit denials win; newly added capabilities are
+   never auto-granted), flips the instance back to `ACTIVE` and audits
+   `integration.enable`.
 6. `DELETE /api/v1/integrations/instance/{id}` uninstalls (audited
-   `integration.uninstall`): the instance row and its sealed credentials, sync
+   `integration.uninstall`): integration and patient UUIDs and caller/tenant
+   scope are validated; the instance row and its sealed credentials, sync
    state/history and debug logs are deleted; stored observations/clinical
-   records, consent decisions and audit events stay. The response includes a
+   records, consent decisions, audit events, revoked share links and
+   deactivated mobile push targets stay. The response includes a
    `dataRetention {deleted[], retained[]}` summary.
+7. OAuth start/callback apply the same catalog/consent/domain gate; a callback
+   flips only `PENDING → ACTIVE` and preserves `PAUSED`/`ERROR`/`EXPIRED`
+   instances (no reactivation bypass). Custom and notification actions require
+   an `ACTIVE` instance (`409 integration_not_active`; revoked still answers
+   `integration_revoked`).
 
 ### Diagnostics
 
@@ -373,13 +394,17 @@ exactly like `details`) projects only existing `integration_sync_logs` and
 recordsSynced, errorClass}`, `lastAttemptAt`, `errorClass`, `requestCount`
 (recorded sync runs), `backoff {active, nextRetryAt, consecutiveFailures}`,
 `rateLimit {limited, nextRetryAt, retryAfterSeconds, lastErrorClass}`, and
-`circuit {state, consecutive_failures, threshold, cooldown_seconds, open_until,
-retry_after_seconds, last_error_class, last_error_at, last_success_at}` plus
-per-stream health (`streams[]` including `circuit_state`). The circuit breaker
-is derived from the same backoff-as-data columns (`consecutive_failures`,
-`next_retry_at`, `last_error_at`): threshold 5 consecutive failures, 900 s open
-cooldown, `closed | open | half_open`, reset by a success — no parallel state
-table/column, no secrets, no raw exception text.
+`circuit` — every field of the merged `integration_circuit_snapshot` helper
+(`state`, `consecutive_failures`, `threshold`, `cooldown_seconds`,
+`manual_probe_interval_seconds`, `open_until`, `retry_after_seconds`,
+`last_error_class`, `last_error_at`, `last_success_at`) — plus per-stream
+health (`streams[]` including `circuit_state`). `errorClass` and
+`rateLimit.lastErrorClass` follow the latest sync run (a successful latest run
+clears a stale error). The circuit breaker is derived from the same
+backoff-as-data columns (`consecutive_failures`, `next_retry_at`,
+`last_error_at`): threshold 5 consecutive failures, 900 s open cooldown, 60 s
+manual-probe interval, `closed | open | half_open`, reset by a success — no
+parallel state table/column, no secrets, no raw exception text.
 
 ---
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -9,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
+from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm.attributes import flag_modified
@@ -37,11 +39,15 @@ from app.models.user_integration import (
     IntegrationSyncState,
     UserIntegration,
 )
+from app.schemas.user import TokenData
 from app.services.integration import (
     catalog_service,
 )
 from app.services.integration import (
     extension_consent_service as consents,
+)
+from app.services.integration import (
+    integration_sync_state as sync_state,
 )
 from app.services.integration.sync_support import SyncResult
 from tests._catalog_testing import (
@@ -871,6 +877,21 @@ async def test_uninstall_audit_and_retention_truth(async_client: AsyncClient, wo
     assert "integration_credentials" in retention["deleted"]
     assert "stored_observations_and_clinical_records" in retention["retained"]
     assert "consent_decisions" in retention["retained"]
+    assert "revoked_share_links" in retention["retained"]
+    assert "deactivated_mobile_push_targets" in retention["retained"]
+
+    invalid_patient = await async_client.delete(
+        f"/api/v1/integrations/instance/{integration_id}?patient_id=not-a-uuid",
+        headers=owner["headers"],
+    )
+    assert invalid_patient.status_code == 400
+    assert invalid_patient.json()["detail"]["code"] == "invalid"
+    foreign_patient = await async_client.delete(
+        f"/api/v1/integrations/instance/{integration_id}?patient_id={world['other']['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert foreign_patient.status_code == 404
+    assert foreign_patient.json()["detail"]["code"] == "integration_not_found"
 
     async with AsyncSessionLocal() as db:
         assert await db.get(UserIntegration, integration_id) is None
@@ -976,11 +997,21 @@ async def test_diagnostics_shape_backoff_circuit_and_caller_isolation(
     assert data["rateLimit"]["nextRetryAt"] is not None
     assert data["rateLimit"]["retryAfterSeconds"] > 0
     assert data["circuit"]["state"] == "open"
-    assert data["circuit"]["threshold"] == 5
-    assert data["circuit"]["cooldown_seconds"] == 900
+    assert data["circuit"]["threshold"] == sync_state.CIRCUIT_FAILURE_THRESHOLD
+    assert data["circuit"]["cooldown_seconds"] == sync_state.CIRCUIT_OPEN_COOLDOWN_SECONDS
+    assert (
+        data["circuit"]["manual_probe_interval_seconds"]
+        == sync_state.CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS
+    )
     assert data["circuit"]["open_until"] is not None
     assert data["streams"]
     assert data["streams"][0]["circuit_state"] == "open"
+
+    async with AsyncSessionLocal() as db:
+        integration = await db.get(UserIntegration, integration_id)
+        assert integration is not None
+        merged_snapshot = await sync_state.integration_circuit_snapshot(db, integration)
+    assert set(data["circuit"]) == set(merged_snapshot)
     text = str(data)
     for forbidden in ("access_token", "refresh_token", "user_config", "_encrypted", "password"):
         assert forbidden not in text
@@ -1016,3 +1047,705 @@ async def test_diagnostics_shape_backoff_circuit_and_caller_isolation(
     )
     assert invalid.status_code == 400
     assert invalid.json()["detail"]["code"] == "invalid"
+
+
+# ---------------------------------------------------------------------------
+# Consent carry-over hardening
+# ---------------------------------------------------------------------------
+
+
+async def _seed_consent_version(
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    extension_id: str,
+    digest: str,
+    version: str,
+    created_at: datetime,
+    decisions: dict[str, str] | None = None,
+) -> uuid.UUID:
+    binding = _binding(extension_id)
+    row_id = catalog_entry_version_id(extension_id, digest)
+    async with AsyncSessionLocal() as db:
+        db.add(
+            CatalogEntryVersion(
+                id=row_id,
+                extension_id=extension_id,
+                version=version,
+                manifest_digest=digest,
+                envelope={
+                    "id": extension_id,
+                    "version": version,
+                    "capabilities": list(binding.capabilities),
+                },
+                contract_version="extension/v1",
+                secret_declaration_digest="b" * 64,
+                created_at=created_at,
+                updated_at=created_at,
+            )
+        )
+        await db.flush()
+        for capability, value in (decisions or {}).items():
+            db.add(
+                ExtensionConsent(
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    catalog_entry_version_id=row_id,
+                    capability=capability,
+                    decision=ExtensionConsentDecision(value),
+                    scope_json={},
+                    decided_by=user_id,
+                )
+            )
+        await db.commit()
+    return row_id
+
+
+def _token(user: dict) -> TokenData:
+    return TokenData(user_id=user["user_id"], tenant_id=user["tenant_id"], role="USER")
+
+
+@pytest.mark.asyncio
+async def test_denied_newer_version_is_not_resurrected_by_older_grant(
+    async_client: AsyncClient, world
+):
+    owner = world["owner"]
+    binding = _binding("withings")
+    cap_a, cap_b = binding.capabilities[0], binding.capabilities[1]
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="1" * 64,
+        version="1.0.0",
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        decisions={cap_a: "granted", cap_b: "granted"},
+    )
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="2" * 64,
+        version="2.0.0",
+        created_at=datetime(2026, 1, 2, tzinfo=UTC),
+        decisions={cap_a: "denied"},
+    )
+    preview = await async_client.get(
+        "/api/v1/integrations/withings/consent", headers=owner["headers"]
+    )
+    assert preview.status_code == 200
+    assert preview.json()["decisions"] == {cap_a: "denied", cap_b: "granted"}
+
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+    refused = await async_client.post(
+        f"/api/v1/integrations/instance/{integration_id}/resume?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert refused.status_code == 409
+    detail = refused.json()["detail"]
+    assert detail["code"] == "consent_required"
+    assert detail["missingCapabilities"] == [cap_a]
+
+
+@pytest.mark.asyncio
+async def test_newer_granted_version_carries_and_unchanged_caps_persist(
+    async_client: AsyncClient, world
+):
+    owner = world["owner"]
+    binding = _binding("withings")
+    cap_a, cap_b = binding.capabilities[0], binding.capabilities[1]
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="3" * 64,
+        version="1.0.0",
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        decisions={cap_a: "denied", cap_b: "granted"},
+    )
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="4" * 64,
+        version="2.0.0",
+        created_at=datetime(2026, 1, 2, tzinfo=UTC),
+        decisions={cap_a: "granted", cap_b: "granted"},
+    )
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+    resumed = await async_client.post(
+        f"/api/v1/integrations/instance/{integration_id}/resume?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert resumed.status_code == 200, resumed.text
+    async with AsyncSessionLocal() as db:
+        current = (
+            await db.execute(
+                select(CatalogEntryVersion).where(
+                    CatalogEntryVersion.extension_id == "withings",
+                    CatalogEntryVersion.manifest_digest == binding.manifest_digest,
+                )
+            )
+        ).scalar_one()
+        rows = (
+            (
+                await db.execute(
+                    select(ExtensionConsent).where(
+                        ExtensionConsent.user_id == owner["user_id"],
+                        ExtensionConsent.catalog_entry_version_id == current.id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert {row.capability: row.decision.value for row in rows} == {
+        cap_a: "granted",
+        cap_b: "granted",
+    }
+    assert all(row.decided_by is None for row in rows)
+    audits = await _audits("integration.consent_recorded")
+    carried = [a for a in audits if (a.new_value or {}).get("carriedOver")]
+    assert any(sorted(a.new_value["carriedOver"]) == sorted([cap_a, cap_b]) for a in carried)
+
+
+@pytest.mark.asyncio
+async def test_partial_consent_post_persists_carry_over_and_keeps_get_complete(
+    async_client: AsyncClient, world
+):
+    owner = world["owner"]
+    binding = _binding("withings")
+    cap_a, cap_b = binding.capabilities[0], binding.capabilities[1]
+    await _seed_consent_version(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+        digest="5" * 64,
+        version="1.0.0",
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        decisions={cap_a: "granted", cap_b: "granted"},
+    )
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+    posted = await async_client.post(
+        "/api/v1/integrations/withings/consent",
+        headers=owner["headers"],
+        json={"decisions": {cap_a: "granted"}, "echo": _echo(binding)},
+    )
+    assert posted.status_code == 200, posted.text
+    assert posted.json()["decisions"] == {cap_a: "granted", cap_b: "granted"}
+    fetched = await async_client.get(
+        "/api/v1/integrations/withings/consent", headers=owner["headers"]
+    )
+    assert fetched.status_code == 200
+    assert fetched.json()["decisions"] == {cap_a: "granted", cap_b: "granted"}
+    audits = await _audits("integration.consent_recorded")
+    carried = [a for a in audits if (a.new_value or {}).get("carriedOver")]
+    assert any(a.new_value["carriedOver"] == [cap_b] for a in carried)
+    resumed = await async_client.post(
+        f"/api/v1/integrations/instance/{integration_id}/resume?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert resumed.status_code == 200, resumed.text
+
+
+@pytest.mark.asyncio
+async def test_concurrent_consent_recording_same_capability_is_conflict_safe(world):
+    owner = world["owner"]
+    binding = _binding("withings")
+    async with AsyncSessionLocal() as db:
+        row = await catalog_service.ensure_catalog_entry_version(db, binding)
+        await db.commit()
+        row_id = row.id
+
+    async def _record() -> None:
+        async with AsyncSessionLocal() as db:
+            await consents.record_decisions(
+                db,
+                user_id=owner["user_id"],
+                tenant_id=owner["tenant_id"],
+                catalog_entry_version=await db.get(CatalogEntryVersion, row_id),
+                decisions={"sync": "granted"},
+                decided_by=owner["user_id"],
+            )
+            await db.commit()
+
+    await asyncio.wait_for(asyncio.gather(_record(), _record()), timeout=15)
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (
+                await db.execute(
+                    select(ExtensionConsent).where(
+                        ExtensionConsent.user_id == owner["user_id"],
+                        ExtensionConsent.catalog_entry_version_id == row_id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    assert len(rows) == 1
+    assert rows[0].decision is ExtensionConsentDecision.GRANTED
+
+
+# ---------------------------------------------------------------------------
+# OAuth gate
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_oauth_requires_consent_preserves_paused_and_checks_domain(world, monkeypatch):
+    owner = world["owner"]
+    other = world["other"]
+    await grant_official_consent(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+    )
+    flow = MagicMock()
+    flow.is_oauth = True
+    provider = MagicMock()
+    provider.begin_oauth = AsyncMock(return_value=("https://provider.example/authorize", "state-1"))
+    provider.complete_oauth = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: provider
+    )
+    store = MagicMock()
+    monkeypatch.setattr(integrations_endpoint, "OAuthStateStore", lambda: store)
+
+    pending_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PENDING",
+    )
+    token = _token(owner)
+    async with AsyncSessionLocal() as db:
+        start = await integrations_endpoint.oauth_start(
+            domain="withings",
+            integration_id=str(pending_id),
+            patient_id=str(owner["patient_id"]),
+            request=MagicMock(),
+            current_user=token,
+            db=db,
+        )
+        assert start["authorize_url"] == "https://provider.example/authorize"
+        store.consume = AsyncMock(
+            return_value={
+                "integration_id": str(pending_id),
+                "user_id": str(owner["user_id"]),
+                "tenant_id": str(owner["tenant_id"]),
+            }
+        )
+        response = await integrations_endpoint.oauth_callback(
+            domain="withings", state="state-1", code="code-1", current_user=token, db=db
+        )
+        assert response.status_code == 302
+        provider.complete_oauth.assert_awaited()
+        fresh = await db.get(UserIntegration, pending_id)
+        assert fresh is not None and fresh.status == IntegrationStatus.ACTIVE
+
+    paused_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+    provider.complete_oauth.reset_mock()
+    async with AsyncSessionLocal() as db:
+        store.consume = AsyncMock(
+            return_value={
+                "integration_id": str(paused_id),
+                "user_id": str(owner["user_id"]),
+                "tenant_id": str(owner["tenant_id"]),
+            }
+        )
+        response = await integrations_endpoint.oauth_callback(
+            domain="withings", state="state-1", code="code-1", current_user=token, db=db
+        )
+        assert response.status_code == 302
+        provider.complete_oauth.assert_awaited()
+        fresh = await db.get(UserIntegration, paused_id)
+        assert fresh is not None and fresh.status == IntegrationStatus.PAUSED
+
+    unconsented_id = await make_integration(
+        tenant_id=other["tenant_id"],
+        user_id=other["user_id"],
+        patient_id=other["patient_id"],
+        provider="withings",
+        status="PENDING",
+    )
+    other_token = _token(other)
+    provider.complete_oauth.reset_mock()
+    async with AsyncSessionLocal() as db:
+        store.consume = AsyncMock(
+            return_value={
+                "integration_id": str(unconsented_id),
+                "user_id": str(other["user_id"]),
+                "tenant_id": str(other["tenant_id"]),
+            }
+        )
+        with pytest.raises(HTTPException) as exc:
+            await integrations_endpoint.oauth_callback(
+                domain="withings", state="state-1", code="code-1", current_user=other_token, db=db
+            )
+        assert exc.value.status_code == 409
+        assert exc.value.detail["code"] == "consent_required"
+        provider.complete_oauth.assert_not_awaited()
+        with pytest.raises(HTTPException) as start_exc:
+            await integrations_endpoint.oauth_start(
+                domain="withings",
+                integration_id=str(unconsented_id),
+                patient_id=str(other["patient_id"]),
+                request=MagicMock(),
+                current_user=other_token,
+                db=db,
+            )
+        assert start_exc.value.status_code == 409
+        assert start_exc.value.detail["code"] == "consent_required"
+
+    await _set_revocations(revocation_record("withings", reason_key="security_revoked"))
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as revoked_exc:
+            await integrations_endpoint.oauth_callback(
+                domain="withings", state="state-1", code="code-1", current_user=token, db=db
+            )
+        assert revoked_exc.value.status_code == 409
+        assert revoked_exc.value.detail["code"] == "integration_revoked"
+        assert revoked_exc.value.detail["reasonKey"] == "security_revoked"
+    await clear_catalog_state()
+
+    await grant_official_consent(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="dev-dummy",
+    )
+    wrong_domain_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PENDING",
+    )
+    async with AsyncSessionLocal() as db:
+        store.consume = AsyncMock(
+            return_value={
+                "integration_id": str(wrong_domain_id),
+                "user_id": str(owner["user_id"]),
+                "tenant_id": str(owner["tenant_id"]),
+            }
+        )
+        with pytest.raises(HTTPException) as wrong_cb:
+            await integrations_endpoint.oauth_callback(
+                domain="dev_dummy", state="state-1", code="code-1", current_user=token, db=db
+            )
+        assert wrong_cb.value.status_code == 400
+        assert wrong_cb.value.detail["code"] == "invalid"
+        with pytest.raises(HTTPException) as wrong_start:
+            await integrations_endpoint.oauth_start(
+                domain="dev_dummy",
+                integration_id=str(wrong_domain_id),
+                patient_id=str(owner["patient_id"]),
+                request=MagicMock(),
+                current_user=token,
+                db=db,
+            )
+        assert wrong_start.value.status_code == 400
+        assert wrong_start.value.detail["code"] == "invalid"
+
+
+# ---------------------------------------------------------------------------
+# Manual sync circuit mapping + pause/resume consistency + action gate
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_manual_sync_maps_circuit_skips_and_lock_skip(world, monkeypatch):
+    owner = world["owner"]
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    token = _token(owner)
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_revoked_provider", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: MagicMock()
+    )
+    run_sync = AsyncMock()
+    monkeypatch.setattr("app.services.integration_sync_service.run_sync", run_sync)
+
+    async def _call(result: SyncResult):
+        run_sync.return_value = result
+        async with AsyncSessionLocal() as db:
+            return await integrations_endpoint.sync_integration(
+                integration_id=str(integration_id),
+                patient_id=str(owner["patient_id"]),
+                current_user=token,
+                db=db,
+            )
+
+    for error_type in ("circuit_open", "circuit_probe_throttled"):
+        with pytest.raises(HTTPException) as exc:
+            await _call(SyncResult(status="skipped", error="paused", error_type=error_type))
+        assert exc.value.status_code == 429
+        assert exc.value.detail["code"] == error_type
+        assert exc.value.detail["message"]
+
+    with pytest.raises(HTTPException) as lock_exc:
+        await _call(SyncResult(status="skipped", error="lock held", error_type=None))
+    assert lock_exc.value.status_code == 409
+    assert "already in progress" in str(lock_exc.value.detail)
+
+    with pytest.raises(HTTPException) as auth_exc:
+        await _call(SyncResult(status="failed", error="x", error_type="auth"))
+    assert auth_exc.value.status_code == 401
+    with pytest.raises(HTTPException) as rate_exc:
+        await _call(SyncResult(status="failed", error="x", error_type="rate-limited"))
+    assert rate_exc.value.status_code == 429
+    with pytest.raises(HTTPException) as other_exc:
+        await _call(SyncResult(status="failed", error="boom", error_type="io"))
+    assert other_exc.value.status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_pause_idempotent_before_catalog_checks_and_non_bundled_resume(
+    async_client: AsyncClient, world, monkeypatch
+):
+    owner = world["owner"]
+    paused_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+
+    async def _catalog_down(*args, **kwargs):
+        raise catalog_service.CatalogServiceError("catalog_unavailable", "catalog unavailable")
+
+    monkeypatch.setattr(catalog_service, "assert_integration_installable", _catalog_down)
+    paused_url = f"/api/v1/integrations/instance/{paused_id}/pause?patient_id={owner['patient_id']}"
+    idempotent = await async_client.post(paused_url, headers=owner["headers"])
+    assert idempotent.status_code == 200
+    assert idempotent.json()["status"] == "PAUSED"
+
+    active_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    failed_pause = await async_client.post(
+        f"/api/v1/integrations/instance/{active_id}/pause?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert failed_pause.status_code == 503
+    assert failed_pause.json()["detail"]["code"] == "catalog_unavailable"
+    async with AsyncSessionLocal() as db:
+        active = await db.get(UserIntegration, active_id)
+        assert active is not None and active.status == IntegrationStatus.ACTIVE
+
+    async def _revoked(*args, **kwargs):
+        raise catalog_service.CatalogServiceError(
+            "integration_revoked", "revoked", reason_key="security_revoked"
+        )
+
+    monkeypatch.setattr(catalog_service, "assert_integration_installable", _revoked)
+    revoked_idempotent = await async_client.post(paused_url, headers=owner["headers"])
+    assert revoked_idempotent.status_code == 200
+    assert revoked_idempotent.json()["status"] == "PAUSED"
+
+
+@pytest.mark.asyncio
+async def test_non_bundled_pause_and_resume_do_not_require_bundled_context(
+    async_client: AsyncClient, world
+):
+    owner = world["owner"]
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="custom_widget",
+        status="ACTIVE",
+    )
+    paused = await async_client.post(
+        f"/api/v1/integrations/instance/{integration_id}/pause?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "PAUSED"
+    resumed = await async_client.post(
+        f"/api/v1/integrations/instance/{integration_id}/resume?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert resumed.status_code == 200, resumed.text
+    assert resumed.json()["status"] == "ACTIVE"
+    async with AsyncSessionLocal() as db:
+        row = await db.get(UserIntegration, integration_id)
+        assert row is not None and row.status == IntegrationStatus.ACTIVE
+
+
+@pytest.mark.asyncio
+async def test_non_active_instances_reject_provider_actions(world, monkeypatch):
+    owner = world["owner"]
+    token = _token(owner)
+    provider = MagicMock()
+    provider.domain = "withings"
+    provider.execute_custom_action = AsyncMock(return_value={"ok": True})
+    provider.handle_notification_action = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_revoked_provider", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: provider
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry,
+        "has_capability",
+        lambda domain, cap: True,
+    )
+
+    for status in ("PAUSED", "EXPIRED", "ERROR"):
+        integration_id = await make_integration(
+            tenant_id=owner["tenant_id"],
+            user_id=owner["user_id"],
+            patient_id=owner["patient_id"],
+            provider="withings",
+            status=status,
+        )
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as exc:
+                await integrations_endpoint.execute_custom_action(
+                    integration_id=str(integration_id),
+                    action_id="probe",
+                    patient_id=str(owner["patient_id"]),
+                    payload=None,
+                    current_user=token,
+                    db=db,
+                )
+        assert exc.value.status_code == 409
+        assert exc.value.detail["code"] == "integration_not_active"
+        async with AsyncSessionLocal() as db:
+            with pytest.raises(HTTPException) as note_exc:
+                await integrations_endpoint.execute_notification_action(
+                    domain="withings",
+                    integration_id=str(integration_id),
+                    action_id="ack",
+                    payload={},
+                    current_user=token,
+                    db=db,
+                )
+        assert note_exc.value.status_code == 409
+        assert note_exc.value.detail["code"] == "integration_not_active"
+    provider.execute_custom_action.assert_not_awaited()
+    provider.handle_notification_action.assert_not_awaited()
+
+    active_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    async with AsyncSessionLocal() as db:
+        result = await integrations_endpoint.execute_custom_action(
+            integration_id=str(active_id),
+            action_id="probe",
+            patient_id=str(owner["patient_id"]),
+            payload=None,
+            current_user=token,
+            db=db,
+        )
+    assert result == {"ok": True}
+    provider.execute_custom_action.assert_awaited()
+    async with AsyncSessionLocal() as db:
+        note_result = await integrations_endpoint.execute_notification_action(
+            domain="withings",
+            integration_id=str(active_id),
+            action_id="ack",
+            payload={},
+            current_user=token,
+            db=db,
+        )
+    assert note_result == {"ok": True}
+    provider.handle_notification_action.assert_awaited()
+
+
+# ---------------------------------------------------------------------------
+# Stale diagnostics error class
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_error_class_follows_latest_run(async_client: AsyncClient, world):
+    owner = world["owner"]
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    now = datetime.now(UTC)
+    async with AsyncSessionLocal() as db:
+        db.add_all(
+            [
+                IntegrationSyncLog(
+                    integration_id=integration_id,
+                    tenant_id=owner["tenant_id"],
+                    status="failed",
+                    records_synced=0,
+                    error_class=IntegrationSyncErrorClass.RATE_LIMITED,
+                    started_at=now - timedelta(hours=2),
+                    completed_at=now - timedelta(hours=2),
+                ),
+                IntegrationSyncLog(
+                    integration_id=integration_id,
+                    tenant_id=owner["tenant_id"],
+                    status="success",
+                    records_synced=4,
+                    started_at=now - timedelta(hours=1),
+                    completed_at=now - timedelta(hours=1),
+                ),
+            ]
+        )
+        await db.commit()
+    response = await async_client.get(
+        f"/api/v1/integrations/instance/{integration_id}/diagnostics"
+        f"?patient_id={owner['patient_id']}",
+        headers=owner["headers"],
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["lastRun"]["status"] == "success"
+    assert data["lastRun"]["errorClass"] is None
+    assert data["errorClass"] is None
+    assert data["rateLimit"]["lastErrorClass"] is None

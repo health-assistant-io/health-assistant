@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 from sqlalchemy import select
@@ -2179,33 +2180,43 @@ async def _decision_rows(
     return {str(row.capability): _decision_value(row.decision) for row in rows}
 
 
-async def _previous_grants(
+async def _previous_decisions(
     db: AsyncSession,
     *,
     user_id: Any,
     binding: BundledManifest,
     exclude_id: Any = None,
-) -> set[str]:
+) -> dict[str, str]:
+    """Resolve each declared capability from the most recent prior decision row.
+
+    Versions are walked newest → oldest; for a capability the first version that
+    carries ANY consent decision row for it decides the outcome (granted keeps
+    the grant, denied blocks it — an explicit denial on a newer version always
+    wins over an older grant). Versions with no decision row for that capability
+    fall through to older ones; versions with no rows at all are skipped.
+    """
     stmt = select(CatalogEntryVersion).where(
         CatalogEntryVersion.extension_id == binding.extension_id
     )
     if exclude_id is not None:
         stmt = stmt.where(CatalogEntryVersion.id != exclude_id)
     stmt = stmt.order_by(CatalogEntryVersion.created_at.desc(), CatalogEntryVersion.id.desc())
-    rows = (await db.execute(stmt)).scalars().all()
-    from app.services.integration import extension_consent_service as consent_service
-
-    declared = set(binding.capabilities)
-    for previous in rows:
+    versions = (await db.execute(stmt)).scalars().all()
+    remaining = set(binding.capabilities)
+    resolved: dict[str, str] = {}
+    for previous in versions:
+        if not remaining:
+            break
         if not isinstance(previous, CatalogEntryVersion):
             continue
-        grants = await consent_service.granted_capabilities(
-            db, user_id=user_id, catalog_entry_version=previous
-        )
-        surviving = grants & declared
-        if surviving:
-            return surviving
-    return set()
+        decisions = await _decision_rows(db, user_id=user_id, catalog_entry_version_id=previous.id)
+        if not decisions:
+            continue
+        for capability in sorted(remaining):
+            if capability in decisions:
+                resolved[capability] = decisions[capability]
+                remaining.discard(capability)
+    return resolved
 
 
 async def _carry_over_if_needed(
@@ -2215,51 +2226,87 @@ async def _carry_over_if_needed(
     tenant_id: Any,
     binding: BundledManifest,
     current_row: CatalogEntryVersion,
+    exclude_capabilities: set[str] | None = None,
 ) -> list[ExtensionConsent]:
-    existing = (
-        await db.execute(
-            select(ExtensionConsent.id)
-            .where(
-                ExtensionConsent.user_id == user_id,
-                ExtensionConsent.catalog_entry_version_id == current_row.id,
-            )
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-    if existing is not None:
+    """Persist carried grants for unchanged capabilities on the current digest."""
+    current_decisions = await _decision_rows(
+        db, user_id=user_id, catalog_entry_version_id=current_row.id
+    )
+    undecided = set(binding.capabilities) - set(current_decisions)
+    if exclude_capabilities:
+        undecided -= set(exclude_capabilities)
+    if not undecided:
         return []
-    previous_rows = (
+    previous = await _previous_decisions(
+        db, user_id=user_id, binding=binding, exclude_id=current_row.id
+    )
+    granted = sorted(
+        capability for capability in undecided if previous.get(capability) == "granted"
+    )
+    if not granted:
+        return []
+    from app.services.integration import extension_consent_service as consent_service
+
+    now = datetime.now(UTC)
+    values = [
+        {
+            "id": uuid4(),
+            "tenant_id": tenant_id,
+            "user_id": user_id,
+            "version_id": None,
+            "catalog_entry_version_id": current_row.id,
+            "capability": capability,
+            "decision": ExtensionConsentDecision.GRANTED,
+            "scope_json": {},
+            "decided_at": now,
+            "decided_by": None,
+        }
+        for capability in granted
+    ]
+    inserted_ids = list(
         (
             await db.execute(
-                select(CatalogEntryVersion)
-                .where(
-                    CatalogEntryVersion.extension_id == binding.extension_id,
-                    CatalogEntryVersion.id != current_row.id,
+                pg_insert(ExtensionConsent)
+                .values(values)
+                .on_conflict_do_nothing(
+                    index_elements=["user_id", "catalog_entry_version_id", "capability"]
                 )
-                .order_by(CatalogEntryVersion.created_at.desc(), CatalogEntryVersion.id.desc())
+                .returning(ExtensionConsent.id)
             )
         )
         .scalars()
         .all()
     )
-    from app.services.integration import extension_consent_service as consent_service
-
-    for previous in previous_rows:
-        if not isinstance(previous, CatalogEntryVersion):
-            continue
-        grants = await consent_service.granted_capabilities(
-            db, user_id=user_id, catalog_entry_version=previous
+    if not inserted_ids:
+        return []
+    rows = list(
+        (
+            await db.execute(
+                select(ExtensionConsent)
+                .where(ExtensionConsent.id.in_(inserted_ids))
+                .order_by(ExtensionConsent.capability)
+            )
         )
-        if not grants:
-            continue
-        return await consent_service.carry_over_grants(
-            db,
-            user_id=user_id,
-            tenant_id=tenant_id,
-            running=previous,
-            incoming=current_row,
-        )
-    return []
+        .scalars()
+        .all()
+    )
+    await log_audit_action(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        action="integration.consent_recorded",
+        resource_type="catalog_entry_version",
+        resource_id=current_row.id,
+        outcome="ok",
+        new_value={
+            "extensionId": binding.extension_id,
+            "manifestDigest": binding.manifest_digest,
+            "carriedOver": sorted(str(row.capability) for row in rows),
+            "decidedBy": consent_service.DECIDED_BY_CARRY_OVER,
+        },
+        required=True,
+        session=db,
+    )
+    return rows
 
 
 def consent_payload(binding: BundledManifest, decisions: Mapping[str, str]) -> dict[str, Any]:
@@ -2279,19 +2326,28 @@ def consent_payload(binding: BundledManifest, decisions: Mapping[str, str]) -> d
 async def get_catalog_consent_payload(
     db: AsyncSession, *, user_id: Any, binding: BundledManifest
 ) -> dict[str, Any]:
-    """Read the current decisions for the bundled manifest digest."""
+    """Read the effective decisions for the bundled manifest digest.
+
+    Current explicit rows win; capabilities without a current row inherit the
+    most recent prior decision (granted retained, denied not resurrected). This
+    merge keeps GET truthful after a partial POST and for pre-existing digests.
+    """
     row = await load_catalog_entry_version(db, binding)
-    if row is not None:
-        decisions = await _decision_rows(db, user_id=user_id, catalog_entry_version_id=row.id)
-        if decisions:
-            return consent_payload(binding, decisions)
-        exclude_id = row.id
-    else:
-        decisions = {}
-        exclude_id = None
-    prior = await _previous_grants(db, user_id=user_id, binding=binding, exclude_id=exclude_id)
-    for capability in sorted(prior):
-        decisions.setdefault(capability, "granted")
+    current = (
+        await _decision_rows(db, user_id=user_id, catalog_entry_version_id=row.id)
+        if row is not None
+        else {}
+    )
+    previous = await _previous_decisions(
+        db, user_id=user_id, binding=binding, exclude_id=row.id if row is not None else None
+    )
+    declared = set(binding.capabilities)
+    decisions = {
+        capability: decision for capability, decision in previous.items() if capability in declared
+    }
+    decisions.update(
+        {capability: decision for capability, decision in current.items() if capability in declared}
+    )
     return consent_payload(binding, decisions)
 
 
@@ -2346,6 +2402,14 @@ async def record_catalog_consent(
         )
     lifecycle.verify_consent_echo(echo, dict(binding.envelope), binding.manifest_digest)
     current = await ensure_catalog_entry_version(db, binding)
+    await _carry_over_if_needed(
+        db,
+        user_id=user_id,
+        tenant_id=tenant_id,
+        binding=binding,
+        current_row=current,
+        exclude_capabilities=set(decisions),
+    )
     from app.services.integration import extension_consent_service as consent_service
 
     await consent_service.record_decisions(
