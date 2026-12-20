@@ -4,10 +4,9 @@ import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { integrationService, CustomAction } from '../../services/integrationService';
 import { notificationService, type NotificationKindState } from '../../services/notificationService';
 import { usePatientStore } from '../../store/slices/patientSlice';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { NoPatientState } from '../../components/ui/NoPatientState';
-import { Activity, ArrowLeft, RefreshCw, Layers, Database, Clock, Settings, Trash2, CheckCircle, XCircle, Edit2, Zap, FileText, Bug, ArrowUpDown, ArrowDown, ArrowUp, Server, Cloud, Upload, Ban } from 'lucide-react';
+import { Activity, ArrowLeft, RefreshCw, Layers, Database, Clock, Settings, Trash2, CheckCircle, XCircle, Edit2, Zap, FileText, Bug, ArrowUpDown, ArrowDown, ArrowUp, Server, Cloud, Upload, Ban, PauseCircle, Play } from 'lucide-react';
 import { toast } from 'react-toastify';
 import ConfigFlowModal from '../../components/integrations/ConfigFlowModal';
 import IntegrationDocsDialog from '../../components/integrations/IntegrationDocsDialog';
@@ -16,13 +15,17 @@ import { BridgeConnectCard } from '../../components/integrations/BridgeConnectCa
 import PatientPickerModal from '../../components/integrations/PatientPickerModal';
 import { DebugConsole } from '../../components/integrations/DebugConsole';
 import { detailExtension } from '../../components/integrations/integrationViews';
+import IntegrationDiagnostics from '../../components/integrations/IntegrationDiagnostics';
+import UninstallIntegrationDialog from '../../components/integrations/UninstallIntegrationDialog';
+import { errorDetailOf, makeTranslate, reasonMessage } from '../../components/integrations/catalogCopy';
 import { ActionResultDialog, IntegrationCard } from '../../components/ui/integrations';
 import { ExaminationCard } from '../../components/examinations/ExaminationCard';
 import type { ActionResult } from '../../services/integrationService';
 
 import { formatTimestamp, uiLocale } from '../../lib/dateFormats';
 const IntegrationDetail: React.FC = () => {
-  const { t } = useTranslation();
+  const { t: rawT } = useTranslation();
+  const t = makeTranslate(rawT);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -34,6 +37,10 @@ const IntegrationDetail: React.FC = () => {
   const [isEditingConfig, setIsEditingConfig] = useState(false);
   const [actionResult, setActionResult] = useState<{ result: ActionResult; label: string } | null>(null);
   const [showPatientPicker, setShowPatientPicker] = useState(false);
+  const [showRemove, setShowRemove] = useState(false);
+  const [removedOnDetail, setRemovedOnDetail] = useState(false);
+  const [resuming, setResuming] = useState(false);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   // Per-integration notification kinds (null = not yet loaded; empty array =
   // provider declares none → tab stays hidden). Read from the unified
   // /notifications/preferences endpoint scoped to this instance.
@@ -185,17 +192,24 @@ const IntegrationDetail: React.FC = () => {
     }
   };
 
-  const handleRemove = async () => {
+  const handleResume = async () => {
     if (!currentPatient || !id) return;
-    if (!confirm(t('integrations.confirm_remove'))) return;
-    
+    setResuming(true);
+    setLifecycleError(null);
     try {
-      await integrationService.removeIntegration(id, currentPatient.id);
-      toast.success(t('integrations.toast_removed'));
-      navigate('/settings/integrations');
+      await integrationService.resumeIntegration(id, currentPatient.id);
+      toast.success(t('integrationCatalog.list.resumed', 'Integration resumed.'));
+      await loadDetails();
     } catch (error) {
-      console.error("Remove failed", error);
-      toast.error(t('integrations.toast_remove_failed'));
+      const info = errorDetailOf(error);
+      setLifecycleError(
+        info.code || info.reasonKey
+          ? reasonMessage(info.reasonKey ?? info.code, t)
+          : info.message ||
+              t('integrationCatalog.list.toggleError', 'Could not update the integration.'),
+      );
+    } finally {
+      setResuming(false);
     }
   };
 
@@ -235,6 +249,7 @@ const IntegrationDetail: React.FC = () => {
 
   const isConnected = details.status === 'active' || details.status === 'ACTIVE';
   const isError = details.status === 'error' || details.status === 'ERROR';
+  const isPaused = details.status === 'PAUSED' || details.status === 'paused';
 
   const manifest = available.find(a => a.domain === details.domain);
 
@@ -275,12 +290,43 @@ const IntegrationDetail: React.FC = () => {
           version/origin/tier/capabilities are the kit's; connection state,
           sync direction, categories and the page actions stay app content in
           the card's detail/action slots. */}
+      {lifecycleError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          data-testid="detail-lifecycle-error"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300"
+        >
+          <span>{lifecycleError}</span>
+          <button
+            type="button"
+            onClick={() => navigate('/settings/integrations')}
+            className="text-xs font-semibold underline"
+          >
+            {t('integrationCatalog.list.reviewPermissions', 'Review permissions')}
+          </button>
+        </div>
+      )}
+
       <IntegrationCard
         className="mb-6"
         extension={detailExtension(details, manifest)}
         icon={Layers}
         renderActions={() => (
           <div className="flex flex-wrap gap-3">
+            {isPaused && (
+              <button
+                onClick={() => void handleResume()}
+                disabled={resuming}
+                data-testid="detail-resume-button"
+                className="flex items-center rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/20 dark:text-emerald-300"
+              >
+                <Play className="mr-2 h-4 w-4" aria-hidden />
+                {resuming
+                  ? t('integrationCatalog.list.resuming', 'Resuming…')
+                  : t('integrationCatalog.list.resumeAction', 'Resume integration')}
+              </button>
+            )}
             <button
               onClick={handleToggleDebug}
               className={`flex items-center px-4 py-2 rounded-xl font-bold text-sm transition-colors border ${
@@ -316,7 +362,14 @@ const IntegrationDetail: React.FC = () => {
               {cat}
             </span>
           ))}
-          {isConnected ? (
+          {isPaused ? (
+            <span
+              data-testid="detail-paused-badge"
+              className="flex items-center text-xs font-bold text-amber-700 bg-amber-50 dark:bg-amber-900/30 dark:text-amber-300 px-2 py-0.5 rounded-full"
+            >
+              <PauseCircle className="w-3 h-3 mr-1" aria-hidden /> {t('integrationCatalog.status.paused', 'Paused')}
+            </span>
+          ) : isConnected ? (
             <span className="flex items-center text-xs font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
               <CheckCircle className="w-3 h-3 mr-1" aria-hidden /> {t('integrations.list.statusOk')}
             </span>
@@ -372,7 +425,38 @@ const IntegrationDetail: React.FC = () => {
       </div>
 
       {activeTab === 'overview' && (
+        <>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          {isPaused && (
+            <div className="lg:col-span-2 bg-amber-50 dark:bg-amber-900/20 rounded-4xl p-8 border border-amber-200 dark:border-amber-800 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <PauseCircle className="h-6 w-6 text-amber-600" aria-hidden />
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">
+                      {t('integrationCatalog.list.pausedTitle', 'This integration is paused')}
+                    </h3>
+                    <p className="text-sm text-gray-600 dark:text-dark-muted">
+                      {t(
+                        'integrationCatalog.list.pausedHint',
+                        'Paused integrations stop syncing. Existing records stay in place.',
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => void handleResume()}
+                  disabled={resuming}
+                  className="inline-flex items-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <Play className="mr-2 h-4 w-4" aria-hidden />
+                  {resuming
+                    ? t('integrationCatalog.list.resuming', 'Resuming…')
+                    : t('integrationCatalog.list.resumeAction', 'Resume integration')}
+                </button>
+              </div>
+            </div>
+          )}
           {details.domain === 'health_assistant_bridge' && (
             <BridgeConnectCard
               instanceId={details.id}
@@ -493,6 +577,17 @@ const IntegrationDetail: React.FC = () => {
             </div>
           </div>
         </div>
+        {id && (
+          <div className="mt-8">
+            <IntegrationDiagnostics
+              integrationId={id}
+              patientId={currentPatient.id}
+              onSyncNow={isPaused ? undefined : handleSync}
+              syncing={syncing}
+            />
+          </div>
+        )}
+        </>
       )}
 
       {activeTab === 'examinations' && (
@@ -735,7 +830,7 @@ const IntegrationDetail: React.FC = () => {
               {t('integrations.remove_warning')}
             </p>
             <button 
-              onClick={handleRemove}
+              onClick={() => setShowRemove(true)}
               className="flex items-center px-4 py-2 bg-red-50 text-red-600 rounded-xl font-bold text-sm hover:bg-red-100 transition-colors"
             >
               <Trash2 className="w-4 h-4 mr-2" />
@@ -788,6 +883,19 @@ const IntegrationDetail: React.FC = () => {
           patientId={currentPatient.id}
           onClose={() => setShowPatientPicker(false)}
           onSelected={() => loadDetails()}
+        />
+      )}
+
+      {showRemove && id && currentPatient && (
+        <UninstallIntegrationDialog
+          integrationId={id}
+          patientId={currentPatient.id}
+          name={details.instance_name || details.domain || id}
+          onClose={() => {
+            setShowRemove(false);
+            if (removedOnDetail) navigate('/settings/integrations');
+          }}
+          onRemoved={() => setRemovedOnDetail(true)}
         />
       )}
     </div>

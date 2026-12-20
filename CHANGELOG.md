@@ -47,6 +47,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follow the latest run's error class; uninstall validates patient UUID and
   reports revoked share links/deactivated push targets as retained; consent
   upserts are conflict-safe under concurrent writes.
+- **Web Integrations catalog, install flow, device catalog and diagnostics.**
+  The Settings › Integrations page now consumes `GET /api/v1/integrations/catalog`
+  with loading/empty/error states and a typed `503 catalog_unavailable`
+  fallback to `/available` + `/active`. Official entries render all states
+  (available, installing, installed, paused, T1 update-available core-upgrade
+  notice with no in-place upgrade, incompatible, revoked with host-dictionary
+  `reasonKey` copy and generic English fallback, failed) and the four-step
+  Details → Permissions → Configure → Done flow: digest-bound consent GET/POST
+  with echo and carried-over grants, denied handling and 409
+  `consent_required` `missingCapabilities` routing back to Permissions;
+  one-switch pause/resume via `/pause` and `/resume`; uninstall confirmation
+  showing `dataRetention` deleted/retained lists; a grouped, searchable,
+  filterable device catalog with per-platform route setup steps, validated
+  companion-app/catalog links and cloud-route one-click connect; the
+  instance diagnostics panel; PAUSED status in lists and instance detail
+  with resume; and full locale coverage with keyboard/ARIA accessibility.
 - **Integration sync circuit breaker, scaffold/conformance tooling and
   compatibility policy.** The existing backoff-as-data sync-state rows now
   drive a closed/open/half-open circuit breaker: five consecutive failures

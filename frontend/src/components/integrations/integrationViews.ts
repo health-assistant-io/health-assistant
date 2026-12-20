@@ -18,10 +18,12 @@ import {
 } from '../ui/integrations';
 import type {
   ActiveIntegration,
+  CatalogIntegrationEntry,
   IntegrationDocsTree,
   IntegrationManifest,
   SystemIntegrationRow,
 } from '../../services/integrationService';
+import { catalogDomainOf, localizedDisplay } from './catalogCopy';
 
 /**
  * Pure wire → kit view-model mapping (plan 33 Phase D — desktop's
@@ -60,12 +62,18 @@ export function tierFor(capabilityIds: string[] | undefined | null): ExtensionTi
   return `T${Math.max(0, ...lowest)}` as ExtensionTier;
 }
 
+export function isPausedStatus(rawStatus?: string | null): boolean {
+  return rawStatus === 'PAUSED' || rawStatus === 'paused';
+}
+
 /** Family status first (the /active + /details sync_status surface); the
- * older status string is the fallback for rows that predate it. */
+ * older status string is the fallback for rows that predate it. A paused
+ * instance is never reported as connected even when its last sync was ok. */
 export function statusOf(
   syncStatus?: WireSyncStatus | null,
   rawStatus?: string | null,
 ): ExtensionStatusState | null {
+  if (isPausedStatus(rawStatus)) return 'stale';
   const declared = syncStatus?.status;
   if (declared && isExtensionStatusState(declared)) return declared;
   if (rawStatus === 'ACTIVE' || rawStatus === 'active') return 'ok';
@@ -106,19 +114,22 @@ export function instanceGroups(
   for (const integration of active) {
     const manifest = byDomain.get(integration.domain);
     const rows = groups.get(integration.domain) ?? [];
+    const paused = isPausedStatus(integration.status);
     rows.push({
       id: integration.id,
       extensionId: integration.domain,
       name: integration.instance_name || manifest?.name || integration.domain,
-      enabled: integration.status === 'ACTIVE' || integration.status === 'active',
-      status: statusOf(integration.sync_status, integration.status),
+      enabled:
+        !paused && (integration.status === 'ACTIVE' || integration.status === 'active'),
+      status: paused ? null : statusOf(integration.sync_status, integration.status),
+      parked: paused,
       lastSuccessAt:
         integration.sync_status?.last_success_at ?? integration.last_synced_at ?? null,
       consecutiveFailures: integration.sync_status?.consecutive_failures ?? null,
       conditions: conditionViews(integration.sync_status?.conditions),
       originClass: 'bundled',
       tier: tierFor(manifest?.capabilities),
-      metadata: { domain: integration.domain },
+      metadata: { domain: integration.domain, paused },
     });
     groups.set(integration.domain, rows);
   }
@@ -139,6 +150,27 @@ export function instanceGroups(
     };
     return { extension, instances };
   });
+}
+
+/** Catalog wire entry → the legacy manifest shape used by the instances
+ * list/grouping and the docs/config-flow domain lookup (catalog ids are
+ * hyphenated; domains are underscored). */
+export function manifestFromCatalogEntry(
+  entry: CatalogIntegrationEntry,
+  language?: string | null,
+): IntegrationManifest {
+  const display = localizedDisplay(entry.display, language);
+  return {
+    domain: catalogDomainOf(entry.id),
+    name: display.title || entry.id,
+    version: entry.version ?? '',
+    integration_type: [],
+    description: display.summary || display.description || undefined,
+    categories: (entry.categories ?? []).filter((category): category is string => typeof category === 'string'),
+    kind: entry.compat?.kind,
+    capabilities: Array.isArray(entry.capabilities) ? [...entry.capabilities] : [],
+    icon: entry.icon ?? undefined,
+  };
 }
 
 export function detailExtension(
