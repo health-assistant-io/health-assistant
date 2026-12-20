@@ -167,13 +167,15 @@ def _source_clauses(source: dict[str, set]) -> list[Any]:
     clauses: list[Any] = []
     if source["ids"]:
         clauses.append(Observation.biomarker_id.in_(sorted(source["ids"], key=str)))
-    unmapped: list[Any] = _code_clauses(source["codes"])
-    if source["terms"]:
-        unmapped.append(
-            func.lower(Observation.code["text"].as_string()).in_(sorted(source["terms"]))
+    if source["codes"]:
+        clauses.extend(_code_clauses(source["codes"]))
+    if not source["ids"] and not source["codes"] and source["terms"]:
+        clauses.append(
+            and_(
+                Observation.biomarker_id.is_(None),
+                func.lower(Observation.code["text"].as_string()).in_(sorted(source["terms"])),
+            )
         )
-    if unmapped:
-        clauses.append(and_(Observation.biomarker_id.is_(None), or_(*unmapped)))
     return clauses
 
 
@@ -208,8 +210,13 @@ async def get_cgm_analytics(
             select(Observation.value_quantity, Observation.effective_datetime)
             .where(
                 *base_conditions,
-                Observation.effective_datetime >= start,
-                Observation.effective_datetime <= end,
+                or_(
+                    Observation.effective_datetime.is_(None),
+                    and_(
+                        Observation.effective_datetime >= start,
+                        Observation.effective_datetime <= end,
+                    ),
+                ),
                 or_(*clauses),
             )
             .order_by(Observation.effective_datetime.asc(), Observation.id.asc())
@@ -225,7 +232,7 @@ async def get_cgm_analytics(
     for value_quantity, effective_datetime in rows:
         if isinstance(value_quantity, dict):
             value = value_quantity.get("value")
-            unit = value_quantity.get("unit")
+            unit = value_quantity.get("unit") or value_quantity.get("code")
         else:
             value = None
             unit = None

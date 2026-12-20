@@ -5,6 +5,12 @@
     "end": "2026-01-02T00:00:00Z",
     "days": 1
   },
+  "thresholds": {
+    "veryLow": 55,
+    "low": 75,
+    "high": 190,
+    "veryHigh": 260
+  },
   "readings": [
     {"effective_datetime": "2026-01-01T00:00:00Z", "value": 50, "unit": "mg/dL"},
     {"effective_datetime": "2026-01-01T00:05:00Z", "value": 60, "unit": "mg/dL"},
@@ -25,10 +31,18 @@
     "coefficientOfVariationPercent": 64.556245,
     "gmiPercent": 6.590750333714,
     "gmiReliable": false,
-    "timeInRangePercent": 42.857142857142854,
+    "timeInRangePercent": 28.57142857142857,
     "below54Percent": 14.285714285714285,
-    "below70Percent": 28.57142857142857,
+    "below70Percent": 42.857142857142854,
     "above180Percent": 28.57142857142857,
-    "above250Percent": 14.285714285714285
+    "above250Percent": 0.0,
+    "agpBin0Count": 4,
+    "agpBin0Mean": 90.0,
+    "agpBin1Count": 3,
+    "agpBin1Mean": 200.0286,
+    "hypoBelow54Episodes": 0,
+    "hypoBelow70Episodes": 0,
+    "hyperAbove180Episodes": 0,
+    "hyperAbove250Episodes": 0
   }
 }

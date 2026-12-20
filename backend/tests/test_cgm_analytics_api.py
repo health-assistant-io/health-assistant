@@ -43,14 +43,15 @@ async def _add_definition(
     code: str | None,
     name: str,
     aliases: list[str] | None = None,
+    is_global: bool = False,
 ) -> uuid.UUID:
     definition_id = uuid.uuid4()
     async with AsyncSessionLocal() as session:
         session.add(
             BiomarkerDefinition(
                 id=definition_id,
-                scope=CatalogScope.TENANT,
-                tenant_id=tenant_id,
+                scope=CatalogScope.SYSTEM if is_global else CatalogScope.TENANT,
+                tenant_id=None if is_global else tenant_id,
                 slug=slug,
                 coding_system=CodingSystem.LOINC,
                 code=code,
@@ -63,11 +64,19 @@ async def _add_definition(
     return definition_id
 
 
+async def _delete_definition(definition_id: uuid.UUID) -> None:
+    async with AsyncSessionLocal() as session:
+        definition = await session.get(BiomarkerDefinition, definition_id)
+        if definition is not None:
+            await session.delete(definition)
+            await session.commit()
+
+
 async def _add_observation(
     tenant_id,
     patient_id,
     *,
-    when: datetime,
+    when: datetime | None,
     value=100,
     unit: str | None = "mg/dL",
     code: str = PRIMARY_CODE,
@@ -76,12 +85,18 @@ async def _add_observation(
     subject_reference: str | None = None,
     deleted_at: datetime | None = None,
     value_quantity_unset: bool = False,
+    value_quantity_override: dict | None = None,
 ) -> uuid.UUID:
     observation_id = uuid.uuid4()
     if subject_reference is None:
         subject_reference = f"Patient/{patient_id}" if patient_id else None
     async with AsyncSessionLocal() as session:
-        quantity = None if value_quantity_unset else {"value": value, "unit": unit}
+        if value_quantity_override is not None:
+            quantity = value_quantity_override
+        elif value_quantity_unset:
+            quantity = None
+        else:
+            quantity = {"value": value, "unit": unit}
         session.add(
             Observation(
                 id=observation_id,
@@ -400,7 +415,13 @@ async def test_cgm_endpoint_default_resolution_prefers_primary_definitions(
         tenant_id, patient_id, when=when, value=111, biomarker_id=primary_definition
     )
     await _add_observation(
-        tenant_id, patient_id, when=when, value=222, biomarker_id=fallback_definition
+        tenant_id,
+        patient_id,
+        when=when,
+        value=222,
+        code=FALLBACK_CODE,
+        text="Fasting Glucose",
+        biomarker_id=fallback_definition,
     )
 
     response = await _get(
@@ -511,7 +532,13 @@ async def test_cgm_endpoint_explicit_code_and_slug_selection(async_client: Async
         tenant_id, patient_id, when=when, value=120, biomarker_id=glucose_definition
     )
     await _add_observation(
-        tenant_id, patient_id, when=when, value=12, biomarker_id=other_definition
+        tenant_id,
+        patient_id,
+        when=when,
+        value=12,
+        code="2524-7",
+        text="Lactate",
+        biomarker_id=other_definition,
     )
     await _add_observation(
         tenant_id,
@@ -747,3 +774,168 @@ async def test_cgm_endpoint_timezone_binning_and_threshold_overrides(
     assert custom_body["metrics"]["timeInRange"]["percent"] == pytest.approx(40.0)
     assert custom_body["metrics"]["timeBelowRange"]["veryLow"]["percent"] == pytest.approx(0.0)
     assert custom_body["metrics"]["timeAboveRange"]["veryHigh"]["percent"] == pytest.approx(20.0)
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_shipped_catalog_mapped_2339_0_fallback_definition(
+    async_client: AsyncClient, world
+):
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    fallback_definition = await _add_definition(
+        None,
+        slug="glucose-fasting",
+        code=FALLBACK_CODE,
+        name="Fasting Glucose",
+        aliases=["Glucose"],
+        is_global=True,
+    )
+    try:
+        await _add_observation(
+            tenant_id,
+            patient_id,
+            when=datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+            value=6.0,
+            unit="mmol/L",
+            code=PRIMARY_CODE,
+            text="Glucose",
+            biomarker_id=fallback_definition,
+        )
+        response = await _get(
+            async_client,
+            await auth_headers(world["admin_a"]),
+            patient_id=str(patient_id),
+            start_date="2026-01-01T00:00:00Z",
+            end_date="2026-01-02T00:00:00Z",
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["source"]["biomarkerCodes"] == [PRIMARY_CODE]
+        assert body["quality"]["readings"] == 1
+        assert body["quality"]["skippedReadings"] == 0
+        assert body["metrics"]["meanGlucose"] == pytest.approx(6.0 * 18.0156)
+        assert body["metrics"]["timeInRange"]["percent"] == pytest.approx(100.0)
+    finally:
+        await _delete_definition(fallback_definition)
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_null_timestamp_and_nonphysical_values_skipped(
+    async_client: AsyncClient, world
+):
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    when = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    await _add_observation(tenant_id, patient_id, when=when, value=100)
+    await _add_observation(tenant_id, patient_id, when=None, value=120)
+    await _add_observation(tenant_id, patient_id, when=when, value=0)
+    await _add_observation(tenant_id, patient_id, when=when, value=-5)
+    response = await _get(
+        async_client,
+        await auth_headers(world["admin_a"]),
+        patient_id=str(patient_id),
+        start_date="2026-01-01T00:00:00Z",
+        end_date="2026-01-02T00:00:00Z",
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["quality"]["readings"] == 1
+    assert body["quality"]["skippedReadings"] == 3
+    assert body["metrics"]["meanGlucose"] == pytest.approx(100.0)
+    assert body["quality"]["firstReadingAt"] == "2026-01-01T00:00:00Z"
+    assert body["quality"]["lastReadingAt"] == "2026-01-01T00:00:00Z"
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_value_quantity_unit_code_fallback(async_client: AsyncClient, world):
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+        value_quantity_override={"value": 5.5, "code": "mmol/L"},
+    )
+    response = await _get(
+        async_client,
+        await auth_headers(world["admin_a"]),
+        patient_id=str(patient_id),
+        start_date="2026-01-01T00:00:00Z",
+        end_date="2026-01-02T00:00:00Z",
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["quality"]["readings"] == 1
+    assert body["metrics"]["meanGlucose"] == pytest.approx(5.5 * 18.0156)
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_reading_limit_exceeded_typed_400(
+    async_client: AsyncClient, world, monkeypatch
+):
+    monkeypatch.setattr("app.services.analytics.cgm_query.CGM_MAX_READINGS", 1)
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    when = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    await _add_observation(tenant_id, patient_id, when=when, value=100)
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=when + timedelta(minutes=5),
+        value=110,
+    )
+    response = await _get(
+        async_client,
+        await auth_headers(world["admin_a"]),
+        patient_id=str(patient_id),
+        start_date="2026-01-01T00:00:00Z",
+        end_date="2026-01-02T00:00:00Z",
+    )
+    assert response.status_code == 400, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == "cgm_reading_limit_exceeded"
+    assert detail["message"]
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_text_terms_do_not_pull_other_codes(async_client: AsyncClient, world):
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    definition_id = await _add_definition(
+        tenant_id, slug="glucose", code=PRIMARY_CODE, name="Blood Glucose", aliases=["Glucose"]
+    )
+    when = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=when,
+        value=120,
+        code=PRIMARY_CODE,
+        biomarker_id=definition_id,
+    )
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=when,
+        value=500,
+        code="2443-4",
+        text="Glucose",
+    )
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=when,
+        value=600,
+        code="2443-4",
+        text="Blood Glucose",
+    )
+    headers = await auth_headers(world["admin_a"])
+    common = {
+        "patient_id": str(patient_id),
+        "start_date": "2026-01-01T00:00:00Z",
+        "end_date": "2026-01-02T00:00:00Z",
+    }
+    default_response = await _get(async_client, headers, **common)
+    assert default_response.status_code == 200, default_response.text
+    assert default_response.json()["quality"]["readings"] == 1
+    assert default_response.json()["metrics"]["meanGlucose"] == pytest.approx(120.0)
+
+    explicit = await _get(async_client, headers, biomarker_code="glucose", **common)
+    assert explicit.status_code == 200, explicit.text
+    assert explicit.json()["quality"]["readings"] == 1
+    assert explicit.json()["metrics"]["meanGlucose"] == pytest.approx(120.0)

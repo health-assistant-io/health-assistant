@@ -99,10 +99,14 @@ AGP is available only with at least 5 distinct local days and 70% coverage of
 expected 5-minute readings (288/day). The endpoint is patient-scoped and
 returns informational statistics with a disclaimer — no diagnosis or treatment
 claims. The Blood Glucose code `2339-0` (slugs `glucose`/`blood-glucose`) is
-preferred, with a `glucose-fasting` (`2345-7`) fallback when no `2339-0`
-definitions or observations exist. When the Dexcom connector is approved, its
-estimated glucose values map to `2339-0` with mg/dL ↔ mmol/L normalization at
-ingest so they feed this same analytics endpoint.
+preferred: visible definitions first, then patient observations coded `2339-0`
+(matched by linked definition id or LOINC code even when the row is mapped to
+another definition, such as the shipped seed alias mapping to
+`glucose-fasting`). Only when no `2339-0` definitions or observations exist
+does the source fall back to `glucose-fasting` (`2345-7`), matching mapped and
+unmapped rows by definition id or code. When the Dexcom connector is approved,
+its estimated glucose values map to `2339-0` with mg/dL ↔ mmol/L normalization
+at ingest so they feed this same analytics endpoint.
 
 ## Adding a data source (connector framework)
 

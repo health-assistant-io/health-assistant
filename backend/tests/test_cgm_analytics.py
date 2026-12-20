@@ -20,6 +20,11 @@ from app.services.analytics.cgm import (
     resolve_timezone,
     resolve_window,
 )
+from app.services.biomarkers.unit_conversion import (
+    GLUCOSE_MGDL_PER_MMOLL,
+    normalize_measurement,
+    resolve_conversion,
+)
 
 WINDOW_START = datetime(2026, 1, 1, tzinfo=UTC)
 WINDOW_END = datetime(2026, 1, 2, tzinfo=UTC)
@@ -29,11 +34,19 @@ def _reading(when, value, unit="mg/dL"):
     return {"effective_datetime": when, "value": value, "unit": unit}
 
 
-def _summary(readings, *, days_in_window=1, timezone="UTC", thresholds=None):
+def _summary(
+    readings,
+    *,
+    days_in_window=1,
+    timezone="UTC",
+    thresholds=None,
+    window_start=WINDOW_START,
+    window_end=WINDOW_END,
+):
     return build_cgm_summary(
         readings,
-        window_start=WINDOW_START,
-        window_end=WINDOW_END,
+        window_start=window_start,
+        window_end=window_end,
         days_in_window=days_in_window,
         timezone=timezone,
         thresholds=thresholds,
@@ -78,20 +91,38 @@ def test_default_thresholds_and_custom_validation():
             resolve_thresholds(**invalid)
 
 
-def test_unit_conversion_mgdl_and_mmol():
+def test_unit_conversion_mgdl_and_mmol_matches_ingest_roundtrip():
+    assert math.isclose(GLUCOSE_MGDL_PER_MMOL, GLUCOSE_MGDL_PER_MMOLL)
+    assert math.isclose(GLUCOSE_MGDL_PER_MMOL, 180.156 / 10.0)
     assert convert_reading_to_mgdl(100, "mg/dL") == 100.0
     assert convert_reading_to_mgdl(100, "mg/dl") == 100.0
     assert convert_reading_to_mgdl(5.5, "mmol/L") == pytest.approx(5.5 * GLUCOSE_MGDL_PER_MMOL)
     assert convert_reading_to_mgdl(5.5, "mmol/l") == pytest.approx(5.5 * GLUCOSE_MGDL_PER_MMOL)
     assert convert_reading_to_mgdl(5.5, "mmol/L") == pytest.approx(99.0858)
+    to_mmol = resolve_conversion("mg/dL", "mmol/L", "glucose")
+    to_mgdl = resolve_conversion("mmol/L", "mg/dL", "glucose")
+    assert to_mmol is not None and to_mgdl is not None
+    mmol = 100.0 * to_mmol[0] + to_mmol[1]
+    assert convert_reading_to_mgdl(mmol, "mmol/L") == pytest.approx(100.0)
+    ingest = normalize_measurement(
+        value=100.0,
+        unit="mg/dL",
+        preferred_unit="mmol/L",
+        analyte="glucose-fasting",
+    )
+    assert ingest.value == pytest.approx(mmol)
+    assert to_mgdl[0] == pytest.approx(GLUCOSE_MGDL_PER_MMOL)
     for value, unit in (
         (None, "mg/dL"),
         ("100", "mg/dL"),
         (True, "mg/dL"),
+        (0, "mg/dL"),
+        (-5, "mg/dL"),
         (100, None),
         (100, ""),
         (100, "g/L"),
         (float("nan"), "mg/dL"),
+        (float("inf"), "mg/dL"),
     ):
         assert convert_reading_to_mgdl(value, unit) is None
 
@@ -136,11 +167,31 @@ def test_invalid_rows_are_skipped_and_never_guessed():
         _reading(None, 100),
         _reading("not-a-date", 100),
         "not-a-mapping",
+        _reading(WINDOW_START, 0),
+        _reading(WINDOW_START, -5),
+        _reading(WINDOW_START, float("nan")),
+        _reading(WINDOW_START, float("inf")),
     ]
     summary = _summary(readings)
     assert summary["quality"]["readings"] == 1
-    assert summary["quality"]["skippedReadings"] == 7
+    assert summary["quality"]["skippedReadings"] == 11
     assert summary["metrics"]["meanGlucose"] == pytest.approx(100.0)
+
+
+def test_readings_outside_window_are_ignored_not_counted_as_skipped():
+    readings = [
+        _reading(WINDOW_START - timedelta(seconds=1), 200),
+        _reading(WINDOW_START, 100),
+        _reading(WINDOW_END, 120),
+        _reading(WINDOW_END + timedelta(seconds=1), 300),
+        _reading(None, 50),
+    ]
+    summary = _summary(readings)
+    assert summary["quality"]["readings"] == 2
+    assert summary["quality"]["skippedReadings"] == 1
+    assert summary["metrics"]["meanGlucose"] == pytest.approx(110.0)
+    assert summary["quality"]["firstReadingAt"] == "2026-01-01T00:00:00Z"
+    assert summary["quality"]["lastReadingAt"] == "2026-01-02T00:00:00Z"
 
 
 def test_all_skipped_is_empty_like():
@@ -207,14 +258,24 @@ def test_custom_thresholds_change_bands():
 def test_gmi_reliability_requires_fourteen_local_days():
     start = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
     thirteen = [_reading(start + timedelta(days=day), 120) for day in range(13)]
-    summary_13 = _summary(thirteen, days_in_window=90)
+    summary_13 = _summary(
+        thirteen,
+        days_in_window=90,
+        window_start=start,
+        window_end=start + timedelta(days=90),
+    )
     assert summary_13["metrics"]["gmi"]["reliable"] is False
     assert summary_13["metrics"]["gmi"]["days"] == 13
     assert summary_13["metrics"]["standardDeviation"] == pytest.approx(0.0)
     assert summary_13["metrics"]["coefficientOfVariationPercent"] == pytest.approx(0.0)
 
     fourteen = [_reading(start + timedelta(days=day), 120) for day in range(14)]
-    summary_14 = _summary(fourteen, days_in_window=90)
+    summary_14 = _summary(
+        fourteen,
+        days_in_window=90,
+        window_start=start,
+        window_end=start + timedelta(days=90),
+    )
     assert summary_14["metrics"]["gmi"]["reliable"] is True
     assert summary_14["metrics"]["gmi"]["days"] == 14
     assert summary_14["metrics"]["gmi"]["percent"] == pytest.approx(3.31 + 0.02392 * 120)
@@ -303,7 +364,12 @@ def test_agp_availability_reasons_and_thresholds():
         for day in range(4)
         for slot in range(288)
     ]
-    summary_four = _summary(four_days, days_in_window=4)
+    summary_four = _summary(
+        four_days,
+        days_in_window=4,
+        window_start=base,
+        window_end=base + timedelta(days=4),
+    )
     assert summary_four["agp"]["available"] is False
     assert summary_four["agp"]["reason"] == "insufficient_days"
     assert summary_four["agp"]["daysWithData"] == 4
@@ -314,7 +380,12 @@ def test_agp_availability_reasons_and_thresholds():
         for day in range(5)
         for slot in range(5)
     ]
-    summary_sparse = _summary(five_sparse, days_in_window=5)
+    summary_sparse = _summary(
+        five_sparse,
+        days_in_window=5,
+        window_start=base,
+        window_end=base + timedelta(days=5),
+    )
     assert summary_sparse["agp"]["available"] is False
     assert summary_sparse["agp"]["reason"] == "insufficient_coverage"
     assert summary_sparse["agp"]["daysWithData"] == 5
@@ -328,12 +399,17 @@ def test_agp_availability_reasons_and_thresholds():
             for index in range(count)
         ]
 
-    summary_below = _summary(spread(1007), days_in_window=5)
+    window_end = base + timedelta(days=5)
+    summary_below = _summary(
+        spread(1007), days_in_window=5, window_start=base, window_end=window_end
+    )
     assert summary_below["agp"]["coveragePercent"] == pytest.approx(1007 / 1440 * 100)
     assert summary_below["agp"]["available"] is False
     assert summary_below["agp"]["reason"] == "insufficient_coverage"
 
-    summary_exact = _summary(spread(1008), days_in_window=5)
+    summary_exact = _summary(
+        spread(1008), days_in_window=5, window_start=base, window_end=window_end
+    )
     assert summary_exact["agp"]["coveragePercent"] == pytest.approx(70.0)
     assert summary_exact["agp"]["available"] is True
     assert summary_exact["agp"]["reason"] is None
@@ -344,17 +420,51 @@ def test_timezone_binning_edge_utc_vs_plus_two():
         _reading(datetime(2026, 1, 15, 0, 15, tzinfo=UTC), 100),
         _reading(datetime(2026, 1, 15, 10, 15, tzinfo=UTC), 110),
     ]
-    utc = _summary(readings, timezone="UTC")
+    window = {
+        "window_start": datetime(2026, 1, 15, tzinfo=UTC),
+        "window_end": datetime(2026, 1, 16, tzinfo=UTC),
+    }
+    utc = _summary(readings, timezone="UTC", **window)
     assert utc["quality"]["timezone"] == "UTC"
     assert utc["agp"]["bins"][0]["count"] == 1
     assert utc["agp"]["bins"][20]["count"] == 1
     assert utc["agp"]["bins"][4]["count"] == 0
 
-    athens = _summary(readings, timezone="Europe/Athens")
+    athens = _summary(readings, timezone="Europe/Athens", **window)
     assert athens["quality"]["timezone"] == "Europe/Athens"
     assert athens["agp"]["bins"][0]["count"] == 0
     assert athens["agp"]["bins"][4]["count"] == 1
     assert athens["agp"]["bins"][24]["count"] == 1
+
+
+def test_dst_transition_agp_bins_new_york():
+    spring_readings = [
+        _reading(datetime(2026, 3, 8, 6, 45, tzinfo=UTC), 100),
+        _reading(datetime(2026, 3, 8, 7, 15, tzinfo=UTC), 110),
+    ]
+    spring = _summary(
+        spring_readings,
+        timezone="America/New_York",
+        window_start=datetime(2026, 3, 8, tzinfo=UTC),
+        window_end=datetime(2026, 3, 9, tzinfo=UTC),
+    )
+    assert spring["agp"]["bins"][3]["count"] == 1
+    assert spring["agp"]["bins"][4]["count"] == 0
+    assert spring["agp"]["bins"][6]["count"] == 1
+
+    fall_readings = [
+        _reading(datetime(2026, 11, 1, 5, 30, tzinfo=UTC), 100),
+        _reading(datetime(2026, 11, 1, 6, 30, tzinfo=UTC), 110),
+        _reading(datetime(2026, 11, 1, 7, 15, tzinfo=UTC), 120),
+    ]
+    fall = _summary(
+        fall_readings,
+        timezone="America/New_York",
+        window_start=datetime(2026, 11, 1, tzinfo=UTC),
+        window_end=datetime(2026, 11, 2, tzinfo=UTC),
+    )
+    assert fall["agp"]["bins"][3]["count"] == 2
+    assert fall["agp"]["bins"][4]["count"] == 1
 
 
 def test_episodes_contiguous_runs_gap_and_span_rules():
@@ -509,5 +619,21 @@ def test_golden_fixture():
     assert metrics["timeAboveRange"]["veryHigh"]["percent"] == pytest.approx(
         expected["above250Percent"]
     )
+    assert summary["thresholds"] == {
+        "veryLow": fixture["thresholds"]["veryLow"],
+        "low": fixture["thresholds"]["low"],
+        "high": fixture["thresholds"]["high"],
+        "veryHigh": fixture["thresholds"]["veryHigh"],
+        "unit": "mg/dL",
+    }
     assert summary["agp"]["available"] is False
     assert summary["agp"]["reason"] == "insufficient_days"
+    assert summary["agp"]["bins"][0]["count"] == expected["agpBin0Count"]
+    assert summary["agp"]["bins"][0]["mean"] == pytest.approx(expected["agpBin0Mean"])
+    assert summary["agp"]["bins"][1]["count"] == expected["agpBin1Count"]
+    assert summary["agp"]["bins"][1]["mean"] == pytest.approx(expected["agpBin1Mean"])
+    burden = metrics["burden"]
+    assert burden["hypo"]["below54"]["episodes"] == expected["hypoBelow54Episodes"]
+    assert burden["hypo"]["below70"]["episodes"] == expected["hypoBelow70Episodes"]
+    assert burden["hyper"]["above180"]["episodes"] == expected["hyperAbove180Episodes"]
+    assert burden["hyper"]["above250"]["episodes"] == expected["hyperAbove250Episodes"]

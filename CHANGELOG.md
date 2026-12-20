@@ -20,8 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CGM glucose summary analytics API.** Added `GET /api/v1/analytics/cgm`,
   patient-access-checked and tenant/patient scoped over stored
   `fhir_observations` glucose readings. Returns schema-versioned summary
-  metrics in canonical mg/dL (mmol/L converted via glucose molar mass; invalid
-  or unconvertible rows counted as skipped), configurable consensus thresholds
+  metrics in canonical mg/dL (mmol/L converted via glucose molar mass; invalid,
+  non-positive, unconvertible or null-timestamp rows counted as skipped),
+  configurable consensus thresholds
   (defaults 54/70/180/250 mg/dL, validated), sample SD, CV%, time in range,
   time below/above range, hypo/hyper burden with contiguous-run episodes, a
   GMI estimate with reliability flag, 48 × 30-minute AGP modal-day bins in the

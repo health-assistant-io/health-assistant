@@ -15,10 +15,14 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.services.biomarkers.unit_conversion import normalize_unit
+from app.services.biomarkers.unit_conversion import (
+    GLUCOSE_MGDL_PER_MMOLL,
+    normalize_unit,
+    resolve_conversion,
+)
 
 CGM_UNIT = "mg/dL"
-GLUCOSE_MGDL_PER_MMOL = 18.0156
+GLUCOSE_MGDL_PER_MMOL = GLUCOSE_MGDL_PER_MMOLL
 DEFAULT_THRESHOLD_VALUES = {
     "veryLow": 54.0,
     "low": 70.0,
@@ -214,20 +218,31 @@ def _reading_datetime(raw: Any) -> datetime | None:
 
 
 def convert_reading_to_mgdl(value: Any, unit: Any) -> float | None:
-    """Convert one glucose reading to mg/dL, or return None when unusable."""
+    """Convert one glucose reading to mg/dL, or return None when unusable.
+
+    Non-positive, non-finite, non-numeric values and units without a declared
+    glucose conversion are rejected rather than guessed.
+    """
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     number = float(value)
-    if not math.isfinite(number):
+    if not math.isfinite(number) or number <= 0:
         return None
     if not isinstance(unit, str) or not unit.strip():
         return None
     normalized = normalize_unit(unit)
-    if normalized == "mg/dL":
+    if normalized == CGM_UNIT:
         return number
-    if normalized == "mmol/L":
-        return number * GLUCOSE_MGDL_PER_MMOL
-    return None
+    if normalized != "mmol/L":
+        return None
+    conversion = resolve_conversion(normalized, CGM_UNIT, "glucose")
+    if conversion is None:
+        return None
+    multiplier, offset = conversion
+    converted = number * multiplier + offset
+    if not math.isfinite(converted) or converted <= 0:
+        return None
+    return converted
 
 
 def _percent(count: int, total: int) -> float:
@@ -344,6 +359,12 @@ def _agp_bins(readings: list[tuple[datetime, float]], zone: ZoneInfo) -> list[di
     return bins
 
 
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 def build_cgm_summary(
     readings: Iterable[Mapping[str, Any]],
     *,
@@ -353,9 +374,16 @@ def build_cgm_summary(
     timezone: str = "UTC",
     thresholds: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build the computed metrics, AGP and quality blocks for one window."""
+    """Build the computed metrics, AGP and quality blocks for one window.
+
+    Readings outside ``[window_start, window_end]`` are ignored; readings with a
+    missing timestamp, unusable/non-positive value or unconvertible unit are
+    counted in ``skippedReadings``.
+    """
     if days_in_window < 1:
         raise ValueError("days_in_window must be a positive integer")
+    start_utc = _as_utc(window_start)
+    end_utc = _as_utc(window_end)
     timezone_name, zone = resolve_timezone(timezone)
     if thresholds is None:
         resolved_thresholds = resolve_thresholds()
@@ -374,8 +402,13 @@ def build_cgm_summary(
             skipped += 1
             continue
         timestamp = _reading_datetime(reading.get("effective_datetime"))
+        if timestamp is None:
+            skipped += 1
+            continue
+        if timestamp < start_utc or timestamp > end_utc:
+            continue
         value = convert_reading_to_mgdl(reading.get("value"), reading.get("unit"))
-        if timestamp is None or value is None:
+        if value is None:
             skipped += 1
             continue
         valid.append((timestamp, value, index))
