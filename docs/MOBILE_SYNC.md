@@ -172,9 +172,10 @@ sections:
 attempts a signed bridge `GET /catalog` refresh on every open and via the
 refresh action (single in-flight guard). A successful answer updates the
 device catalog and the installed/enabled/revoked/incompatible/T1
-core-upgrade overlay, cached per server in encrypted storage (keyed by the
-response's `catalogEtag`/`catalogVersion`; cleared on connection purge or
-server change). A 6-hour TTL only seeds the pre-refresh stale marker; a
+core-upgrade overlay, cached per server in app-private DataStore storage
+(the app-private `ha_device_catalog` preferences store; not encrypted, keyed
+by the response's `catalogEtag`/`catalogVersion`; cleared on connection purge
+or server change). A 6-hour TTL only seeds the pre-refresh stale marker; a
 failed refresh marks the cached overlay stale immediately and keeps the
 last-good overlay; the bundled catalog stays the silent fallback whenever
 the route is absent, the server's `BRIDGE_CATALOG_ENABLED` kill-switch is off

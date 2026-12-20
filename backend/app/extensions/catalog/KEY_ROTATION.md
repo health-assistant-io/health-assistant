@@ -162,8 +162,9 @@ If a signing private key is suspected or confirmed compromised:
 
 A revocation selector is `{id, version?, manifestDigest?, reasonKey,
 revokedAt}`: `id` is required (`^[a-z][a-z0-9-]{2,39}$`) and covers all
-versions; `id` + `manifestDigest` (64-hex) and/or `version` (semver) narrows
-it to one content version; `reasonKey` is required
+versions; optionally **one** of `manifestDigest` (64-hex) **or** `version`
+(semver) narrows it to one content version — supplying both selectors
+together is refused (`catalog_revocation_invalid`); `reasonKey` is required
 (`^[a-z][a-z0-9_]{0,63}$`) and is a host i18n key with a generic English
 fallback; `revokedAt` is required RFC 3339 UTC. Duplicate selectors are
 refused.

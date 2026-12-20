@@ -180,9 +180,12 @@ response budget is **≤256 KiB** — an oversize catalog answers typed
 `503 catalog_unavailable`. Resolution failure (bad bundled signature/baseline)
 answers the same typed `503 catalog_unavailable`, never a stack trace.
 
-**Caching & compatibility:** servers may answer `Cache-Control: private,
-max-age=300` (never shared caching); conditional `If-None-Match` is optional
-and the ETag is `catalogEtag`. Unknown response fields are **ignored** (all
+**Caching & compatibility:** the route and proxy currently emit no
+`Cache-Control` header; a future server may optionally answer
+`Cache-Control: private, max-age=300` (never shared caching). Conditional
+`If-None-Match` is optional and the ETag is `catalogEtag`. Clients should
+cache by `catalogEtag`/`catalogVersion` rather than relying on response
+header caching. Unknown response fields are **ignored** (all
 SDK model layers decode with extra-field tolerance). An old core that lacks
 the route returns `404/400 feature_disabled` or omits `surface_flags.catalog`;
 the client treats it as `ServerFeatures.Unreported` and keeps its bundled

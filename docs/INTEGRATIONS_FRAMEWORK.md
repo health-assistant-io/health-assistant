@@ -224,7 +224,9 @@ the ranked device list, provenance and verify-before-shipping flags are in the
 device catalog (`schemaVersion: 1`, `updated: YYYY-MM-DD`, 32 devices across
 six categories: `wearables`, `rings_bands`, `blood_pressure`, `scales_body`,
 `cgm_glucose`, `oximetry_thermometry`; ranked within each category by the
-research note). Status lives on the **route**, never on the device: a device
+research note). The catalog is capped at ≤200 devices and ≤8 routes per
+device (with bounded ids, aliases and string lengths). Status lives on the
+**route**, never on the device: a device
 carries `id`, `vendor`, `model`, `category`, `aliases`, `availability`
 (`available | planned`), `routes[]`, optional `companionApps` per platform
 (`{packageId, storeUrl}`), optional bundled `icon` asset id and plain-text
@@ -283,8 +285,9 @@ block_private_ranges=True)` (the product's `INTEGRATION_ALLOW_PRIVATE` /
 `INTEGRATION_ALLOWED_HOSTS` / `INTEGRATION_BLOCK_PRIVATE_RANGES` hatches never
 apply), exact-host domain scope, DNS-rebinding pinning, redirect revalidation
 (max 2), robots/rate limits, a persistent per-host token bucket (documented
-per-process; manual admin refreshes are also throttled by a DB-backed minimum
-interval), JSON content-type required, 512 KiB response cap and a non-empty
+per-process; manual admin refreshes are also throttled by a DB-backed 60 s
+minimum interval between catalog checks measured from `lastCheckedAt`), JSON
+content-type required, 512 KiB response cap and a non-empty
 preflight resolution; every HTTP failure/truncation/schema/signature refusal
 is typed, audited and leaves the last-good cache untouched. The guarded fetch
 and verification run before taking the `FOR UPDATE` row lock; the writer then
@@ -294,8 +297,10 @@ if the source URL/mode changed. Conditional GET (`ETag`/`Last-Modified`) treats
 
 Documents are ordered by `(UTC-normalized generatedAt, catalogVersion)`:
 strictly newer replaces; an equal key with the same digest is an idempotent
-no-op (`lastCheckedAt` only); an equal key with a different digest is refused
-`catalog_conflict`; an older key is refused `catalog_stale`. Only an explicit
+no-op (`lastCheckedAt` only) for a remote refresh — an identical offline
+import also switches `source.mode` to `offline` and clears `sourceUrl`; an
+equal key with a different digest is refused `catalog_conflict`; an older key
+is refused `catalog_stale`. Only an explicit
 SYSTEM_ADMIN offline import with `force=true` may install an older/conflicting
 document (`integration_catalog.import_forced`). Every accepted document merges
 its `revocations[]` into the monotone `state.knownRevocations` high-water set
@@ -316,10 +321,17 @@ single-flight lock `integration_catalog:refresh` (`SET token NX EX 300`,
 compare-and-delete release of the worker's own token; a held lock skips the
 tick). Admin operations (`GET/POST /api/v1/admin/integrations/catalog/{source,
 refresh,import,reset}`) are SYSTEM_ADMIN-only (session + CSRF, existing admin
-route policy), audited and use the same locks, caps and verification path.
-Manual `POST /api/v1/admin/integrations/catalog/refresh` additionally enforces
-a DB-backed **60 s minimum interval** between admin refreshes (`429
-catalog_refresh_rate_limited` while within it); a held lock answers `409
+route policy) and audited. `POST .../refresh` takes the Redis
+`integration_catalog:refresh` single-flight lock; all four serialize their
+state writes on the `SELECT … FOR UPDATE` `integration_catalog_state` row
+lock. Source update and reset mutate config/state only (no document
+verification); import verifies a bounded signed document through the same
+caps and verification path as a remote fetch; none holds the row lock across
+network I/O. Manual `POST /api/v1/admin/integrations/catalog/refresh`
+additionally enforces a DB-backed **60 s minimum interval between catalog
+checks**, measured from `state.lastCheckedAt` (updated by any refresh
+success/failure and by an import; `429 catalog_refresh_rate_limited` while
+within it); a held lock answers `409
 catalog_refresh_locked`, a non-remote source `409 catalog_refresh_not_configured`,
 and a source changed mid-fetch `409 catalog_source_changed` (retry). The only
 other per-host throttle is the in-process persistent token bucket (6 requests
@@ -359,7 +371,9 @@ verified last-good catalog until a new verified fetch replaces it.
   true, skipping while `lastCheckedAt` is within `refreshIntervalMinutes`
   (120 s tolerance). A held Redis lock skips the tick.
 - A manual `POST .../catalog/refresh` is synchronous, single-flight and
-  throttled to one per 60 s (`429 catalog_refresh_rate_limited`); conditional
+  throttled to a 60 s minimum interval between catalog checks, measured from
+  `state.lastCheckedAt` — updated by any refresh success/failure and by an
+  import (`429 catalog_refresh_rate_limited` while within it); conditional
   GET (`ETag`/`Last-Modified`) treats `304` as success and updates only
   `lastCheckedAt`.
 - Every HTTP/transport/format/signature/schema/ordering/cap failure is typed,
@@ -444,9 +458,10 @@ lifecycle actions: `integration.catalog_install`, `integration.consent_recorded`
   operation.
 - **Per-process refresh throttle:** the 6 req/min token bucket is in-process
   (each worker process keeps its own bucket); cross-process manual refresh
-  throughput is bounded by the DB-backed 60 s minimum interval and the Redis
-  single-flight lock, and a Redis outage degrades single-flight to
-  best-effort (row locking still serializes state writes).
+  throughput is bounded by the DB-backed 60 s minimum interval between
+  catalog checks and the Redis single-flight lock, and a Redis outage
+  degrades single-flight to best-effort (row locking still serializes state
+  writes).
 - **T1 update notice is display-only:** a newer catalog version for a bundled
   integration reports `updateAvailable` / `requiresCoreUpgrade`; there is no
   in-place update/rollback — the newer code arrives only with a core upgrade.

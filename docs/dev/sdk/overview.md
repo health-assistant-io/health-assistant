@@ -58,12 +58,13 @@ deployment needs them and they hold clinical law (tenant isolation, audit,
 FHIR validation). Don't reach for an extension to add a utility endpoint —
 extensions exist to move *external* data in and out.
 
-**Imported extensions (git sources) are not part of health's host profile
-today** — the steady state is bundled-only, admin-curated. An extension
-author is effectively a contributor to this repo, which is why the authoring
-bar is "reviewed with the product". External clients meet the *already
-written* surface: the bridge kind and its client SDKs are how outside
-parties join the data — see the
+**Imported extensions (git sources) are not enabled on health's host profile
+today** — the steady state is admin-curated bundled T1 plus T3-MCP (git
+import deferred; T2 refused by the host profile). An extension author is
+effectively a contributor to this repo, which is why the authoring bar is
+"reviewed with the product". External clients meet the *already written*
+surface: the bridge kind and its client SDKs are how outside parties join
+the data — see the
 [bridge recipe](examples-and-use-cases.md#recipe-5--the-bridge-as-the-mobile-headless-transport)
 and the per-SDK quickstarts under `integrations/health-assistant-bridge/`.
 

@@ -15,9 +15,11 @@ at [What you grant when you connect](../../user/integration-security.md).
 
 Two load-bearing rules:
 
-- **Imported third-party code never runs in-process on health** — there
-  is no import path; health's extension surface is reviewed product code.
-  External parties connect over the wire (bridge/webhook) instead.
+- **Imported third-party code never runs in-process on health** — T2 is
+  refused by the host profile and git import is deferred; health's
+  production extension surface is reviewed product code (bundled T1 plus
+  T3-MCP through the MCP client). External parties connect over the wire
+  (bridge/webhook) instead.
 - **What an extension may do is declared in its manifest and gated at
   registration** — an undeclared capability is never called, and the
   tool risk classes (`read-only` / `state-changing` / `destructive`) are
@@ -136,8 +138,12 @@ database handle.
 - **Redirects re-validated** — an upstream that hops through an
   undeclared CDN host fails `net-denied`; add the host to
   `INTEGRATION_ALLOWED_HOSTS` or the declared domains.
-- **The cooldown key is Redis-backed** — with Redis down the sync skips
-  the cooldown and degrades to the per-instance `sync_interval` throttle.
+- **Backoff and the circuit breaker are data, not a Redis key** — a
+  rate-limited or failed run writes `next_retry_at` and
+  `consecutive_failures` on the instance's `integration_sync_state` rows
+  (the beat and manual probe read those columns; there is no cooldown key).
+  With Redis down only the single-flight sync lock degrades to best-effort;
+  the backoff/circuit state still applies.
 - **Categorical vs quantity are exclusive** — the last `set_value*` wins;
   a `value_string` on a STATE biomarker dies in the hard validator.
 - **Notifications must never raise** — swallow and return `[]`; one bad
