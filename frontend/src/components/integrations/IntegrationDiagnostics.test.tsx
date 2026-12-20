@@ -157,6 +157,24 @@ describe('IntegrationDiagnostics', () => {
     expect(blocks).not.toContain('Retry scheduled');
   });
 
+  it('renders dashes/unknown labels for absent stream, run and circuit fields', async () => {
+    vi.mocked(integrationService.getDiagnostics).mockResolvedValue({
+      integrationId: 'inst-1',
+      status: 'ACTIVE',
+      requestCount: 0,
+      lastRun: { status: 'success' },
+      circuit: { consecutive_failures: 2 },
+      streams: [{ stream: 'measures' }],
+    });
+    render(<IntegrationDiagnostics integrationId="inst-1" patientId="pat-1" />);
+    await screen.findByTestId('diagnostics-summary');
+    expect(screen.getByTestId('diagnostics-records-synced').textContent).toBe('—');
+    expect(screen.getByTestId('diagnostics-stream-circuit-state').textContent).toBe('—');
+    expect(screen.getByTestId('diagnostics-stream-failures').textContent).toBe('—');
+    expect(screen.getByTestId('diagnostics-circuit-state').textContent).toBe('Unknown state');
+    expect(screen.getByTestId('diagnostics-circuit-state').textContent).not.toBe('Closed');
+  });
+
   it('shows a typed error with retry and recovers', async () => {
     const user = userEvent.setup();
     vi.mocked(integrationService.getDiagnostics)

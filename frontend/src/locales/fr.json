@@ -3794,7 +3794,8 @@
         "pending": "En attente",
         "skipped": "Ignoré",
         "unknown": "Statut inconnu"
-      }
+      },
+      "circuitUnknown": "État inconnu"
     },
     "devices": {
       "title": "Appareils",

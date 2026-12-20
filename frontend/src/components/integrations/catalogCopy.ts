@@ -989,8 +989,9 @@ export function circuitStateLabel(state: string | null | undefined, t: Translate
     case 'half_open':
       return t('integrationCatalog.diagnostics.circuitHalfOpen', 'Half-open');
     case 'closed':
-    default:
       return t('integrationCatalog.diagnostics.circuitClosed', 'Closed');
+    default:
+      return t('integrationCatalog.diagnostics.circuitUnknown', 'Unknown state');
   }
 }
 

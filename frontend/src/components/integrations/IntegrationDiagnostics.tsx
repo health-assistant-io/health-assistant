@@ -226,8 +226,8 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                   <dt className="text-gray-500 dark:text-gray-400">
                     {t('integrationCatalog.diagnostics.recordsSynced', 'Records synced')}
                   </dt>
-                  <dd className="font-medium text-gray-900 dark:text-dark-text">
-                    {typeof lastRun.recordsSynced === 'number' ? lastRun.recordsSynced : 0}
+                  <dd className="font-medium text-gray-900 dark:text-dark-text" data-testid="diagnostics-records-synced">
+                    {numOrDash(lastRun.recordsSynced)}
                   </dd>
                 </div>
                 <div>
@@ -444,8 +444,8 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                       <span className="font-semibold text-gray-900 dark:text-dark-text">
                         {stream.stream || t('integrationCatalog.diagnostics.streamUnknown', 'Stream')}
                       </span>
-                      <span className="inline-flex rounded-full border border-gray-200 px-2 py-0.5 dark:border-dark-border">
-                        {circuitStateLabel(stream.circuit_state, t)}
+                      <span className="inline-flex rounded-full border border-gray-200 px-2 py-0.5 dark:border-dark-border" data-testid="diagnostics-stream-circuit-state">
+                        {stream.circuit_state ? circuitStateLabel(stream.circuit_state, t) : '—'}
                       </span>
                     </div>
                     <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
@@ -465,7 +465,7 @@ const IntegrationDiagnostics: React.FC<Props> = ({
                         <dt className="text-gray-500 dark:text-gray-400">
                           {t('integrationCatalog.diagnostics.streamFailures', 'Failures')}
                         </dt>
-                        <dd>{typeof stream.consecutive_failures === 'number' ? stream.consecutive_failures : 0}</dd>
+                        <dd data-testid="diagnostics-stream-failures">{numOrDash(stream.consecutive_failures)}</dd>
                       </div>
                       <div>
                         <dt className="text-gray-500 dark:text-gray-400">

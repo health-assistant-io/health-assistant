@@ -77,6 +77,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
   const [repairError, setRepairError] = useState<string | null>(null);
   const stepRef = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
+  const repairInFlightRef = useRef(false);
 
   useEffect(() => {
     setStep(initialStep);
@@ -114,6 +115,16 @@ const CatalogInstallFlow: React.FC<Props> = ({
     .filter((item): item is { link: (typeof item)['link']; href: string } => Boolean(item.href));
   const hasDocs = isSafeSameOriginPath(entry.docs);
   const reasonKey = entryStatus.reasonKey ?? (entryStatus.revoked ? 'revoked' : entryStatus.incompatible ? 'incompatible' : null);
+
+  useEffect(() => {
+    if (
+      entryStatus.installed &&
+      !repair &&
+      (step === 'permissions' || step === 'configure')
+    ) {
+      setStep('details');
+    }
+  }, [entryStatus.installed, repair, step]);
 
   const steps: { id: Step; label: string }[] = [
     { id: 'details', label: t('integrationCatalog.flow.steps.details', 'Details') },
@@ -379,20 +390,36 @@ const CatalogInstallFlow: React.FC<Props> = ({
             </section>
           )}
 
-          {step === 'permissions' && (
+          {step === 'permissions' && (repair || !entryStatus.installed) && (
             <div data-testid="flow-step-permissions">
+              {repairing && (
+                <p
+                  role="status"
+                  className="mb-2 text-sm text-gray-500 dark:text-gray-400"
+                  data-testid="flow-repairing"
+                >
+                  {t('integrationCatalog.list.resuming', 'Resuming…')}
+                </p>
+              )}
               <ConsentPermissionsStep
                 domain={domain}
                 missingCapabilities={missing}
                 initialPayload={missing.length > 0 ? null : consentPayload}
+                busy={repairing}
                 onBack={repair ? onClose : () => setStep('details')}
                 onCompleted={(payload) => {
                   setConsentPayload(payload);
                   setMissing([]);
+                  if (entryStatus.installed && !repair) {
+                    setStep('details');
+                    return;
+                  }
                   if (repair) {
+                    if (repairInFlightRef.current) return;
+                    repairInFlightRef.current = true;
+                    setRepairing(true);
+                    setRepairError(null);
                     void (async () => {
-                      setRepairing(true);
-                      setRepairError(null);
                       try {
                         await integrationService.resumeIntegration(
                           repair.instanceId,
@@ -412,6 +439,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
                                 ),
                         );
                       } finally {
+                        repairInFlightRef.current = false;
                         setRepairing(false);
                       }
                     })();
@@ -423,7 +451,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
             </div>
           )}
 
-          {step === 'configure' && (
+          {step === 'configure' && (repair || !entryStatus.installed) && (
             <section className="space-y-4" data-testid="flow-step-configure">
               <h3 className="text-base font-semibold text-gray-900 dark:text-white">
                 {t('integrationCatalog.flow.configureTitle', 'Configure {{name}}', { name: title })}

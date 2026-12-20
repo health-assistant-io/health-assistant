@@ -275,6 +275,8 @@ describe('catalogCopy host dictionaries and policy helpers', () => {
     expect(circuitStateLabel('open', t)).toBe('Open');
     expect(circuitStateLabel('half_open', t)).toBe('Half-open');
     expect(circuitStateLabel('closed', t)).toBe('Closed');
+    expect(circuitStateLabel(undefined, t)).toBe('Unknown state');
+    expect(circuitStateLabel('mystery', t)).toBe('Unknown state');
     expect(deletedRetentionLabel('integration_credentials', t)).toContain('credentials');
     expect(deletedRetentionLabel('mystery_id', t)).toBe('Other integration data is deleted');
     expect(retainedRetentionLabel('revoked_share_links', t)).toContain('Share links');

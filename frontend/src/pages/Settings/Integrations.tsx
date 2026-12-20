@@ -59,6 +59,7 @@ const Integrations: React.FC = () => {
   const { currentPatient } = usePatientStore();
   const requestSeq = useRef(0);
   const mountedRef = useRef(true);
+  const catalogRef = useRef<CatalogPayload | null>(null);
   const [catalog, setCatalog] = useState<CatalogPayload | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<string | null>(null);
@@ -86,11 +87,13 @@ const Integrations: React.FC = () => {
     const silent = options.silent === true;
     const requestId = ++requestSeq.current;
     const active = () => mountedRef.current && requestId === requestSeq.current;
-    if (!silent) setCatalogLoading(true);
-    if (active()) {
+    const wasFallbackMode = catalogRef.current === null;
+    if (!silent) {
+      setCatalogLoading(true);
       setCatalogError(null);
       setCatalogUnavailable(false);
     }
+    const refreshFallback = async () => loadFallback(targetPatientId, requestId);
     try {
       const payload = await integrationService.getCatalog(targetPatientId);
       if (!active()) return;
@@ -100,7 +103,10 @@ const Integrations: React.FC = () => {
         !payload.catalog ||
         !Array.isArray(payload.catalog.integrations)
       ) {
-        if (silent) return;
+        if (silent) {
+          if (wasFallbackMode) await refreshFallback();
+          return;
+        }
         setCatalogUnavailable(true);
         setCatalogError(
           t(
@@ -108,16 +114,28 @@ const Integrations: React.FC = () => {
             'The official integration catalog is unavailable right now.',
           ),
         );
+        catalogRef.current = null;
         setCatalog(null);
-        await loadFallback(targetPatientId, requestId);
+        await refreshFallback();
       } else {
+        catalogRef.current = payload;
         setCatalog(payload);
+        if (silent) {
+          setCatalogError(null);
+          setCatalogUnavailable(false);
+        }
         setFallbackAvailable([]);
         setFallbackActive([]);
+        if (silent && wasFallbackMode) {
+          await refreshFallback();
+        }
       }
     } catch (error) {
       if (!active()) return;
-      if (silent) return;
+      if (silent) {
+        if (wasFallbackMode) await refreshFallback();
+        return;
+      }
       const info = errorDetailOf(error);
       const unavailable = info.code === 'catalog_unavailable' || info.status === 503;
       setCatalogUnavailable(unavailable);
@@ -132,8 +150,9 @@ const Integrations: React.FC = () => {
               'Could not load the official integration catalog.',
             ),
       );
+      catalogRef.current = null;
       setCatalog(null);
-      await loadFallback(targetPatientId, requestId);
+      await refreshFallback();
     } finally {
       if (active() && !silent) setCatalogLoading(false);
     }
@@ -152,8 +171,6 @@ const Integrations: React.FC = () => {
     } catch (error) {
       if (!active()) return;
       console.error('Failed to load fallback integrations', error);
-      setFallbackAvailable([]);
-      setFallbackActive([]);
     }
   };
 
@@ -280,8 +297,13 @@ const Integrations: React.FC = () => {
         instanceId: pendingRepair.instanceId,
         patientId: currentPatient.id,
       });
+      setPageError(null);
+      setPageFix(null);
     }
     setPendingRepair(null);
+    if (locationRepair) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingRepair, catalog, catalogEntries, currentPatient]);
 
@@ -323,11 +345,14 @@ const Integrations: React.FC = () => {
         if (entry && currentPatient) {
           setPageFix({
             label: t('integrationCatalog.list.reviewPermissions', 'Review permissions'),
-            onFix: () =>
+            onFix: () => {
+              setPageError(null);
+              setPageFix(null);
               openFlow(entry, 'permissions', info.missingCapabilities ?? [], {
                 instanceId: instance.id,
                 patientId: currentPatient.id,
-              }),
+              });
+            },
           });
         }
       } else if (
@@ -447,7 +472,10 @@ const Integrations: React.FC = () => {
 
       {catalog && (
         <>
-          <div className="mb-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-dark-border dark:bg-dark-surface">
+          <div
+            id="your-integrations"
+            className="mb-8 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm dark:border-dark-border dark:bg-dark-surface"
+          >
             <div className="border-b border-gray-200 px-4 py-5 dark:border-dark-border sm:px-6">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {t('integrationCatalog.catalog.yourTitle', 'Your Integrations')}
@@ -663,6 +691,8 @@ const Integrations: React.FC = () => {
           }}
           onChanged={() => {
             setInstallingId(null);
+            setPageError(null);
+            setPageFix(null);
             void loadData({ silent: true });
           }}
         />

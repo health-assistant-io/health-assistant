@@ -3955,7 +3955,8 @@
         "pending": "Pendiente",
         "skipped": "Omitido",
         "unknown": "Estado desconocido"
-      }
+      },
+      "circuitUnknown": "Estado desconocido"
     },
     "devices": {
       "title": "Dispositivos",

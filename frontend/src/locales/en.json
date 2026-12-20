@@ -3634,7 +3634,8 @@
         "pending": "Pending",
         "skipped": "Skipped",
         "unknown": "Unknown status"
-      }
+      },
+      "circuitUnknown": "Unknown state"
     },
     "devices": {
       "title": "Devices",

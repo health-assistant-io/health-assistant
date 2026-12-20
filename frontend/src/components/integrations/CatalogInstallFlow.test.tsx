@@ -219,6 +219,59 @@ describe('CatalogInstallFlow — Details → Permissions → Configure → Done'
     expect(screen.getByTestId('flow-step-done').textContent).toContain('Withings is enabled');
   });
 
+  it('structurally blocks permissions/configure for an installed entry without a repair target', async () => {
+    const first = setup({
+      entry: entry({ installed: true, enabled: false }),
+      initialStep: 'configure',
+    });
+    expect(await screen.findByTestId('flow-step-details')).toBeTruthy();
+    expect(screen.queryByTestId('flow-step-configure')).toBeNull();
+    expect(screen.queryByTestId('embedded-config-flow')).toBeNull();
+    expect(screen.getByTestId('flow-details-continue').hasAttribute('disabled')).toBe(true);
+    first.unmount();
+
+    setup({
+      entry: entry({ installed: true, enabled: false }),
+      initialStep: 'permissions',
+    });
+    expect(await screen.findByTestId('flow-step-details')).toBeTruthy();
+    expect(screen.queryByTestId('flow-step-permissions')).toBeNull();
+    expect(integrationService.getConsent).not.toHaveBeenCalled();
+  });
+
+  it('does not double-submit resume while a repair is in flight', async () => {
+    const user = userEvent.setup();
+    let resolveResume: (value: { status: string }) => void = () => undefined;
+    vi.mocked(integrationService.getConsent).mockResolvedValue(consent);
+    vi.mocked(integrationService.recordConsent).mockResolvedValue({
+      ...consent,
+      decisions: { sync: 'granted', secrets: 'granted' },
+    });
+    vi.mocked(integrationService.resumeIntegration).mockReturnValue(
+      new Promise((resolve) => {
+        resolveResume = resolve;
+      }),
+    );
+    setup({
+      entry: entry({ installed: true, enabled: false }),
+      initialStep: 'permissions',
+      repair: { instanceId: 'inst-2', patientId: 'pat-1' },
+    });
+    await screen.findByTestId('permission-row-sync');
+    await user.click(screen.getByTestId('consent-save'));
+    await waitFor(() =>
+      expect(integrationService.resumeIntegration).toHaveBeenCalledTimes(1),
+    );
+    const saveButton = screen.getByTestId('consent-save') as HTMLButtonElement;
+    await waitFor(() => expect(saveButton.disabled).toBe(true));
+    fireEvent.click(saveButton);
+    fireEvent.click(saveButton);
+    expect(integrationService.resumeIntegration).toHaveBeenCalledTimes(1);
+    resolveResume({ status: 'ACTIVE' });
+    expect(await screen.findByTestId('flow-step-done')).toBeTruthy();
+    expect(integrationService.resumeIntegration).toHaveBeenCalledTimes(1);
+  });
+
   it('walks the full install flow and refreshes on success', async () => {
     const user = userEvent.setup();
     const onChanged = vi.fn();

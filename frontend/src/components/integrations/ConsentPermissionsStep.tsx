@@ -16,6 +16,7 @@ interface Props {
   domain: string;
   missingCapabilities?: string[];
   initialPayload?: ConsentPayload | null;
+  busy?: boolean;
   onBack?: () => void;
   onCompleted: (payload: ConsentPayload) => void;
 }
@@ -33,6 +34,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
   domain,
   missingCapabilities = EMPTY_CAPABILITIES,
   initialPayload = null,
+  busy = false,
   onBack,
   onCompleted,
 }) => {
@@ -117,9 +119,10 @@ const ConsentPermissionsStep: React.FC<Props> = ({
   };
 
   const allGranted = capabilities.every((capability) => decisions[capability] !== 'denied');
+  const isBusy = saving || busy;
 
   const save = async () => {
-    if (!payload || saving) return;
+    if (!payload || isBusy) return;
     const echo = payload.echo;
     if (!echo) {
       setSaveError(t('integrationCatalog.flow.missingEcho', 'The permission echo is missing. Reload permissions.'));
@@ -320,7 +323,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
                     aria-label={t('integrationCatalog.flow.permissionSwitch', 'Allow: {{name}}', {
                       name: label,
                     })}
-                    disabled={saving}
+                    disabled={isBusy}
                     onClick={() => toggle(capability, !granted)}
                     data-testid={`permission-switch-${capability}`}
                     className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 ${
@@ -376,13 +379,13 @@ const ConsentPermissionsStep: React.FC<Props> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-dark-border">
         <div>
           {onBack && (
-            <Button variant="ghost" size="sm" onClick={onBack} disabled={saving}>
+            <Button variant="ghost" size="sm" onClick={onBack} disabled={isBusy}>
               <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" />
               {t('integrationCatalog.flow.back', 'Back')}
             </Button>
           )}
         </div>
-        <Button onClick={() => void save()} disabled={saving || !payload} data-testid="consent-save">
+        <Button onClick={() => void save()} disabled={isBusy || !payload} data-testid="consent-save">
           {saving
             ? t('integrationCatalog.flow.permissionsSaving', 'Saving permissions…')
             : t('integrationCatalog.flow.permissionsSave', 'Save permissions and continue')}

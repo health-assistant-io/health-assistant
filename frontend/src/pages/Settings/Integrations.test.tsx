@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -295,13 +296,41 @@ function ListProbe() {
   );
 }
 
+function LocationStateProbe() {
+  const location = useLocation();
+  return (
+    <div data-testid="location-state">{JSON.stringify(location.state ?? null)}</div>
+  );
+}
+
+function RemountableIntegrations() {
+  const [mountKey, setMountKey] = useState(0);
+  return (
+    <div>
+      <button type="button" onClick={() => setMountKey((key) => key + 1)}>
+        remount integrations
+      </button>
+      <LocationStateProbe />
+      <Integrations key={mountKey} />
+    </div>
+  );
+}
+
 function appElement(
   initialEntry: string | { pathname: string; state?: unknown } = '/settings/integrations',
 ) {
   return (
     <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
-        <Route path="/settings/integrations" element={<Integrations />} />
+        <Route
+          path="/settings/integrations"
+          element={
+            <>
+              <Integrations />
+              <LocationStateProbe />
+            </>
+          }
+        />
         <Route path="/settings/integrations/:id" element={<DetailProbe />} />
         <Route path="/settings/integrations/probe-list" element={<ListProbe />} />
       </Routes>
@@ -533,14 +562,29 @@ describe('Integrations page (catalog-driven)', () => {
       decisions: {},
       echo: { digest: 'a'.repeat(64), capabilities: ['sync', 'secrets'], version: '1.1.0' },
     });
+    vi.mocked(integrationService.recordConsent).mockResolvedValue({
+      extensionId: 'withings',
+      domain: 'withings',
+      version: '1.1.0',
+      manifestDigest: 'a'.repeat(64),
+      capabilities: ['sync', 'secrets'],
+      dataClasses: ['observation'],
+      decisions: { sync: 'granted', secrets: 'granted' },
+      echo: { digest: 'a'.repeat(64), capabilities: ['sync', 'secrets'], version: '1.1.0' },
+    });
     await user.click(screen.getByTestId('integration-instance-toggle-inst-2'));
     const alert = await screen.findByTestId('integrations-page-error');
     expect(alert.textContent).toContain('Grant all required permissions');
     await user.click(screen.getByTestId('integrations-page-error-fix'));
     const flow = await screen.findByTestId('catalog-install-flow');
     expect(flow.getAttribute('data-step')).toBe('permissions');
+    expect(screen.queryByTestId('integrations-page-error')).toBeNull();
     expect(await screen.findByTestId('missing-capabilities-alert')).toBeTruthy();
     expect(screen.getByTestId('permission-row-sync').getAttribute('data-highlighted')).toBe('true');
+    vi.mocked(integrationService.resumeIntegration).mockResolvedValue({ status: 'ACTIVE' });
+    await user.click(screen.getByTestId('consent-save'));
+    expect(await screen.findByTestId('flow-step-done')).toBeTruthy();
+    expect(screen.queryByTestId('integrations-page-error')).toBeNull();
   });
 
   it('surfaces a revoked resume error with retry instead of the raw reason key', async () => {
@@ -604,6 +648,9 @@ describe('Integrations page (catalog-driven)', () => {
     const flow = await screen.findByTestId('catalog-install-flow');
     expect(flow.getAttribute('data-step')).toBe('permissions');
     expect(await screen.findByTestId('missing-capabilities-alert')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId('location-state').textContent).toBe('null'),
+    );
     await user.click(screen.getByTestId('consent-save'));
     await waitFor(() =>
       expect(integrationService.resumeIntegration).toHaveBeenCalledWith('inst-2', 'pat-1'),
@@ -611,6 +658,160 @@ describe('Integrations page (catalog-driven)', () => {
     expect(integrationService.submitConfigFlow).not.toHaveBeenCalled();
     expect(integrationService.getConfigFlow).not.toHaveBeenCalled();
     expect(await screen.findByTestId('flow-step-done')).toBeTruthy();
+  });
+
+  it('clears repair route state so remounting does not reopen the Permissions modal', async () => {
+    const user = userEvent.setup();
+    vi.mocked(integrationService.getCatalog).mockResolvedValue(catalog);
+    vi.mocked(integrationService.getAvailable).mockResolvedValue(available);
+    vi.mocked(integrationService.getActive).mockResolvedValue(fallbackActive);
+    vi.mocked(integrationService.getCatalogAsset).mockRejectedValue(new Error('404'));
+    vi.mocked(integrationService.getConsent).mockResolvedValue({
+      extensionId: 'withings',
+      domain: 'withings',
+      version: '1.1.0',
+      manifestDigest: 'a'.repeat(64),
+      capabilities: ['sync', 'secrets'],
+      dataClasses: ['observation'],
+      decisions: {},
+      echo: { digest: 'a'.repeat(64), capabilities: ['sync', 'secrets'], version: '1.1.0' },
+    });
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: '/settings/integrations',
+            state: {
+              openPermissions: {
+                domain: 'withings',
+                instanceId: 'inst-2',
+                missingCapabilities: ['sync'],
+              },
+            },
+          },
+        ]}
+      >
+        <Routes>
+          <Route path="/settings/integrations" element={<RemountableIntegrations />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByTestId('catalog-install-flow')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId('location-state').textContent).toBe('null'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByTestId('catalog-install-flow')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'remount integrations' }));
+    await screen.findByTestId('catalog-integrations-section');
+    expect(screen.queryByTestId('catalog-install-flow')).toBeNull();
+  });
+
+  it('shows a message and does not navigate or open a flow when several instances match', async () => {
+    const user = userEvent.setup();
+    const multiCatalog: CatalogPayload = {
+      ...catalog,
+      overlay: {
+        patientId: 'pat-1',
+        installed: [
+          {
+            id: 'inst-a',
+            domain: 'webhook',
+            instance_name: 'Webhook A',
+            status: 'ACTIVE',
+            last_synced_at: null,
+            sync_status: { status: 'ok', consecutive_failures: 0 },
+          },
+          {
+            id: 'inst-b',
+            domain: 'webhook',
+            instance_name: 'Webhook B',
+            status: 'ACTIVE',
+            last_synced_at: null,
+            sync_status: { status: 'ok', consecutive_failures: 0 },
+          },
+        ],
+      },
+    };
+    vi.mocked(integrationService.getCatalog).mockResolvedValue(multiCatalog);
+    vi.mocked(integrationService.getAvailable).mockResolvedValue(available);
+    vi.mocked(integrationService.getActive).mockResolvedValue(fallbackActive);
+    render(appElement());
+    await screen.findByTestId('catalog-integrations-section');
+    expect(document.getElementById('your-integrations')).toBeTruthy();
+    await user.click(screen.getByTestId('catalog-action-webhook'));
+    expect(screen.getByTestId('integrations-page-status').textContent).toContain(
+      'several instances',
+    );
+    expect(screen.queryByTestId('detail-page')).toBeNull();
+    expect(screen.queryByTestId('catalog-install-flow')).toBeNull();
+    expect(integrationService.submitConfigFlow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the 503 fallback list and banner when a toggle silently refreshes in fallback mode', async () => {
+    const user = userEvent.setup();
+    const refreshed = fallbackActive.map((instance) =>
+      instance.id === 'inst-2'
+        ? { ...instance, instance_name: 'Kitchen scale refreshed', status: 'ACTIVE' }
+        : instance,
+    );
+    vi.mocked(integrationService.getCatalog).mockRejectedValue({
+      response: { status: 503, data: { detail: { code: 'catalog_unavailable' } } },
+    });
+    vi.mocked(integrationService.getAvailable).mockResolvedValue(available);
+    vi.mocked(integrationService.getActive)
+      .mockResolvedValueOnce(fallbackActive)
+      .mockResolvedValueOnce(refreshed);
+    vi.mocked(integrationService.resumeIntegration).mockResolvedValue({ status: 'ACTIVE' });
+
+    render(appElement());
+    expect(await screen.findByTestId('catalog-unavailable-banner')).toBeTruthy();
+    expect(await screen.findByTestId('integration-instance-inst-2')).toBeTruthy();
+
+    await user.click(screen.getByTestId('integration-instance-toggle-inst-2'));
+    await waitFor(() =>
+      expect(integrationService.resumeIntegration).toHaveBeenCalledWith('inst-2', 'pat-1'),
+    );
+    expect(await screen.findByText('Kitchen scale refreshed')).toBeTruthy();
+    expect(screen.getByTestId('catalog-unavailable-banner')).toBeTruthy();
+    expect(screen.getByTestId('integration-group-webhook')).toBeTruthy();
+    expect(integrationService.getCatalog).toHaveBeenCalledTimes(2);
+    expect(integrationService.getActive).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the 503 fallback list and banner when uninstall silently refreshes in fallback mode', async () => {
+    const user = userEvent.setup();
+    const afterDelete = fallbackActive.filter((instance) => instance.id !== 'inst-2');
+    vi.mocked(integrationService.getCatalog).mockRejectedValue({
+      response: { status: 503, data: { detail: { code: 'catalog_unavailable' } } },
+    });
+    vi.mocked(integrationService.getAvailable).mockResolvedValue(available);
+    vi.mocked(integrationService.getActive)
+      .mockResolvedValueOnce(fallbackActive)
+      .mockResolvedValueOnce(afterDelete);
+    vi.mocked(integrationService.removeIntegration).mockResolvedValue({
+      message: 'Integration removed successfully.',
+      dataRetention: {
+        deleted: ['integration_instance'],
+        retained: ['stored_observations_and_clinical_records', 'revoked_share_links'],
+      },
+    });
+
+    render(appElement());
+    expect(await screen.findByTestId('catalog-unavailable-banner')).toBeTruthy();
+    await screen.findByTestId('integration-instance-inst-2');
+    await user.click(screen.getByLabelText('Remove: Kitchen scale'));
+    await user.click(await screen.findByTestId('uninstall-confirm'));
+    await waitFor(() =>
+      expect(integrationService.removeIntegration).toHaveBeenCalledWith('inst-2', 'pat-1'),
+    );
+    await waitFor(() => expect(integrationService.getActive).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId('catalog-unavailable-banner')).toBeTruthy();
+    expect(screen.getByTestId('integration-group-webhook')).toBeTruthy();
+    expect(screen.getByTestId('uninstall-retained-list')).toBeTruthy();
+    expect(screen.queryByTestId('integration-instance-inst-2')).toBeNull();
   });
 
   it('ignores an out-of-order old-patient catalog response after a patient switch', async () => {
