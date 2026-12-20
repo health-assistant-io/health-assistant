@@ -81,14 +81,15 @@ def test_cholesterol_mgdl_to_mmoll_uses_the_analyte_molar_mass():
 
 
 def test_glucose_keeps_its_exact_mass_molar_factor():
-    """The glucose pair is unchanged: 90 mg/dL = 4.995 mmol/L (÷18.0182)."""
+    """Glucose uses the 180.156 g/mol factor: 90 mg/dL ≈ 4.996 mmol/L (÷18.0156)."""
     result = normalize_measurement(
         value=90.0,
         unit="mg/dL",
         preferred_unit="mmol/L",
         analyte="glucose-fasting",
     )
-    assert result.value == pytest.approx(4.995, rel=1e-3)
+    assert result.value == pytest.approx(90.0 / 18.0156, rel=1e-6)
+    assert result.value == pytest.approx(4.996, rel=1e-3)
 
 
 def test_ug_per_ml_to_nmol_per_l():

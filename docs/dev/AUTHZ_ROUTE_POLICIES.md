@@ -246,6 +246,7 @@ public docs tree.
 | `GET /api/v1/analytics/anomalies` | `session` | `clinical:read` | `grant` | `analytics` |
 | `GET /api/v1/analytics/available-categories` | `session` | `clinical:read` | `grant` | `analytics` |
 | `GET /api/v1/analytics/category/{category_name}` | `session` | `clinical:read` | `grant` | `analytics` |
+| `GET /api/v1/analytics/cgm` | `session` | `clinical:read` | `grant` | `analytics` |
 | `GET /api/v1/analytics/dashboard` | `session` | `clinical:read` | `grant` | `analytics` |
 | `GET /api/v1/analytics/reference-ranges` | `session` | `clinical:read` | `grant` | `analytics` |
 | `GET /api/v1/analytics/summary` | `session` | `clinical:read` | `grant` | `analytics` |
@@ -957,6 +958,6 @@ public docs tree.
 
 ## Enforcement summary
 
-- 610 routes resolve under the central resolver; 491 session routes enforce a permission + scope at the gate.
+- 611 routes resolve under the central resolver; 492 session routes enforce a permission + scope at the gate.
 - 119 routes are class-mechanism or auth-only self-service (public metadata, auth bootstrap, token principals, WebSockets, per-user self-service).
 - A route that resolves to nothing is denied (fail closed) and fails `scripts/authz_inventory.py check`.

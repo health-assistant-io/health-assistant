@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 529 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
+> 530 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -1377,6 +1377,75 @@ figure writes/deletes and bulk import are `SYSTEM_ADMIN`.
 | `GET` | `/analytics/reference-ranges` | any | — | `{slug → {min, max, unit}}` | Reads each visible biomarker's default reference range from the catalog (not a hardcoded table). Stratified ranges live under `/biomarkers/{id}/reference-ranges`. |
 | `GET` | `/analytics/available-categories` | any | `patient_id?` | `{categories}` | Categories that have completed-document data for the caller/patient. |
 | `GET` | `/analytics/category/{category_name}` | any | `patient_id?` | category data | Per-category rollup. |
+| `GET` | `/analytics/cgm` | any | `patient_id` *, `start_date?`, `end_date?`, `days?="14"`, `biomarker_code?`, `timezone?="UTC"`, `very_low?`, `low?`, `high?`, `very_high?` | CGM summary (`schemaVersion: 1`) | Stored glucose observation summary metrics, hypo/hyper burden episodes and 24-hour AGP bins. See [CGM analytics](#cgm-analytics) below. |
+
+#### CGM analytics
+
+`GET /api/v1/analytics/cgm` reads existing `fhir_observations` glucose rows for
+one patient (tenant-scoped and patient-access checked) and returns pure summary
+statistics — never a diagnosis or treatment recommendation. The response
+carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
+`thresholds`, `metrics`, `agp`, `quality` and `disclaimer`.
+
+- **Window:** `start_date` / `end_date` accept an ISO-8601 date or datetime
+  (naive datetimes are UTC; a date-only `end_date` covers the whole UTC day).
+  When both are omitted, `days` (default `14`, range `1..90`) selects a window
+  ending at the current UTC time. One-sided bounds: when `start_date` is
+  omitted, `start = end − days`; when `end_date` is omitted, `end = now` UTC.
+  Windows must have `start < end` and span at most 90 days. Invalid bounds
+  return `400` with `{detail: {code: "cgm_invalid_window", message}}`.
+- **Source:** canonical unit is **mg/dL**. Stored `mmol/L` readings convert
+  using the glucose molar mass (`mg/dL = mmol/L × 18.0156`); `mg/dL` is used
+  as-is. `value_quantity.unit` is read with a `value_quantity.code` fallback
+  (FHIR UCUM code-only quantities). Rows with a missing timestamp, a
+  missing/non-numeric/non-finite/non-positive value, or an unconvertible unit
+  are skipped and counted in `skippedReadings` rather than guessed; matching
+  observations with `effective_datetime IS NULL` are included in the window
+  query solely for this skipped count. Matching selects rows linked to a
+  resolved biomarker definition id or rows whose LOINC code matches a resolved
+  code regardless of whether `biomarker_id` is set; exact label-text matching
+  is restricted to unmapped rows (`biomarker_id IS NULL`) only when no
+  definition/code match exists (for an unknown slug), so other glucose-coded
+  labs cannot be pulled in by label. `biomarker_code` accepts a LOINC code
+  (e.g. `2339-0`) or slug. When omitted, Blood Glucose (`2339-0`, slugs
+  `glucose`/`blood-glucose`) is preferred using visible definitions first, then
+  patient observations coded `2339-0` (including rows mapped to another
+  definition); only when no `2339-0` definitions or observations exist does
+  the glucose family fall back to `glucose-fasting` (`2345-7`). A window with
+  more than 200,000 glucose rows returns `400` with
+  `{detail: {code: "cgm_reading_limit_exceeded", message}}`.
+- **Thresholds:** defaults are very low `54`, low `70`, high `180`, very high
+  `250` mg/dL; target range is `70–180` inclusive, below/above bands are
+  strict. Request overrides must be finite and satisfy
+  `0 < veryLow < low < high < veryHigh <= 1000`, otherwise `400`
+  `{detail: {code: "cgm_invalid_thresholds", message}}`. `metrics` includes
+  mean glucose, sample standard deviation (n−1), CV% = SD/mean × 100,
+  `timeInRange`, `timeBelowRange`, `timeAboveRange`, and `burden`
+  (`below54`/`below70`/`above180`/`above250`, each with
+  `{percent, minutesPerDay, episodes}`; episodes are contiguous runs of
+  readings beyond the threshold with consecutive readings ≤ 30 minutes apart
+  and span ≥ 15 minutes). The burden object keys are fixed at
+  `below54`/`below70`/`above180`/`above250` even when thresholds are
+  overridden — they evaluate against the configured `veryLow`/`low`/`high`/
+  `veryHigh` values shown in `thresholds`. `minutesPerDay = percent / 100 ×
+  1440`.
+- **GMI estimate:** `GMI% = 3.31 + 0.02392 × mean_mg_dl`, reported with its
+  formula string, distinct local days with data (`days`) and `reliable` when
+  `days >= 14`. It is an estimate from stored readings, not a lab HbA1c.
+- **AGP:** a 24-hour modal day in the requested IANA `timezone` (default
+  `UTC`; invalid names return `400`
+  `{detail: {code: "cgm_invalid_timezone", message}}`) with 48 × 30-minute
+  bins; each bin carries `startMinute`, `endMinute`, `count`, linearly
+  interpolated `p10`/`p25`/`p50`/`p75`/`p90` and `mean` (`null` where empty).
+  AGP is `available: true` only when distinct local days with data ≥ 5 **and**
+  coverage ≥ 70% of expected 5-minute readings (288/day × days in the window);
+  otherwise `available: false` with `reason` `insufficient_days`,
+  `insufficient_coverage` or `no_data`.
+- **Quality & empty windows:** `quality` reports readings, skipped readings,
+  days with data, days in window, coverage% (capped at `100`), first/last
+  reading timestamps and timezone. A window with no valid readings still
+  returns `200` with `metrics: null`, `agp.available: false`,
+  `agp.reason: "no_data"` and zeroed quality counts.
 
 ### `telemetry` — high-frequency wearable/device ingest
 

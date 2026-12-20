@@ -1540,6 +1540,13 @@
     },
     {
       "method": "GET",
+      "name": "get_cgm_analytics_endpoint_api_v1_analytics_cgm_get",
+      "path": "/api/v1/analytics/cgm",
+      "route_class": "session",
+      "source": "router"
+    },
+    {
+      "method": "GET",
       "name": "get_dashboard_endpoint_api_v1_analytics_dashboard_get",
       "path": "/api/v1/analytics/dashboard",
       "route_class": "session",
