@@ -74,7 +74,7 @@
         "Results from different labs auto-convert to a common unit",
         "Every result is scored 0.0–1.0 inside its reference range",
         "Trend charts flag normal versus abnormal values over time",
-        "Stored glucose readings yield time-in-range, GMI estimate, hypo/hyper burden and AGP bands via the analytics API"
+        "Stored glucose readings yield time-in-range, GMI estimate, hypo/hyper burden and AGP bands via the analytics API and the web CGM Analytics tab"
       ],
       "links": [
         {
