@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Signed bridge `GET /catalog` route for the mobile app (ADR-0089 W5).**
+- **Signed bridge `GET /catalog` route for the mobile app.**
   Added `_api_catalog` to the bridge route table (HMAC-authenticated through
   the existing API proxy) behind the new `BRIDGE_CATALOG_ENABLED` kill-switch
   (default off → typed `404 feature_disabled`; advertised as

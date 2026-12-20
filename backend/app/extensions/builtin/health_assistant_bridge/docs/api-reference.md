@@ -113,7 +113,7 @@ A closed set — the server only ever advertises flags from this table:
 | `exam_enrichment` | 2026-10-10 | Enriched exam list/detail — card fields, per-section counts, the `GET /examinations/{id}` detail projection. |
 | `ai_assistant` | R7 Phase 1 | The `/ai/*` chat paths — sessions, messages, non-streaming chat, HITL resolve. |
 | `ai_streaming` | R7 Phase 2 | `POST /ai/chat/stream` (SSE), and since WS4 the HITL continuation `POST /ai/sessions/{id}/resume` (same stream family). |
-| `device_catalog` | ADR-0089 W5 | The signed `GET /catalog` route — verified official integration catalog + embedded device catalog + bound-scope installed overlay. Gate on the route (`404 feature_disabled`) or `surface_flags.catalog`; an older server omits both and the client uses its bundled device catalog. |
+| `device_catalog` | 2026-12-20 | The signed `GET /catalog` route — verified official integration catalog + embedded device catalog + bound-scope installed overlay. Gate on the route (`404 feature_disabled`) or `surface_flags.catalog`; an older server omits both and the client uses its bundled device catalog. |
 
 **Rule:** adding a flag on the server requires updating this table in the
 same commit. Absence is meaningful — a client must treat a missing flag as
@@ -124,13 +124,14 @@ same commit. Absence is meaningful — a client must treat a missing flag as
 ## GET /catalog
 
 Signed official integration catalog + device catalog + the bridge instance's
-installed/enabled overlay (ADR-0089 §6). Flattened — there is no `catalog`
-envelope. **HMAC required** (`GET\n/catalog\n<timestamp>\n<empty body>`), like
-every route except the unsigned `GET /status` liveness probe. Behind the
-`BRIDGE_CATALOG_ENABLED` kill-switch (default **off**): when off, or on a
-server that predates the route, it answers `404 feature_disabled` and the
-client treats the catalog as unreported and falls back to its bundled device
-catalog.
+installed/enabled overlay. Flattened — there is no `catalog` envelope.
+**HMAC required** (`GET\n/catalog\n<timestamp>\n<empty body>`), like every
+route except the unsigned `GET /status` liveness probe. Behind the
+`BRIDGE_CATALOG_ENABLED` kill-switch (default **off**): when off it answers
+`404 feature_disabled`; an older server that predates the route answers
+`404/400 feature_disabled` or omits `surface_flags.catalog` (old proxy maps
+the unknown route to `400 validation`), and the client treats the catalog as
+unreported and falls back to its bundled device catalog.
 
 **Response (200):**
 
@@ -183,8 +184,8 @@ answers the same typed `503 catalog_unavailable`, never a stack trace.
 max-age=300` (never shared caching); conditional `If-None-Match` is optional
 and the ETag is `catalogEtag`. Unknown response fields are **ignored** (all
 SDK model layers decode with extra-field tolerance). An old core that lacks
-the route returns `404 feature_disabled` / omits `surface_flags.catalog`; the
-client treats it as `ServerFeatures.Unreported` and keeps its bundled
+the route returns `404/400 feature_disabled` or omits `surface_flags.catalog`;
+the client treats it as `ServerFeatures.Unreported` and keeps its bundled
 `devices.json`/catalog. The generated Python/TS/Kotlin models are pinned by
 the schema and fixture wall; the golden example lives at
 `integrations/health-assistant-bridge/conformance/fixtures/catalog.json`.

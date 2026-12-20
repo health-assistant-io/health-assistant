@@ -42,6 +42,7 @@ published schema's `errors.codes` is extracted from the live code):
 | `hitl_conflict` | 409 | The HITL proposal records a different outcome (a repeat of the same decision is idempotent, 200). |
 | `validation` | 400 | Malformed input or a failed guard. |
 | `stt_failed` | 502 | The upstream speech-to-text provider failed on `/ai/transcribe`. |
+| `catalog_unavailable` | 503 | `GET /catalog` — the verified bundled catalog failed verification or the response exceeds the 256 KiB budget; the client falls back to its bundled device catalog. |
 
 Wire shape: `{"detail": {"code": ..., "message": ...}}`; legacy servers
 answer plain-string `{"detail": "..."}` (SDKs decode both shapes —
