@@ -73,7 +73,8 @@
       "proofs": [
         "Results from different labs auto-convert to a common unit",
         "Every result is scored 0.0–1.0 inside its reference range",
-        "Trend charts flag normal versus abnormal values over time"
+        "Trend charts flag normal versus abnormal values over time",
+        "Glucose analytics API and web CGM tab: time-in-range, GMI, hypo/hyper burden and AGP bands"
       ],
       "links": [
         {

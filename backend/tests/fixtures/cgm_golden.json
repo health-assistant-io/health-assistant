@@ -1,0 +1,48 @@
+{
+  "timezone": "UTC",
+  "window": {
+    "start": "2026-01-01T00:00:00Z",
+    "end": "2026-01-02T00:00:00Z",
+    "days": 1
+  },
+  "thresholds": {
+    "veryLow": 55,
+    "low": 75,
+    "high": 190,
+    "veryHigh": 260
+  },
+  "readings": [
+    {"effective_datetime": "2026-01-01T00:00:00Z", "value": 50, "unit": "mg/dL"},
+    {"effective_datetime": "2026-01-01T00:05:00Z", "value": 60, "unit": "mg/dL"},
+    {"effective_datetime": "2026-01-01T00:10:00Z", "value": 70, "unit": "mg/dL"},
+    {"effective_datetime": "2026-01-01T00:20:00Z", "value": 180, "unit": "mg/dL"},
+    {"effective_datetime": "2026-01-01T00:30:00Z", "value": 5.5, "unit": "mmol/L"},
+    {"effective_datetime": "2026-01-01T00:40:00Z", "value": 250, "unit": "mg/dL"},
+    {"effective_datetime": "2026-01-01T00:50:00Z", "value": 251, "unit": "mg/dL"},
+    {"effective_datetime": "2026-01-01T01:00:00Z", "value": 8, "unit": "g/L"}
+  ],
+  "expected": {
+    "readings": 7,
+    "skippedReadings": 1,
+    "daysWithData": 1,
+    "coveragePercent": 2.4305555555555554,
+    "meanGlucose": 137.15511428571428,
+    "standardDeviation": 88.5421915,
+    "coefficientOfVariationPercent": 64.556245,
+    "gmiPercent": 6.590750333714,
+    "gmiReliable": false,
+    "timeInRangePercent": 28.57142857142857,
+    "below54Percent": 14.285714285714285,
+    "below70Percent": 42.857142857142854,
+    "above180Percent": 28.57142857142857,
+    "above250Percent": 0.0,
+    "agpBin0Count": 4,
+    "agpBin0Mean": 90.0,
+    "agpBin1Count": 3,
+    "agpBin1Mean": 200.0286,
+    "hypoBelow54Episodes": 0,
+    "hypoBelow70Episodes": 0,
+    "hyperAbove180Episodes": 0,
+    "hyperAbove250Episodes": 0
+  }
+}

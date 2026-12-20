@@ -17,6 +17,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Web CGM analytics on glucose biomarkers.** Glucose-family biomarker pages
+  now include a CGM Analytics tab for stored glucose readings: a 7/14/30/90-day
+  period selector using the browser time zone, summary cards for time in range,
+  time below 54/70 and above 180/250 mg/dL (percent and minutes per day), mean
+  glucose, GMI estimate with reliability and not-a-lab-HbA1c note, CV/SD, data
+  quality (readings, skipped, days, coverage, first/last reading, window),
+  configurable thresholds, hypo/hyper burden with episode counts, and a 24-hour
+  Ambulatory Glucose Profile (p10–p90 outer band, p25–p75 inner band, median p50
+  line) with a 48-bin accessible data table. Includes loading skeleton,
+  empty/no-readings state, localized typed error messages with retry,
+  stale-response protection on patient switch, localized copy in all shipped
+  languages, keyboard/ARIA accessibility, and a visible informational
+  disclaimer. Not a diagnosis or treatment recommendation.
+- **CGM glucose summary analytics API.** Added `GET /api/v1/analytics/cgm`,
+  patient-access-checked and tenant/patient scoped over stored
+  `fhir_observations` glucose readings. Returns schema-versioned summary
+  metrics in canonical mg/dL (mmol/L converted via glucose molar mass; invalid,
+  non-positive, unconvertible or null-timestamp rows counted as skipped),
+  configurable consensus thresholds
+  (defaults 54/70/180/250 mg/dL, validated), sample SD, CV%, time in range,
+  time below/above range, hypo/hyper burden with contiguous-run episodes, a
+  GMI estimate with reliability flag, 48 × 30-minute AGP modal-day bins in the
+  requested IANA timezone with minimum-days/coverage gating, and a data-quality
+  block; empty windows return `200` with null metrics and a documented
+  informational disclaimer. Supports date/datetime or days windows (max 90
+  days), explicit LOINC code/slug selection with Blood Glucose `2339-0` default
+  and `glucose-fasting` `2345-7` fallback, and typed 400 errors for invalid
+  windows, timezones, thresholds and oversized result sets. Added route/authz
+  artifacts, API and integrations docs, capability proof and tests.
+
 - **Official integration install, consent, lifecycle and diagnostics APIs.**
   Added `GET/POST /api/v1/integrations/{domain}/consent` deriving the
   permission prompt from the bundled manifest matching the digest and

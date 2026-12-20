@@ -173,9 +173,9 @@ _MOLAR_MASS_G_PER_MOL: dict[str, float] = {
     "triiodothyronine": 650.97,
 }
 
-#: Glucose mass↔molar conversion (molecular weight dependent, so scoped to the
-#: glucose family instead of applied to every mg/dL measurement).
-_GLUCOSE_MGDL_PER_MMOLL = 18.0182
+#: Glucose mass↔molar conversion (molar mass 180.156 g/mol ÷ 10 = 18.0156,
+#: scoped to the glucose family instead of every mg/dL measurement).
+GLUCOSE_MGDL_PER_MMOLL = 180.156 / 10.0
 
 #: Marker written into ``fhir_observations.meta_data`` when the chokepoint kept
 #: the raw unit because no declared conversion reaches the preferred unit.
@@ -235,9 +235,9 @@ def resolve_analyte(slug: str | None) -> str | None:
 
 def _glucose_conversion(source: str, canonical: str) -> tuple[float, float] | None:
     if source == "mg/dL" and canonical == "mmol/L":
-        return (1.0 / _GLUCOSE_MGDL_PER_MMOLL, 0.0)
+        return (1.0 / GLUCOSE_MGDL_PER_MMOLL, 0.0)
     if source == "mmol/L" and canonical == "mg/dL":
-        return (_GLUCOSE_MGDL_PER_MMOLL, 0.0)
+        return (GLUCOSE_MGDL_PER_MMOLL, 0.0)
     return None
 
 
