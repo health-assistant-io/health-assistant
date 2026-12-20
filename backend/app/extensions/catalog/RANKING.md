@@ -132,7 +132,7 @@ share is claimed for this category.
 The parser is strict: unexpected keys are rejected at every object level
 (top-level, device, route and companion-app entries), aliases must be unique
 within a device, `updated` must be an ISO date (`YYYY-MM-DD`), a document holds
-at most 200 devices and each device at most 8 routes (ADR-0089 §6), and adding
+at most 200 devices and each device at most 8 routes, and adding
 a field or enum value requires a new `schemaVersion`.
 
 Status lives on each route, not on the device (a model can be relay-supported
