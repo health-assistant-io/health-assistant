@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://neuronection.dev/contracts/user-profile.schema.json",
   "title": "Family user-profile envelope (schema 1)",
-  "$comment": "The account-level profile projection shared by career, study and health (ADR-0081 / plan 85). The envelope is closed; product-specific growth lives in the open `details` object, whose version is embedded as `details.schemaVersion`. `email` and `userId` are identity facts and are read-only; `displayName` and `fullName` are writable through the product's native profile surface (an empty `fullName` falls back to `displayName`); `avatarUrl` is server-produced and read-only. `updatedAt` is the last profile-relevant change, except health documents its account-row timestamp. No secrets, clinical records or external avatar URLs.",
+  "$comment": "The account-level profile projection shared by career, study and health. The envelope is closed; product-specific growth lives in the open `details` object, whose version is embedded as `details.schemaVersion`. `email` and `userId` are identity facts and are read-only; `displayName` and `fullName` are writable through the product's native profile surface (an empty `fullName` falls back to `displayName`); `avatarUrl` is server-produced and read-only. `updatedAt` is the last profile-relevant change, except health documents its account-row timestamp. No secrets, clinical records or external avatar URLs.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -37,7 +37,7 @@
     "fullName": {
       "type": "string",
       "maxLength": 200,
-      "$comment": "Read-only producer field: users.full_name for study/health, default profile basics.full_name for career. May be empty."
+      "$comment": "Writable 0-200 characters. Study writes users.full_name through the profile PATCH; career edits it in the profile editor; health returns it read-only. Empty falls back to displayName in chrome; control characters are rejected."
     },
     "email": {
       "type": "string",
@@ -52,8 +52,8 @@
         "null"
       ],
       "maxLength": 500,
-      "pattern": "^/(?!/)",
-      "$comment": "Same-origin authenticated path or null. External URLs and protocol-relative paths are forbidden (tracking/IP leak, CSP)."
+      "pattern": "^/(?!/)(?!.*(?:\\\\|[\\s\\u0000-\\u001f\\u007f-\\u009f]))(?!.*%(?:0[0-9a-fA-F]|1[0-9a-fA-F]|20|2[fF]|5[cC]|7[fF]))",
+      "$comment": "Same-origin authenticated path or null. Rejects backslashes, whitespace/control characters, percent-encoded controls/separators and external URLs (tracking/IP leak, CSP). A same-origin query cache-buster is allowed."
     },
     "bio": {
       "type": "string",
@@ -67,7 +67,7 @@
       ],
       "maxLength": 64,
       "pattern": "^(?:UTC|[A-Za-z0-9_+\\-]+(?:/[A-Za-z0-9_+\\-]+)+)$",
-      "$comment": "IANA zone or null; the backend validates with zoneinfo. Never a UTC-offset string."
+      "$comment": "IANA UTC or Area/City zone, or null. Fixed abbreviations/aliases (GMT, EST, CET) and UTC offsets are rejected; the backend validates with zoneinfo and rejects or normalizes aliases to canonical IANA names. Health maps a valid zone or null."
     },
     "links": {
       "type": "array",
@@ -79,7 +79,7 @@
     },
     "details": {
       "$ref": "#/$defs/details",
-      "$comment": "Product-owned detail document; family schema checks only the object/version/product keys."
+      "$comment": "Product-owned detail document; family schema checks only the object/version/product keys and the top-level key cap. Each product service enforces the serialized 16 KB cap."
     },
     "updatedAt": {
       "type": "string",
@@ -126,6 +126,8 @@
         "product"
       ],
       "additionalProperties": true,
+      "maxProperties": 16,
+      "$comment": "At most 16 top-level keys. Values remain product-owned bounded metadata; the serialized 16 KB cap is enforced by the product service, not by this schema.",
       "properties": {
         "schemaVersion": {
           "type": "integer",
