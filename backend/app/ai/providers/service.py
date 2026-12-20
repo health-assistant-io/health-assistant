@@ -13,7 +13,7 @@ from app.ai import chat_models
 from app.ai.call_audit import attach_call_audit, context_for_task
 from app.ai.providers.enums import ProviderType, TaskType
 from app.ai.providers.registry import ensure_wired_provider_type, get_llm_builder
-from app.ai.providers.resolution import resolve_task
+from app.ai.providers.resolution import provider_visible_at_scope, resolve_task
 from app.ai.providers.task_defs import ensure_task_def, task_def_id
 from app.ai.providers.task_registry import (
     TaskPhiClass,
@@ -61,6 +61,106 @@ class PHIProviderNotAllowedError(ValueError):
     """
 
     code = "phi-excluded"
+
+
+class AssignmentReferenceError(ValueError):
+    """A task assignment references a provider/model unusable at its scope.
+
+    Typed client-facing rejection (HTTP 422) for a missing/inactive provider or
+    model, a model that belongs to another provider, or a provider/model owned
+    by another tenant, another user, or a more narrow scope than the assignment.
+    The message never includes key material or upstream details.
+    """
+
+    code = "assignment_reference_invalid"
+
+
+async def validate_assignment_references(
+    db: AsyncSession,
+    *,
+    scope: Any,
+    tenant_id: Any,
+    user_id: Any,
+    provider_id: Any,
+    model_id: Any,
+    fallback_provider_id: Any,
+    fallback_model_id: Any,
+) -> None:
+    """Reject task-assignment provider/model references outside their scope.
+
+    Both the primary and fallback pairs are checked. A model must exist, be
+    active and belong to the referenced (or owning) provider; the provider must
+    exist, be active and be visible at the assignment's configuration layer
+    (SYSTEM assignment -> SYSTEM provider; TENANT -> SYSTEM or own-tenant;
+    USER -> SYSTEM or the same user's personal row).
+    """
+
+    async def check_pair(
+        *,
+        label: str,
+        pair_provider_id: Any,
+        pair_model_id: Any,
+    ) -> None:
+        provider: AIProviderModel | None = None
+        model: AIModel | None = None
+        if pair_model_id is not None:
+            model = (
+                (await db.execute(select(AIModel).where(AIModel.id == pair_model_id)))
+                .scalars()
+                .first()
+            )
+            if model is None or model.is_active is False:
+                raise AssignmentReferenceError(
+                    f"The {label} model reference is not available at this assignment's scope."
+                )
+            if pair_provider_id is not None and str(model.provider_id) != str(pair_provider_id):
+                raise AssignmentReferenceError(
+                    f"The {label} model does not belong to the referenced provider."
+                )
+            provider = (
+                (
+                    await db.execute(
+                        select(AIProviderModel).where(AIProviderModel.id == model.provider_id)
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if provider is None or provider.is_active is False:
+                raise AssignmentReferenceError(
+                    f"The {label} provider reference is not available at this assignment's scope."
+                )
+        elif pair_provider_id is not None:
+            provider = (
+                (
+                    await db.execute(
+                        select(AIProviderModel).where(AIProviderModel.id == pair_provider_id)
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if provider is None or provider.is_active is False:
+                raise AssignmentReferenceError(
+                    f"The {label} provider reference is not available at this assignment's scope."
+                )
+        if provider is not None and not provider_visible_at_scope(
+            provider, scope=scope, tenant_id=tenant_id, user_id=user_id
+        ):
+            raise AssignmentReferenceError(
+                f"The {label} provider reference is not available at this assignment's scope."
+            )
+
+    await check_pair(
+        label="primary",
+        pair_provider_id=provider_id,
+        pair_model_id=model_id,
+    )
+    await check_pair(
+        label="fallback",
+        pair_provider_id=fallback_provider_id,
+        pair_model_id=fallback_model_id,
+    )
 
 
 _SECRET_QUERY_KEYS = frozenset(
@@ -739,6 +839,16 @@ class AIProviderService:
         if definition is None:
             raise ValueError(f"unknown task type '{assignment_data.task_type}'")
         validate_task_scope_allowed(definition.id, assignment_data.scope)
+        await validate_assignment_references(
+            self.db,
+            scope=assignment_data.scope,
+            tenant_id=assignment_data.tenant_id,
+            user_id=assignment_data.user_id,
+            provider_id=assignment_data.provider_id,
+            model_id=assignment_data.model_id,
+            fallback_provider_id=assignment_data.fallback_provider_id,
+            fallback_model_id=assignment_data.fallback_model_id,
+        )
         await ensure_task_def(self.db, definition.id)
         payload = assignment_data.model_dump()
         payload.pop("task_type", None)
@@ -771,6 +881,22 @@ class AIProviderService:
         before = await self.get_task_assignment(assignment_id)
         if before is not None and before.task_type:
             validate_task_scope_allowed(before.task_type, before.scope)
+        reference_fields = {"provider_id", "model_id", "fallback_provider_id", "fallback_model_id"}
+        if before is not None and reference_fields.intersection(update_dict):
+            effective = {
+                field: (update_dict[field] if field in update_dict else getattr(before, field))
+                for field in reference_fields
+            }
+            await validate_assignment_references(
+                self.db,
+                scope=before.scope,
+                tenant_id=before.tenant_id,
+                user_id=before.user_id,
+                provider_id=effective["provider_id"],
+                model_id=effective["model_id"],
+                fallback_provider_id=effective["fallback_provider_id"],
+                fallback_model_id=effective["fallback_model_id"],
+            )
         before_snapshot = _assignment_snapshot(before)
         await self.db.execute(
             update(AITaskAssignment)

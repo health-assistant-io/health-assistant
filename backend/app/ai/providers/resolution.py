@@ -35,6 +35,7 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import case, or_, select
@@ -154,19 +155,82 @@ async def assignment_candidates(
     return list(result.scalars().unique().all())
 
 
+def _scope_token(scope: object) -> str:
+    value = getattr(scope, "value", scope)
+    return str(value).upper()
+
+
+def _same_id(left: object, right: object) -> bool:
+    return left is not None and right is not None and str(left) == str(right)
+
+
+def provider_visible_at_scope(
+    provider: AIProviderModel,
+    *,
+    scope: object,
+    tenant_id: Any,
+    user_id: Any,
+) -> bool:
+    """Whether ``provider`` may back a task assignment at that config layer.
+
+    SYSTEM rows are shared infrastructure: a SYSTEM provider (no tenant/user
+    owner) is visible at every layer, and a SYSTEM assignment may reference
+    only SYSTEM providers. A TENANT assignment may reference its own tenant's
+    PROVIDER row (never another tenant's, never a USER row). A USER assignment
+    may reference a USER row owned by that same user in the same tenant (when
+    both carry a tenant id), never another user's or a tenant-owned row.
+    """
+    p_scope = _scope_token(provider.scope)
+    if p_scope == AIScope.SYSTEM.value:
+        return provider.tenant_id is None and provider.user_id is None
+
+    a_scope = _scope_token(scope)
+    if a_scope == AIScope.TENANT.value:
+        return (
+            p_scope == AIScope.TENANT.value
+            and _same_id(provider.tenant_id, tenant_id)
+            and provider.user_id is None
+        )
+    if a_scope == AIScope.USER.value:
+        if p_scope != AIScope.USER.value or not _same_id(provider.user_id, user_id):
+            return False
+        return (
+            provider.tenant_id is None
+            or tenant_id is None
+            or _same_id(provider.tenant_id, tenant_id)
+        )
+    return False
+
+
 async def _load_pair(
-    db: AsyncSession, provider_id: UUID | None, model_id: UUID | None
+    db: AsyncSession,
+    provider_id: Any,
+    model_id: Any,
+    *,
+    scope: object,
+    tenant_id: Any,
+    user_id: Any,
 ) -> tuple[AIProviderModel | None, AIModel | None]:
+    """Load a provider/model pair only when it is valid at the row's scope.
+
+    Defense in depth for resolution: even if a row was written outside the API
+    (seed, migration, legacy data), a provider/model owned by another tenant or
+    user — or a model attached to a different provider — is never returned.
+    """
     provider = None
     model = None
     if model_id is not None:
         model = (await db.execute(select(AIModel).where(AIModel.id == model_id))).scalars().first()
+        if model is None:
+            return None, None
     if provider_id is not None:
         provider = (
             (await db.execute(select(AIProviderModel).where(AIProviderModel.id == provider_id)))
             .scalars()
             .first()
         )
+        if provider is None:
+            return None, None
     elif model is not None:
         provider = (
             (
@@ -177,6 +241,14 @@ async def _load_pair(
             .scalars()
             .first()
         )
+        if provider is None:
+            return None, None
+    if provider is not None and model is not None and not _same_id(model.provider_id, provider.id):
+        return None, None
+    if provider is not None and not provider_visible_at_scope(
+        provider, scope=scope, tenant_id=tenant_id, user_id=user_id
+    ):
+        return None, None
     return provider, model
 
 
@@ -223,7 +295,14 @@ async def _resolve_slot(
 
     # 1. specialist primary (for a capability default: its own slot)
     for row in rows:
-        provider, model = await _load_pair(db, row.provider_id, row.model_id)
+        provider, model = await _load_pair(
+            db,
+            row.provider_id,
+            row.model_id,
+            scope=row.scope,
+            tenant_id=row.tenant_id,
+            user_id=row.user_id,
+        )
         if provider is None:
             reject(f"The '{task.id}' slot has no provider bound.")
             continue
@@ -239,7 +318,14 @@ async def _resolve_slot(
         for row in rows:
             if row.fallback_model_id is None:
                 continue
-            provider, model = await _load_pair(db, row.fallback_provider_id, row.fallback_model_id)
+            provider, model = await _load_pair(
+                db,
+                row.fallback_provider_id,
+                row.fallback_model_id,
+                scope=row.scope,
+                tenant_id=row.tenant_id,
+                user_id=row.user_id,
+            )
             if provider is None or model is None:
                 reject(f"The '{task.id}' fallback points at a missing provider or model.")
                 continue

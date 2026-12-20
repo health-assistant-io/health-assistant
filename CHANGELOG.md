@@ -166,6 +166,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Task assignments refuse foreign or out-of-scope provider/model references.** Primary and fallback provider/model IDs are validated before persistence (existence, active rows, model-owned-by-provider relation and scope/tenant/user visibility) and resolution filters loaded pairs by the assignment's own scope/tenant/user as defense in depth. SYSTEM assignments require SYSTEM providers, TENANT assignments allow their tenant's provider or an inherited SYSTEM provider, USER assignments allow their own personal provider or an inherited SYSTEM provider; cross-tenant, cross-user, cross-scope, missing/inactive or mismatched references answer `422 assignment_reference_invalid` without key material, while setup/set-default and valid inherited assignments keep working.
 - **AI provider/model conflicts, embeddings assignment and error details.** Duplicate provider names (per scope) and duplicate model ids/labels return typed `409` conflicts; the embeddings slot requires `embeddings` (not `text`) and non-chat model kinds stay slot-exclusive; multimodal embeddings models can declare `text`/`vision` input modalities; the frontend renders well-defined API error details (string, 422 array or structured message) instead of axios's generic status message.
 - **Global unit creation is SYSTEM_ADMIN-only.** `POST /api/v1/biomarkers/units`
   now returns 403 before doing any work for non-system callers instead of

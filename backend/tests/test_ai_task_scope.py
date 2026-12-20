@@ -159,17 +159,28 @@ async def _seed_pair(
     provider_type: str = "openai",
     capabilities: tuple[str, ...] = ("text",),
     decision: bool = False,
+    tenant_id: UUID | None = None,
+    user_id: UUID | None = None,
+    api_key: str | None = None,
+    provider_active: bool = True,
+    model_active: bool = True,
 ) -> tuple[AIProviderModel, AIModel]:
+    owner_tenant = ctx["tenant_id"] if tenant_id is None else tenant_id
+    owner_user = ctx["user_id"] if user_id is None else user_id
     async with AsyncSessionLocal() as session:
         provider = AIProviderModel(
             name=f"scope-{tag}-{uuid4().hex[:6]}",
             scope=scope,
-            tenant_id=ctx["tenant_id"] if scope != AIScope.SYSTEM else None,
-            user_id=ctx["user_id"] if scope == AIScope.USER else None,
+            tenant_id=owner_tenant if scope != AIScope.SYSTEM else None,
+            user_id=owner_user if scope == AIScope.USER else None,
             provider_type=provider_type,
             api_base="https://api.typesafe.ai" if decision else "https://api.openai.com/v1",
-            api_key=encrypt_secret("scope-key") if decision else None,
-            is_active=True,
+            api_key=(
+                api_key
+                if api_key is not None
+                else (encrypt_secret("scope-key") if decision else None)
+            ),
+            is_active=provider_active,
             settings={},
         )
         session.add(provider)
@@ -180,7 +191,7 @@ async def _seed_pair(
             model_name=f"scope-{tag}-{uuid4().hex[:6]}",
             capabilities=list(capabilities),
             decision_transport="systemone" if decision else None,
-            is_active=True,
+            is_active=model_active,
             settings={},
         )
         session.add(model)
@@ -637,6 +648,326 @@ async def test_task_assignment_api_enforces_scope_policy_by_layer(
             task_type, "SYSTEM", system_provider, system_model, app_ctx["system_headers"]
         )
         assert allowed.status_code == 201, allowed.text
+
+
+@pytest.mark.asyncio
+async def test_task_assignment_rejects_cross_tenant_provider_model_and_fallback(
+    async_client: AsyncClient, app_ctx
+) -> None:
+    foreign_tenant = await create_tenant("Foreign AI Task Scope Tenant")
+    await create_user(role=Role.USER, tenant_id=foreign_tenant)
+    own_provider, own_model = await _seed_pair(app_ctx, "own-tenant", scope=AIScope.TENANT)
+    other_own_provider, other_own_model = await _seed_pair(
+        app_ctx, "own-tenant-2", scope=AIScope.TENANT
+    )
+    foreign_provider, foreign_model = await _seed_pair(
+        app_ctx,
+        "foreign-tenant",
+        scope=AIScope.TENANT,
+        tenant_id=foreign_tenant,
+        api_key="foreign-secret-key",
+    )
+    assert other_own_provider.id != own_provider.id and other_own_model.id != own_model.id
+
+    base = {
+        "task_type": "chat",
+        "scope": "TENANT",
+        "tenant_id": str(app_ctx["tenant_id"]),
+    }
+    cases = [
+        {"provider_id": str(foreign_provider.id), "model_id": str(foreign_model.id)},
+        {"provider_id": str(own_provider.id), "model_id": str(foreign_model.id)},
+        {"provider_id": str(own_provider.id), "model_id": str(other_own_model.id)},
+        {
+            "provider_id": str(own_provider.id),
+            "model_id": str(own_model.id),
+            "fallback_provider_id": str(foreign_provider.id),
+            "fallback_model_id": str(foreign_model.id),
+        },
+    ]
+    for extra in cases:
+        response = await async_client.post(
+            "/api/v1/ai/tasks",
+            headers=app_ctx["admin_headers"],
+            json={**base, **extra},
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"]["code"] == "assignment_reference_invalid"
+        assert "foreign-secret-key" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_task_assignment_rejects_cross_user_provider_model_and_fallback(
+    async_client: AsyncClient, app_ctx
+) -> None:
+    other_user = await create_user(role=Role.USER, tenant_id=app_ctx["tenant_id"])
+    own_provider, own_model = await _seed_pair(app_ctx, "own-user", scope=AIScope.USER)
+    foreign_provider, foreign_model = await _seed_pair(
+        app_ctx,
+        "foreign-user",
+        scope=AIScope.USER,
+        user_id=other_user.id,
+        api_key="other-user-secret",
+    )
+    base = {"task_type": "chat", "scope": "USER"}
+    cases = [
+        {"provider_id": str(foreign_provider.id), "model_id": str(foreign_model.id)},
+        {
+            "provider_id": str(own_provider.id),
+            "model_id": str(own_model.id),
+            "fallback_provider_id": str(foreign_provider.id),
+            "fallback_model_id": str(foreign_model.id),
+        },
+    ]
+    for extra in cases:
+        response = await async_client.post(
+            "/api/v1/ai/tasks",
+            headers=app_ctx["user_headers"],
+            json={**base, **extra},
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"]["code"] == "assignment_reference_invalid"
+        assert "other-user-secret" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_task_assignment_rejects_cross_scope_and_inactive_references(
+    async_client: AsyncClient, app_ctx
+) -> None:
+    tenant_provider, tenant_model = await _seed_pair(app_ctx, "xp-tenant", scope=AIScope.TENANT)
+    user_provider, user_model = await _seed_pair(app_ctx, "xp-user", scope=AIScope.USER)
+    system_provider, system_model = await _seed_pair(app_ctx, "xp-system", scope=AIScope.SYSTEM)
+    inactive_provider, inactive_provider_model = await _seed_pair(
+        app_ctx, "xp-inactive-provider", scope=AIScope.TENANT, provider_active=False
+    )
+    active_provider, inactive_model = await _seed_pair(
+        app_ctx, "xp-inactive-model", scope=AIScope.TENANT, model_active=False
+    )
+
+    negative = [
+        (
+            app_ctx["admin_headers"],
+            {
+                "task_type": "chat",
+                "scope": "TENANT",
+                "tenant_id": str(app_ctx["tenant_id"]),
+                "provider_id": str(user_provider.id),
+                "model_id": str(user_model.id),
+            },
+        ),
+        (
+            app_ctx["system_headers"],
+            {
+                "task_type": "chat",
+                "scope": "SYSTEM",
+                "provider_id": str(tenant_provider.id),
+                "model_id": str(tenant_model.id),
+            },
+        ),
+        (
+            app_ctx["user_headers"],
+            {
+                "task_type": "ocr",
+                "scope": "USER",
+                "provider_id": str(tenant_provider.id),
+                "model_id": str(tenant_model.id),
+            },
+        ),
+        (
+            app_ctx["admin_headers"],
+            {
+                "task_type": "nlp",
+                "scope": "TENANT",
+                "tenant_id": str(app_ctx["tenant_id"]),
+                "provider_id": str(inactive_provider.id),
+                "model_id": str(inactive_provider_model.id),
+            },
+        ),
+        (
+            app_ctx["admin_headers"],
+            {
+                "task_type": "nlp",
+                "scope": "TENANT",
+                "tenant_id": str(app_ctx["tenant_id"]),
+                "provider_id": str(active_provider.id),
+                "model_id": str(inactive_model.id),
+            },
+        ),
+    ]
+    for headers, payload in negative:
+        response = await async_client.post("/api/v1/ai/tasks", headers=headers, json=payload)
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"]["code"] == "assignment_reference_invalid"
+
+    # Inherited SYSTEM providers stay assignable at tenant and personal layers.
+    tenant_inherited = await async_client.post(
+        "/api/v1/ai/tasks",
+        headers=app_ctx["admin_headers"],
+        json={
+            "task_type": "define_anatomy_graph",
+            "scope": "TENANT",
+            "tenant_id": str(app_ctx["tenant_id"]),
+            "provider_id": str(system_provider.id),
+            "model_id": str(system_model.id),
+        },
+    )
+    assert tenant_inherited.status_code == 201, tenant_inherited.text
+    app_ctx["assignment_ids"].append(UUID(tenant_inherited.json()["id"]))
+
+    user_inherited = await async_client.post(
+        "/api/v1/ai/tasks",
+        headers=app_ctx["user_headers"],
+        json={
+            "task_type": "ocr",
+            "scope": "USER",
+            "provider_id": str(system_provider.id),
+            "model_id": str(system_model.id),
+        },
+    )
+    assert user_inherited.status_code == 201, user_inherited.text
+    app_ctx["assignment_ids"].append(UUID(user_inherited.json()["id"]))
+
+    valid_fallback = await async_client.post(
+        "/api/v1/ai/tasks",
+        headers=app_ctx["admin_headers"],
+        json={
+            "task_type": "chat",
+            "scope": "TENANT",
+            "tenant_id": str(app_ctx["tenant_id"]),
+            "provider_id": str(tenant_provider.id),
+            "model_id": str(tenant_model.id),
+            "fallback_provider_id": str(system_provider.id),
+            "fallback_model_id": str(system_model.id),
+        },
+    )
+    assert valid_fallback.status_code == 201, valid_fallback.text
+    app_ctx["assignment_ids"].append(UUID(valid_fallback.json()["id"]))
+
+
+@pytest.mark.asyncio
+async def test_task_assignment_update_rejects_foreign_and_cross_scope_refs(
+    async_client: AsyncClient, app_ctx
+) -> None:
+    foreign_tenant = await create_tenant("Foreign Update Tenant")
+    own_provider, own_model = await _seed_pair(app_ctx, "upd-own", scope=AIScope.TENANT)
+    foreign_provider, foreign_model = await _seed_pair(
+        app_ctx, "upd-foreign", scope=AIScope.TENANT, tenant_id=foreign_tenant
+    )
+    user_provider, user_model = await _seed_pair(app_ctx, "upd-user", scope=AIScope.USER)
+
+    created = await async_client.post(
+        "/api/v1/ai/tasks",
+        headers=app_ctx["admin_headers"],
+        json={
+            "task_type": "chat",
+            "scope": "TENANT",
+            "tenant_id": str(app_ctx["tenant_id"]),
+            "provider_id": str(own_provider.id),
+            "model_id": str(own_model.id),
+        },
+    )
+    assert created.status_code == 201, created.text
+    assignment_id = created.json()["id"]
+    app_ctx["assignment_ids"].append(UUID(assignment_id))
+
+    updates = [
+        {"provider_id": str(foreign_provider.id), "model_id": str(foreign_model.id)},
+        {
+            "fallback_provider_id": str(foreign_provider.id),
+            "fallback_model_id": str(foreign_model.id),
+        },
+        {"fallback_provider_id": str(user_provider.id), "fallback_model_id": str(user_model.id)},
+        {"provider_id": str(own_provider.id), "model_id": str(foreign_model.id)},
+    ]
+    for payload in updates:
+        response = await async_client.put(
+            f"/api/v1/ai/tasks/{assignment_id}",
+            headers=app_ctx["admin_headers"],
+            json=payload,
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"]["code"] == "assignment_reference_invalid"
+
+    unchanged = await async_client.get(
+        f"/api/v1/ai/tasks/{assignment_id}", headers=app_ctx["admin_headers"]
+    )
+    assert unchanged.status_code == 200, unchanged.text
+    body = unchanged.json()
+    assert body["provider_id"] == str(own_provider.id)
+    assert body["model_id"] == str(own_model.id)
+    assert body["fallback_provider_id"] is None
+    assert body["fallback_model_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_resolution_ignores_foreign_tenant_reference_and_uses_system_fallback(
+    app_ctx,
+) -> None:
+    foreign_tenant = await create_tenant("Foreign Resolution Tenant")
+    await create_user(role=Role.USER, tenant_id=foreign_tenant)
+    foreign_provider, foreign_model = await _seed_pair(
+        app_ctx,
+        "res-foreign-tenant",
+        scope=AIScope.TENANT,
+        tenant_id=foreign_tenant,
+        api_key="foreign-res-key",
+    )
+    await _bind(
+        app_ctx,
+        foreign_provider,
+        foreign_model,
+        "chat",
+        scope=AIScope.TENANT,
+    )
+    async with AsyncSessionLocal() as db:
+        resolved = await resolve_task(db, "chat", app_ctx["tenant_id"], app_ctx["user_id"])
+    assert resolved is None
+
+    system_provider, system_model = await _seed_pair(app_ctx, "res-system", scope=AIScope.SYSTEM)
+    await _bind(app_ctx, system_provider, system_model, "chat", scope=AIScope.SYSTEM)
+    async with AsyncSessionLocal() as db:
+        resolved = await resolve_task(db, "chat", app_ctx["tenant_id"], app_ctx["user_id"])
+    assert resolved is not None
+    assert resolved.provider is not None and resolved.provider.id == system_provider.id
+    assert resolved.model is not None and resolved.model.id == system_model.id
+
+
+@pytest.mark.asyncio
+async def test_resolution_ignores_other_users_provider_and_foreign_fallback(app_ctx) -> None:
+    other_user = await create_user(role=Role.USER, tenant_id=app_ctx["tenant_id"])
+    foreign_provider, foreign_model = await _seed_pair(
+        app_ctx,
+        "res-foreign-user",
+        scope=AIScope.USER,
+        user_id=other_user.id,
+        api_key="other-user-res-key",
+    )
+    await _bind(app_ctx, foreign_provider, foreign_model, "ocr", scope=AIScope.USER)
+    async with AsyncSessionLocal() as db:
+        resolved = await resolve_task(db, "ocr", app_ctx["tenant_id"], app_ctx["user_id"])
+    assert resolved is None
+
+    own_provider, own_model = await _seed_pair(app_ctx, "res-own-user", scope=AIScope.USER)
+    await _bind(
+        app_ctx,
+        own_provider,
+        own_model,
+        "transcription",
+        scope=AIScope.USER,
+        fallback_provider_id=foreign_provider.id,
+        fallback_model_id=foreign_model.id,
+    )
+    async with AsyncSessionLocal() as db:
+        resolved = await resolve_task(
+            db,
+            "transcription",
+            app_ctx["tenant_id"],
+            app_ctx["user_id"],
+            accept=lambda candidate: (
+                "primary rejected" if candidate.hop is ResolutionHop.PRIMARY else None
+            ),
+        )
+    assert resolved is None
 
 
 @pytest.mark.asyncio

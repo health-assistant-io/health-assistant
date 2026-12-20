@@ -58,7 +58,12 @@ from app.ai.providers.enums import ProviderType, TaskType
 from app.ai.providers.errors import ClassifiedProviderError, classify_provider_error
 from app.ai.providers.presets import ALL_PRESETS, decision_probe_model_id
 from app.ai.providers.registry import ensure_wired_provider_type
-from app.ai.providers.service import _provider_name_conflict, guard_api_base
+from app.ai.providers.resolution import provider_visible_at_scope
+from app.ai.providers.service import (
+    AssignmentReferenceError,
+    _provider_name_conflict,
+    guard_api_base,
+)
 from app.ai.providers.task_defs import ensure_task_def, task_def_id
 from app.ai.providers.task_registry import (
     setup_slot_task_id,
@@ -375,6 +380,17 @@ async def _slot_alive(
     model = (await db.execute(select(AIModel).where(AIModel.id == row.model_id))).scalars().first()
     if model is None:
         return row, None
+    if row.provider_id is not None and str(model.provider_id) != str(row.provider_id):
+        return row, None
+    provider = (
+        (await db.execute(select(AIProviderModel).where(AIProviderModel.id == model.provider_id)))
+        .scalars()
+        .first()
+    )
+    if provider is None or not provider_visible_at_scope(
+        provider, scope=scope, tenant_id=tenant_id, user_id=user_id
+    ):
+        return row, None
     return row, model
 
 
@@ -390,6 +406,12 @@ async def _bind_slot(
     """Bind a slot at the given scope, deactivating sibling active rows
     (mirrors the CRUD surface's one-active-assignment invariant). Never
     touches rows of another scope."""
+    if not provider_visible_at_scope(provider, scope=scope, tenant_id=tenant_id, user_id=user_id):
+        raise AssignmentReferenceError(
+            "The provider reference is not available at this assignment's scope."
+        )
+    if str(model.provider_id) != str(provider.id):
+        raise AssignmentReferenceError("The model does not belong to the referenced provider.")
     await ensure_task_def(db, task_type)
     filters = [
         AITaskAssignment.scope == scope,

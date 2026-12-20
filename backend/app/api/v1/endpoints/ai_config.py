@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.providers import setup as byok_setup
 from app.ai.providers.enums import ProviderType
-from app.ai.providers.service import AIProviderService
+from app.ai.providers.service import AIProviderService, AssignmentReferenceError
 from app.ai.providers.task_registry import TaskPhiClass, get_task_def, task_scope_allows
 from app.ai.schemas.config import (
     AIConfigSummary,
@@ -641,6 +641,11 @@ async def create_task_assignment(
                 ),
             },
         )
+    except AssignmentReferenceError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     return AITaskAssignmentResponse.model_validate(assignment)
@@ -737,6 +742,11 @@ async def update_task_assignment(
 
     try:
         updated = await service.update_task_assignment(assignment_id, assignment_data)
+    except AssignmentReferenceError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from None
     except ValueError as exc:
         raise HTTPException(
             status_code=422,
@@ -1159,6 +1169,11 @@ async def setup_provider(
                 "message": exc.vendor_message,
             },
         )
+    except AssignmentReferenceError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from None
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -1206,6 +1221,11 @@ async def set_provider_default(
         )
     except byok_setup.CrossProviderModelError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+    except AssignmentReferenceError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": exc.code, "message": str(exc)},
+        ) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 
