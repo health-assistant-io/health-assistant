@@ -4,6 +4,10 @@
 
 export type BridgeErrorCode =
   "catalog_unavailable" |
+  "cgm_invalid_thresholds" |
+  "cgm_invalid_timezone" |
+  "cgm_invalid_window" |
+  "cgm_reading_limit_exceeded" |
   "challenge_invalid" |
   "feature_disabled" |
   "hitl_conflict" |
@@ -21,7 +25,8 @@ export type BridgeFeature =
   "exam_enrichment" |
   "ai_assistant" |
   "ai_streaming" |
-  "device_catalog";
+  "device_catalog" |
+  "cgm_analytics";
 
 export type StreamEventName =
   "citation" |
@@ -38,6 +43,10 @@ export type StreamEventName =
 
 export const BRIDGE_ERROR_CODES = [
   "catalog_unavailable",
+  "cgm_invalid_thresholds",
+  "cgm_invalid_timezone",
+  "cgm_invalid_window",
+  "cgm_reading_limit_exceeded",
   "challenge_invalid",
   "feature_disabled",
   "hitl_conflict",
@@ -66,7 +75,7 @@ export const STREAM_EVENT_NAMES = [
   "tool_call",
 ] as const;
 
-export const BRIDGE_FEATURE_FLAGS = ["exam_enrichment","ai_assistant","ai_streaming","device_catalog"] as const;
+export const BRIDGE_FEATURE_FLAGS = ["exam_enrichment","ai_assistant","ai_streaming","device_catalog","cgm_analytics"] as const;
 
 export interface Allergy {
   id: string;
@@ -175,6 +184,140 @@ export interface BridgeStatus {
   server_version?: string | null;
   bridge_features?: string[];
   surface_flags?: string[] | null;
+}
+
+export interface CGMAGP {
+  available: boolean;
+  minimumDays: number;
+  minimumCoveragePercent: number;
+  daysWithData: number;
+  coveragePercent: number;
+  bins: CGMAGPBin[];
+  reason: "insufficient_days" | "insufficient_coverage" | "no_data" | null;
+}
+
+export interface CGMAGPBin {
+/** One 30-minute modal-day bin; percentile/mean fields are null when count is 0 */
+  startMinute: number;
+  endMinute: number;
+  count: number;
+  p10: number | null;
+  p25: number | null;
+  p50: number | null;
+  p75: number | null;
+  p90: number | null;
+  mean: number | null;
+}
+
+export interface CGMBurden {
+/** Hypo/hyper burden episodes use the configured thresholds even when labels keep consensus keys */
+  hypo: CGMHypoBurden;
+  hyper: CGMHyperBurden;
+}
+
+export interface CGMBurdenEntry {
+  percent: number;
+  minutesPerDay: number;
+  episodes: number;
+}
+
+export interface CGMHyperBurden {
+  above180: CGMBurdenEntry;
+  above250: CGMBurdenEntry;
+}
+
+export interface CGMHypoBurden {
+  below54: CGMBurdenEntry;
+  below70: CGMBurdenEntry;
+}
+
+export interface CGMMetricGmi {
+  percent: number;
+  reliable: boolean;
+  days: number;
+  formula: string;
+}
+
+export interface CGMMetrics {
+/** Null when the window has no valid glucose readings; SD/CV are null for a single reading */
+  meanGlucose: number;
+  gmi: CGMMetricGmi;
+  timeInRange: CGMPercentMinutes;
+  timeBelowRange: CGMTimeBelowRange;
+  timeAboveRange: CGMTimeAboveRange;
+  burden: CGMBurden;
+  standardDeviation: number | null;
+  coefficientOfVariationPercent: number | null;
+}
+
+export interface CGMPercentMinutes {
+  percent: number;
+  minutesPerDay: number;
+}
+
+export interface CGMQuality {
+  readings: number;
+  skippedReadings: number;
+  daysWithData: number;
+  daysInWindow: number;
+  coveragePercent: number;
+  timezone: string;
+  firstReadingAt: string | null;
+  lastReadingAt: string | null;
+}
+
+export interface CGMResponse {
+/** Signed GET /analytics/cgm answer — same schemaVersion 1 payload as the web CGM endpoint, scoped to the bridge instance's tenant and bound patient. Unknown response fields are ignored by clients. */
+  schemaVersion: number;
+  patientId: string;
+  window: CGMWindow;
+  source: CGMSource;
+  unit: string;
+  thresholds: CGMThresholds;
+  agp: CGMAGP;
+  quality: CGMQuality;
+  disclaimer: string;
+  metrics: CGMMetrics | null;
+}
+
+export interface CGMSource {
+  biomarkerCodes: string[];
+  biomarkerSlugs: string[];
+  readings: number;
+  skippedReadings: number;
+  firstReadingAt: string | null;
+  lastReadingAt: string | null;
+}
+
+export interface CGMThresholdPercentMinutes {
+  threshold: number;
+  percent: number;
+  minutesPerDay: number;
+}
+
+export interface CGMThresholds {
+  veryLow: number;
+  low: number;
+  high: number;
+  veryHigh: number;
+  unit: string;
+}
+
+export interface CGMTimeAboveRange {
+  high: CGMThresholdPercentMinutes;
+  veryHigh: CGMThresholdPercentMinutes;
+}
+
+export interface CGMTimeBelowRange {
+  veryLow: CGMThresholdPercentMinutes;
+  low: CGMThresholdPercentMinutes;
+}
+
+export interface CGMWindow {
+  start: string;
+  end: string;
+  days: number;
+  timezone: string;
 }
 
 export interface CatalogCompanionApp {

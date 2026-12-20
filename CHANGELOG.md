@@ -17,6 +17,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Signed bridge CGM analytics route for mobile.** Added
+  `GET /analytics/cgm` on the health-assistant bridge API proxy, returning
+  the same `schemaVersion: 1` stored-glucose summary payload as the web
+  endpoint (window/source/thresholds, metrics including TIR, mean, GMI
+  estimate, CV/SD, burden episodes, 48-bin AGP, quality and disclaimer).
+  Accepts `days` (1–90, default 14), `start_date`/`end_date`, optional
+  `biomarker_code`, `timezone`, and threshold overrides; query validation and
+  typed 400 codes match the web endpoint (`cgm_invalid_window`,
+  `cgm_invalid_thresholds`, `cgm_invalid_timezone`,
+  `cgm_reading_limit_exceeded`). Behind `BRIDGE_CGM_ANALYTICS_ENABLED`
+  (default off → typed `404 feature_disabled`), advertised as
+  `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`, scoped
+  strictly to the bridge integration's tenant and bound patient (request
+  `patient_id` ignored) and requiring `clinical:read` plus live patient reach
+  (hidden 404 outside reach). Regenerated bridge schema/OpenAPI/fixtures,
+  route manifest, Python/TypeScript/Kotlin models and SDK clients, golden
+  fixture `integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`,
+  and updated bridge/API/mobile/SDK docs; old cores that omit the route/flag
+  are treated as analytics unavailable while clients keep the raw glucose
+  curve and ignore unknown fields.
 - **Web CGM analytics on glucose biomarkers.** Glucose-family biomarker pages
   now include a CGM Analytics tab for stored glucose readings: a 7/14/30/90-day
   period selector using the browser time zone, summary cards for time in range,

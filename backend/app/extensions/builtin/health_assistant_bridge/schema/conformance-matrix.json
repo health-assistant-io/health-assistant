@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "componentCount": 151,
+  "componentCount": 168,
   "levels": {
     "L0": "absent",
     "L1": "fixture decodes into a generated type",
@@ -57,6 +57,91 @@
       "kotlin": "L2",
       "python": "L2",
       "ts": "L2"
+    },
+    "CGMAGP": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMAGPBin": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMBurden": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMBurdenEntry": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMHyperBurden": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMHypoBurden": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMMetricGmi": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMMetrics": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMPercentMinutes": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMQuality": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMResponse": {
+      "kotlin": "L2",
+      "python": "L2",
+      "ts": "L2"
+    },
+    "CGMSource": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMThresholdPercentMinutes": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMThresholds": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMTimeAboveRange": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMTimeBelowRange": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
+    },
+    "CGMWindow": {
+      "kotlin": "L1",
+      "python": "L1",
+      "ts": "L1"
     },
     "CatalogCompanionApp": {
       "kotlin": "L1",

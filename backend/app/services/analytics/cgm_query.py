@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -11,7 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.biomarker_model import BiomarkerDefinition
 from app.models.fhir.patient import Observation
-from app.services.analytics.cgm import CGM_DISCLAIMER, CGM_UNIT, build_cgm_summary, iso_utc
+from app.services.analytics.cgm import (
+    CGM_DISCLAIMER,
+    CGM_UNIT,
+    build_cgm_summary,
+    iso_utc,
+    resolve_thresholds,
+    resolve_timezone,
+    resolve_window,
+)
 
 PRIMARY_CODES = ("2339-0",)
 PRIMARY_SLUGS = ("glucose", "blood-glucose")
@@ -22,6 +31,60 @@ CGM_MAX_READINGS = 200_000
 
 class CGMReadingLimitExceeded(Exception):
     """Raised when a window contains more glucose observations than the cap."""
+
+
+class CGMQueryError(Exception):
+    """Typed validation failure for CGM query parameters (code + message)."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class CGMQueryParams:
+    """Validated window, timezone and thresholds for a CGM analytics query."""
+
+    start: datetime
+    end: datetime
+    days: int
+    timezone: str
+    thresholds: dict[str, Any]
+
+
+def resolve_cgm_query(
+    *,
+    start_date: Any = None,
+    end_date: Any = None,
+    days: Any = None,
+    timezone: Any = "UTC",
+    very_low: Any = None,
+    low: Any = None,
+    high: Any = None,
+    very_high: Any = None,
+    now: datetime | None = None,
+) -> CGMQueryParams:
+    """Validate CGM query parameters into window, timezone and thresholds."""
+    try:
+        start, end, window_days = resolve_window(start_date, end_date, days, now=now)
+    except ValueError as exc:
+        raise CGMQueryError("cgm_invalid_window", str(exc)) from None
+    try:
+        thresholds = resolve_thresholds(very_low, low, high, very_high)
+    except ValueError as exc:
+        raise CGMQueryError("cgm_invalid_thresholds", str(exc)) from None
+    try:
+        timezone_name, _ = resolve_timezone(timezone)
+    except ValueError as exc:
+        raise CGMQueryError("cgm_invalid_timezone", str(exc)) from None
+    return CGMQueryParams(
+        start=start,
+        end=end,
+        days=window_days,
+        timezone=timezone_name,
+        thresholds=thresholds,
+    )
 
 
 def _looks_like_code(value: str) -> bool:

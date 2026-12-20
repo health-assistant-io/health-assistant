@@ -42,6 +42,7 @@ FROZEN_ROUTES: set[tuple[str, str]] = {
     ("GET", "^examinations/(?P<exam_id>[^/]+)/status$"),
     ("GET", "ai/sessions"),
     ("GET", "allergies"),
+    ("GET", "analytics/cgm"),
     ("GET", "biomarkers"),
     ("GET", "catalog"),
     ("GET", "changes"),

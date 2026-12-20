@@ -15,6 +15,7 @@ from .generated_models import (
     BiomarkerSummary,
     BridgeStatus,
     CatalogResponse,
+    CGMResponse,
     ChangesResponse,
     ChatTurnRequest,
     ChatTurnResult,
@@ -264,6 +265,42 @@ class AsyncHealthAssistantBridgeClient:
         return self._envelope(
             BiomarkerSummary,
             await self._json_request("GET", "/biomarkers", params={"limit": limit}),
+        )
+
+    async def get_cgm_analytics(
+        self,
+        days: Optional[int] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        biomarker_code: Optional[str] = None,
+        timezone: Optional[str] = None,
+        very_low: Optional[float] = None,
+        low: Optional[float] = None,
+        high: Optional[float] = None,
+        very_high: Optional[float] = None,
+    ) -> CGMResponse:
+        """Read stored glucose CGM summary analytics for the bound patient.
+
+        A 404 (``feature_disabled``) or absent ``surface_flags.cgm_analytics``
+        means the server does not expose analytics; callers keep their raw
+        glucose curve. Unknown response fields are ignored.
+        """
+        return CGMResponse.model_validate(
+            await self._json_request(
+                "GET",
+                "/analytics/cgm",
+                params={
+                    "days": days,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "biomarker_code": biomarker_code,
+                    "timezone": timezone,
+                    "very_low": very_low,
+                    "low": low,
+                    "high": high,
+                    "very_high": very_high,
+                },
+            )
         )
 
     # --- clinical reads ----------------------------------------------------

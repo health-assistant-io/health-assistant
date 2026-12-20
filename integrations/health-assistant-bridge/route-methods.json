@@ -1,6 +1,6 @@
 {
   "generatedFrom": "bridge-api.schema.json",
-  "routeCount": 81,
+  "routeCount": 82,
   "routes": {
     "DELETE ai/sessions/{session_id}": {
       "python": "delete_session",
@@ -61,6 +61,10 @@
     "GET allergies": {
       "python": "read_allergies",
       "ts": "readAllergies"
+    },
+    "GET analytics/cgm": {
+      "python": "get_cgm_analytics",
+      "ts": "getCgmAnalytics"
     },
     "GET biomarkers": {
       "python": "read_biomarkers",

@@ -398,7 +398,7 @@ def _authored_components(extracted):
                     ),
                     {"type": "null"},
                 ],
-                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants, catalog). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
+                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants, catalog, cgm_analytics). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
             },
         },
         required=["status"],
@@ -415,6 +415,7 @@ def _authored_components(extracted):
                 "ai_assistant",
                 "ai_streaming",
                 "device_catalog",
+                "cgm_analytics",
             ],
             "surface_flags": [
                 "timeline",
@@ -423,6 +424,7 @@ def _authored_components(extracted):
                 "share_links",
                 "grants",
                 "catalog",
+                "cgm_analytics",
             ],
         },
     )
@@ -728,6 +730,456 @@ def _authored_components(extracted):
                 ],
             },
             "installed": [{"integrationId": "withings", "enabled": True, "status": "ACTIVE"}],
+        },
+    )
+
+    # --- CGM summary analytics (signed GET /analytics/cgm) ---------------
+    agp_bins = []
+    gap_bins = {8, 9, 10, 11}
+    for index in range(48):
+        start_minute = index * 30
+        end_minute = start_minute + 30
+        if index in gap_bins:
+            agp_bins.append(
+                {
+                    "startMinute": start_minute,
+                    "endMinute": end_minute,
+                    "count": 0,
+                    "p10": None,
+                    "p25": None,
+                    "p50": None,
+                    "p75": None,
+                    "p90": None,
+                    "mean": None,
+                }
+            )
+            continue
+        base = 112.0 + (index % 12) * 3.5
+        agp_bins.append(
+            {
+                "startMinute": start_minute,
+                "endMinute": end_minute,
+                "count": 84,
+                "p10": round(base - 26.0, 1),
+                "p25": round(base - 13.0, 1),
+                "p50": round(base, 1),
+                "p75": round(base + 14.0, 1),
+                "p90": round(base + 31.0, 1),
+                "mean": round(base + 1.5, 1),
+            }
+        )
+
+    c["CGMWindow"] = _obj(
+        {
+            "start": _s("ISO 8601 UTC window start"),
+            "end": _s("ISO 8601 UTC window end"),
+            "days": {"type": "integer"},
+            "timezone": _s("IANA timezone used for AGP binning"),
+        },
+        required=["start", "end", "days", "timezone"],
+        example={
+            "start": "2026-12-01T00:00:00Z",
+            "end": "2026-12-15T00:00:00Z",
+            "days": 14,
+            "timezone": "UTC",
+        },
+    )
+    c["CGMThresholds"] = _obj(
+        {
+            "veryLow": {"type": "number"},
+            "low": {"type": "number"},
+            "high": {"type": "number"},
+            "veryHigh": {"type": "number"},
+            "unit": _s("Canonical glucose unit (mg/dL)"),
+        },
+        required=["veryLow", "low", "high", "veryHigh", "unit"],
+        example={
+            "veryLow": 54.0,
+            "low": 70.0,
+            "high": 180.0,
+            "veryHigh": 250.0,
+            "unit": "mg/dL",
+        },
+    )
+    c["CGMSource"] = _obj(
+        {
+            "biomarkerCodes": _arr(_s(), "Resolved LOINC codes"),
+            "biomarkerSlugs": _arr(_s(), "Resolved biomarker slugs"),
+            "readings": {"type": "integer"},
+            "skippedReadings": {"type": "integer"},
+            "firstReadingAt": _nullable(_s("ISO 8601 UTC")),
+            "lastReadingAt": _nullable(_s("ISO 8601 UTC")),
+        },
+        required=[
+            "biomarkerCodes",
+            "biomarkerSlugs",
+            "readings",
+            "skippedReadings",
+            "firstReadingAt",
+            "lastReadingAt",
+        ],
+        example={
+            "biomarkerCodes": ["2339-0"],
+            "biomarkerSlugs": ["glucose"],
+            "readings": 3696,
+            "skippedReadings": 4,
+            "firstReadingAt": "2026-12-01T00:00:00Z",
+            "lastReadingAt": "2026-12-14T23:55:00Z",
+        },
+    )
+    c["CGMMetricGmi"] = _obj(
+        {
+            "percent": {"type": "number"},
+            "reliable": {"type": "boolean"},
+            "days": {"type": "integer"},
+            "formula": _s("Estimate formula, never a lab HbA1c"),
+        },
+        required=["percent", "reliable", "days", "formula"],
+        example={
+            "percent": 6.62,
+            "reliable": True,
+            "days": 14,
+            "formula": "3.31 + 0.02392 * mean_mg_dl",
+        },
+    )
+    c["CGMPercentMinutes"] = _obj(
+        {"percent": {"type": "number"}, "minutesPerDay": {"type": "number"}},
+        required=["percent", "minutesPerDay"],
+        example={"percent": 72.5, "minutesPerDay": 1044.0},
+    )
+    c["CGMThresholdPercentMinutes"] = _obj(
+        {
+            "threshold": {"type": "number"},
+            "percent": {"type": "number"},
+            "minutesPerDay": {"type": "number"},
+        },
+        required=["threshold", "percent", "minutesPerDay"],
+        example={"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+    )
+    c["CGMBurdenEntry"] = _obj(
+        {
+            "percent": {"type": "number"},
+            "minutesPerDay": {"type": "number"},
+            "episodes": {"type": "integer"},
+        },
+        required=["percent", "minutesPerDay", "episodes"],
+        example={"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+    )
+    c["CGMHypoBurden"] = _obj(
+        {
+            "below54": {"$ref": "#/components/CGMBurdenEntry"},
+            "below70": {"$ref": "#/components/CGMBurdenEntry"},
+        },
+        required=["below54", "below70"],
+        example={
+            "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+            "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+        },
+    )
+    c["CGMHyperBurden"] = _obj(
+        {
+            "above180": {"$ref": "#/components/CGMBurdenEntry"},
+            "above250": {"$ref": "#/components/CGMBurdenEntry"},
+        },
+        required=["above180", "above250"],
+        example={
+            "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+            "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+        },
+    )
+    c["CGMBurden"] = _obj(
+        {
+            "hypo": {"$ref": "#/components/CGMHypoBurden"},
+            "hyper": {"$ref": "#/components/CGMHyperBurden"},
+        },
+        required=["hypo", "hyper"],
+        description="Hypo/hyper burden episodes use the configured thresholds even when labels keep consensus keys",
+        example={
+            "hypo": {
+                "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+                "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+            },
+            "hyper": {
+                "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+                "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+            },
+        },
+    )
+    c["CGMTimeBelowRange"] = _obj(
+        {
+            "veryLow": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+            "low": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+        },
+        required=["veryLow", "low"],
+        example={
+            "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
+            "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+        },
+    )
+    c["CGMTimeAboveRange"] = _obj(
+        {
+            "high": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+            "veryHigh": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+        },
+        required=["high", "veryHigh"],
+        example={
+            "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
+            "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
+        },
+    )
+    c["CGMMetrics"] = _obj(
+        {
+            "meanGlucose": {"type": "number"},
+            "gmi": {"$ref": "#/components/CGMMetricGmi"},
+            "timeInRange": {"$ref": "#/components/CGMPercentMinutes"},
+            "timeBelowRange": {"$ref": "#/components/CGMTimeBelowRange"},
+            "timeAboveRange": {"$ref": "#/components/CGMTimeAboveRange"},
+            "burden": {"$ref": "#/components/CGMBurden"},
+            "standardDeviation": _nullable({"type": "number"}),
+            "coefficientOfVariationPercent": _nullable({"type": "number"}),
+        },
+        required=[
+            "meanGlucose",
+            "standardDeviation",
+            "coefficientOfVariationPercent",
+            "gmi",
+            "timeInRange",
+            "timeBelowRange",
+            "timeAboveRange",
+            "burden",
+        ],
+        description="Null when the window has no valid glucose readings; SD/CV are null for a single reading",
+        example={
+            "meanGlucose": 138.4,
+            "standardDeviation": 42.7,
+            "coefficientOfVariationPercent": 30.9,
+            "gmi": {
+                "percent": 6.62,
+                "reliable": True,
+                "days": 14,
+                "formula": "3.31 + 0.02392 * mean_mg_dl",
+            },
+            "timeInRange": {"percent": 72.5, "minutesPerDay": 1044.0},
+            "timeBelowRange": {
+                "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
+                "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+            },
+            "timeAboveRange": {
+                "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
+                "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
+            },
+            "burden": {
+                "hypo": {
+                    "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+                    "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+                },
+                "hyper": {
+                    "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+                    "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+                },
+            },
+        },
+    )
+    c["CGMAGPBin"] = _obj(
+        {
+            "startMinute": {"type": "integer"},
+            "endMinute": {"type": "integer"},
+            "count": {"type": "integer"},
+            "p10": _nullable({"type": "number"}),
+            "p25": _nullable({"type": "number"}),
+            "p50": _nullable({"type": "number"}),
+            "p75": _nullable({"type": "number"}),
+            "p90": _nullable({"type": "number"}),
+            "mean": _nullable({"type": "number"}),
+        },
+        required=[
+            "startMinute",
+            "endMinute",
+            "count",
+            "p10",
+            "p25",
+            "p50",
+            "p75",
+            "p90",
+            "mean",
+        ],
+        description="One 30-minute modal-day bin; percentile/mean fields are null when count is 0",
+        example=agp_bins[0],
+    )
+    c["CGMAGP"] = _obj(
+        {
+            "available": {"type": "boolean"},
+            "minimumDays": {"type": "integer"},
+            "minimumCoveragePercent": {"type": "number"},
+            "daysWithData": {"type": "integer"},
+            "coveragePercent": {"type": "number"},
+            "bins": _arr({"$ref": "#/components/CGMAGPBin"}, "Always 48 bins"),
+            "reason": _nullable(
+                {
+                    "type": "string",
+                    "enum": ["insufficient_days", "insufficient_coverage", "no_data"],
+                }
+            ),
+        },
+        required=[
+            "available",
+            "reason",
+            "minimumDays",
+            "minimumCoveragePercent",
+            "daysWithData",
+            "coveragePercent",
+            "bins",
+        ],
+        example={
+            "available": True,
+            "reason": None,
+            "minimumDays": 5,
+            "minimumCoveragePercent": 70.0,
+            "daysWithData": 14,
+            "coveragePercent": 91.7,
+            "bins": agp_bins,
+        },
+    )
+    c["CGMQuality"] = _obj(
+        {
+            "readings": {"type": "integer"},
+            "skippedReadings": {"type": "integer"},
+            "daysWithData": {"type": "integer"},
+            "daysInWindow": {"type": "integer"},
+            "coveragePercent": {"type": "number"},
+            "timezone": _s(),
+            "firstReadingAt": _nullable(_s("ISO 8601 UTC")),
+            "lastReadingAt": _nullable(_s("ISO 8601 UTC")),
+        },
+        required=[
+            "readings",
+            "skippedReadings",
+            "daysWithData",
+            "daysInWindow",
+            "coveragePercent",
+            "firstReadingAt",
+            "lastReadingAt",
+            "timezone",
+        ],
+        example={
+            "readings": 3696,
+            "skippedReadings": 4,
+            "daysWithData": 14,
+            "daysInWindow": 14,
+            "coveragePercent": 91.7,
+            "firstReadingAt": "2026-12-01T00:00:00Z",
+            "lastReadingAt": "2026-12-14T23:55:00Z",
+            "timezone": "UTC",
+        },
+    )
+    c["CGMResponse"] = _obj(
+        {
+            "schemaVersion": {"type": "integer"},
+            "patientId": _s(),
+            "window": {"$ref": "#/components/CGMWindow"},
+            "source": {"$ref": "#/components/CGMSource"},
+            "unit": _s("Canonical glucose unit (mg/dL)"),
+            "thresholds": {"$ref": "#/components/CGMThresholds"},
+            "agp": {"$ref": "#/components/CGMAGP"},
+            "quality": {"$ref": "#/components/CGMQuality"},
+            "disclaimer": _s("Informational summary statistics, not a diagnosis"),
+            "metrics": _nullable({"$ref": "#/components/CGMMetrics"}),
+        },
+        required=[
+            "schemaVersion",
+            "patientId",
+            "window",
+            "source",
+            "unit",
+            "thresholds",
+            "metrics",
+            "agp",
+            "quality",
+            "disclaimer",
+        ],
+        description=(
+            "Signed GET /analytics/cgm answer — same schemaVersion 1 payload as the "
+            "web CGM endpoint, scoped to the bridge instance's tenant and bound patient. "
+            "Unknown response fields are ignored by clients."
+        ),
+        example={
+            "schemaVersion": 1,
+            "patientId": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "window": {
+                "start": "2026-12-01T00:00:00Z",
+                "end": "2026-12-15T00:00:00Z",
+                "days": 14,
+                "timezone": "UTC",
+            },
+            "source": {
+                "biomarkerCodes": ["2339-0"],
+                "biomarkerSlugs": ["glucose"],
+                "readings": 3696,
+                "skippedReadings": 4,
+                "firstReadingAt": "2026-12-01T00:00:00Z",
+                "lastReadingAt": "2026-12-14T23:55:00Z",
+            },
+            "unit": "mg/dL",
+            "thresholds": {
+                "veryLow": 54.0,
+                "low": 70.0,
+                "high": 180.0,
+                "veryHigh": 250.0,
+                "unit": "mg/dL",
+            },
+            "metrics": {
+                "meanGlucose": 138.4,
+                "standardDeviation": 42.7,
+                "coefficientOfVariationPercent": 30.9,
+                "gmi": {
+                    "percent": 6.62,
+                    "reliable": True,
+                    "days": 14,
+                    "formula": "3.31 + 0.02392 * mean_mg_dl",
+                },
+                "timeInRange": {"percent": 72.5, "minutesPerDay": 1044.0},
+                "timeBelowRange": {
+                    "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
+                    "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+                },
+                "timeAboveRange": {
+                    "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
+                    "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
+                },
+                "burden": {
+                    "hypo": {
+                        "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+                        "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+                    },
+                    "hyper": {
+                        "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+                        "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+                    },
+                },
+            },
+            "agp": {
+                "available": True,
+                "reason": None,
+                "minimumDays": 5,
+                "minimumCoveragePercent": 70.0,
+                "daysWithData": 14,
+                "coveragePercent": 91.7,
+                "bins": agp_bins,
+            },
+            "quality": {
+                "readings": 3696,
+                "skippedReadings": 4,
+                "daysWithData": 14,
+                "daysInWindow": 14,
+                "coveragePercent": 91.7,
+                "firstReadingAt": "2026-12-01T00:00:00Z",
+                "lastReadingAt": "2026-12-14T23:55:00Z",
+                "timezone": "UTC",
+            },
+            "disclaimer": (
+                "Informational summary statistics from stored glucose readings, "
+                "not a diagnosis or treatment recommendation."
+            ),
         },
     )
 
@@ -2852,6 +3304,7 @@ def _response_table(authored):
             "description": "Unsigned probe → UnsignedStatus; signed → the full BridgeStatus discovery payload",
         },
         ("GET", "catalog"): comp("CatalogResponse"),
+        ("GET", "analytics/cgm"): comp("CGMResponse"),
         ("POST", "map"): comp("MapResponse"),
         ("POST", "sync"): comp("SyncResponse"),
         ("GET", "observations/latest"): env("ObservationPoint"),
@@ -3218,6 +3671,50 @@ def _error_fixtures():
         {
             "status": 400,
             "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_invalid_window",
+                    "message": "start_date must be before end_date",
+                }
+            },
+            "note": "GET /analytics/cgm — invalid window bounds/days or a span beyond 90 days",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_invalid_thresholds",
+                    "message": "thresholds must satisfy 0 < veryLow < low < high < veryHigh <= 1000",
+                }
+            },
+            "note": "GET /analytics/cgm — threshold override outside the ordered mg/dL bounds",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_invalid_timezone",
+                    "message": "Unknown IANA timezone: Mars/Olympus",
+                }
+            },
+            "note": "GET /analytics/cgm — timezone is not a known IANA zone",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_reading_limit_exceeded",
+                    "message": "window contains more than 200000 glucose readings",
+                }
+            },
+            "note": "GET /analytics/cgm — the window exceeds the 200,000-reading cap",
+        },
+        {
+            "status": 400,
+            "typed": True,
             "body": {"detail": {"code": "validation", "message": "message is required"}},
         },
         {
@@ -3421,6 +3918,7 @@ def _component_examples(components, by_key):
     wanted = [
         ("GET", "status", None, "BridgeStatus"),
         ("GET", "catalog", None, "CatalogResponse"),
+        ("GET", "analytics/cgm", None, "CGMResponse"),
         ("POST", "map", "MapRequest", "MapResponse"),
         ("POST", "sync", "SyncRequest", "SyncResponse"),
         ("POST", "ai/chat", "ChatTurnRequest", "ChatTurnResult"),

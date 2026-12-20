@@ -8,6 +8,7 @@ import type {
   BiomarkerSummary,
   BridgeStatus,
   CatalogResponse,
+  CGMResponse,
   ChangesResponse,
   ChatMessage,
   ChatTurnResult,
@@ -91,6 +92,7 @@ export type {
   BiomarkerSummary,
   BridgeStatus,
   CatalogResponse,
+  CGMResponse,
   ChangesResponse,
   ChatMessage,
   ChatTurnResult,
@@ -425,6 +427,27 @@ export class HealthAssistantBridgeClient {
       "GET",
       this.query("/biomarkers", { limit }),
     );
+  }
+
+  /**
+   * Stored glucose CGM summary analytics for the bound patient.
+   *
+   * A 404 (`feature_disabled`) or absent `surface_flags.cgm_analytics` means
+   * the server does not expose analytics; callers keep their raw glucose curve.
+   * Unknown response fields are ignored.
+   */
+  async getCgmAnalytics(params: {
+    days?: number;
+    start_date?: string;
+    end_date?: string;
+    biomarker_code?: string;
+    timezone?: string;
+    very_low?: number;
+    low?: number;
+    high?: number;
+    very_high?: number;
+  } = {}): Promise<CGMResponse> {
+    return this.json<CGMResponse>("GET", this.query("/analytics/cgm", params));
   }
 
   // --- clinical reads ----------------------------------------------------

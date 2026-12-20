@@ -102,6 +102,7 @@ async def test_defaults_are_off():
     assert settings.BRIDGE_SUMMARY_ENABLED is False
     assert settings.BRIDGE_SHARE_ENABLED is False
     assert settings.BRIDGE_CATALOG_ENABLED is False
+    assert settings.BRIDGE_CGM_ANALYTICS_ENABLED is False
 
 
 @pytest.mark.asyncio

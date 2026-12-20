@@ -349,6 +349,23 @@ class BridgeClientTest {
     }
 
     @Test
+    fun `getCgmAnalytics builds the query and decodes the payload`() = runBlocking {
+        val secret = "test-secret-16chars!"
+        var capturedUrl: String? = null
+        val payload = """{"schemaVersion":1,"patientId":"p1","unit":"mg/dL","window":{"start":"2026-12-01T00:00:00Z","end":"2026-12-15T00:00:00Z","days":14,"timezone":"Europe/Athens"},"source":{"biomarkerCodes":["2339-0"],"biomarkerSlugs":["glucose"],"readings":0,"skippedReadings":0,"firstReadingAt":null,"lastReadingAt":null},"thresholds":{"veryLow":54.0,"low":70.0,"high":180.0,"veryHigh":250.0,"unit":"mg/dL"},"metrics":null,"agp":{"available":false,"reason":"no_data","minimumDays":5,"minimumCoveragePercent":70.0,"daysWithData":0,"coveragePercent":0.0,"bins":[]},"quality":{"readings":0,"skippedReadings":0,"daysWithData":0,"daysInWindow":14,"coveragePercent":0.0,"firstReadingAt":null,"lastReadingAt":null,"timezone":"Europe/Athens"},"disclaimer":"Informational summary statistics from stored glucose readings, not a diagnosis or treatment recommendation."}"""
+        val c = bridge(secret) { req ->
+            capturedUrl = req.url.toString()
+            respond(payload)
+        }
+        val r = c.getCgmAnalytics(days = 14, timezone = "Europe/Athens")
+        assertEquals(1, r.schemaVersion)
+        assertNull(r.metrics)
+        assertEquals("no_data", r.agp.reason)
+        assertTrue(capturedUrl!!.contains("/analytics/cgm?days=14&timezone=Europe%2FAthens"))
+        c.close()
+    }
+
+    @Test
     fun `getObservationsLatest decodes points with FHIR code shape`() = runBlocking {
         val secret = "test-secret-16chars!"
         val payload = envelopeJson(
