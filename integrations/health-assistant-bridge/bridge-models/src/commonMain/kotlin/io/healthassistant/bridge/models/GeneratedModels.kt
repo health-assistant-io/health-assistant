@@ -118,6 +118,109 @@ data class BridgeStatus(
 )
 
 @Serializable
+data class CatalogCompanionApp(
+    val packageId: String,
+    val storeUrl: String,
+)
+
+@Serializable
+data class CatalogCompanionApps(
+    val android: CatalogCompanionApp? = null,
+    val ios: CatalogCompanionApp? = null,
+)
+
+@Serializable
+data class CatalogCompat(
+    val apiVersion: String? = null,
+    val kindVersion: Int? = null,
+    val kind: String? = null,
+)
+
+@Serializable
+data class CatalogDevice(
+    val id: String,
+    val vendor: String,
+    val model: String,
+    val category: String,
+    val aliases: List<String>,
+    val availability: String,
+    val routes: List<CatalogDeviceRoute>,
+    val companionApps: CatalogCompanionApps? = null,
+    val icon: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+data class CatalogDeviceRoute(
+    val platform: String,
+    val kind: String,
+    val status: String,
+    val integrationId: String? = null,
+)
+
+@Serializable
+data class CatalogDisplay(
+    val title: String,
+    val summary: String,
+    val description: String? = null,
+    val changelog: String? = null,
+    val locales: JsonObject,
+)
+
+@Serializable
+data class CatalogInstalledIntegration(
+    val integrationId: String,
+    val enabled: Boolean,
+    val status: String,
+)
+
+@Serializable
+data class CatalogIntegration(
+    val id: String,
+    val version: String? = null,
+    val tier: String? = null,
+    val officialBundled: Boolean,
+    val availability: String,
+    val manifestDigest: String? = null,
+    val capabilities: List<String>,
+    val dataClasses: List<String>,
+    val compat: CatalogCompat,
+    val categories: List<String>,
+    val display: CatalogDisplay,
+    val icon: String? = null,
+    val screenshots: List<String>,
+    val docs: String? = null,
+    val links: List<CatalogLink>,
+    val updateMode: String,
+    val installed: Boolean,
+    val enabled: Boolean,
+    val updateAvailable: Boolean,
+    val requiresCoreUpgrade: Boolean,
+    val incompatible: Boolean,
+    val revoked: Boolean,
+    val reasonKey: String? = null,
+)
+
+@Serializable
+data class CatalogLink(
+    val kind: String,
+    val url: String,
+)
+
+@Serializable
+data class CatalogResponse(
+    val schemaVersion: Int,
+    val feature: String,
+    val catalogVersion: String,
+    val catalogDigest: String,
+    val catalogEtag: String,
+    val generatedAt: String,
+    val integrations: List<CatalogIntegration>,
+    val devices: DeviceCatalog,
+    val installed: List<CatalogInstalledIntegration>,
+)
+
+@Serializable
 data class ChangesResponse(
     val data: JsonObject,
     val cursor: String? = null,
@@ -356,6 +459,12 @@ data class DeltaFrame(
     val event: String,
     val text: String,
     val kind: String = "",
+)
+
+@Serializable
+data class DeviceCatalog(
+    val schemaVersion: Int,
+    val devices: List<CatalogDevice>,
 )
 
 @Serializable

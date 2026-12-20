@@ -22,12 +22,13 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,6 +48,23 @@ BASE_BACKOFF_SECONDS = 60
 #: Upper bound for a computed retry delay (a provider may still ask for more
 #: via ``Retry-After``; the caller's value wins when it is larger).
 MAX_BACKOFF_SECONDS = 3600
+
+#: Circuit breaker: the error budget is consecutive failures on the stream
+#: rows. Reaching the threshold trips the breaker OPEN; a success resets the
+#: streak and closes it. No parallel table/column is needed — the existing
+#: ``consecutive_failures`` + ``next_retry_at`` columns carry the state.
+CIRCUIT_FAILURE_THRESHOLD = 5
+#: Minimum OPEN cooldown. ``record_failure`` floors ``next_retry_at`` at
+#: ``now + this`` once the threshold is reached, so the half-open probe
+#: happens only after the cooldown has elapsed.
+CIRCUIT_OPEN_COOLDOWN_SECONDS = 900
+#: Minimum interval between manual Sync Now probes while the breaker is OPEN,
+#: measured from the last recorded failure timestamp.
+CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS = 60
+
+CIRCUIT_STATE_CLOSED = "closed"
+CIRCUIT_STATE_OPEN = "open"
+CIRCUIT_STATE_HALF_OPEN = "half_open"
 
 
 @dataclass
@@ -302,6 +320,36 @@ async def record_success(
         entry.dirty = False
 
 
+async def reset_failure_state(
+    db: AsyncSession,
+    integration: Any,
+    *,
+    now: datetime | None = None,
+) -> int:
+    """Clear the failure/backoff fields on every sync-state row of a success.
+
+    An integration run that succeeds closes the breaker for the whole
+    instance: provider keyed cursor rows and the root stream rows all leave
+    the failure streak together. Cursor/key/stream fields are never touched
+    (only ``consecutive_failures``, ``next_retry_at``, ``last_error_at``,
+    ``last_error_class`` and ``updated_at``).
+    """
+    now = now or datetime.now(UTC)
+    result = await db.execute(
+        update(IntegrationSyncState)
+        .where(IntegrationSyncState.user_integration_id == integration.id)
+        .values(
+            consecutive_failures=0,
+            next_retry_at=None,
+            last_error_at=None,
+            last_error_class=None,
+            updated_at=now,
+        )
+    )
+    await db.flush()
+    return int(result.rowcount or 0)
+
+
 async def record_failure(
     db: AsyncSession,
     integration: Any,
@@ -351,6 +399,8 @@ async def record_failure(
         delay = float(backoff_seconds(failures))
         if retry_after_seconds is not None:
             delay = max(delay, float(retry_after_seconds))
+        if failures >= CIRCUIT_FAILURE_THRESHOLD:
+            delay = max(delay, float(CIRCUIT_OPEN_COOLDOWN_SECONDS))
         row.consecutive_failures = failures
         row.last_error_at = now
         row.last_error_class = error_value
@@ -364,6 +414,164 @@ async def record_failure(
         entry.dirty = False
     await db.flush()
     return next_retry_at
+
+
+def _field(row: Any, name: str, default: Any = None) -> Any:
+    if isinstance(row, Mapping):
+        return row.get(name, default)
+    return getattr(row, name, default)
+
+
+def _circuit_failures(row: Any) -> int:
+    return int(_field(row, "consecutive_failures", 0) or 0)
+
+
+def circuit_open_until(row: Any) -> datetime | None:
+    """The instant an OPEN breaker's cooldown ends (``None`` when CLOSED).
+
+    The cooldown is stored as data: ``next_retry_at`` already carries the
+    retry gate, and ``record_failure`` floors it at ``now + cooldown`` once
+    the failure threshold is reached. A partial row without a retry
+    timestamp falls back to ``last_error_at + cooldown``.
+    """
+    if _circuit_failures(row) < CIRCUIT_FAILURE_THRESHOLD:
+        return None
+    next_retry_at = _field(row, "next_retry_at")
+    if next_retry_at is not None:
+        return next_retry_at
+    last_error_at = _field(row, "last_error_at")
+    if last_error_at is not None:
+        return last_error_at + timedelta(seconds=CIRCUIT_OPEN_COOLDOWN_SECONDS)
+    return None
+
+
+def circuit_state(row: Any, now: datetime | None = None) -> str:
+    """Derive the breaker state for one sync-state row.
+
+    ``closed`` below the failure threshold, ``open`` while the cooldown
+    gate is still in the future, and ``half_open`` once the cooldown has
+    elapsed so the next scheduled run is the single probe. A row with a
+    spent failure budget but no timing columns at all is treated as
+    ``half_open`` (probe allowed) so it self-heals on the next run instead
+    of staying open forever. The state is always derived from the existing
+    row columns — never stored elsewhere.
+    """
+    now = now or datetime.now(UTC)
+    if _circuit_failures(row) < CIRCUIT_FAILURE_THRESHOLD:
+        return CIRCUIT_STATE_CLOSED
+    open_until = circuit_open_until(row)
+    if open_until is None:
+        return CIRCUIT_STATE_HALF_OPEN
+    return CIRCUIT_STATE_OPEN if now < open_until else CIRCUIT_STATE_HALF_OPEN
+
+
+def _row_list(value: Any) -> list[Any]:
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple, set)):
+        return list(value)
+    return [value]
+
+
+def circuit_state_for_rows(rows: Any, now: datetime | None = None) -> str:
+    """Aggregate breaker state across an integration's stream rows.
+
+    One OPEN row keeps the integration OPEN; otherwise one HALF_OPEN row
+    makes the next run a probe; all CLOSED rows mean CLOSED.
+    """
+    states = [circuit_state(row, now=now) for row in _row_list(rows)]
+    if CIRCUIT_STATE_OPEN in states:
+        return CIRCUIT_STATE_OPEN
+    if CIRCUIT_STATE_HALF_OPEN in states:
+        return CIRCUIT_STATE_HALF_OPEN
+    return CIRCUIT_STATE_CLOSED
+
+
+def is_circuit_open(value: Any, now: datetime | None = None) -> bool:
+    """True while retries are paused (state is OPEN, before the cooldown).
+
+    Accepts a single row, a row list, or ``None`` (empty → False). A
+    HALF_OPEN breaker returns False: the cooldown elapsed and the next run
+    is the probe.
+    """
+    if isinstance(value, (list, tuple, set)):
+        return circuit_state_for_rows(value, now=now) == CIRCUIT_STATE_OPEN
+    if value is None:
+        return False
+    return circuit_state(value, now=now) == CIRCUIT_STATE_OPEN
+
+
+def is_circuit_tripped(value: Any, now: datetime | None = None) -> bool:
+    """True when the failure budget is spent (OPEN or HALF_OPEN)."""
+    if isinstance(value, (list, tuple, set)):
+        state = circuit_state_for_rows(value, now=now)
+    elif value is None:
+        state = CIRCUIT_STATE_CLOSED
+    else:
+        state = circuit_state(value, now=now)
+    return state in (CIRCUIT_STATE_OPEN, CIRCUIT_STATE_HALF_OPEN)
+
+
+def circuit_snapshot(rows: Any, now: datetime | None = None) -> dict[str, Any]:
+    """Diagnostics/summary projection for the circuit breaker."""
+    now = now or datetime.now(UTC)
+    row_list = _row_list(rows)
+    state = circuit_state_for_rows(row_list, now=now)
+    failures = max((_circuit_failures(row) for row in row_list), default=0)
+    until_candidates = [
+        until
+        for row in row_list
+        if _circuit_failures(row) >= CIRCUIT_FAILURE_THRESHOLD
+        and (until := circuit_open_until(row)) is not None
+    ]
+    open_until = max(until_candidates) if until_candidates else None
+    retry_after_seconds = (
+        max((open_until - now).total_seconds(), 0.0)
+        if open_until is not None and state == CIRCUIT_STATE_OPEN
+        else 0.0
+    )
+    latest_error = max(
+        (row for row in row_list if _field(row, "last_error_at") is not None),
+        key=lambda row: _field(row, "last_error_at"),
+        default=None,
+    )
+    latest_success = max(
+        (row for row in row_list if _field(row, "last_success_at") is not None),
+        key=lambda row: _field(row, "last_success_at"),
+        default=None,
+    )
+    raw_error_class = _field(latest_error, "last_error_class") if latest_error is not None else None
+    error_class = (
+        raw_error_class.value
+        if isinstance(raw_error_class, IntegrationSyncErrorClass)
+        else raw_error_class
+    )
+    return {
+        "state": state,
+        "consecutive_failures": failures,
+        "threshold": CIRCUIT_FAILURE_THRESHOLD,
+        "cooldown_seconds": CIRCUIT_OPEN_COOLDOWN_SECONDS,
+        "manual_probe_interval_seconds": CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS,
+        "open_until": open_until,
+        "retry_after_seconds": retry_after_seconds,
+        "last_error_class": error_class,
+        "last_error_at": _field(latest_error, "last_error_at")
+        if latest_error is not None
+        else None,
+        "last_success_at": (
+            _field(latest_success, "last_success_at") if latest_success is not None else None
+        ),
+    }
+
+
+async def integration_circuit_snapshot(
+    db: AsyncSession,
+    integration: Any,
+    *,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Load an integration's stream rows and return :func:`circuit_snapshot`."""
+    return circuit_snapshot(await _rows(db, integration), now=now)
 
 
 async def backoff_gate(
@@ -394,9 +602,41 @@ async def backoff_gate(
     return gate
 
 
-async def stream_health(db: AsyncSession, integration: Any) -> list[dict[str, Any]]:
+async def circuit_statuses(
+    db: AsyncSession,
+    integration_ids: list[UUID],
+    *,
+    now: datetime | None = None,
+) -> dict[UUID, str]:
+    """Map integration id → breaker state for every tripped integration."""
+    if not integration_ids:
+        return {}
+    now = now or datetime.now(UTC)
+    result = await db.execute(
+        select(IntegrationSyncState).where(
+            IntegrationSyncState.user_integration_id.in_(integration_ids),
+            IntegrationSyncState.consecutive_failures >= CIRCUIT_FAILURE_THRESHOLD,
+        )
+    )
+    grouped: dict[UUID, list[IntegrationSyncState]] = {}
+    for row in result.scalars().all():
+        grouped.setdefault(row.user_integration_id, []).append(row)
+    return {
+        integration_id: state
+        for integration_id, rows in grouped.items()
+        if (state := circuit_state_for_rows(rows, now=now)) != CIRCUIT_STATE_CLOSED
+    }
+
+
+async def stream_health(
+    db: AsyncSession,
+    integration: Any,
+    *,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
     """Read-model projection: cursor + health per stream row."""
     rows = await _rows(db, integration)
+    now = now or datetime.now(UTC)
     return [
         {
             "stream": _stream_value(row.stream),
@@ -412,6 +652,7 @@ async def stream_health(db: AsyncSession, integration: Any) -> list[dict[str, An
             ),
             "consecutive_failures": row.consecutive_failures,
             "next_retry_at": row.next_retry_at,
+            "circuit_state": circuit_state(row, now=now),
         }
         for row in rows
     ]

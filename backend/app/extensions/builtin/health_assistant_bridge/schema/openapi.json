@@ -1077,6 +1077,29 @@
         ]
       }
     },
+    "/catalog": {
+      "get": {
+        "operationId": "_api_catalog",
+        "summary": "GET catalog",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/changes": {
       "get": {
         "operationId": "_changes_since",
@@ -3503,7 +3526,7 @@
                 "type": "null"
               }
             ],
-            "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off."
+            "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants, catalog). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off."
           }
         },
         "required": [
@@ -3525,14 +3548,16 @@
             "bridge_features": [
               "exam_enrichment",
               "ai_assistant",
-              "ai_streaming"
+              "ai_streaming",
+              "device_catalog"
             ],
             "surface_flags": [
               "timeline",
               "search",
               "summary",
               "share_links",
-              "grants"
+              "grants",
+              "catalog"
             ]
           }
         ],
@@ -3558,6 +3583,717 @@
           {
             "status": "active",
             "server_time": 1794936000
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogCompat": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kindVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "kindVersion",
+          "kind"
+        ],
+        "description": "Compatibility metadata bound to the bundled manifest, never catalog-supplied copy",
+        "examples": [
+          {
+            "apiVersion": "extension/v1",
+            "kindVersion": 1,
+            "kind": "connector"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogDisplay": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Plain text"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Plain text"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text"
+          },
+          "changelog": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text"
+          },
+          "locales": {
+            "type": "object",
+            "description": "Localized plain-text display strings keyed by locale tag"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "description",
+          "changelog",
+          "locales"
+        ],
+        "description": "Display metadata rendered as plain text (never HTML/Markdown)",
+        "examples": [
+          {
+            "title": "Withings",
+            "summary": "Sync Withings health data.",
+            "description": "Body scale and sleep/activity data from Withings.",
+            "changelog": null,
+            "locales": {}
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogLink": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Closed link kind"
+          },
+          "url": {
+            "type": "string",
+            "description": "Allowlisted URL"
+          }
+        },
+        "required": [
+          "kind",
+          "url"
+        ],
+        "examples": [
+          {
+            "kind": "docs",
+            "url": "https://health-assistant.io/docs/integrations/withings"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogIntegration": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Official | null for planned/revoked/incompatible entries"
+          },
+          "officialBundled": {
+            "type": "boolean"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "bundled",
+              "planned"
+            ]
+          },
+          "manifestDigest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "sha256 hex of the bundled manifest bytes"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataClasses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "compat": {
+            "$ref": "#/components/schemas/CatalogCompat"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "display": {
+            "$ref": "#/components/schemas/CatalogDisplay"
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bundled asset id, never a URL"
+          },
+          "screenshots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Bundled asset id, never a URL"
+            }
+          },
+          "docs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin docs route"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogLink"
+            }
+          },
+          "updateMode": {
+            "type": "string",
+            "description": "bundled-with-core"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "requiresCoreUpgrade": {
+            "type": "boolean"
+          },
+          "incompatible": {
+            "type": "boolean"
+          },
+          "revoked": {
+            "type": "boolean"
+          },
+          "reasonKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Typed message key; never remote display text"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "tier",
+          "officialBundled",
+          "availability",
+          "manifestDigest",
+          "capabilities",
+          "dataClasses",
+          "compat",
+          "categories",
+          "display",
+          "icon",
+          "screenshots",
+          "docs",
+          "links",
+          "updateMode",
+          "installed",
+          "enabled",
+          "updateAvailable",
+          "requiresCoreUpgrade",
+          "incompatible",
+          "revoked",
+          "reasonKey"
+        ],
+        "description": "One catalog entry with bundled-manifest permission truth and caller-scoped install state",
+        "examples": [
+          {
+            "id": "withings",
+            "version": "1.1.0",
+            "tier": "Official",
+            "officialBundled": true,
+            "availability": "bundled",
+            "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "capabilities": [
+              "sync",
+              "secrets"
+            ],
+            "dataClasses": [
+              "observation",
+              "sleep"
+            ],
+            "compat": {
+              "apiVersion": "extension/v1",
+              "kindVersion": 1,
+              "kind": "connector"
+            },
+            "categories": [
+              "wearables",
+              "health"
+            ],
+            "display": {
+              "title": "Withings",
+              "summary": "Sync Withings health data.",
+              "description": null,
+              "changelog": null,
+              "locales": {}
+            },
+            "icon": "withings",
+            "screenshots": [],
+            "docs": "/api/v1/integrations/withings/documentation",
+            "links": [],
+            "updateMode": "bundled-with-core",
+            "installed": true,
+            "enabled": true,
+            "updateAvailable": false,
+            "requiresCoreUpgrade": false,
+            "incompatible": false,
+            "revoked": false,
+            "reasonKey": null
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogDeviceRoute": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "android | ios"
+          },
+          "kind": {
+            "type": "string",
+            "description": "health_connect | cloud | gadgetbridge | apple_export | healthkit"
+          },
+          "status": {
+            "type": "string",
+            "description": "supported | via_relay | planned | no_public_api"
+          },
+          "integrationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Catalog entry id (cloud routes)"
+          }
+        },
+        "required": [
+          "platform",
+          "kind",
+          "status"
+        ],
+        "examples": [
+          {
+            "platform": "android",
+            "kind": "health_connect",
+            "status": "supported"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogCompanionApp": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          },
+          "storeUrl": {
+            "type": "string",
+            "description": "https store URL"
+          }
+        },
+        "required": [
+          "packageId",
+          "storeUrl"
+        ],
+        "examples": [
+          {
+            "packageId": "com.sec.android.app.shealth",
+            "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogCompanionApps": {
+        "type": "object",
+        "properties": {
+          "android": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogCompanionApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ios": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogCompanionApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Typed companion-app entries keyed by platform",
+        "examples": [
+          {
+            "android": {
+              "packageId": "com.sec.android.app.shealth",
+              "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "availability": {
+            "type": "string",
+            "description": "available | planned"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogDeviceRoute"
+            }
+          },
+          "companionApps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogCompanionApps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bundled asset id"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text"
+          }
+        },
+        "required": [
+          "id",
+          "vendor",
+          "model",
+          "category",
+          "aliases",
+          "availability",
+          "routes"
+        ],
+        "examples": [
+          {
+            "id": "galaxy-watch",
+            "vendor": "samsung",
+            "model": "Samsung Galaxy Watch",
+            "category": "wearables",
+            "aliases": [
+              "Galaxy Watch"
+            ],
+            "availability": "available",
+            "routes": [
+              {
+                "platform": "android",
+                "kind": "health_connect",
+                "status": "via_relay"
+              }
+            ],
+            "companionApps": {
+              "android": {
+                "packageId": "com.sec.android.app.shealth",
+                "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+              }
+            },
+            "notes": "Health Connect relay via Samsung Health."
+          }
+        ],
+        "x-sdk": true
+      },
+      "DeviceCatalog": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogDevice"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "devices"
+        ],
+        "description": "The embedded device catalog (same shape as the web catalog)",
+        "examples": [
+          {
+            "schemaVersion": 1,
+            "devices": [
+              {
+                "id": "galaxy-watch",
+                "vendor": "samsung",
+                "model": "Samsung Galaxy Watch",
+                "category": "wearables",
+                "aliases": [
+                  "Galaxy Watch"
+                ],
+                "availability": "available",
+                "routes": [
+                  {
+                    "platform": "android",
+                    "kind": "health_connect",
+                    "status": "via_relay"
+                  }
+                ],
+                "companionApps": {
+                  "android": {
+                    "packageId": "com.sec.android.app.shealth",
+                    "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+                  }
+                },
+                "notes": "Health Connect relay via Samsung Health."
+              }
+            ]
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogInstalledIntegration": {
+        "type": "object",
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "description": "Catalog entry id (provider domain with underscores → hyphens)"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "description": "Instance status (ACTIVE | PENDING | ERROR)"
+          }
+        },
+        "required": [
+          "integrationId",
+          "enabled",
+          "status"
+        ],
+        "examples": [
+          {
+            "integrationId": "withings",
+            "enabled": true,
+            "status": "ACTIVE"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogResponse": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "device_catalog"
+            ]
+          },
+          "catalogVersion": {
+            "type": "string"
+          },
+          "catalogDigest": {
+            "type": "string",
+            "description": "sha256:<hex> of the verified signed catalog object"
+          },
+          "catalogEtag": {
+            "type": "string",
+            "description": "sha256:<hex> of the canonical response minus catalogEtag"
+          },
+          "generatedAt": {
+            "type": "string",
+            "description": "ISO 8601 UTC"
+          },
+          "integrations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogIntegration"
+            }
+          },
+          "devices": {
+            "$ref": "#/components/schemas/DeviceCatalog"
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogInstalledIntegration"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "feature",
+          "catalogVersion",
+          "catalogDigest",
+          "catalogEtag",
+          "generatedAt",
+          "integrations",
+          "devices",
+          "installed"
+        ],
+        "description": "Signed GET /catalog answer (ADR-0089 §6), flattened: verified official catalog + embedded device catalog + the bridge integration's (user_id, patient_id) installed overlay. Never tenant config, credentials, other patients or PHI; unknown response fields are ignored by clients.",
+        "examples": [
+          {
+            "schemaVersion": 1,
+            "feature": "device_catalog",
+            "catalogVersion": "2026-12-19.1",
+            "catalogDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "catalogEtag": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+            "generatedAt": "2026-12-19T00:00:00Z",
+            "integrations": [
+              {
+                "id": "withings",
+                "version": "1.1.0",
+                "tier": "Official",
+                "officialBundled": true,
+                "availability": "bundled",
+                "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+                "capabilities": [
+                  "sync",
+                  "secrets"
+                ],
+                "dataClasses": [
+                  "observation",
+                  "sleep"
+                ],
+                "compat": {
+                  "apiVersion": "extension/v1",
+                  "kindVersion": 1,
+                  "kind": "connector"
+                },
+                "categories": [
+                  "wearables",
+                  "health"
+                ],
+                "display": {
+                  "title": "Withings",
+                  "summary": "Sync Withings health data.",
+                  "description": null,
+                  "changelog": null,
+                  "locales": {}
+                },
+                "icon": "withings",
+                "screenshots": [],
+                "docs": "/api/v1/integrations/withings/documentation",
+                "links": [],
+                "updateMode": "bundled-with-core",
+                "installed": true,
+                "enabled": true,
+                "updateAvailable": false,
+                "requiresCoreUpgrade": false,
+                "incompatible": false,
+                "revoked": false,
+                "reasonKey": null
+              }
+            ],
+            "devices": {
+              "schemaVersion": 1,
+              "devices": [
+                {
+                  "id": "galaxy-watch",
+                  "vendor": "samsung",
+                  "model": "Samsung Galaxy Watch",
+                  "category": "wearables",
+                  "aliases": [
+                    "Galaxy Watch"
+                  ],
+                  "availability": "available",
+                  "routes": [
+                    {
+                      "platform": "android",
+                      "kind": "health_connect",
+                      "status": "via_relay"
+                    }
+                  ]
+                }
+              ]
+            },
+            "installed": [
+              {
+                "integrationId": "withings",
+                "enabled": true,
+                "status": "ACTIVE"
+              }
+            ]
           }
         ],
         "x-sdk": true

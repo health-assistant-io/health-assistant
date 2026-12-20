@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "feature": "device_catalog",
+  "catalogVersion": "2026-12-19.1",
+  "catalogDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+  "catalogEtag": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "integrations": [
+    {
+      "id": "withings",
+      "version": "1.1.0",
+      "tier": "Official",
+      "officialBundled": true,
+      "availability": "bundled",
+      "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "capabilities": ["sync", "secrets"],
+      "dataClasses": ["observation", "sleep"],
+      "compat": {
+        "apiVersion": "extension/v1",
+        "kindVersion": 1,
+        "kind": "connector"
+      },
+      "categories": ["wearables", "health"],
+      "display": {
+        "title": "Withings",
+        "summary": "Sync Withings health data.",
+        "description": null,
+        "changelog": null,
+        "locales": {}
+      },
+      "icon": "withings",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/withings/documentation",
+      "links": [],
+      "updateMode": "bundled-with-core",
+      "installed": true,
+      "enabled": true,
+      "updateAvailable": false,
+      "requiresCoreUpgrade": false,
+      "incompatible": false,
+      "revoked": false,
+      "reasonKey": null
+    }
+  ],
+  "devices": {
+    "schemaVersion": 1,
+    "devices": [
+      {
+        "id": "galaxy-watch",
+        "vendor": "samsung",
+        "model": "Samsung Galaxy Watch",
+        "category": "wearables",
+        "aliases": ["Galaxy Watch"],
+        "availability": "available",
+        "routes": [
+          {
+            "platform": "android",
+            "kind": "health_connect",
+            "status": "via_relay"
+          }
+        ]
+      }
+    ]
+  },
+  "installed": [
+    {
+      "integrationId": "withings",
+      "enabled": true,
+      "status": "ACTIVE"
+    }
+  ]
+}

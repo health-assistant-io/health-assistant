@@ -118,6 +118,216 @@ export interface ActionResult {
   [key: string]: any;
 }
 
+// --- Official signed integration catalog (ADR-0089 §6) ---
+
+export interface CatalogDisplay {
+  title?: string;
+  summary?: string;
+  description?: string | null;
+  changelog?: string | null;
+  locales?: Record<string, Partial<Record<'title' | 'summary' | 'description' | 'changelog', string>>>;
+  [key: string]: unknown;
+}
+
+export interface CatalogLink {
+  kind: string;
+  url: string;
+}
+
+export interface CatalogCompat {
+  apiVersion?: string;
+  kindVersion?: number;
+  kind?: string;
+}
+
+export interface CatalogIntegrationEntry {
+  id: string;
+  version?: string | null;
+  tier?: string | null;
+  officialBundled?: boolean;
+  availability?: 'bundled' | 'planned' | string;
+  manifestDigest?: string | null;
+  capabilities?: string[];
+  dataClasses?: string[];
+  compat?: CatalogCompat | null;
+  categories?: string[];
+  display?: CatalogDisplay | null;
+  icon?: string | null;
+  screenshots?: string[];
+  docs?: string | null;
+  links?: CatalogLink[];
+  updateMode?: string | null;
+  updateAvailable?: boolean;
+  requiresCoreUpgrade?: boolean;
+  catalogMismatch?: boolean;
+  installed?: boolean;
+  enabled?: boolean;
+  incompatible?: boolean;
+  revoked?: boolean;
+  reasonKey?: string | null;
+  [key: string]: unknown;
+}
+
+export interface CatalogDeviceRoute {
+  platform: string;
+  kind: string;
+  status: string;
+  integrationId?: string | null;
+  [key: string]: unknown;
+}
+
+export interface CatalogCompanionApp {
+  packageId: string;
+  storeUrl: string;
+}
+
+export interface CatalogDevice {
+  id: string;
+  vendor: string;
+  model: string;
+  category: string;
+  aliases?: string[];
+  availability?: 'available' | 'planned' | string;
+  routes?: CatalogDeviceRoute[];
+  companionApps?: Record<string, CatalogCompanionApp>;
+  icon?: string | null;
+  notes?: string | null;
+  [key: string]: unknown;
+}
+
+export interface CatalogDeviceCatalog {
+  schemaVersion?: number;
+  updated?: string;
+  devices?: CatalogDevice[];
+  [key: string]: unknown;
+}
+
+export interface CatalogPayload {
+  schemaVersion?: number;
+  catalogEtag?: string;
+  catalog: {
+    catalogVersion?: string;
+    catalogSchemaVersion?: number;
+    catalogDigest?: string;
+    source?: string;
+    verifiedKeyId?: string;
+    generatedAt?: string;
+    integrations?: CatalogIntegrationEntry[];
+    devices?: CatalogDeviceCatalog;
+  };
+  overlay?: {
+    patientId?: string;
+    installed?: ActiveIntegration[];
+  };
+}
+
+export interface ConsentEcho {
+  digest: string;
+  capabilities: string[];
+  version: string;
+  [key: string]: unknown;
+}
+
+export interface ConsentPayload {
+  extensionId?: string;
+  domain?: string;
+  version?: string;
+  manifestDigest?: string;
+  capabilities?: string[];
+  dataClasses?: string[];
+  decisions?: Record<string, 'granted' | 'denied'>;
+  echo?: ConsentEcho;
+  [key: string]: unknown;
+}
+
+export interface ConsentDecisionRequest {
+  decisions: Record<string, 'granted' | 'denied'>;
+  echo: ConsentEcho;
+}
+
+export interface InstanceLifecycleResult {
+  id?: string;
+  domain?: string;
+  status?: string;
+  message?: string;
+}
+
+export interface UninstallDataRetention {
+  deleted?: string[];
+  retained?: string[];
+}
+
+export interface UninstallResult {
+  message?: string;
+  dataRetention?: UninstallDataRetention;
+  [key: string]: unknown;
+}
+
+export interface DiagnosticsRun {
+  status?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  recordsSynced?: number | null;
+  errorClass?: string | null;
+}
+
+export interface DiagnosticsBackoff {
+  active?: boolean;
+  nextRetryAt?: string | null;
+  consecutiveFailures?: number;
+}
+
+export interface DiagnosticsRateLimit {
+  limited?: boolean;
+  nextRetryAt?: string | null;
+  retryAfterSeconds?: number;
+  lastErrorClass?: string | null;
+}
+
+export interface DiagnosticsCircuit {
+  state?: string;
+  consecutive_failures?: number;
+  threshold?: number;
+  cooldown_seconds?: number;
+  manual_probe_interval_seconds?: number;
+  open_until?: string | null;
+  retry_after_seconds?: number;
+  last_error_class?: string | null;
+  last_error_at?: string | null;
+  last_success_at?: string | null;
+  [key: string]: unknown;
+}
+
+export interface DiagnosticsStream {
+  stream?: string | null;
+  cursor_key?: string | null;
+  cursor_kind?: string | null;
+  cursor_value?: string | null;
+  last_success_at?: string | null;
+  last_error_at?: string | null;
+  last_error_class?: string | null;
+  consecutive_failures?: number | null;
+  next_retry_at?: string | null;
+  circuit_state?: string | null;
+  [key: string]: unknown;
+}
+
+export interface IntegrationDiagnostics {
+  integrationId?: string;
+  domain?: string;
+  status?: string;
+  generatedAt?: string | null;
+  lastRun?: DiagnosticsRun | null;
+  lastAttemptAt?: string | null;
+  errorClass?: string | null;
+  requestCount?: number;
+  backoff?: DiagnosticsBackoff;
+  rateLimit?: DiagnosticsRateLimit;
+  circuit?: DiagnosticsCircuit;
+  streams?: DiagnosticsStream[];
+  [key: string]: unknown;
+}
+
 export interface IntegrationDocsTreeItem {
   id: string;
   file: string;
@@ -170,6 +380,48 @@ export const integrationService = {
     return response.data;
   },
 
+  getCatalog: async (patientId: string): Promise<CatalogPayload> => {
+    const response = await api.get(`/integrations/catalog?patient_id=${encodeURIComponent(patientId)}`);
+    return response.data;
+  },
+
+  getCatalogAsset: async (assetId: string): Promise<Blob> => {
+    const response = await api.get(
+      `/integrations/catalog/assets/${encodeURIComponent(assetId)}`,
+      { responseType: 'blob' },
+    );
+    return response.data;
+  },
+
+  getConsent: async (domain: string): Promise<ConsentPayload> => {
+    const response = await api.get(`/integrations/${domain}/consent`);
+    return response.data;
+  },
+
+  recordConsent: async (domain: string, body: ConsentDecisionRequest): Promise<ConsentPayload> => {
+    const response = await api.post(`/integrations/${domain}/consent`, body);
+    return response.data;
+  },
+
+  pauseIntegration: async (integrationId: string, patientId?: string): Promise<InstanceLifecycleResult> => {
+    const query = patientId ? `?patient_id=${encodeURIComponent(patientId)}` : '';
+    const response = await api.post(`/integrations/instance/${integrationId}/pause${query}`);
+    return response.data;
+  },
+
+  resumeIntegration: async (integrationId: string, patientId?: string): Promise<InstanceLifecycleResult> => {
+    const query = patientId ? `?patient_id=${encodeURIComponent(patientId)}` : '';
+    const response = await api.post(`/integrations/instance/${integrationId}/resume${query}`);
+    return response.data;
+  },
+
+  getDiagnostics: async (integrationId: string, patientId: string): Promise<IntegrationDiagnostics> => {
+    const response = await api.get(
+      `/integrations/instance/${integrationId}/diagnostics?patient_id=${encodeURIComponent(patientId)}`,
+    );
+    return response.data;
+  },
+
   getConfigFlow: async (domain: string): Promise<ConfigFlowSchema> => {
     const response = await api.get(`/integrations/${domain}/config-flow`);
     return response.data;
@@ -200,8 +452,9 @@ export const integrationService = {
     return response.data;
   },
 
-  removeIntegration: async (integrationId: string, patientId: string): Promise<void> => {
-    await api.delete(`/integrations/instance/${integrationId}?patient_id=${patientId}`);
+  removeIntegration: async (integrationId: string, patientId: string): Promise<UninstallResult> => {
+    const response = await api.delete(`/integrations/instance/${integrationId}?patient_id=${patientId}`);
+    return response.data;
   },
 
   executeAction: async (

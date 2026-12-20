@@ -568,7 +568,23 @@
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
-        "baseline_count": 4
+        "baseline_count": 9
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/integrations/catalog/source",
+      "name": "admin-integrations-catalog-source",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 9
       }
     },
     {
@@ -584,7 +600,71 @@
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
-        "baseline_count": 4
+        "baseline_count": 9
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/integrations/catalog/import",
+      "name": "admin-integrations-catalog-import",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 9
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/integrations/catalog/refresh",
+      "name": "admin-integrations-catalog-refresh",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 9
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/integrations/catalog/reset",
+      "name": "admin-integrations-catalog-reset",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 9
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/integrations/catalog/source",
+      "name": "admin-integrations-catalog-source",
+      "class": "session",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)",
+      "manual_review": {
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "owner": "health",
+        "target_phase": "3",
+        "expiry": "2027-01-15",
+        "baseline_count": 9
       }
     },
     {
@@ -600,7 +680,7 @@
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
-        "baseline_count": 4
+        "baseline_count": 9
       }
     },
     {
@@ -616,7 +696,7 @@
         "owner": "health",
         "target_phase": "3",
         "expiry": "2027-01-15",
-        "baseline_count": 4
+        "baseline_count": 9
       }
     },
     {

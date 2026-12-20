@@ -139,6 +139,53 @@ doing:
 
 ---
 
+## Devices & apps (device catalog + connected apps)
+
+**Profile › Devices & apps** is the phone-side device surface. It has two
+sections:
+
+- **Connected apps** reads Health Connect's contributor applications
+  (`getContributorApplicationsInfo()`) and resolves each app's label/icon via
+  `PackageManager` (falling back to the package name when app info is
+  unavailable or the package is uninstalled/sync-bridge). Record types per
+  origin come from bounded, cached, time-windowed Health Connect queries (a
+  30-day scan; newest 50 per type), with an explicit footnote that the list
+  is bounded. Copy is truthful: Health Connect permissions are granted **per
+  record type globally, not per app**, and the screen links to the existing
+  Health Connect permission flow. States cover loading, no contributors,
+  permission-missing, update-required, empty and error.
+- **Supported devices** renders the official device catalog grouped by
+  category with search and a category filter; a top-bar refresh action appears
+  when connected. The bundled catalog is a generated copy of core
+  `devices.json` (synced by the app repo's `scripts/sync-device-catalog.py`;
+  `--check` catches drift — core remains the single source of truth).
+  Device detail explains the Android route derived from route kind/status
+  (Health Connect companion-app steps, cloud "Connect on your server",
+  Gadgetbridge guidance, planned notice); iOS-only routes are omitted on
+  Android; raw catalog research notes are never shown. Companion-app store
+  links open only after https/store host validation in Custom Tabs; a cloud
+  route opens the configured core base URL only through the existing
+  `WebAppLauncher` Custom Tabs path (falling back to the base URL and
+  explaining when the route is blocked or planned).
+
+**Refresh and cache.** The screen renders the bundled catalog immediately and
+attempts a signed bridge `GET /catalog` refresh on every open and via the
+refresh action (single in-flight guard). A successful answer updates the
+device catalog and the installed/enabled/revoked/incompatible/T1
+core-upgrade overlay, cached per server in app-private DataStore storage
+(the app-private `ha_device_catalog` preferences store; not encrypted, keyed
+by the response's `catalogEtag`/`catalogVersion`; cleared on connection purge
+or server change). A 6-hour TTL only seeds the pre-refresh stale marker; a
+failed refresh marks the cached overlay stale immediately and keeps the
+last-good overlay; the bundled catalog stays the silent fallback whenever
+the route is absent, the server's `BRIDGE_CATALOG_ENABLED` kill-switch is off
+(`404 feature_disabled` / absent `surface_flags.catalog`), the response is
+malformed/oversize, or catalog answers `503 catalog_unavailable`. Old cores
+that omit the route are treated as unreported; unknown response fields are
+ignored (forward tolerance).
+
+---
+
 ## Privacy & security
 
 - **Single credential, patient-scoped.** The app holds `base_url` +

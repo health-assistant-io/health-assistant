@@ -44,6 +44,7 @@ from .doctor_model import DoctorModel
 from .document_model import DocumentModel
 from .examination_model import ExaminationModel
 from .export_import_job import ExportJobModel, ImportJobModel
+from .extension_catalog_model import CatalogEntryVersion, IntegrationCatalogState
 from .extension_source_model import (
     ExtensionConsent,
     ExtensionIsolationPosture,
@@ -183,6 +184,7 @@ __all__ = [
     "CalendarEventLink",
     "CalendarSyncLog",
     "CatalogAuditLog",
+    "CatalogEntryVersion",
     "ChatMessage",
     "ChatSession",
     "ClinicalEvent",
@@ -218,6 +220,7 @@ __all__ = [
     "ImmunizationStatus",
     "ImportJobModel",
     "InstanceSettingModel",
+    "IntegrationCatalogState",
     "IntegrationCredential",
     "IntegrationPrincipal",
     "IntegrationPrincipalKind",

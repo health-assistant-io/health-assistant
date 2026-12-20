@@ -259,13 +259,17 @@ async def run_sync(
     from app.services.integration.integration_ingest import (
         IngestReport,
     )
-    from app.services.integration.integration_sync_state import flush as flush_cursors
     from app.services.integration.integration_sync_state import (
+        CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS,
+        CIRCUIT_STATE_OPEN,
         hydrate,
+        integration_circuit_snapshot,
         record_failure,
         record_success,
+        reset_failure_state,
         restore_identity,
     )
+    from app.services.integration.integration_sync_state import flush as flush_cursors
 
     started = _now()
     acquired, lock_key = await _try_acquire_lock(integration.id)
@@ -291,6 +295,49 @@ async def run_sync(
         # any pull: a revoked/unreadable slot fails closed (typed ``auth``)
         # instead of syncing unauthenticated.
         await hydrate(db, integration)
+        # Circuit breaker is derived from the existing sync-state rows
+        # (``consecutive_failures`` + ``next_retry_at``). Scheduled/background
+        # runs skip while the breaker is OPEN with a typed reason; a manual
+        # Sync Now is an explicit probe (the Redis lock still serialises it,
+        # and a minimum probe interval throttles operator hammering) and a
+        # success resets the failure streak on every sync-state row while
+        # preserving cursor values.
+        circuit = await integration_circuit_snapshot(db, integration, now=started)
+        if circuit["state"] == CIRCUIT_STATE_OPEN:
+            if source != "manual":
+                logger.info(
+                    "Skipping sync for %s: circuit breaker open until %s",
+                    integration.provider,
+                    circuit["open_until"],
+                )
+                return SyncResult(
+                    status="skipped",
+                    error=(
+                        "Circuit breaker is open; retries are paused until the cooldown elapses."
+                    ),
+                    error_type="circuit_open",
+                    started_at=started,
+                    completed_at=_now(),
+                )
+            last_error_at = circuit["last_error_at"]
+            if last_error_at is not None:
+                elapsed = (started - last_error_at).total_seconds()
+                if elapsed < CIRCUIT_MANUAL_PROBE_INTERVAL_SECONDS:
+                    logger.info(
+                        "Manual sync probe for %s throttled (%.1fs since last failure)",
+                        integration.provider,
+                        elapsed,
+                    )
+                    return SyncResult(
+                        status="skipped",
+                        error=(
+                            "Manual sync probe is throttled while the circuit breaker is "
+                            "open; try again after the probe interval."
+                        ),
+                        error_type="circuit_probe_throttled",
+                        started_at=started,
+                        completed_at=_now(),
+                    )
         await require_credentials(db, integration)
         from app.services.integration.integration_principals import (
             provision_for_integration,
@@ -355,10 +402,12 @@ async def run_sync(
 
         # Persist buffered cursors and stamp typed per-stream health in the
         # same transaction as the data. A success resets the failure streak
-        # and clears the retry gate on every stream that ran this cycle.
+        # and clears the retry gate on every sync-state row of the instance
+        # (keyed provider cursor rows included; cursor values are preserved).
         await flush_cursors(db, integration)
         for stream_name in attempts:
             await record_success(db, integration, stream_name)
+        await reset_failure_state(db, integration)
 
         completed = _now()
         sync_log = IntegrationSyncLog(

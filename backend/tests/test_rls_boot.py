@@ -36,7 +36,7 @@ from urllib.parse import quote
 
 import psycopg2
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -329,3 +329,122 @@ async def test_setup_token_count_is_context_dependent(scratch_demo_db, app_boot_
     # The system scope the boot step plants: the user is there.
     with tenant_context.system_scope("boot:setup-token"):
         assert int(await _scalar(factory, _count(), {"email": email})) == 1
+
+
+@pytest.mark.asyncio
+async def test_catalog_baseline_reconciliation_works_as_the_app_role(
+    scratch_demo_db, app_role_boot
+):
+    """The boot reconciliation runs under the runtime role with its own
+    system scope, writes through the app-role grants/RLS and no-ops on the
+    second boot."""
+    from app.models.audit_model import AuditEvent
+    from app.models.extension_catalog_model import (
+        CatalogEntryVersion,
+        IntegrationCatalogState,
+    )
+    from app.models.extension_source_model import ExtensionConsent
+    from app.models.fhir.patient import Patient
+    from app.models.tenant_model import TenantModel
+    from app.models.user_integration import UserIntegration
+    from app.models.user_model import UserModel
+
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+    patient_id = uuid.uuid4()
+    integration_id = uuid.uuid4()
+    async with app_role_boot() as session:
+        with tenant_context.system_scope("boot:test-catalog-seed"):
+            session.add(TenantModel(id=tenant_id, name="Boot catalog", slug=f"bootcat-{tenant_id}"))
+            await session.flush()
+            session.add(
+                UserModel(
+                    id=user_id,
+                    email=f"bootcat-{user_id.hex[:6]}@test.local",
+                    tenant_id=tenant_id,
+                    role="ADMIN",
+                )
+            )
+            await session.flush()
+            session.add(
+                Patient(
+                    id=patient_id,
+                    tenant_id=tenant_id,
+                    name={"family": "Boot", "given": ["Catalog"]},
+                    gender="UNKNOWN",
+                )
+            )
+            await session.flush()
+            session.add(
+                UserIntegration(
+                    id=integration_id,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    patient_id=patient_id,
+                    provider="withings",
+                    status="ACTIVE",
+                    user_config={"withings_client_id": "boot-client-id"},
+                )
+            )
+            await session.commit()
+
+    tenant_context.clear()
+    first = await boot.reconcile_official_catalog_baseline()
+    assert first["status"] == "reconciled"
+
+    from app.extensions.catalog.baseline import load_baseline_snapshot
+
+    expected_caps = sorted(load_baseline_snapshot().extensions["withings"].capabilities)
+
+    async def _counts() -> tuple[int, list[str], int, int]:
+        with tenant_context.system_scope("boot:test-catalog-verify"):
+            async with app_role_boot() as session:
+                state = (
+                    await session.execute(
+                        select(IntegrationCatalogState).where(
+                            IntegrationCatalogState.key == "default"
+                        )
+                    )
+                ).scalar_one()
+                assert state.state["baseline"]["schemaVersion"] == 1
+                versions = (await session.execute(select(CatalogEntryVersion))).scalars().all()
+                consents = (
+                    (
+                        await session.execute(
+                            select(ExtensionConsent).where(
+                                ExtensionConsent.user_id == user_id,
+                                ExtensionConsent.catalog_entry_version_id.is_not(None),
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                audits = (
+                    (
+                        await session.execute(
+                            select(AuditEvent).where(
+                                AuditEvent.user_id == user_id,
+                                AuditEvent.action == "integration.consent_baseline",
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                return (
+                    len(versions),
+                    sorted(str(row.capability) for row in consents),
+                    len(audits),
+                    len(state.state["baseline"]["manifests"]),
+                )
+
+    first_counts = await _counts()
+    assert first_counts[0] >= 7
+    assert first_counts[1] == expected_caps
+    assert first_counts[2] == 1
+    assert first_counts[3] >= 7
+    second = await boot.reconcile_official_catalog_baseline()
+    assert second["status"] == "already_reconciled"
+    assert second["reconciledAt"] == first["reconciledAt"]
+    assert await _counts() == first_counts

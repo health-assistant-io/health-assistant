@@ -1,5 +1,6 @@
 package io.healthassistant.bridge
 
+import io.healthassistant.bridge.models.CatalogResponse
 import io.healthassistant.bridge.models.GrantSummary
 import io.healthassistant.bridge.models.TimelineItem
 import io.ktor.client.HttpClient
@@ -99,6 +100,13 @@ class BridgeClient(
      *  [BridgeStatus.bridgeFeatures] flags the app gates on. */
     suspend fun getStatus(): BridgeStatus =
         decode(send("GET", "/status", ByteArray(0)), BridgeStatus.serializer())
+
+    /** Fetch the signed official catalog + device catalog + bound overlay.
+     *  A 404/400 (`feature_disabled` on an older server) or an absent
+     *  `surface_flags.catalog` means fall back to the bundled catalog;
+     *  unknown response fields are ignored. */
+    suspend fun getCatalog(): CatalogResponse =
+        decode(send("GET", "/catalog", ByteArray(0)), CatalogResponse.serializer())
 
     suspend fun requestMapping(metrics: List<MetricMappingRequest>): MapResponsePayload {
         val body = json.encodeToString(

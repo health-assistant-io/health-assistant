@@ -229,7 +229,7 @@
     "id": "sdk-overview",
     "file": "dev/sdk/overview.md",
     "title": "Integration SDK: overview",
-    "description": "What the integration SDK is, the five bundled extensions, and when to write an extension instead of a core feature — the entry of the ten-chapter SDK doc set."
+    "description": "What the integration SDK is, the seven bundled extensions, and when to write an extension instead of a core feature — the entry of the ten-chapter SDK doc set."
    },
    {
     "id": "sdk-quickstart",

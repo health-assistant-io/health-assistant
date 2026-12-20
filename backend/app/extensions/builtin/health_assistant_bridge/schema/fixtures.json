@@ -82,6 +82,9 @@
         }
       ]
     },
+    "GET catalog": {
+      "auth": "hmac"
+    },
     "GET changes": {
       "auth": "hmac",
       "query": [
@@ -637,6 +640,10 @@
       "responseComponent": "BridgeStatus"
     },
     {
+      "route": "GET catalog",
+      "responseComponent": "CatalogResponse"
+    },
+    {
       "route": "POST map",
       "responseComponent": "MapResponse",
       "requestComponent": "MapRequest"
@@ -965,14 +972,243 @@
           "bridge_features": [
             "exam_enrichment",
             "ai_assistant",
-            "ai_streaming"
+            "ai_streaming",
+            "device_catalog"
           ],
           "surface_flags": [
             "timeline",
             "search",
             "summary",
             "share_links",
-            "grants"
+            "grants",
+            "catalog"
+          ]
+        },
+        "request": null,
+        "level": "L2"
+      },
+      "CatalogCompanionApp": {
+        "decode": {
+          "packageId": "com.sec.android.app.shealth",
+          "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogCompanionApps": {
+        "decode": {
+          "android": {
+            "packageId": "com.sec.android.app.shealth",
+            "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+          }
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogCompat": {
+        "decode": {
+          "apiVersion": "extension/v1",
+          "kindVersion": 1,
+          "kind": "connector"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogDevice": {
+        "decode": {
+          "id": "galaxy-watch",
+          "vendor": "samsung",
+          "model": "Samsung Galaxy Watch",
+          "category": "wearables",
+          "aliases": [
+            "Galaxy Watch"
+          ],
+          "availability": "available",
+          "routes": [
+            {
+              "platform": "android",
+              "kind": "health_connect",
+              "status": "via_relay"
+            }
+          ],
+          "companionApps": {
+            "android": {
+              "packageId": "com.sec.android.app.shealth",
+              "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+            }
+          },
+          "notes": "Health Connect relay via Samsung Health."
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogDeviceRoute": {
+        "decode": {
+          "platform": "android",
+          "kind": "health_connect",
+          "status": "supported"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogDisplay": {
+        "decode": {
+          "title": "Withings",
+          "summary": "Sync Withings health data.",
+          "description": "Body scale and sleep/activity data from Withings.",
+          "changelog": null,
+          "locales": {}
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogInstalledIntegration": {
+        "decode": {
+          "integrationId": "withings",
+          "enabled": true,
+          "status": "ACTIVE"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogIntegration": {
+        "decode": {
+          "id": "withings",
+          "version": "1.1.0",
+          "tier": "Official",
+          "officialBundled": true,
+          "availability": "bundled",
+          "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+          "capabilities": [
+            "sync",
+            "secrets"
+          ],
+          "dataClasses": [
+            "observation",
+            "sleep"
+          ],
+          "compat": {
+            "apiVersion": "extension/v1",
+            "kindVersion": 1,
+            "kind": "connector"
+          },
+          "categories": [
+            "wearables",
+            "health"
+          ],
+          "display": {
+            "title": "Withings",
+            "summary": "Sync Withings health data.",
+            "description": null,
+            "changelog": null,
+            "locales": {}
+          },
+          "icon": "withings",
+          "screenshots": [],
+          "docs": "/api/v1/integrations/withings/documentation",
+          "links": [],
+          "updateMode": "bundled-with-core",
+          "installed": true,
+          "enabled": true,
+          "updateAvailable": false,
+          "requiresCoreUpgrade": false,
+          "incompatible": false,
+          "revoked": false,
+          "reasonKey": null
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogLink": {
+        "decode": {
+          "kind": "docs",
+          "url": "https://health-assistant.io/docs/integrations/withings"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "CatalogResponse": {
+        "decode": {
+          "schemaVersion": 1,
+          "feature": "device_catalog",
+          "catalogVersion": "2026-12-19.1",
+          "catalogDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "catalogEtag": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "generatedAt": "2026-12-19T00:00:00Z",
+          "integrations": [
+            {
+              "id": "withings",
+              "version": "1.1.0",
+              "tier": "Official",
+              "officialBundled": true,
+              "availability": "bundled",
+              "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+              "capabilities": [
+                "sync",
+                "secrets"
+              ],
+              "dataClasses": [
+                "observation",
+                "sleep"
+              ],
+              "compat": {
+                "apiVersion": "extension/v1",
+                "kindVersion": 1,
+                "kind": "connector"
+              },
+              "categories": [
+                "wearables",
+                "health"
+              ],
+              "display": {
+                "title": "Withings",
+                "summary": "Sync Withings health data.",
+                "description": null,
+                "changelog": null,
+                "locales": {}
+              },
+              "icon": "withings",
+              "screenshots": [],
+              "docs": "/api/v1/integrations/withings/documentation",
+              "links": [],
+              "updateMode": "bundled-with-core",
+              "installed": true,
+              "enabled": true,
+              "updateAvailable": false,
+              "requiresCoreUpgrade": false,
+              "incompatible": false,
+              "revoked": false,
+              "reasonKey": null
+            }
+          ],
+          "devices": {
+            "schemaVersion": 1,
+            "devices": [
+              {
+                "id": "galaxy-watch",
+                "vendor": "samsung",
+                "model": "Samsung Galaxy Watch",
+                "category": "wearables",
+                "aliases": [
+                  "Galaxy Watch"
+                ],
+                "availability": "available",
+                "routes": [
+                  {
+                    "platform": "android",
+                    "kind": "health_connect",
+                    "status": "via_relay"
+                  }
+                ]
+              }
+            ]
+          },
+          "installed": [
+            {
+              "integrationId": "withings",
+              "enabled": true,
+              "status": "ACTIVE"
+            }
           ]
         },
         "request": null,
@@ -1228,6 +1464,39 @@
         "decode": {
           "event": "delta",
           "text": "Your average"
+        },
+        "request": null,
+        "level": "L1"
+      },
+      "DeviceCatalog": {
+        "decode": {
+          "schemaVersion": 1,
+          "devices": [
+            {
+              "id": "galaxy-watch",
+              "vendor": "samsung",
+              "model": "Samsung Galaxy Watch",
+              "category": "wearables",
+              "aliases": [
+                "Galaxy Watch"
+              ],
+              "availability": "available",
+              "routes": [
+                {
+                  "platform": "android",
+                  "kind": "health_connect",
+                  "status": "via_relay"
+                }
+              ],
+              "companionApps": {
+                "android": {
+                  "packageId": "com.sec.android.app.shealth",
+                  "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+                }
+              },
+              "notes": "Health Connect relay via Samsung Health."
+            }
+          ]
         },
         "request": null,
         "level": "L1"
@@ -2939,6 +3208,17 @@
         }
       },
       "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS"
+    },
+    {
+      "status": 503,
+      "typed": true,
+      "body": {
+        "detail": {
+          "code": "catalog_unavailable",
+          "message": "The integration catalog is unavailable."
+        }
+      },
+      "note": "GET /catalog — bundled catalog verification failed or the response exceeds the 256 KiB budget"
     },
     {
       "status": 409,

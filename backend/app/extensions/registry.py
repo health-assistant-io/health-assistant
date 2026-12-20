@@ -96,11 +96,29 @@ class IntegrationRegistry:
         # is_enabled=False row via the admin console. Missing row == available.
         disabled_domains = {si.domain for si in system_integrations if not si.is_enabled}
 
+        revoked_reasons: dict[str, str] = {}
+        if isinstance(db, AsyncSession):
+            try:
+                from app.services.integration.catalog_service import revoked_domain_reasons
+
+                revoked_reasons = await revoked_domain_reasons(db)
+            except Exception as exc:
+                logger.warning("Catalog revocation lookup failed at registry init: %s", exc)
+
         for domain, _manifest in self._manifests.items():
             if domain in disabled_domains:
                 logger.debug(
                     f"Extension {domain} is discovered but explicitly "
                     "disabled in system_integrations."
+                )
+                continue
+            if domain in revoked_reasons:
+                self.unload(domain)
+                self._rejected[domain] = f"revoked: {revoked_reasons[domain]}"
+                logger.warning(
+                    "Extension %s is revoked by the official catalog (reasonKey=%s)",
+                    domain,
+                    revoked_reasons[domain],
                 )
                 continue
 

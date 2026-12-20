@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { integrationService, ConfigFlowSchema } from '../../services/integrationService';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { Modal } from '../ui/Modal';
+import { errorDetailOf, makeTranslate, reasonMessage } from './catalogCopy';
 import {
   IntegrationConfigForm,
   parseIntegrationConfigSchema,
@@ -20,6 +21,12 @@ interface Props {
   onClose: () => void;
   onSuccess: () => void;
   initialData?: Record<string, any>;
+  /** Render the form body without the Modal chrome (install-flow step). */
+  embedded?: boolean;
+  /** Back navigation for the embedded install flow's cancel action. */
+  onBack?: () => void;
+  /** Typed 409 consent_required from config-flow routes back to permissions. */
+  onConsentRequired?: (missingCapabilities: string[]) => void;
 }
 
 // Fields whose value is an array of strings (rendered as a tag/chip editor).
@@ -85,8 +92,18 @@ function isKitField(prop: any): boolean {
   );
 }
 
-const ConfigFlowModal: React.FC<Props> = ({ domain, integrationId, onClose, onSuccess, initialData }) => {
-  const { t } = useTranslation();
+const ConfigFlowModal: React.FC<Props> = ({
+  domain,
+  integrationId,
+  onClose,
+  onSuccess,
+  initialData,
+  embedded = false,
+  onBack,
+  onConsentRequired,
+}) => {
+  const { t: rawT } = useTranslation();
+  const t = makeTranslate(rawT);
   const { currentPatient } = usePatientStore();
   const [schema, setSchema] = useState<ConfigFlowSchema | null>(null);
   const [loading, setLoading] = useState(true);
@@ -129,7 +146,16 @@ const ConfigFlowModal: React.FC<Props> = ({ domain, integrationId, onClose, onSu
           setFormData(initial);
         }
       } catch (err: any) {
-        setError(err.response?.data?.detail || "Failed to load configuration flow. Ensure this integration is enabled by the system administrator.");
+        const info = errorDetailOf(err);
+        setError(
+          info.code || info.reasonKey
+            ? reasonMessage(info.reasonKey ?? info.code, t)
+            : info.message ||
+                t(
+                  'integrationCatalog.flow.configLoadError',
+                  'Failed to load configuration flow. Ensure this integration is enabled by the system administrator.',
+                ),
+        );
       } finally {
         setLoading(false);
       }
@@ -382,69 +408,98 @@ const ConfigFlowModal: React.FC<Props> = ({ domain, integrationId, onClose, onSu
       setSubmitting(true);
       setValidation({ state: 'validating' });
       await integrationService.submitConfigFlow(domain, currentPatient.id, payload, integrationId);
-      toast.success("Integration configured successfully!");
+      toast.success(t('integrationCatalog.flow.configuredToast', 'Integration configured successfully!'));
       onSuccess();
     } catch (err: any) {
-      const detail = err.response?.data?.detail || "Failed to save configuration";
-      toast.error(detail);
-      setValidation({ state: 'error', message: typeof detail === 'string' ? detail : JSON.stringify(detail) });
+      const info = errorDetailOf(err);
+      if (info.code === 'consent_required' && onConsentRequired) {
+        const missing = info.missingCapabilities ?? [];
+        const message = reasonMessage('consent_required', t);
+        toast.error(message);
+        setValidation({ state: 'error', message });
+        onConsentRequired(missing);
+        return;
+      }
+      const detail = err.response?.data?.detail;
+      let message: string;
+      if (info.reasonKey || info.code) {
+        message = reasonMessage(info.reasonKey ?? info.code, t);
+      } else if (typeof detail === 'string' && detail.trim()) {
+        message = detail;
+      } else {
+        message = t('integrationCatalog.flow.configSaveError', 'Failed to save configuration');
+      }
+      toast.error(message);
+      setValidation({ state: 'error', message });
     } finally {
       setSubmitting(false);
     }
   };
 
+  const body = loading ? (
+    <div className="py-8 text-center text-gray-500 dark:text-dark-muted" role="status">
+      {t('integrations.config.loading', 'Loading configuration UI...')}
+    </div>
+  ) : error ? (
+    <div role="alert" className="py-4 text-red-600 bg-red-50 dark:bg-red-900/20 rounded-xl px-4">
+      {error}
+    </div>
+  ) : (
+    <div className="space-y-4">
+      {schema?.description && (
+        <p className="text-sm text-gray-500 dark:text-dark-muted">{schema.description}</p>
+      )}
+      <IntegrationConfigForm
+        fields={kitFields}
+        values={Object.fromEntries(
+          Object.entries(formData).filter(([key]) => kitNames.has(key)),
+        ) as IntegrationConfigValues}
+        onValuesChange={handleValuesChange}
+        onSave={handleSubmit}
+        validation={validation}
+        secretSlots={secretSlots}
+        busy={submitting}
+        labels={{
+          submitLabel: submitting
+            ? t('integrations.config.saving', 'Saving...')
+            : t('integrations.config.save', 'Save Configuration'),
+          cancelLabel: t('integrations.config.cancel', 'Cancel'),
+          secretSetLabel: t('integrations.config.secretSet', 'set — leave empty to keep'),
+          secretHintLabel: t('integrations.config.secretNotSet', 'not set'),
+        }}
+        onCancel={onBack ?? onClose}
+      />
+      {properties.some(([key]) => !kitNames.has(key)) && (
+        <div className="space-y-4 border-t border-gray-100 dark:border-dark-border pt-4">
+          {properties
+            .filter(([key]) => !kitNames.has(key))
+            .map(([key, prop]) => renderExtendedField(key, prop))}
+        </div>
+      )}
+      {Object.values(jsonErrors).some((err) => err !== '') && (
+        <p role="alert" className="text-xs text-red-500 font-medium">
+          {t('integrations.config.invalidJson', 'Fix invalid JSON before saving.')}
+        </p>
+      )}
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div data-testid="embedded-config-flow" className="space-y-4">
+        {body}
+      </div>
+    );
+  }
+
   return (
     <Modal
       open
       onOpenChange={(o) => !o && onClose()}
-      title={schema?.title || 'Configure Integration'}
+      title={schema?.title || t('integrationCatalog.flow.configureTitle', 'Configure Integration')}
       size="md"
     >
-      {loading ? (
-        <div className="py-8 text-center text-gray-500 dark:text-dark-muted">
-          {t('integrations.config.loading', 'Loading configuration UI...')}
-        </div>
-      ) : error ? (
-        <div className="py-4 text-red-600 bg-red-50 dark:bg-red-900/20 rounded-xl px-4">{error}</div>
-      ) : (
-        <div className="space-y-4">
-          {schema?.description && (
-            <p className="text-sm text-gray-500 dark:text-dark-muted">{schema.description}</p>
-          )}
-          <IntegrationConfigForm
-            fields={kitFields}
-            values={Object.fromEntries(
-              Object.entries(formData).filter(([key]) => kitNames.has(key)),
-            ) as IntegrationConfigValues}
-            onValuesChange={handleValuesChange}
-            onSave={handleSubmit}
-            validation={validation}
-            secretSlots={secretSlots}
-            busy={submitting}
-            labels={{
-              submitLabel: submitting
-                ? t('integrations.config.saving', 'Saving...')
-                : t('integrations.config.save', 'Save Configuration'),
-              cancelLabel: t('integrations.config.cancel', 'Cancel'),
-              secretSetLabel: t('integrations.config.secretSet', 'set — leave empty to keep'),
-              secretHintLabel: t('integrations.config.secretNotSet', 'not set'),
-            }}
-            onCancel={onClose}
-          />
-          {properties.some(([key]) => !kitNames.has(key)) && (
-            <div className="space-y-4 border-t border-gray-100 dark:border-dark-border pt-4">
-              {properties
-                .filter(([key]) => !kitNames.has(key))
-                .map(([key, prop]) => renderExtendedField(key, prop))}
-            </div>
-          )}
-          {Object.values(jsonErrors).some((err) => err !== '') && (
-            <p role="alert" className="text-xs text-red-500 font-medium">
-              {t('integrations.config.invalidJson', 'Fix invalid JSON before saving.')}
-            </p>
-          )}
-        </div>
-      )}
+      {body}
     </Modal>
   );
 };

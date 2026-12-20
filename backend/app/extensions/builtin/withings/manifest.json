@@ -3,8 +3,8 @@
   "kindVersion": 1,
   "kind": "connector",
   "id": "withings",
-  "version": "1.0.0",
-  "description": "OAuth2 wearable connector for Withings: pulls the account's measure categories (weight, body composition, blood pressure, heart rate, SpO2, temperature) into the ingest funnel through the user's own Withings partner app. The sealed oauth2 credential refreshes before every pull and a failed or revoked refresh fails closed before any data call. Sleep and activity are not wired yet.",
+  "version": "1.1.0",
+  "description": "OAuth2 Withings connector: pulls scale/body, blood pressure, heart-rate, SpO2 and temperature measures, daily activity summaries (steps, distance, calories, heart rate), and sleep summaries + stage series into the ingest funnel via your own partner app. The sealed oauth2 credential refreshes before each pull. Sleep/activity need user.activity scope; existing instances keep pulling measures.",
   "docs": "docs/docs-tree.json",
   "author": "Health Assistant Core",
   "license": "Apache-2.0",
@@ -13,7 +13,10 @@
   "itemSchema": {
     "type": "object",
     "properties": {
-      "observation": { "type": "string", "title": "Withings measure (telemetry funnel)" }
+      "observation": {
+        "type": "string",
+        "title": "Withings measurement, activity or sleep reading (ingest funnel)"
+      }
     }
   },
   "supportsIncremental": true,
@@ -34,7 +37,7 @@
     "locales": {
       "en": {
         "title": "Withings",
-        "summary": "OAuth2 sync of Withings scale, blood-pressure and activity-tracker measurements."
+        "summary": "OAuth2 sync of Withings scale, blood-pressure, sleep and activity-tracker measurements."
       }
     }
   }

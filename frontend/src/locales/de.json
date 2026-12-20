@@ -985,11 +985,8 @@
     "toast_sync_completed": "Synchronisierung abgeschlossen",
     "toast_sync_failed": "Synchronisierung fehlgeschlagen",
     "toast_debug_failed": "Debug-Modus konnte nicht umgeschaltet werden",
-    "toast_removed": "Integration entfernt",
-    "toast_remove_failed": "Integration konnte nicht entfernt werden",
     "toast_action_ok": "Aktion erfolgreich abgeschlossen",
     "toast_action_failed": "Aktion fehlgeschlagen",
-    "confirm_remove": "Möchtest du diese Integration wirklich entfernen? Vorhandene Daten werden nicht gelöscht, aber es werden keine neuen Daten mehr synchronisiert.",
     "action_executing": "{{action}} wird ausgeführt …",
     "bridge_connect_title": "Mobile App verbinden",
     "bridge_connection_code": "Verbindungscode (enthält das Kopplungsgeheimnis)",
@@ -3443,6 +3440,430 @@
     "contacts_remove_contact": "Kontakt entfernen",
     "extension_demographics": "Zusätzliche demografische Angaben",
     "extension_optional_text": "Optionaler Beschreibungstext"
+  },
+  "integrationCatalog": {
+    "status": {
+      "available": "Verfügbar",
+      "installing": "Wird installiert…",
+      "installed": "Installiert",
+      "paused": "Pausiert",
+      "updateAvailable": "Neuere Version im Katalog — erfordert ein Kern-Upgrade.",
+      "updateAvailableShort": "Kern-Upgrade erforderlich",
+      "incompatible": "Mit dieser Serverversion nicht kompatibel",
+      "revoked": "Widerrufen",
+      "failed": "Fehlgeschlagen",
+      "planned": "Geplant",
+      "pending": "Ausstehende Einrichtung",
+      "expired": "Abgelaufen — erneut verbinden erforderlich"
+    },
+    "catalog": {
+      "untitled": "Integration",
+      "title": "Offizielle Integrationen",
+      "subtitle": "Installieren Sie offizielle Integrationen aus dem signierten Katalog.",
+      "loading": "Offizielle Integrationen werden geladen…",
+      "error": "Der offizielle Integrationskatalog konnte nicht geladen werden.",
+      "unavailable": "Der offizielle Integrationskatalog ist derzeit nicht verfügbar.",
+      "unavailableHint": "Sie können weiterhin bereits auf diesem Server installierte Integrationen verwalten.",
+      "retry": "Erneut versuchen",
+      "empty": "Noch keine Integrationen im Katalog.",
+      "searchLabel": "Offizielle Integrationen suchen",
+      "searchPlaceholder": "Integrationen suchen",
+      "noMatches": "Keine passenden Integrationen.",
+      "updateNoticeHint": "Mitgelieferte Integrationen werden mit einem Kern-Upgrade aktualisiert. Eine direkte Aktualisierung gibt es nicht.",
+      "mismatchNotice": "Die Katalogdetails passten nicht zur mitgelieferten Integration; die mitgelieferte Version wird verwendet.",
+      "fallbackNotice": "Bereits auf diesem Server installierte Integrationen werden angezeigt.",
+      "yourTitle": "Ihre Integrationen",
+      "install": "Installieren",
+      "manage": "Verwalten",
+      "fallbackBrowseHint": "Durchsuchen Sie bereits auf diesem Server installierte Integrationen."
+    },
+    "flow": {
+      "configLoadError": "Die Konfiguration konnte nicht geladen werden. Stellen Sie sicher, dass diese Integration vom Systemadministrator aktiviert wurde.",
+      "title": "Einrichtung von {{name}}",
+      "stepsLabel": "Einrichtungsschritte",
+      "steps": {
+        "details": "Details",
+        "permissions": "Berechtigungen",
+        "configure": "Konfigurieren",
+        "done": "Fertig"
+      },
+      "close": "Schließen",
+      "cancel": "Abbrechen",
+      "back": "Zurück",
+      "documentation": "Dokumentation",
+      "capabilitiesTitle": "Worauf diese Integration zugreifen kann",
+      "dataClassesTitle": "Gesundheitsdaten, die sie verarbeitet",
+      "noCapabilities": "Diese Integration deklariert keinen zusätzlichen Zugriff.",
+      "noDataClasses": "Es werden keine Gesundheitsaktentypen deklariert.",
+      "detailsContinue": "Weiter zu Berechtigungen",
+      "permissionsTitle": "Berechtigungen",
+      "permissionsLoading": "Berechtigungen werden geladen…",
+      "permissionsError": "Berechtigungen konnten nicht geladen werden.",
+      "permissionsIntro": "Berechtigungen stammen aus der mitgelieferten Integrationsdefinition, nie aus Katalogtext.",
+      "versionLine": "Version {{version}}",
+      "digestLine": "Inhaltsdigest {{digest}}",
+      "permissionSwitch": "Erlauben: {{name}}",
+      "permissionGranted": "Erlaubt",
+      "permissionDenied": "Verweigert",
+      "permissionKept": "Aus einer früheren Erteilung übernommen",
+      "permissionPreviouslyDenied": "Zuvor verweigert",
+      "permissionRequired": "Erforderlich",
+      "permissionsSave": "Berechtigungen speichern und weiter",
+      "permissionsSaving": "Berechtigungen werden gespeichert…",
+      "permissionsSaved": "Berechtigungen gespeichert.",
+      "permissionsSaveError": "Berechtigungen konnten nicht gespeichert werden.",
+      "permissionsDeniedWarning": "Einige Berechtigungen sind verweigert. Erteilen Sie alle erforderlichen Berechtigungen, um diese Integration zu aktivieren.",
+      "missingEcho": "Die Berechtigungsbestätigung fehlt. Laden Sie die Berechtigungen neu.",
+      "missingHighlight": "Diese Berechtigungen sind weiterhin erforderlich: {{capabilities}}",
+      "configureTitle": "{{name}} konfigurieren",
+      "configuredToast": "Integration erfolgreich konfiguriert!",
+      "configSaveError": "Konfiguration konnte nicht gespeichert werden",
+      "doneTitle": "{{name}} ist konfiguriert",
+      "doneHint": "Sie können es pausieren, neu konfigurieren oder aus der Integrationsliste entfernen.",
+      "doneClose": "Fertig",
+      "changelogTitle": "Was sich geändert hat",
+      "alreadyInstalledHint": "Diese Integration ist bereits installiert. Verwalten Sie die vorhandene Instanz unter Ihre Integrationen.",
+      "repairDoneTitle": "{{name}} ist aktiviert",
+      "repairDoneHint": "Die vorhandene Instanz wurde fortgesetzt. Sie können sie unter Ihre Integrationen pausieren oder entfernen.",
+      "repairError": "Die Integration konnte nicht aktiviert werden."
+    },
+    "list": {
+      "resumed": "Integration fortgesetzt.",
+      "pausedStatus": "Integration pausiert.",
+      "toggleError": "Die Integration konnte nicht aktualisiert werden.",
+      "reviewPermissions": "Berechtigungen prüfen",
+      "pausedTitle": "Diese Integration ist pausiert",
+      "pausedHint": "Pausierte Integrationen beenden die Synchronisierung. Bestehende Datensätze bleiben erhalten.",
+      "resuming": "Wird fortgesetzt…",
+      "resumeAction": "Integration fortsetzen",
+      "chooseInstance": "Diese Integration hat mehrere Instanzen. Wählen Sie die zu verwaltende unter Ihre Integrationen.",
+      "noInstance": "Für diese Integration wurde keine installierte Instanz gefunden.",
+      "backToIntegrations": "Zu den Integrationen"
+    },
+    "reasons": {
+      "revoked": "Diese Integration wurde widerrufen und kann nicht mehr aktiviert werden.",
+      "incompatible": "Diese Integration ist mit dieser Serverversion nicht kompatibel.",
+      "catalog_stale": "Die Kataloginformationen sind veraltet.",
+      "catalog_entry_mismatch": "Der Katalogeintrag passte nicht zur mitgelieferten Integration.",
+      "consent_required": "Erteilen Sie alle erforderlichen Berechtigungen, bevor Sie diese Integration aktivieren.",
+      "security_revoked": "Diese Integration wurde aus Sicherheitsgründen widerrufen.",
+      "integration_revoked": "Diese Integration wurde widerrufen.",
+      "integration_planned": "Diese Integration ist geplant und noch nicht verfügbar.",
+      "integration_not_bundled": "Diese Integration ist nicht mit diesem Server gebündelt.",
+      "catalog_unavailable": "Der offizielle Integrationskatalog ist nicht verfügbar.",
+      "invalid": "Die Anfrage war ungültig.",
+      "unsupported": "Diese Integration wird von diesem Server nicht unterstützt.",
+      "unavailable": "Diese Integration ist nicht verfügbar"
+    },
+    "capabilities": {
+      "unknownLabel": "Zusätzlicher Zugriff",
+      "unknownDescription": "Diese Integration fordert eine Zugriffsart an, die diese Seite nicht beschreibt."
+    },
+    "dataClasses": {
+      "unknownLabel": "Gesundheitsdaten"
+    },
+    "capabilityCopy": {
+      "net": {
+        "label": "Internetzugriff",
+        "description": "Verbindet sich mit externen Servern im Internet."
+      },
+      "fsRead": {
+        "label": "Gespeicherte Dateien lesen",
+        "description": "Liest Dateien, die Sie in Health Assistant gespeichert haben."
+      },
+      "fsWriteQuarantine": {
+        "label": "Dateien in Quarantäne speichern",
+        "description": "Speichert Dateien in einem Quarantänebereich zur Prüfung."
+      },
+      "fsWriteMutate": {
+        "label": "Gespeicherte Dateien ändern",
+        "description": "Erstellt oder ändert Dateien in Ihrem Health-Assistant-Speicher."
+      },
+      "secrets": {
+        "label": "Zugangsdaten speichern",
+        "description": "Speichert API-Schlüssel oder Tokens verschlüsselt für diese Integration."
+      },
+      "chatTools": {
+        "label": "Chat-Werkzeuge",
+        "description": "Fügt Werkzeuge hinzu, die der Assistent im Chat nutzen kann."
+      },
+      "decision": {
+        "label": "Entscheidungsvorschläge",
+        "description": "Schlägt Entscheidungen vor, die Sie bestätigen müssen."
+      },
+      "llm": {
+        "label": "KI-Modellaufrufe",
+        "description": "Sendet Inhalte an ein KI-Modell, um Informationen zu extrahieren oder zusammenzufassen."
+      },
+      "run": {
+        "label": "Code ausführen",
+        "description": "Führt Erweiterungscode in der Erweiterungslaufzeit aus."
+      },
+      "report": {
+        "label": "Berichte",
+        "description": "Erstellt strukturierte Berichte aus Ihren Daten."
+      },
+      "propose": {
+        "label": "Änderungsvorschläge",
+        "description": "Schlägt Datensatzänderungen vor, die Sie prüfen müssen."
+      },
+      "notify": {
+        "label": "Benachrichtigungen",
+        "description": "Sendet Ihnen Benachrichtigungen."
+      },
+      "push": {
+        "label": "Daten senden",
+        "description": "Überträgt Daten an einen externen Dienst."
+      },
+      "state": {
+        "label": "Integrationsstatus",
+        "description": "Speichert einen eigenen Zustand zwischen Synchronisierungen."
+      },
+      "uiPanel": {
+        "label": "Panel-Oberfläche",
+        "description": "Zeigt ein eigenes Panel in der Oberfläche an."
+      },
+      "uiPage": {
+        "label": "Seiten-Oberfläche",
+        "description": "Fügt der Oberfläche eine eigene Seite hinzu."
+      },
+      "uiWindow": {
+        "label": "Fenster-Oberfläche",
+        "description": "Öffnet ein eigenes Fenster in der Oberfläche."
+      },
+      "uiChatCard": {
+        "label": "Chat-Karten",
+        "description": "Zeigt Karten im Chat an."
+      },
+      "uiSettings": {
+        "label": "Einstellungs-Oberfläche",
+        "description": "Fügt Einstellungssteuerelemente für diese Integration hinzu."
+      },
+      "uiCustomCode": {
+        "label": "Benutzerdefinierter Oberflächencode",
+        "description": "Liefert benutzerdefinierten Oberflächencode."
+      },
+      "inboundWebhook": {
+        "label": "Webhooks empfangen",
+        "description": "Empfängt signierte Webhook-Aufrufe von einem externen Dienst."
+      },
+      "inboundApi": {
+        "label": "Zugriff auf externe API",
+        "description": "Stellt eine API bereit, die externe Clients mit einem Geheimnis aufrufen können."
+      },
+      "sync": {
+        "label": "Geplante Synchronisierung",
+        "description": "Ruft Daten nach Zeitplan ab."
+      }
+    },
+    "dataClassCopy": {
+      "observation": "Messungen und Werte",
+      "clinicalEvent": "Klinische Ereignisse",
+      "document": "Dokumente",
+      "examination": "Untersuchungen und Laborberichte",
+      "hitlProposal": "Prüfvorschläge",
+      "labReport": "Laborberichte",
+      "medication": "Medikamente",
+      "allergy": "Allergien",
+      "immunization": "Impfungen",
+      "catalogProposal": "Katalogänderungsvorschläge"
+    },
+    "uninstall": {
+      "title": "{{name}} entfernen?",
+      "description": "Das Entfernen dieser Integration beendet die Synchronisierung und löscht die Verbindung. Bereits gespeicherte Datensätze bleiben in der Patientenakte.",
+      "deletedTitle": "Gelöscht",
+      "retainedTitle": "Behalten",
+      "confirm": "Integration entfernen",
+      "cancel": "Abbrechen",
+      "removing": "Wird entfernt…",
+      "doneTitle": "Integration entfernt",
+      "doneHint": "Die Verbindung wurde entfernt. Behaltene Daten bleiben im Datensatz.",
+      "close": "Schließen",
+      "error": "Die Integration konnte nicht entfernt werden.",
+      "removedStatus": "Integration entfernt.",
+      "unknownDeleted": "Weitere Integrationsdaten werden gelöscht",
+      "unknownRetained": "Weitere Daten werden behalten",
+      "deleted": {
+        "integrationInstance": "Die Integrationsinstanz und ihre Konfiguration",
+        "integrationCredentials": "Gespeicherte Zugangsdaten und Tokens",
+        "integrationSyncState": "Synchronisierungsstatus und Wiederholungszähler",
+        "integrationSyncHistory": "Synchronisierungsverlaufsprotokoll",
+        "integrationDebugLogs": "Debug-Protokolle",
+        "integrationPrincipal": "Zugriffsprinzipal der Integration"
+      },
+      "retained": {
+        "storedRecords": "Gespeicherte Beobachtungen und klinische Datensätze bleiben in der Akte",
+        "consentDecisions": "Zustimmungsentscheidungen werden als Prüfprotokoll aufbewahrt",
+        "auditEvents": "Audit-Ereignisse werden aufbewahrt",
+        "revokedShareLinks": "Freigabelinks werden widerrufen, aber aufbewahrt",
+        "deactivatedPushTargets": "Mobile Push-Ziele werden deaktiviert, aber aufbewahrt"
+      }
+    },
+    "diagnostics": {
+      "title": "Diagnose",
+      "subtitle": "Abgeleitet aus vorhandenen Synchronisierungsprotokollen und dem Synchronisierungsstatus.",
+      "loading": "Diagnose wird geladen…",
+      "error": "Die Diagnose konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "refresh": "Aktualisieren",
+      "syncNow": "Jetzt synchronisieren",
+      "empty": "Noch keine Diagnosedaten aufgezeichnet.",
+      "status": "Status",
+      "requestCount": "Erfasste Synchronisierungsläufe",
+      "lastAttempt": "Letzter Versuch",
+      "errorClass": "Fehlerklasse",
+      "lastRun": "Letzter Lauf",
+      "runStatus": "Laufstatus",
+      "runStarted": "Gestartet",
+      "runCompleted": "Abgeschlossen",
+      "recordsSynced": "Synchronisierte Datensätze",
+      "neverRun": "Noch keine Synchronisierungsläufe aufgezeichnet.",
+      "backoffTitle": "Backoff",
+      "backoffState": "Wiederholungsstatus",
+      "backoffActive": "Wiederholung geplant",
+      "backoffInactive": "Keine Wiederholung geplant",
+      "nextRetryAt": "Nächste Wiederholung",
+      "consecutiveFailures": "Aufeinanderfolgende Fehler",
+      "rateLimitTitle": "Ratenlimit",
+      "rateLimitState": "Limitstatus",
+      "rateLimitLimited": "Ratenbegrenzt",
+      "rateLimitClear": "Nicht ratenbegrenzt",
+      "retryAfterSeconds": "Wiederholung nach (Sekunden)",
+      "circuitTitle": "Leistungsschalter",
+      "circuitState": "Status",
+      "circuitClosed": "Geschlossen",
+      "circuitOpen": "Offen",
+      "circuitHalfOpen": "Halb offen",
+      "circuitCooldown": "Offen-Abkühlung (Sekunden)",
+      "circuitOpenUntil": "Offen bis",
+      "circuitRetryAfter": "Wiederholung nach (Sekunden)",
+      "circuitProbeInterval": "Manuelles Prüfintervall (Sekunden)",
+      "circuitLastError": "Letzte Fehlerklasse",
+      "circuitLastSuccessAt": "Letzter Erfolg um",
+      "streamsTitle": "Streams",
+      "streamsEmpty": "Noch kein Stream-Status aufgezeichnet.",
+      "streamUnknown": "Stream",
+      "streamLastSuccess": "Letzter Erfolg",
+      "streamLastError": "Letzter Fehler",
+      "streamFailures": "Fehler",
+      "streamNextRetry": "Nächste Wiederholung",
+      "errorClassUnknown": "Unbekannter Fehler",
+      "errorClassLabels": {
+        "notReady": "Nicht bereit",
+        "needsSecret": "Zugangsdaten erforderlich",
+        "invalid": "Ungültige Anfrage",
+        "unsupported": "Nicht unterstützt",
+        "io": "Speicherfehler",
+        "notFound": "Nicht gefunden",
+        "pathDenied": "Pfad verweigert",
+        "netDenied": "Netzwerk blockiert",
+        "auth": "Authentifizierung fehlgeschlagen",
+        "rateLimited": "Ratenbegrenzt",
+        "unreachable": "Dienst nicht erreichbar",
+        "protocol": "Protokollfehler",
+        "provider": "Anbieterfehler",
+        "budget": "Budget erschöpft",
+        "canceled": "Abgebrochen",
+        "mappingGap": "Zuordnungslücke",
+        "credential": "Problem mit Zugangsdaten"
+      },
+      "notReported": "Nicht gemeldet",
+      "instanceStatus": {
+        "active": "Aktiv",
+        "paused": "Pausiert",
+        "error": "Fehler",
+        "pending": "Ausstehende Einrichtung",
+        "expired": "Abgelaufen",
+        "disabled": "Deaktiviert",
+        "unknown": "Unbekannter Status"
+      },
+      "runStatusLabels": {
+        "success": "Erfolg",
+        "failed": "Fehlgeschlagen",
+        "error": "Fehler",
+        "partial": "Teilweise",
+        "running": "Läuft",
+        "pending": "Ausstehend",
+        "skipped": "Übersprungen",
+        "unknown": "Unbekannter Status"
+      },
+      "circuitUnknown": "Unbekannter Zustand"
+    },
+    "devices": {
+      "title": "Geräte",
+      "subtitle": "Erfahren Sie, wie ein Gerät auf jeder Plattform mit Health Assistant verbunden wird.",
+      "searchLabel": "Geräte suchen",
+      "searchPlaceholder": "Nach Name, Marke oder Modell suchen",
+      "categoryFilter": "Gerätekategorie",
+      "allCategories": "Alle Kategorien",
+      "loading": "Geräte werden geladen…",
+      "empty": "Keine Geräte im Katalog.",
+      "noMatches": "Keine passenden Geräte.",
+      "available": "Verfügbar",
+      "planned": "Geplant",
+      "resultCount": "{{shown}} von {{total}} Geräten werden angezeigt",
+      "viewDetails": "Details für {{name}} anzeigen",
+      "close": "Schließen",
+      "routesTitle": "Verbindungswege",
+      "routesEmpty": "Für dieses Gerät sind keine Wege aufgeführt.",
+      "platform": {
+        "android": "Android",
+        "ios": "iOS",
+        "unknown": "Plattform"
+      },
+      "platformIosOnly": "Die iOS-App ist noch nicht verfügbar. iOS-Wege werden nur zur Information angezeigt.",
+      "routeKind": {
+        "health_connect": "Health Connect (Relay)",
+        "cloud": "Anbieter-Cloud-Konnektor",
+        "gadgetbridge": "Gadgetbridge",
+        "apple_export": "Apple-Health-Export",
+        "healthkit": "HealthKit",
+        "unknown": "Verbindungsweg"
+      },
+      "routeStatus": {
+        "supported": "Heute unterstützt",
+        "via_relay": "Funktioniert über Health-Connect-Relay",
+        "planned": "Geplant",
+        "no_public_api": "Keine öffentliche Patienten-API",
+        "unknown": "Status nicht verfügbar"
+      },
+      "setup": {
+        "health_connect": "Installieren Sie die Begleit-App des Anbieters, koppeln Sie das Gerät und erlauben Sie der App, in Health Connect zu schreiben. Health Assistant liest diese Datensatztypen aus Health Connect.",
+        "cloud": "Verbinden Sie das Cloud-Konto des Anbieters von diesem Server aus. Der Konnektor ruft Ihre Daten ab und hält Zugangsdaten versiegelt.",
+        "gadgetbridge": "Der Gadgetbridge-Export ist geplant. Die Unterstützung für dieses Modell und sein Exportweg müssen geprüft werden, bevor er angeboten werden kann.",
+        "apple_export": "Der Import von Apple-Health-Exporten ist geplant. Exportieren Sie bis dahin ein Archiv aus Apple Health und importieren Sie es über Ihre Datensätze.",
+        "healthkit": "HealthKit-Unterstützung kommt mit der künftigen iOS-App. In dieser Version erscheint keine iOS-App.",
+        "unknown": "Einrichtungsschritte für diesen Weg sind noch nicht dokumentiert."
+      },
+      "noPublicApiDetail": "Für diesen Weg gibt es keine öffentliche Patienten-API, daher gibt es nichts zu verbinden.",
+      "relayHint": "{{app}} schreibt in Health Connect; Health Assistant liest aus Health Connect.",
+      "relayHintGeneric": "Die Anbieter-App schreibt in Health Connect; Health Assistant liest aus Health Connect.",
+      "companionApp": "Begleit-App",
+      "companionAppPackage": "Paket: {{packageId}}",
+      "storeLink": "App-Store-Seite öffnen",
+      "cloudConnect": "{{name}} verbinden",
+      "cloudOpen": "{{name}}-Einstellungen öffnen",
+      "cloudUnavailable": "{{name}} ist geplant und in dieser Version nicht verfügbar.",
+      "cloudMissing": "Für diesen Geräteweg ist noch kein Konnektor verfügbar.",
+      "notesTitle": "Hinweise",
+      "linksTitle": "Weitere Informationen",
+      "alsoKnownAs": "Auch bekannt als: {{aliases}}",
+      "linkKind": {
+        "vendorDocs": "Anbieterdokumentation",
+        "vendorSite": "Anbieterwebsite",
+        "vendorStore": "App-Store des Anbieters"
+      },
+      "category": {
+        "wearables": "Wearables",
+        "rings_bands": "Ringe & Armbänder",
+        "blood_pressure": "Blutdruck",
+        "scales_body": "Waagen & Körperzusammensetzung",
+        "cgm_glucose": "CGM & Glukose",
+        "oximetry_thermometry": "Pulsoximetrie & Thermometrie",
+        "unknown": "Andere Kategorie"
+      },
+      "iosCloudInfo": "Der Cloud-Konnektor von {{name}} läuft auf dem Server und kann über das Web oder Android verbunden werden. Die iOS-App ist noch nicht verfügbar."
+    }
   },
   "not_found": {
     "title": "Seite nicht gefunden",

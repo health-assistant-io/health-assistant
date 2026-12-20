@@ -131,11 +131,8 @@
     "toast_sync_completed": "Sincronización completada",
     "toast_sync_failed": "Error en la sincronización",
     "toast_debug_failed": "No se pudo cambiar el modo de depuración",
-    "toast_removed": "Integración eliminada",
-    "toast_remove_failed": "No se pudo eliminar la integración",
     "toast_action_ok": "Acción completada correctamente",
     "toast_action_failed": "La acción ha fallado",
-    "confirm_remove": "¿Seguro que quiere eliminar esta instancia de integración? Los datos existentes no se eliminarán, pero dejarán de sincronizarse datos nuevos.",
     "action_executing": "Ejecutando {{action}}...",
     "bridge_connect_title": "Conecte su aplicación móvil",
     "bridge_connection_code": "Código de conexión (incluye el secreto de emparejamiento)",
@@ -3616,6 +3613,430 @@
     "title": "Integraciones del sistema",
     "subtitle": "Gestione la disponibilidad global de integraciones de terceros",
     "empty": "No se han encontrado integraciones en el sistema."
+  },
+  "integrationCatalog": {
+    "status": {
+      "available": "Disponible",
+      "installing": "Instalando…",
+      "installed": "Instalado",
+      "paused": "En pausa",
+      "updateAvailable": "Hay una versión más reciente en el catálogo: requiere actualizar el núcleo.",
+      "updateAvailableShort": "Se requiere actualizar el núcleo",
+      "incompatible": "Incompatible con esta versión del servidor",
+      "revoked": "Revocado",
+      "failed": "Fallido",
+      "planned": "Planificado",
+      "pending": "Configuración pendiente",
+      "expired": "Caducado: es necesario volver a conectar"
+    },
+    "catalog": {
+      "untitled": "Integración",
+      "title": "Integraciones oficiales",
+      "subtitle": "Instale integraciones oficiales desde el catálogo firmado.",
+      "loading": "Cargando integraciones oficiales…",
+      "error": "No se pudo cargar el catálogo oficial de integraciones.",
+      "unavailable": "El catálogo oficial de integraciones no está disponible ahora mismo.",
+      "unavailableHint": "Aún puede gestionar las integraciones ya instaladas en este servidor.",
+      "retry": "Reintentar",
+      "empty": "Aún no hay integraciones en el catálogo.",
+      "searchLabel": "Buscar integraciones oficiales",
+      "searchPlaceholder": "Buscar integraciones",
+      "noMatches": "No hay integraciones coincidentes.",
+      "updateNoticeHint": "Las integraciones incluidas se actualizan con una actualización del núcleo. No hay actualización en el sitio.",
+      "mismatchNotice": "Los detalles del catálogo no coincidían con la integración incluida; se usa la versión incluida.",
+      "fallbackNotice": "Se muestran las integraciones ya instaladas en este servidor.",
+      "yourTitle": "Sus integraciones",
+      "install": "Instalar",
+      "manage": "Gestionar",
+      "fallbackBrowseHint": "Explore las integraciones ya instaladas en este servidor."
+    },
+    "flow": {
+      "configLoadError": "No se pudo cargar el flujo de configuración. Asegúrese de que el administrador del sistema haya habilitado esta integración.",
+      "title": "Configuración de {{name}}",
+      "stepsLabel": "Pasos de configuración",
+      "steps": {
+        "details": "Detalles",
+        "permissions": "Permisos",
+        "configure": "Configurar",
+        "done": "Listo"
+      },
+      "close": "Cerrar",
+      "cancel": "Cancelar",
+      "back": "Atrás",
+      "documentation": "Documentación",
+      "capabilitiesTitle": "A qué puede acceder esta integración",
+      "dataClassesTitle": "Datos de salud que maneja",
+      "noCapabilities": "Esta integración no declara acceso adicional.",
+      "noDataClasses": "No se declaran tipos de registros de salud.",
+      "detailsContinue": "Continuar a permisos",
+      "permissionsTitle": "Permisos",
+      "permissionsLoading": "Cargando permisos…",
+      "permissionsError": "No se pudieron cargar los permisos.",
+      "permissionsIntro": "Los permisos provienen de la definición incluida de la integración, nunca del texto del catálogo.",
+      "versionLine": "Versión {{version}}",
+      "digestLine": "Resumen de contenido {{digest}}",
+      "permissionSwitch": "Permitir: {{name}}",
+      "permissionGranted": "Permitido",
+      "permissionDenied": "Denegado",
+      "permissionKept": "Conservado de una concesión anterior",
+      "permissionPreviouslyDenied": "Denegado anteriormente",
+      "permissionRequired": "Obligatorio",
+      "permissionsSave": "Guardar permisos y continuar",
+      "permissionsSaving": "Guardando permisos…",
+      "permissionsSaved": "Permisos guardados.",
+      "permissionsSaveError": "No se pudieron guardar los permisos.",
+      "permissionsDeniedWarning": "Algunos permisos están denegados. Conceda todos los permisos requeridos para activar esta integración.",
+      "missingEcho": "Falta la confirmación de permisos. Recargue los permisos.",
+      "missingHighlight": "Aún se requieren estos permisos: {{capabilities}}",
+      "configureTitle": "Configurar {{name}}",
+      "configuredToast": "¡Integración configurada correctamente!",
+      "configSaveError": "No se pudo guardar la configuración",
+      "doneTitle": "{{name}} está configurado",
+      "doneHint": "Puede pausarlo, reconfigurarlo o eliminarlo desde la lista de integraciones.",
+      "doneClose": "Listo",
+      "changelogTitle": "Qué cambió",
+      "alreadyInstalledHint": "Esta integración ya está instalada. Gestione la instancia existente desde Sus integraciones.",
+      "repairDoneTitle": "{{name}} está activado",
+      "repairDoneHint": "Se reanudó la instancia existente. Puede pausarla o eliminarla desde Sus integraciones.",
+      "repairError": "No se pudo activar la integración."
+    },
+    "list": {
+      "resumed": "Integración reanudada.",
+      "pausedStatus": "Integración pausada.",
+      "toggleError": "No se pudo actualizar la integración.",
+      "reviewPermissions": "Revisar permisos",
+      "pausedTitle": "Esta integración está en pausa",
+      "pausedHint": "Las integraciones en pausa dejan de sincronizarse. Los registros existentes permanecen.",
+      "resuming": "Reanudando…",
+      "resumeAction": "Reanudar integración",
+      "chooseInstance": "Esta integración tiene varias instancias. Elija la que desea gestionar en Sus integraciones.",
+      "noInstance": "No se encontró ninguna instancia instalada para esta integración.",
+      "backToIntegrations": "Ir a integraciones"
+    },
+    "reasons": {
+      "revoked": "Esta integración ha sido revocada y ya no se puede activar.",
+      "incompatible": "Esta integración no es compatible con esta versión del servidor.",
+      "catalog_stale": "La información del catálogo está desactualizada.",
+      "catalog_entry_mismatch": "La entrada del catálogo no coincidía con la integración incluida.",
+      "consent_required": "Conceda todos los permisos requeridos antes de activar esta integración.",
+      "security_revoked": "Esta integración fue revocada por motivos de seguridad.",
+      "integration_revoked": "Esta integración ha sido revocada.",
+      "integration_planned": "Esta integración está planificada y aún no está disponible.",
+      "integration_not_bundled": "Esta integración no está incluida en este servidor.",
+      "catalog_unavailable": "El catálogo oficial de integraciones no está disponible.",
+      "invalid": "La solicitud no era válida.",
+      "unsupported": "Esta integración no es compatible con este servidor.",
+      "unavailable": "Esta integración no está disponible"
+    },
+    "capabilities": {
+      "unknownLabel": "Acceso adicional",
+      "unknownDescription": "Esta integración solicita un tipo de acceso que esta página no describe."
+    },
+    "dataClasses": {
+      "unknownLabel": "Datos de salud"
+    },
+    "capabilityCopy": {
+      "net": {
+        "label": "Acceso a internet",
+        "description": "Se conecta a servidores externos en internet."
+      },
+      "fsRead": {
+        "label": "Leer archivos guardados",
+        "description": "Lee archivos que ha guardado en Health Assistant."
+      },
+      "fsWriteQuarantine": {
+        "label": "Guardar archivos en cuarentena",
+        "description": "Guarda archivos en un área de cuarentena para revisión."
+      },
+      "fsWriteMutate": {
+        "label": "Modificar archivos guardados",
+        "description": "Crea o modifica archivos en su almacenamiento de Health Assistant."
+      },
+      "secrets": {
+        "label": "Guardar credenciales",
+        "description": "Guarda claves API o tokens cifrados para esta integración."
+      },
+      "chatTools": {
+        "label": "Herramientas de chat",
+        "description": "Añade herramientas que el asistente puede usar durante el chat."
+      },
+      "decision": {
+        "label": "Propuestas de decisión",
+        "description": "Sugiere decisiones que debe confirmar."
+      },
+      "llm": {
+        "label": "Llamadas al modelo de IA",
+        "description": "Envía contenido a un modelo de IA para extraer o resumir información."
+      },
+      "run": {
+        "label": "Ejecutar código",
+        "description": "Ejecuta código de extensión en el entorno de extensiones."
+      },
+      "report": {
+        "label": "Informes",
+        "description": "Genera informes estructurados a partir de sus datos."
+      },
+      "propose": {
+        "label": "Propuestas de cambio",
+        "description": "Propone cambios en registros que debe revisar."
+      },
+      "notify": {
+        "label": "Notificaciones",
+        "description": "Le envía notificaciones."
+      },
+      "push": {
+        "label": "Enviar datos",
+        "description": "Envía datos a un servicio externo."
+      },
+      "state": {
+        "label": "Estado de la integración",
+        "description": "Mantiene su propio estado entre sincronizaciones."
+      },
+      "uiPanel": {
+        "label": "Panel de interfaz",
+        "description": "Muestra su propio panel en la interfaz."
+      },
+      "uiPage": {
+        "label": "Página de interfaz",
+        "description": "Añade su propia página a la interfaz."
+      },
+      "uiWindow": {
+        "label": "Ventana de interfaz",
+        "description": "Abre su propia ventana en la interfaz."
+      },
+      "uiChatCard": {
+        "label": "Tarjetas de chat",
+        "description": "Muestra tarjetas dentro del chat."
+      },
+      "uiSettings": {
+        "label": "Ajustes de interfaz",
+        "description": "Añade controles de configuración para esta integración."
+      },
+      "uiCustomCode": {
+        "label": "Código de interfaz personalizado",
+        "description": "Incluye código de interfaz personalizado."
+      },
+      "inboundWebhook": {
+        "label": "Recibir webhooks",
+        "description": "Recibe llamadas webhook firmadas de un servicio externo."
+      },
+      "inboundApi": {
+        "label": "Acceso a API externa",
+        "description": "Expone una API que los clientes externos pueden llamar con un secreto."
+      },
+      "sync": {
+        "label": "Sincronización programada",
+        "description": "Obtiene datos de forma programada."
+      }
+    },
+    "dataClassCopy": {
+      "observation": "Mediciones y lecturas",
+      "clinicalEvent": "Eventos clínicos",
+      "document": "Documentos",
+      "examination": "Exámenes e informes de laboratorio",
+      "hitlProposal": "Propuestas de revisión",
+      "labReport": "Informes de laboratorio",
+      "medication": "Medicamentos",
+      "allergy": "Alergias",
+      "immunization": "Vacunaciones",
+      "catalogProposal": "Propuestas de cambio de catálogo"
+    },
+    "uninstall": {
+      "title": "¿Eliminar {{name}}?",
+      "description": "Eliminar esta integración detiene la sincronización y borra la conexión. Los registros ya guardados permanecen en el historial del paciente.",
+      "deletedTitle": "Eliminado",
+      "retainedTitle": "Conservado",
+      "confirm": "Eliminar integración",
+      "cancel": "Cancelar",
+      "removing": "Eliminando…",
+      "doneTitle": "Integración eliminada",
+      "doneHint": "La conexión se eliminó. Los datos conservados permanecen en el registro.",
+      "close": "Cerrar",
+      "error": "No se pudo eliminar la integración.",
+      "removedStatus": "Integración eliminada.",
+      "unknownDeleted": "Se eliminan otros datos de la integración",
+      "unknownRetained": "Se conservan otros datos",
+      "deleted": {
+        "integrationInstance": "La instancia de integración y su configuración",
+        "integrationCredentials": "Credenciales y tokens guardados",
+        "integrationSyncState": "Estado de sincronización y contadores de reintento",
+        "integrationSyncHistory": "Registro de historial de sincronización",
+        "integrationDebugLogs": "Registros de depuración",
+        "integrationPrincipal": "Principal de acceso de la integración"
+      },
+      "retained": {
+        "storedRecords": "Las observaciones y registros clínicos guardados permanecen en el historial",
+        "consentDecisions": "Las decisiones de consentimiento se conservan como registro de auditoría",
+        "auditEvents": "Los eventos de auditoría se conservan",
+        "revokedShareLinks": "Los enlaces compartidos se revocan pero se conservan",
+        "deactivatedPushTargets": "Los destinos de notificaciones móviles se desactivan pero se conservan"
+      }
+    },
+    "diagnostics": {
+      "title": "Diagnóstico",
+      "subtitle": "Derivado de los registros de sincronización y del estado existentes.",
+      "loading": "Cargando diagnóstico…",
+      "error": "No se pudo cargar el diagnóstico.",
+      "retry": "Reintentar",
+      "refresh": "Actualizar",
+      "syncNow": "Sincronizar ahora",
+      "empty": "Aún no hay diagnósticos registrados.",
+      "status": "Estado",
+      "requestCount": "Ejecuciones de sincronización registradas",
+      "lastAttempt": "Último intento",
+      "errorClass": "Clase de error",
+      "lastRun": "Última ejecución",
+      "runStatus": "Estado de ejecución",
+      "runStarted": "Iniciado",
+      "runCompleted": "Completado",
+      "recordsSynced": "Registros sincronizados",
+      "neverRun": "Aún no hay ejecuciones de sincronización registradas.",
+      "backoffTitle": "Espera",
+      "backoffState": "Estado de reintento",
+      "backoffActive": "Reintento programado",
+      "backoffInactive": "Sin reintento programado",
+      "nextRetryAt": "Próximo reintento",
+      "consecutiveFailures": "Fallos consecutivos",
+      "rateLimitTitle": "Límite de velocidad",
+      "rateLimitState": "Estado del límite",
+      "rateLimitLimited": "Limitado por velocidad",
+      "rateLimitClear": "Sin límite de velocidad",
+      "retryAfterSeconds": "Reintentar después (segundos)",
+      "circuitTitle": "Cortacircuitos",
+      "circuitState": "Estado",
+      "circuitClosed": "Cerrado",
+      "circuitOpen": "Abierto",
+      "circuitHalfOpen": "Semiabierto",
+      "circuitCooldown": "Enfriamiento abierto (segundos)",
+      "circuitOpenUntil": "Abierto hasta",
+      "circuitRetryAfter": "Reintentar después (segundos)",
+      "circuitProbeInterval": "Intervalo de sondeo manual (segundos)",
+      "circuitLastError": "Última clase de error",
+      "circuitLastSuccessAt": "Último éxito",
+      "streamsTitle": "Flujos",
+      "streamsEmpty": "Aún no hay estado de flujos registrado.",
+      "streamUnknown": "Flujo",
+      "streamLastSuccess": "Último éxito",
+      "streamLastError": "Último error",
+      "streamFailures": "Fallos",
+      "streamNextRetry": "Próximo reintento",
+      "errorClassUnknown": "Error desconocido",
+      "errorClassLabels": {
+        "notReady": "No listo",
+        "needsSecret": "Faltan credenciales",
+        "invalid": "Solicitud no válida",
+        "unsupported": "No compatible",
+        "io": "Error de almacenamiento",
+        "notFound": "No encontrado",
+        "pathDenied": "Ruta denegada",
+        "netDenied": "Red bloqueada",
+        "auth": "Error de autenticación",
+        "rateLimited": "Limitado por velocidad",
+        "unreachable": "Servicio inaccesible",
+        "protocol": "Error de protocolo",
+        "provider": "Error del proveedor",
+        "budget": "Presupuesto agotado",
+        "canceled": "Cancelado",
+        "mappingGap": "Brecha de mapeo",
+        "credential": "Problema de credenciales"
+      },
+      "notReported": "No informado",
+      "instanceStatus": {
+        "active": "Activo",
+        "paused": "En pausa",
+        "error": "Error",
+        "pending": "Configuración pendiente",
+        "expired": "Caducado",
+        "disabled": "Desactivado",
+        "unknown": "Estado desconocido"
+      },
+      "runStatusLabels": {
+        "success": "Éxito",
+        "failed": "Fallido",
+        "error": "Error",
+        "partial": "Parcial",
+        "running": "En ejecución",
+        "pending": "Pendiente",
+        "skipped": "Omitido",
+        "unknown": "Estado desconocido"
+      },
+      "circuitUnknown": "Estado desconocido"
+    },
+    "devices": {
+      "title": "Dispositivos",
+      "subtitle": "Descubra cómo se conecta un dispositivo a Health Assistant en cada plataforma.",
+      "searchLabel": "Buscar dispositivos",
+      "searchPlaceholder": "Buscar por nombre, marca o modelo",
+      "categoryFilter": "Categoría del dispositivo",
+      "allCategories": "Todas las categorías",
+      "loading": "Cargando dispositivos…",
+      "empty": "No hay dispositivos en el catálogo.",
+      "noMatches": "No hay dispositivos coincidentes.",
+      "available": "Disponible",
+      "planned": "Planificado",
+      "resultCount": "Mostrando {{shown}} de {{total}} dispositivos",
+      "viewDetails": "Ver detalles de {{name}}",
+      "close": "Cerrar",
+      "routesTitle": "Rutas de conexión",
+      "routesEmpty": "No hay rutas listadas para este dispositivo.",
+      "platform": {
+        "android": "Android",
+        "ios": "iOS",
+        "unknown": "Plataforma"
+      },
+      "platformIosOnly": "La app de iOS aún no está disponible. Las rutas de iOS se muestran solo a título informativo.",
+      "routeKind": {
+        "health_connect": "Health Connect (retransmisión)",
+        "cloud": "Conector en la nube del proveedor",
+        "gadgetbridge": "Gadgetbridge",
+        "apple_export": "Exportación de Apple Health",
+        "healthkit": "HealthKit",
+        "unknown": "Ruta de conexión"
+      },
+      "routeStatus": {
+        "supported": "Compatible hoy",
+        "via_relay": "Funciona mediante retransmisión de Health Connect",
+        "planned": "Planificado",
+        "no_public_api": "Sin API pública de pacientes",
+        "unknown": "Estado no disponible"
+      },
+      "setup": {
+        "health_connect": "Instale la app complementaria del proveedor, empareje el dispositivo y permita que la app escriba en Health Connect. Health Assistant lee esos tipos de registro desde Health Connect.",
+        "cloud": "Conecte la cuenta en la nube del proveedor desde este servidor. El conector obtiene sus datos y mantiene las credenciales cifradas.",
+        "gadgetbridge": "La exportación de Gadgetbridge está planificada. La compatibilidad con este modelo y su ruta de exportación deben verificarse antes de ofrecerla.",
+        "apple_export": "La importación de exportaciones de Apple Health está planificada. Mientras tanto, exporte un archivo desde Apple Health e impórtelo mediante sus registros.",
+        "healthkit": "La compatibilidad con HealthKit llegará con la futura app de iOS. No se lanza ninguna app de iOS en esta versión.",
+        "unknown": "Los pasos de configuración de esta ruta aún no están documentados."
+      },
+      "noPublicApiDetail": "No hay API pública orientada al paciente para esta ruta, por lo que no hay nada que conectar.",
+      "relayHint": "{{app}} escribe en Health Connect; Health Assistant lee de Health Connect.",
+      "relayHintGeneric": "La app del proveedor escribe en Health Connect; Health Assistant lee de Health Connect.",
+      "companionApp": "App complementaria",
+      "companionAppPackage": "Paquete: {{packageId}}",
+      "storeLink": "Abrir página de la tienda de apps",
+      "cloudConnect": "Conectar {{name}}",
+      "cloudOpen": "Abrir ajustes de {{name}}",
+      "cloudUnavailable": "{{name}} está planificado y no está disponible en esta versión.",
+      "cloudMissing": "Aún no hay conector disponible para esta ruta del dispositivo.",
+      "notesTitle": "Notas",
+      "linksTitle": "Más información",
+      "alsoKnownAs": "También conocido como: {{aliases}}",
+      "linkKind": {
+        "vendorDocs": "Documentación del proveedor",
+        "vendorSite": "Sitio web del proveedor",
+        "vendorStore": "Tienda de apps del proveedor"
+      },
+      "category": {
+        "wearables": "Dispositivos vestibles",
+        "rings_bands": "Anillos y pulseras",
+        "blood_pressure": "Presión arterial",
+        "scales_body": "Básculas y composición corporal",
+        "cgm_glucose": "MCG y glucosa",
+        "oximetry_thermometry": "Oximetría y termometría",
+        "unknown": "Otra categoría"
+      },
+      "iosCloudInfo": "El conector en la nube de {{name}} se ejecuta en el servidor y se puede conectar desde la web o Android. La app de iOS aún no está disponible."
+    }
   },
   "not_found": {
     "title": "Página no encontrada",

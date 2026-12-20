@@ -17,6 +17,185 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Official integration install, consent, lifecycle and diagnostics APIs.**
+  Added `GET/POST /api/v1/integrations/{domain}/consent` deriving the
+  permission prompt from the bundled manifest matching the digest and
+  recording echo-verified digest-bound decisions into the shared
+  `catalog_entry_versions` + `extension_consents` ledger (audited
+  `integration.consent_recorded`; forged echo/undeclared capability typed
+  `invalid` with no writes; revoked/incompatible/digest-mismatch typed
+  refusals). Creating an instance through `POST /{domain}/config-flow` now
+  requires granted consent for every declared capability and audits
+  `integration.catalog_install`. Added `POST
+  /api/v1/integrations/instance/{id}/pause` and `/resume` (new persisted
+  `PAUSED` integration status; pause stops sync/machine routes and is audited
+  `integration.pause`, resume re-checks revocation/compatibility/consent with
+  unchanged-capability carry-over and is audited `integration.enable`),
+  `integration.uninstall` audit plus a truthful `dataRetention`
+  `{deleted, retained}` uninstall response, and
+  `GET /api/v1/integrations/instance/{id}/diagnostics` (last run, error class,
+  request count, backoff/next_retry_at, rate-limit and circuit-breaker state
+  from existing sync logs/state rows, caller-scoped, no secrets). Official
+  catalog entries now carry the T1 display-only `updateAvailable` /
+  `requiresCoreUpgrade` notice with `updateMode: "bundled-with-core"` (newer
+  advertised version for the same bundled manifest digest never changes
+  permissions/version/compat authority; digest mismatch contributes no claims)
+  and `catalogMismatch`. Added route-gate/authz artifacts, docs and tests.
+  Hardened in review: explicit newer denials are never resurrected by older
+  grants and partial consent POSTs persist unchanged carry-over; OAuth
+  start/callback enforce catalog/consent/domain and only flip PENDING→ACTIVE;
+  manual sync maps circuit skips to typed 429; pause is idempotent before
+  catalog checks and non-bundled pause/resume are consistent; custom/
+  notification actions require an ACTIVE instance; diagnostics pass through
+  the merged circuit snapshot (including `manual_probe_interval_seconds`) and
+  follow the latest run's error class; uninstall validates patient UUID and
+  reports revoked share links/deactivated push targets as retained; consent
+  upserts are conflict-safe under concurrent writes.
+- **Web Integrations catalog, install flow, device catalog and diagnostics.**
+  The Settings › Integrations page now consumes `GET /api/v1/integrations/catalog`
+  with loading/empty/error states and a typed `503 catalog_unavailable`
+  fallback to `/available` + `/active`. Official entries render all states
+  (available, installing, installed, paused, T1 update-available core-upgrade
+  notice with no in-place upgrade, incompatible, revoked with host-dictionary
+  `reasonKey` copy and generic English fallback, failed) and the four-step
+  Details → Permissions → Configure → Done flow: digest-bound consent GET/POST
+  with echo and carried-over grants, denied handling and 409
+  `consent_required` `missingCapabilities` routing back to Permissions;
+  one-switch pause/resume via `/pause` and `/resume`; uninstall confirmation
+  showing `dataRetention` deleted/retained lists; a grouped, searchable,
+  filterable device catalog with per-platform route setup steps, validated
+  companion-app/catalog links and cloud-route one-click connect; the
+  instance diagnostics panel with localized instance/run status labels and
+  truthful "not reported" optional blocks; PAUSED status in lists and instance
+  detail with resume; installed/paused/failed catalog entries route Manage to
+  the existing instance detail (pending/expired shown truthfully, never as
+  paused); stale patient-switch catalog responses are ignored and silent
+  refresh failures keep the loaded catalog; and full locale coverage with
+  keyboard/ARIA accessibility.
+- **Integration sync circuit breaker, scaffold/conformance tooling and
+  compatibility policy.** The existing backoff-as-data sync-state rows now
+  drive a closed/open/half-open circuit breaker: five consecutive failures
+  spend the error budget and floor `next_retry_at` at a 900 s cooldown, the
+  beat skips OPEN integrations with a typed `circuit_open` reason, the
+  cooldown end allows a half-open probe, success resets the streak on every
+  sync-state row (keyed cursor rows included; cursor values preserved), and
+  a manual Sync Now acts as an explicit probe throttled to one per 60 s per
+  instance (`circuit_probe_throttled`). Added
+  `scripts/scaffold_integration.py` (bundled T1 skeleton with manifest,
+  provider, config flow, docs tree, conformance test, curated entry and
+  placeholder asset) and `scripts/check_integration_conformance.py --check`
+  (registration contract, layout, vocabularies, docs tree, curated/catalog
+  digest binding, generator drift gate and structure probe), and documented
+  the N-1 minor compatibility policy, the integration decision rule, the
+  deferred `extension_records` home and the circuit-breaker states in
+  `docs/INTEGRATIONS_FRAMEWORK.md`.
+- **Signed bridge `GET /catalog` route for the mobile app.**
+  Added `_api_catalog` to the bridge route table (HMAC-authenticated through
+  the existing API proxy) behind the new `BRIDGE_CATALOG_ENABLED` kill-switch
+  (default off → typed `404 feature_disabled`; advertised as
+  `surface_flags.catalog` and `bridge_features.device_catalog`). Returns the
+  flattened verified official catalog + embedded device catalog + `{integrationId,
+  enabled, status}` installed overlay scoped strictly to the bridge
+  integration row's `(tenant_id, user_id, patient_id)`, requiring
+  `patient:read` and live patient reach (hidden 404 outside reach). Includes
+  T1 `updateAvailable`/`requiresCoreUpgrade` notice fields (consumed
+  defensively), `catalogDigest` matching the web catalog, `catalogEtag` as
+  the canonical response SHA-256, a ≤256 KiB response budget (`503
+  catalog_unavailable`), and no tenant config, credentials, other patients,
+  PHI or raw error detail. Registered `catalog`/`device_catalog` in the
+  bridge feature vocabulary, added a golden fixture at
+  `integrations/health-assistant-bridge/conformance/fixtures/catalog.json`,
+  regenerated the bridge schema/OpenAPI/fixtures, `route-methods.json`,
+  Python/Kotlin/TS model layers and SDK clients (including the pre-existing
+  unmapped summary/share-links route methods), and documented old-core
+  tolerance (missing route → bundled catalog fallback, unknown fields
+  ignored).
+- **Official signed integration catalog service, guarded refresh/import and
+  catalog API.** Added `services/integration/catalog_service.py` with effective
+  resolution (verified last-good cache → verified bundled catalog → typed
+  `catalog_unavailable`; bundled signature/baseline failure is CRITICAL but
+  leaves existing providers serving), `polite_http` guarded fetch with a
+  literal non-configurable `NetGuardConfig` (private/loopback/metadata blocked
+  even with `INTEGRATION_ALLOW_PRIVATE=true`, exact-host scope, pinning,
+  redirect revalidation, robots/rate limits, JSON-only, 512 KiB cap), ETag/
+  Last-Modified conditional GET (304 updates `lastCheckedAt` only), monotone
+  `(generatedAt, catalogVersion)` ordering (`catalog_stale`/`catalog_conflict`
+  / idempotent no-op, admin `force=true` import), monotone
+  `knownRevocations` high-water merge (≤2000, preserved by reset), state/
+  document caps (`catalog_state_oversize` audited, last-good untouched),
+  source update/reset/offline import, one-time-lock serialized writers with
+  required same-transaction audit rows, revocation disable of ACTIVE
+  instances (`integration.revoked_disable`) and install/enable refusal
+  (`integration_revoked`), plus startup verification and registry skip of
+  revoked providers. Added
+  `GET /api/v1/integrations/catalog` (session-gated verified catalog + device
+  catalog + caller/patient-scoped overlay like `/active`, `private, no-store`,
+  ETag 304, no secrets/other patient rows) and
+  `GET /api/v1/integrations/catalog/assets/{asset_id}` (manifest-id-only
+  bundled PNG/WebP), the SYSTEM_ADMIN catalog admin routes
+  `GET/POST /api/v1/admin/integrations/catalog/{source,refresh,import,reset}`,
+  the 6-hour Celery beat `refresh_integration_catalog` with Redis
+  `integration_catalog:refresh` single-flight lock (compare-and-delete own
+  token), boot/startup catalog verification, route-gate/authz/admin-surface
+  manifests, docs and tests. Offline import switches the source to `offline`
+  under the row lock so the imported catalog is effective immediately, remote
+  fetches run outside the `FOR UPDATE` lock and are re-evaluated against the
+  fresh source/state, a persistent per-host token bucket plus DB-backed admin
+  minimum interval throttle refreshes, the worker honours
+  `refreshIntervalMinutes`, and a cached post-load revocation guard blocks
+  revoked provider execution in every process. T1 newer-version notice fields
+  (`updateAvailable`/`requiresCoreUpgrade`) are deferred to W2. No frontend
+  UI, bridge route, Dexcom or Android changes yet.
+- **Signed official integration catalog artifact and verification layer.**
+  Added deterministic canonical JSON (`app/extensions/catalog/canonical.py`),
+  Ed25519 detached sign/verify and a fail-closed trust-anchor loader with key
+  status/validity/revocation rules and typed refusal codes
+  (`signing.py`), a typed verify-before-parse catalog parser
+  (`parse_catalog.py`), the curated metadata source (`curated.json`), bundled
+  placeholder icon assets, the provisional shipped trust anchor and signed
+  `catalog.json` (7 bundled integrations, 5 planned stubs, 32 devices,
+  revocations empty), a frozen pre-ledger baseline snapshot
+  (`baseline.snapshot.json`/`baseline.py`), and
+  `scripts/generate_integration_catalog.py --write/--check` with the CI drift
+  gate, and the concise key-rotation runbook
+  (`backend/app/extensions/catalog/KEY_ROTATION.md`). No DB, API, consent,
+  mobile or UI surfaces yet; production signing key provisioning (HITL-1)
+  remains required before release.
+- **Ranked device catalog content and validator.** Added the curated
+  `device_catalog` package (`backend/app/extensions/catalog/`) with
+  `devices.json` (32 model-level wearable and home-medical devices across six
+  categories, ranked with per-platform Health Connect, cloud, Gadgetbridge,
+  Apple Health export and HealthKit route statuses), a pure frozen
+  `parse_device_catalog` validator (schemaVersion 1, enum/URL/package-id/
+  icon/referential-integrity checks, caps of 200 devices and 8 routes per
+  device), the research note `RANKING.md` with public market-share sources and
+  user-facing uncertainty notes, and parser/coverage tests in
+  `backend/tests/test_device_catalog.py`. No UI, connector or catalog endpoint
+  changes yet.
+- **Withings 1.1.0 — sleep and activity series.** The bundled Withings
+  connector now also pulls daily activity summaries (steps, distance,
+  calories, total calories, heart-rate average) and sleep summaries
+  (duration, sleep heart and respiratory rate) plus sleep stage series
+  (categorical `sleep-stage` states) behind per-stream `integration_sync_state`
+  cursors with stable `external_id` replay dedup and typed error mapping. The
+  OAuth grant asks for `user.metrics` + `user.activity`; existing instances
+  authorized with only `user.metrics` keep their config and sealed credential
+  and keep pulling measures until re-authorized. Scope derivation treats the
+  server-returned/sealed-token scope as authoritative (no over-claim when the
+  token response omits it); negative activity values and implausible sleep
+  durations are rejected as bad fields; vendor API shape/unit assumptions are
+  documented as follow-up verification items. Connector docs, capabilities
+  proof and the Withings free-tier (~10 users) caveat updated.
+- **Official catalog persistence, unified digest-bound consent and one-time
+  baseline reconciliation.** Added the immutable `catalog_entry_versions`
+  sibling table and instance-scope `integration_catalog_state` singleton,
+  generalised `extension_consents` to bind to either imported versions or
+  official catalog versions (exactly-one-target CHECK, catalog unique
+  constraint), added `restamp_credential` and official `_catalog_*` credential
+  binding helpers, and wired the locked one-time boot reconciliation that
+  freezes the pre-ledger baseline versions, grants legacy T1 instances their
+  snapshot capabilities and restamps unstamped legacy credentials with
+  required same-transaction audits.
 - **AI settings task-scope UI.** Personal, tenant and system task pickers filter by the task registry's `scope_policy` (personal hides system-only and tenant-overridable tasks; tenant hides system-only tasks; system shows all assignable tasks including system-only and embeddings), provider setup and model management keep embeddings system-only (hidden binding, capability and catalog entries on user/tenant surfaces), inherited task assignments show their source scope, and stale disallowed writes surface the backend `422 task_scope_not_allowed` detail.
 - **Explicit Health AI task-scope policy and system-only embeddings.** Every task registry entry now declares `scope_policy` (`system_only` for `embed`, `suggest_category_icon`, `generate_category_icon`; `tenant_overridable` for `define_anatomy_graph`; `user_overridable` for the personal text/form/definition/chat/transcription/persona-localization/decision tasks). Resolution and capability-default fallback enforce the policy (`system_only` ignores tenant/user rows and fallbacks; `tenant_overridable` preserves tenant > system and ignores user; `user_overridable` keeps user > tenant > system), stray disallowed rows stay invisible, and the decision funnel uses the same gate. Admin/system persona localization resolves without a personal user override; background NLP callers without a user keep the tenant layer. Generated TypeScript/Python registry projections and `/ai-config/summary` tasks expose `scope_policy`; personal/tenant task listings omit disallowed rows and assignment writes reject them with `422 task_scope_not_allowed`, while system admins configure all tasks. Embeddings are system-only: user/tenant setup never binds `embed`, and user/tenant embed assignments/set-default are rejected (shared vector spaces unchanged). `/assist` validates dispatchable task types (`422 unsupported_task_type` for unknown/non-assistable ids) and runs system-only tasks with no account context.
 - **AI-assisted persona metadata localization.** Adds the

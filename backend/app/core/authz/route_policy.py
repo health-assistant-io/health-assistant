@@ -1004,6 +1004,13 @@ RULES: tuple[RouteRule, ...] = (
         write=_p(Permission.INTEGRATION_CONSENT, AccessScope.OWN),
     ),
     _rule(
+        "integration-consent-official",
+        "/integrations/{domain}/consent",
+        frozenset({"GET", "POST"}),
+        read=_p(Permission.INTEGRATION_CONSENT, AccessScope.OWN),
+        write=_p(Permission.INTEGRATION_CONSENT, AccessScope.OWN),
+    ),
+    _rule(
         "integrations",
         "/integrations/{rest:path}",
         _ALL_METHODS,

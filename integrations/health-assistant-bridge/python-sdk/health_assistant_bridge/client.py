@@ -15,6 +15,7 @@ from .generated_models import (
     AllergyUpdateRequest,
     BiomarkerSummary,
     BridgeStatus,
+    CatalogResponse,
     ChangesResponse,
     ChatTurnRequest,
     ChatTurnResult,
@@ -72,8 +73,13 @@ from .generated_models import (
     SessionListResponse,
     SessionRenameRequest,
     SessionRenameResult,
+    ShareLinkCreated,
+    ShareLinkCreateRequest,
+    ShareLinkSummary,
     StatusAck,
     SuccessAck,
+    SummaryRequest,
+    SummaryResponse,
     SyncRequest,
     SyncResponse,
     TimelineItem,
@@ -166,6 +172,18 @@ class HealthAssistantBridgeClient:
                     f"available is {latest}. Please consider updating."
                 )
         return status_obj
+
+    def get_catalog(self, **kwargs) -> CatalogResponse:
+        """Fetch the signed official catalog + device catalog + bound overlay.
+
+        Clients must treat a 404 (``feature_disabled`` on an older server or
+        with ``BRIDGE_CATALOG_ENABLED=false``) as "unreported" and fall back to
+        their bundled device catalog. Unknown response fields are ignored by
+        the generated models.
+        """
+        return CatalogResponse.model_validate(
+            self._json_request("GET", "/catalog", **kwargs)
+        )
 
     def request_mapping(
         self, metrics: List[MetricMappingRequest], **kwargs
@@ -666,6 +684,37 @@ class HealthAssistantBridgeClient:
         """Revoke one of the bound patient's access grants (idempotent)."""
         return GrantSummary.model_validate(
             self._json_request("DELETE", f"/grants/{grant_id}", body=b"", **kwargs)
+        )
+
+    def read_summary(self, request: SummaryRequest, **kwargs) -> SummaryResponse:
+        """Render the deterministic visit summary (signed body parameters)."""
+        return SummaryResponse.model_validate(
+            self._json_request("POST", "/summary", body=self._body(request), **kwargs)
+        )
+
+    def list_share_links(self, **kwargs) -> ReadEnvelope[ShareLinkSummary]:
+        """List the bound patient's share links (never tokens)."""
+        return self._envelope(
+            ShareLinkSummary,
+            self._json_request("GET", "/share-links", **kwargs),
+        )
+
+    def create_share_link(
+        self, request: ShareLinkCreateRequest, **kwargs
+    ) -> ShareLinkCreated:
+        """Create a frozen share link (passcode returned once)."""
+        return ShareLinkCreated.model_validate(
+            self._json_request(
+                "POST", "/share-links", body=self._body(request), **kwargs
+            )
+        )
+
+    def revoke_share_link(self, link_id: str, **kwargs) -> ShareLinkSummary:
+        """Revoke one of the bound patient's share links."""
+        return ShareLinkSummary.model_validate(
+            self._json_request(
+                "DELETE", f"/share-links/{link_id}", body=b"", **kwargs
+            )
         )
 
     def get_document_content(self, doc_id: str, **kwargs) -> bytes:

@@ -83,7 +83,7 @@ Scope rules narrow who a permission reaches (system / tenant / own / grant / bre
 
 ## Route inventory
 
-598 routes across 9 principal classes.
+610 routes across 9 principal classes.
 
 ### `public` — 12 routes
 
@@ -124,7 +124,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 The permission/scope columns come from the central resolver (`backend/app/core/authz/route_policy.py`); the per-route review table is `docs/dev/AUTHZ_ROUTE_POLICIES.md`.
 
-### `session` — 548 routes
+### `session` — 560 routes
 
 | Route | Permission | Scope | Owner (endpoint module) |
 |---|---|---|---|
@@ -193,6 +193,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/admin/catalogs/pickers` | `seed_source:read` | `system` | admin_catalog |
 | `GET /api/v1/admin/catalogs/status` | `seed_source:read` | `system` | admin_catalog |
 | `GET /api/v1/admin/integrations` | `integration:manage` | `tenant` | admin_integrations |
+| `GET /api/v1/admin/integrations/catalog/source` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/integrations/registration-failures` | `integration:manage` | `tenant` | admin_integrations |
 | `GET /api/v1/admin/personas` | `persona:read` | `tenant` | personas_admin |
 | `GET /api/v1/admin/personas/default` | `persona:read` | `tenant` | personas_admin |
@@ -337,15 +338,19 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `GET /api/v1/integration-principals/{principal_id}` | `—` | `—` | integration_principals |
 | `GET /api/v1/integrations/active` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/available` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/integrations/catalog` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/integrations/catalog/assets/{asset_id}` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/consents/pending` | `integration:consent` | `own` | extension_consents |
 | `GET /api/v1/integrations/consents/versions/{version_id}/delta` | `integration:consent` | `own` | extension_consents |
 | `GET /api/v1/integrations/consents/versions/{version_id}/secrets` | `integration:consent` | `own` | extension_consents |
 | `GET /api/v1/integrations/host-profile` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/instance/{integration_id}/debug-logs` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/instance/{integration_id}/details` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/integrations/instance/{integration_id}/diagnostics` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/instance/{integration_id}/proposals` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/{domain}/config-flow` | `integration:connect` | `own` | integrations |
+| `GET /api/v1/integrations/{domain}/consent` | `integration:consent` | `own` | integrations |
 | `GET /api/v1/integrations/{domain}/documentation` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/{domain}/oauth/callback` | `integration:connect` | `own` | integrations |
 | `GET /api/v1/integrations/{domain}/schema` | `integration:connect` | `own` | integrations |
@@ -447,6 +452,10 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/admin/access-elevations/{elevation_id}/revoke` | `break_glass:request` | `tenant` | admin_elevations |
 | `POST /api/v1/admin/catalogs/import/file` | `catalog:create` | `system` | admin |
 | `POST /api/v1/admin/catalogs/import/url` | `catalog:create` | `system` | admin |
+| `POST /api/v1/admin/integrations/catalog/import` | `integration:manage` | `tenant` | admin_integrations |
+| `POST /api/v1/admin/integrations/catalog/refresh` | `integration:manage` | `tenant` | admin_integrations |
+| `POST /api/v1/admin/integrations/catalog/reset` | `integration:manage` | `tenant` | admin_integrations |
+| `POST /api/v1/admin/integrations/catalog/source` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/integrations/{domain}/disable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/integrations/{domain}/enable` | `integration:manage` | `tenant` | admin_integrations |
 | `POST /api/v1/admin/notifications/broadcast` | `tenant:manage` | `tenant` | admin |
@@ -586,11 +595,14 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 | `POST /api/v1/integration-principals/{principal_id}/rotate` | `—` | `—` | integration_principals |
 | `POST /api/v1/integrations/consents/versions/{version_id}` | `integration:consent` | `own` | extension_consents |
 | `POST /api/v1/integrations/instance/{integration_id}/action/{action_id}` | `integration:connect` | `own` | integrations |
+| `POST /api/v1/integrations/instance/{integration_id}/pause` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/integrations/instance/{integration_id}/proposals/{proposal_id}/resolve` | `integration:connect` | `own` | integrations |
+| `POST /api/v1/integrations/instance/{integration_id}/resume` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/integrations/instance/{integration_id}/rotate-secret` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/integrations/instance/{integration_id}/sync` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/integrations/instance/{integration_id}/toggle-debug` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/integrations/{domain}/config-flow` | `integration:connect` | `own` | integrations |
+| `POST /api/v1/integrations/{domain}/consent` | `integration:consent` | `own` | integrations |
 | `POST /api/v1/integrations/{domain}/notification-action/{integration_id}/{action_id}` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/integrations/{domain}/oauth/start` | `integration:connect` | `own` | integrations |
 | `POST /api/v1/me/access/grants/{grant_id}/accept` | `—` | `—` | me_access |
@@ -748,7 +760,7 @@ The permission/scope columns come from the central resolver (`backend/app/core/a
 
 ## Route gate
 
-- allowlist entries: 561 (routes not yet migrated to declared policies; 37 routes already declare)
+- allowlist entries: 573 (routes not yet migrated to declared policies; 37 routes already declare)
 - retired keys: 0 (monotonic shrink — entries can only move to `retired`, never return)
 - a new route without a declared policy or an entry fails CI (`tests/test_authz_route_gate.py`)
 

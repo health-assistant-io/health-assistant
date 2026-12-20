@@ -43,6 +43,7 @@ FROZEN_ROUTES: set[tuple[str, str]] = {
     ("GET", "ai/sessions"),
     ("GET", "allergies"),
     ("GET", "biomarkers"),
+    ("GET", "catalog"),
     ("GET", "changes"),
     ("GET", "clinical-events"),
     ("GET", "devices"),
