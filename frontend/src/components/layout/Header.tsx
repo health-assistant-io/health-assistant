@@ -14,6 +14,7 @@ import { UserMenu, type UserMenuItem, type UserMenuStatus } from '../ui/user-men
 import { NotificationBell } from './NotificationBell';
 import { TenantSwitcher } from './TenantSwitcher';
 import { Breadcrumbs } from '../ui/Breadcrumbs';
+import { LayerSwitcher } from './LayerSwitcher';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { useTenantSwitchStore } from '../../store/slices/tenantSwitchSlice';
 import { uiLocaleOptions } from '../../lib/uiLanguages';
@@ -22,11 +23,9 @@ interface HeaderProps {
   /** Focused settings/admin chrome: no sidebar toggle, title breadcrumbs or
    * app-wide search chrome — one navigation context only (plan 251). */
   focused?: boolean;
-  /** Out-of-shell admin dashboards render their own single admin nav/back. */
-  back?: { label: string; onClick: () => void };
 }
 
-function Header({ focused = false, back }: HeaderProps) {
+function Header({ focused = false }: HeaderProps) {
   const { t } = useTranslation();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
@@ -176,18 +175,7 @@ function Header({ focused = false, back }: HeaderProps) {
               {t('common.app_name', 'Health Assistant')}
             </span>
           </Link>
-          {back ? (
-            <nav aria-label={t('settings.admin_nav', 'Admin navigation')}>
-              <button
-                type="button"
-                onClick={back.onClick}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--as-radius-sm)] px-2 py-1 text-sm font-medium text-[var(--as-fg)] transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] max-sm:min-h-11 motion-reduce:transition-none"
-              >
-                <ArrowLeft className="size-4" aria-hidden />
-                {back.label}
-              </button>
-            </nav>
-          ) : null}
+          <LayerSwitcher />
         </div>
         <div className="flex items-center gap-2 md:gap-3">
           <div className="hidden sm:flex">

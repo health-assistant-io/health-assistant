@@ -39,6 +39,8 @@ import {
 } from '../../services/seedSourcesService';
 
 import { formatTimestamp } from '../../lib/dateFormats';
+import { seedErrorText } from '../../utils/seedErrors';
+import { runModeLabel, runStatusLabel, versionStatusLabel } from '../../utils/seedStatus';
 const KIND_ICON: Record<string, typeof Package> = {
   bundled: DatabaseZap,
   file: HardDriveUpload,
@@ -92,11 +94,13 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
   const canManage = can('seed_source:manage');
   const canApprove = can('seed_source:approve');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<SeedSource[]> => {
     setLoading(true);
     setError(null);
     try {
-      setSources(await listSeedSources());
+      const rows = await listSeedSources();
+      setSources(rows);
+      return rows;
     } catch (err) {
       console.error('Failed to load seed sources', err);
       setError(
@@ -105,6 +109,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           message: t('seed_sources.load_failed', 'Failed to load the seed sources.'),
         },
       );
+      return [];
     } finally {
       setLoading(false);
     }
@@ -157,7 +162,10 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
     runAction(
       `sync:${source.id}`,
       () => syncSeedSource(source.id),
-      t('seed_sources.synced', 'Sync finished — a new digest lands as a pending version.'),
+      t(
+        'seed_sources.synced',
+        'Sync finished — a new version is pending review.',
+      ),
     );
 
   /** Fetch-free discovery: read the stored repo's tags + each candidate index. */
@@ -187,17 +195,31 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
     setPinBusy(candidate.tag);
     setError(null);
     try {
-      await pinSeedSource(updateSource.id, {
+      const result = await pinSeedSource(updateSource.id, {
         ref: candidate.tag,
         digest: candidate.digest,
         pack_id: candidate.pack_id,
       });
       toast.success(
-        t('seed_sources.pinned', 'Tag pinned — the new digest lands as a pending version.'),
+        t(
+          'seed_sources.pinned',
+          'Version selected — the new digest lands as a pending version for review.',
+        ),
       );
       setUpdateSource(null);
       setUpdateCheck(null);
-      await load();
+      const rows = await load();
+      const source = rows.find((row) => row.id === result.source.id);
+      const pending =
+        source?.versions.find(
+          (item) => item.status === 'pending' && (!result.version || item.id === result.version.id),
+        ) ??
+        source?.versions.find((item) => item.status === 'pending') ??
+        result.version;
+      if (source && pending) {
+        setPlanSourceId(source.id);
+        setPlanVersion(pending);
+      }
     } catch (err) {
       console.error('Failed to pin seed source', err);
       setError(
@@ -225,7 +247,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
       title: t('seed_sources.retire_title', 'Retire this source?'),
       message: t(
         'seed_sources.retire_message',
-        'Its items retire where nothing else provides them (patient-referenced rows are kept). Rows are never deleted.',
+        "This source will stop providing items. Items only this source provides are archived; patient records and other referenced rows are kept. You can't re-enable a retired source.",
       ),
       confirmLabel: t('seed_sources.retire', 'Retire'),
       onConfirm: () =>
@@ -317,6 +339,13 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
   const defaultUpdate = sources.find(
     (source) => source.kind === 'default' && source.update_available,
   )?.update_available;
+  const officialSnapshot = sources.find(
+    (source) =>
+      source.synthetic &&
+      source.kind === 'default' &&
+      source.snapshot &&
+      Boolean(source.uri?.startsWith('https://')),
+  );
 
   /** Notices render as their notice path, else the JSON (catalog packs carry
    * `{path, ...}` entries; a fixture may carry a bare object). */
@@ -329,7 +358,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         title={t('seed_sources.title', 'Seed sources')}
         subtitle={t(
           'seed_sources.subtitle',
-          'Pack sources are digest-pinned, admin-approved and applied with full provenance.',
+          'Import curated health content from files, Git repositories or registries. Every pack is verified and approved before it changes the catalog.',
         )}
         icon={<DatabaseZap className="w-8 h-8 text-blue-500" />}
       />
@@ -365,7 +394,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         </div>
       )}
 
-      <ErrorBanner message={error ? `${error.code}: ${error.message}` : null} />
+      <ErrorBanner message={error ? seedErrorText(error, t) : null} />
 
       {defaultUpdate && canManage && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-4">
@@ -402,7 +431,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           title={
             scope === 'tenant'
               ? t('seed_sources.empty_tenant', 'No tenant overlay sources yet.')
-              : t('seed_sources.empty', 'No sources beyond the bundled pack yet.')
+              : t('seed_sources.empty', 'No seed sources added yet.')
           }
           description={t(
             'seed_sources.empty_hint',
@@ -496,14 +525,6 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                               {packId} v{packVersion ?? '—'}
                             </span>
                           )}
-                          <Badge variant={provisional ? 'warning' : 'success'}>
-                            {provisional
-                              ? t(
-                                  'seed_sources.provisional',
-                                  'Provisional — not yet published',
-                                )
-                              : t('seed_sources.available', 'Available')}
-                          </Badge>
                           {notices.length > 0 && (
                             <ul className="list-disc pl-4 text-xs text-gray-500 dark:text-dark-muted">
                               {notices.slice(0, 5).map((notice, index) => (
@@ -520,11 +541,12 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                             </span>
                           )}
                           <Badge variant={VERSION_TONE[version.status] ?? 'secondary'}>
-                            {version.status}
+                            {versionStatusLabel(version.status, t)}
                           </Badge>
                           {latest && (
                             <Badge variant={RUN_TONE[latest.status ?? ''] ?? 'secondary'}>
-                              {latest.mode}: {latest.status}
+                              {latest.mode ? runModeLabel(latest.mode, t) : '—'}:{' '}
+                              {latest.status ? runStatusLabel(latest.status, t) : '—'}
                             </Badge>
                           )}
                         </div>
@@ -558,6 +580,8 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                               )
                             : t('seed_sources.available', 'Available')}
                         </Badge>
+                      ) : source.retired ? (
+                        <Badge variant="secondary">{t('seed_sources.retired', 'Retired')}</Badge>
                       ) : (
                         <>
                           <Badge variant={source.enabled ? 'success' : 'secondary'}>
@@ -587,18 +611,35 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap justify-end gap-1.5">
                         {synthetic ? (
-                          canManage &&
-                          installable && (
-                            <Button
-                              type="button"
-                              loading={busy === 'install-default'}
-                              disabled={busy !== null}
-                              onClick={() => void handleInstallDefault()}
-                            >
-                              <Download className="mr-1.5 h-4 w-4" aria-hidden />
-                              {t('seed_sources.catalog.install', 'Install default catalog')}
-                            </Button>
+                          installable ? (
+                            canManage && (
+                              <Button
+                                type="button"
+                                loading={busy === 'install-default'}
+                                disabled={busy !== null}
+                                onClick={() => void handleInstallDefault()}
+                              >
+                                <Download className="mr-1.5 h-4 w-4" aria-hidden />
+                                {t('seed_sources.catalog.install', 'Install default catalog')}
+                              </Button>
+                            )
+                          ) : (
+                            <span className="inline-block max-w-60 text-right text-xs text-gray-500 dark:text-dark-muted">
+                              {t(
+                                'seed_sources.snapshot_discovery_only',
+                                'Discovery only — not installable in this build.',
+                              )}
+                            </span>
                           )
+                        ) : source.retired ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => openRuns(source)}
+                          >
+                            <History className="mr-1 h-4 w-4" aria-hidden />
+                            {t('seed_sources.history', 'History')}
+                          </Button>
                         ) : (
                           <>
                             {!isBundled && canManage && (
@@ -707,8 +748,23 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         canChooseScope={isSystemAdmin}
-        onCreated={async () => {
-          await load();
+        official={
+          officialSnapshot
+            ? {
+                uri: officialSnapshot.uri ?? '',
+                refSpec: officialSnapshot.ref_spec,
+                subpath: officialSnapshot.subpath,
+              }
+            : null
+        }
+        onCreated={async (sourceId) => {
+          const rows = await load();
+          const created = rows.find((source) => source.id === sourceId);
+          const pending = created?.versions.find((version) => version.status === 'pending');
+          if (created && pending) {
+            setPlanSourceId(created.id);
+            setPlanVersion(pending);
+          }
         }}
       />
       <PlanPreviewModal
@@ -720,7 +776,9 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           setPlanVersion(null);
           void load();
         }}
-        onChanged={load}
+        onChanged={async () => {
+          await load();
+        }}
       />
       <RunsModal
         sourceId={runsSourceId}
@@ -747,15 +805,23 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         bodyClassName="max-h-[65vh] overflow-y-auto"
       >
         <div className="space-y-4">
+          <ErrorBanner message={error ? seedErrorText(error, t) : null} />
           <div className="text-xs text-gray-600 dark:text-dark-muted">
             <code className="font-mono break-all">{updateSource?.uri ?? '—'}</code>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span>
-                {t('seed_sources.current_pin', 'Current pin')}:{' '}
-                {updateCheck?.current_ref ?? updateSource?.ref_spec ?? '—'} ·{' '}
-                {updateCheck?.current_version ?? '—'} ·{' '}
-                {shortDigest(updateCheck?.current_digest)}
-              </span>
+              {updateCheck?.current_ref ||
+              updateCheck?.current_version ||
+              updateCheck?.current_digest ||
+              updateSource?.ref_spec ? (
+                <span>
+                  {t('seed_sources.current_pin', 'Current pin')}:{' '}
+                  {updateCheck?.current_ref ?? updateSource?.ref_spec ?? '—'} ·{' '}
+                  {updateCheck?.current_version ?? '—'} ·{' '}
+                  {shortDigest(updateCheck?.current_digest)}
+                </span>
+              ) : (
+                <span>{t('seed_sources.no_current_pin', 'No version registered yet')}</span>
+              )}
               {updateCheck?.behind_baseline && (
                 <Badge variant="warning">
                   {updateCheck.behind_baseline_reason === 'same_version_digest_change'
@@ -785,7 +851,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {updateCheck.candidates.map((candidate) => (
+                  {updateCheck.candidates.map((candidate, index) => (
                     <tr
                       key={candidate.tag}
                       className="border-t border-gray-100 dark:border-dark-border align-top"
@@ -804,6 +870,10 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                           <Badge variant="warning">
                             {t('seed_sources.same_version_digest', 'Same version, new digest')}
                           </Badge>
+                        ) : index === 0 ? (
+                          <Badge variant="success">
+                            {t('seed_sources.latest_tag', 'Latest release')}
+                          </Badge>
                         ) : (
                           <Badge variant="success">
                             {t('seed_sources.newer_tag', 'Newer tag')}
@@ -817,7 +887,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                           disabled={pinBusy !== null}
                           onClick={() => void handlePin(candidate)}
                         >
-                          {t('seed_sources.pin', 'Pin')}
+                          {t('seed_sources.pin', 'Use this version')}
                         </Button>
                       </td>
                     </tr>

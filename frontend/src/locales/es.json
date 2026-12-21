@@ -359,7 +359,8 @@
     "checking_access": "Comprobando el acceso…",
     "no_options": "No hay opciones",
     "all_day": "Todo el día",
-    "app_name": "Health Assistant"
+    "app_name": "Health Assistant",
+    "care_directory": "Directorio asistencial"
   },
   "ai_chat": {
     "hitl": {
@@ -1031,7 +1032,9 @@
     "close_sidebar": "Cerrar barra lateral",
     "collapse_sidebar": "Contraer la barra lateral",
     "expand_sidebar": "Expandir la barra lateral",
-    "primary": "Navegación principal"
+    "primary": "Navegación principal",
+    "layer_app": "Aplicación",
+    "layer_switcher": "Niveles de navegación"
   },
   "sponsor": {
     "title": "Ayude a Health Assistant a crecer"
@@ -2077,7 +2080,7 @@
   "admin": {
     "user_management": "Personas y acceso",
     "user_management_subtitle": "Gestione familiares, personal y niveles de acceso",
-    "users": "Usuarios y personas",
+    "users": "Usuarios",
     "invite_user": "Invitar a una persona",
     "user": "Usuario",
     "role": "Rol",
@@ -2104,8 +2107,7 @@
     "delete_user_title": "¿Eliminar usuario?",
     "delete_user_confirm": "¿Seguro que quiere eliminar a {{email}}? Perderá el acceso a esta instalación.",
     "loading_users": "Cargando usuarios...",
-    "system_tenants": "Gestión de inquilinos",
-    "system_administration": "Administración del sistema",
+    "system_tenants": "Inquilinos",
     "tenant_management": "Gestión de inquilinos",
     "unlink": "Desvincular",
     "tenants": {
@@ -2186,8 +2188,6 @@
     "link_new_record_help": "Asocie {{email}} con un historial clínico de paciente o de médico.",
     "role_updated": "Nivel de acceso actualizado.",
     "role_update_failed": "No se pudo actualizar el nivel de acceso.",
-    "system_settings": "Configuración del sistema",
-    "tenant_settings": "Configuración del inquilino",
     "api_clients": "Clientes de API",
     "access_management": "Acceso",
     "security_policy": "Política de seguridad",
@@ -2295,7 +2295,8 @@
     "tenant_expires_days": "Caduca (días)",
     "tenant_no_audit": "Sin entradas de auditoría",
     "tenant_filter_action_placeholder": "Filtrar por acción (p. ej., tenant.update)",
-    "oauth_secret_once": "El client_secret solo se muestra una vez, después de crearlo. Guárdelo en un lugar seguro; lo necesitará para llamar a POST /api/v1/oauth/token."
+    "oauth_secret_once": "El client_secret solo se muestra una vez, después de crearlo. Guárdelo en un lugar seguro; lo necesitará para llamar a POST /api/v1/oauth/token.",
+    "catalog_import": "Importar catálogo"
   },
   "access": {
     "accept": "Aceptar",
@@ -2846,10 +2847,14 @@
     "cost_delete_failed": "No se pudo eliminar el precio personalizado.",
     "cost_intro": "El coste se registra en el momento de cada llamada, según el precio vigente entonces. Las llamadas sin un precio conocido quedan sin precio; nunca se muestran como 0 $.",
     "cost_select_tenant": "Seleccione un contexto de tenant para consultar los costes de IA.",
-    "back_to_app": "Volver a la aplicación",
-    "back_to_admin": "Volver al inicio de administración",
     "nav_aria": "Secciones de ajustes",
-    "admin_nav": "Navegación de administración"
+    "nav_data_cost": "Datos y coste",
+    "nav_section_general": "General",
+    "nav_section_ai_data": "IA y datos",
+    "nav_section_content_integrations": "Contenido e integraciones",
+    "nav_section_instance": "Instancia",
+    "nav_section_content": "Contenido",
+    "nav_section_integrations": "Integraciones"
   },
   "account": {
     "title": "Mi cuenta",
@@ -3369,7 +3374,7 @@
       "group_label": "Perfil del paciente"
     },
     "role": {
-      "title": "Configuración",
+      "title": "Asistente de configuración",
       "group_label": "Su cuenta"
     },
     "next": "Siguiente",
@@ -3402,7 +3407,8 @@
         "first_patient": "¿Quién vive aquí?",
         "first_doctor": "Su médico de familia",
         "ai_config": "Configure la IA",
-        "member_invited": "Invite a un miembro"
+        "member_invited": "Invite a un miembro",
+        "catalog_status": "Catálogo clínico"
       },
       "system": {
         "first_tenant": "Cree un tenant",
@@ -3442,7 +3448,8 @@
       "system__ai_config": "Configure la IA para todo el sistema: añada un proveedor y un modelo, y asígnelos a tareas. Tres pasos guiados.",
       "system__first_user": "Añada otra cuenta de usuario. Por ahora, solo existe la cuenta de administrador.",
       "system__integrations_review": "Revise las integraciones disponibles y desactive las que no quiera ofrecer a los usuarios.",
-      "patient__birth_date": "Indique la fecha de nacimiento del paciente."
+      "patient__birth_date": "Indique la fecha de nacimiento del paciente.",
+      "tenant__catalog_status": "Comprueba que el catálogo clínico compartido esté instalado. Un administrador del sistema lo instala para todos los inquilinos; puedes revisar o añadir extensiones propias del inquilino en Fuentes de datos iniciales."
     },
     "exit_wizard": "Salir del asistente",
     "open_full_wizard": "Abrir el asistente completo",
@@ -3487,6 +3494,11 @@
       "female": "Mujer",
       "other": "Otro",
       "unknown": "Desconocido"
+    },
+    "tenant_catalog": {
+      "installed": "El catálogo clínico compartido está instalado.",
+      "missing": "El catálogo clínico compartido aún no se ha instalado. Pide a un administrador del sistema que lo instale antes de añadir registros clínicos.",
+      "action": "Gestionar fuentes de datos iniciales del inquilino"
     }
   },
   "patient_form": {
@@ -3577,7 +3589,7 @@
     "check_updates": "Buscar actualizaciones",
     "check_updates_title": "Buscar actualizaciones",
     "check_failed": "No se pudieron buscar actualizaciones.",
-    "pinned": "Etiqueta fijada: el nuevo digest se registra como versión pendiente.",
+    "pinned": "Versión seleccionada — el nuevo digest se registra como versión pendiente para revisión.",
     "pin_failed": "La fijación fue rechazada.",
     "current_pin": "Fijación actual",
     "behind_baseline": "Por detrás de la base",
@@ -3586,7 +3598,7 @@
     "no_updates": "No se encontraron etiquetas de versión más recientes.",
     "no_updates_hint": "La fuente está al día o por delante de todas las etiquetas publicadas vYYYY.MM.DD[.N].",
     "newer_tag": "Etiqueta más reciente",
-    "pin": "Fijar",
+    "pin": "Usar esta versión",
     "truncated": "Solo se muestran los candidatos más recientes; vuelve a comprobar tras fijar.",
     "digest": "Resumen",
     "sync_now": "Sincronizar ahora",
@@ -3598,20 +3610,20 @@
     "enable": "Activar",
     "retire": "Retirar",
     "retire_title": "¿Retirar esta fuente?",
-    "retire_message": "Sus elementos también se retiran si ninguna otra fuente los proporciona (se conservan las filas vinculadas a pacientes). Las filas nunca se eliminan.",
+    "retire_message": "Esta fuente dejará de proporcionar elementos. Los elementos que solo ella aporta se archivan; los registros de pacientes y otras filas referenciadas se conservan. No se puede volver a activar una fuente retirada.",
     "revoke": "Revocar",
     "revoke_title": "¿Revocar esta versión?",
     "revoke_message": "Se vuelve a aplicar la versión aprobada anterior y se restauran los elementos que esta versión retiró.",
-    "empty": "Aún no hay más fuentes que las incluidas en el paquete.",
+    "empty": "Aún no se han añadido fuentes de datos iniciales.",
     "nav": "Fuentes de paquetes semilla",
     "title": "Fuentes de paquetes semilla",
-    "subtitle": "Las fuentes de los paquetes están vinculadas a una huella digital, aprobadas por un administrador y se aplican con trazabilidad completa.",
+    "subtitle": "Importa contenido de salud curado desde archivos, repositorios Git o registros. Cada paquete se verifica y aprueba antes de modificar el catálogo.",
     "add": "Añadir fuente",
     "download": "Descargar paquete semilla",
     "export_started": "Se inició la descarga del paquete semilla.",
     "load_failed": "No se pudieron cargar las fuentes.",
     "action_failed": "La acción falló.",
-    "synced": "Sincronización completada: el nuevo resumen se añade como versión pendiente.",
+    "synced": "Sincronización terminada — hay una nueva versión pendiente de revisión.",
     "disabled_toast": "Fuente desactivada.",
     "enabled_toast": "Fuente activada.",
     "plan": {
@@ -3630,7 +3642,7 @@
       "update_available": "Hay una actualización disponible — sus cambios se conservarán hasta que la adopte",
       "conflict_reason": "conflicto",
       "approve": "Aprobar",
-      "approved": "Versión aprobada con su resumen exacto.",
+      "approved": "Versión aprobada — aplícala para actualizar el catálogo.",
       "reject": "Rechazar"
     },
     "runs": {
@@ -3642,32 +3654,44 @@
       "back": "Volver",
       "plan": "Plan registrado",
       "items": "Elementos",
-      "partial": "parcial",
+      "partial": "Parcial",
       "partial_hint": "Algunos elementos fallaron. Al volver a aplicar, solo se reintentan los que fallaron.",
       "reapply": "Volver a aplicar"
     },
     "wizard": {
       "title": "Añadir una fuente de datos inicial",
-      "subtitle": "El paquete está vinculado a un resumen criptográfico, aprobado por un administrador y aplicado con trazabilidad completa.",
+      "subtitle": "Elige de dónde viene el paquete. Nada cambia en el catálogo hasta que lo revises y apruebes.",
       "kind": "Tipo",
       "uri": "URL (solo HTTPS)",
-      "ref": "Referencia fijada (etiqueta/commit)",
+      "ref": "Ref (etiqueta, rama o commit)",
       "subpath": "Subruta dentro del repositorio",
-      "secret_slot": "Espacio del secreto (referencia del almacén de claves — nunca un token)",
+      "secret_slot": "Ranura de credenciales (opcional)",
       "priority": "Prioridad",
-      "priority_band_system": "Rango del sistema: 0–199 (elementos incluidos fijados en 0)",
+      "priority_band_system": "banda de sistema: 0–199",
       "priority_band_tenant": "Rango del inquilino: 200–999",
       "scope": "Ámbito",
       "operator_import": "Importación del operador (licencia propia)",
-      "operator_import_hint": "Acepta la licencia propia de esta fuente fuera de la lista pública. El paquete debe incluir igualmente notices[] y un third_party[] completo; la seguridad de rutas, los digests y los límites nunca se omiten.",
+      "operator_import_hint": "Permite la licencia propia de esta fuente aunque no esté en la lista pública permitida. El paquete debe incluir notices[] y third_party[]; los controles de seguridad, digests y límites siguen aplicándose.",
       "first_pack": "Primer paquete (opcional por ahora)",
-      "upload_hint": "Un archivo ZIP con el paquete completo (manifest.json + items/) o un archivo JSON de un solo elemento. El resumen analizado se guardará como una versión pendiente.",
+      "upload_hint": "Un zip de paquete completo (manifest.json + items/) o un JSON de un solo archivo de elementos. Se registra como versión pendiente para tu revisión.",
       "pack_id": "ID del paquete (para cargas de un solo archivo)",
       "pack_version": "Versión del paquete",
       "create": "Registrar fuente",
       "create_and_upload": "Registrar y cargar paquete",
       "created": "Fuente registrada.",
-      "failed": "No se pudo registrar la fuente."
+      "failed": "No se pudo registrar la fuente.",
+      "kind_file_hint": "Sube un paquete de datos iniciales desde tu ordenador.",
+      "kind_git_hint": "Obtén un paquete de datos iniciales desde un repositorio Git por HTTPS.",
+      "kind_registry_hint": "Obtén un archivo de paquete de datos iniciales desde una URL HTTPS.",
+      "use_official": "Usar repositorio oficial",
+      "use_official_hint": "Rellena la URL del repositorio oficial, la etiqueta de versión y la carpeta del paquete.",
+      "ref_hint": "Déjalo vacío para usar la rama predeterminada del repositorio.",
+      "subpath_hint": "Carpeta que contiene manifest.json, p. ej. packs/neuronection/health-core-catalog.",
+      "secret_slot_hint": "Nombre de una ranura de secreto del servidor para fuentes privadas. Nunca pegues un token aquí.",
+      "priority_note": "Se usa para archivos individuales; los números más altos tienen prioridad. Los paquetes completos definen su propia prioridad.",
+      "scope_hint": "Las fuentes de sistema se comparten entre todos los inquilinos; las superposiciones de inquilino solo amplían el tuyo.",
+      "retry_hint": "Fuente creada. Reintenta para obtener su paquete de nuevo o cierra esta ventana y añade otra fuente.",
+      "created_pending": "Fuente registrada — versión pendiente lista para revisión."
     },
     "empty_tenant": "Aún no hay fuentes de superposición del inquilino.",
     "empty_hint": "Registre un repositorio de Git, un registro o cargue un paquete de archivos para ampliar el catálogo.",
@@ -3679,7 +3703,49 @@
     "col_priority": "Prioridad",
     "col_scope": "Ámbito",
     "col_status": "Estado",
-    "col_actions": "Acciones"
+    "col_actions": "Acciones",
+    "retired": "Retirada",
+    "snapshot_discovery_only": "Solo descubrimiento — no instalable en esta compilación.",
+    "no_current_pin": "Aún no hay ninguna versión registrada",
+    "latest_tag": "Última versión",
+    "status_pending": "Pendiente de revisión",
+    "status_approved": "Aprobada",
+    "status_rejected": "Rechazada",
+    "status_revoked": "Revocada",
+    "run_status_ok": "Correcto",
+    "run_status_partial": "Parcial",
+    "run_status_failed": "Fallido",
+    "run_status_conflicted": "Conflicto",
+    "run_status_running": "En curso",
+    "run_mode_plan": "Plan",
+    "run_mode_apply": "Aplicar",
+    "errors": {
+      "PRIORITY_MISMATCH": "La prioridad de este paquete no coincide con la prioridad fijada de esta fuente. Crea una fuente nueva o usa un paquete con la misma prioridad.",
+      "SCOPE_MISMATCH": "Este paquete es de un ámbito distinto (sistema o inquilino) al de esta fuente.",
+      "PACK_NOT_FOUND": "No se encontró ningún paquete en la URL, etiqueta o subruta de esta fuente.",
+      "PACK_INVALID": "El paquete no es válido: {{message}}",
+      "SECRET_MISSING": "La ranura de credenciales de esta fuente no tiene ningún secreto configurado.",
+      "DIGEST_DRIFT": "El contenido remoto cambió después de fijar su digest. Busca actualizaciones y elige la versión de nuevo.",
+      "VERSION_MISMATCH": "El paquete cambió desde la vista previa. Vuelve a previsualizarlo antes de instalar.",
+      "SOURCE_RETIRED": "Esta fuente está retirada y no se puede activar. Crea una fuente nueva.",
+      "THROTTLED": "Esta fuente se sincronizó hace muy poco. Inténtalo de nuevo en un momento.",
+      "SOURCE_NOT_FOUND": "Esta fuente ya no existe.",
+      "URI_INVALID": "La URL debe ser una dirección HTTPS válida.",
+      "REF_INVALID": "La referencia no es una etiqueta, rama o commit válidos.",
+      "SUBPATH_INVALID": "La subruta no es una carpeta válida dentro del repositorio.",
+      "INVALID_PRIORITY": "La prioridad está fuera del rango permitido para este ámbito.",
+      "INVALID_KIND": "Este tipo de fuente no es compatible.",
+      "INVALID_SCOPE": "Este ámbito no es válido para esta fuente.",
+      "FORBIDDEN_SCOPE": "No tienes permiso para gestionar fuentes en este ámbito.",
+      "FORBIDDEN_SECRET_SLOT": "Esta ranura de credenciales no se puede usar para esta fuente.",
+      "TENANT_SOURCE_LIMIT": "Demasiadas fuentes de inquilino. Desactiva o retira una antes de añadir otra.",
+      "UPLOAD_TOO_LARGE": "El paquete subido es demasiado grande.",
+      "BUNDLED_IMMUTABLE": "La fuente integrada retirada no se puede modificar.",
+      "VERSION_NOT_APPROVED": "Esta versión debe aprobarse antes de aplicarla.",
+      "VERSION_NOT_PENDING": "Esta versión ya no está pendiente de revisión.",
+      "ALREADY_RUNNING": "Ya hay otra aplicación en curso para esta fuente. Inténtalo de nuevo en breve.",
+      "CATALOG_REQUIRED": "Instala un catálogo clínico activo antes de realizar cambios clínicos."
+    }
   },
   "system_integrations": {
     "error": "No se pudieron cargar las integraciones del sistema.",

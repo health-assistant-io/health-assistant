@@ -16,11 +16,13 @@ The API layer projects rows; everything stateful lives here:
   persists.
 * **Sync** — the transport fetches (startup never does), the pack parses
   through the same contract as every other lane, and the **manifest is
-  pinned to the source row at registration**: a manifest whose
-  ``scope``/``priority`` disagree with the source row is a typed refusal
-  (``SCOPE_MISMATCH``/``PRIORITY_MISMATCH``) recorded in ``last_error`` —
+  pinned to the source row at registration**: the first pack registered for
+  a source adopts its declared ``priority`` onto the source row, while a
+  later pack whose ``priority`` differs is a typed ``PRIORITY_MISMATCH`` —
   the planner/applier later trust the source row's values alone (program
-  Phase 10 item 5). A ``default`` source reads the image-baked bundle
+  Phase 10 item 5). A manifest whose ``scope`` disagrees with the source row
+  is always a typed ``SCOPE_MISMATCH``. Errors are recorded in
+  ``last_error``. A ``default`` source reads the image-baked bundle
   instead (no network). A digest already registered (``UNIQUE(source_id,
   digest)``) is "nothing new"; a new digest lands as a **pending** version
   with the fetch's pins (commit sha / etag). Failures keep every pin and
@@ -73,6 +75,7 @@ from typing import Any
 import anyio
 from nx_auth.secrets import redact_secret
 from sqlalchemy import func, select, text
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -422,7 +425,7 @@ async def create_source(
         if not 0 <= priority <= SYSTEM_PRIORITY_MAX:
             raise SeedSourceError(
                 "INVALID_PRIORITY",
-                f"system sources use 0-{SYSTEM_PRIORITY_MAX} (bundled pins 0); got {priority}",
+                f"system sources use 0-{SYSTEM_PRIORITY_MAX} (default pins 0); got {priority}",
             )
     elif not TENANT_PRIORITY_MIN <= priority <= 999:
         raise SeedSourceError(
@@ -571,10 +574,12 @@ async def sync_source(
         source.last_error = message
         raise SeedSourceError("PACK_INVALID", message)
     try:
-        _check_manifest_coherence(source, parsed.manifest)
+        adopted_priority = await _check_manifest_coherence(session, source, parsed.manifest)
     except SeedSourceError as exc:
         source.last_error = f"{exc.code}: {str(exc).split(': ', 1)[-1]}"[:500]
         raise
+    if adopted_priority is not None:
+        source.priority = adopted_priority
 
     existing = (
         await session.execute(
@@ -628,6 +633,7 @@ async def sync_source(
             "commit_sha": fetched.commit_sha,
             "pack_id": parsed.manifest.get("id"),
             "pack_version": parsed.manifest.get("version"),
+            **({"priority": adopted_priority} if adopted_priority is not None else {}),
         },
         required=True,
         session=session,
@@ -677,7 +683,11 @@ async def _sync_default_source(session: AsyncSession, source: SeedSource, *, act
         source.last_error = message
         raise SeedSourceError("PACK_NOT_FOUND", message)
     parsed = await _load_baked_pack_typed()
-    _check_manifest_coherence(source, parsed.manifest)
+    try:
+        await _check_manifest_coherence(session, source, parsed.manifest)
+    except SeedSourceError as exc:
+        source.last_error = f"{exc.code}: {str(exc).split(': ', 1)[-1]}"[:500]
+        raise
     existing = (
         await session.execute(
             select(SeedSourceVersion).where(
@@ -724,12 +734,17 @@ async def _sync_default_source(session: AsyncSession, source: SeedSource, *, act
     return {"status": "registered", "versions": [version.to_dict()]}
 
 
-def _check_manifest_coherence(source: SeedSource, manifest: dict) -> None:
+async def _check_manifest_coherence(
+    session: AsyncSession, source: SeedSource, manifest: dict
+) -> int | None:
     """The manifest is pinned to the source row at registration (item 5).
 
-    The planner/applier later trust the source row's values alone; a pack
-    whose declared scope/priority disagree with the row is refused here, so
-    the two can never drift apart after approval.
+    The first pack registered for a source adopts its declared ``priority``
+    onto the source row (the wizard cannot know it before fetching); a later
+    pack that disagrees is refused, so the precedence the planner/applier
+    trust can never drift after approval. Returns the adopted priority when
+    the caller should write it onto the row (after the version is stored),
+    else ``None``.
     """
     manifest_scope = manifest.get("scope")
     expected_scope = source.scope.value if source.scope else "system"
@@ -740,12 +755,41 @@ def _check_manifest_coherence(source: SeedSource, manifest: dict) -> None:
             "— register a source matching the pack (or fix the pack manifest)",
         )
     manifest_priority = manifest.get("priority")
-    if manifest_priority != source.priority:
+    if source.kind is SeedSourceKind.DEFAULT and manifest_priority != 0:
         raise SeedSourceError(
             "PRIORITY_MISMATCH",
-            f"pack declares priority {manifest_priority!r} but the source row has "
-            f"{source.priority} — they are pinned together at registration",
+            f"the default source requires priority 0; pack declares {manifest_priority!r}",
         )
+    if manifest_priority == source.priority:
+        return None
+    first_pack = (
+        await session.execute(
+            select(SeedSourceVersion.id).where(SeedSourceVersion.source_id == source.id).limit(1)
+        )
+    ).first() is None
+    if (
+        first_pack
+        and isinstance(manifest_priority, int)
+        and not isinstance(manifest_priority, bool)
+    ):
+        if source.scope is SeedSourceScope.SYSTEM and 0 <= manifest_priority <= SYSTEM_PRIORITY_MAX:
+            return manifest_priority
+        if (
+            source.scope is SeedSourceScope.TENANT
+            and TENANT_PRIORITY_MIN <= manifest_priority <= 999
+        ):
+            return manifest_priority
+    if first_pack:
+        raise SeedSourceError(
+            "PRIORITY_MISMATCH",
+            f"pack declares an invalid priority {manifest_priority!r} for a "
+            f"{expected_scope} source",
+        )
+    raise SeedSourceError(
+        "PRIORITY_MISMATCH",
+        f"pack declares priority {manifest_priority!r} but this source is pinned to "
+        f"priority {source.priority} by its first registered pack",
+    )
 
 
 async def _latest_etag(session: AsyncSession, source: SeedSource) -> str | None:
@@ -1067,12 +1111,15 @@ async def register_upload(
             "the default source is image-backed)",
         )
     notices: dict[str, bytes] = {}
+    adopted_priority: int | None = None
     if zipfile.is_zipfile(io.BytesIO(content)):
         manifest, files, notices = transport.split_archive_with_notices(content)
         parsed, errors = parse_pack(manifest, files, **pack_validation_options(source))
         if errors or parsed is None:
             raise SeedSourceError("PACK_INVALID", "; ".join(str(error) for error in errors[:5]))
-        _check_manifest_coherence(source, manifest)
+        adopted_priority = await _check_manifest_coherence(session, source, manifest)
+        if adopted_priority is not None:
+            source.priority = adopted_priority
     else:
         if not pack_id:
             pack_id = f"upload-{source.id.hex[:8]}"
@@ -1125,6 +1172,7 @@ async def register_upload(
             "digest": digest[:12],
             "filename": filename[:120],
             "pack_id": parsed.manifest.get("id"),
+            **({"priority": adopted_priority} if adopted_priority is not None else {}),
         },
         required=True,
         session=session,
@@ -1621,6 +1669,20 @@ async def install_default(
             "the default catalog apply did not complete "
             f"(runs={runs}, statuses={statuses}, stage_stats={stage_stats})",
         )
+    if source.retired or not source.enabled:
+        source.retired = False
+        source.enabled = True
+        await log_audit_action(
+            tenant_id=source.tenant_id,
+            user_id=getattr(actor, "user_id", None),
+            action="seed.source.enable",
+            resource_type="seed_source",
+            resource_id=source.id,
+            outcome="ok",
+            new_value={"enabled": True, "retired": False, "reason": "install_default"},
+            required=True,
+            session=session,
+        )
     return {
         "status": "installed",
         "sync": sync,
@@ -1717,9 +1779,16 @@ async def set_enabled(
 ) -> SeedSource:
     """Enable/disable a source (a disabled source provides no keys and is
     hidden from the planners). The bundled lane cannot be disabled — it is
-    the boot lane."""
+    the boot lane; a retired source cannot be re-enabled (create a new one)."""
     if source.kind is SeedSourceKind.BUNDLED and not enabled:
         raise SeedSourceError("BUNDLED_IMMUTABLE", "the bundled boot lane cannot be disabled")
+    if source.retired:
+        if enabled:
+            raise SeedSourceError(
+                "SOURCE_RETIRED",
+                "a retired source cannot be re-enabled — create a new source instead",
+            )
+        return source
     source.enabled = bool(enabled)
     await log_audit_action(
         tenant_id=source.tenant_id,
@@ -1754,6 +1823,8 @@ async def retire_source(session: AsyncSession, source: SeedSource, *, actor) -> 
     for key in _apply_lane_lock_keys(source):
         await session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": key})
     await session.refresh(source)
+    if source.retired:
+        return {"retired": 0, "kept": 0}
     version_ids = (
         (
             await session.execute(
@@ -1857,6 +1928,7 @@ async def retire_source(session: AsyncSession, source: SeedSource, *, actor) -> 
         run.stats = {**run.stats, "retired": retired, "kept": kept}
         run.finished_at = datetime.now(UTC)
     source.enabled = False
+    source.retired = True
     await log_audit_action(
         tenant_id=source.tenant_id,
         user_id=getattr(actor, "user_id", None),
@@ -1864,7 +1936,7 @@ async def retire_source(session: AsyncSession, source: SeedSource, *, actor) -> 
         resource_type="seed_source",
         resource_id=source.id,
         outcome="ok",
-        new_value={"retired": retired, "kept": kept, "enabled": False},
+        new_value={"retired": retired, "kept": kept, "enabled": False, "source_retired": True},
         required=True,
         session=session,
     )
@@ -1940,17 +2012,18 @@ async def list_sources_for_actor(session: AsyncSession, actor) -> list[dict]:
         from app.services.seed import catalog_admin_service
 
         baseline = await _baked_default_fact()
-        has_default = any(view.get("kind") == SeedSourceKind.DEFAULT.value for view in views)
-        if has_default:
-            for view in views:
-                if view.get("kind") == SeedSourceKind.DEFAULT.value:
-                    view["update_available"] = _default_update_available(view, baseline)
-        else:
-            # The image default is *available* before any DB row exists: the
-            # tile is synthesised from the baked bundle or shipped snapshot
-            # (no boot write, never auto-approved). Absent both → no tile
-            # (plan 80 §5.10/P2.4/P2.9). The baseline read above is reused so
-            # the Sources GET reads the baked bundle once, not twice.
+        active_default = any(
+            view.get("kind") == SeedSourceKind.DEFAULT.value and not view.get("retired")
+            for view in views
+        )
+        for view in views:
+            if view.get("kind") == SeedSourceKind.DEFAULT.value:
+                view["update_available"] = _default_update_available(view, baseline)
+        if not active_default:
+            # The image default is *available* before any DB row exists, or
+            # installable again after its source row was retired: the tile is
+            # synthesised from the baked bundle or shipped snapshot (no boot
+            # write, never auto-approved). Absent both → no tile.
             tile = catalog_admin_service.available_default_tile(baseline)
             if tile is not None:
                 views.insert(0, tile)
@@ -2071,6 +2144,12 @@ async def source_view(session: AsyncSession, source: SeedSource) -> dict:
     its manifest-derived pack metadata — id/version/scope/priority and the
     declared file + item counts the Sources table renders — and the latest
     run's mode/status: the history + PARTIAL probe)."""
+    # A pending UPDATE with a server-side `onupdate` (e.g. set_enabled /
+    # retire_source) expires `updated_at` on flush; `to_dict()` below is sync
+    # and must not trigger a lazy load outside the greenlet.
+    await session.flush()
+    if sa_inspect(source).expired_attributes:
+        await session.refresh(source)
     versions = (
         (
             await session.execute(

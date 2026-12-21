@@ -145,9 +145,10 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
 
       if (response.status < 400) {
         // §10: setup set the cookie triple; body tokens ignored (§9 clients
-        // only).
+        // only). Continue straight into the guided setup wizard so the new
+        // SYSTEM_ADMIN sees the catalog step and remaining onboarding steps.
         login();
-        navigate('/dashboard', { replace: true });
+        navigate('/setup/wizard', { replace: true });
         onSignedIn?.();
       } else {
         setError(t('auth.setup_no_session'));

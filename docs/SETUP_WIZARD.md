@@ -2,7 +2,7 @@
 
 Health Assistant has a modular, in-app **guided setup** system that walks every user through initial configuration — and stays available for later reconfiguration. It is **backend-derived** (completion is computed from live data, not stored in a state table) and **always reopenable** (no first-run-only gate).
 
-> **Not to be confused with the first-run setup wizard:** right after installing, a fresh instance redirects to a one-time **admin-creation wizard** (`/setup?token=…`) where you claim the instance and pick the first admin's email/password. That flow is part of [INSTALL.md](INSTALL.md) (first-run). *This* document is about the **guided onboarding checklist** the admin (and every user) sees afterwards at `/setup/wizard`.
+> **Not to be confused with the first-run setup wizard:** right after installing, a fresh instance redirects to a one-time **admin-creation wizard** (`/setup?token=…`) where you claim the instance and pick the first admin's email/password. That flow is part of [INSTALL.md](INSTALL.md) (first-run); on success it continues directly into this guided onboarding checklist (`/setup/wizard`), whose first incomplete step is usually **Install the catalog**. *This* document is about the **guided onboarding checklist** the admin (and every user) sees afterwards at `/setup/wizard`.
 
 ## How it works — the 30-second mental model
 
@@ -23,13 +23,17 @@ A per-account checklist based on the user's role:
 | Role | Steps |
 |---|---|
 | **USER** | Set language · Link your patient record |
-| **ADMIN / MANAGER** | Create org · Create patient · Add doctor · Configure AI · Invite member |
-| **SYSTEM_ADMIN** | Create tenant · Seed catalog · Create patient · Configure system AI · Add user |
+| **ADMIN** | Clinical catalog (status) · Create org · Create patient · Add doctor · Configure AI · Invite member |
+| **MANAGER** | Create org · Create patient · Add doctor · Configure AI |
+| **SYSTEM_ADMIN** | Create tenant · Install the catalog · Create patient · Configure system AI · Add user · Review integrations |
 
 **Entrypoints:**
-- **User menu** (Header dropdown) → "Setup" item.
+- **Automatic after first-run admin creation** — `/auth/setup` signs the new SYSTEM_ADMIN in and lands on `/setup/wizard` (the catalog step is the first incomplete system-admin step).
+- **User menu** (Header dropdown) → **"Setup wizard"** item (always available; the wizard is never locked).
 - **`NoPatientState`** empty-state → "Run setup wizard" gradient CTA (replaces the old "coming soon" placeholder).
 - **Direct URL** — `/setup/wizard` is a permanent route.
+
+The tenant-ADMIN **Clinical catalog** step is an optional read-only status of the shared system catalog (installed by a SYSTEM_ADMIN) with a link to tenant seed sources for overlay additions — it never offers a tenant admin the system-only `install-default` action.
 
 **Full-page mode:** the wizard shows a two-pane layout — a vertical stepper on the left (with a progress ring) and the active step's content on the right. The content depends on `step.kind` (see §Step kinds below).
 
@@ -160,7 +164,7 @@ A future iteration may add an explicit **dismissed-steps** list (`users.settings
 
 The wizard is **never locked**. After initial setup is complete, you can return to any step:
 
-1. Open the **user menu** (Header dropdown) → click **"Setup"** → the full-page wizard at `/setup/wizard`.
+1. Open the **user menu** (Header dropdown) → click **"Setup wizard"** → the full-page wizard at `/setup/wizard`.
 2. Or open any **patient detail page** → the **SetupChecklistCard** (sidebar) shows the patient-wizard completion + an "Open setup wizard" button → `/patients/:id/setup`.
 3. The popup drawer's floating badge (bottom-right) reappears if you previously started the wizard and setup is incomplete. Dismiss it with the X button; it won't reappear until you open the wizard again.
 

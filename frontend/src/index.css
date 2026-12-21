@@ -419,3 +419,45 @@
   background: transparent;
 }
 
+
+/* ── Sidebar navigation selection hierarchy ─────────────────────────────
+   Library SidebarNav gives a group trigger and its active child the same
+   primary tinted pill. Keep one clear selected item (the leaf) and render
+   the ancestor group as a calm heading row instead. Styling lives on the
+   library's data-as hooks/tokens so it stays layered-safe. */
+[data-as="sidebar-nav"] button[data-as-nav-item][aria-current="page"] {
+  position: relative;
+  font-weight: 600;
+}
+[data-as="sidebar-nav"] button[data-as-nav-item][aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 1.15rem;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: var(--as-primary);
+}
+[data-as="sidebar-nav"].w-20 button[data-as-nav-item][aria-current="page"]::before {
+  display: none;
+}
+[data-as="sidebar-nav"]
+  li:has(button[data-as-nav-parent-id][aria-current="page"])
+  > button[data-as-nav-group-id] {
+  background-color: transparent;
+  color: var(--as-fg);
+  font-weight: 600;
+}
+[data-as="sidebar-nav"]
+  li:has(button[data-as-nav-parent-id][aria-current="page"])
+  > button[data-as-nav-group-id]:hover {
+  background-color: var(--as-muted);
+}
+[data-as="sidebar-nav"]
+  li:has(button[data-as-nav-parent-id][aria-current="page"])
+  > button[data-as-nav-group-id]
+  > svg:first-child {
+  color: var(--as-muted-fg);
+}

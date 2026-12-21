@@ -123,7 +123,7 @@ ssh -N -L 8090:127.0.0.1:8090 user@server
 
 ## First administrator
 
-Open <http://127.0.0.1:8090/setup> using your configured port. Create the first administrator and organization before sharing access.
+Open <http://127.0.0.1:8090/setup> using your configured port. Create the first administrator and organization before sharing access. After the account is created you continue directly into the guided setup checklist, including the **Install the catalog** step.
 
 **Standalone Compose in v0.17.1** uses the backend's default log mode. The installer writes a token to `.env`, but the Compose file does not forward the two setup variables to the backend. The link printed by the installer can therefore contain a different token.
 

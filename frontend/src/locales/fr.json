@@ -359,7 +359,8 @@
     "sending": "Envoi…",
     "live": "En direct",
     "all_day": "Toute la journée",
-    "app_name": "Health Assistant"
+    "app_name": "Health Assistant",
+    "care_directory": "Annuaire de soins"
   },
   "ai_chat": {
     "hitl": {
@@ -1031,7 +1032,9 @@
     "close_sidebar": "Fermer la barre latérale",
     "collapse_sidebar": "Réduire la barre latérale",
     "expand_sidebar": "Développer la barre latérale",
-    "primary": "Navigation principale"
+    "primary": "Navigation principale",
+    "layer_app": "Application",
+    "layer_switcher": "Niveaux de navigation"
   },
   "sponsor": {
     "title": "Aidez Health Assistant à se développer"
@@ -2077,7 +2080,7 @@
   "admin": {
     "user_management": "Personnes et accès",
     "user_management_subtitle": "Gérez les membres de la famille, le personnel et les niveaux d’accès",
-    "users": "Utilisateurs et personnes",
+    "users": "Utilisateurs",
     "invite_user": "Inviter une personne",
     "user": "Utilisateur",
     "role": "Rôle",
@@ -2097,8 +2100,6 @@
     "link_new_record_help": "Associez {{email}} à un dossier clinique de patient ou de médecin.",
     "role_updated": "Niveau d’accès mis à jour.",
     "role_update_failed": "Échec de la mise à jour du niveau d’accès.",
-    "system_settings": "Paramètres système",
-    "tenant_settings": "Paramètres du tenant",
     "api_clients": "Clients API",
     "tenants": {
       "title": "Gestion des tenants",
@@ -2185,8 +2186,7 @@
     "delete_user_title": "Supprimer l’utilisateur ?",
     "delete_user_confirm": "Voulez-vous vraiment supprimer {{email}} ? Cette personne n’aura plus accès à cette installation.",
     "loading_users": "Chargement des utilisateurs…",
-    "system_tenants": "Gestion des locataires",
-    "system_administration": "Administration système",
+    "system_tenants": "Locataires",
     "tenant_management": "Gestion des locataires",
     "unlink": "Dissocier",
     "security_policy": "Politique de sécurité",
@@ -2295,7 +2295,8 @@
     "tenant_expires_days": "Expire (jours)",
     "tenant_no_audit": "Aucune entrée d’audit",
     "tenant_filter_action_placeholder": "Filtrer par action (ex. : tenant.update)",
-    "oauth_secret_once": "Le client_secret ne s’affiche qu’une seule fois, après sa création. Conservez-le en lieu sûr : vous en aurez besoin pour appeler POST /api/v1/oauth/token."
+    "oauth_secret_once": "Le client_secret ne s’affiche qu’une seule fois, après sa création. Conservez-le en lieu sûr : vous en aurez besoin pour appeler POST /api/v1/oauth/token.",
+    "catalog_import": "Importer un catalogue"
   },
   "access": {
     "accept": "Accepter",
@@ -2846,10 +2847,14 @@
     "cost_delete_failed": "Impossible de supprimer la substitution de tarif.",
     "cost_intro": "Le coût est enregistré au moment de chaque appel, selon le tarif alors en vigueur. Si aucun tarif n’est connu, l’appel reste sans prix — il n’est jamais affiché à 0 $.",
     "cost_select_tenant": "Sélectionnez un contexte de locataire pour afficher les données de coût de l’IA.",
-    "back_to_app": "Retour à l’application",
-    "back_to_admin": "Retour à l’accueil d’administration",
     "nav_aria": "Sections des paramètres",
-    "admin_nav": "Navigation d’administration"
+    "nav_data_cost": "Données et coûts",
+    "nav_section_general": "Général",
+    "nav_section_ai_data": "IA et données",
+    "nav_section_content_integrations": "Contenu et intégrations",
+    "nav_section_instance": "Instance",
+    "nav_section_content": "Contenu",
+    "nav_section_integrations": "Intégrations"
   },
   "account": {
     "title": "Mon compte",
@@ -3378,7 +3383,8 @@
         "first_patient": "Qui vit ici ?",
         "first_doctor": "Votre médecin de famille",
         "ai_config": "Configurer l’IA",
-        "member_invited": "Inviter un membre"
+        "member_invited": "Inviter un membre",
+        "catalog_status": "Catalogue clinique"
       },
       "system": {
         "first_tenant": "Créer un tenant",
@@ -3409,7 +3415,7 @@
     "recheck": "Vérifier à nouveau",
     "minimize": "Réduire",
     "role": {
-      "title": "Configuration",
+      "title": "Assistant de configuration",
       "group_label": "Votre compte"
     },
     "next": "Suivant",
@@ -3453,7 +3459,8 @@
       "patient__insurance_provider": "Renseignez l’organisme d’assurance du patient.",
       "patient__allergies": "Renseignez les allergies connues.",
       "patient__current_medications": "Ajoutez les médicaments actuellement pris.",
-      "patient__current_events": "Suivez les événements cliniques et les problèmes de santé en cours."
+      "patient__current_events": "Suivez les événements cliniques et les problèmes de santé en cours.",
+      "tenant__catalog_status": "Vérifiez que le catalogue clinique partagé est installé. Un administrateur système l’installe pour tous les locataires ; vous pouvez consulter ou ajouter des extensions propres au locataire dans Sources d’amorçage."
     },
     "exit_wizard": "Quitter l’assistant de configuration",
     "open_full_wizard": "Ouvrir l’assistant de configuration complet",
@@ -3487,6 +3494,11 @@
       "female": "Femme",
       "other": "Autre",
       "unknown": "Inconnu"
+    },
+    "tenant_catalog": {
+      "installed": "Le catalogue clinique partagé est installé.",
+      "missing": "Le catalogue clinique partagé n’est pas encore installé. Demandez à un administrateur système de l’installer avant d’ajouter des dossiers cliniques.",
+      "action": "Gérer les sources d’amorçage du locataire"
     }
   },
   "patient_form": {
@@ -4014,13 +4026,13 @@
     },
     "nav": "Sources d’initialisation",
     "title": "Sources d’initialisation",
-    "subtitle": "Les sources des packs sont associées à une empreinte numérique, approuvées par un administrateur et appliquées avec une traçabilité complète.",
+    "subtitle": "Importez du contenu de santé organisé depuis des fichiers, des dépôts Git ou des registres. Chaque paquet est vérifié et approuvé avant de modifier le catalogue.",
     "add": "Ajouter une source",
     "download": "Télécharger le pack d’initialisation",
     "export_started": "Le téléchargement du pack d’initialisation a commencé.",
     "load_failed": "Impossible de charger les sources d’initialisation.",
     "action_failed": "L’action a échoué.",
-    "synced": "Synchronisation terminée — une nouvelle empreinte est ajoutée en tant que version en attente.",
+    "synced": "Synchronisation terminée — une nouvelle version est en attente d'examen.",
     "disabled_toast": "Source désactivée.",
     "enabled_toast": "Source activée.",
     "retired_toast": "Source retirée : ses éléments sont retirés lorsqu’aucune autre source ne les fournit.",
@@ -4038,7 +4050,7 @@
     "check_updates": "Rechercher des mises à jour",
     "check_updates_title": "Rechercher des mises à jour",
     "check_failed": "Échec de la recherche de mises à jour.",
-    "pinned": "Étiquette épinglée — le nouveau digest est enregistré comme version en attente.",
+    "pinned": "Version sélectionnée — le nouveau digest est enregistré comme version en attente d'examen.",
     "pin_failed": "L'épinglage a été refusé.",
     "current_pin": "Épinglage actuel",
     "behind_baseline": "En retard sur la base",
@@ -4047,7 +4059,7 @@
     "no_updates": "Aucune étiquette de version plus récente trouvée.",
     "no_updates_hint": "La source est à jour ou en avance sur toutes les étiquettes publiées vYYYY.MM.DD[.N].",
     "newer_tag": "Étiquette plus récente",
-    "pin": "Épingler",
+    "pin": "Utiliser cette version",
     "truncated": "Seuls les candidats les plus récents sont affichés ; relancez la vérification après l'épinglage.",
     "digest": "Empreinte",
     "sync_now": "Synchroniser",
@@ -4059,11 +4071,11 @@
     "enable": "Activer",
     "retire": "Retirer",
     "retire_title": "Retirer cette source ?",
-    "retire_message": "Ses éléments sont retirés lorsqu’aucune autre source ne les fournit (les lignes référencées par des patients sont conservées). Les lignes ne sont jamais supprimées.",
+    "retire_message": "Cette source cessera de fournir des éléments. Les éléments qu'elle seule fournit sont archivés ; les dossiers patients et autres lignes référencées sont conservés. Une source retirée ne peut pas être réactivée.",
     "revoke": "Révoquer",
     "revoke_title": "Révoquer cette version ?",
     "revoke_message": "La version approuvée précédente est réappliquée et restaure les éléments retirés par cette version.",
-    "empty": "Aucune autre source que le pack fourni n’est disponible pour le moment.",
+    "empty": "Aucune source d'amorçage ajoutée pour l'instant.",
     "empty_tenant": "Aucune source de superposition du tenant pour le moment.",
     "empty_hint": "Enregistrez un dépôt Git, un registre ou téléversez un pack de fichiers pour enrichir le catalogue.",
     "col_kind": "Type",
@@ -4084,7 +4096,7 @@
       "update_available": "Mise à jour disponible — vos modifications sont conservées jusqu’à leur adoption",
       "conflict_reason": "conflit",
       "approve": "Approuver",
-      "approved": "Version approuvée pour son empreinte exacte.",
+      "approved": "Version approuvée — appliquez-la pour mettre à jour le catalogue.",
       "reject": "Rejeter",
       "rejected": "Version rejetée.",
       "reject_title": "Rejeter cette version ?",
@@ -4097,17 +4109,17 @@
     "wizard": {
       "kind": "Type",
       "uri": "URL (HTTPS uniquement)",
-      "ref": "Référence épinglée (tag/commit)",
+      "ref": "Réf (étiquette, branche ou commit)",
       "subpath": "Sous-dossier dans le dépôt",
-      "secret_slot": "Emplacement du secret (référence du trousseau — jamais un jeton)",
+      "secret_slot": "Emplacement d'identifiants (facultatif)",
       "priority": "Priorité",
-      "priority_band_system": "Plage système : 0–199 (épinglages intégrés : 0)",
+      "priority_band_system": "plage système : 0–199",
       "priority_band_tenant": "Plage de l’espace : 200–999",
       "scope": "Portée",
       "operator_import": "Import opérateur (licence propre)",
-      "operator_import_hint": "Accepte la licence propre de cette source hors de la liste publique. Le pack doit toujours fournir notices[] et un third_party[] complet ; la sécurité des chemins, les empreintes et les limites ne sont jamais levées.",
+      "operator_import_hint": "Autorisez la licence propre à cette source même si elle ne figure pas sur la liste publique autorisée. Le paquet doit toujours fournir notices[] et third_party[] ; les contrôles de sécurité, les digests et les limites s'appliquent toujours.",
       "first_pack": "Premier pack (facultatif pour l’instant)",
-      "upload_hint": "Archive ZIP complète d’un pack (manifest.json + items/) ou fichier JSON d’un seul élément. Le contenu analysé est enregistré comme version en attente.",
+      "upload_hint": "Un zip de paquet complet (manifest.json + items/) ou un JSON de fichier d'élément unique. Il est enregistré comme version en attente pour votre examen.",
       "pack_id": "ID du pack (import d’un fichier unique)",
       "pack_version": "Version du pack",
       "create": "Enregistrer la source",
@@ -4115,7 +4127,19 @@
       "created": "Source enregistrée.",
       "failed": "Échec de l’enregistrement de la source.",
       "title": "Ajouter une source d’amorçage",
-      "subtitle": "Un pack est associé à une empreinte, approuvé par un administrateur et appliqué avec une traçabilité complète."
+      "subtitle": "Choisissez l'origine du paquet. Rien ne change dans le catalogue avant votre examen et votre approbation.",
+      "kind_file_hint": "Importez un paquet d’amorçage depuis votre ordinateur.",
+      "kind_git_hint": "Récupérez un paquet d’amorçage depuis un dépôt Git via HTTPS.",
+      "kind_registry_hint": "Récupérez une archive de paquet d’amorçage depuis une URL HTTPS.",
+      "use_official": "Utiliser le dépôt officiel",
+      "use_official_hint": "Remplit l'URL du dépôt officiel, l'étiquette de version et le dossier du paquet.",
+      "ref_hint": "Laissez vide pour utiliser la branche par défaut du dépôt.",
+      "subpath_hint": "Dossier contenant manifest.json, p. ex. packs/neuronection/health-core-catalog.",
+      "secret_slot_hint": "Nom d'un emplacement de secret côté serveur pour les sources privées. Ne collez jamais de jeton ici.",
+      "priority_note": "Utilisé pour les fichiers uniques ; les nombres plus élevés priment. Les paquets complets définissent leur propre priorité.",
+      "scope_hint": "Les sources système sont partagées par tous les locataires ; les superpositions de locataire n'étendent que le vôtre.",
+      "retry_hint": "Source créée. Réessayez pour récupérer son paquet ou fermez cette fenêtre et ajoutez une autre source.",
+      "created_pending": "Source enregistrée — version en attente prête pour examen."
     },
     "runs": {
       "title": "Historique des exécutions",
@@ -4126,9 +4150,51 @@
       "back": "Retour",
       "plan": "Plan enregistré",
       "items": "Éléments",
-      "partial": "partielle",
+      "partial": "Partiel",
       "partial_hint": "Certains éléments ont échoué — une nouvelle application réessaie uniquement ceux qui ont échoué.",
       "reapply": "Réappliquer"
+    },
+    "retired": "Retirée",
+    "snapshot_discovery_only": "Découverte uniquement — non installable dans cette version.",
+    "no_current_pin": "Aucune version enregistrée pour l'instant",
+    "latest_tag": "Dernière version",
+    "status_pending": "En attente d'examen",
+    "status_approved": "Approuvée",
+    "status_rejected": "Rejetée",
+    "status_revoked": "Révoquée",
+    "run_status_ok": "OK",
+    "run_status_partial": "Partiel",
+    "run_status_failed": "Échoué",
+    "run_status_conflicted": "Conflit",
+    "run_status_running": "En cours",
+    "run_mode_plan": "Plan",
+    "run_mode_apply": "Appliquer",
+    "errors": {
+      "PRIORITY_MISMATCH": "La priorité de ce paquet ne correspond pas à la priorité fixée de cette source. Créez une nouvelle source ou utilisez un paquet avec la même priorité.",
+      "SCOPE_MISMATCH": "Ce paquet concerne une portée différente (système ou locataire) de celle de cette source.",
+      "PACK_NOT_FOUND": "Aucun paquet d'amorçage n'a été trouvé à l'URL, à l'étiquette ou au sous-chemin de cette source.",
+      "PACK_INVALID": "Le paquet n'est pas valide : {{message}}",
+      "SECRET_MISSING": "L'emplacement d'identifiants de cette source n'a aucun secret configuré.",
+      "DIGEST_DRIFT": "Le contenu distant a changé après la fixation de son digest. Recherchez des mises à jour et choisissez à nouveau la version.",
+      "VERSION_MISMATCH": "Le paquet a changé depuis l'aperçu. Relancez l'aperçu avant l'installation.",
+      "SOURCE_RETIRED": "Cette source est retirée et ne peut pas être activée. Créez plutôt une nouvelle source.",
+      "THROTTLED": "Cette source a été synchronisée trop récemment. Réessayez dans un instant.",
+      "SOURCE_NOT_FOUND": "Cette source n'existe plus.",
+      "URI_INVALID": "L’URL doit être une adresse HTTPS valide.",
+      "REF_INVALID": "La référence n’est pas une étiquette, une branche ou un commit valides.",
+      "SUBPATH_INVALID": "Le sous-chemin n’est pas un dossier valide dans le dépôt.",
+      "INVALID_PRIORITY": "La priorité est hors de la plage autorisée pour cette portée.",
+      "INVALID_KIND": "Ce type de source n’est pas pris en charge.",
+      "INVALID_SCOPE": "Cette portée n’est pas valide pour cette source.",
+      "FORBIDDEN_SCOPE": "Vous n’avez pas l’autorisation de gérer les sources de cette portée.",
+      "FORBIDDEN_SECRET_SLOT": "Cet emplacement d’identifiants ne peut pas être utilisé pour cette source.",
+      "TENANT_SOURCE_LIMIT": "Trop de sources de locataire. Désactivez-en ou retirez-en une avant d’en ajouter une autre.",
+      "UPLOAD_TOO_LARGE": "Le paquet téléversé est trop volumineux.",
+      "BUNDLED_IMMUTABLE": "La source intégrée retirée ne peut pas être modifiée.",
+      "VERSION_NOT_APPROVED": "Cette version doit être approuvée avant d’être appliquée.",
+      "VERSION_NOT_PENDING": "Cette version n’est plus en attente d’examen.",
+      "ALREADY_RUNNING": "Une autre application est déjà en cours pour cette source. Réessayez dans un instant.",
+      "CATALOG_REQUIRED": "Installez un catalogue clinique actif avant d’effectuer des modifications cliniques."
     }
   },
   "step_up": {

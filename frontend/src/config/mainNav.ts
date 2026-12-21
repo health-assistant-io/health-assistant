@@ -2,10 +2,12 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Bell,
   BookOpen,
+  Building2,
+  Globe,
   LayoutDashboard,
-  ShieldCheck,
   Sparkles,
   User,
+  Users,
 } from 'lucide-react';
 
 export interface MainNavSubItem {
@@ -30,6 +32,9 @@ export interface MainNavItem {
   requiresPatient?: boolean;
   roles?: string[];
   permissions?: string[];
+  /** Match an entire route family even when the entry path is a child (e.g.
+   * Tenant Settings owns every /admin/tenant/* page). */
+  activePrefix?: string;
 }
 
 /** Primary sidebar registry — single source for the app shell. */
@@ -59,45 +64,45 @@ export const MAIN_NAV: MainNavItem[] = [
     ],
   },
 
-  // 3. Notifications (app-level, not patient-scoped)
-  { path: '/notifications', labelKey: 'common.notifications', icon: Bell },
-
-  // 4. Catalogs (reference catalogs — all users). Single link to the unified
-  //    tabbed workspace at /catalogs (formerly expanded into 6 ?type= shortcuts).
-  { path: '/catalogs', labelKey: 'common.catalogs', icon: BookOpen },
-
-  // 5. AI Assistant
-  { path: '/ai-assistant', labelKey: 'common.ai_assistant', icon: Sparkles },
-
-  // 6. Administration (merged System + Tenant, role-gated)
+  // 3. Care Directory — directory pages across people and organizations
+  //    (not scoped to the currently selected patient record).
   {
-    path: '/administration',
-    labelKey: 'common.administration',
-    icon: ShieldCheck,
-    roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'],
+    path: '/care-directory',
+    labelKey: 'common.care_directory',
+    icon: Users,
+    roles: ['SYSTEM_ADMIN', 'ADMIN'],
     subItems: [
-      // ── System section ──
-      { path: '/admin/system/tenants', labelKey: 'admin.system_tenants', section: 'admin.system_administration', roles: ['SYSTEM_ADMIN'], permissions: ['tenant:read'] },
-      { path: '/admin/system/users', labelKey: 'admin.users', roles: ['SYSTEM_ADMIN'], permissions: ['user:read'] },
-      { path: '/admin/system/settings', labelKey: 'admin.system_settings', roles: ['SYSTEM_ADMIN'], permissions: ['settings:read'] },
-      { path: '/admin/system/personas', labelKey: 'persona_editor.nav', roles: ['SYSTEM_ADMIN'], permissions: ['persona:read'] },
-      { path: '/admin/system/seed-sources', labelKey: 'seed_sources.nav', section: 'admin.system_administration', roles: ['SYSTEM_ADMIN'], permissions: ['seed_source:read'] },
-      // ── Tenant section ──
-      // user:read is ADMIN-side (ADR 0054 baseline) — MANAGER loses the
-      // user directory; integration:manage keeps OAuth clients off the
-      // MANAGER surface too.
-      { path: '/admin/tenant/users', labelKey: 'admin.users', section: 'admin.tenant_management', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['user:read'] },
-      { path: '/admin/tenant/settings', labelKey: 'admin.tenant_settings', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['settings:read'] },
-      { path: '/admin/tenant/personas', labelKey: 'persona_editor.nav', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['persona:read'] },
-      { path: '/admin/tenant/security', labelKey: 'admin.security_policy', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['settings:read'] },
-      { path: '/admin/tenant/access', labelKey: 'admin.access_management', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['patient:grant', 'settings:read'] },
-      { path: '/admin/tenant/seed-sources', labelKey: 'seed_sources.nav', section: 'admin.tenant_management', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['seed_source:read'] },
-      { path: '/admin/audit', labelKey: 'admin.audit_viewer', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['audit:read'] },
-      { path: '/admin/tenant/oauth-clients', labelKey: 'admin.api_clients', roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'], permissions: ['integration:manage'] },
       { path: '/patients', labelKey: 'common.patients', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['patient:read'] },
       { path: '/doctors', labelKey: 'common.doctors', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['clinical:read'] },
       { path: '/organizations', labelKey: 'common.organizations', roles: ['SYSTEM_ADMIN', 'ADMIN'], permissions: ['clinical:read'] },
     ],
+  },
+
+  // 4. Notifications (app-level, not patient-scoped)
+  { path: '/notifications', labelKey: 'common.notifications', icon: Bell },
+
+  // 5. Catalogs (reference catalogs — all users). Single link to the unified
+  //    tabbed workspace at /catalogs (formerly expanded into 6 ?type= shortcuts).
+  { path: '/catalogs', labelKey: 'common.catalogs', icon: BookOpen },
+
+  // 6. AI Assistant
+  { path: '/ai-assistant', labelKey: 'common.ai_assistant', icon: Sparkles },
+
+  // 7. Administration — scope hubs (their complete subnav lives in
+  //    SettingsShell; no flat admin links in the main sidebar).
+  {
+    path: '/admin/tenant/settings',
+    activePrefix: '/admin/tenant',
+    labelKey: 'settings.tenant_title',
+    icon: Building2,
+    roles: ['SYSTEM_ADMIN', 'ADMIN', 'MANAGER'],
+  },
+  {
+    path: '/admin/system/settings',
+    activePrefix: '/admin/system',
+    labelKey: 'settings.system_title',
+    icon: Globe,
+    roles: ['SYSTEM_ADMIN'],
   },
 ];
 
@@ -194,6 +199,16 @@ export function resolveActiveNavId(
     }
     if (item.path === '/dashboard') {
       if (pathname === '/dashboard' || pathname === '/') return item.path;
+      continue;
+    }
+    if (item.activePrefix) {
+      if (
+        pathname === item.activePrefix ||
+        pathname.startsWith(item.activePrefix + '/') ||
+        pathname === item.path
+      ) {
+        return item.path;
+      }
       continue;
     }
     if (pathname === item.path || pathname.startsWith(item.path + '/')) return item.path;

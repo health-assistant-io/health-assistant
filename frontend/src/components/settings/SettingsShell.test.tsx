@@ -62,3 +62,43 @@ describe('SettingsShell nav permission gate', () => {
     expect(screen.queryByText('Export & Import')).not.toBeInTheDocument();
   });
 });
+
+describe('SettingsShell tenant/system nav filtering and sections', () => {
+  it('shows MANAGER only the tenant settings subset they can access', async () => {
+    useAuthStore.setState({
+      user: {
+        id: 'manager-1',
+        email: 'manager@example.com',
+        role: 'MANAGER',
+        tenant_id: 'tenant-1',
+        settings: {},
+      },
+    });
+    useAccessStore.setState({
+      permissions: new Set(['settings:read', 'persona:read']),
+      roles: [],
+      tenant: null,
+      patientGrants: [],
+      pendingGrants: [],
+      isHydrated: true,
+      hasError: false,
+    });
+    const { tenantSettingsNav } = await import('../../config/settingsNav');
+    render(
+      <MemoryRouter initialEntries={['/admin/tenant/settings']}>
+        <Routes>
+          <Route element={<SettingsShell nav={tenantSettingsNav} />}>
+            <Route path="/admin/tenant/settings" element={<div>tenant general</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('tenant general')).toBeInTheDocument();
+    expect(screen.getAllByText('General').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Tools')).toBeInTheDocument();
+    expect(screen.queryByText('Users')).not.toBeInTheDocument();
+    expect(screen.queryByText('Seed sources')).not.toBeInTheDocument();
+    expect(screen.queryByText('API clients')).not.toBeInTheDocument();
+    expect(screen.queryByText('Audit log')).not.toBeInTheDocument();
+  });
+});

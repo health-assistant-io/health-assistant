@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
 import { lazy, Suspense } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
@@ -19,6 +19,12 @@ const RouteFallback = () => (
     Loading...
   </div>
 );
+
+/** Legacy admin URL redirect that preserves query + hash (e.g. audit filters). */
+function RedirectWithSearch({ to }: { to: string }) {
+  const location = useLocation();
+  return <Navigate to={`${to}${location.search}${location.hash}`} replace />;
+}
 
 import { SessionGate } from './components/auth/SessionGate';
 import { RequirePermission } from './components/auth/RequirePermission';
@@ -307,18 +313,19 @@ function App() {
           {/* System Administration (System Admin Only) */}
           {user?.role === 'SYSTEM_ADMIN' && (
             <>
-              {/* Full-page admin dashboards — no settings sidebar */}
-              <Route path="/admin/system/tenants" element={<RequirePermission permission="tenant:read"><TenantManagement /></RequirePermission>} />
-              <Route path="/admin/system/tenants/:tenantId" element={<RequirePermission permission="tenant:read"><TenantDetail /></RequirePermission>} />
-              <Route path="/admin/system/users" element={<RequirePermission permission="user:read"><UserManagement /></RequirePermission>} />
-              <Route path="/admin/system/users/:userId" element={<RequirePermission permission="user:read"><UserDetail /></RequirePermission>} />
               {/* Catalog workspace moved to /catalogs (all users, Phase C).
                   Stale admin bookmarks redirect there. */}
               <Route path="/admin/catalogs" element={<Navigate to="/catalogs" replace />} />
+              {/* Legacy system admin paths redirect into the System Settings shell. */}
+              <Route path="/admin/anatomy-atlas" element={<RedirectWithSearch to="/admin/system/anatomy-atlas" />} />
 
-              {/* Configuration surfaces — share the settings shell */}
+              {/* Every system admin surface shares the SettingsShell navigation. */}
               <Route element={<SettingsShell nav={systemSettingsNav} header={systemSettingsHeader} />}>
                 <Route path="/admin/system/settings" element={<RequirePermission permission="settings:read"><SystemSettingsPage /></RequirePermission>} />
+                <Route path="/admin/system/tenants" element={<RequirePermission permission="tenant:read"><TenantManagement /></RequirePermission>} />
+                <Route path="/admin/system/tenants/:tenantId" element={<RequirePermission permission="tenant:read"><TenantDetail /></RequirePermission>} />
+                <Route path="/admin/system/users" element={<RequirePermission permission="user:read"><UserManagement /></RequirePermission>} />
+                <Route path="/admin/system/users/:userId" element={<RequirePermission permission="user:read"><UserDetail /></RequirePermission>} />
                 <Route path="/admin/system/storage" element={<RequirePermission permission="settings:read"><StorageStatusPage /></RequirePermission>} />
                 <Route path="/admin/system/ai-config" element={<RequirePermission permission="ai:config_read"><AIConfig scope="global" /></RequirePermission>} />
                 <Route path="/admin/system/data-cost" element={<RequirePermission permission="ai:config_read"><DataCost scope="global" /></RequirePermission>} />
@@ -330,8 +337,8 @@ function App() {
                 <Route path="/admin/system/catalogs" element={<RequirePermission permission={['catalog:read', 'seed_source:read']}><CatalogManagement /></RequirePermission>} />
                 <Route path="/admin/system/seed-sources" element={<RequirePermission permission="seed_source:read"><SeedSources scope="system" /></RequirePermission>} />
                 <Route path="/admin/system/elevations" element={<RequirePermission permission="break_glass:approve"><ElevationQueue scope="system" /></RequirePermission>} />
+                <Route path="/admin/system/anatomy-atlas" element={<RequirePermission permission="catalog:read"><AtlasManager /></RequirePermission>} />
                 <Route path="/admin/system/taxonomy" element={<Navigate to="/catalogs?type=concept" replace />} />
-                <Route path="/admin/anatomy-atlas" element={<RequirePermission permission="catalog:read"><AtlasManager /></RequirePermission>} />
               </Route>
             </>
           )}
@@ -339,24 +346,20 @@ function App() {
           {/* Tenant Management (Admin & System Admin) */}
           {(user?.role === 'ADMIN' || user?.role === 'MANAGER' || user?.role === 'SYSTEM_ADMIN') && (
             <>
-              {/* Full-page admin dashboards — no settings sidebar */}
-              {/* user:read / integration:manage are ADMIN-side in the
-                  permission baseline (ADR 0054) — MANAGER hitting these
-                  paths lands on /no-access instead of a 403 loop. */}
-              <Route path="/admin/tenant/users" element={<RequirePermission permission="user:read"><UserManagement /></RequirePermission>} />
-              <Route path="/admin/tenant/users/:userId" element={<RequirePermission permission="user:read"><UserDetail /></RequirePermission>} />
-              <Route path="/admin/tenant/oauth-clients" element={<RequirePermission permission="integration:manage"><OAuthClients /></RequirePermission>} />
-              <Route path="/admin/tenant/access" element={<RequirePermission permission={['patient:grant', 'settings:read']}><AccessManagement /></RequirePermission>} />
-              <Route path="/admin/tenant/seed-sources" element={<RequirePermission permission="seed_source:read"><SeedSources scope="tenant" /></RequirePermission>} />
-              {/* Audit viewer (ADR 0054 phase 3 UI) — audit:read is
-                  ADMIN/SYSTEM_ADMIN; MANAGER lands on /no-access. */}
-              <Route path="/admin/audit" element={<RequirePermission permission="audit:read"><AuditViewer /></RequirePermission>} />
+              {/* Legacy audit URL redirects into the Tenant Settings shell. */}
+              <Route path="/admin/audit" element={<RedirectWithSearch to="/admin/tenant/audit" />} />
 
-              {/* Configuration surfaces — share the settings shell */}
+              {/* Every tenant admin surface shares the SettingsShell navigation. */}
               <Route element={<SettingsShell nav={tenantSettingsNav} header={tenantSettingsHeader} />}>
                 <Route path="/admin/tenant/settings" element={<RequirePermission permission="settings:read"><TenantSettingsPage /></RequirePermission>} />
                 <Route path="/admin/tenant/security" element={<RequirePermission permission="settings:read"><TenantSecurityPolicyPage /></RequirePermission>} />
                 <Route path="/admin/tenant/identity" element={<RequirePermission permission={['settings:read', 'tenant:manage']}><EnterpriseIdentity /></RequirePermission>} />
+                <Route path="/admin/tenant/access" element={<RequirePermission permission={['patient:grant', 'settings:read']}><AccessManagement /></RequirePermission>} />
+                {/* user:read / integration:manage are ADMIN-side in the
+                    permission baseline (ADR 0054) — MANAGER hitting these
+                    paths lands on /no-access instead of a 403 loop. */}
+                <Route path="/admin/tenant/users" element={<RequirePermission permission="user:read"><UserManagement /></RequirePermission>} />
+                <Route path="/admin/tenant/users/:userId" element={<RequirePermission permission="user:read"><UserDetail /></RequirePermission>} />
                 <Route path="/admin/tenant/elevations" element={<RequirePermission permission="break_glass:request"><ElevationQueue scope="tenant" /></RequirePermission>} />
                 <Route path="/admin/tenant/ai-config" element={<RequirePermission permission="ai:config_read"><AIConfig scope="tenant" /></RequirePermission>} />
                 <Route path="/admin/tenant/data-cost" element={<RequirePermission permission="ai:config_read"><DataCost scope="tenant" /></RequirePermission>} />
@@ -364,6 +367,11 @@ function App() {
                 <Route path={ADMIN_TENANT_PERSONAS_PATH} element={<RequirePermission permission="persona:read"><PersonasAdmin scope="tenant" /></RequirePermission>} />
                 <Route path={`${ADMIN_TENANT_PERSONAS_PATH}/new`} element={<RequirePermission permission="persona:write"><PersonaAdminEditor scope="tenant" /></RequirePermission>} />
                 <Route path={`${ADMIN_TENANT_PERSONAS_PATH}/:personaId`} element={<RequirePermission permission="persona:read"><PersonaAdminEditor scope="tenant" /></RequirePermission>} />
+                <Route path="/admin/tenant/seed-sources" element={<RequirePermission permission="seed_source:read"><SeedSources scope="tenant" /></RequirePermission>} />
+                <Route path="/admin/tenant/oauth-clients" element={<RequirePermission permission="integration:manage"><OAuthClients /></RequirePermission>} />
+                {/* Audit viewer (ADR 0054 phase 3 UI) — audit:read is
+                    ADMIN/SYSTEM_ADMIN; MANAGER lands on /no-access. */}
+                <Route path="/admin/tenant/audit" element={<RequirePermission permission="audit:read"><AuditViewer /></RequirePermission>} />
               </Route>
             </>
           )}
