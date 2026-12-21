@@ -123,6 +123,7 @@ class SeedSource(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
         server_default=text("'system'"),
     )
     enabled = Column(Boolean, nullable=False, default=True, server_default=text("true"))
+    retired = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     operator_import = Column(Boolean, nullable=False, default=False, server_default=text("false"))
     auth_secret_ref = Column(String(256), nullable=True)
     current_version_id = Column(
@@ -157,6 +158,7 @@ class SeedSource(Base, UUIDMixin, SystemScopeTenantMixin, TimestampMixin):
             "priority": self.priority,
             "scope": self.scope.value if self.scope else None,
             "enabled": bool(self.enabled),
+            "retired": bool(self.retired),
             "operator_import": bool(self.operator_import),
             "auth_secret_ref": self.auth_secret_ref,
             "current_version_id": str(self.current_version_id) if self.current_version_id else None,

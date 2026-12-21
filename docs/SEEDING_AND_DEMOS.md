@@ -358,11 +358,14 @@ is idempotent. Uploaded/fetched pack content is cached content-addressed
 under `HA_UPLOAD_DIR/seed-packs/<source>/<digest>.zip` so **plan and apply
 never need the network**.
 
-**Coherence.** At registration the manifest's `scope`/`priority` are pinned
-to the source row — a pack that disagrees is refused (`SCOPE_MISMATCH` /
-`PRIORITY_MISMATCH`) and nothing registers. The planner and applier
-afterwards trust the **source row's** priority alone, so the precedence
-ladder can never drift from what was approved.
+**Coherence.** At first registration the manifest's `scope`/`priority` are
+pinned to the source row: the first pack registered for a source **adopts its
+declared `priority`** onto the row automatically (the wizard cannot know it
+before fetching), while a later pack that disagrees is refused
+(`PRIORITY_MISMATCH`); a different `scope` is always refused
+(`SCOPE_MISMATCH`). The planner and applier afterwards trust the **source
+row's** priority alone, so the precedence ladder can never drift from what
+was approved.
 
 **Operator-imported packs.** The public repository gate enforces
 the pack-licence allowlist (`LICENSE_ALLOWLIST`), but an operator may import
@@ -401,7 +404,10 @@ failed re-apply is audited once with outcome `error` and surfaces as a typed
 `ADOPT_APPLY_FAILED`; the freeze-clears are never un-audited state),
 disable/enable, and retire (its items retire **only** where nothing else
 provides them; rows are never deleted — the retirement holds the apply lane's
-advisory lock, so it cannot interleave with a live apply).
+advisory lock, so it cannot interleave with a live apply). Retirement marks
+the source `retired` (terminal; a retired source cannot be enabled —
+`SOURCE_RETIRED`; only a successful `install-default` apply restores a
+retired default source).
 
 **Tenant overlays.** A tenant pack applies into the tenant's own rows: row
 ids are tenant-qualified (`uuid5(NS, "<tenant>/<type>:<key>")`) so a tenant
@@ -417,7 +423,7 @@ scope-pinned (a tenant apply retries only its tenant's pending refs).
 `/admin/system/seed-sources` (`SYSTEM_ADMIN`) and
 `/admin/tenant/seed-sources` (tenant `ADMIN` for their own overlays),
 permission-gated by `seed_source:read` / `seed_source:manage` /
-`seed_source:approve`. It renders the sources table (kind, uri/ref/subpath,
+`seed_source:approve`. A snapshot-only default tile is shown as discovery-only (not installable; no dead-end action cell); a retired source carries a distinct `Retired` state and keeps only History. It renders the sources table (kind, uri/ref/subpath,
 pack id + version, digest, declared file count, priority, scope, enabled
 state, last error / last check), the add-source wizard (file upload or
 git/registry URL + secret slot, plus pinned ref + subpath for git, with the

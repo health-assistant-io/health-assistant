@@ -4,6 +4,9 @@ import { History } from 'lucide-react';
 import { Badge, Button, EmptyState, PanelModal } from '@neuronection/assistant-ui';
 import { ErrorBanner } from '@neuronection/assistant-ui';
 import { PlanDocView } from './PlanDocView';
+import { seedErrorText } from '../../../utils/seedErrors';
+import { formatTimestamp } from '../../../lib/dateFormats';
+import { runModeLabel, runStatusLabel } from '../../../utils/seedStatus';
 import {
   getSeedRun,
   listSeedRuns,
@@ -99,7 +102,7 @@ export function RunsModal({
       bodyClassName="max-h-[60vh] overflow-y-auto"
       headerIcon={<History className="h-5 w-5 text-blue-500" />}
     >
-      <ErrorBanner message={error ? `${error.code}: ${error.message}` : null} />
+      <ErrorBanner message={error ? seedErrorText(error, t) : null} />
       {selected ? (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
@@ -107,10 +110,12 @@ export function RunsModal({
               {t('seed_sources.runs.back', 'Back')}
             </Button>
             <Badge variant={STATUS_TONE[selected.status ?? ''] ?? 'secondary'}>
-              {selected.status ?? '—'}
+              {selected.status ? runStatusLabel(selected.status, t) : '—'}
             </Badge>
             <span className="text-xs text-gray-500 dark:text-dark-muted">
-              {selected.mode} · {shortDigest(selected.digest)} · {selected.started_at ?? '—'}
+              {selected.mode ? runModeLabel(selected.mode, t) : '—'} ·{' '}
+              {shortDigest(selected.digest)} ·{' '}
+              {selected.started_at ? formatTimestamp(new Date(selected.started_at)) : '—'}
             </span>
           </div>
           {selected.error && (
@@ -178,16 +183,19 @@ export function RunsModal({
                 disabled={detailLoading}
                 className="flex w-full items-center gap-2 border-b border-gray-100 dark:border-dark-border py-2 text-left hover:bg-gray-50 dark:hover:bg-dark-bg/60"
               >
-                <Badge variant={run.mode === 'apply' ? 'default' : 'outline'}>{run.mode}</Badge>
+                <Badge variant={run.mode === 'apply' ? 'default' : 'outline'}>
+                  {run.mode ? runModeLabel(run.mode, t) : '—'}
+                </Badge>
                 <Badge variant={STATUS_TONE[run.status ?? ''] ?? 'secondary'}>
-                  {run.status ?? '—'}
+                  {run.status ? runStatusLabel(run.status, t) : '—'}
                 </Badge>
                 <span className="text-xs text-gray-500 dark:text-dark-muted">
-                  {shortDigest(run.digest)} · {run.started_at ?? '—'}
+                  {shortDigest(run.digest)} ·{' '}
+                  {run.started_at ? formatTimestamp(new Date(run.started_at)) : '—'}
                 </span>
                 {run.status === 'partial' && (
                   <span className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                    {t('seed_sources.runs.partial', 'partial')}
+                    {t('seed_sources.runs.partial', 'Partial')}
                   </span>
                 )}
               </button>

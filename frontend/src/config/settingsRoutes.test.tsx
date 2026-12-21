@@ -62,3 +62,49 @@ describe('user settings routes (plan 82 H2)', () => {
     }
   });
 });
+
+describe('admin settings navigation coverage', () => {
+  it('lists every tenant admin surface in Tenant Settings', async () => {
+    const { tenantSettingsNav } = await import('./settingsNav');
+    const paths = tenantSettingsNav.map((item) => item.to);
+    for (const expected of [
+      '/admin/tenant/settings',
+      '/admin/tenant/security',
+      '/admin/tenant/identity',
+      '/admin/tenant/access',
+      '/admin/tenant/users',
+      '/admin/tenant/elevations',
+      '/admin/tenant/ai-config',
+      '/admin/tenant/data-cost',
+      '/admin/tenant/tools',
+      '/admin/tenant/personas',
+      '/admin/tenant/seed-sources',
+      '/admin/tenant/oauth-clients',
+      '/admin/tenant/audit',
+    ]) {
+      expect(paths, `Tenant Settings is missing ${expected}`).toContain(expected);
+    }
+  });
+
+  it('lists every system admin surface in System Settings', async () => {
+    const { systemSettingsNav } = await import('./settingsNav');
+    const paths = systemSettingsNav.map((item) => item.to);
+    for (const expected of [
+      '/admin/system/settings',
+      '/admin/system/tenants',
+      '/admin/system/users',
+      '/admin/system/elevations',
+      '/admin/system/seed-sources',
+      '/admin/system/catalogs',
+      '/admin/system/anatomy-atlas',
+      '/admin/system/ai-config',
+      '/admin/system/data-cost',
+      '/admin/system/tools',
+      '/admin/system/personas',
+      '/admin/system/storage',
+      '/admin/system/integrations',
+    ]) {
+      expect(paths, `System Settings is missing ${expected}`).toContain(expected);
+    }
+  });
+});

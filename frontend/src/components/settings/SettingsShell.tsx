@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { useAccessStore } from '../../store/slices/accessSlice';
 import type { SettingsNavItem, SettingsNavHeader, SettingsRole } from '../../config/settingsNav';
-import { getLastNonFocusedPath } from '../../config/focusedNav';
 import {
   SettingsShell as LibrarySettingsShell,
   type SettingsNavItem as LibraryNavItem,
@@ -37,10 +36,11 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
   const items: LibraryNavItem[] = nav
     .filter((item) => !userRole || !item.roles || item.roles.includes(userRole))
     .filter((item) => !item.permissions || item.permissions.some((p) => permissions.has(p)))
-    .map(({ to, icon, labelKey, labelFallback }) => ({
+    .map(({ to, icon, labelKey, labelFallback, section, sectionFallback }) => ({
       id: to,
       icon,
       label: t(labelKey, labelFallback),
+      section: section ? t(section, sectionFallback ?? section) : undefined,
     }));
 
   // Longest matching prefix wins so nested sections highlight correctly.
@@ -72,28 +72,12 @@ function SettingsShell({ nav, header }: SettingsShellProps) {
     activeNav?.focus();
   }, []);
 
-  const handleBack = useCallback(() => {
-    const target = getLastNonFocusedPath() ?? '/';
-    navigate(target);
-    // Return focus to the destination after the app shell remounts.
-    window.setTimeout(() => {
-      const navLink = document.querySelector<HTMLElement>(
-        '[data-as="sidebar-nav"] [aria-current="page"]',
-      );
-      navLink?.focus();
-    }, 0);
-  }, [navigate]);
-
   return (
     <div ref={rootRef} className="contents">
       <LibrarySettingsShell
         nav={items}
         active={active}
         onNavigate={(id) => navigate(id)}
-        back={{
-          label: t('settings.back_to_app', 'Back to app'),
-          onBack: handleBack,
-        }}
         navAriaLabel={t('settings.nav_aria', 'Settings sections')}
         navTestId="settings-nav"
         navClassName="lg:top-0 lg:max-h-[calc(100vh-3.5rem)] lg:overflow-y-auto"

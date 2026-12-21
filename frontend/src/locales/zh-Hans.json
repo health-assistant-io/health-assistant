@@ -216,7 +216,8 @@
     "no_past_events": "本月暂无过往活动",
     "remove_named": "移除 {{name}}",
     "all_day": "全天",
-    "app_name": "Health Assistant"
+    "app_name": "Health Assistant",
+    "care_directory": "护理目录"
   },
   "ai_chat": {
     "hitl": {
@@ -1081,7 +1082,9 @@
     "close_sidebar": "关闭侧边栏",
     "collapse_sidebar": "折叠侧边栏",
     "expand_sidebar": "展开侧边栏",
-    "primary": "主导航"
+    "primary": "主导航",
+    "layer_app": "应用",
+    "layer_switcher": "导航层级"
   },
   "patients": {
     "directory": "患者列表",
@@ -1975,7 +1978,7 @@
   "admin": {
     "user_management": "人员与访问权限",
     "user_management_subtitle": "管理家庭成员、员工和访问级别",
-    "users": "用户与人员",
+    "users": "用户",
     "invite_user": "邀请人员",
     "user": "用户",
     "role": "角色",
@@ -2002,8 +2005,7 @@
     "delete_user_title": "移除用户？",
     "delete_user_confirm": "确定要移除 {{email}} 吗？该用户将无法再访问此实例。",
     "loading_users": "正在加载用户……",
-    "system_tenants": "租户管理",
-    "system_administration": "系统管理",
+    "system_tenants": "租户",
     "tenant_management": "租户管理",
     "unlink": "解除关联",
     "unlink_confirm_patient": "确定要解除此患者档案与该用户的关联吗？",
@@ -2015,8 +2017,6 @@
     "link_new_record_help": "将 {{email}} 与临床患者或医生记录关联。",
     "role_updated": "访问级别已更新。",
     "role_update_failed": "无法更新访问级别。",
-    "system_settings": "系统设置",
-    "tenant_settings": "租户设置",
     "api_clients": "API 客户端",
     "tenants": {
       "switched_into": "您现在正在“{{name}}”中操作。",
@@ -2193,7 +2193,8 @@
     "tenant_expires_days": "有效期（天）",
     "tenant_no_audit": "没有审计记录",
     "tenant_filter_action_placeholder": "按操作筛选（例如 tenant.update）",
-    "oauth_secret_once": "client_secret 仅在创建后显示一次。请妥善保存，以便调用 POST /api/v1/oauth/token。"
+    "oauth_secret_once": "client_secret 仅在创建后显示一次。请妥善保存，以便调用 POST /api/v1/oauth/token。",
+    "catalog_import": "目录导入"
   },
   "access": {
     "accept": "接受",
@@ -2740,10 +2741,14 @@
     "cost_delete_failed": "无法删除自定义价格。",
     "cost_intro": "费用按调用发生时生效的价格记录。价格未知的调用不会计价，也不会显示为 0 美元。",
     "cost_select_tenant": "请选择租户上下文以查看 AI 费用数据。",
-    "back_to_app": "返回应用",
-    "back_to_admin": "返回管理主页",
     "nav_aria": "设置分区",
-    "admin_nav": "管理导航"
+    "nav_data_cost": "数据与费用",
+    "nav_section_general": "常规",
+    "nav_section_ai_data": "AI 与数据",
+    "nav_section_content_integrations": "内容与集成",
+    "nav_section_instance": "实例",
+    "nav_section_content": "内容",
+    "nav_section_integrations": "集成"
   },
   "account": {
     "title": "我的账户",
@@ -3263,7 +3268,7 @@
       "group_label": "患者资料"
     },
     "role": {
-      "title": "设置",
+      "title": "设置向导",
       "group_label": "您的账户"
     },
     "next": "下一步",
@@ -3296,7 +3301,8 @@
         "first_patient": "这里住着谁？",
         "first_doctor": "您的家庭医生",
         "ai_config": "配置 AI",
-        "member_invited": "邀请成员"
+        "member_invited": "邀请成员",
+        "catalog_status": "临床目录"
       },
       "system": {
         "first_tenant": "创建租户",
@@ -3347,7 +3353,8 @@
       "patient__insurance_provider": "记录患者的保险机构。",
       "patient__allergies": "记录已知过敏信息。",
       "patient__current_medications": "添加当前正在使用的药物。",
-      "patient__current_events": "跟踪正在发生的临床事件和病症。"
+      "patient__current_events": "跟踪正在发生的临床事件和病症。",
+      "tenant__catalog_status": "检查共享临床目录是否已安装。系统管理员会为所有租户安装；您可以在种子源中查看或添加租户专属扩展。"
     },
     "manual_complete": "标记为已完成",
     "manual_undo": "标记为未完成",
@@ -3381,6 +3388,11 @@
       "female": "女性",
       "other": "其他",
       "unknown": "未知"
+    },
+    "tenant_catalog": {
+      "installed": "共享临床目录已安装。",
+      "missing": "共享临床目录尚未安装。添加临床记录前，请联系系统管理员安装。",
+      "action": "管理租户种子源"
     }
   },
   "patient_form": {
@@ -3484,13 +3496,13 @@
     },
     "nav": "种子源",
     "title": "种子源",
-    "subtitle": "软件包源均已固定摘要并经管理员批准，应用时会保留完整的来源信息。",
+    "subtitle": "从文件、Git 仓库或注册表导入精选健康内容。每个数据包在更改目录之前都会经过验证和批准。",
     "add": "添加来源",
     "download": "下载种子包",
     "export_started": "种子包已开始下载。",
     "load_failed": "无法加载种子来源。",
     "action_failed": "操作失败。",
-    "synced": "同步完成，新的摘要已作为待处理版本生成。",
+    "synced": "同步完成 — 新版本等待审阅。",
     "disabled_toast": "来源已停用。",
     "enabled_toast": "来源已启用。",
     "retired_toast": "来源已退役；如果没有其他来源提供相关条目，这些条目也会退役。",
@@ -3508,7 +3520,7 @@
     "check_updates": "检查更新",
     "check_updates_title": "检查更新",
     "check_failed": "检查更新失败。",
-    "pinned": "标签已固定——新摘要将作为待处理版本登记。",
+    "pinned": "已选择版本 — 新摘要已登记为待审阅版本。",
     "pin_failed": "固定被拒绝。",
     "current_pin": "当前固定",
     "behind_baseline": "落后于基线",
@@ -3517,7 +3529,7 @@
     "no_updates": "未找到更新的发布标签。",
     "no_updates_hint": "该源已等于或领先于所有已发布的 vYYYY.MM.DD[.N] 标签。",
     "newer_tag": "更新的标签",
-    "pin": "固定",
+    "pin": "使用此版本",
     "truncated": "仅显示最新的候选项；固定后请重新检查。",
     "digest": "摘要",
     "sync_now": "立即同步",
@@ -3527,13 +3539,13 @@
     "history": "历史记录",
     "disable": "停用",
     "enable": "启用",
-    "retire": "停用",
-    "retire_title": "停用此来源？",
-    "retire_message": "仅停用没有其他来源提供的条目（患者引用的行会保留），不会删除任何行。",
+    "retire": "退役",
+    "retire_title": "退役此来源？",
+    "retire_message": "此来源将停止提供项目。仅由此来源提供的项目会被归档；患者记录和其他被引用的行会保留。已退役的来源无法重新启用。",
     "revoke": "撤销",
     "revoke_title": "撤销此版本？",
     "revoke_message": "之前获批的版本将重新生效，并恢复此版本停用的内容。",
-    "empty": "暂无随附资源包以外的来源。",
+    "empty": "尚未添加种子源。",
     "empty_tenant": "暂无租户覆盖来源。",
     "empty_hint": "注册 Git 仓库或注册表，或上传文件包以扩展目录。",
     "col_kind": "类型",
@@ -3554,7 +3566,7 @@
       "update_available": "有可用更新，采纳前会保留您的编辑内容",
       "conflict_reason": "冲突",
       "approve": "批准",
-      "approved": "已按完全匹配的摘要批准此版本。",
+      "approved": "版本已批准 — 应用后即可更新目录。",
       "reject": "拒绝",
       "rejected": "已拒绝此版本。",
       "reject_title": "拒绝此版本？",
@@ -3571,21 +3583,33 @@
       "created": "数据源已注册。",
       "failed": "数据源注册失败。",
       "title": "添加种子源",
-      "subtitle": "资源包已固定摘要并经管理员批准，应用时会保留完整溯源信息。",
+      "subtitle": "选择数据包来源。在您审阅并批准之前，目录不会发生任何变化。",
       "kind": "类型",
       "uri": "URL（仅限 HTTPS）",
-      "ref": "固定引用（标签/提交）",
+      "ref": "引用（标签、分支或提交）",
       "subpath": "仓库内的子路径",
-      "secret_slot": "密钥槽位（密钥环引用，绝非令牌）",
+      "secret_slot": "凭据槽位（可选）",
       "priority": "优先级",
-      "priority_band_system": "系统优先级范围：0–199（捆绑包固定为 0）",
+      "priority_band_system": "系统范围：0–199",
       "priority_band_tenant": "租户优先级范围：200–999",
       "scope": "范围",
       "operator_import": "运营方导入（自有许可证）",
-      "operator_import_hint": "接受此来源自有且不在公开白名单中的许可证。包仍须提供 notices[] 和完整的 third_party[]；路径安全、摘要和上限绝不豁免。",
+      "operator_import_hint": "允许此来源使用其自有许可证，即使不在公开白名单中。数据包仍必须提供 notices[] 和 third_party[]；安全检查、摘要和限制仍然适用。",
       "first_pack": "首个资源包（目前可选）",
-      "upload_hint": "完整资源包 ZIP（manifest.json + items/）或单个条目文件 JSON。解析出的摘要会生成待处理版本。",
-      "pack_id": "资源包 ID（单文件上传时）"
+      "upload_hint": "完整的数据包 zip（manifest.json + items/）或单个项目文件的 JSON。它会被登记为待审阅版本。",
+      "pack_id": "资源包 ID（单文件上传时）",
+      "kind_file_hint": "从您的计算机上传种子数据包。",
+      "kind_git_hint": "通过 HTTPS 从 Git 仓库获取种子数据包。",
+      "kind_registry_hint": "通过 HTTPS URL 获取种子数据包归档。",
+      "use_official": "使用官方仓库",
+      "use_official_hint": "填入官方仓库 URL、发布标签和数据包文件夹。",
+      "ref_hint": "留空则使用仓库的默认分支。",
+      "subpath_hint": "包含 manifest.json 的文件夹，例如 packs/neuronection/health-core-catalog。",
+      "secret_slot_hint": "私有来源在服务器端的密钥槽位名称。请勿在此粘贴令牌。",
+      "priority_note": "用于单文件上传；数字越大优先级越高。完整数据包会设置自己的优先级。",
+      "scope_hint": "系统来源由所有租户共享；租户覆盖层仅扩展您自己的租户。",
+      "retry_hint": "来源已创建。请重试以再次获取其数据包，或关闭此窗口并添加其他来源。",
+      "created_pending": "来源已登记 — 待审阅版本已就绪。"
     },
     "runs": {
       "title": "运行历史",
@@ -3596,9 +3620,51 @@
       "back": "返回",
       "plan": "已记录计划",
       "items": "条目",
-      "partial": "部分",
+      "partial": "部分完成",
       "partial_hint": "部分项目失败了，重新应用时只会重试失败的项目。",
       "reapply": "重新应用"
+    },
+    "retired": "已退役",
+    "snapshot_discovery_only": "仅供查看 — 此构建中无法安装。",
+    "no_current_pin": "尚未登记任何版本",
+    "latest_tag": "最新发布",
+    "status_pending": "待审阅",
+    "status_approved": "已批准",
+    "status_rejected": "已拒绝",
+    "status_revoked": "已撤销",
+    "run_status_ok": "正常",
+    "run_status_partial": "部分完成",
+    "run_status_failed": "失败",
+    "run_status_conflicted": "冲突",
+    "run_status_running": "运行中",
+    "run_mode_plan": "计划",
+    "run_mode_apply": "应用",
+    "errors": {
+      "PRIORITY_MISMATCH": "此数据包的优先级与此来源的固定优先级不匹配。请创建新来源，或使用具有相同优先级的数据包。",
+      "SCOPE_MISMATCH": "此数据包的作用域（系统或租户）与此来源不同。",
+      "PACK_NOT_FOUND": "在此来源的 URL、标签或子路径中未找到种子数据包。",
+      "PACK_INVALID": "数据包无效：{{message}}",
+      "SECRET_MISSING": "此来源的凭据槽位尚未配置密钥。",
+      "DIGEST_DRIFT": "上游内容在摘要固定后发生了变化。请检查更新并重新选择版本。",
+      "VERSION_MISMATCH": "数据包在预览后发生了变化。请重新预览后再安装。",
+      "SOURCE_RETIRED": "此来源已退役，无法启用。请改为创建新来源。",
+      "THROTTLED": "此来源最近刚同步过。请稍后再试。",
+      "SOURCE_NOT_FOUND": "此来源已不存在。",
+      "URI_INVALID": "URL 必须是有效的 HTTPS 地址。",
+      "REF_INVALID": "引用不是有效的标签、分支或提交。",
+      "SUBPATH_INVALID": "子路径不是仓库中的有效文件夹。",
+      "INVALID_PRIORITY": "优先级超出此作用域允许的范围。",
+      "INVALID_KIND": "不支持此来源类型。",
+      "INVALID_SCOPE": "此作用域不适用于该来源。",
+      "FORBIDDEN_SCOPE": "您无权管理此作用域中的来源。",
+      "FORBIDDEN_SECRET_SLOT": "此凭据槽位无法用于该来源。",
+      "TENANT_SOURCE_LIMIT": "租户来源过多。请先禁用或退役一个来源后再添加。",
+      "UPLOAD_TOO_LARGE": "上传的数据包过大。",
+      "BUNDLED_IMMUTABLE": "旧版内置来源无法更改。",
+      "VERSION_NOT_APPROVED": "此版本必须先批准才能应用。",
+      "VERSION_NOT_PENDING": "此版本不再等待审阅。",
+      "ALREADY_RUNNING": "此来源已有另一个应用任务在运行。请稍后再试。",
+      "CATALOG_REQUIRED": "请先安装有效的临床目录，再进行临床更改。"
     }
   },
   "step_up": {

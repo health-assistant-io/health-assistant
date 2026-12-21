@@ -522,7 +522,7 @@ export function TenantSecurityPolicyCard({ tenantId, canWrite }: CardProps) {
             })}
           </span>
           <Link
-            to="/admin/audit?action=tenant.security_policy"
+            to="/admin/tenant/audit?action=tenant.security_policy"
             className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-700 font-bold"
             data-testid="policy-audit-link"
           >

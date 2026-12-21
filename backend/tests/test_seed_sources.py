@@ -495,16 +495,25 @@ async def test_upload_unknown_filename_is_typed(db, cache_env):
     await db.commit()
 
 
-async def test_upload_priority_mismatch_zip_is_refused(db, cache_env):
+async def test_upload_adopts_first_pack_priority_and_refuses_later_change(db, cache_env):
     source = await sources_service.create_source(
         db, kind="file", priority=100, scope="system", actor=_admin()
     )
     content = _zip_bytes(
         {"medications.json": [med_item("mismatch-med", "M")]}, manifest_extra={"priority": 5}
     )
+    await _upload(db, source, content, filename="pack.zip")
+    assert source.priority == 5, "first registered pack pins the source priority"
+    assert source.last_error is None
+
+    later = _zip_bytes(
+        {"medications.json": [med_item("mismatch-med-2", "M2")]},
+        manifest_extra={"version": "1.0.1", "priority": 55},
+    )
     with pytest.raises(SeedSourceError) as excinfo:
-        await _upload(db, source, content, filename="pack.zip")
+        await _upload(db, source, later, filename="pack.zip")
     assert excinfo.value.code == "PRIORITY_MISMATCH"
+    assert source.priority == 5, "later packs never move the pinned priority"
     await db.delete(source)
     await db.commit()
 
@@ -597,16 +606,24 @@ def make_pack_for_sync(items_by_file):
     return make_pack(items_by_file)
 
 
-async def test_sync_priority_mismatch_keeps_the_pin(db, cache_env, monkeypatch):
+async def test_first_sync_adopts_manifest_priority_and_later_mismatch_keeps_the_pin(
+    db, cache_env, monkeypatch
+):
     from tests.seed_lane import make_pack
 
-    pack = make_pack(
-        {"medications.json": [med_item("mismatch-sync-med", "M")]},
+    first = make_pack(
+        {"medications.json": [med_item("adopt-priority-med", "M")]},
         version="1.0.0",
         priority=55,
     )
+    later = make_pack(
+        {"medications.json": [med_item("adopt-priority-med-2", "M2")]},
+        version="1.0.1",
+        priority=56,
+    )
 
     async def fake_fetch(source, **kwargs):
+        pack = first if source.priority == 100 else later
         return _FakeFetched(pack.manifest, _raw_files(pack))
 
     monkeypatch.setattr(seed_transport, "fetch_pack", fake_fetch)
@@ -618,10 +635,15 @@ async def test_sync_priority_mismatch_keeps_the_pin(db, cache_env, monkeypatch):
         actor=_admin(),
         uri="https://reg.example.com/p.zip",
     )
+    await sources_service.sync_source(db, source, actor=_admin())
+    assert source.priority == 55, "first pack adopts its manifest priority"
+    assert source.last_error is None
+
     with pytest.raises(SeedSourceError) as excinfo:
         await sources_service.sync_source(db, source, actor=_admin())
     assert excinfo.value.code == "PRIORITY_MISMATCH"
     assert source.last_error and "priority" in source.last_error
+    assert source.priority == 55, "the pinned priority does not move"
     versions = (
         (
             await db.execute(
@@ -631,7 +653,7 @@ async def test_sync_priority_mismatch_keeps_the_pin(db, cache_env, monkeypatch):
         .scalars()
         .all()
     )
-    assert versions == [], "a refused pack never registers"
+    assert len(versions) == 1, "the mismatched pack never registers"
     assert "reg.example.com" in source.uri, "the pin stands"
     await db.delete(source)
     await db.commit()
@@ -892,6 +914,31 @@ async def test_retire_holds_the_apply_lane_advisory_lock(db, cache_env):
 
 
 # -- retire ------------------------------------------------------------------------
+
+
+async def test_source_view_after_a_mutation_survives_the_expired_updated_at(db, cache_env):
+    """Retire/disable update the row in-session; `onupdate=now()` expires
+    `updated_at` and `to_dict()` must not lazy-load it outside the greenlet."""
+    admin = _admin()
+    source = await sources_service.create_source(
+        db, kind="file", priority=100, scope="system", actor=admin
+    )
+    await sources_service.set_enabled(db, source, False, actor=admin)
+    view = await sources_service.source_view(db, source)
+    assert view["enabled"] is False
+    assert view["updated_at"]
+    result = await sources_service.retire_source(db, source, actor=admin)
+    assert result["retired"] == 0 and result["kept"] == 0
+    assert source.retired is True
+    view = await sources_service.source_view(db, source)
+    assert view["enabled"] is False
+    assert view["retired"] is True
+    assert view["updated_at"]
+    with pytest.raises(SeedSourceError) as retired_err:
+        await sources_service.set_enabled(db, source, True, actor=admin)
+    assert retired_err.value.code == "SOURCE_RETIRED"
+    await db.delete(source)
+    await db.commit()
 
 
 async def test_retire_keeps_still_provided_items_and_disables(db, cache_env):

@@ -216,7 +216,8 @@
     "no_past_events": "Keine vergangenen Ereignisse in diesem Monat",
     "remove_named": "{{name}} entfernen",
     "all_day": "Ganztägig",
-    "app_name": "Health Assistant"
+    "app_name": "Health Assistant",
+    "care_directory": "Behandlungsverzeichnis"
   },
   "ai_chat": {
     "hitl": {
@@ -1022,7 +1023,9 @@
     "close_sidebar": "Seitenleiste schließen",
     "collapse_sidebar": "Seitenleiste einklappen",
     "expand_sidebar": "Seitenleiste ausklappen",
-    "primary": "Hauptnavigation"
+    "primary": "Hauptnavigation",
+    "layer_app": "App",
+    "layer_switcher": "Navigationsebenen"
   },
   "sponsor": {
     "title": "Hilf Health Assistant zu wachsen"
@@ -1987,7 +1990,7 @@
   "admin": {
     "user_management": "Personen & Zugriffsrechte",
     "user_management_subtitle": "Familienmitglieder, Mitarbeitende und Zugriffsrechte verwalten",
-    "users": "Benutzer & Personen",
+    "users": "Benutzer",
     "invite_user": "Person einladen",
     "user": "Benutzer",
     "role": "Rolle",
@@ -2014,8 +2017,7 @@
     "delete_user_title": "Nutzer entfernen?",
     "delete_user_confirm": "Möchtest du {{email}} wirklich entfernen? Die Person verliert dadurch den Zugriff auf diese Installation.",
     "loading_users": "Personen werden geladen …",
-    "system_tenants": "Mandantenverwaltung",
-    "system_administration": "Systemverwaltung",
+    "system_tenants": "Mandanten",
     "tenant_management": "Mandantenverwaltung",
     "unlink": "Verknüpfung aufheben",
     "tenants": {
@@ -2096,8 +2098,6 @@
     "link_new_record_help": "{{email}} mit einer klinischen Patienten- oder Arztakte verknüpfen.",
     "role_updated": "Zugriffsstufe aktualisiert.",
     "role_update_failed": "Zugriffsstufe konnte nicht aktualisiert werden.",
-    "system_settings": "Systemeinstellungen",
-    "tenant_settings": "Mandanteneinstellungen",
     "api_clients": "API-Clients",
     "security_policy": "Sicherheitsrichtlinie",
     "audit_viewer": "Audit-Protokoll",
@@ -2205,7 +2205,8 @@
     "tenant_expires_days": "Läuft ab (Tage)",
     "tenant_no_audit": "Keine Audit-Einträge",
     "tenant_filter_action_placeholder": "Nach Aktion filtern (z. B. tenant.update)",
-    "oauth_secret_once": "Das client_secret wird nach der Erstellung nur einmal angezeigt. Bewahren Sie es sicher auf – Sie benötigen es für den Aufruf von POST /api/v1/oauth/token."
+    "oauth_secret_once": "Das client_secret wird nach der Erstellung nur einmal angezeigt. Bewahren Sie es sicher auf – Sie benötigen es für den Aufruf von POST /api/v1/oauth/token.",
+    "catalog_import": "Katalogimport"
   },
   "access": {
     "accept": "Akzeptieren",
@@ -2752,10 +2753,14 @@
     "cost_delete_failed": "Die Preisüberschreibung konnte nicht gelöscht werden.",
     "cost_intro": "Die Kosten werden zum Zeitpunkt des Aufrufs anhand des dann geltenden Preises erfasst. Für Aufrufe ohne bekannten Preis werden keine Kosten angesetzt – sie werden niemals mit 0 $ angezeigt.",
     "cost_select_tenant": "Wählen Sie einen Mandantenkontext aus, um KI-Kostendaten anzuzeigen.",
-    "back_to_app": "Zurück zur App",
-    "back_to_admin": "Zurück zur Admin-Startseite",
     "nav_aria": "Einstellungsbereiche",
-    "admin_nav": "Admin-Navigation"
+    "nav_data_cost": "Daten & Kosten",
+    "nav_section_general": "Allgemein",
+    "nav_section_ai_data": "KI & Daten",
+    "nav_section_content_integrations": "Inhalte & Integrationen",
+    "nav_section_instance": "Instanz",
+    "nav_section_content": "Inhalte",
+    "nav_section_integrations": "Integrationen"
   },
   "account": {
     "mrn": "MRN",
@@ -3284,7 +3289,8 @@
         "first_patient": "Wer wohnt hier?",
         "first_doctor": "Ihr Hausarzt",
         "ai_config": "KI konfigurieren",
-        "member_invited": "Mitglied einladen"
+        "member_invited": "Mitglied einladen",
+        "catalog_status": "Klinischer Katalog"
       },
       "system": {
         "first_tenant": "Mandant erstellen",
@@ -3315,7 +3321,7 @@
     "recheck": "Erneut prüfen",
     "minimize": "Minimieren",
     "role": {
-      "title": "Einrichtung",
+      "title": "Einrichtungsassistent",
       "group_label": "Dein Konto"
     },
     "next": "Weiter",
@@ -3359,7 +3365,8 @@
       "patient__insurance_provider": "Krankenversicherung der Patientin oder des Patienten erfassen.",
       "patient__allergies": "Bekannte Allergien erfassen.",
       "patient__current_medications": "Aktuelle Medikamente hinzufügen.",
-      "patient__current_events": "Laufende klinische Ereignisse und Erkrankungen dokumentieren."
+      "patient__current_events": "Laufende klinische Ereignisse und Erkrankungen dokumentieren.",
+      "tenant__catalog_status": "Prüfe, ob der gemeinsame klinische Katalog installiert ist. Ein Systemadministrator installiert ihn für alle Mandanten; mandantenspezifische Ergänzungen kannst du in den Seed-Quellen verwalten oder hinzufügen."
     },
     "exit_wizard": "Assistenten beenden",
     "open_full_wizard": "Vollständigen Assistenten öffnen",
@@ -3393,6 +3400,11 @@
       "female": "Weiblich",
       "other": "Andere",
       "unknown": "Unbekannt"
+    },
+    "tenant_catalog": {
+      "installed": "Der gemeinsame klinische Katalog ist installiert.",
+      "missing": "Der gemeinsame klinische Katalog wurde noch nicht installiert. Bitte einen Systemadministrator, ihn zu installieren, bevor klinische Datensätze hinzugefügt werden.",
+      "action": "Mandanten-Seed-Quellen verwalten"
     }
   },
   "patient_form": {
@@ -3496,13 +3508,13 @@
     },
     "nav": "Seed-Quellen",
     "title": "Seed-Quellen",
-    "subtitle": "Quellen für Pakete sind mit einem Digest versehen, von Admins freigegeben und werden mit vollständiger Herkunftsdokumentation angewendet.",
+    "subtitle": "Importiere kuratierte Gesundheitsinhalte aus Dateien, Git-Repositorys oder Registries. Jedes Paket wird geprüft und freigegeben, bevor es den Katalog ändert.",
     "add": "Quelle hinzufügen",
     "download": "Seed-Paket herunterladen",
     "export_started": "Download des Seed-Pakets gestartet.",
     "load_failed": "Seed-Quellen konnten nicht geladen werden.",
     "action_failed": "Aktion fehlgeschlagen.",
-    "synced": "Synchronisierung abgeschlossen — ein neuer Digest wird als ausstehende Version übernommen.",
+    "synced": "Synchronisierung abgeschlossen — eine neue Version wartet auf Prüfung.",
     "disabled_toast": "Quelle deaktiviert.",
     "enabled_toast": "Quelle aktiviert.",
     "empty_tenant": "Noch keine Overlay-Quellen für diesen Mandanten.",
@@ -3525,7 +3537,7 @@
       "update_available": "Update verfügbar — Ihre Änderungen bleiben erhalten, bis Sie es übernehmen",
       "conflict_reason": "Konflikt",
       "approve": "Genehmigen",
-      "approved": "Version mit exakt diesem Digest genehmigt.",
+      "approved": "Version freigegeben — wende sie an, um den Katalog zu aktualisieren.",
       "reject": "Ablehnen",
       "rejected": "Version abgelehnt.",
       "reject_title": "Diese Version ablehnen?",
@@ -3544,32 +3556,44 @@
       "back": "Zurück",
       "plan": "Gespeicherter Plan",
       "items": "Elemente",
-      "partial": "teilweise",
+      "partial": "Teilweise",
       "partial_hint": "Einige Elemente sind fehlgeschlagen – beim erneuten Anwenden werden genau diese erneut versucht.",
       "reapply": "Erneut anwenden"
     },
     "wizard": {
       "title": "Seed-Quelle hinzufügen",
-      "subtitle": "Ein Paket ist per Digest festgeschrieben, von Admins freigegeben und wird mit vollständigem Herkunftsnachweis angewendet.",
+      "subtitle": "Wähle aus, woher das Paket stammt. Nichts ändert sich am Katalog, bis du es prüfst und freigibst.",
       "kind": "Typ",
       "uri": "URL (nur HTTPS)",
-      "ref": "Festgelegte Referenz (Tag/Commit)",
+      "ref": "Ref (Tag, Branch oder Commit)",
       "subpath": "Unterpfad im Repository",
-      "secret_slot": "Geheimnis-Slot (Schlüsselbund-Referenz — kein Token)",
+      "secret_slot": "Anmeldedaten-Slot (optional)",
       "priority": "Priorität",
-      "priority_band_system": "Systembereich: 0–199 (gebündelte Referenzen: 0)",
+      "priority_band_system": "Systembereich: 0–199",
       "priority_band_tenant": "Mandantenbereich: 200–999",
       "scope": "Geltungsbereich",
       "operator_import": "Betreiber-Import (eigene Lizenz)",
-      "operator_import_hint": "Akzeptiert die eigene Lizenz dieser Quelle außerhalb der öffentlichen Positivliste. Das Paket muss weiterhin notices[] und ein vollständiges third_party[] enthalten; Pfadsicherheit, Digests und Obergrenzen werden niemals aufgehoben.",
+      "operator_import_hint": "Erlaube die eigene Lizenz dieser Quelle, auch wenn sie nicht auf der öffentlichen Zulassungsliste steht. Das Paket muss weiterhin notices[] und third_party[] enthalten; Sicherheitsprüfungen, Digests und Grenzen gelten weiterhin.",
       "first_pack": "Erstes Paket (vorerst optional)",
-      "upload_hint": "Ein vollständiges Paket-ZIP (manifest.json + items/) oder eine einzelne JSON-Datei mit einem Element. Der ausgelesene Digest wird als ausstehende Version gespeichert.",
+      "upload_hint": "Ein vollständiges Paket-ZIP (manifest.json + items/) oder eine einzelne JSON-Elementdatei. Es wird als ausstehende Version zur Prüfung registriert.",
       "pack_id": "Paket-ID (bei Upload einzelner Dateien)",
       "pack_version": "Paketversion",
       "create": "Quelle registrieren",
       "create_and_upload": "Quelle registrieren und Paket hochladen",
       "created": "Quelle registriert.",
-      "failed": "Quelle konnte nicht registriert werden."
+      "failed": "Quelle konnte nicht registriert werden.",
+      "kind_file_hint": "Lade ein Seed-Paket von deinem Computer hoch.",
+      "kind_git_hint": "Rufe ein Seed-Paket über HTTPS aus einem Git-Repository ab.",
+      "kind_registry_hint": "Rufe ein Seed-Paketarchiv über eine HTTPS-URL ab.",
+      "use_official": "Offizielles Repository verwenden",
+      "use_official_hint": "Füllt URL, Release-Tag und Paketordner des offiziellen Repositorys aus.",
+      "ref_hint": "Leer lassen, um den Standardbranch des Repositorys zu verwenden.",
+      "subpath_hint": "Ordner mit manifest.json, z. B. packs/neuronection/health-core-catalog.",
+      "secret_slot_hint": "Name eines serverseitigen Geheimnis-Slots für private Quellen. Füge hier niemals ein Token ein.",
+      "priority_note": "Wird für einzelne Datei-Uploads verwendet; höhere Zahlen haben Vorrang. Vollständige Pakete legen ihre eigene Priorität fest.",
+      "scope_hint": "Systemquellen werden von allen Mandanten geteilt; Mandanten-Overlays erweitern nur deinen eigenen Mandanten.",
+      "retry_hint": "Quelle erstellt. Versuche erneut, ihr Paket abzurufen, oder schließe dieses Fenster und füge eine andere Quelle hinzu.",
+      "created_pending": "Quelle registriert — ausstehende Version bereit zur Prüfung."
     },
     "retired_toast": "Quelle stillgelegt – ihre Einträge werden ebenfalls stillgelegt, sofern sie nicht anderweitig bereitgestellt werden.",
     "revoked_toast": "Version widerrufen – die zuvor genehmigte Version wurde wieder angewendet.",
@@ -3586,7 +3610,7 @@
     "check_updates": "Nach Updates suchen",
     "check_updates_title": "Nach Updates suchen",
     "check_failed": "Suche nach Updates fehlgeschlagen.",
-    "pinned": "Tag angeheftet — der neue Digest wird als ausstehende Version registriert.",
+    "pinned": "Version ausgewählt — der neue Digest wird als ausstehende Version zur Prüfung registriert.",
     "pin_failed": "Das Anheften wurde abgelehnt.",
     "current_pin": "Aktueller Pin",
     "behind_baseline": "Hinter der Basislinie",
@@ -3595,7 +3619,7 @@
     "no_updates": "Keine neueren Release-Tags gefunden.",
     "no_updates_hint": "Die Quelle ist auf dem Stand oder vor allen veröffentlichten vYYYY.MM.DD[.N]-Tags.",
     "newer_tag": "Neuerer Tag",
-    "pin": "Anheften",
+    "pin": "Diese Version verwenden",
     "truncated": "Nur die neuesten Kandidaten werden angezeigt; nach dem Anheften erneut prüfen.",
     "digest": "Prüfsumme",
     "sync_now": "Jetzt synchronisieren",
@@ -3607,11 +3631,53 @@
     "enable": "Aktivieren",
     "retire": "Stilllegen",
     "retire_title": "Diese Quelle stilllegen?",
-    "retire_message": "Ihre Einträge werden stillgelegt, sofern sie nicht anderweitig bereitgestellt werden (Einträge mit Patientenbezug bleiben erhalten). Einträge werden niemals gelöscht.",
+    "retire_message": "Diese Quelle stellt keine Elemente mehr bereit. Elemente, die nur diese Quelle bereitstellt, werden archiviert; Patientendatensätze und andere referenzierte Zeilen bleiben erhalten. Eine zurückgezogene Quelle kann nicht wieder aktiviert werden.",
     "revoke": "Widerrufen",
     "revoke_title": "Diese Version widerrufen?",
     "revoke_message": "Die zuvor genehmigte Version wird erneut angewendet und stellt wieder her, was diese Version stillgelegt hat.",
-    "empty": "Noch keine weiteren Quellen außer dem mitgelieferten Paket."
+    "empty": "Noch keine Seed-Quellen hinzugefügt.",
+    "retired": "Zurückgezogen",
+    "snapshot_discovery_only": "Nur zur Information — in diesem Build nicht installierbar.",
+    "no_current_pin": "Noch keine Version registriert",
+    "latest_tag": "Neueste Veröffentlichung",
+    "status_pending": "Prüfung ausstehend",
+    "status_approved": "Freigegeben",
+    "status_rejected": "Abgelehnt",
+    "status_revoked": "Widerrufen",
+    "run_status_ok": "OK",
+    "run_status_partial": "Teilweise",
+    "run_status_failed": "Fehlgeschlagen",
+    "run_status_conflicted": "Konflikt",
+    "run_status_running": "Läuft",
+    "run_mode_plan": "Plan",
+    "run_mode_apply": "Anwenden",
+    "errors": {
+      "PRIORITY_MISMATCH": "Die Priorität dieses Pakets stimmt nicht mit der festgelegten Priorität dieser Quelle überein. Erstelle eine neue Quelle oder verwende ein Paket mit derselben Priorität.",
+      "SCOPE_MISMATCH": "Dieses Paket gilt für einen anderen Bereich (System oder Mandant) als diese Quelle.",
+      "PACK_NOT_FOUND": "Unter der URL, dem Tag oder dem Unterpfad dieser Quelle wurde kein Seed-Paket gefunden.",
+      "PACK_INVALID": "Das Paket ist ungültig: {{message}}",
+      "SECRET_MISSING": "Für den Anmeldedaten-Slot dieser Quelle ist kein Geheimnis konfiguriert.",
+      "DIGEST_DRIFT": "Der Inhalt der Quelle hat sich geändert, nachdem sein Digest festgelegt wurde. Prüfe auf Updates und wähle die Version erneut.",
+      "VERSION_MISMATCH": "Das Paket hat sich seit der Vorschau geändert. Zeige die Vorschau vor der Installation erneut an.",
+      "SOURCE_RETIRED": "Diese Quelle ist zurückgezogen und kann nicht aktiviert werden. Erstelle stattdessen eine neue Quelle.",
+      "THROTTLED": "Diese Quelle wurde erst kürzlich synchronisiert. Versuche es gleich noch einmal.",
+      "SOURCE_NOT_FOUND": "Diese Quelle existiert nicht mehr.",
+      "URI_INVALID": "Die URL muss eine gültige HTTPS-Adresse sein.",
+      "REF_INVALID": "Die Ref ist kein gültiges Tag, kein gültiger Branch oder Commit.",
+      "SUBPATH_INVALID": "Der Unterpfad ist kein gültiger Ordner im Repository.",
+      "INVALID_PRIORITY": "Die Priorität liegt außerhalb des zulässigen Bereichs für diesen Bereich.",
+      "INVALID_KIND": "Dieser Quelltyp wird nicht unterstützt.",
+      "INVALID_SCOPE": "Dieser Bereich ist für diese Quelle ungültig.",
+      "FORBIDDEN_SCOPE": "Du hast keine Berechtigung, Quellen in diesem Bereich zu verwalten.",
+      "FORBIDDEN_SECRET_SLOT": "Dieser Anmeldedaten-Slot kann für diese Quelle nicht verwendet werden.",
+      "TENANT_SOURCE_LIMIT": "Zu viele Mandantenquellen. Deaktiviere oder ziehe eine zurück, bevor du eine weitere hinzufügst.",
+      "UPLOAD_TOO_LARGE": "Das hochgeladene Paket ist zu groß.",
+      "BUNDLED_IMMUTABLE": "Die frühere integrierte Quelle kann nicht geändert werden.",
+      "VERSION_NOT_APPROVED": "Diese Version muss freigegeben werden, bevor sie angewendet werden kann.",
+      "VERSION_NOT_PENDING": "Diese Version wartet nicht mehr auf Prüfung.",
+      "ALREADY_RUNNING": "Für diese Quelle läuft bereits eine andere Anwendung. Versuche es gleich noch einmal.",
+      "CATALOG_REQUIRED": "Installiere einen aktiven klinischen Katalog, bevor du klinische Änderungen vornimmst."
+    }
   },
   "step_up": {
     "title": "Identität bestätigen",

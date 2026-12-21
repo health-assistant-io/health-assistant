@@ -1260,3 +1260,130 @@ async def test_uploaded_notice_is_stored_and_re_read_from_the_cache(
         assert "NOTICE" not in files
     finally:
         await _cleanup_source(source["id"])
+
+
+@pytest.mark.asyncio
+async def test_retire_api_marks_retired_and_enable_is_refused(
+    async_client: AsyncClient, system_admin_headers
+):
+    created = await async_client.post(
+        "/api/v1/admin/seed-sources",
+        headers=system_admin_headers,
+        json={
+            "kind": "git",
+            "priority": 100,
+            "scope": "system",
+            "uri": "https://github.com/org/retire-api-test.git",
+            "ref_spec": "v1.0.0",
+            "subpath": "packs/core",
+        },
+    )
+    assert created.status_code == 201, created.text
+    source_id = created.json()["id"]
+    try:
+        retired = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source_id}/retire",
+            headers=system_admin_headers,
+        )
+        assert retired.status_code == 200, retired.text
+        body = retired.json()
+        assert body["source"]["retired"] is True
+        assert body["source"]["enabled"] is False
+
+        enabled = await async_client.post(
+            f"/api/v1/admin/seed-sources/{source_id}/enable",
+            headers=system_admin_headers,
+        )
+        assert enabled.status_code == 409, enabled.text
+        assert enabled.json()["detail"]["code"] == "SOURCE_RETIRED"
+    finally:
+        await _cleanup_source(source_id)
+
+
+@pytest.mark.asyncio
+async def test_install_default_preview_keeps_retired_default_and_apply_restores(
+    async_client: AsyncClient, system_admin_headers, tmp_path, monkeypatch
+):
+    from app.core import tenant_context
+    from app.models.fhir.medication import MedicationCatalog
+    from app.services.seed import sources_service
+    from app.services.seed.default_source import ensure_default_source
+
+    await _delete_default_source_rows()
+    await _cleanup_medication("medication:fixture-default-med")
+    _write_baked_bundle(tmp_path / "bundle")
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    actor = SimpleNamespace(role=Role.SYSTEM_ADMIN, user_id=None, tenant_id=None)
+
+    with tenant_context.system_scope("test:retired-default-setup"):
+        async with AsyncSessionLocal() as session:
+            source = await ensure_default_source(session)
+            source.retired = True
+            source.enabled = False
+            await session.commit()
+            source_id = str(source.id)
+
+    try:
+        with tenant_context.system_scope("test:retired-default-preview"):
+            async with AsyncSessionLocal() as session:
+                preview = await sources_service.install_default(session, actor=actor, apply=False)
+                await session.commit()
+        assert preview["status"] == "preview"
+        assert preview["source"]["retired"] is True
+        assert preview["source"]["enabled"] is False
+        async with AsyncSessionLocal() as db:
+            row = await db.get(SeedSource, uuid.UUID(source_id))
+            assert row is not None and row.retired is True and row.enabled is False
+
+        listed = await async_client.get("/api/v1/admin/seed-sources", headers=system_admin_headers)
+        assert listed.status_code == 200, listed.text
+        assert any(
+            item.get("synthetic") and item.get("installable") is True for item in listed.json()
+        ), "a retired default must expose the installable tile again"
+
+        with tenant_context.system_scope("test:retired-default-apply"):
+            async with AsyncSessionLocal() as session:
+                installed = await sources_service.install_default(
+                    session,
+                    actor=actor,
+                    apply=True,
+                    version_id=preview["version"]["id"],
+                    digest=preview["version"]["digest"],
+                )
+                await session.commit()
+        assert installed["status"] == "installed"
+        async with AsyncSessionLocal() as db:
+            row = await db.get(SeedSource, uuid.UUID(source_id))
+            assert row is not None
+            assert row.retired is False and row.enabled is True
+            med = (
+                await db.execute(
+                    select(MedicationCatalog).where(
+                        MedicationCatalog.seed_key == "medication:fixture-default-med"
+                    )
+                )
+            ).scalar_one_or_none()
+            assert med is not None
+    finally:
+        await _cleanup_medication("medication:fixture-default-med")
+        await _cleanup_source(source_id)
+
+
+@pytest.mark.asyncio
+async def test_install_default_refuses_a_nonzero_baked_priority(tmp_path, monkeypatch):
+    from app.core import tenant_context
+    from app.services.seed import sources_service
+    from app.services.seed.sources_service import SeedSourceError
+
+    await _delete_default_source_rows()
+    _write_baked_bundle(tmp_path / "bundle", priority=5, role=None)
+    monkeypatch.setenv("HA_SEED_BUNDLE_DIR", str(tmp_path / "bundle"))
+    actor = SimpleNamespace(role=Role.SYSTEM_ADMIN, user_id=None, tenant_id=None)
+
+    with tenant_context.system_scope("test:default-priority"):
+        async with AsyncSessionLocal() as session:
+            with pytest.raises(SeedSourceError) as exc:
+                await sources_service.install_default(session, actor=actor, apply=False)
+            await session.rollback()
+    assert exc.value.code == "PRIORITY_MISMATCH"
+    await _delete_default_source_rows()

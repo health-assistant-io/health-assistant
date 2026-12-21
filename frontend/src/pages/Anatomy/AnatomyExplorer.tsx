@@ -244,7 +244,7 @@ export const AnatomyExplorer: React.FC = () => {
           )}
           {isAdmin && (
             <button
-              onClick={() => navigate('/admin/anatomy-atlas')}
+              onClick={() => navigate('/admin/system/anatomy-atlas')}
               title={t('anatomy.atlas_manager', { defaultValue: 'Atlas Manager' })}
               className="flex items-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted rounded-xl text-xs font-black uppercase tracking-widest hover:bg-gray-200 dark:hover:bg-dark-border transition-colors"
             >

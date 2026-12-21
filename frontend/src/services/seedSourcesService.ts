@@ -59,6 +59,8 @@ export interface SeedSource {
   priority: number;
   scope: SeedSourceScope;
   enabled: boolean;
+  /** Terminal retired state (distinct from a temporary disable). */
+  retired?: boolean;
   /** SYSTEM_ADMIN-only waiver of the public pack-licence allowlist. */
   operator_import: boolean;
   auth_secret_ref: string | null;

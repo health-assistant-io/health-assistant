@@ -189,6 +189,7 @@ async def test_admin_role_has_org_patient_doctor_steps():
         steps = await service.get_role_checklist(token)
     ids = {s.id for s in steps}
     assert {
+        "tenant.catalog_status",
         "tenant.first_org",
         "tenant.first_patient",
         "tenant.first_doctor",
@@ -217,6 +218,33 @@ async def test_system_admin_role_has_system_steps():
     } <= ids
 
     await _cleanup(("users", user_id), ("tenants", tenant_id))
+
+
+@pytest.mark.asyncio
+async def test_tenant_catalog_status_tracks_the_active_catalog_under_system_scope():
+    """A tenant ADMIN sees the shared catalog fact despite tenant RLS."""
+    disabled_source_ids = await _disable_active_catalogs()
+    tenant_id, user_id = await _make_tenant_and_user(Role.ADMIN)
+    token = _make_token(Role.ADMIN, user_id, tenant_id)
+    try:
+        async with AsyncSessionLocal() as session:
+            steps = await SetupChecklistService(session).get_role_checklist(token)
+        by_id = {s.id: s for s in steps}
+        step = by_id["tenant.catalog_status"]
+        assert step.completed is False
+        assert step.optional is True
+        assert step.payload_hint and step.payload_hint.get("route") == "/admin/tenant/seed-sources"
+
+        source_id, version_id = await _install_active_catalog_fixture()
+        try:
+            async with AsyncSessionLocal() as session:
+                steps = await SetupChecklistService(session).get_role_checklist(token)
+            assert {s.id: s.completed for s in steps}["tenant.catalog_status"] is True
+        finally:
+            await _cleanup_active_catalog(source_id, version_id)
+    finally:
+        await _cleanup(("users", user_id), ("tenants", tenant_id))
+        await _restore_enabled_catalogs(disabled_source_ids)
 
 
 @pytest.mark.asyncio

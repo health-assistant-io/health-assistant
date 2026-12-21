@@ -99,6 +99,7 @@ function sourceRow(overrides: Partial<SeedSource> = {}): SeedSource {
     priority: 100,
     scope: 'system',
     enabled: true,
+    retired: false,
     operator_import: false,
     auth_secret_ref: 'github-read',
     current_version_id: 'ver-1',
@@ -346,13 +347,19 @@ describe('SeedSources', () => {
       truncated: false,
     };
     mocked.checkSeedSourceUpdates.mockResolvedValue(check);
+    const pinnedSource = sourceRow({
+      ref_spec: 'v2026.12.03',
+      versions: [versionRow('ver-new')],
+    });
     mocked.pinSeedSource.mockResolvedValue({
-      source: sourceRow(),
+      source: pinnedSource,
       sync: { status: 'registered' },
       version: versionRow('ver-new'),
       digest: 'd'.repeat(64),
       commit: 'c'.repeat(40),
     });
+    mocked.planSeedVersion.mockResolvedValue(planDoc());
+    mocked.listSeedSources.mockResolvedValueOnce([sourceRow()]).mockResolvedValue([pinnedSource]);
 
     render(<SeedSources scope="system" />);
     await user.click(await screen.findByRole('button', { name: 'Check for updates' }));
@@ -360,7 +367,7 @@ describe('SeedSources', () => {
     expect(await screen.findByText('v2026.12.03')).toBeInTheDocument();
     expect(screen.getByText('acme-catalog v2026.12.03')).toBeInTheDocument();
     expect(screen.getByText('dddddddddd…')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Pin' }));
+    await user.click(screen.getByRole('button', { name: 'Use this version' }));
 
     await waitFor(() =>
       expect(mocked.pinSeedSource).toHaveBeenCalledWith('src-1', {
@@ -369,6 +376,48 @@ describe('SeedSources', () => {
         pack_id: 'acme-catalog',
       }),
     );
+    // Pin opens the plan preview for the freshly registered pending version.
+    expect(await screen.findByText('medication:aspirin')).toBeInTheDocument();
+    expect(mocked.planSeedVersion).toHaveBeenCalledWith('ver-new');
+  });
+
+  it('shows a refused pin error inside the open updates modal', async () => {
+    const user = userEvent.setup();
+    mocked.checkSeedSourceUpdates.mockResolvedValue({
+      source_id: 'src-1',
+      uri: 'https://github.com/org/catalog-packs.git',
+      current_ref: null,
+      current_version: null,
+      current_digest: null,
+      baseline: null,
+      behind_baseline: false,
+      behind_baseline_reason: null,
+      digest_drift: false,
+      candidates: [
+        {
+          tag: 'v2026.12.03',
+          commit: 'c'.repeat(40),
+          version: '2026.12.03',
+          pack_id: 'acme-catalog',
+          pack_path: 'packs/org/catalog',
+          digest: 'd'.repeat(64),
+          published_digest: `sha256:${'d'.repeat(64)}`,
+          role: 'catalog',
+          same_version: false,
+          digest_changed: false,
+        },
+      ],
+      errors: [],
+      truncated: false,
+    });
+    mocked.pinSeedSource.mockRejectedValue({
+      response: { data: { detail: { code: 'DIGEST_DRIFT', message: 'upstream moved' } } },
+    });
+    render(<SeedSources scope="system" />);
+    await user.click(await screen.findByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText('v2026.12.03')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use this version' }));
+    expect(await screen.findAllByText(/DIGEST_DRIFT: upstream moved/)).toHaveLength(2);
   });
 
 
@@ -523,7 +572,7 @@ describe('SeedSources', () => {
     render(<SeedSources scope="system" />);
 
     expect(await screen.findByText('default-catalog v1.0.0')).toBeInTheDocument();
-    expect(screen.getAllByText('Available').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Available')).toHaveLength(1);
     expect(screen.getByText('NOTICE.md')).toBeInTheDocument();
     expect(screen.getByText('dddddddddd…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
@@ -571,7 +620,7 @@ describe('SeedSources', () => {
 
     render(<SeedSources scope="system" />);
 
-    expect((await screen.findAllByText('Available')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Available')).length).toBe(1);
     expect(screen.queryByText('Provisional — not yet published')).not.toBeInTheDocument();
     expect(screen.getByText('health-core-catalog v1.0.2')).toBeInTheDocument();
     expect(
@@ -583,6 +632,23 @@ describe('SeedSources', () => {
     expect(
       screen.queryByRole('button', { name: 'Install default catalog' }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Discovery only — not installable in this build.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a retired source as Retired with only History — no Enable or Retire', async () => {
+    mocked.listSeedSources.mockResolvedValue([
+      sourceRow({ enabled: false, retired: true }),
+    ]);
+    render(<SeedSources scope="system" />);
+
+    expect(await screen.findByText('Retired')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'History' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Enable' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retire' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
   });
 
   it('offers the default catalog update and only applies it on click', async () => {

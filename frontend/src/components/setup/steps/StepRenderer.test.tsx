@@ -65,6 +65,27 @@ describe('StepRenderer', () => {
     expect(screen.getByText(/Completed — you can review/i)).toBeInTheDocument();
   });
 
+  it('renders the tenant catalog status step with its seed-sources link', () => {
+    const onNavigate = vi.fn();
+    render(
+      <StepRenderer
+        step={makeStep({
+          id: 'tenant.catalog_status',
+          kind: 'derived',
+          completed: false,
+          optional: true,
+          payload_hint: { route: '/admin/tenant/seed-sources' },
+        })}
+        title="Clinical catalog"
+        description="Shared catalog status"
+        onNavigate={onNavigate}
+      />,
+    );
+    expect(screen.getByText('Clinical catalog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button'));
+    expect(onNavigate).toHaveBeenCalledWith('/admin/tenant/seed-sources');
+  });
+
   it('renders DerivedStep for kind=derived', () => {
     render(
       <StepRenderer

@@ -116,7 +116,7 @@ Working from a clone runs the same installer against the repo layout:
 
 3. **Create your admin account (first-run setup wizard):**
 
-   Open the app URL the installer prints. On a fresh install the app detects that no admin exists and redirects you to the **setup wizard** instead of the login screen. Fill in the **organization name**, and choose an **admin email and password**.
+   Open the app URL the installer prints. On a fresh install the app detects that no admin exists and redirects you to the **setup wizard** instead of the login screen. Fill in the **organization name**, and choose an **admin email and password**. After the account is created you continue directly into the guided setup checklist, including the **Install the catalog** step.
 
    > **There are no default login credentials.** The email and password you enter in the wizard are the ones you sign in with from then on.
 

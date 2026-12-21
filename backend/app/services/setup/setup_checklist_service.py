@@ -23,6 +23,8 @@ Role steps:
 - ``tenant.first_patient``       (ADMIN/MANAGER) — ≥1 patient in tenant.
 - ``tenant.first_doctor``        (ADMIN/MANAGER) — ≥1 doctor in tenant.
 - ``tenant.first_org``           (ADMIN/MANAGER) — ≥1 organization in tenant.
+- ``tenant.catalog_status``      (ADMIN) — whether the shared system catalog
+  is installed (read under system scope; optional; links to tenant sources).
 - ``tenant.ai_config``           (ADMIN/MANAGER) — a USER or TENANT scoped
   ``AITaskAssignment`` is active for the 'ocr' or any task in this tenant.
 - ``tenant.member_invited``      (ADMIN/MANAGER) — ≥2 users in tenant.
@@ -210,6 +212,32 @@ async def _user_linked_self_patient(db, user, scope) -> StepResult:
         "redirect",
         completed=(count or 0) > 0,
         payload_hint={"route": "/patients?link=patient"},
+    )
+
+
+async def _tenant_catalog_status(db, user, scope) -> StepResult:
+    """The shared clinical catalog status for tenant admins.
+
+    Installing the default catalog is a SYSTEM_ADMIN operation, so a tenant
+    admin sees the read-only fact (read under the system scope, never through
+    the tenant's RLS view) and can still open tenant seed sources for overlay
+    additions. Optional so an uninstalled system catalog never blocks the
+    tenant admin's own onboarding.
+    """
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+    from app.services.seed.catalog_admin_service import catalog_is_empty
+
+    with tenant_context.system_scope("setup:tenant-catalog-status"):
+        async with AsyncSessionLocal() as system_db:
+            empty = await catalog_is_empty(system_db)
+    return _step(
+        "tenant.catalog_status",
+        "setup.steps.tenant.catalog_status",
+        "derived",
+        completed=not empty,
+        optional=True,
+        payload_hint={"route": "/admin/tenant/seed-sources"},
     )
 
 
@@ -467,6 +495,7 @@ ROLE_CHECKLISTS: dict[Role, tuple[StepEvaluator, ...]] = {
         _system_integrations_review,
     ),
     Role.ADMIN: (
+        _tenant_catalog_status,
         _tenant_first_org,
         _tenant_first_patient,
         _tenant_first_doctor,

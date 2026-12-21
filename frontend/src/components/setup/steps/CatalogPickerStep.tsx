@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { AlertTriangle, CheckCircle2, Download, FolderInput, PackageCheck } from 'lucide-react';
 import { Button, ErrorBanner } from '@neuronection/assistant-ui';
+import { seedErrorText } from '../../../utils/seedErrors';
 import type { SetupStep } from '../../../types/setup';
 import {
   getCatalogStatus,
@@ -73,7 +74,7 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
       setError(null);
     } catch (err) {
       const typed = seedApiError(err);
-      setError(typed?.message ?? t('seed_sources.load_failed', 'Failed to load the seed sources.'));
+      setError(typed ? seedErrorText(typed, t) : t('seed_sources.load_failed', 'Failed to load the seed sources.'));
     } finally {
       setLoading(false);
     }
@@ -120,8 +121,9 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
     } catch (err) {
       const typed = seedApiError(err);
       setError(
-        typed?.message ??
-          t('seed_sources.catalog.preview_failed', 'Could not prepare the catalog preview.'),
+        typed
+          ? seedErrorText(typed, t)
+          : t('seed_sources.catalog.preview_failed', 'Could not prepare the catalog preview.'),
       );
     } finally {
       setInstalling(false);
@@ -144,8 +146,9 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
     } catch (err) {
       const typed = seedApiError(err);
       setError(
-        typed?.message ??
-          t('seed_sources.catalog.install_failed', 'Could not install the default catalog.'),
+        typed
+          ? seedErrorText(typed, t)
+          : t('seed_sources.catalog.install_failed', 'Could not install the default catalog.'),
       );
     } finally {
       setInstalling(false);

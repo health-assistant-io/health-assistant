@@ -4,6 +4,7 @@ import { RedirectStep } from './RedirectStep';
 import { DerivedStep } from './DerivedStep';
 import { GuidedExternalStep } from './GuidedExternalStep';
 import { CatalogPickerStep } from './CatalogPickerStep';
+import { TenantCatalogStep } from './TenantCatalogStep';
 
 export interface StepRendererProps {
   step: SetupStep;
@@ -46,6 +47,16 @@ export const StepRenderer: React.FC<StepRendererProps> = ({
   if (step.id === 'system.catalog_seeded') {
     return (
       <CatalogPickerStep
+        step={step}
+        title={title}
+        description={description}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+  if (step.id === 'tenant.catalog_status') {
+    return (
+      <TenantCatalogStep
         step={step}
         title={title}
         description={description}

@@ -158,8 +158,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   name bidi handling (`dir="auto"` editor inputs, `<bdi>` in library cards/
   switcher/PendingStrip) and six-locale copy.
 
+### Changed
+
+- **Administration navigation split into Tenant Settings and System Settings.**
+  The main sidebar's oversized Administration group (which mixed system and
+  tenant settings with clinical pages) is replaced by two scope hubs with
+  persistent, sectioned SettingsShell navigation: **Tenant Settings**
+  (General / AI & Data / Content & Integrations, role- and permission-filtered
+  for ADMIN, MANAGER and SYSTEM_ADMIN) and **System Settings** (Instance /
+  Content / AI & Data / Integrations, SYSTEM_ADMIN only). Every admin page —
+  including tenants, users, access, seed sources, API clients, audit and the
+  legacy catalog import — now renders inside its scope shell instead of
+  dead-end admin dashboards with only a Back button. `/patients`, `/doctors`
+  and `/organizations` live in a new **Care Directory** group so Patient
+  Record stays scoped to the selected patient;
+  `/admin/audit` and `/admin/anatomy-atlas` redirect to
+  `/admin/tenant/audit` and `/admin/system/anatomy-atlas` preserving
+  query/hash. The focused chrome's history-ish **Back to app** button is
+  replaced by a compact **layer switcher** (App · My Settings · Tenant
+  Settings · System Settings, role-gated) that remembers the last route per
+  layer and switches deterministically between layers instead of relying on
+  the previous loaded page. Six-locale copy, nav/route contract tests, and
+  focused-chrome classification updated. Sidebar selection hierarchy polish:
+  an active leaf carries the single primary pill + accent bar while its
+  ancestor group stays a calm heading row instead of a second blue selected
+  item.
+
 ### Fixed
 
+- **Implementation-evaluator follow-ups for seed sources and setup.**
+  The Add-source wizard resets registered state on Cancel and locks fields
+  after registration (no duplicate/wrong-source retry); `install-default`
+  previews no longer un-retire or enable a retired default source (only a
+  successful apply restores it, audited); a retired default exposes the
+  installable tile again while retired rows keep only History; pin failures
+  render inside the updates modal; priority adoption is committed before the
+  version flush; the default source enforces priority 0 and records coherence
+  errors; `retire_source` re-checks after lock/refresh; expanded localized
+  error coverage + local-fallback handling; zh-Hans now distinguishes
+  retired（已退役）from disabled（已停用）; migration `0052` and API/service
+  regression tests added. Six-locale copy, docs and changelog updated.
+- **Guided setup after first-run admin creation, plus tenant catalog status.**
+  `/auth/setup` now continues to `/setup/wizard` so the new SYSTEM_ADMIN lands
+  on the catalog step instead of the dashboard; the user-menu entry is labelled
+  **Setup wizard** and stays reopenable at any time (the wizard is never
+  locked). Tenant ADMINs now get an optional read-only **Clinical catalog**
+  step (evaluated under system scope, linking to tenant seed sources) that
+  shows whether the shared system catalog is installed; installation remains
+  SYSTEM_ADMIN-only. Six-locale copy, docs and tests updated.
+- **Seed-source admin UX pass.** Snapshot-only default tiles show a
+  discovery-only note instead of an empty action cell; retired sources are
+  distinct from disabled ones (migration `0052_seed_source_retired`, guarded
+  against re-enable with `SOURCE_RETIRED`) and keep only History. Version/run
+  statuses and common typed errors are localized with actionable copy; a
+  successful import or pin opens the pending plan preview; the Add-source
+  wizard hides the priority field for remote sources (manifest priority wins),
+  adds plain-language kind/field/scope hints and a one-click **Use official
+  repository** prefill from the snapshot tile, and retries reuse the created
+  source. Six-locale copy, docs and tests updated.
+- **Seed-source retire/disable/enable no longer 500 after the update.** The
+  source view now refreshes an ORM-expired `updated_at` (server-side
+  `onupdate`) through the async session before `to_dict()` instead of
+  triggering a lazy load in sync code (`MissingGreenlet`).
+- **Seed-source priority follows the first pack, and imports sync
+  themselves.** The first pack registered for a `git`/`registry`/file source
+  now adopts its manifest priority onto the source row (later packs must
+  match, `PRIORITY_MISMATCH`); the Add-source wizard syncs a new `git`/
+  `registry` source immediately so its pinned ref lands as a pending version
+  without a manual "Check for updates" step.
 - **AI provider/model conflicts, embeddings assignment and error details.** Duplicate provider names (per scope) and duplicate model ids/labels return typed `409` conflicts; the embeddings slot requires `embeddings` (not `text`) and non-chat model kinds stay slot-exclusive; multimodal embeddings models can declare `text`/`vision` input modalities; the frontend renders well-defined API error details (string, 422 array or structured message) instead of axios's generic status message.
 - **Global unit creation is SYSTEM_ADMIN-only.** `POST /api/v1/biomarkers/units`
   now returns 403 before doing any work for non-system callers instead of
