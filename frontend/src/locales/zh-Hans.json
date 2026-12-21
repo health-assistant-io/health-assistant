@@ -4166,7 +4166,7 @@
       "FORBIDDEN_SECRET_SLOT": "此凭据槽位无法用于该来源。",
       "TENANT_SOURCE_LIMIT": "租户来源过多。请先禁用或退役一个来源后再添加。",
       "UPLOAD_TOO_LARGE": "上传的数据包过大。",
-      "BUNDLED_IMMUTABLE": "旧版内置来源无法更改。",
+      "BUNDLED_IMMUTABLE": "已退役的内置来源无法更改。",
       "VERSION_NOT_APPROVED": "此版本必须先批准才能应用。",
       "VERSION_NOT_PENDING": "此版本不再等待审阅。",
       "ALREADY_RUNNING": "此来源已有另一个应用任务在运行。请稍后再试。",

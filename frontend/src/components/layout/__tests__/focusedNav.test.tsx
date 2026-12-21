@@ -170,7 +170,7 @@ describe('focused settings navigation (plan 251 §2D)', () => {
     expect(await screen.findByText('patients page')).toBeInTheDocument();
   });
 
-  it('remembers a separate last route per navigation layer and skips legacy admin paths', () => {
+  it('remembers a separate last route per navigation layer and ignores retired admin paths', () => {
     resetLayerPaths();
     expect(layerForPath('/patients/42')).toBe('app');
     expect(layerForPath('/settings/security')).toBe('user-settings');

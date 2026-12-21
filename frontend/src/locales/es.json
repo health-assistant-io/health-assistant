@@ -3740,7 +3740,7 @@
       "FORBIDDEN_SECRET_SLOT": "Esta ranura de credenciales no se puede usar para esta fuente.",
       "TENANT_SOURCE_LIMIT": "Demasiadas fuentes de inquilino. Desactiva o retira una antes de añadir otra.",
       "UPLOAD_TOO_LARGE": "El paquete subido es demasiado grande.",
-      "BUNDLED_IMMUTABLE": "La fuente integrada anterior no se puede modificar.",
+      "BUNDLED_IMMUTABLE": "La fuente integrada retirada no se puede modificar.",
       "VERSION_NOT_APPROVED": "Esta versión debe aprobarse antes de aplicarla.",
       "VERSION_NOT_PENDING": "Esta versión ya no está pendiente de revisión.",
       "ALREADY_RUNNING": "Ya hay otra aplicación en curso para esta fuente. Inténtalo de nuevo en breve.",

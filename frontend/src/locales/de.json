@@ -4178,7 +4178,7 @@
       "FORBIDDEN_SECRET_SLOT": "Dieser Anmeldedaten-Slot kann für diese Quelle nicht verwendet werden.",
       "TENANT_SOURCE_LIMIT": "Zu viele Mandantenquellen. Deaktiviere oder ziehe eine zurück, bevor du eine weitere hinzufügst.",
       "UPLOAD_TOO_LARGE": "Das hochgeladene Paket ist zu groß.",
-      "BUNDLED_IMMUTABLE": "Die frühere integrierte Quelle kann nicht geändert werden.",
+      "BUNDLED_IMMUTABLE": "Die zurückgezogene integrierte Quelle kann nicht geändert werden.",
       "VERSION_NOT_APPROVED": "Diese Version muss freigegeben werden, bevor sie angewendet werden kann.",
       "VERSION_NOT_PENDING": "Diese Version wartet nicht mehr auf Prüfung.",
       "ALREADY_RUNNING": "Für diese Quelle läuft bereits eine andere Anwendung. Versuche es gleich noch einmal.",

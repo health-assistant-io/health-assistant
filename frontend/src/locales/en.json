@@ -4030,7 +4030,7 @@
       "FORBIDDEN_SECRET_SLOT": "This credential slot cannot be used for this source.",
       "TENANT_SOURCE_LIMIT": "Too many tenant sources. Disable or retire one before adding another.",
       "UPLOAD_TOO_LARGE": "The uploaded pack is too large.",
-      "BUNDLED_IMMUTABLE": "The legacy bundled source cannot be changed.",
+      "BUNDLED_IMMUTABLE": "The retired bundled source cannot be changed.",
       "VERSION_NOT_APPROVED": "This version must be approved before it can be applied.",
       "VERSION_NOT_PENDING": "This version is no longer pending review.",
       "ALREADY_RUNNING": "Another apply is already running for this source. Try again shortly.",

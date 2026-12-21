@@ -4190,7 +4190,7 @@
       "FORBIDDEN_SECRET_SLOT": "Cet emplacement d’identifiants ne peut pas être utilisé pour cette source.",
       "TENANT_SOURCE_LIMIT": "Trop de sources de locataire. Désactivez-en ou retirez-en une avant d’en ajouter une autre.",
       "UPLOAD_TOO_LARGE": "Le paquet téléversé est trop volumineux.",
-      "BUNDLED_IMMUTABLE": "L’ancienne source intégrée ne peut pas être modifiée.",
+      "BUNDLED_IMMUTABLE": "La source intégrée retirée ne peut pas être modifiée.",
       "VERSION_NOT_APPROVED": "Cette version doit être approuvée avant d’être appliquée.",
       "VERSION_NOT_PENDING": "Cette version n’est plus en attente d’examen.",
       "ALREADY_RUNNING": "Une autre application est déjà en cours pour cette source. Réessayez dans un instant.",
