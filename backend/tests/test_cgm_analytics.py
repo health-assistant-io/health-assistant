@@ -128,6 +128,7 @@ def test_unit_conversion_mgdl_and_mmol_matches_ingest_roundtrip():
         (2000.0001, "mg/dL"),
         (1e308, "mg/dL"),
         (1e308, "mmol/L"),
+        (10**400, "mg/dL"),
         (2000.0 / GLUCOSE_MGDL_PER_MMOL + 0.001, "mmol/L"),
     ):
         assert convert_reading_to_mgdl(value, unit) is None
@@ -192,10 +193,11 @@ def test_implausible_and_huge_values_are_skipped_and_metrics_stay_finite():
             _reading(WINDOW_START + timedelta(minutes=5), 1e308),
             _reading(WINDOW_START + timedelta(minutes=10), 2000.1),
             _reading(WINDOW_START + timedelta(minutes=15), 1e308, "mmol/L"),
+            _reading(WINDOW_START + timedelta(minutes=20), 10**400),
         ]
     )
     assert summary["quality"]["readings"] == 1
-    assert summary["quality"]["skippedReadings"] == 3
+    assert summary["quality"]["skippedReadings"] == 4
     assert summary["metrics"]["meanGlucose"] == pytest.approx(100.0)
     json.dumps(summary, allow_nan=False)
 

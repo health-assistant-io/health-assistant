@@ -636,11 +636,6 @@ async def test_config_flow_update_rejects_cross_provider_mutation(
         provider="withings",
         status="ACTIVE",
     )
-    await grant_official_consent(
-        tenant_id=owner["tenant_id"],
-        user_id=owner["user_id"],
-        extension_id="dev-dummy",
-    )
     flow = _install_flow_mock()
     monkeypatch.setattr(
         integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
@@ -666,6 +661,79 @@ async def test_config_flow_update_rejects_cross_provider_mutation(
         assert row.provider == "withings"
         assert row.instance_name == "withings-instance"
         assert row.user_config == {"sync_interval": 15}
+
+
+@pytest.mark.asyncio
+async def test_config_flow_update_precedence_bad_id_and_missing_instance_before_consent(
+    async_client: AsyncClient, world, monkeypatch
+):
+    owner = world["owner"]
+    flow = _install_flow_mock()
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: None
+    )
+    base = f"/api/v1/integrations/withings/config-flow?patient_id={owner['patient_id']}"
+
+    bad_id = await async_client.post(
+        f"{base}&integration_id=not-a-uuid",
+        headers=owner["headers"],
+        json={"instance_name": "Updated"},
+    )
+    assert bad_id.status_code == 400, bad_id.text
+
+    missing = await async_client.post(
+        f"{base}&integration_id={uuid.uuid4()}",
+        headers=owner["headers"],
+        json={"instance_name": "Updated"},
+    )
+    assert missing.status_code == 404, missing.text
+    assert missing.json()["detail"] == "Integration instance not found"
+
+
+@pytest.mark.asyncio
+async def test_config_flow_update_accepts_canonical_provider_alias(
+    async_client: AsyncClient, world, monkeypatch
+):
+    owner = world["owner"]
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="dev-dummy",
+        status="ACTIVE",
+    )
+    await grant_official_consent(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="dev-dummy",
+    )
+    flow = _install_flow_mock()
+    flow.validate_input = AsyncMock(
+        return_value={"instance_name": "Alias Updated", "sync_interval": 20}
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: None
+    )
+    update_url = (
+        f"/api/v1/integrations/dev_dummy/config-flow?patient_id={owner['patient_id']}"
+        f"&integration_id={integration_id}"
+    )
+    response = await async_client.post(
+        update_url, headers=owner["headers"], json={"instance_name": "Alias Updated"}
+    )
+    assert response.status_code == 200, response.text
+    async with AsyncSessionLocal() as db:
+        row = await db.get(UserIntegration, integration_id)
+        assert row is not None
+        assert row.provider == "dev-dummy"
+        assert row.instance_name == "Alias Updated"
+        assert row.user_config == {"sync_interval": 20}
 
 
 # ---------------------------------------------------------------------------

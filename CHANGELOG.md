@@ -18,8 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exponents (and overflowing values) as bad measures instead of raising and
   aborting the pull, while still emitting the rest of the group. CGM analytics
   rejects readings above the plausible `2000 mg/dL` cap (for both `mg/dL` and
-  converted `mmol/L`) and non-finite values so they are counted as
-  `skippedReadings` instead of skewing metrics or producing non-finite output.
+  converted `mmol/L`), non-finite values and integers too large to coerce to
+  float so they are counted as `skippedReadings` instead of skewing metrics or
+  producing non-finite output/500s.
 - **CGM analytics bounds NULL-timestamp rows with an aggregate count.**
   In-window glucose rows alone are fetched and capped by `CGM_MAX_READINGS`;
   matching rows with `effective_datetime IS NULL` are counted by a separate
@@ -29,7 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Submitting a config-flow update (`integration_id` supplied) requires the
   same official catalog consent as a create and refuses cross-provider
   mutation with a `400` domain-mismatch error before encrypting or mutating
-  the instance.
+  the instance. Target id/lookup/provider validation runs before the consent
+  check, and provider aliases compare canonically (`-`/`_`). Edit-modal
+  consent failures now route to the Permissions repair flow.
 - **Catalog install API test audits are scoped per test user/resource.** The
   `_audits()` helper filters by the test's user/integration so repeated
   full-suite runs on the same database no longer collide with stale audit rows.

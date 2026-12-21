@@ -224,14 +224,18 @@ def _reading_datetime(raw: Any) -> datetime | None:
 def convert_reading_to_mgdl(value: Any, unit: Any) -> float | None:
     """Convert one glucose reading to mg/dL, or return None when unusable.
 
-    Non-positive, non-finite, non-numeric values, values above
+    Non-positive, non-finite, non-numeric values (including integers too
+    large to coerce to float), values above
     :data:`MAX_PLAUSIBLE_GLUCOSE_MGDL` (checked for both mg/dL and converted
     mmol/L) and units without a declared glucose conversion are rejected
     rather than guessed.
     """
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
     if not math.isfinite(number) or number <= 0:
         return None
     if not isinstance(unit, str) or not unit.strip():

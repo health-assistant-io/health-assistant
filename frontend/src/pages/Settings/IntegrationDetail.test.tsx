@@ -87,7 +87,18 @@ vi.mock('../../components/integrations/UninstallIntegrationDialog', () => ({
 }));
 
 vi.mock('../../components/integrations/ConfigFlowModal', () => ({
-  default: () => null,
+  default: ({
+    onConsentRequired,
+  }: {
+    onConsentRequired?: (missingCapabilities: string[]) => void;
+  }) => (
+    <button
+      data-testid="config-flow-consent-trigger"
+      onClick={() => onConsentRequired?.(['sync', 'secrets'])}
+    >
+      trigger consent
+    </button>
+  ),
 }));
 vi.mock('../../components/integrations/IntegrationDocsDialog', () => ({
   default: () => null,
@@ -248,6 +259,24 @@ describe('IntegrationDetail — paused status, resume and diagnostics', () => {
       expect(integrationService.resumeIntegration).toHaveBeenCalledTimes(2),
     );
     second.unmount();
+  });
+
+  it('routes config-flow edit consent_required to Permissions repair with the instance id', async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByTestId('detail-diagnostics');
+    await user.click(screen.getByRole('button', { name: 'settings' }));
+    await user.click(await screen.findByText('edit_configuration'));
+    await user.click(await screen.findByTestId('config-flow-consent-trigger'));
+    const probe = await screen.findByTestId('integrations-list-page');
+    const state = JSON.parse(probe.getAttribute('data-state') ?? 'null');
+    expect(state).toMatchObject({
+      openPermissions: {
+        domain: 'withings',
+        instanceId: 'inst-2',
+        missingCapabilities: ['sync', 'secrets'],
+      },
+    });
   });
 
   it('replaces the generic confirm with the retention dialog from the danger zone', async () => {

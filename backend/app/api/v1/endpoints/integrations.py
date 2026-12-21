@@ -31,7 +31,7 @@ from app.core.rate_limit import (
 from app.core.redis import redis_client
 from app.core.security import get_current_user
 from app.extensions.errors import BridgeError, ExtensionError, machine_error_detail
-from app.extensions.registry import integration_registry
+from app.extensions.registry import domain_of, integration_registry
 from app.extensions.sdk.auth import OAuthStateStore
 from app.models.enums import IntegrationStatus
 from app.models.fhir.patient import Patient
@@ -58,6 +58,12 @@ _DOMAIN_ERROR_CODES = {
 # the bridge's post-decode document cap (its base64 inflates ~1.37x, so the
 # JSON body of a max document is ~34 MiB — allow headroom).
 _MACHINE_BODY_CAP_BYTES = 40 * 1024 * 1024
+
+
+def _provider_matches_domain(provider: Any, domain: Any) -> bool:
+    """Compare a stored provider with a request domain under the registry's
+    ``-``/``_`` canonicalization (``dev-dummy`` equals ``dev_dummy``)."""
+    return domain_of(str(provider).strip().lower()) == domain_of(str(domain).strip().lower())
 
 
 def _revoked(disabled: bool) -> HTTPException:
@@ -817,25 +823,13 @@ async def submit_config_flow(
             "fields": sorted(str(key) for key in validated_config),
         }
 
-    try:
-        await catalog_service.require_catalog_consent(
-            db,
-            user_id=current_user.user_id,
-            tenant_id=current_user.tenant_id,
-            binding=entry_ctx.binding,
-        )
-    except catalog_service.CatalogServiceError as exc:
-        await db.rollback()
-        raise _catalog_service_http_error(exc) from None
-
-    # Extract instance_name if provided, otherwise default to domain
-    instance_name = validated_config.pop("instance_name", domain.capitalize())
-
-    # Resolve the target instance BEFORE encrypting. User-entered secrets are
-    # row-bound exactly like platform-provisioned machine secrets (audit
-    # 2026-10-18 F21): the instance id is the cipher context, so a ciphertext
-    # copied into another instance fails to decrypt. For a create we mint the
-    # id here and reuse it for the row.
+    # Resolve the target instance BEFORE consent and encrypting. User-entered
+    # secrets are row-bound exactly like platform-provisioned machine secrets
+    # (audit 2026-10-18 F21): the instance id is the cipher context, so a
+    # ciphertext copied into another instance fails to decrypt. For a create
+    # we mint the id here and reuse it for the row. Updating also validates
+    # the target id/lookup/provider before any consent check so malformed,
+    # missing or cross-provider targets return their own 4xx.
     existing: UserIntegration | None = None
     if integration_id:
         try:
@@ -851,7 +845,7 @@ async def submit_config_flow(
         existing = (await db.execute(stmt)).scalar_one_or_none()
         if not existing:
             raise HTTPException(status_code=404, detail="Integration instance not found")
-        if existing.provider != domain:
+        if not _provider_matches_domain(existing.provider, domain):
             raise HTTPException(
                 status_code=400,
                 detail={"code": "invalid", "message": "Integration domain mismatch"},
@@ -859,6 +853,20 @@ async def submit_config_flow(
         instance_uuid = existing.id
     else:
         instance_uuid = uuid4()
+
+    try:
+        await catalog_service.require_catalog_consent(
+            db,
+            user_id=current_user.user_id,
+            tenant_id=current_user.tenant_id,
+            binding=entry_ctx.binding,
+        )
+    except catalog_service.CatalogServiceError as exc:
+        await db.rollback()
+        raise _catalog_service_http_error(exc) from None
+
+    # Extract instance_name if provided, otherwise default to domain
+    instance_name = validated_config.pop("instance_name", domain.capitalize())
 
     # Generic: let the config flow encrypt any secret fields it declared.
     # No-op for integrations with no secret fields (no key required).
