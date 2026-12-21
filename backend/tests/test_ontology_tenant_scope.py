@@ -56,6 +56,31 @@ class _FakeNlpExtractor:
         )
 
 
+class _BatchNlpExtractor:
+    def __init__(self, definitions):
+        self.definitions = definitions
+
+    async def parse_document_pass_2_biomarkers(self, unknown_bios):
+        return SimpleNamespace(definitions=self.definitions)
+
+
+def _bio_def(raw_name: str, slug: str, *, proposed_code=None, is_telemetry=False):
+    return SimpleNamespace(
+        raw_name_match=raw_name,
+        proposed_slug=slug,
+        name=raw_name,
+        proposed_coding_system="custom",
+        proposed_code=proposed_code,
+        category="",
+        suggested_aliases=[],
+        reference_range_min=None,
+        reference_range_max=None,
+        preferred_unit_symbol=None,
+        info=None,
+        is_telemetry=is_telemetry,
+    )
+
+
 async def _tenant(db, name: str) -> TenantModel:
     tenant = TenantModel(id=uuid.uuid4(), name=name, slug=_unique(name.lower()))
     db.add(tenant)
@@ -148,28 +173,55 @@ async def test_global_slug_still_dedupes():
 
 
 @pytest.mark.asyncio
-async def test_ontology_auto_create_refuses_cgm_family_telemetry():
-    from app.catalogs.policy import CatalogPolicyError
-
+async def test_ontology_auto_create_skips_cgm_family_telemetry_and_keeps_batch():
     async with AsyncSessionLocal() as db:
         tenant = await _tenant(db, "OntoCGM")
         await db.commit()
-        slug = _unique("cgm-bio")
-        extractor = _FakeNlpExtractor(slug, proposed_code="2339-0", is_telemetry=True)
-        with pytest.raises(CatalogPolicyError) as excinfo:
-            await process_unknown_biomarkers(
-                db, [{"text": "Blood Glucose"}], extractor, tenant.id, {}
-            )
-        assert excinfo.value.code == "cgm_telemetry_not_supported"
-        await db.rollback()
+        rejected_slug = _unique("cgm-bio")
+        valid_slug = _unique("hr-bio")
+        cgm_non_tel_slug = _unique("cgm-fast")
+        extractor = _BatchNlpExtractor(
+            [
+                _bio_def(
+                    "Blood Glucose",
+                    rejected_slug,
+                    proposed_code="2339-0",
+                    is_telemetry=True,
+                ),
+                _bio_def("Heart Rate", valid_slug, is_telemetry=True),
+                _bio_def(
+                    "Fasting Glucose",
+                    cgm_non_tel_slug,
+                    proposed_code="2345-7",
+                    is_telemetry=False,
+                ),
+            ]
+        )
+        slug_map: dict = {}
+        await process_unknown_biomarkers(
+            db, [{"text": "Blood Glucose"}, {"text": "Heart Rate"}], extractor, tenant.id, slug_map
+        )
+        await db.commit()
 
-    async with AsyncSessionLocal() as db:
-        rows = (
-            (await db.execute(select(BiomarkerDefinition).where(BiomarkerDefinition.slug == slug)))
+        rows = {
+            row.slug: row
+            for row in (
+                await db.execute(
+                    select(BiomarkerDefinition).where(
+                        BiomarkerDefinition.slug.in_([rejected_slug, valid_slug, cgm_non_tel_slug])
+                    )
+                )
+            )
             .scalars()
             .all()
-        )
-    assert rows == []
+        }
+
+    assert "Blood Glucose" not in slug_map
+    assert slug_map["Heart Rate"] == valid_slug
+    assert slug_map["Fasting Glucose"] == cgm_non_tel_slug
+    assert rejected_slug not in rows
+    assert rows[valid_slug].is_telemetry is True
+    assert rows[cgm_non_tel_slug].is_telemetry is False
 
 
 @pytest.mark.asyncio

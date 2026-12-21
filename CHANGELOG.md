@@ -99,7 +99,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `400 cgm_biomarker_not_glucose` on the web and signed bridge routes; family
   selectors with no data remain an empty `200` response. CGM-family biomarker
   definitions can no longer enable `is_telemetry` (`400
-  cgm_telemetry_not_supported` on both catalog doors), and the telemetry
+  cgm_telemetry_not_supported` on both catalog doors, proposal apply, and
+  catalog restore/import relabels; AI ontology auto-create skips the rejected
+  definition per item without aborting the batch), and the telemetry
   migration worker refuses legacy CGM-family rows rather than converting and
   deleting clinical observations. The canonical CGM store remains
   `fhir_observations` with no SQL union; canonical fixture/schema conformance

@@ -128,10 +128,12 @@ soft-delete, retention and access controls. `telemetry_data` is operational
 TimescaleDB storage with 730-day drop-chunk retention and no foreign keys, RLS,
 soft-delete or external identity. CGM-family definitions cannot enable
 `is_telemetry` (`400 cgm_telemetry_not_supported` on create/update, both the
-domain and catalog doors, plus proposal apply and AI ontology auto-create),
-and the `migrate_biomarker_data` task refuses a legacy CGM-family row with
-`to_telemetry=true` (marking the migration failed) rather than converting
-observations and hard-deleting the clinical rows. There
+domain and catalog doors, plus proposal apply; AI ontology auto-create skips
+the rejected definition with a warning and continues the batch; catalog
+restore/import records a per-item failure when a telemetry row would be
+relabelled onto a CGM code), and the `migrate_biomarker_data` task refuses a
+legacy CGM-family row with `to_telemetry=true` (marking the migration failed)
+rather than converting observations and hard-deleting the clinical rows. There
 is no SQL union across the two stores; a future durable-stream migration that
 gives telemetry dedup/retention/RLS parity is a separate follow-up, not a
 silent storage swap.

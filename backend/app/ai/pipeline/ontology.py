@@ -52,9 +52,17 @@ async def process_unknown_biomarkers(
             .limit(1)
         )
         if existing.scalars().first() is None:
+            from app.catalogs.policy import CatalogPolicyError
             from app.services.catalog.catalog_write_service import raise_cgm_telemetry_guard
 
-            raise_cgm_telemetry_guard(def_data.proposed_code, proposed_slug, def_data.is_telemetry)
+            try:
+                raise_cgm_telemetry_guard(
+                    def_data.proposed_code, proposed_slug, def_data.is_telemetry
+                )
+            except CatalogPolicyError as exc:
+                logger.warning("Skipping auto-created biomarker %r: %s", proposed_slug, exc)
+                slug_map.pop(def_data.raw_name_match, None)
+                continue
             preferred_unit_id = None
             if def_data.preferred_unit_symbol:
                 u_lower = def_data.preferred_unit_symbol.lower()

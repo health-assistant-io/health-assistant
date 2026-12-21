@@ -13,6 +13,9 @@ from app.core.database import AsyncSessionLocal
 from app.models.biomarker_model import BiomarkerDefinition
 from app.models.enums import CatalogScope, CodingSystem, Role
 from app.models.fhir.patient import Observation, Patient
+from app.schemas.biomarker import BiomarkerCreate, CatalogImportPayload
+from app.services.catalog.catalog_import_service import CatalogImportService
+from app.services.imports.service import ImportService
 from tests._auth_helpers import auth_headers, create_tenant, create_user
 
 
@@ -234,3 +237,124 @@ async def test_migrate_biomarker_data_refuses_legacy_cgm_telemetry_row_without_d
         observation = await session.get(Observation, obs_id)
         assert observation is not None
         assert observation.value_quantity == {"value": 100, "unit": "mg/dL"}
+
+
+@pytest.mark.asyncio
+async def test_catalog_import_relabel_of_telemetry_row_to_cgm_code_is_rejected():
+    tenant_id = await create_tenant("CGM import guard")
+    slug = f"hr-import-{uuid.uuid4().hex[:8]}"
+    bio_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        session.add(
+            BiomarkerDefinition(
+                id=bio_id,
+                scope=CatalogScope.TENANT,
+                tenant_id=tenant_id,
+                slug=slug,
+                coding_system=CodingSystem.LOINC,
+                code="8867-4",
+                name="Heart Rate",
+                aliases=[],
+                is_telemetry=True,
+            )
+        )
+        await session.commit()
+
+    rejected_payload = CatalogImportPayload(
+        metadata=None,
+        units=[],
+        biomarkers=[
+            BiomarkerCreate(
+                slug=slug,
+                name="Relabelled Heart Rate",
+                coding_system="loinc",
+                code="2339-0",
+            )
+        ],
+    )
+    async with AsyncSessionLocal() as db:
+        result = await CatalogImportService(db, tenant_id=tenant_id).import_catalog(
+            rejected_payload
+        )
+        await db.commit()
+    assert result.stats["errors"] == 1
+    assert result.stats["biomarkers_updated"] == 0
+    failure = result.failures[0]
+    assert failure.reference == slug
+    assert "cgm_telemetry_not_supported" in (failure.error or "")
+
+    async with AsyncSessionLocal() as session:
+        row = await session.get(BiomarkerDefinition, bio_id)
+        assert row.code == "8867-4"
+        assert row.name == "Heart Rate"
+        assert row.is_telemetry is True
+
+    allowed_payload = CatalogImportPayload(
+        metadata=None,
+        units=[],
+        biomarkers=[
+            BiomarkerCreate(
+                slug=slug,
+                name="Relabelled Heart Rate",
+                coding_system="loinc",
+                code="2524-7",
+            )
+        ],
+    )
+    async with AsyncSessionLocal() as db:
+        allowed = await CatalogImportService(db, tenant_id=tenant_id).import_catalog(
+            allowed_payload
+        )
+        await db.commit()
+    assert allowed.failures == ()
+    assert allowed.stats["biomarkers_updated"] == 1
+    async with AsyncSessionLocal() as session:
+        row = await session.get(BiomarkerDefinition, bio_id)
+        assert row.code == "2524-7"
+        assert row.name == "Relabelled Heart Rate"
+        assert row.is_telemetry is True
+
+
+@pytest.mark.asyncio
+async def test_sidecar_restore_reports_rejected_cgm_telemetry_relabel():
+    tenant_id = await create_tenant("CGM sidecar guard")
+    slug = f"hr-sidecar-{uuid.uuid4().hex[:8]}"
+    bio_id = uuid.uuid4()
+    async with AsyncSessionLocal() as session:
+        session.add(
+            BiomarkerDefinition(
+                id=bio_id,
+                scope=CatalogScope.TENANT,
+                tenant_id=tenant_id,
+                slug=slug,
+                coding_system=CodingSystem.LOINC,
+                code="8867-4",
+                name="Heart Rate",
+                aliases=[],
+                is_telemetry=True,
+            )
+        )
+        await session.commit()
+
+    async with AsyncSessionLocal() as db:
+        count, errors = await ImportService(db)._restore_biomarker_catalog(
+            {
+                "units": [],
+                "biomarkers": [
+                    {
+                        "slug": slug,
+                        "name": "Relabelled Heart Rate",
+                        "coding_system": "loinc",
+                        "code": "2339-0",
+                        "tenant_id": str(tenant_id),
+                    }
+                ],
+            },
+            tenant_id,
+        )
+    assert count == 0
+    assert any("cgm_telemetry_not_supported" in error for error in errors)
+    async with AsyncSessionLocal() as session:
+        row = await session.get(BiomarkerDefinition, bio_id)
+        assert row.code == "8867-4"
+        assert row.name == "Heart Rate"
