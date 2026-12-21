@@ -96,17 +96,17 @@ pnpm run dev
 pnpm run build
 ```
 
-## Generated CGM response types
+## Generated report response types
 
 `src/generated/cgmAnalytics.ts` is generated from the canonical bridge schema
 `../backend/app/extensions/builtin/health_assistant_bridge/schema/bridge-api.schema.json`
-(the components reachable from `CGMResponse`) by the dependency-free script
-`scripts/generate-cgm-types.mjs`:
+(each report target's reachable component graph) by the dependency-free script
+`scripts/generate-report-types.mjs`:
 
 ```bash
 cd frontend
-pnpm run generate:cgm-types   # regenerate the committed file
-pnpm run check:cgm-types      # CI drift check (fails on any diff)
+pnpm run generate:report-types   # regenerate every committed file
+pnpm run check:report-types      # CI drift check (fails on any diff)
 ```
 
 ## Docker Build

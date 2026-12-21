@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Neutral biomarker report registry and parameterized report type generator.**
+  Biomarker `available_reports` now comes from a neutral declarative registry
+  under `backend/app/services/biomarkers/report_registry.py` (report id →
+  pure `(code, slug)` predicate, returned in declared order), so catalog
+  serializers no longer import the analytics domain; the CGM availability rule
+  moved there while `cgm_family.py` stays pure clinical policy. The web type
+  emitter is now the generic, zero-dependency
+  `frontend/scripts/generate-report-types.mjs` driven by an explicit report
+  target mapping (`cgm` → `frontend/src/generated/cgmAnalytics.ts`); `--check`
+  verifies every target and the script fails closed on missing components,
+  missing outputs or unsupported schema refs. Emitted types are unchanged.
+
 ## [v0.18.1] - 2026-12-21
 
 ### Fixed

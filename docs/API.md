@@ -1290,12 +1290,14 @@ type (a null id beats a slug sent alongside). Deletes answer
 ### `biomarkers` — definitions + units + stratified reference ranges
 
 Biomarker responses carry an additive server-computed `available_reports` list
-(no database lookup): `["cgm"]` when the definition's LOINC code is `2339-0`
-or `2345-7`, or its normalized slug (lowercase, underscores → hyphens) is
-`glucose`, `blood-glucose`, `glucose-fasting` or `continuous-glucose`; `[]`
-otherwise. Display names and aliases never match, and the field is present on
-list, id, slug and shared catalog responses. Clients older than the field
-ignore it; clients that read it treat an absent field as no report tab.
+(no database lookup; neutral registry at
+`backend/app/services/biomarkers/report_registry.py`): `["cgm"]` when the
+definition's LOINC code is `2339-0` or `2345-7`, or its normalized slug
+(lowercase, underscores → hyphens) is `glucose`, `blood-glucose`,
+`glucose-fasting` or `continuous-glucose`; `[]` otherwise. Display names and
+aliases never match, and the field is present on list, id, slug and shared
+catalog responses. Clients older than the field ignore it; clients that read it
+treat an absent field as no report tab.
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|

@@ -1,24 +1,32 @@
 #!/usr/bin/env node
-// Zero-dependency deterministic TypeScript emitter for the bridge CGM response
-// graph. Reads the canonical schema's `CGMResponse` component plus every
-// component reachable through `$ref` and writes the committed TS file.
+// Zero-dependency deterministic TypeScript emitter for report response graphs.
+// Each entry in REPORT_TARGETS names a schema component and its committed
+// output file; the generator emits every component reachable from that root
+// through `$ref` into the target path.
 //
 // Usage (from frontend/):
-//   node scripts/generate-cgm-types.mjs          # write src/generated/cgmAnalytics.ts
-//   node scripts/generate-cgm-types.mjs --check  # exit 1 on drift
+//   node scripts/generate-report-types.mjs          # write every target
+//   node scripts/generate-report-types.mjs --check  # exit 1 on any drift
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FRONTEND_ROOT = resolve(HERE, '..');
+const REPO_ROOT = resolve(FRONTEND_ROOT, '..');
 const SCHEMA_RELATIVE =
   'backend/app/extensions/builtin/health_assistant_bridge/schema/bridge-api.schema.json';
-const SCHEMA_PATH = resolve(FRONTEND_ROOT, '..', SCHEMA_RELATIVE);
-const OUTPUT_RELATIVE = 'frontend/src/generated/cgmAnalytics.ts';
-const OUTPUT_PATH = join(FRONTEND_ROOT, 'src', 'generated', 'cgmAnalytics.ts');
-const ROOT_COMPONENT = 'CGMResponse';
+const SCHEMA_PATH = resolve(REPO_ROOT, SCHEMA_RELATIVE);
+const SCRIPT_RELATIVE = 'frontend/scripts/generate-report-types.mjs';
+
+export const REPORT_TARGETS = [
+  {
+    id: 'cgm',
+    component: 'CGMResponse',
+    outputRelative: 'frontend/src/generated/cgmAnalytics.ts',
+  },
+];
 
 const PRIMITIVES = new Map([
   ['string', 'string'],
@@ -28,9 +36,46 @@ const PRIMITIVES = new Map([
   ['null', 'null'],
 ]);
 
-function fail(message) {
-  console.error(`generate-cgm-types: ${message}`);
-  process.exit(2);
+function fail(message, code = 2) {
+  console.error(`generate-report-types: ${message}`);
+  process.exit(code);
+}
+
+function resolveTargets(targets) {
+  if (!Array.isArray(targets) || targets.length === 0) {
+    fail('no report targets are configured');
+  }
+  const seenIds = new Set();
+  const seenOutputs = new Set();
+  return targets.map((target) => {
+    if (!target || typeof target !== 'object') {
+      fail('invalid report target');
+    }
+    const { id, component, outputRelative } = target;
+    if (typeof id !== 'string' || !id.trim()) {
+      fail('report target is missing an id');
+    }
+    if (typeof component !== 'string' || !component.trim()) {
+      fail(`report target ${id} is missing a component`);
+    }
+    if (typeof outputRelative !== 'string' || !outputRelative.trim()) {
+      fail(`report target ${id} is missing an output path`);
+    }
+    if (seenIds.has(id)) {
+      fail(`duplicate report target id ${id}`);
+    }
+    if (seenOutputs.has(outputRelative)) {
+      fail(`duplicate report target output ${outputRelative}`);
+    }
+    const outputPath = resolve(REPO_ROOT, outputRelative);
+    const rel = relative(REPO_ROOT, outputPath);
+    if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
+      fail(`report target ${id} output must stay inside the repository: ${outputRelative}`);
+    }
+    seenIds.add(id);
+    seenOutputs.add(outputRelative);
+    return { id, component, outputRelative, outputPath };
+  });
 }
 
 function readSchema() {
@@ -44,15 +89,15 @@ function readSchema() {
   }
 }
 
-function collectReachableComponents(components) {
+function collectReachableComponents(components, rootComponent) {
   if (!components || typeof components !== 'object') {
     fail('schema has no components map');
   }
-  if (!components[ROOT_COMPONENT]) {
-    fail(`schema component ${ROOT_COMPONENT} not found`);
+  if (!components[rootComponent]) {
+    fail(`schema component ${rootComponent} not found`);
   }
 
-  const reachable = new Set([ROOT_COMPONENT]);
+  const reachable = new Set([rootComponent]);
 
   const visit = (node) => {
     if (Array.isArray(node)) {
@@ -82,7 +127,7 @@ function collectReachableComponents(components) {
     }
   };
 
-  visit(components[ROOT_COMPONENT]);
+  visit(components[rootComponent]);
   return reachable;
 }
 
@@ -183,10 +228,9 @@ function emitComponent(name, schemaNode) {
   return `export type ${name} = ${renderType(schemaNode)};`;
 }
 
-function generate() {
-  const schema = readSchema();
+function generateTarget(schema, target) {
   const components = schema.components;
-  const reachable = collectReachableComponents(components);
+  const reachable = collectReachableComponents(components, target.component);
   const names = [...reachable].sort();
 
   const body = names
@@ -195,36 +239,57 @@ function generate() {
 
   return [
     '// GENERATED FILE — DO NOT EDIT.',
-    `// Source: ${SCHEMA_RELATIVE} (components reachable from ${ROOT_COMPONENT})`,
-    '// Generator: frontend/scripts/generate-cgm-types.mjs',
-    '// Regenerate: cd frontend && node scripts/generate-cgm-types.mjs',
-    '// Check: cd frontend && node scripts/generate-cgm-types.mjs --check',
+    `// Source: ${SCHEMA_RELATIVE} (components reachable from ${target.component})`,
+    `// Generator: ${SCRIPT_RELATIVE}`,
+    '// Regenerate: cd frontend && node scripts/generate-report-types.mjs',
+    '// Check: cd frontend && node scripts/generate-report-types.mjs --check',
     '',
     body,
     '',
   ].join('\n');
 }
 
-const output = generate();
+export function main(argv = process.argv.slice(2)) {
+  const check = argv.includes('--check');
+  const targets = resolveTargets(REPORT_TARGETS);
+  const schema = readSchema();
+  const outputs = targets.map((target) => ({
+    target,
+    output: generateTarget(schema, target),
+  }));
 
-if (process.argv.includes('--check')) {
-  if (!existsSync(OUTPUT_PATH)) {
-    console.error(
-      `generate-cgm-types: ${OUTPUT_RELATIVE} is missing — run "cd frontend && node scripts/generate-cgm-types.mjs"`,
-    );
-    process.exit(1);
+  if (check) {
+    let drifted = false;
+    for (const { target, output } of outputs) {
+      if (!existsSync(target.outputPath)) {
+        console.error(
+          `generate-report-types: ${target.outputRelative} is missing — run "cd frontend && node scripts/generate-report-types.mjs"`,
+        );
+        drifted = true;
+        continue;
+      }
+      const existing = readFileSync(target.outputPath, 'utf8');
+      if (existing !== output) {
+        console.error(
+          `generate-report-types: ${target.outputRelative} is out of date — run "cd frontend && node scripts/generate-report-types.mjs"`,
+        );
+        drifted = true;
+        continue;
+      }
+      console.log(
+        `generate-report-types: OK (${target.outputRelative} matches ${target.component} graph)`,
+      );
+    }
+    process.exit(drifted ? 1 : 0);
   }
-  const existing = readFileSync(OUTPUT_PATH, 'utf8');
-  if (existing !== output) {
-    console.error(
-      `generate-cgm-types: ${OUTPUT_RELATIVE} is out of date — run "cd frontend && node scripts/generate-cgm-types.mjs"`,
-    );
-    process.exit(1);
+
+  for (const { target, output } of outputs) {
+    mkdirSync(dirname(target.outputPath), { recursive: true });
+    writeFileSync(target.outputPath, output, 'utf8');
+    console.log(`generate-report-types: wrote ${target.outputRelative}`);
   }
-  console.log(`generate-cgm-types: OK (${OUTPUT_RELATIVE} matches ${ROOT_COMPONENT} graph)`);
-  process.exit(0);
 }
 
-mkdirSync(dirname(OUTPUT_PATH), { recursive: true });
-writeFileSync(OUTPUT_PATH, output, 'utf8');
-console.log(`generate-cgm-types: wrote ${OUTPUT_RELATIVE}`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
