@@ -328,10 +328,13 @@ describe('brand assets', () => {
     expect(readme).toContain('https://neuronection.com/logos/desktop.png?v=4');
     expect(devDoc).toContain('approved matte 3D PNG renders');
     expect(devDoc).not.toMatch(/icon\.svg|icon-light\.svg/);
-    const unreleasedStart = changelog.indexOf('\n## [Unreleased]\n');
-    const nextRelease = changelog.indexOf('\n## [', unreleasedStart + 1);
-    const unreleasedEntry = changelog.slice(unreleasedStart, nextRelease === -1 ? undefined : nextRelease);
-    expect(unreleasedEntry).toContain('matte 3D PNG');
-    expect(unreleasedEntry).not.toMatch(/icon\.svg|icon-light\.svg|icon-light\.png/);
+    // The brand-kit rollout note lives in the release section once cut, so
+    // pin the note itself rather than assuming it is still under Unreleased.
+    const brandNoteStart = changelog.indexOf('**Approved Neuronection brand kit rollout (matte 3D PNG renders).**');
+    expect(brandNoteStart).toBeGreaterThan(-1);
+    const nextEntry = changelog.indexOf('\n- **', brandNoteStart + 1);
+    const brandNote = changelog.slice(brandNoteStart, nextEntry === -1 ? undefined : nextEntry);
+    expect(brandNote).toContain('matte 3D PNG');
+    expect(brandNote).not.toMatch(/icon\.svg|icon-light\.svg|icon-light\.png/);
   });
 });
