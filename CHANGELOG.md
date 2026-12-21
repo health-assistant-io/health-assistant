@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.18.1] - 2026-12-21
+
+### Fixed
+
+- **Release packaging and generated-artifact drift gate.** Refreshed the stale
+  `scripts/generated.sha256` entry for `docs/user/operations.md` and added a
+  required CI step that verifies the manifest before a tag is cut. This patch
+  carries the full `v0.18.0` content below; `v0.18.0` was tagged but never
+  published because the release workflow failed its generated-artifact check.
+
 ## [v0.18.0] - 2026-12-21
 
 ### Changed
