@@ -2873,7 +2873,12 @@
     "general_practitioner": "Médico de cabecera",
     "metadata": "Metadatos de la cuenta",
     "user_id": "Identificador de usuario",
-    "tenant_id": "ID del tenant"
+    "tenant_id": "ID del tenant",
+    "display_name": "Nombre visible",
+    "full_name": "Nombre completo",
+    "email": "Correo electrónico",
+    "timezone": "Zona horaria",
+    "not_set": "No definido"
   },
   "auth": {
     "sign_in_title": "Inicie sesión en su cuenta",

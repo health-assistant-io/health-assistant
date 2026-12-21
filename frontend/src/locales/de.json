@@ -2861,7 +2861,12 @@
     "linked_patients": "Patientenprofile",
     "linked_doctors": "Fachkräfteprofile",
     "no_linked_patients": "Mit Ihrem Konto sind keine Patientendatensätze verknüpft. Wenden Sie sich an einen Administrator, wenn Ihr Konto verknüpft werden soll.",
-    "no_linked_doctors": "Mit Ihrem Konto sind keine Profile von Ärztinnen oder Ärzten verknüpft."
+    "no_linked_doctors": "Mit Ihrem Konto sind keine Profile von Ärztinnen oder Ärzten verknüpft.",
+    "display_name": "Anzeigename",
+    "full_name": "Vollständiger Name",
+    "email": "E-Mail",
+    "timezone": "Zeitzone",
+    "not_set": "Nicht festgelegt"
   },
   "auth": {
     "sign_in_title": "Bei Ihrem Konto anmelden",

@@ -2585,7 +2585,12 @@
     "general_practitioner": "General Practitioner",
     "metadata": "Account Metadata",
     "user_id": "User Identifier",
-    "tenant_id": "Tenant ID"
+    "tenant_id": "Tenant ID",
+    "display_name": "Display name",
+    "full_name": "Full name",
+    "email": "Email",
+    "timezone": "Timezone",
+    "not_set": "Not set"
   },
   "auth": {
     "sign_in_title": "Sign in to your account",

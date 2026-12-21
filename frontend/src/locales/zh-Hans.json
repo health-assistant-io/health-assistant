@@ -2849,7 +2849,12 @@
     "general_practitioner": "全科医生",
     "metadata": "账户元数据",
     "user_id": "用户标识符",
-    "tenant_id": "租户 ID"
+    "tenant_id": "租户 ID",
+    "display_name": "显示名称",
+    "full_name": "全名",
+    "email": "电子邮箱",
+    "timezone": "时区",
+    "not_set": "未设置"
   },
   "auth": {
     "sign_in_title": "登录您的账户",

@@ -2873,7 +2873,12 @@
     "general_practitioner": "Médecin traitant",
     "metadata": "Métadonnées du compte",
     "user_id": "Identifiant utilisateur",
-    "tenant_id": "ID du tenant"
+    "tenant_id": "ID du tenant",
+    "display_name": "Nom d’affichage",
+    "full_name": "Nom complet",
+    "email": "E-mail",
+    "timezone": "Fuseau horaire",
+    "not_set": "Non défini"
   },
   "auth": {
     "sign_in_title": "Connectez-vous à votre compte",
