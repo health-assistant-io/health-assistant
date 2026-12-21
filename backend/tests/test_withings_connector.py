@@ -1234,6 +1234,33 @@ def test_mapper_unscales_maps_and_counts():
     assert counters == {"excluded_height": 1, "unmapped": 1, "bad_measures": 1}
 
 
+def test_mapper_rejects_hostile_unit_exponents_without_aborting_group():
+    from app.extensions.builtin.withings.mappers import _unscaled_value, measuregrp_to_observations
+
+    assert _unscaled_value({"value": 1, "unit": 12}) == 1e12
+    assert _unscaled_value({"value": 1, "unit": -12}) == 1e-12
+    grp = _measuregrp(
+        2,
+        _epoch(2026, 10, 20, 8, 5, 0),
+        [
+            _measure(72, type_=11),
+            {"value": 72, "type": 11, "unit": 1000},
+            {"value": 72, "type": 11, "unit": 1e308},
+            {"value": 72, "type": 11, "unit": float("nan")},
+            {"value": 72, "type": 11, "unit": float("inf")},
+            {"value": 72, "type": 11, "unit": 1.5},
+            {"value": 72, "type": 11, "unit": True},
+            {"value": 72, "type": 11, "unit": "2"},
+            {"value": 10**400, "type": 11, "unit": 0},
+            {"value": 1e308, "type": 11, "unit": 12},
+        ],
+    )
+    observations, counters = measuregrp_to_observations(grp, patient_id="pt-1")
+    assert len(observations) == 1
+    assert observations[0]["valueQuantity"]["value"] == 72.0
+    assert counters == {"excluded_height": 0, "unmapped": 0, "bad_measures": 9}
+
+
 def test_mapper_group_without_a_date_yields_nothing():
     from app.extensions.builtin.withings.mappers import measuregrp_to_observations
 

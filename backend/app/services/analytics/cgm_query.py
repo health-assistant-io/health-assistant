@@ -297,18 +297,14 @@ async def get_cgm_analytics(
     clauses = _source_clauses(source)
 
     rows: list[Any] = []
+    null_timestamp_count = 0
     if clauses:
         stmt = (
             select(Observation.value_quantity, Observation.effective_datetime)
             .where(
                 *base_conditions,
-                or_(
-                    Observation.effective_datetime.is_(None),
-                    and_(
-                        Observation.effective_datetime >= start,
-                        Observation.effective_datetime <= end,
-                    ),
-                ),
+                Observation.effective_datetime >= start,
+                Observation.effective_datetime <= end,
                 or_(*clauses),
             )
             .order_by(Observation.effective_datetime.asc(), Observation.id.asc())
@@ -319,6 +315,16 @@ async def get_cgm_analytics(
             raise CGMReadingLimitExceeded(
                 f"window contains more than {CGM_MAX_READINGS} glucose readings"
             )
+        null_stmt = (
+            select(func.count())
+            .select_from(Observation)
+            .where(
+                *base_conditions,
+                Observation.effective_datetime.is_(None),
+                or_(*clauses),
+            )
+        )
+        null_timestamp_count = int((await db.execute(null_stmt)).scalar_one() or 0)
 
     readings = []
     for value_quantity, effective_datetime in rows:
@@ -343,6 +349,7 @@ async def get_cgm_analytics(
         days_in_window=days_in_window,
         timezone=timezone_name,
         thresholds=thresholds,
+        null_timestamp_readings=null_timestamp_count,
     )
     quality = summary["quality"]
     return {

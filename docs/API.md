@@ -535,7 +535,8 @@ curl -s -X POST http://localhost:8000/api/v1/integrations/withings/consent \
 curl -s http://localhost:8000/api/v1/integrations/withings/config-flow \
   -H "Authorization: Bearer $TOKEN" | jq
 
-# 5. Submit config (provider-specific payload) — creating an instance requires granted consent
+# 5. Submit config (provider-specific payload) — creating an instance, or updating
+#    with integration_id, requires granted consent for every declared capability
 curl -s -X POST "http://localhost:8000/api/v1/integrations/withings/config-flow?patient_id=$PATIENT_ID" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
@@ -1408,10 +1409,13 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   using the glucose molar mass (`mg/dL = mmol/L × 18.0156`); `mg/dL` is used
   as-is. `value_quantity.unit` is read with a `value_quantity.code` fallback
   (FHIR UCUM code-only quantities). Rows with a missing timestamp, a
-  missing/non-numeric/non-finite/non-positive value, or an unconvertible unit
-  are skipped and counted in `skippedReadings` rather than guessed; matching
-  observations with `effective_datetime IS NULL` are included in the window
-  query solely for this skipped count. Matching selects rows linked to a
+  missing/non-numeric/non-finite/non-positive value, a value above the
+  plausible `2000` mg/dL cap (checked for both `mg/dL` and converted
+  `mmol/L` readings), or an unconvertible unit are skipped and counted in
+  `skippedReadings` rather than guessed; matching observations with
+  `effective_datetime IS NULL` are counted in `skippedReadings` by a separate
+  tenant/patient/source-scoped aggregate query without materializing rows in
+  the window fetch. Matching selects rows linked to a
   resolved biomarker definition id or rows whose LOINC code matches a resolved
   code regardless of whether `biomarker_id` is set; exact label-text matching
   is restricted to unmapped rows (`biomarker_id IS NULL`) only when no
@@ -1427,8 +1431,8 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   visible definitions first, then patient observations coded `2339-0`
   (including rows mapped to another definition); only when no `2339-0`
   definitions or observations exist does the glucose family fall back to
-  `glucose-fasting` (`2345-7`). A window with more than 200,000 glucose rows
-  returns `400` with
+  `glucose-fasting` (`2345-7`). A window with more than 200,000 in-window
+  glucose rows returns `400` with
   `{detail: {code: "cgm_reading_limit_exceeded", message}}`.
 - **Thresholds:** defaults are very low `54`, low `70`, high `180`, very high
   `250` mg/dL; target range is `70–180` inclusive, below/above bands are
@@ -1600,7 +1604,7 @@ systems that don't carry the platform JWT.
 | `GET` | `/integrations/catalog/assets/{asset_id}` | any (session) | — | PNG/WebP bytes | Serves only ids listed in the bundled asset manifest (id regex + path confinement + sha256/size checks); `Cache-Control: private, max-age=3600`, ETag/304; unknown/traversal → typed `404 catalog_asset_not_found`; `503 catalog_unavailable` when bundled verification fails. |
 | `GET` | `/integrations/{domain}/documentation?file=?` | any | — | markdown dict | Reads markdown docs (docs-tree.json → README.md → DOCS.md). Path-traversal mitigated. |
 | `GET` | `/integrations/{domain}/config-flow` | any | — | schema dict | The config UI schema. 400 if not enabled by admin, 404 if no config flow. |
-| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). Creating an instance requires granted consent for every capability declared by the bundled manifest (else `409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`) and audits `integration.catalog_install`. Revoked/incompatible/digest-mismatch integrations answer typed `409 integration_revoked` (with `reasonKey`)/`409 incompatible`/`409 catalog_entry_mismatch`; catalog-unavailable answers `503 catalog_unavailable`. |
+| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). Both creating and updating require granted consent for every capability declared by the bundled manifest (else `409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`); updates resolve the target first, so a malformed `integration_id` → `400`, a foreign/unknown instance → `404`, and a cross-provider/domain mismatch (after canonical `-`/`_` alias comparison) → `400 {code: "invalid"}` before the consent check. Creates audit `integration.catalog_install`. Revoked/incompatible/digest-mismatch integrations answer typed `409 integration_revoked` (with `reasonKey`)/`409 incompatible`/`409 catalog_entry_mismatch`; catalog-unavailable answers `503 catalog_unavailable`. |
 | `GET` | `/integrations/{domain}/consent` | any | — | `{extensionId, domain, version, manifestDigest, capabilities[], dataClasses[], decisions{cap: granted\|denied}, echo{digest, capabilities, version}}` | Derived only from the bundled manifest matching the digest and the shared consent ledger (`catalog_entry_versions` + `extension_consents`); unchanged grants carry over only for capabilities declared by the immediately preceding official digest (resolved from the most recent prior decision row for each such capability; removed-then-re-added capabilities require fresh consent). Typed refusals: `404 integration_not_found` / `integration_planned` / `integration_not_bundled`; `409 integration_revoked` with `reasonKey`; `409 incompatible` with `reasonKey`; `409 catalog_entry_mismatch`; `503 catalog_unavailable`. |
 | `POST` | `/integrations/{domain}/consent` | any | `{decisions: {capability: "granted"\|"denied"}, echo: {digest, capabilities, version}}` | same shape as `GET` with updated `decisions` | Echo is verified against the bundled manifest digest/capabilities/version before anything is written; a forged echo, missing echo, undeclared capability or bad decision is `409 {code: "invalid", message}` with no rows written. Valid requests write one consent row per decided capability plus the required `integration.consent_recorded` audit in one transaction. Same typed catalog refusals as `GET`. |
 

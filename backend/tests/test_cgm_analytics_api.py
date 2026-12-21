@@ -952,6 +952,59 @@ async def test_cgm_endpoint_null_timestamp_and_nonphysical_values_skipped(
 
 
 @pytest.mark.asyncio
+async def test_cgm_endpoint_many_null_timestamp_rows_do_not_trip_reading_cap(
+    async_client: AsyncClient, world, monkeypatch
+):
+    monkeypatch.setattr("app.services.analytics.cgm_query.CGM_MAX_READINGS", 1)
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    for _ in range(25):
+        await _add_observation(tenant_id, patient_id, when=None, value=120)
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=datetime(2026, 1, 1, 0, 0, tzinfo=UTC),
+        value=100,
+    )
+    response = await _get(
+        async_client,
+        await auth_headers(world["admin_a"]),
+        patient_id=str(patient_id),
+        start_date="2026-01-01T00:00:00Z",
+        end_date="2026-01-02T00:00:00Z",
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["quality"]["readings"] == 1
+    assert body["quality"]["skippedReadings"] == 25
+    assert body["source"]["skippedReadings"] == 25
+    assert body["metrics"]["meanGlucose"] == pytest.approx(100.0)
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_null_timestamp_only_window_reports_no_data(
+    async_client: AsyncClient, world, monkeypatch
+):
+    monkeypatch.setattr("app.services.analytics.cgm_query.CGM_MAX_READINGS", 1)
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    for _ in range(3):
+        await _add_observation(tenant_id, patient_id, when=None, value=120)
+    response = await _get(
+        async_client,
+        await auth_headers(world["admin_a"]),
+        patient_id=str(patient_id),
+        start_date="2026-01-01T00:00:00Z",
+        end_date="2026-01-02T00:00:00Z",
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["quality"]["readings"] == 0
+    assert body["quality"]["skippedReadings"] == 3
+    assert body["metrics"] is None
+    assert body["agp"]["available"] is False
+    assert body["agp"]["reason"] == "no_data"
+
+
+@pytest.mark.asyncio
 async def test_cgm_endpoint_value_quantity_unit_code_fallback(async_client: AsyncClient, world):
     tenant_id, patient_id = world["tenant_a"], world["patient_a"]
     await _add_observation(

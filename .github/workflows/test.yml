@@ -126,6 +126,13 @@ jobs:
         run: |
           cd backend
           uv run python scripts/generate_integration_catalog.py --check
+      - name: Integration conformance drift gate
+        # Keeps the bundled integration conformance artifacts byte-identical
+        # to their sources; a connector change without regeneration fails here.
+        run: |
+          cd backend
+          export PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          uv run python scripts/check_integration_conformance.py --check
       - name: Generated installer artifacts drift gate
         # The release workflow refuses to build the compose bundle when the
         # vendored installer files drift from the family contract render.

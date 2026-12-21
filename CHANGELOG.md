@@ -33,6 +33,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   verifies every target and the script fails closed on missing components,
   missing outputs or unsupported schema refs. Emitted types are unchanged.
 
+### Fixed
+
+- **Hardened Withings measure unscaling and CGM analytics inputs.** Withings
+  measure groups now reject non-finite, non-integer or out-of-range decimal
+  exponents (and overflowing values) as bad measures instead of raising and
+  aborting the pull, while still emitting the rest of the group. CGM analytics
+  rejects readings above the plausible `2000 mg/dL` cap (for both `mg/dL` and
+  converted `mmol/L`), non-finite values and integers too large to coerce to
+  float so they are counted as `skippedReadings` instead of skewing metrics or
+  producing non-finite output/500s.
+- **CGM analytics bounds NULL-timestamp rows with an aggregate count.**
+  In-window glucose rows alone are fetched and capped by `CGM_MAX_READINGS`;
+  matching rows with `effective_datetime IS NULL` are counted by a separate
+  tenant/patient/source-scoped aggregate query, keeping `skippedReadings`
+  truthful without materializing unbounded rows.
+- **Config-flow updates now enforce catalog consent and provider match.**
+  Submitting a config-flow update (`integration_id` supplied) requires the
+  same official catalog consent as a create and refuses cross-provider
+  mutation with a `400` domain-mismatch error before encrypting or mutating
+  the instance. Target id/lookup/provider validation runs before the consent
+  check, and provider aliases compare canonically (`-`/`_`). Edit-modal
+  consent failures now route to the Permissions repair flow.
+- **Catalog install API test audits are scoped per test user/resource.** The
+  `_audits()` helper filters by the test's user/integration so repeated
+  full-suite runs on the same database no longer collide with stale audit rows.
+
+### Changed
+
+- **CI runs the integration conformance drift gate.** The backend test
+  workflow now executes `scripts/check_integration_conformance.py --check`
+  beside the integration catalog drift gate.
+
 ## [v0.18.1] - 2026-12-21
 
 ### Fixed

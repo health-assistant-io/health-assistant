@@ -22,6 +22,10 @@ from app.services.biomarkers.unit_conversion import (
 )
 
 CGM_UNIT = "mg/dL"
+#: Reject glucose readings above this plausible cap (mg/dL, after conversion)
+#: so a malformed/corrupt stored value cannot skew metrics or produce
+#: non-finite output.
+MAX_PLAUSIBLE_GLUCOSE_MGDL = 2000.0
 GLUCOSE_MGDL_PER_MMOL = GLUCOSE_MGDL_PER_MMOLL
 DEFAULT_THRESHOLD_VALUES = {
     "veryLow": 54.0,
@@ -220,19 +224,25 @@ def _reading_datetime(raw: Any) -> datetime | None:
 def convert_reading_to_mgdl(value: Any, unit: Any) -> float | None:
     """Convert one glucose reading to mg/dL, or return None when unusable.
 
-    Non-positive, non-finite, non-numeric values and units without a declared
-    glucose conversion are rejected rather than guessed.
+    Non-positive, non-finite, non-numeric values (including integers too
+    large to coerce to float), values above
+    :data:`MAX_PLAUSIBLE_GLUCOSE_MGDL` (checked for both mg/dL and converted
+    mmol/L) and units without a declared glucose conversion are rejected
+    rather than guessed.
     """
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
     if not math.isfinite(number) or number <= 0:
         return None
     if not isinstance(unit, str) or not unit.strip():
         return None
     normalized = normalize_unit(unit)
     if normalized == CGM_UNIT:
-        return number
+        return number if number <= MAX_PLAUSIBLE_GLUCOSE_MGDL else None
     if normalized != "mmol/L":
         return None
     conversion = resolve_conversion(normalized, CGM_UNIT, "glucose")
@@ -241,6 +251,8 @@ def convert_reading_to_mgdl(value: Any, unit: Any) -> float | None:
     multiplier, offset = conversion
     converted = number * multiplier + offset
     if not math.isfinite(converted) or converted <= 0:
+        return None
+    if converted > MAX_PLAUSIBLE_GLUCOSE_MGDL:
         return None
     return converted
 
@@ -373,13 +385,18 @@ def build_cgm_summary(
     days_in_window: int,
     timezone: str = "UTC",
     thresholds: Mapping[str, Any] | None = None,
+    null_timestamp_readings: int = 0,
 ) -> dict[str, Any]:
     """Build the computed metrics, AGP and quality blocks for one window.
 
     Readings outside ``[window_start, window_end]`` are ignored; readings with a
-    missing timestamp, unusable/non-positive value or unconvertible unit are
-    counted in ``skippedReadings``.
+    missing timestamp, unusable/non-positive/above-cap value or unconvertible
+    unit are counted in ``skippedReadings``. ``null_timestamp_readings`` adds
+    the count of source-matching rows whose timestamp is NULL (counted by a
+    separate aggregate query) without materializing them.
     """
+    if null_timestamp_readings < 0:
+        raise ValueError("null_timestamp_readings must be non-negative")
     if days_in_window < 1:
         raise ValueError("days_in_window must be a positive integer")
     start_utc = _as_utc(window_start)
@@ -396,7 +413,7 @@ def build_cgm_summary(
         )
 
     valid: list[tuple[datetime, float, int]] = []
-    skipped = 0
+    skipped = null_timestamp_readings
     for index, reading in enumerate(readings):
         if not isinstance(reading, Mapping):
             skipped += 1

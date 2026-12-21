@@ -42,6 +42,7 @@ def _summary(
     thresholds=None,
     window_start=WINDOW_START,
     window_end=WINDOW_END,
+    null_timestamp_readings=0,
 ):
     return build_cgm_summary(
         readings,
@@ -50,6 +51,7 @@ def _summary(
         days_in_window=days_in_window,
         timezone=timezone,
         thresholds=thresholds,
+        null_timestamp_readings=null_timestamp_readings,
     )
 
 
@@ -123,8 +125,14 @@ def test_unit_conversion_mgdl_and_mmol_matches_ingest_roundtrip():
         (100, "g/L"),
         (float("nan"), "mg/dL"),
         (float("inf"), "mg/dL"),
+        (2000.0001, "mg/dL"),
+        (1e308, "mg/dL"),
+        (1e308, "mmol/L"),
+        (10**400, "mg/dL"),
+        (2000.0 / GLUCOSE_MGDL_PER_MMOL + 0.001, "mmol/L"),
     ):
         assert convert_reading_to_mgdl(value, unit) is None
+    assert convert_reading_to_mgdl(2000.0, "mg/dL") == 2000.0
 
 
 def test_mean_sd_cv_gmi_and_formulas():
@@ -176,6 +184,33 @@ def test_invalid_rows_are_skipped_and_never_guessed():
     assert summary["quality"]["readings"] == 1
     assert summary["quality"]["skippedReadings"] == 11
     assert summary["metrics"]["meanGlucose"] == pytest.approx(100.0)
+
+
+def test_implausible_and_huge_values_are_skipped_and_metrics_stay_finite():
+    summary = _summary(
+        [
+            _reading(WINDOW_START, 100),
+            _reading(WINDOW_START + timedelta(minutes=5), 1e308),
+            _reading(WINDOW_START + timedelta(minutes=10), 2000.1),
+            _reading(WINDOW_START + timedelta(minutes=15), 1e308, "mmol/L"),
+            _reading(WINDOW_START + timedelta(minutes=20), 10**400),
+        ]
+    )
+    assert summary["quality"]["readings"] == 1
+    assert summary["quality"]["skippedReadings"] == 4
+    assert summary["metrics"]["meanGlucose"] == pytest.approx(100.0)
+    json.dumps(summary, allow_nan=False)
+
+
+def test_null_timestamp_count_contributes_to_skipped_without_readings():
+    summary = _summary([_reading(WINDOW_START, 100)], null_timestamp_readings=7)
+    assert summary["quality"]["readings"] == 1
+    assert summary["quality"]["skippedReadings"] == 7
+    empty = _summary([], null_timestamp_readings=7)
+    assert empty["metrics"] is None
+    assert empty["quality"]["readings"] == 0
+    assert empty["quality"]["skippedReadings"] == 7
+    assert empty["agp"]["reason"] == "no_data"
 
 
 def test_readings_outside_window_are_ignored_not_counted_as_skipped():

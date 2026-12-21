@@ -897,6 +897,20 @@ const IntegrationDetail: React.FC = () => {
             setIsEditingConfig(false);
             loadDetails();
           }}
+          onConsentRequired={(missing) => {
+            if (!id) return;
+            const domain = details.domain;
+            setIsEditingConfig(false);
+            navigate('/settings/integrations', {
+              state: {
+                openPermissions: {
+                  domain,
+                  instanceId: id,
+                  missingCapabilities: missing,
+                },
+              },
+            });
+          }}
         />
       )}
 
