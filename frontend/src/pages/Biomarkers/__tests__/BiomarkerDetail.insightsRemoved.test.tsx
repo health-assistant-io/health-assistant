@@ -27,6 +27,7 @@ vi.mock('../../../services/biomarkerService', () => ({
 
 vi.mock('../../../services/analyticsService', () => ({
   getBiomarkerTrends: (...args: any[]) => getBiomarkerTrendsMock(...args),
+  getCgmAnalytics: vi.fn(),
 }));
 
 // The tab bodies are not under test — only the tab strip and URL routing are.
@@ -50,6 +51,7 @@ const GLUCOSE: Biomarker = {
   coding_system: 'loinc',
   code: '2339-0',
   aliases: [],
+  available_reports: ['cgm'],
   preferred_unit_symbol: 'mg/dL',
   reference_range_min: 70,
   reference_range_max: 99,
@@ -91,5 +93,19 @@ describe('BiomarkerDetail tab strip (BUG-002)', () => {
     expect(screen.getByTestId('trend-tab')).toBeInTheDocument();
     expect(screen.queryByText(/AI Insights/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/trend appears to be stable/i)).not.toBeInTheDocument();
+  });
+
+  it('keeps unknown or hostile tabs out while server-reported report tabs remain available', async () => {
+    getBiomarkerByIdMock.mockResolvedValue({
+      ...GLUCOSE,
+      available_reports: ['cgm', '__proto__', 'constructor', 'future-report'],
+    });
+    renderAt('/biomarkers/details/bio-1/__proto__');
+
+    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(screen.getByTestId('trend-tab')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Insights' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '__proto__' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'future-report' })).not.toBeInTheDocument();
   });
 });

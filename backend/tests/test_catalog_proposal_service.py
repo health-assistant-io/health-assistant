@@ -13,6 +13,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+from app.catalogs.policy import CatalogPolicyError
 from app.core.database import AsyncSessionLocal
 from app.extensions.sdk.catalog import (
     CatalogProposal,
@@ -113,6 +114,31 @@ async def test_apply_biomarker_proposal_creates_definition(tenant_and_actor):
         assert fetched.tenant_id == tenant_id
         assert fetched.created_by == actor.user_id
         assert fetched.meta_data == {"_provenance": "integration"}
+
+
+@pytest.mark.asyncio
+async def test_apply_biomarker_proposal_refuses_cgm_family_telemetry(tenant_and_actor):
+    tenant_id, actor, p = tenant_and_actor
+    slug = f"{p}-cgm-code"
+    proposal = biomarker_proposal(
+        name="Blood Glucose",
+        slug=slug,
+        code="2339-0",
+        is_telemetry=True,
+    )
+
+    async with AsyncSessionLocal() as db:
+        integration = _FakeIntegration(tenant_id=tenant_id)
+        with pytest.raises(CatalogPolicyError) as excinfo:
+            await apply_proposal(db, actor, integration, proposal)
+        assert excinfo.value.code == "cgm_telemetry_not_supported"
+        await db.rollback()
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(select(BiomarkerDefinition).where(BiomarkerDefinition.slug == slug))
+        ).scalar_one_or_none()
+    assert row is None
 
 
 @pytest.mark.asyncio

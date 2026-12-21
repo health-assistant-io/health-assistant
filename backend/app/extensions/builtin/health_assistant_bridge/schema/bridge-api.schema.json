@@ -63,6 +63,9 @@
       "catalog_unavailable": [
         503
       ],
+      "cgm_biomarker_not_glucose": [
+        400
+      ],
       "cgm_invalid_thresholds": [
         400
       ],

@@ -977,6 +977,8 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 raise BridgeError(400, "cgm_invalid_thresholds", exc.message) from None
             if exc.code == "cgm_invalid_timezone":
                 raise BridgeError(400, "cgm_invalid_timezone", exc.message) from None
+            if exc.code == "cgm_biomarker_not_glucose":
+                raise BridgeError(400, "cgm_biomarker_not_glucose", exc.message) from None
             raise BridgeError(400, "validation", exc.message) from None
 
         async with AsyncSessionLocal() as db:
@@ -993,6 +995,10 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     biomarker_code=qp.get("biomarker_code"),
                     thresholds=resolved.thresholds,
                 )
+            except CGMQueryError as exc:
+                if exc.code == "cgm_biomarker_not_glucose":
+                    raise BridgeError(400, "cgm_biomarker_not_glucose", exc.message) from None
+                raise BridgeError(400, "validation", exc.message) from None
             except CGMReadingLimitExceeded as exc:
                 raise BridgeError(400, "cgm_reading_limit_exceeded", str(exc)) from None
 

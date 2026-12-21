@@ -8,18 +8,9 @@ import {
   formatNumber,
   formatPercent,
   getBrowserTimeZone,
-  isGlucoseBiomarker,
 } from '../cgmFormatters';
 
 describe('cgmFormatters', () => {
-  it('recognizes glucose-family biomarkers by code or slug', () => {
-    expect(isGlucoseBiomarker({ code: '2339-0', slug: 'blood-glucose' })).toBe(true);
-    expect(isGlucoseBiomarker({ code: '2345-7', slug: 'glucose-fasting' })).toBe(true);
-    expect(isGlucoseBiomarker({ code: '4548-4', slug: 'hba1c' })).toBe(false);
-    expect(isGlucoseBiomarker(null)).toBe(false);
-    expect(isGlucoseBiomarker({ slug: 'GLUCOSE' })).toBe(true);
-  });
-
   it('formats numbers, percents, glucose and GMI safely', () => {
     expect(formatNumber(1234.6, 0)).toBe('1,235');
     expect(formatNumber(null)).toBe('—');

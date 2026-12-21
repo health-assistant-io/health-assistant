@@ -1289,13 +1289,21 @@ type (a null id beats a slug sent alongside). Deletes answer
 
 ### `biomarkers` — definitions + units + stratified reference ranges
 
+Biomarker responses carry an additive server-computed `available_reports` list
+(no database lookup): `["cgm"]` when the definition's LOINC code is `2339-0`
+or `2345-7`, or its normalized slug (lowercase, underscores → hyphens) is
+`glucose`, `blood-glucose`, `glucose-fasting` or `continuous-glucose`; `[]`
+otherwise. Display names and aliases never match, and the field is present on
+list, id, slug and shared catalog responses. Clients older than the field
+ignore it; clients that read it treat an absent field as no report tab.
+
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
-| `GET` | `/biomarkers/` | any | — | `List[BiomarkerResponse]` | Global + tenant, tenant-scoped via `_tenant_scope`. |
-| `GET` | `/biomarkers/{biomarker_id}` | any | — | `BiomarkerResponse` |  |
-| `GET` | `/biomarkers/slug/{slug}` | any | — | biomarker dict |  |
-| `POST` | `/biomarkers/` | scope-derived | `BiomarkerCreate` | `BiomarkerResponse` | `slug` is server-owned: omit it and the service derives it from the name (deterministic, unique per tenant scope via a `-2`/`-3`… suffix); an explicit slug is honored (must match `^[A-Za-z0-9_-]{1,80}$`, audit A1) and a duplicate → `409`. |
-| `PATCH` | `/biomarkers/{biomarker_id}` | scope+ownership | `BiomarkerUpdate` | `BiomarkerResponse` | If `is_telemetry` changes, triggers the `migrate_biomarker_data` Celery task. |
+| `GET` | `/biomarkers/` | any | — | `List[BiomarkerResponse]` | Global + tenant, tenant-scoped via `_tenant_scope`; each row includes `available_reports`. |
+| `GET` | `/biomarkers/{biomarker_id}` | any | — | `BiomarkerResponse` | Includes `available_reports`. |
+| `GET` | `/biomarkers/slug/{slug}` | any | — | biomarker dict | Includes `available_reports`. |
+| `POST` | `/biomarkers/` | scope-derived | `BiomarkerCreate` | `BiomarkerResponse` | `slug` is server-owned: omit it and the service derives it from the name (deterministic, unique per tenant scope via a `-2`/`-3`… suffix); an explicit slug is honored (must match `^[A-Za-z0-9_-]{1,80}$`, audit A1) and a duplicate → `409`. Creating (or proposal-applying) a CGM-family definition with `is_telemetry: true` is refused with `400` `{detail, code: "cgm_telemetry_not_supported"}`; AI ontology auto-create skips such a definition (warning, no slug mapping) without failing the extraction batch, and catalog restore/import rejects a per-item relabel of a telemetry row onto a CGM code. |
+| `PATCH` | `/biomarkers/{biomarker_id}` | scope+ownership | `BiomarkerUpdate` | `BiomarkerResponse` | If `is_telemetry` changes, triggers the `migrate_biomarker_data` Celery task. An effective telemetry state of true on a CGM-family definition (including a telemetry row changed onto a CGM code, even when `is_telemetry` is omitted) is refused with `400` `{detail, code: "cgm_telemetry_not_supported"}`; turning telemetry off while becoming CGM-family and keeping it non-telemetry are allowed, and non-CGM telemetry is unaffected. |
 | `DELETE` | `/biomarkers/{biomarker_id}` | scope+ownership | — | `{status, message}` | Global rows require `SYSTEM_ADMIN`. |
 | `POST` | `/biomarkers/bulk-delete` | `get_current_user` | `List[UUID]` | `{status, message}` | `SYSTEM_ADMIN`/`ADMIN`/`MANAGER` can delete any tenant row; `USER` only their own user-scope rows. Never deletes system rows. |
 | `POST` | `/biomarkers/{biomarker_id}/retry-migration` | `get_current_user` | — | `BiomarkerResponse` | Retry a stuck/failed telemetry↔FHIR migration (only when `meta migration_status` is `failed`/`in_progress`). |
@@ -1407,12 +1415,18 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   is restricted to unmapped rows (`biomarker_id IS NULL`) only when no
   definition/code match exists (for an unknown slug), so other glucose-coded
   labs cannot be pulled in by label. `biomarker_code` accepts a LOINC code
-  (e.g. `2339-0`) or slug. When omitted, Blood Glucose (`2339-0`, slugs
-  `glucose`/`blood-glucose`) is preferred using visible definitions first, then
-  patient observations coded `2339-0` (including rows mapped to another
-  definition); only when no `2339-0` definitions or observations exist does
-  the glucose family fall back to `glucose-fasting` (`2345-7`). A window with
-  more than 200,000 glucose rows returns `400` with
+  (e.g. `2339-0`) or slug from the closed CGM family (codes `2339-0`/`2345-7`;
+  normalized slugs `glucose`, `blood-glucose`, `glucose-fasting`,
+  `continuous-glucose`). A non-family or unknown explicit selector returns
+  `400` `{detail: {code: "cgm_biomarker_not_glucose", message}}` on both the
+  web and signed bridge routes; a family selector that resolves to no
+  definitions/observations remains a `200` empty-window response. When omitted,
+  Blood Glucose (`2339-0`, slugs `glucose`/`blood-glucose`) is preferred using
+  visible definitions first, then patient observations coded `2339-0`
+  (including rows mapped to another definition); only when no `2339-0`
+  definitions or observations exist does the glucose family fall back to
+  `glucose-fasting` (`2345-7`). A window with more than 200,000 glucose rows
+  returns `400` with
   `{detail: {code: "cgm_reading_limit_exceeded", message}}`.
 - **Thresholds:** defaults are very low `54`, low `70`, high `180`, very high
   `250` mg/dL; target range is `70–180` inclusive, below/above bands are
@@ -1454,9 +1468,25 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   `404 feature_disabled`) and advertised as `surface_flags.cgm_analytics`
   and `bridge_features.cgm_analytics`; requires `clinical:read` and live
   bound-patient reach (403 without permission, hidden 404 outside reach).
-  Invalid params return the same typed 400 codes; old cores omitting the
-  route/flag are treated as analytics unavailable and clients keep the raw
-  glucose curve.
+  Invalid params return the same typed 400 codes (including
+  `cgm_biomarker_not_glucose`); old cores omitting the route/flag are treated
+  as analytics unavailable and clients keep the raw glucose curve.
+- **Canonical storage and schema:** the canonical CGM store is
+  `fhir_observations` (durable clinical records with dedup, correction,
+  soft-delete, retention and access controls). `telemetry_data` is an
+  operational TimescaleDB store with 730-day retention and no foreign keys,
+  RLS, soft-delete or external identity — CGM-family definitions cannot enable
+  `is_telemetry`, and `migrate_biomarker_data` refuses a legacy CGM-family row
+  rather than converting observations and deleting the clinical rows. There is
+  no SQL union across the two stores. Webhook glucose coded by LOINC
+  `15074-8` is not part of the closed CGM family and is not mapped by default
+  (an explicit `15074-8` selector returns `cgm_biomarker_not_glucose`).
+- **Canonical schema and fixture:** the `CGMResponse` component in the bridge
+  schema (`backend/app/extensions/builtin/health_assistant_bridge/schema/bridge-api.schema.json`)
+  is the one canonical response schema; the golden fixture
+  `integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`
+  is its published example and the conformance source. The web endpoint's raw
+  response is validated against that component/fixture in the backend tests.
 
 ### `telemetry` — high-frequency wearable/device ingest
 

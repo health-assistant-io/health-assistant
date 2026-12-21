@@ -238,7 +238,8 @@ patients' data.
 **Errors:** invalid parameters answer `400` with the typed envelope
 `{detail: {code, message}}` using the same codes as the web endpoint:
 `cgm_invalid_window`, `cgm_invalid_thresholds`, `cgm_invalid_timezone`,
-`cgm_reading_limit_exceeded` (see [Errors](#errors)). Raw exception text is
+`cgm_reading_limit_exceeded`, `cgm_biomarker_not_glucose` (see
+[Errors](#errors)). Raw exception text is
 never returned. The generated Python/TS/Kotlin models and SDK clients are
 pinned by the schema and fixture wall; the golden response example lives at
 `integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`.
@@ -912,6 +913,7 @@ published schema's `errors.codes` is extracted from the live
 | `cgm_invalid_thresholds` | 400 | `GET /analytics/cgm` — `very_low` / `low` / `high` / `very_high` not finite or not satisfying `0 < veryLow < low < high < veryHigh <= 1000`. |
 | `cgm_invalid_timezone` | 400 | `GET /analytics/cgm` — `timezone` is not a known IANA timezone name. |
 | `cgm_reading_limit_exceeded` | 400 | `GET /analytics/cgm` — the window holds more than 200,000 glucose readings. |
+| `cgm_biomarker_not_glucose` | 400 | `GET /analytics/cgm` — an explicit `biomarker_code` is not in the closed CGM family (codes `2339-0`/`2345-7`; normalized slugs `glucose`, `blood-glucose`, `glucose-fasting`, `continuous-glucose`), including unknown selectors and webhook glucose `15074-8`. |
 
 **Service-layer refusals.** The proxy also maps the host's domain errors (the
 same typed class the web API answers): `403` `forbidden` when the integration's

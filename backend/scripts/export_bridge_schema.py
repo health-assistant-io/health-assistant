@@ -47,6 +47,14 @@ SCHEMA_FILE = SCHEMA_DIR / "bridge-api.schema.json"
 FIXTURES_FILE = SCHEMA_DIR / "fixtures.json"
 OPENAPI_FILE = SCHEMA_DIR / "openapi.json"
 CONFORMANCE_MATRIX_FILE = SCHEMA_DIR / "conformance-matrix.json"
+CGM_FIXTURE_FILE = (
+    REPO_ROOT.parent
+    / "integrations"
+    / "health-assistant-bridge"
+    / "conformance"
+    / "fixtures"
+    / "cgm-analytics.json"
+)
 
 #: Monotone wire-schema revision. Bumped only when a breaking shape change
 #: would otherwise be invisible to a client that keys off ``schemaVersion``.
@@ -1102,85 +1110,7 @@ def _authored_components(extracted):
             "web CGM endpoint, scoped to the bridge instance's tenant and bound patient. "
             "Unknown response fields are ignored by clients."
         ),
-        example={
-            "schemaVersion": 1,
-            "patientId": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
-            "window": {
-                "start": "2026-12-01T00:00:00Z",
-                "end": "2026-12-15T00:00:00Z",
-                "days": 14,
-                "timezone": "UTC",
-            },
-            "source": {
-                "biomarkerCodes": ["2339-0"],
-                "biomarkerSlugs": ["glucose"],
-                "readings": 3696,
-                "skippedReadings": 4,
-                "firstReadingAt": "2026-12-01T00:00:00Z",
-                "lastReadingAt": "2026-12-14T23:55:00Z",
-            },
-            "unit": "mg/dL",
-            "thresholds": {
-                "veryLow": 54.0,
-                "low": 70.0,
-                "high": 180.0,
-                "veryHigh": 250.0,
-                "unit": "mg/dL",
-            },
-            "metrics": {
-                "meanGlucose": 138.4,
-                "standardDeviation": 42.7,
-                "coefficientOfVariationPercent": 30.9,
-                "gmi": {
-                    "percent": 6.62,
-                    "reliable": True,
-                    "days": 14,
-                    "formula": "3.31 + 0.02392 * mean_mg_dl",
-                },
-                "timeInRange": {"percent": 72.5, "minutesPerDay": 1044.0},
-                "timeBelowRange": {
-                    "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
-                    "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
-                },
-                "timeAboveRange": {
-                    "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
-                    "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
-                },
-                "burden": {
-                    "hypo": {
-                        "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
-                        "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
-                    },
-                    "hyper": {
-                        "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
-                        "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
-                    },
-                },
-            },
-            "agp": {
-                "available": True,
-                "reason": None,
-                "minimumDays": 5,
-                "minimumCoveragePercent": 70.0,
-                "daysWithData": 14,
-                "coveragePercent": 91.7,
-                "bins": agp_bins,
-            },
-            "quality": {
-                "readings": 3696,
-                "skippedReadings": 4,
-                "daysWithData": 14,
-                "daysInWindow": 14,
-                "coveragePercent": 91.7,
-                "firstReadingAt": "2026-12-01T00:00:00Z",
-                "lastReadingAt": "2026-12-14T23:55:00Z",
-                "timezone": "UTC",
-            },
-            "disclaimer": (
-                "Informational summary statistics from stored glucose readings, "
-                "not a diagnosis or treatment recommendation."
-            ),
-        },
+        example=json.loads(CGM_FIXTURE_FILE.read_text(encoding="utf-8")),
     )
 
     # --- read envelope ----------------------------------------------------
@@ -3711,6 +3641,17 @@ def _error_fixtures():
                 }
             },
             "note": "GET /analytics/cgm — the window exceeds the 200,000-reading cap",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_biomarker_not_glucose",
+                    "message": "biomarker_code must resolve to a CGM-family glucose biomarker",
+                }
+            },
+            "note": "GET /analytics/cgm — explicit biomarker_code is outside the closed CGM family",
         },
         {
             "status": 400,

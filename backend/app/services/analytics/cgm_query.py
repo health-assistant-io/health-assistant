@@ -21,11 +21,23 @@ from app.services.analytics.cgm import (
     resolve_timezone,
     resolve_window,
 )
+from app.services.analytics.cgm_family import (
+    FALLBACK_CGM_CODES as FALLBACK_CODES,
+)
+from app.services.analytics.cgm_family import (
+    FALLBACK_CGM_SLUGS as FALLBACK_SLUGS,
+)
+from app.services.analytics.cgm_family import (
+    PRIMARY_CGM_CODES as PRIMARY_CODES,
+)
+from app.services.analytics.cgm_family import (
+    PRIMARY_CGM_SLUGS as PRIMARY_SLUGS,
+)
+from app.services.analytics.cgm_family import (
+    is_cgm_family,
+    normalize_slug,
+)
 
-PRIMARY_CODES = ("2339-0",)
-PRIMARY_SLUGS = ("glucose", "blood-glucose")
-FALLBACK_CODES = ("2345-7",)
-FALLBACK_SLUGS = ("glucose-fasting",)
 CGM_MAX_READINGS = 200_000
 
 
@@ -172,14 +184,31 @@ async def _resolve_source(
     if biomarker_code is not None and biomarker_code.strip():
         raw = biomarker_code.strip()
         lowered = raw.lower()
+        normalized_slug = normalize_slug(raw)
+        slug_keys = {lowered}
+        if normalized_slug:
+            slug_keys.add(normalized_slug)
         definitions = await _visible_definitions(
             db,
             tenant_id,
             or_(
                 BiomarkerDefinition.code == raw,
-                func.lower(BiomarkerDefinition.slug) == lowered,
+                func.lower(BiomarkerDefinition.slug).in_(sorted(slug_keys)),
             ),
         )
+        if definitions:
+            if not any(
+                is_cgm_family(definition.code, definition.slug) for definition in definitions
+            ):
+                raise CGMQueryError(
+                    "cgm_biomarker_not_glucose",
+                    "biomarker_code must resolve to a CGM-family glucose biomarker",
+                )
+        elif not is_cgm_family(raw, raw):
+            raise CGMQueryError(
+                "cgm_biomarker_not_glucose",
+                "biomarker_code must select a CGM-family glucose code or slug",
+            )
         resolved = _descriptor(definitions)
         if _looks_like_code(raw):
             resolved["codes"].add(raw)

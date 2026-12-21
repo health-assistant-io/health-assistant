@@ -369,6 +369,7 @@ def test_schema_publishes_cgm_route_query_component_and_error_codes():
         "cgm_invalid_thresholds",
         "cgm_invalid_timezone",
         "cgm_reading_limit_exceeded",
+        "cgm_biomarker_not_glucose",
     ):
         assert code in schema["errors"]["codes"]
 
@@ -703,6 +704,45 @@ async def test_cgm_invalid_params_return_same_typed_400_as_web():
             400,
             "cgm_reading_limit_exceeded",
         )
+
+        await _add_definition(ctx["tenant_id"], slug="lactate", code="2524-7", name="Lactate")
+        for selector in ("lactate", "2524-7", "9999-9"):
+            with pytest.raises(BridgeError) as rejected:
+                await _provider_cgm(ctx, {"biomarker_code": selector})
+            assert (rejected.value.status_code, rejected.value.code) == (
+                400,
+                "cgm_biomarker_not_glucose",
+            ), (selector, rejected.value)
+        with pytest.raises(HTTPException) as proxied_rejected:
+            await _proxy_cgm(ctx, "biomarker_code=lactate")
+        assert proxied_rejected.value.status_code == 400
+        assert proxied_rejected.value.detail["code"] == "cgm_biomarker_not_glucose"
+    finally:
+        await _purge_principals(ctx)
+
+
+@pytest.mark.asyncio
+async def test_cgm_family_selector_without_data_returns_empty_window():
+    ctx = await _make_world(scopes=["clinical:read"])
+    try:
+        for selector in ("2339-0", "glucose"):
+            body = await _provider_cgm(
+                ctx,
+                {
+                    "biomarker_code": selector,
+                    "start_date": "2026-01-01",
+                    "end_date": "2026-01-02",
+                },
+            )
+            assert body["metrics"] is None
+            assert body["agp"]["available"] is False
+            assert body["agp"]["reason"] == "no_data"
+            assert body["quality"]["readings"] == 0
+            assert body["quality"]["skippedReadings"] == 0
+            assert body["quality"]["daysWithData"] == 0
+            assert body["quality"]["firstReadingAt"] is None
+            assert body["source"]["readings"] == 0
+            assert body["source"]["skippedReadings"] == 0
     finally:
         await _purge_principals(ctx)
 

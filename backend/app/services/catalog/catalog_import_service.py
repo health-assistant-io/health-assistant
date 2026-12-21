@@ -7,6 +7,7 @@ import httpx
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalogs.policy import CatalogPolicyError
 from app.models.biomarker_model import (
     BiomarkerAllowedState,
     BiomarkerDefinition,
@@ -16,6 +17,7 @@ from app.models.biomarker_model import (
 )
 from app.models.enums import CatalogScope, ConceptKind, QuantityType
 from app.schemas.biomarker import CatalogImportPayload
+from app.services.catalog.catalog_write_service import raise_cgm_telemetry_guard
 from app.services.catalog.concept_service import resolve_concept_by_slug
 from app.services.seed.identity import (
     SeedIdentityConflict,
@@ -436,6 +438,9 @@ class CatalogImportService:
                     existing_bio = await self._find_biomarker_by_slug(bio_data.slug)
 
                 if existing_bio:
+                    raise_cgm_telemetry_guard(
+                        bio_data.code, existing_bio.slug, existing_bio.is_telemetry
+                    )
                     before = _biomarker_signature(existing_bio)
                     existing_bio.name = bio_data.name
                     existing_bio.coding_system = bio_data.coding_system
@@ -506,6 +511,11 @@ class CatalogImportService:
                     )
                     stats["biomarkers_added"] += 1
                     outcomes.append(CatalogItemOutcome("biomarker", bio_data.slug, "added"))
+            except CatalogPolicyError as e:
+                detail = f"{e.code}: {e}"
+                logger.error(f"Error processing biomarker {bio_data.slug}: {detail}")
+                stats["errors"] += 1
+                outcomes.append(CatalogItemOutcome("biomarker", bio_data.slug, "failed", detail))
             except Exception as e:
                 logger.error(f"Error processing biomarker {bio_data.slug}: {e}")
                 stats["errors"] += 1

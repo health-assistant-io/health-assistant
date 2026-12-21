@@ -35,6 +35,7 @@ vi.mock('../../../services/analyticsService', () => ({
 
 import { CgmAnalyticsTab } from '../CgmAnalyticsTab';
 import type { Biomarker } from '../../../types/biomarker';
+import type { CGMAGP } from '../../../generated/cgmAnalytics';
 import { makeCgmMetrics, makeCgmResponse } from './cgmTestFixtures';
 
 const GLUCOSE: Biomarker = {
@@ -247,7 +248,7 @@ describe('CgmAnalyticsTab', () => {
         agp: {
           ...base.agp,
           available: false,
-          reason,
+          reason: reason as CGMAGP['reason'],
           daysWithData: 2,
           coveragePercent: 41.5,
           bins: [],

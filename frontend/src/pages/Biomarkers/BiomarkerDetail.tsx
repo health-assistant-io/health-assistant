@@ -18,8 +18,12 @@ import { Biomarker } from '../../types/biomarker';
 import { TimePeriod, DEFAULT_AGGREGATIONS, AggregationBucket, getCutoffDate } from '../../config/timeRanges';
 import { MigrationProgressIndicator } from '../../components/biomarkers/MigrationProgressIndicator';
 import { BiomarkerSnapshotCard } from '../../components/biomarkers/BiomarkerSnapshotCard';
-import { CgmAnalyticsTab } from '../../components/biomarkers/CgmAnalyticsTab';
-import { isGlucoseBiomarker } from '../../components/biomarkers/cgmFormatters';
+import {
+  getReportDefinition,
+  reportIdsFromBiomarker,
+  type ReportDefinition,
+  type ReportId,
+} from '../../components/biomarkers/reportRegistry';
 import { LogBiomarkerReadingModal } from '../../components/biomarkers/LogBiomarkerReadingModal';
 import { EditBiomarkerReadingModal } from '../../components/biomarkers/EditBiomarkerReadingModal';
 import { deleteObservation, getObservation } from '../../services/observationService';
@@ -34,8 +38,16 @@ import {
   BiomarkerTrendTab,
 } from '../../components/biomarkers/tabs';
 
-type BiomarkerTabId = 'snapshot' | 'trend' | 'cgm' | 'info' | 'history' | 'relations' | 'technical';
-const VALID_TABS: BiomarkerTabId[] = ['snapshot', 'trend', 'cgm', 'info', 'history', 'relations', 'technical'];
+type BaseTabId = 'snapshot' | 'trend' | 'info' | 'history' | 'relations' | 'technical';
+type BiomarkerTabId = BaseTabId | ReportId;
+const BASE_TAB_IDS: readonly BaseTabId[] = [
+  'snapshot',
+  'trend',
+  'info',
+  'history',
+  'relations',
+  'technical',
+];
 
 const BiomarkerDetail: React.FC = () => {
   const { t } = useTranslation();
@@ -62,14 +74,23 @@ const BiomarkerDetail: React.FC = () => {
   // Bumped after a successful manual save so the trend/history tabs refresh.
   const [readingNonce, setReadingNonce] = useState(0);
 
+  const availableReportIds = React.useMemo(
+    () => reportIdsFromBiomarker(biomarker?.available_reports),
+    [biomarker?.available_reports],
+  );
+
   // URL-synced active tab (deep-linkable, matches ExaminationDetail convention).
   // Trend is the default — it's the primary view when opening a biomarker.
   // The 'snapshot' tab is only valid below xl (it duplicates the sidebar).
+  // Report tabs come from the server's `available_reports` through the registry;
+  // a missing field (old server) means no report tabs at all.
   const sanitizeTab = (tab: string | undefined): BiomarkerTabId => {
-    if (tab && VALID_TABS.includes(tab as BiomarkerTabId)) {
+    if (tab && (BASE_TAB_IDS as readonly string[]).includes(tab)) {
       if (tab === 'snapshot' && !isBelowXl) return 'trend';
-      if (tab === 'cgm' && biomarker && !isGlucoseBiomarker(biomarker)) return 'trend';
-      return tab as BiomarkerTabId;
+      return tab as BaseTabId;
+    }
+    if (tab && availableReportIds.includes(tab as ReportId)) {
+      return tab as ReportId;
     }
     return 'trend';
   };
@@ -78,11 +99,12 @@ const BiomarkerDetail: React.FC = () => {
   const tabsRef = React.useRef<HTMLDivElement>(null);
   useTabScroll(tabsRef, activeTab);
 
-  // Keep local tab in sync if the URL changes (back/forward navigation).
+  // Keep local tab in sync if the URL changes (back/forward navigation) or
+  // once the definition's server-reported availability arrives.
   useEffect(() => {
     setActiveTab(sanitizeTab(routeTab));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeTab]);
+  }, [routeTab, availableReportIds, isBelowXl]);
 
   // If the viewport crosses the xl boundary while the user is on the mobile-only
   // 'snapshot' tab, fall back to 'trend' (the sidebar takes over on desktop).
@@ -98,14 +120,18 @@ const BiomarkerDetail: React.FC = () => {
     navigate(`/biomarkers/details/${decodedId}/${tab}`, { replace: true });
   };
 
-  // A deep link to /cgm on a non-glucose biomarker falls back to Trend once
-  // the definition loads (the tab itself is only offered for glucose family).
+  // A deep link to a report tab not offered by the server falls back to Trend
+  // once the definition loads (missing `available_reports` offers none).
   useEffect(() => {
-    if (biomarker && activeTab === 'cgm' && !isGlucoseBiomarker(biomarker)) {
+    if (!biomarker || !routeTab) return;
+    if (
+      getReportDefinition(routeTab) &&
+      !availableReportIds.includes(routeTab as ReportId)
+    ) {
       handleTabChange('trend');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [biomarker?.id, biomarker?.code, biomarker?.slug, activeTab]);
+  }, [biomarker, routeTab, availableReportIds]);
 
   const [dateRange, setDateRange] = useState<TimePeriod>('all-time');
   const [aggregation, setAggregation] = useState<AggregationBucket | null>(null);
@@ -370,20 +396,37 @@ const BiomarkerDetail: React.FC = () => {
     );
   }
 
+  const reportTabs = availableReportIds.flatMap(reportId => {
+    const definition = getReportDefinition(reportId);
+    if (!definition) return [];
+    return [
+      {
+        id: reportId as BiomarkerTabId,
+        label: t(definition.labelKey),
+        icon: definition.icon as React.ComponentType<any>,
+      },
+    ];
+  });
+
   const TABS: { id: BiomarkerTabId; label: string; icon: React.ComponentType<any> }[] = [
     // 'snapshot' is mobile-only — it duplicates the right sidebar (hidden below xl).
     ...(isBelowXl
       ? [{ id: 'snapshot' as BiomarkerTabId, label: t('biomarkers.tab_snapshot', 'Snapshot'), icon: LayoutDashboard }]
       : []),
     { id: 'trend', label: t('biomarkers.tab_trend', 'Trend'), icon: TrendingUp },
-    ...(isGlucoseBiomarker(biomarker)
-      ? [{ id: 'cgm' as BiomarkerTabId, label: t('biomarkers.tab_cgm'), icon: Activity }]
-      : []),
+    ...reportTabs,
     { id: 'info', label: t('biomarkers.tab_clinical', 'Clinical'), icon: Info },
     { id: 'history', label: t('biomarkers.tab_history', 'History'), icon: Calendar },
     { id: 'relations', label: t('biomarkers.tab_relations', 'Relations'), icon: Share2 },
     { id: 'technical', label: t('biomarkers.tab_technical', 'Technical'), icon: Tag },
   ];
+
+  const activeReportDefinition: ReportDefinition | null = availableReportIds.includes(
+    activeTab as ReportId,
+  )
+    ? getReportDefinition(activeTab)
+    : null;
+  const ActiveReportComponent = activeReportDefinition?.component ?? null;
 
   // Full title + explanatory description for the active tab's (i) popover.
   const TAB_INFO: Record<BiomarkerTabId, { title: string; description: string }> = {
@@ -496,8 +539,8 @@ const BiomarkerDetail: React.FC = () => {
                   setAggregation={setAggregation}
                 />
               )}
-              {activeTab === 'cgm' && isGlucoseBiomarker(biomarker) && (
-                <CgmAnalyticsTab biomarker={biomarker} patientId={currentPatient.id} />
+              {ActiveReportComponent && (
+                <ActiveReportComponent biomarker={biomarker} patientId={currentPatient.id} />
               )}
               {activeTab === 'info' && <BiomarkerInfoTab biomarker={biomarker} />}
               {activeTab === 'history' && (

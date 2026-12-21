@@ -4718,6 +4718,17 @@
       "typed": true,
       "body": {
         "detail": {
+          "code": "cgm_biomarker_not_glucose",
+          "message": "biomarker_code must resolve to a CGM-family glucose biomarker"
+        }
+      },
+      "note": "GET /analytics/cgm — explicit biomarker_code is outside the closed CGM family"
+    },
+    {
+      "status": 400,
+      "typed": true,
+      "body": {
+        "detail": {
           "code": "validation",
           "message": "message is required"
         }

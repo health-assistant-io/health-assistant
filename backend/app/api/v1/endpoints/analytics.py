@@ -153,6 +153,11 @@ async def get_cgm_analytics_endpoint(
             biomarker_code=biomarker_code,
             thresholds=resolved.thresholds,
         )
+    except CGMQueryError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": exc.code, "message": exc.message},
+        ) from None
     except CGMReadingLimitExceeded as exc:
         raise HTTPException(
             status_code=400,

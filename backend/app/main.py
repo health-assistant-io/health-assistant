@@ -20,6 +20,7 @@ from app.api.v1.deprecations import DeprecatedAliasHeadersMiddleware
 from app.catalogs.policy import (
     CatalogConflict,
     CatalogPermissionDenied,
+    CatalogPolicyError,
     CatalogReferenceError,
     CatalogUniqueViolation,
 )
@@ -453,6 +454,17 @@ async def catalog_reference_error_handler(request: Request, exc: CatalogReferenc
     name or slug.
     """
     return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(CatalogPolicyError)
+async def catalog_policy_error_handler(request: Request, exc: CatalogPolicyError):
+    """Map a catalog domain-policy refusal to a typed HTTP 400.
+
+    Reported as ``{"detail": <message>, "code": <stable code>}`` — the same
+    top-level-code shape as :class:`CatalogUniqueViolation` (409) — so clients
+    can branch on the policy invariant without parsing prose.
+    """
+    return JSONResponse(status_code=400, content={"detail": str(exc), "code": exc.code})
 
 
 @app.exception_handler(CatalogUniqueViolation)

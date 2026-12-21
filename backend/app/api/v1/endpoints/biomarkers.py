@@ -6,7 +6,11 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy import update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalogs.policy import DEFAULT_CATALOG_POLICY, CatalogUniqueViolation
+from app.catalogs.policy import (
+    DEFAULT_CATALOG_POLICY,
+    CatalogPolicyError,
+    CatalogUniqueViolation,
+)
 from app.core.database import get_db
 from app.core.security import RoleChecker, get_current_user
 from app.models.biomarker_model import (
@@ -152,6 +156,8 @@ async def create_biomarker(
     """
     try:
         return await w.create_biomarker(db, current_user, biomarker)
+    except CatalogPolicyError:
+        raise
     except CatalogUniqueViolation:
         raise  # global handler → 409
     except ValueError as exc:
@@ -413,6 +419,8 @@ async def update_biomarker(
     """
     try:
         result = await w.update_biomarker(db, current_user, biomarker_id, biomarker_update)
+    except CatalogPolicyError:
+        raise
     except CatalogUniqueViolation:
         raise  # global handler → 409
     except ValueError as exc:

@@ -78,7 +78,7 @@ When a third party pushes data to the unique `/api/v1/integrations/{domain}/webh
 ### 6. FHIR Normalization & Telemetry Split
 Whether data is pulled or pushed, the framework expects the integration to return standardized FHIR `ObservationCreate` objects. The core engine handles saving these observations to the database and mapping them to the correct semantic Clinical Ontology (Biomarkers).
 
-**Frequency-based routing (FHIR vs TimescaleDB):** observations linked to a `BiomarkerDefinition` flagged `is_telemetry=True` are routed to the `telemetry_data` TimescaleDB hypertable (heart rate, steps, CGM, etc.); everything else lands in the standard `fhir_observations` table. This routing is the telemetry-split step inside `IntegrationSyncService.run_sync` (`apply_telemetry_split`), which is called by the background task and the manual sync endpoint (both via `run_sync`). The webhook handler inlines the same logic — the only persistence path not currently routed through `run_sync`, but the post-sync notification dispatch is now shared via `post_sync_notifications` (see `integration_sync_service.py`).
+**Frequency-based routing (FHIR vs TimescaleDB):** observations linked to a `BiomarkerDefinition` flagged `is_telemetry=True` are routed to the `telemetry_data` TimescaleDB hypertable (heart rate, steps, etc.); everything else lands in the standard `fhir_observations` table. CGM-family glucose definitions cannot set `is_telemetry` — they stay in `fhir_observations` and are refused with typed `cgm_telemetry_not_supported` (see the CGM storage boundary below). This routing is the telemetry-split step inside `IntegrationSyncService.run_sync` (`apply_telemetry_split`), which is called by the background task and the manual sync endpoint (both via `run_sync`). The webhook handler inlines the same logic — the only persistence path not currently routed through `run_sync`, but the post-sync notification dispatch is now shared via `post_sync_notifications` (see `integration_sync_service.py`).
 
 The helper stamps the `performer` reference (`Integration/<id>`) on FHIR rows that don't already have one, and emits one **long-format** `TelemetryDataModel` row per telemetry observation (`slug`/`value`/`unit`/`patient_id` columns) — uniform across every biomarker, no dedicated-column or JSONB-catch-all branching.
 
@@ -98,15 +98,45 @@ configurable per request within `0 < veryLow < low < high < veryHigh <= 1000`;
 AGP is available only with at least 5 distinct local days and 70% coverage of
 expected 5-minute readings (288/day). The endpoint is patient-scoped and
 returns informational statistics with a disclaimer — no diagnosis or treatment
-claims. The Blood Glucose code `2339-0` (slugs `glucose`/`blood-glucose`) is
-preferred: visible definitions first, then patient observations coded `2339-0`
-(matched by linked definition id or LOINC code even when the row is mapped to
-another definition, such as the shipped seed alias mapping to
-`glucose-fasting`). Only when no `2339-0` definitions or observations exist
-does the source fall back to `glucose-fasting` (`2345-7`), matching mapped and
-unmapped rows by definition id or code. When the Dexcom connector is approved,
-its estimated glucose values map to `2339-0` with mg/dL ↔ mmol/L normalization
-at ingest so they feed this same analytics endpoint.
+claims.
+
+The CGM family is a closed server-side vocabulary over the definition's LOINC
+code and normalized slug: codes `2339-0` (Blood Glucose) and `2345-7` (Fasting
+Glucose), and lowercase kebab-case slugs `glucose`, `blood-glucose`,
+`glucose-fasting` and `continuous-glucose`. Display names and aliases never
+match. Biomarker responses expose an additive server-computed
+`available_reports` list (`["cgm"]` for family definitions, `[]` otherwise) so
+clients do not duplicate the predicate; an explicit `biomarker_code` outside
+the family returns typed `400 cgm_biomarker_not_glucose`, while a family
+selector with no matching data returns the normal empty-window `200`.
+
+The Blood Glucose code `2339-0` (slugs `glucose`/`blood-glucose`) is preferred:
+visible definitions first, then patient observations coded `2339-0` (matched by
+linked definition id or LOINC code even when the row is mapped to another
+definition, such as the shipped seed alias mapping to `glucose-fasting`). Only
+when no `2339-0` definitions or observations exist does the source fall back to
+`glucose-fasting` (`2345-7`), matching mapped and unmapped rows by definition
+id or code. When the Dexcom connector is approved, its estimated glucose values
+map to `2339-0` with mg/dL ↔ mmol/L normalization at ingest so they feed this
+same analytics endpoint. Webhook glucose events carrying LOINC `15074-8` are
+not part of the family and are not mapped by default (an explicit selector is
+refused with `cgm_biomarker_not_glucose`).
+
+**Canonical store and telemetry guard:** the canonical CGM store is
+`fhir_observations` — durable clinical records with dedup, correction,
+soft-delete, retention and access controls. `telemetry_data` is operational
+TimescaleDB storage with 730-day drop-chunk retention and no foreign keys, RLS,
+soft-delete or external identity. CGM-family definitions cannot enable
+`is_telemetry` (`400 cgm_telemetry_not_supported` on create/update, both the
+domain and catalog doors, plus proposal apply; AI ontology auto-create skips
+the rejected definition with a warning and continues the batch; catalog
+restore/import records a per-item failure when a telemetry row would be
+relabelled onto a CGM code), and the `migrate_biomarker_data` task refuses a
+legacy CGM-family row with `to_telemetry=true` (marking the migration failed)
+rather than converting observations and hard-deleting the clinical rows. There
+is no SQL union across the two stores; a future durable-stream migration that
+gives telemetry dedup/retention/RLS parity is a separate follow-up, not a
+silent storage swap.
 
 The same server-computed payload is exposed to mobile over the signed bridge
 as `GET analytics/cgm` (`_read_cgm_analytics`), behind
@@ -116,12 +146,23 @@ It accepts `days` (1..90, default 14), `start_date`/`end_date`,
 `biomarker_code`, `timezone`, and threshold overrides, requires
 `clinical:read` and live bound-patient reach (403 without permission, hidden
 404 outside reach), ignores any request `patient_id` (scoped strictly to the
-integration row's tenant and bound patient), and maps invalid params to the
-same typed 400 codes passed through safely. Old cores that omit the route or
-have the flag off are treated as analytics unavailable; clients keep the raw
-glucose curve without error UI. The bridge schema/OpenAPI/fixtures/models/SDK
-clients are regenerated with the golden example at
-`integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`.
+integration row's tenant and bound patient), and maps invalid params or a
+non-family `biomarker_code` to the same typed 400 codes passed through safely.
+Old cores that omit the route or have the flag off are treated as analytics
+unavailable; clients keep the raw glucose curve without error UI. The bridge
+schema/OpenAPI/fixtures/models/SDK clients are regenerated with the golden
+example at
+`integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`;
+that fixture is also the `CGMResponse` schema example and is validated against
+the web endpoint's raw response in the backend tests.
+
+**Adding a report:** report identifiers are a closed server vocabulary (today
+`cgm`) computed purely from definition fields with no database lookup. Adding a
+report is a server release that extends the predicate/availability table in
+core, then a client release that adds its registry entry (`label` key, icon,
+component) and renders tabs from `available_reports`; clients ignore unknown
+ids and treat a missing `available_reports` field (older core) as no report
+tab. Report UI stays native per client; there is no shared report renderer.
 
 ## Adding a data source (connector framework)
 
@@ -578,7 +619,7 @@ lifecycle actions: `integration.catalog_install`, `integration.consent_recorded`
   live patient reach (hidden 404 outside reach). Invalid query params answer
   the same typed 400 detail `{code, message}` (`cgm_invalid_window`,
   `cgm_invalid_thresholds`, `cgm_invalid_timezone`,
-  `cgm_reading_limit_exceeded`); no secrets or PHI beyond caller scope and the
+  `cgm_reading_limit_exceeded`, `cgm_biomarker_not_glucose`); no secrets or PHI beyond caller scope and the
   response stays bounded by the 200,000-reading query cap and 48-bin AGP
   shape. Regenerated in the same commit: bridge schema/OpenAPI/fixtures,
   `route-methods.json`, Python/Kotlin/TS model layers, SDK clients and the

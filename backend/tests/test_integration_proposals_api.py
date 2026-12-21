@@ -588,3 +588,37 @@ async def test_resolve_proposal_from_another_tenant_is_unresolvable(
             db, integration_id=integration_id, proposal_id=row.id
         )
     assert fresh.status == ProposalStatus.PROPOSED
+
+
+@pytest.mark.asyncio
+async def test_resolve_refuses_cgm_family_telemetry_proposal(
+    async_client, owner_headers_and_integration
+):
+    headers, tenant_id, user_id, _p, integration_id = owner_headers_and_integration
+    slug = f"cgm-proposal-{uuid.uuid4().hex[:8]}"
+    spec = biomarker_hitl_proposal(
+        title="Define: Blood Glucose",
+        name="Blood Glucose",
+        slug=slug,
+        code="2339-0",
+        is_telemetry=True,
+    )
+    row = await _seed_proposal(integration_id, tenant_id, user_id, spec=spec)
+    resp = await async_client.post(
+        f"/api/v1/integrations/instance/{integration_id}/proposals/{row.id}/resolve",
+        headers=headers,
+        json={"action": "approve"},
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == ProposalStatus.FAILED.value
+    assert "cgm_telemetry_not_supported" in (data["error"] or "")
+    assert data["applied_entity_id"] is None
+
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(BiomarkerDefinition).where(BiomarkerDefinition.slug == slug)))
+            .scalars()
+            .all()
+        )
+    assert rows == []
