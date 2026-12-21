@@ -126,6 +126,11 @@ jobs:
         run: |
           cd backend
           uv run python scripts/generate_integration_catalog.py --check
+      - name: Generated installer artifacts drift gate
+        # The release workflow refuses to build the compose bundle when the
+        # vendored installer files drift from the family contract render.
+        # Catch that here, before a tag is cut, rather than during publishing.
+        run: sha256sum -c scripts/generated.sha256
       - name: Seed pack format gate (ADR 0056 Phase 6)
         # The committed fixture pack must build a contract-valid pack,
         # deterministically (two builds byte-identical, `seed_pack.py pack
