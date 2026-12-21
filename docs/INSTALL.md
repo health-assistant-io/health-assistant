@@ -27,7 +27,7 @@ The bundle installer performs these steps.
 - prints the app URL, the health/readiness endpoints and the first-run setup
   URL.
 
-**Setup token** — Follow the [first administrator instructions](dev/installation.md#first-administrator). Standalone Compose v0.17.1 does not pass the installer’s token to the backend. Treat both the startup log and installer output as private.
+**Setup token** — Follow the [first administrator instructions](dev/installation.md#first-administrator). Standalone Compose v0.18.0 and earlier does not pass the installer’s token to the backend. Treat both the startup log and installer output as private.
 
 Exit codes (the family installer contract): `0` ok · `1`
 usage/prerequisite · `2` download/verification/pull · `3` compose
@@ -400,7 +400,7 @@ The first-run wizard's token protects a fresh instance from being claimed by a s
 | Mode | Behaviour | Recommended deploy |
 |---|---|---|
 | `env` *(what the installer writes)* | Seeds the token from `SETUP_BOOTSTRAP_TOKEN`; the launcher composes the wizard URL with `?token=<value>`. One-click; the token lives in the 0600 `.env` — the one permitted storage — and is printed once by the installer. | Deployments that explicitly forward both setup variables. |
-| `log` | Backend mints a one-time random token and writes it to the container log at first boot; the production wizard requires it even on loopback. | Standalone Compose v0.17.1 on a private host. |
+| `log` | Backend mints a one-time random token and writes it to the container log at first boot; the production wizard requires it even on loopback. | Standalone Compose v0.18.0 and earlier on a private host. |
 | `time` | Tokenless for `SETUP_TOKEN_GRACE_MINUTES` (default 30) after first boot, then required (lazy-falls-back to `log` if no env token was set). | LAN/firewalled installs where the operator is the only one who can reach the app in the first half hour. |
 | `disabled` | Never require. Logs a security warning on every fresh boot. | Only behind a firewall / VPN / `127.0.0.1` bind — opt-in only. |
 

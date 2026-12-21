@@ -1479,8 +1479,9 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   `is_telemetry`, and `migrate_biomarker_data` refuses a legacy CGM-family row
   rather than converting observations and deleting the clinical rows. There is
   no SQL union across the two stores. Webhook glucose coded by LOINC
-  `15074-8` is not part of the closed CGM family and is not mapped by default
-  (an explicit `15074-8` selector returns `cgm_biomarker_not_glucose`).
+  `15074-8` is not part of the closed CGM code set and is not mapped by default
+  (an explicit selector is refused with `cgm_biomarker_not_glucose` unless the
+  definition also carries a glucose-family slug).
 - **Canonical schema and fixture:** the `CGMResponse` component in the bridge
   schema (`backend/app/extensions/builtin/health_assistant_bridge/schema/bridge-api.schema.json`)
   is the one canonical response schema; the golden fixture
