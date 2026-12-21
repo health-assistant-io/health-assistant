@@ -4,6 +4,7 @@
 
 export type BridgeErrorCode =
   "catalog_unavailable" |
+  "cgm_biomarker_not_glucose" |
   "cgm_invalid_thresholds" |
   "cgm_invalid_timezone" |
   "cgm_invalid_window" |
@@ -43,6 +44,7 @@ export type StreamEventName =
 
 export const BRIDGE_ERROR_CODES = [
   "catalog_unavailable",
+  "cgm_biomarker_not_glucose",
   "cgm_invalid_thresholds",
   "cgm_invalid_timezone",
   "cgm_invalid_window",

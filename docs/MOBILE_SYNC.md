@@ -112,7 +112,7 @@ advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`)
 requires `clinical:read` plus live bound-patient reach, and passes invalid
 params through as typed `400` codes (`cgm_invalid_window`,
 `cgm_invalid_thresholds`, `cgm_invalid_timezone`,
-`cgm_reading_limit_exceeded`). An older core that omits the route/flag or a
+`cgm_reading_limit_exceeded`, `cgm_biomarker_not_glucose`). An older core that omits the route/flag or a
 disabled surface is treated as analytics unavailable: the app keeps the raw
 glucose curve without an error UI; unknown response fields are ignored. The
 card offers a 7/14/30/90-day period selector (default 14), shows the

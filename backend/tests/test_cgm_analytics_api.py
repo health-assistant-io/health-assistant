@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -18,6 +20,70 @@ from tests._auth_helpers import auth_headers, create_tenant, create_user
 
 PRIMARY_CODE = "2339-0"
 FALLBACK_CODE = "2345-7"
+CORE_ROOT = Path(__file__).resolve().parents[2]
+BRIDGE_SCHEMA_PATH = (
+    CORE_ROOT
+    / "backend"
+    / "app"
+    / "extensions"
+    / "builtin"
+    / "health_assistant_bridge"
+    / "schema"
+    / "bridge-api.schema.json"
+)
+CGM_FIXTURE_PATH = (
+    CORE_ROOT
+    / "integrations"
+    / "health-assistant-bridge"
+    / "conformance"
+    / "fixtures"
+    / "cgm-analytics.json"
+)
+
+
+def _validate_against_schema(instance, schema, components, path="$"):
+    """Strict structural validation for the bridge schema subset (no deps)."""
+    if "$ref" in schema:
+        name = schema["$ref"].rsplit("/", 1)[-1]
+        assert name in components, f"{path}: dangling ref {schema['$ref']}"
+        return _validate_against_schema(instance, components[name], components, path)
+    if "anyOf" in schema:
+        failures = []
+        for option in schema["anyOf"]:
+            try:
+                _validate_against_schema(instance, option, components, path)
+                return
+            except AssertionError as exc:
+                failures.append(str(exc))
+        raise AssertionError(f"{path}: matched no anyOf branch: {failures}")
+    if "type" in schema:
+        declared = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
+        if instance is None:
+            assert "null" in declared, f"{path}: null not allowed by {declared}"
+            return
+        non_null = [kind for kind in declared if kind != "null"]
+        checks = {
+            "string": lambda value: isinstance(value, str),
+            "integer": lambda value: isinstance(value, int) and not isinstance(value, bool),
+            "number": lambda value: isinstance(value, int | float) and not isinstance(value, bool),
+            "boolean": lambda value: isinstance(value, bool),
+            "object": lambda value: isinstance(value, dict),
+            "array": lambda value: isinstance(value, list),
+        }
+        assert any(checks[kind](instance) for kind in non_null), (
+            f"{path}: {type(instance).__name__} does not match {non_null}"
+        )
+    if "enum" in schema:
+        assert instance in schema["enum"], f"{path}: {instance!r} not in {schema['enum']}"
+    if isinstance(instance, dict):
+        for field in schema.get("required", []):
+            assert field in instance, f"{path}: missing required {field}"
+        for field, prop in schema.get("properties", {}).items():
+            if field in instance:
+                _validate_against_schema(instance[field], prop, components, f"{path}.{field}")
+    if isinstance(instance, list) and "items" in schema:
+        for index, item in enumerate(instance):
+            _validate_against_schema(item, schema["items"], components, f"{path}[{index}]")
 
 
 async def _add_patient(tenant_id, user_id=None) -> uuid.UUID:
@@ -571,6 +637,47 @@ async def test_cgm_endpoint_explicit_code_and_slug_selection(async_client: Async
     assert unmapped_code.json()["quality"]["readings"] == 1
     assert unmapped_code.json()["metrics"]["meanGlucose"] == pytest.approx(95.0)
 
+    for selector in ("lactate", "2524-7", "9999-9", "blood-sugar"):
+        rejected = await _get(async_client, headers, biomarker_code=selector, **common)
+        assert rejected.status_code == 400, (selector, rejected.text)
+        detail = rejected.json()["detail"]
+        assert detail["code"] == "cgm_biomarker_not_glucose", (selector, detail)
+        assert isinstance(detail["message"], str) and detail["message"]
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_explicit_continuous_and_blood_glucose_slugs(
+    async_client: AsyncClient, world
+):
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    continuous = await _add_definition(
+        tenant_id, slug="continuous-glucose", code=None, name="Continuous Glucose"
+    )
+    blood = await _add_definition(tenant_id, slug="blood-glucose", code=None, name="Blood Glucose")
+    when = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    await _add_observation(tenant_id, patient_id, when=when, value=105, biomarker_id=continuous)
+    await _add_observation(
+        tenant_id,
+        patient_id,
+        when=when,
+        value=78,
+        code="2339-0",
+        text="Blood Glucose",
+        biomarker_id=blood,
+    )
+    headers = await auth_headers(world["admin_a"])
+    common = {
+        "patient_id": str(patient_id),
+        "start_date": "2026-01-01T00:00:00Z",
+        "end_date": "2026-01-02T00:00:00Z",
+    }
+    for selector, expected in (("continuous-glucose", 105.0), ("blood_glucose", 78.0)):
+        response = await _get(async_client, headers, biomarker_code=selector, **common)
+        assert response.status_code == 200, (selector, response.text)
+        body = response.json()
+        assert body["quality"]["readings"] == 1
+        assert body["metrics"]["meanGlucose"] == pytest.approx(expected)
+
 
 @pytest.mark.asyncio
 async def test_cgm_endpoint_unconvertible_rows_counted_and_empty_response(
@@ -939,3 +1046,34 @@ async def test_cgm_endpoint_text_terms_do_not_pull_other_codes(async_client: Asy
     assert explicit.status_code == 200, explicit.text
     assert explicit.json()["quality"]["readings"] == 1
     assert explicit.json()["metrics"]["meanGlucose"] == pytest.approx(120.0)
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_response_matches_bridge_schema_and_canonical_fixture(
+    async_client: AsyncClient, world
+):
+    schema = json.loads(BRIDGE_SCHEMA_PATH.read_text(encoding="utf-8"))
+    fixture = json.loads(CGM_FIXTURE_PATH.read_text(encoding="utf-8"))
+    components = schema["components"]
+    component = components["CGMResponse"]
+    assert component["examples"][0] == fixture
+
+    _validate_against_schema(fixture, component, components, "$fixture")
+
+    tenant_id, patient_id = world["tenant_a"], world["patient_a"]
+    when = datetime(2026, 1, 1, 0, 0, tzinfo=UTC)
+    await _add_observation(tenant_id, patient_id, when=when, value=100)
+    await _add_observation(tenant_id, patient_id, when=when + timedelta(minutes=5), value=120)
+    response = await _get(
+        async_client,
+        await auth_headers(world["admin_a"]),
+        patient_id=str(patient_id),
+        start_date="2026-01-01T00:00:00Z",
+        end_date="2026-01-02T00:00:00Z",
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert set(body) == set(component["required"])
+    assert list(body) == list(fixture)
+    _validate_against_schema(body, component, components, "$response")
+    assert body["agp"]["bins"][0].keys() == fixture["agp"]["bins"][0].keys()

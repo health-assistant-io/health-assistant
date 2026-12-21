@@ -287,6 +287,9 @@ class BiomarkerResponse(BiomarkerBase):
     # STATE biomarkers only: resolved allowed-state set (the universal catalog
     # rows + per-biomarker is_normal / sort_order). Empty for QUANTITY.
     allowed_states: list[BiomarkerAllowedStateResponse] = []
+    # Server-computed report identifiers available for this definition
+    # (["cgm"] for CGM-family glucose definitions; [] otherwise).
+    available_reports: list[str] = []
 
     model_config = ConfigDict(from_attributes=True, extra="ignore")
 

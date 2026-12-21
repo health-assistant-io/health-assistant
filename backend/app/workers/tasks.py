@@ -802,6 +802,34 @@ async def migrate_biomarker_data(
                     "error": "STATE biomarkers cannot be telemetry",
                 }
 
+            # CGM storage backstop: CGM-family definitions stay in the durable
+            # fhir_observations clinical store. Refuse the observations ->
+            # telemetry conversion (which would hard-delete the observations)
+            # and keep the row's meta honest if ever invoked directly.
+            from app.services.analytics.cgm_family import is_cgm_family
+
+            if to_telemetry and is_cgm_family(
+                getattr(db_biomarker, "code", None), getattr(db_biomarker, "slug", None)
+            ):
+                logger.error(
+                    "Refusing to migrate CGM-family biomarker %s to telemetry — "
+                    "canonical CGM store is fhir_observations.",
+                    db_biomarker.slug,
+                )
+                meta = dict(db_biomarker.meta_data or {})
+                meta["migration_status"] = "failed"
+                meta["migration_error"] = (
+                    "CGM-family biomarkers cannot be telemetry "
+                    "(canonical store is fhir_observations)"
+                )
+                db_biomarker.meta_data = meta
+                flag_modified(db_biomarker, "meta_data")
+                await db.commit()
+                return {
+                    "status": "failed",
+                    "error": "CGM-family biomarkers cannot be telemetry",
+                }
+
             # Update status to in_progress
             meta = dict(db_biomarker.meta_data or {})
             meta["migration_status"] = "in_progress"

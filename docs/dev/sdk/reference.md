@@ -47,6 +47,7 @@ published schema's `errors.codes` is extracted from the live code):
 | `cgm_invalid_thresholds` | 400 | `GET /analytics/cgm` — threshold overrides not finite or not satisfying `0 < veryLow < low < high < veryHigh <= 1000`. |
 | `cgm_invalid_timezone` | 400 | `GET /analytics/cgm` — `timezone` is not a known IANA timezone name. |
 | `cgm_reading_limit_exceeded` | 400 | `GET /analytics/cgm` — the window holds more than 200,000 glucose readings. |
+| `cgm_biomarker_not_glucose` | 400 | `GET /analytics/cgm` — an explicit `biomarker_code` is not in the closed CGM family (codes `2339-0`/`2345-7`; normalized slugs `glucose`, `blood-glucose`, `glucose-fasting`, `continuous-glucose`), including unknown selectors and webhook glucose `15074-8`. |
 
 Wire shape: `{"detail": {"code": ..., "message": ...}}`; legacy servers
 answer plain-string `{"detail": "..."}` (SDKs decode both shapes —

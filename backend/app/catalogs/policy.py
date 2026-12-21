@@ -96,6 +96,20 @@ class CatalogUniqueViolation(ValueError):
         super().__init__(self.message)
 
 
+class CatalogPolicyError(ValueError):
+    """A catalog write refused by a catalog domain-policy invariant.
+
+    Carries a stable machine-readable ``code`` (mapped to HTTP 400 by the
+    global handler) alongside the human message; subclasses :class:`ValueError`
+    to stay in the existing catalog value-error family.
+    """
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        self.message = message
+        super().__init__(message)
+
+
 class CatalogReferenceError(ValueError):
     """Raised when a client-supplied reference id (a ``class_concept_id``, a
     concept ``parent_id``, an anatomy/biomarker class) points at a row that

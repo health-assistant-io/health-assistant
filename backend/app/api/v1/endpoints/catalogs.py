@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalogs import CatalogRegistry
-from app.catalogs.policy import CatalogConflict, CatalogUniqueViolation
+from app.catalogs.policy import CatalogConflict, CatalogPolicyError, CatalogUniqueViolation
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.schemas.user import TokenData
@@ -351,6 +351,8 @@ async def create_catalog_item(
     data = _validate_payload(descriptor.write.create_schema, payload)
     try:
         return await descriptor.service.create(db, current_user, data)
+    except CatalogPolicyError:
+        raise
     except CatalogUniqueViolation:
         raise  # global handler → 409 (must win over the ValueError mapping below)
     except ValueError as exc:
@@ -377,6 +379,8 @@ async def update_catalog_item(
     data = _validate_payload(descriptor.write.update_schema, payload)
     try:
         item = await descriptor.service.update(db, current_user, item_id, data)
+    except CatalogPolicyError:
+        raise
     except CatalogUniqueViolation:
         raise  # global handler → 409
     except ValueError as exc:
@@ -443,6 +447,8 @@ async def promote_catalog_item(
         )
     try:
         item = await descriptor.service.promote_scope(db, current_user, item_id, payload.scope)
+    except CatalogPolicyError:
+        raise
     except (CatalogConflict, CatalogUniqueViolation):
         raise  # global handlers → 409
     except ValueError as exc:

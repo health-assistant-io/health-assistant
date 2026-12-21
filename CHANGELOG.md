@@ -89,7 +89,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `glucose-fasting` `2345-7` fallback, and typed 400 errors for invalid
   windows, timezones, thresholds and oversized result sets. Added route/authz
   artifacts, API and integrations docs, capability proof and tests.
-
+- **Biomarker report availability and CGM storage guard.** Biomarker responses
+  now include an additive, server-computed `available_reports` list (`["cgm"]`
+  for CGM-family definitions by LOINC code `2339-0`/`2345-7` or normalized slug
+  `glucose`/`blood-glucose`/`glucose-fasting`/`continuous-glucose`, `[]`
+  otherwise; display names and aliases never match). Explicit CGM analytics
+  `biomarker_code` selectors outside that closed family — including unknown
+  codes/slugs and webhook glucose LOINC `15074-8` — are refused with typed
+  `400 cgm_biomarker_not_glucose` on the web and signed bridge routes; family
+  selectors with no data remain an empty `200` response. CGM-family biomarker
+  definitions can no longer enable `is_telemetry` (`400
+  cgm_telemetry_not_supported` on both catalog doors), and the telemetry
+  migration worker refuses legacy CGM-family rows rather than converting and
+  deleting clinical observations. The canonical CGM store remains
+  `fhir_observations` with no SQL union; canonical fixture/schema conformance
+  tests were added and API, integration, architecture and bridge docs updated.
 - **Official integration install, consent, lifecycle and diagnostics APIs.**
   Added `GET/POST /api/v1/integrations/{domain}/consent` deriving the
   permission prompt from the bundled manifest matching the digest and

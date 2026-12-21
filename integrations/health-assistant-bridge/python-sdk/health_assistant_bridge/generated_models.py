@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 T = TypeVar("T")
 
 
-BridgeErrorCode = Literal["catalog_unavailable", "cgm_invalid_thresholds", "cgm_invalid_timezone", "cgm_invalid_window", "cgm_reading_limit_exceeded", "challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
+BridgeErrorCode = Literal["catalog_unavailable", "cgm_biomarker_not_glucose", "cgm_invalid_thresholds", "cgm_invalid_timezone", "cgm_invalid_window", "cgm_reading_limit_exceeded", "challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
 BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming", "device_catalog", "cgm_analytics"]
 

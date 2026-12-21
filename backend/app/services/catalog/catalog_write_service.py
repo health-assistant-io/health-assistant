@@ -62,6 +62,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalogs.policy import (
     DEFAULT_CATALOG_POLICY,
     CatalogPermissionDenied,
+    CatalogPolicyError,
     CatalogReferenceError,
     CatalogUniqueViolation,
 )
@@ -906,6 +907,8 @@ def serialize_biomarker(bio: BiomarkerDefinition, viewer_tenant_id: UUID | None 
     ``None`` (``class_concept_id`` keeps its stored value). ``None`` viewer
     means a system-only viewer; every caller threads the request's tenant.
     """
+    from app.services.analytics.cgm_family import available_reports_for
+
     concept = bio.class_concept
     concept_visible = _concept_displayable(concept, viewer_tenant_id)
     return {
@@ -920,6 +923,7 @@ def serialize_biomarker(bio: BiomarkerDefinition, viewer_tenant_id: UUID | None 
         "class_concept_slug": concept.slug if concept_visible else None,
         "class_concept_name": concept.name if concept_visible else None,
         "aliases": bio.aliases or [],
+        "available_reports": available_reports_for(bio.code, bio.slug),
         "preferred_unit_id": str(bio.preferred_unit_id) if bio.preferred_unit_id else None,
         "preferred_unit_symbol": bio.preferred_unit.symbol if bio.preferred_unit else None,
         "info": bio.info,
@@ -1077,6 +1081,25 @@ def _raise_state_telemetry_guard(existing: BiomarkerDefinition, data: BiomarkerU
         )
 
 
+def _raise_cgm_telemetry_guard(
+    code: str | None, slug: str | None, requested_is_telemetry: bool | None
+) -> None:
+    """CGM-family definitions cannot enable telemetry routing.
+
+    The canonical CGM store is ``fhir_observations`` (durable clinical records);
+    ``telemetry_data`` is an operational Timescale store with finite retention
+    and no FK/RLS/soft-delete. Enabled definitions are refused at the catalog
+    write boundary, and the migration worker keeps an independent backstop.
+    """
+    from app.services.analytics.cgm_family import is_cgm_family
+
+    if requested_is_telemetry is True and is_cgm_family(code, slug):
+        raise CatalogPolicyError(
+            "cgm_telemetry_not_supported",
+            "CGM-family biomarkers stay in fhir_observations and cannot be telemetry",
+        )
+
+
 async def _biomarker_slug(
     db: AsyncSession, data: BiomarkerCreate, tenant_id: UUID | None, scope: CatalogScope
 ) -> str:
@@ -1111,6 +1134,7 @@ async def create_biomarker(db: AsyncSession, actor: Any, data: BiomarkerCreate) 
     class_concept_id = await _resolve_biomarker_class(db, actor, data)
     scope = DEFAULT_CATALOG_POLICY.create_scope(actor.role)
     slug = await _biomarker_slug(db, data, actor.tenant_id, scope)
+    _raise_cgm_telemetry_guard(data.code, slug, data.is_telemetry)
     bio = BiomarkerDefinition(
         slug=slug,
         name=data.name,
@@ -1182,6 +1206,8 @@ async def update_biomarker(
     new_allowed_states = data.allowed_states
 
     _raise_state_telemetry_guard(bio, data)
+    effective_code = data.code if "code" in data.model_fields_set else bio.code
+    _raise_cgm_telemetry_guard(effective_code, bio.slug, data.is_telemetry)
 
     fields = data.model_dump(exclude_unset=True)
     sent_fields = data.model_fields_set
