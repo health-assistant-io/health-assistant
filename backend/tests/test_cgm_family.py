@@ -5,11 +5,11 @@ from __future__ import annotations
 import pytest
 
 from app.services.analytics.cgm_family import (
-    available_reports_for,
     is_cgm_family,
     normalize_code,
     normalize_slug,
 )
+from app.services.biomarkers.report_registry import available_reports_for
 
 
 @pytest.mark.parametrize(

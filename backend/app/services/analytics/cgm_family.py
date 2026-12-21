@@ -36,8 +36,3 @@ def normalize_slug(slug: object) -> str | None:
 def is_cgm_family(code: object, slug: object) -> bool:
     """Return True when the closed code or normalized slug is CGM-family."""
     return normalize_code(code) in CGM_FAMILY_CODES or normalize_slug(slug) in CGM_FAMILY_SLUGS
-
-
-def available_reports_for(code: object, slug: object) -> list[str]:
-    """Server-computed report identifiers available for a definition."""
-    return [CGM_REPORT_ID] if is_cgm_family(code, slug) else []

@@ -157,12 +157,17 @@ that fixture is also the `CGMResponse` schema example and is validated against
 the web endpoint's raw response in the backend tests.
 
 **Adding a report:** report identifiers are a closed server vocabulary (today
-`cgm`) computed purely from definition fields with no database lookup. Adding a
-report is a server release that extends the predicate/availability table in
-core, then a client release that adds its registry entry (`label` key, icon,
-component) and renders tabs from `available_reports`; clients ignore unknown
-ids and treat a missing `available_reports` field (older core) as no report
-tab. Report UI stays native per client; there is no shared report renderer.
+`cgm`) computed purely from definition fields with no database lookup. The
+declarative availability table lives in the neutral
+`backend/app/services/biomarkers/report_registry.py` (one predicate per report
+id, returned in declared order), so catalog serializers never import the
+analytics domain. A new report is a server release that extends that registry
+and adds a target to `frontend/scripts/generate-report-types.mjs` (schema
+component → committed output file; `--check` gates every target), then a client
+release that adds its registry entry (`label` key, icon, component) and renders
+tabs from `available_reports`; clients ignore unknown ids and treat a missing
+`available_reports` field (older core) as no report tab. Report UI stays native
+per client; there is no shared report renderer.
 
 ## Adding a data source (connector framework)
 
