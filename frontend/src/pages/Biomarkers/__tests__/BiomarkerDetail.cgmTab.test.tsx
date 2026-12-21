@@ -110,9 +110,9 @@ const GLUCOSE_NO_REPORTS: Biomarker = {
   available_reports: [],
 };
 
-const GLUCOSE_LEGACY: Biomarker = (() => {
-  const { available_reports: _omitted, ...legacy } = GLUCOSE;
-  return legacy;
+const GLUCOSE_WITHOUT_REPORTS_FIELD: Biomarker = (() => {
+  const { available_reports: _omitted, ...withoutReportsField } = GLUCOSE;
+  return withoutReportsField;
 })();
 
 const GLUCOSE_HOSTILE_REPORTS: Biomarker = {
@@ -184,7 +184,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
   });
 
   it('shows no report tab when an old server omits available_reports', async () => {
-    setBiomarker(GLUCOSE_LEGACY);
+    setBiomarker(GLUCOSE_WITHOUT_REPORTS_FIELD);
     renderAt('/biomarkers/details/bio-1/trend');
     expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
     expect(
@@ -241,7 +241,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
 
   it.each([
     ['empty available_reports', GLUCOSE_NO_REPORTS],
-    ['missing available_reports', GLUCOSE_LEGACY],
+    ['missing available_reports', GLUCOSE_WITHOUT_REPORTS_FIELD],
   ])('falls back to Trend for /cgm with %s', async (_label, fixture) => {
     setBiomarker(fixture);
     renderAt('/biomarkers/details/bio-1/cgm');
