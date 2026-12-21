@@ -108,6 +108,21 @@ unmapped rows by definition id or code. When the Dexcom connector is approved,
 its estimated glucose values map to `2339-0` with mg/dL ↔ mmol/L normalization
 at ingest so they feed this same analytics endpoint.
 
+The same server-computed payload is exposed to mobile over the signed bridge
+as `GET analytics/cgm` (`_read_cgm_analytics`), behind
+`BRIDGE_CGM_ANALYTICS_ENABLED` (default off → typed `404 feature_disabled`,
+advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`).
+It accepts `days` (1..90, default 14), `start_date`/`end_date`,
+`biomarker_code`, `timezone`, and threshold overrides, requires
+`clinical:read` and live bound-patient reach (403 without permission, hidden
+404 outside reach), ignores any request `patient_id` (scoped strictly to the
+integration row's tenant and bound patient), and maps invalid params to the
+same typed 400 codes passed through safely. Old cores that omit the route or
+have the flag off are treated as analytics unavailable; clients keep the raw
+glucose curve without error UI. The bridge schema/OpenAPI/fixtures/models/SDK
+clients are regenerated with the golden example at
+`integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`.
+
 ## Adding a data source (connector framework)
 
 Adding a connector is an **extension plus rows, never a migration**:
@@ -551,6 +566,26 @@ lifecycle actions: `integration.catalog_install`, `integration.consent_recorded`
   `integrations/health-assistant-bridge/conformance/fixtures/catalog.json`.
   Old cores omit the route; clients treat it as unreported and use their
   bundled `devices.json`/catalog (unknown response fields are ignored).
+- Signed bridge `GET /analytics/cgm` (`_read_cgm_analytics` in
+  `builtin/health_assistant_bridge/provider.py`) — HMAC-authenticated through
+  the existing API proxy, behind the `BRIDGE_CGM_ANALYTICS_ENABLED` kill-switch
+  (default off → typed `404 feature_disabled`; advertised as
+  `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`). Returns
+  the same `schemaVersion: 1` CGM summary payload as the web endpoint
+  (`days`/`start_date`/`end_date`, optional `biomarker_code`, `timezone`,
+  threshold overrides), scoped strictly to the integration row's tenant and
+  bound patient (request `patient_id` ignored), requiring `clinical:read` and
+  live patient reach (hidden 404 outside reach). Invalid query params answer
+  the same typed 400 detail `{code, message}` (`cgm_invalid_window`,
+  `cgm_invalid_thresholds`, `cgm_invalid_timezone`,
+  `cgm_reading_limit_exceeded`); no secrets or PHI beyond caller scope and the
+  response stays bounded by the 200,000-reading query cap and 48-bin AGP
+  shape. Regenerated in the same commit: bridge schema/OpenAPI/fixtures,
+  `route-methods.json`, Python/Kotlin/TS model layers, SDK clients and the
+  golden
+  `integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`.
+  Old cores omit the route/flag; clients treat analytics as unavailable and
+  keep the raw glucose curve (unknown response fields are ignored).
 - `GET /api/v1/admin/integrations/catalog/source` — safe source config and
   derived status (no envelope, no secrets); `POST` updates it; `POST
   /refresh`/`/import`/`/reset` perform the guarded operations above. These
@@ -573,6 +608,10 @@ lifecycle actions: `integration.catalog_install`, `integration.consent_recorded`
   last-good overlay, stale notice on failed refresh, silent bundled fallback
   when the route is absent, the kill-switch is off or the response is
   unavailable). See [Mobile Sync](MOBILE_SYNC.md) for the refresh/cache rules.
+  The Glucose screen's analytics card reads signed `GET /analytics/cgm` (period
+  selector 7/14/30/90 days, default 14; server values with disclaimer and GMI
+  estimate caveat); when the route is absent/`404 feature_disabled` or the
+  flag is off it silently keeps the raw glucose curve with no error UI.
 
 ### Install, permissions and lifecycle (official bundled entries)
 

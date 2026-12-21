@@ -1,8 +1,8 @@
 # API Reference
 
 The bridge exposes **push** endpoints (`/status`, `/catalog`, `/map`, `/sync`)
-and **read/management** endpoints (observations, biomarkers, examinations, and
-their documents) under one two-way API proxy:
+and **read/management** endpoints (observations, biomarkers, CGM analytics,
+examinations, and their documents) under one two-way API proxy:
 
 ```
 {base_url}/api/v1/integrations/health_assistant_bridge/api/{integration_id}/{path}
@@ -77,8 +77,8 @@ standard `X-Api-Signature` + `X-Api-Timestamp` pair.
   "latest_sdks": { "python": "1.4.0", "ts": "1.4.0", "kotlin": "0.6.0" },
   "frontend_base_url": "http://localhost:3000",
   "server_version": "1.2.0",
-  "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming", "device_catalog"],
-  "surface_flags": ["timeline", "search", "summary", "share_links", "grants", "catalog"]
+  "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming", "device_catalog", "cgm_analytics"],
+  "surface_flags": ["timeline", "search", "summary", "share_links", "grants", "catalog", "cgm_analytics"]
 }
 ```
 
@@ -93,7 +93,7 @@ standard `X-Api-Signature` + `X-Api-Timestamp` pair.
 | `frontend_base_url` | signed | string\|null | The server's frontend/PWA origin — "Open in browser" deep links over the connection the client already holds. |
 | `server_version` | signed | string\|null | The server's own version. Display only — capability gating uses `bridge_features`, never version math. |
 | `bridge_features` | signed | string[] | Closed feature-flag vocabulary clients gate on — see below. Empty/absent on older servers: every gated feature degrades to its fallback. |
-| `surface_flags` | signed | string[]\|absent | The **enabled** operator kill-switch surfaces: `timeline`, `search`, `summary`, `share_links`, `grants`, `catalog`. Present (possibly empty) on current servers; absent on older servers, where clients keep the per-route `404 feature_disabled` fallback. |
+| `surface_flags` | signed | string[]\|absent | The **enabled** operator kill-switch surfaces: `timeline`, `search`, `summary`, `share_links`, `grants`, `catalog`, `cgm_analytics`. Present (possibly empty) on current servers; absent on older servers, where clients keep the per-route `404 feature_disabled` fallback. |
 
 ### `surface_flags` (runtime kill-switches)
 
@@ -114,6 +114,7 @@ A closed set — the server only ever advertises flags from this table:
 | `ai_assistant` | R7 Phase 1 | The `/ai/*` chat paths — sessions, messages, non-streaming chat, HITL resolve. |
 | `ai_streaming` | R7 Phase 2 | `POST /ai/chat/stream` (SSE), and since WS4 the HITL continuation `POST /ai/sessions/{id}/resume` (same stream family). |
 | `device_catalog` | 2026-12-20 | The signed `GET /catalog` route — verified official integration catalog + embedded device catalog + bound-scope installed overlay. Gate on the route (`404 feature_disabled`) or `surface_flags.catalog`; an older server omits both and the client uses its bundled device catalog. |
+| `cgm_analytics` | 2026-12-21 | The signed `GET /analytics/cgm` route — server-computed CGM glucose summary analytics for the bound patient (same `schemaVersion: 1` payload as the web endpoint). Gate on `surface_flags.cgm_analytics` and the route (`404 feature_disabled`); an older server omits both and the client treats analytics as unavailable while keeping its raw glucose curve. |
 
 **Rule:** adding a flag on the server requires updating this table in the
 same commit. Absence is meaningful — a client must treat a missing flag as
@@ -192,6 +193,55 @@ the client treats it as `ServerFeatures.Unreported` and keeps its bundled
 `devices.json`/catalog. The generated Python/TS/Kotlin models are pinned by
 the schema and fixture wall; the golden example lives at
 `integrations/health-assistant-bridge/conformance/fixtures/catalog.json`.
+
+---
+
+## GET /analytics/cgm
+
+Signed stored-glucose summary analytics for the bridge instance's bound
+patient. The response is the **same schema-versioned payload as the web
+`GET /api/v1/analytics/cgm` endpoint** (`schemaVersion: 1`). **HMAC required**
+(`GET\n/analytics/cgm[?query]\n<timestamp>\n<empty body>`). Behind the
+`BRIDGE_CGM_ANALYTICS_ENABLED` kill-switch (default **off**): when off the
+route answers `404 feature_disabled`; `surface_flags.cgm_analytics` is
+advertised only when on (older servers omit the route and the flag).
+An older core/off flag → the client treats analytics as unavailable and keeps
+the raw glucose curve, with no error UI. Unknown response fields are ignored.
+
+**Query parameters** (all optional; validated identically to the web endpoint):
+
+| Param | Type | Notes |
+|---|---|---|
+| `days` | integer | Window ending now UTC when no explicit bounds are given; default `14`, range `1..90`. |
+| `start_date` / `end_date` | string | ISO-8601 date or datetime (naive UTC; date-only `end_date` covers the whole UTC day). Max span 90 days. |
+| `biomarker_code` | string | LOINC code or slug (e.g. `2339-0` or `glucose`); omitted resolves the glucose family with Blood Glucose `2339-0` preferred and `glucose-fasting` (`2345-7`) fallback. |
+| `timezone` | string | IANA timezone used for AGP binning; default `UTC`. |
+| `very_low`, `low`, `high`, `very_high` | number | mg/dL threshold overrides satisfying `0 < veryLow < low < high < veryHigh <= 1000`; defaults `54`/`70`/`180`/`250`. |
+
+`patient_id` is **not** accepted: the handler always uses the integration
+row's bound `(tenant_id, patient_id)`; any request-supplied `patient_id` is
+ignored. The route requires `clinical:read` on the scoped principal (`403`
+without it) and a bound patient inside the credential's live reach (`404`
+outside it — hidden like a missing row).
+
+**Response (200):** same keys as the web endpoint — `schemaVersion: 1`,
+`patientId`, `window`, `source`, `unit` (`"mg/dL"`), `thresholds`, `metrics`
+(mean glucose, sample SD, CV%, GMI estimate, time in range/below/above,
+hypo/hyper burden), `agp` (`available`, `reason`, minimums, days, coverage,
+48 × 30-minute bins), `quality` and the informational `disclaimer`. An empty
+window returns `200` with `metrics: null`, `agp.available: false`,
+`agp.reason: "no_data"` and zeroed quality counts. The response is bounded by
+the 200,000-reading query cap and the fixed 48-bin shape (well under the
+catalog budget); it contains no secrets, credentials, tenant config or other
+patients' data.
+
+**Errors:** invalid parameters answer `400` with the typed envelope
+`{detail: {code, message}}` using the same codes as the web endpoint:
+`cgm_invalid_window`, `cgm_invalid_thresholds`, `cgm_invalid_timezone`,
+`cgm_reading_limit_exceeded` (see [Errors](#errors)). Raw exception text is
+never returned. The generated Python/TS/Kotlin models and SDK clients are
+pinned by the schema and fixture wall; the golden response example lives at
+`integrations/health-assistant-bridge/conformance/fixtures/cgm-analytics.json`.
 
 ---
 
@@ -858,6 +908,10 @@ published schema's `errors.codes` is extracted from the live
 | `hitl_write_forbidden` | 403 | `POST /ai/sessions/{id}/tasks/{proposal_id}/resolve` on a proposal whose kind resolver is not the read-only `record_only` (`ask_user`) — a write-kind or unknown-resolver row may only be resolved in the app. The guard denies by default. |
 | `replay` | 401 | An identical signed request (same `X-Api-Signature` + `X-Api-Timestamp`) replayed inside the 10-minute window. Retry with a fresh timestamp. |
 | `catalog_unavailable` | 503 | `GET /catalog` — the verified bundled catalog failed verification or the response exceeds the 256 KiB budget; the client falls back to its bundled device catalog. |
+| `cgm_invalid_window` | 400 | `GET /analytics/cgm` — invalid `days` / `start_date` / `end_date`, `start >= end`, or a window wider than 90 days. |
+| `cgm_invalid_thresholds` | 400 | `GET /analytics/cgm` — `very_low` / `low` / `high` / `very_high` not finite or not satisfying `0 < veryLow < low < high < veryHigh <= 1000`. |
+| `cgm_invalid_timezone` | 400 | `GET /analytics/cgm` — `timezone` is not a known IANA timezone name. |
+| `cgm_reading_limit_exceeded` | 400 | `GET /analytics/cgm` — the window holds more than 200,000 glucose readings. |
 
 **Service-layer refusals.** The proxy also maps the host's domain errors (the
 same typed class the web API answers): `403` `forbidden` when the integration's

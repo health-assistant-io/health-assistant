@@ -77,6 +77,7 @@ const OPTIONAL_ONLY = new Set([
   "readObservations",
   "readObservationsLatest",
   "readBiomarkers",
+  "getCgmAnalytics",
   "readMedications",
   "readAllergies",
   "readVaccines",

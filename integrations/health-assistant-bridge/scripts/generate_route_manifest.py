@@ -48,6 +48,7 @@ ROUTE_METHODS = {
         "readObservationsLatest",
     ),
     ("GET", "biomarkers"): ("read_biomarkers", "readBiomarkers"),
+    ("GET", "analytics/cgm"): ("get_cgm_analytics", "getCgmAnalytics"),
     # Cross-entity search (W3.0.4) — POST body, never a URL query
     ("POST", "search"): ("search_records", "searchRecords"),
     # Timeline + outbound grants (W3.0.6 / W3.0.7)

@@ -13,8 +13,12 @@ from app.services.analytics import (
     get_category_analytics,
     get_dashboard_data,
 )
-from app.services.analytics.cgm import resolve_thresholds, resolve_timezone, resolve_window
-from app.services.analytics.cgm_query import CGMReadingLimitExceeded, get_cgm_analytics
+from app.services.analytics.cgm_query import (
+    CGMQueryError,
+    CGMReadingLimitExceeded,
+    get_cgm_analytics,
+    resolve_cgm_query,
+)
 from app.services.auth.access import apply_patient_scope, check_patient_access
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
@@ -121,25 +125,20 @@ async def get_cgm_analytics_endpoint(
     """Stored glucose summary metrics, burden episodes and AGP modal-day bins."""
     patient = await check_patient_access(patient_id, current_user, db)
     try:
-        start, end, window_days = resolve_window(start_date, end_date, days)
-    except ValueError as exc:
+        resolved = resolve_cgm_query(
+            start_date=start_date,
+            end_date=end_date,
+            days=days,
+            timezone=timezone,
+            very_low=very_low,
+            low=low,
+            high=high,
+            very_high=very_high,
+        )
+    except CGMQueryError as exc:
         raise HTTPException(
             status_code=400,
-            detail={"code": "cgm_invalid_window", "message": str(exc)},
-        ) from None
-    try:
-        thresholds = resolve_thresholds(very_low, low, high, very_high)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "cgm_invalid_thresholds", "message": str(exc)},
-        ) from None
-    try:
-        timezone_name, _ = resolve_timezone(timezone)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail={"code": "cgm_invalid_timezone", "message": str(exc)},
+            detail={"code": exc.code, "message": exc.message},
         ) from None
     try:
         return await get_cgm_analytics(
@@ -147,12 +146,12 @@ async def get_cgm_analytics_endpoint(
             tenant_id=str(current_user.tenant_id),
             patient_id=patient.id,
             patient_ref=str(patient.id),
-            start=start,
-            end=end,
-            days_in_window=window_days,
-            timezone_name=timezone_name,
+            start=resolved.start,
+            end=resolved.end,
+            days_in_window=resolved.days,
+            timezone_name=resolved.timezone,
             biomarker_code=biomarker_code,
-            thresholds=thresholds,
+            thresholds=resolved.thresholds,
         )
     except CGMReadingLimitExceeded as exc:
         raise HTTPException(

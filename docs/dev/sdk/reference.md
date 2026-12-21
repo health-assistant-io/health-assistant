@@ -43,6 +43,10 @@ published schema's `errors.codes` is extracted from the live code):
 | `validation` | 400 | Malformed input or a failed guard. |
 | `stt_failed` | 502 | The upstream speech-to-text provider failed on `/ai/transcribe`. |
 | `catalog_unavailable` | 503 | `GET /catalog` — the verified bundled catalog failed verification or the response exceeds the 256 KiB budget; the client falls back to its bundled device catalog. |
+| `cgm_invalid_window` | 400 | `GET /analytics/cgm` — invalid `days`/`start_date`/`end_date`, `start >= end`, or a span over 90 days. |
+| `cgm_invalid_thresholds` | 400 | `GET /analytics/cgm` — threshold overrides not finite or not satisfying `0 < veryLow < low < high < veryHigh <= 1000`. |
+| `cgm_invalid_timezone` | 400 | `GET /analytics/cgm` — `timezone` is not a known IANA timezone name. |
+| `cgm_reading_limit_exceeded` | 400 | `GET /analytics/cgm` — the window holds more than 200,000 glucose readings. |
 
 Wire shape: `{"detail": {"code": ..., "message": ...}}`; legacy servers
 answer plain-string `{"detail": "..."}` (SDKs decode both shapes —
@@ -62,15 +66,19 @@ overlay skip it) · `ERROR` (auth failure / revoked; reconnect prompt) ·
 backoff/circuit gate is active) / `failed`.
 
 **Bridge `bridge_features` (closed, append-only):** `exam_enrichment` ·
-`ai_assistant` · `ai_streaming` · `device_catalog`. Absence of a flag = feature
-unavailable — clients degrade gracefully, never error.
+`ai_assistant` · `ai_streaming` · `device_catalog` · `cgm_analytics`.
+Absence of a flag = feature unavailable — clients degrade gracefully, never
+error.
 
 **Bridge `surface_flags` (runtime kill-switches):** `timeline` · `search` ·
-`summary` · `share_links` · `grants` · `catalog`. The list carries only the
-enabled surfaces; absent on older servers, where clients keep the `404
-feature_disabled` fallback. `catalog` gates the signed bridge `GET /catalog`
-(`BRIDGE_CATALOG_ENABLED`, default off) — when absent/404 the client uses its
-bundled device catalog and ignores unknown response fields.
+`summary` · `share_links` · `grants` · `catalog` · `cgm_analytics`. The list
+carries only the enabled surfaces; absent on older servers, where clients keep
+the `404 feature_disabled` fallback. `catalog` gates the signed bridge
+`GET /catalog` (`BRIDGE_CATALOG_ENABLED`, default off) — when absent/404 the
+client uses its bundled device catalog and ignores unknown response fields.
+`cgm_analytics` gates the signed bridge `GET /analytics/cgm`
+(`BRIDGE_CGM_ANALYTICS_ENABLED`, default off) — when absent/404 the client
+treats server analytics as unavailable and keeps the raw glucose curve.
 
 **`frontend_base_url` / `latest_sdks` / `cursor`:** the signed-status
 discovery payload fields (see the bridge's api-reference table).
@@ -127,6 +135,7 @@ failure backoff are DATA on `integration_sync_state` (`next_retry_at`,
 | `INTEGRATION_BLOCK_PRIVATE_RANGES` | `true` | SSRF private-range posture (catalog fetch always blocks private ranges) |
 | `INTEGRATION_ALLOW_PRIVATE` | `false` | SSRF private allow (trusted LAN targets; no effect on the official catalog fetch) |
 | `BRIDGE_CATALOG_ENABLED` | `false` | Signed bridge `GET /catalog` kill-switch (off → typed `404 feature_disabled`; advertised as `surface_flags.catalog` when on) |
+| `BRIDGE_CGM_ANALYTICS_ENABLED` | `false` | Signed bridge `GET /analytics/cgm` kill-switch (off → typed `404 feature_disabled`; advertised as `surface_flags.cgm_analytics` when on) |
 | `INTEGRATION_MAX_PROPOSALS_PER_SYNC` | 50 (module constant) | Catalog-proposal cap per sync |
 | `INTEGRATION_MAX_HITL_PROPOSALS_PER_SYNC` | 20 (module constant) | HITL cap per sync |
 | `INTEGRATION_MAX_DOCS_PER_SYNC` | 20 (module constant) | Document cap per sync |

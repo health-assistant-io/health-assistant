@@ -1446,6 +1446,17 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   reading timestamps and timezone. A window with no valid readings still
   returns `200` with `metrics: null`, `agp.available: false`,
   `agp.reason: "no_data"` and zeroed quality counts.
+- **Signed bridge mirror:** the same payload is served by signed
+  `GET analytics/cgm` through the two-way API proxy for the bound patient
+  (query: `days`, `start_date`, `end_date`, `biomarker_code`, `timezone`,
+  `very_low`, `low`, `high`, `very_high`; `patient_id` is never accepted).
+  Behind `BRIDGE_CGM_ANALYTICS_ENABLED` (default off → typed
+  `404 feature_disabled`) and advertised as `surface_flags.cgm_analytics`
+  and `bridge_features.cgm_analytics`; requires `clinical:read` and live
+  bound-patient reach (403 without permission, hidden 404 outside reach).
+  Invalid params return the same typed 400 codes; old cores omitting the
+  route/flag are treated as analytics unavailable and clients keep the raw
+  glucose curve.
 
 ### `telemetry` — high-frequency wearable/device ingest
 
@@ -1616,7 +1627,7 @@ rejected with 401 (fail-closed). Bodies are capped at 40 MiB.
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
 | `POST` | `/integrations/{domain}/webhook/{integration_id}` | **mandatory** HMAC via `webhook_secret` | raw Request body (≤40 MiB) | `{message, metrics_synced}` | Signature headers: `X-Webhook-Signature`, `X-Webhook-Signature-256`, `X-Hub-Signature-256` (GitHub; `sha256=<hex>` tolerated). **Replay protection:** with `X-Webhook-Timestamp` the canonical timestamped scheme applies (±5-min skew); bare body-MACs are deduplicated via a 10-minute Redis replay guard. Calls `provider.handle_webhook`, maps observations, splits telemetry vs FHIR, writes `IntegrationSyncLog`, dispatches post-sync notifications. |
-| `ANY` | `/integrations/{domain}/api/{integration_id}/{path:path}` | **mandatory** HMAC via `api_secret` | raw Request body (≤40 MiB) | provider-defined | Two-way API proxy. Requires `X-Api-Signature` = HMAC-SHA256 of `METHOD\n<path>[?query]\n<timestamp>\n<raw_body>` **and** a mandatory `X-Api-Timestamp` (±5-min skew; no timestamp → 401). The MAC covers the **query string**, so query params can't be tampered on a captured request. `GET /status` without a signature returns only `{status, server_time}` (pairing probe + clock resync). The bridge's signed `GET /catalog` (behind `BRIDGE_CATALOG_ENABLED`, off → typed `404 feature_disabled`) returns the flattened verified catalog + device catalog + bound-`(tenant_id, user_id, patient_id)` overlay: `{schemaVersion: 1, feature: "device_catalog", catalogVersion, catalogDigest, catalogEtag, generatedAt, integrations[], devices, installed[{integrationId, enabled, status}]}`; requires `patient:read` + live reach (hidden 404 outside reach); `catalogEtag` is the canonical response SHA-256; ≤256 KiB (`503 catalog_unavailable`); no secrets/other patients/PHI. Old cores omit the route and clients fall back to their bundled catalog. See [the typed errors](dev/sdk/reference.md#the-bridge-error-vocabulary-bridgeerror)
+| `ANY` | `/integrations/{domain}/api/{integration_id}/{path:path}` | **mandatory** HMAC via `api_secret` | raw Request body (≤40 MiB) | provider-defined | Two-way API proxy. Requires `X-Api-Signature` = HMAC-SHA256 of `METHOD\n<path>[?query]\n<timestamp>\n<raw_body>` **and** a mandatory `X-Api-Timestamp` (±5-min skew; no timestamp → 401). The MAC covers the **query string**, so query params can't be tampered on a captured request. `GET /status` without a signature returns only `{status, server_time}` (pairing probe + clock resync). The bridge's signed `GET /catalog` (behind `BRIDGE_CATALOG_ENABLED`, off → typed `404 feature_disabled`) returns the flattened verified catalog + device catalog + bound-`(tenant_id, user_id, patient_id)` overlay: `{schemaVersion: 1, feature: "device_catalog", catalogVersion, catalogDigest, catalogEtag, generatedAt, integrations[], devices, installed[{integrationId, enabled, status}]}`; requires `patient:read` + live reach (hidden 404 outside reach); `catalogEtag` is the canonical response SHA-256; ≤256 KiB (`503 catalog_unavailable`); no secrets/other patients/PHI. Old cores omit the route and clients fall back to their bundled catalog. The signed `GET /analytics/cgm` (behind `BRIDGE_CGM_ANALYTICS_ENABLED`, off → typed `404 feature_disabled`, advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`) returns the web CGM `schemaVersion: 1` summary payload for the bound patient with the same typed 400 validation codes; requires `clinical:read` + live reach (hidden 404 outside reach) and old cores are treated as unavailable while clients keep the raw glucose curve. See [the typed errors](dev/sdk/reference.md#the-bridge-error-vocabulary-bridgeerror)
 for the notification-action contract.
 
 ---

@@ -97,6 +97,28 @@ telemetry and instance-only lab biomarkers alike — with unit, reference range,
 and `is_telemetry` so the app can drive Home/Insights from it instead of a
 hardcoded list of data types.
 
+**`GET /analytics/cgm`** returns server-computed glucose summary analytics for
+the bound patient — the Glucose screen's analytics card shows server values
+(no client clinical math). Query parameters: `days` (1..90, default 14) or
+`start_date`/`end_date`, optional `biomarker_code`, `timezone` (IANA, default
+UTC), and threshold overrides `very_low`/`low`/`high`/`very_high`. The
+`schemaVersion: 1` payload matches the web endpoint: window, source,
+thresholds, metrics (TIR, below/above range, mean, GMI estimate, CV/SD,
+burden/episodes), 48-bin AGP modal-day data, quality and disclaimer; empty
+windows return `metrics: null` with `agp.available: false, reason: "no_data"`
+and AGP requires at least 5 days and 70% coverage. The route is gated by
+`BRIDGE_CGM_ANALYTICS_ENABLED` (off → typed `404 feature_disabled`,
+advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`),
+requires `clinical:read` plus live bound-patient reach, and passes invalid
+params through as typed `400` codes (`cgm_invalid_window`,
+`cgm_invalid_thresholds`, `cgm_invalid_timezone`,
+`cgm_reading_limit_exceeded`). An older core that omits the route/flag or a
+disabled surface is treated as analytics unavailable: the app keeps the raw
+glucose curve without an error UI; unknown response fields are ignored. The
+card offers a 7/14/30/90-day period selector (default 14), shows the
+informational disclaimer, and discloses that GMI is an estimate, not a lab
+HbA1c.
+
 Every observation row carries the same fields regardless of source:
 `effective_datetime`, `code`, `raw_value`/`normalized_value`/`normalized_unit`,
 a flat `{low, high}` `reference_range`, `interpretation`, `relative_score`,

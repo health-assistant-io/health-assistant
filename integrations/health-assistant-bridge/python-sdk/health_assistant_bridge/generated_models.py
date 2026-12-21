@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict, Field
 T = TypeVar("T")
 
 
-BridgeErrorCode = Literal["catalog_unavailable", "challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
+BridgeErrorCode = Literal["catalog_unavailable", "cgm_invalid_thresholds", "cgm_invalid_timezone", "cgm_invalid_window", "cgm_reading_limit_exceeded", "challenge_invalid", "feature_disabled", "hitl_conflict", "hitl_write_forbidden", "integration_revoked", "not_found", "payload_too_large", "replay", "stt_failed", "summary_unavailable", "turn_conflict", "validation"]
 STREAM_EVENT_NAMES = Literal["citation", "delta", "flow_failed", "flow_finished", "flow_started", "interrupt", "node_finished", "node_started", "session", "task", "tool_call"]
-BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming", "device_catalog"]
+BRIDGE_FEATURE_FLAGS = ["exam_enrichment", "ai_assistant", "ai_streaming", "device_catalog", "cgm_analytics"]
 
 class Allergy(BaseModel):
     id: str
@@ -113,6 +113,123 @@ class BridgeStatus(BaseModel):
     server_version: Optional[str] = None
     bridge_features: List[str] = Field(default_factory=list)
     surface_flags: Optional[List[str]] = None
+
+class CGMAGP(BaseModel):
+    available: bool
+    minimumDays: int
+    minimumCoveragePercent: float
+    daysWithData: int
+    coveragePercent: float
+    bins: List['CGMAGPBin']
+    reason: Optional[Literal["insufficient_days", "insufficient_coverage", "no_data"]]
+
+class CGMAGPBin(BaseModel):
+    """One 30-minute modal-day bin; percentile/mean fields are null when count is 0"""
+    startMinute: int
+    endMinute: int
+    count: int
+    p10: Optional[float]
+    p25: Optional[float]
+    p50: Optional[float]
+    p75: Optional[float]
+    p90: Optional[float]
+    mean: Optional[float]
+
+class CGMBurden(BaseModel):
+    """Hypo/hyper burden episodes use the configured thresholds even when labels keep consensus keys"""
+    hypo: 'CGMHypoBurden'
+    hyper: 'CGMHyperBurden'
+
+class CGMBurdenEntry(BaseModel):
+    percent: float
+    minutesPerDay: float
+    episodes: int
+
+class CGMHyperBurden(BaseModel):
+    above180: 'CGMBurdenEntry'
+    above250: 'CGMBurdenEntry'
+
+class CGMHypoBurden(BaseModel):
+    below54: 'CGMBurdenEntry'
+    below70: 'CGMBurdenEntry'
+
+class CGMMetricGmi(BaseModel):
+    percent: float
+    reliable: bool
+    days: int
+    formula: str
+
+class CGMMetrics(BaseModel):
+    """Null when the window has no valid glucose readings; SD/CV are null for a single reading"""
+    meanGlucose: float
+    gmi: 'CGMMetricGmi'
+    timeInRange: 'CGMPercentMinutes'
+    timeBelowRange: 'CGMTimeBelowRange'
+    timeAboveRange: 'CGMTimeAboveRange'
+    burden: 'CGMBurden'
+    standardDeviation: Optional[float]
+    coefficientOfVariationPercent: Optional[float]
+
+class CGMPercentMinutes(BaseModel):
+    percent: float
+    minutesPerDay: float
+
+class CGMQuality(BaseModel):
+    readings: int
+    skippedReadings: int
+    daysWithData: int
+    daysInWindow: int
+    coveragePercent: float
+    timezone: str
+    firstReadingAt: Optional[str]
+    lastReadingAt: Optional[str]
+
+class CGMResponse(BaseModel):
+    """Signed GET /analytics/cgm answer — same schemaVersion 1 payload as the web CGM endpoint, scoped to the bridge instance's tenant and bound patient. Unknown response fields are ignored by clients."""
+    schemaVersion: int
+    patientId: str
+    window: 'CGMWindow'
+    source: 'CGMSource'
+    unit: str
+    thresholds: 'CGMThresholds'
+    agp: 'CGMAGP'
+    quality: 'CGMQuality'
+    disclaimer: str
+    metrics: Optional['CGMMetrics']
+
+class CGMSource(BaseModel):
+    biomarkerCodes: List[str]
+    biomarkerSlugs: List[str]
+    readings: int
+    skippedReadings: int
+    firstReadingAt: Optional[str]
+    lastReadingAt: Optional[str]
+
+class CGMThresholdPercentMinutes(BaseModel):
+    threshold: float
+    percent: float
+    minutesPerDay: float
+
+class CGMThresholds(BaseModel):
+    veryLow: float
+    low: float
+    high: float
+    veryHigh: float
+    unit: str
+
+class CGMTimeAboveRange(BaseModel):
+    high: 'CGMThresholdPercentMinutes'
+    veryHigh: 'CGMThresholdPercentMinutes'
+
+class CGMTimeBelowRange(BaseModel):
+    veryLow: 'CGMThresholdPercentMinutes'
+    low: 'CGMThresholdPercentMinutes'
+
+class CGMWindow(BaseModel):
+    start: str
+    end: str
+    days: int
+    timezone: str
 
 class CatalogCompanionApp(BaseModel):
     packageId: str

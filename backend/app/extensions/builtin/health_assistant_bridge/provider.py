@@ -50,6 +50,7 @@ BRIDGE_FEATURES: list[str] = [
     "ai_assistant",  # /ai/* chat paths (R7 P1)
     "ai_streaming",  # POST /ai/chat/stream SSE (R7 P2)
     "device_catalog",  # signed GET /catalog catalog + device catalog (ADR-0089 W5)
+    "cgm_analytics",  # signed GET /analytics/cgm glucose summary analytics
 ]
 
 #: The operator kill-switch surfaces reported on ``/status.surface_flags``.
@@ -64,6 +65,7 @@ BRIDGE_SURFACE_FLAGS: dict[str, str] = {
     "share_links": "BRIDGE_SHARE_ENABLED",
     "grants": "BRIDGE_GRANTS_ENABLED",
     "catalog": "BRIDGE_CATALOG_ENABLED",
+    "cgm_analytics": "BRIDGE_CGM_ANALYTICS_ENABLED",
 }
 
 
@@ -354,6 +356,7 @@ class MapRequestPayload(BaseModel):
 _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ("GET", "status", "_api_status"),
     ("GET", "catalog", "_api_catalog"),
+    ("GET", "analytics/cgm", "_read_cgm_analytics"),
     ("POST", "map", "_api_map"),
     ("POST", "sync", "_api_sync"),
     # --- Phase 4: read/management paths (patient-scoped to the bound instance) ---
@@ -605,6 +608,7 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
 #: and exam read/create/delete stay live regardless.
 _ROUTE_FEATURE_FLAGS: dict[str, str] = {
     "_api_catalog": "BRIDGE_CATALOG_ENABLED",
+    "_read_cgm_analytics": "BRIDGE_CGM_ANALYTICS_ENABLED",
     "_upload_document_standalone": "BRIDGE_DOCUMENT_WRITES_ENABLED",
     "_update_document": "BRIDGE_DOCUMENT_WRITES_ENABLED",
     "_update_examination": "BRIDGE_EXAM_UPDATE_ENABLED",
@@ -676,6 +680,8 @@ PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
     # Signed official catalog + device catalog + bound-scope overlay (ADR-0089
     # §6). The handler uses only the integration row's (user_id, patient_id).
     "_api_catalog": Permission.PATIENT_READ,
+    # Stored glucose summary analytics: bound patient's observations only.
+    "_read_cgm_analytics": Permission.CLINICAL_READ,
 }
 
 
@@ -928,6 +934,67 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 "The integration catalog exceeds the response size limit.",
             )
         return response
+
+    async def _read_cgm_analytics(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """``GET /analytics/cgm``: stored glucose summary analytics.
+
+        Signed route behind ``BRIDGE_CGM_ANALYTICS_ENABLED`` (off → typed
+        ``404 feature_disabled``). Strictly scoped to the integration row's
+        tenant and bound patient — request input never selects a patient.
+        Reuses the web endpoint's validation/query layer so both surfaces
+        return the same schema-versioned payload and typed 400 codes.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.services.analytics.cgm_query import (
+            CGMQueryError,
+            CGMReadingLimitExceeded,
+            get_cgm_analytics,
+            resolve_cgm_query,
+        )
+
+        patient_id = self._bound_patient_id(integration)
+        tenant_id = getattr(integration, "tenant_id", None)
+        if tenant_id is None:
+            raise BridgeError(400, "validation", "Bridge instance is not fully bound.")
+        qp = request.query_params
+        try:
+            resolved = resolve_cgm_query(
+                start_date=qp.get("start_date"),
+                end_date=qp.get("end_date"),
+                days=qp.get("days"),
+                timezone=qp.get("timezone", "UTC"),
+                very_low=qp.get("very_low"),
+                low=qp.get("low"),
+                high=qp.get("high"),
+                very_high=qp.get("very_high"),
+            )
+        except CGMQueryError as exc:
+            if exc.code == "cgm_invalid_window":
+                raise BridgeError(400, "cgm_invalid_window", exc.message) from None
+            if exc.code == "cgm_invalid_thresholds":
+                raise BridgeError(400, "cgm_invalid_thresholds", exc.message) from None
+            if exc.code == "cgm_invalid_timezone":
+                raise BridgeError(400, "cgm_invalid_timezone", exc.message) from None
+            raise BridgeError(400, "validation", exc.message) from None
+
+        async with AsyncSessionLocal() as db:
+            try:
+                return await get_cgm_analytics(
+                    db,
+                    tenant_id=str(tenant_id),
+                    patient_id=patient_id,
+                    patient_ref=str(patient_id),
+                    start=resolved.start,
+                    end=resolved.end,
+                    days_in_window=resolved.days,
+                    timezone_name=resolved.timezone,
+                    biomarker_code=qp.get("biomarker_code"),
+                    thresholds=resolved.thresholds,
+                )
+            except CGMReadingLimitExceeded as exc:
+                raise BridgeError(400, "cgm_reading_limit_exceeded", str(exc)) from None
 
     async def _api_map(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """``POST /map``: map raw metric names onto catalog entries via LLM."""

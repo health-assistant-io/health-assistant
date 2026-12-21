@@ -118,6 +118,153 @@ data class BridgeStatus(
 )
 
 @Serializable
+data class CGMAGP(
+    val available: Boolean,
+    val minimumDays: Int,
+    val minimumCoveragePercent: Double,
+    val daysWithData: Int,
+    val coveragePercent: Double,
+    val bins: List<CGMAGPBin>,
+    val reason: String? = null,
+)
+
+@Serializable
+data class CGMAGPBin(
+    val startMinute: Int,
+    val endMinute: Int,
+    val count: Int,
+    val p10: Double? = null,
+    val p25: Double? = null,
+    val p50: Double? = null,
+    val p75: Double? = null,
+    val p90: Double? = null,
+    val mean: Double? = null,
+)
+
+@Serializable
+data class CGMBurden(
+    val hypo: CGMHypoBurden,
+    val hyper: CGMHyperBurden,
+)
+
+@Serializable
+data class CGMBurdenEntry(
+    val percent: Double,
+    val minutesPerDay: Double,
+    val episodes: Int,
+)
+
+@Serializable
+data class CGMHyperBurden(
+    val above180: CGMBurdenEntry,
+    val above250: CGMBurdenEntry,
+)
+
+@Serializable
+data class CGMHypoBurden(
+    val below54: CGMBurdenEntry,
+    val below70: CGMBurdenEntry,
+)
+
+@Serializable
+data class CGMMetricGmi(
+    val percent: Double,
+    val reliable: Boolean,
+    val days: Int,
+    val formula: String,
+)
+
+@Serializable
+data class CGMMetrics(
+    val meanGlucose: Double,
+    val gmi: CGMMetricGmi,
+    val timeInRange: CGMPercentMinutes,
+    val timeBelowRange: CGMTimeBelowRange,
+    val timeAboveRange: CGMTimeAboveRange,
+    val burden: CGMBurden,
+    val standardDeviation: Double? = null,
+    val coefficientOfVariationPercent: Double? = null,
+)
+
+@Serializable
+data class CGMPercentMinutes(
+    val percent: Double,
+    val minutesPerDay: Double,
+)
+
+@Serializable
+data class CGMQuality(
+    val readings: Int,
+    val skippedReadings: Int,
+    val daysWithData: Int,
+    val daysInWindow: Int,
+    val coveragePercent: Double,
+    val timezone: String,
+    val firstReadingAt: String? = null,
+    val lastReadingAt: String? = null,
+)
+
+@Serializable
+data class CGMResponse(
+    val schemaVersion: Int,
+    val patientId: String,
+    val window: CGMWindow,
+    val source: CGMSource,
+    val unit: String,
+    val thresholds: CGMThresholds,
+    val agp: CGMAGP,
+    val quality: CGMQuality,
+    val disclaimer: String,
+    val metrics: CGMMetrics? = null,
+)
+
+@Serializable
+data class CGMSource(
+    val biomarkerCodes: List<String>,
+    val biomarkerSlugs: List<String>,
+    val readings: Int,
+    val skippedReadings: Int,
+    val firstReadingAt: String? = null,
+    val lastReadingAt: String? = null,
+)
+
+@Serializable
+data class CGMThresholdPercentMinutes(
+    val threshold: Double,
+    val percent: Double,
+    val minutesPerDay: Double,
+)
+
+@Serializable
+data class CGMThresholds(
+    val veryLow: Double,
+    val low: Double,
+    val high: Double,
+    val veryHigh: Double,
+    val unit: String,
+)
+
+@Serializable
+data class CGMTimeAboveRange(
+    val high: CGMThresholdPercentMinutes,
+    val veryHigh: CGMThresholdPercentMinutes,
+)
+
+@Serializable
+data class CGMTimeBelowRange(
+    val veryLow: CGMThresholdPercentMinutes,
+    val low: CGMThresholdPercentMinutes,
+)
+
+@Serializable
+data class CGMWindow(
+    val start: String,
+    val end: String,
+    val days: Int,
+    val timezone: String,
+)
+
+@Serializable
 data class CatalogCompanionApp(
     val packageId: String,
     val storeUrl: String,
