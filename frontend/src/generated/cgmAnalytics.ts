@@ -1,8 +1,8 @@
 // GENERATED FILE — DO NOT EDIT.
 // Source: backend/app/extensions/builtin/health_assistant_bridge/schema/bridge-api.schema.json (components reachable from CGMResponse)
-// Generator: frontend/scripts/generate-cgm-types.mjs
-// Regenerate: cd frontend && node scripts/generate-cgm-types.mjs
-// Check: cd frontend && node scripts/generate-cgm-types.mjs --check
+// Generator: frontend/scripts/generate-report-types.mjs
+// Regenerate: cd frontend && node scripts/generate-report-types.mjs
+// Check: cd frontend && node scripts/generate-report-types.mjs --check
 
 export interface CGMAGP {
   available: boolean;

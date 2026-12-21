@@ -907,7 +907,7 @@ def serialize_biomarker(bio: BiomarkerDefinition, viewer_tenant_id: UUID | None 
     ``None`` (``class_concept_id`` keeps its stored value). ``None`` viewer
     means a system-only viewer; every caller threads the request's tenant.
     """
-    from app.services.analytics.cgm_family import available_reports_for
+    from app.services.biomarkers.report_registry import available_reports_for
 
     concept = bio.class_concept
     concept_visible = _concept_displayable(concept, viewer_tenant_id)
