@@ -1,14 +1,4 @@
 import { uiLocale, formatTimestamp } from '../../lib/dateFormats';
-import type { Biomarker } from '../../types/biomarker';
-
-export function isGlucoseBiomarker(
-  biomarker?: Pick<Biomarker, 'code' | 'slug'> | null,
-): boolean {
-  if (!biomarker) return false;
-  const code = (biomarker.code ?? '').trim();
-  const slug = (biomarker.slug ?? '').toLowerCase();
-  return code === '2339-0' || slug.includes('glucose');
-}
 
 export function getBrowserTimeZone(): string {
   try {

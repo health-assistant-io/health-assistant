@@ -1,126 +1,52 @@
 import api from '../api/axios';
+import type {
+  CGMAGP,
+  CGMAGPBin,
+  CGMBurdenEntry,
+  CGMMetricGmi,
+  CGMMetrics,
+  CGMPercentMinutes,
+  CGMQuality,
+  CGMResponse,
+  CGMSource,
+  CGMThresholdPercentMinutes,
+  CGMThresholds,
+  CGMWindow,
+} from '../generated/cgmAnalytics';
 
-export interface CgmThresholds {
-  veryLow: number;
-  low: number;
-  high: number;
-  veryHigh: number;
-  unit: string;
-}
+export type {
+  CGMAGP,
+  CGMAGPBin,
+  CGMBurden,
+  CGMBurdenEntry,
+  CGMHyperBurden,
+  CGMHypoBurden,
+  CGMMetricGmi,
+  CGMMetrics,
+  CGMPercentMinutes,
+  CGMQuality,
+  CGMResponse,
+  CGMSource,
+  CGMThresholdPercentMinutes,
+  CGMThresholds,
+  CGMTimeAboveRange,
+  CGMTimeBelowRange,
+  CGMWindow,
+} from '../generated/cgmAnalytics';
 
-export interface CgmGmi {
-  percent: number;
-  reliable: boolean;
-  days: number;
-  formula: string;
-}
-
-export interface CgmRangeStat {
-  percent: number;
-  minutesPerDay: number;
-}
-
-export interface CgmThresholdRangeStat extends CgmRangeStat {
-  threshold: number;
-}
-
-export interface CgmBurdenStat extends CgmRangeStat {
-  episodes: number;
-}
-
-export interface CgmMetrics {
-  meanGlucose: number;
-  standardDeviation: number | null;
-  coefficientOfVariationPercent: number | null;
-  gmi: CgmGmi;
-  timeInRange: CgmRangeStat;
-  timeBelowRange: {
-    veryLow: CgmThresholdRangeStat;
-    low: CgmThresholdRangeStat;
-  };
-  timeAboveRange: {
-    high: CgmThresholdRangeStat;
-    veryHigh: CgmThresholdRangeStat;
-  };
-  burden: {
-    hypo: {
-      below54: CgmBurdenStat;
-      below70: CgmBurdenStat;
-    };
-    hyper: {
-      above180: CgmBurdenStat;
-      above250: CgmBurdenStat;
-    };
-  };
-}
-
-export type CgmAgpReason =
-  | 'no_data'
-  | 'insufficient_days'
-  | 'insufficient_coverage'
-  | (string & {});
-
-export interface CgmAgpBin {
-  startMinute: number;
-  endMinute: number;
-  count: number;
-  p10: number | null;
-  p25: number | null;
-  p50: number | null;
-  p75: number | null;
-  p90: number | null;
-  mean: number | null;
-}
-
-export interface CgmAgp {
-  available: boolean;
-  reason: CgmAgpReason | null;
-  minimumDays: number;
-  minimumCoveragePercent: number;
-  daysWithData: number;
-  coveragePercent: number;
-  bins: CgmAgpBin[];
-}
-
-export interface CgmQuality {
-  readings: number;
-  skippedReadings: number;
-  daysWithData: number;
-  daysInWindow: number;
-  coveragePercent: number;
-  firstReadingAt: string | null;
-  lastReadingAt: string | null;
-  timezone: string;
-}
-
-export interface CgmSource {
-  biomarkerCodes: string[];
-  biomarkerSlugs: string[];
-  readings: number;
-  skippedReadings: number;
-  firstReadingAt: string | null;
-  lastReadingAt: string | null;
-}
-
-export interface CgmWindow {
-  start: string;
-  end: string;
-  days: number;
-  timezone: string;
-}
-
-export interface CgmAnalyticsResponse {
-  schemaVersion: number;
-  patientId: string;
-  window: CgmWindow;
-  source: CgmSource;
-  unit: string;
-  thresholds: CgmThresholds;
-  metrics: CgmMetrics | null;
-  agp: CgmAgp;
-  quality: CgmQuality;
-  disclaimer: string;
-}
+export type CgmAnalyticsResponse = CGMResponse;
+export type CgmThresholds = CGMThresholds;
+export type CgmGmi = CGMMetricGmi;
+export type CgmRangeStat = CGMPercentMinutes;
+export type CgmThresholdRangeStat = CGMThresholdPercentMinutes;
+export type CgmBurdenStat = CGMBurdenEntry;
+export type CgmMetrics = CGMMetrics;
+export type CgmAgpReason = NonNullable<CGMAGP['reason']>;
+export type CgmAgpBin = CGMAGPBin;
+export type CgmAgp = CGMAGP;
+export type CgmQuality = CGMQuality;
+export type CgmSource = CGMSource;
+export type CgmWindow = CGMWindow;
 
 export interface CgmThresholdOverrides {
   veryLow?: number;

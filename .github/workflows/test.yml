@@ -115,6 +115,10 @@ jobs:
           # B1.2: the Kotlin layer is generated too; the Gradle twin is
           # `:bridge-models:verifyGeneratedModels` (run in any Gradle CI).
           bash scripts/check-kotlin-models.sh
+          # Web CGM response types are generated from the same bridge schema
+          # (CGMResponse graph) and must regenerate byte-identically.
+          cd ../../frontend
+          node scripts/generate-cgm-types.mjs --check
       - name: Integration catalog signature + drift gate (ADR-0089)
         # Verifies the committed catalog.json signature against the shipped
         # trust-anchor.json, re-derives manifest digests/checksums from the
