@@ -14,13 +14,6 @@ file = "frontend/package.json"
 type = "json"
 field = "version"
 
-[[propagate]]
-name = "README version badge"
-file = "README.md"
-type = "regex"
-pattern = '(img\.shields\.io/badge/version-v)(?P<version>.+?)(-blue\.svg)'
-dash_escape = true
-
 [release]
 docs = ["CHANGELOG.md"]
 tag_prefix = "v"

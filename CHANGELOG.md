@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.18.0] - 2026-12-21
+
 ### Changed
 
 - **Biomarker report tabs are server-driven and CGM response types are generated.**
@@ -525,6 +527,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   locale row edits sync the persona's top-level metadata, and user delete/default
   routes share the persona write rate limit; duplicate locale validation returns
   the typed `locale_duplicate` error on create and update too.
+
+### Operational notes for deploy
+
+- **Automatic additive migrations (0052–0054):** integration catalog ledger/state, `PAUSED` integration status and seed-source retirement flag. Take the standard pre-upgrade backup; no manual migration step is required.
+- **Official integration installs:** creating an instance via `POST /api/v1/integrations/{domain}/config-flow` now requires granted consent for every bundled-manifest capability (`409 consent_required` with `missingCapabilities`). Existing instances are reconciled once from the frozen baseline without re-prompting while capabilities are unchanged.
+- **Withings 1.1.0:** existing instances keep their config and sealed credentials; sleep/activity pulls require re-authorizing once for the `user.activity` scope.
+- **Mobile bridge surfaces default off:** `GET catalog` and `GET analytics/cgm` on the bridge are gated by `BRIDGE_CATALOG_ENABLED` / `BRIDGE_CGM_ANALYTICS_ENABLED`. Web catalog and CGM analytics work without flags.
+- **CGM data boundaries:** analytics read durable `fhir_observations` glucose readings (`2339-0`, `2345-7` or glucose-family slugs). CGM-family definitions cannot be switched to telemetry or migrated to it (`400 cgm_telemetry_not_supported`). Explicit non-glucose `biomarker_code` is refused (`400 cgm_biomarker_not_glucose`). Webhook glucose LOINC `15074-8` is not mapped by default unless its definition also carries a glucose-family slug.
+- **Planned integrations:** Dexcom API v3 and other vendor connectors remain planned catalog entries pending partner approval; no connector code or credentials ship for them.
 
 ## [v0.17.1] - 2026-12-15
 
