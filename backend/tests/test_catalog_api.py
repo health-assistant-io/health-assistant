@@ -18,6 +18,7 @@ from app.extensions.catalog.parse_catalog import (
 from app.models.extension_catalog_model import load_or_create_catalog_state
 from app.schemas.user import TokenData
 from app.services.integration import catalog_service
+from app.services.integration.catalog import state as catalog_state
 from tests._catalog_testing import (
     clear_catalog_state,
     create_org_user,
@@ -247,7 +248,7 @@ async def test_catalog_and_asset_answer_typed_503_when_bundled_unavailable(
             "catalog_signature_invalid", "bundled catalog failed verification"
         )
 
-    monkeypatch.setattr(catalog_service, "_load_bundled_verified", _boom)
+    monkeypatch.setattr(catalog_state, "_load_bundled_verified", _boom)
     owner = catalog_context["owner"]
     catalog = await async_client.get(
         f"/api/v1/integrations/catalog?patient_id={owner['patient_id']}",
