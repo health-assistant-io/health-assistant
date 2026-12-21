@@ -50,6 +50,7 @@ from app.models.enums import (
 from app.models.fhir.medication import MedicationCatalog
 from app.schemas.biomarker import BiomarkerCreate, sanitize_slug
 from app.schemas.medication import MedicationCatalogCreate
+from app.services.catalog.catalog_write_service import raise_cgm_telemetry_guard
 from app.services.catalog.concept_service import (
     ConceptService,
     resolve_concept_by_slug,
@@ -176,6 +177,7 @@ async def _apply_biomarker_proposal(
     # ORM layer. Raises pydantic ValidationError on bad shapes, which the
     # engine wraps in a try/except per item.
     BiomarkerCreate(**biomarker_payload)
+    raise_cgm_telemetry_guard(biomarker_payload["code"], slug, biomarker_payload["is_telemetry"])
 
     existing = await _find_biomarker_by_slug(db, slug)
     if existing is not None:

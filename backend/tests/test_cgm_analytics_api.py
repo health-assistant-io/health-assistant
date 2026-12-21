@@ -1077,3 +1077,31 @@ async def test_cgm_endpoint_response_matches_bridge_schema_and_canonical_fixture
     assert list(body) == list(fixture)
     _validate_against_schema(body, component, components, "$response")
     assert body["agp"]["bins"][0].keys() == fixture["agp"]["bins"][0].keys()
+
+
+@pytest.mark.asyncio
+async def test_cgm_endpoint_family_selector_without_data_returns_empty_window(
+    async_client: AsyncClient, world
+):
+    headers = await auth_headers(world["admin_a"])
+    patient_id = str(world["patient_a"])
+    for selector in ("2339-0", "glucose"):
+        response = await _get(
+            async_client,
+            headers,
+            patient_id=patient_id,
+            start_date="2026-01-01T00:00:00Z",
+            end_date="2026-01-02T00:00:00Z",
+            biomarker_code=selector,
+        )
+        assert response.status_code == 200, (selector, response.text)
+        body = response.json()
+        assert body["metrics"] is None
+        assert body["agp"]["available"] is False
+        assert body["agp"]["reason"] == "no_data"
+        assert body["quality"]["readings"] == 0
+        assert body["quality"]["skippedReadings"] == 0
+        assert body["quality"]["daysWithData"] == 0
+        assert body["quality"]["firstReadingAt"] is None
+        assert body["source"]["readings"] == 0
+        assert body["source"]["skippedReadings"] == 0

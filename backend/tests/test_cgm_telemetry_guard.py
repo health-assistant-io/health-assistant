@@ -121,6 +121,55 @@ async def test_update_cgm_family_to_telemetry_is_rejected_and_non_cgm_allowed(
 
 
 @pytest.mark.asyncio
+async def test_update_existing_telemetry_to_cgm_code_is_rejected_when_omitted(
+    async_client: AsyncClient, monkeypatch
+):
+    _tenant_id, headers = await _admin_headers()
+    suffix = uuid.uuid4().hex[:8]
+    created = await async_client.post(
+        "/api/v1/biomarkers/",
+        json={
+            "slug": f"heart-rate-{suffix}",
+            "name": "Heart Rate",
+            "is_telemetry": True,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    bio_id = created.json()["id"]
+
+    for method, path, body in (
+        ("patch", f"/api/v1/biomarkers/{bio_id}", {"code": "2339-0"}),
+        ("put", f"/api/v1/catalogs/biomarker/{bio_id}", {"code": "2345-7"}),
+    ):
+        response = await getattr(async_client, method)(path, json=body, headers=headers)
+        assert response.status_code == 400, (method, response.text)
+        assert response.json()["code"] == "cgm_telemetry_not_supported"
+
+    # An effective non-family code change keeps the telemetry row valid.
+    non_family = await async_client.patch(
+        f"/api/v1/biomarkers/{bio_id}",
+        json={"code": f"9999-{suffix[:4]}"},
+        headers=headers,
+    )
+    assert non_family.status_code == 200, non_family.text
+    assert non_family.json()["is_telemetry"] is True
+
+    # Explicitly turning telemetry off while becoming CGM-family is allowed.
+    from app.workers import tasks as worker_tasks
+
+    monkeypatch.setattr(worker_tasks.migrate_biomarker_data, "delay", lambda *a, **k: None)
+    disabled = await async_client.patch(
+        f"/api/v1/biomarkers/{bio_id}",
+        json={"code": "2339-0", "is_telemetry": False},
+        headers=headers,
+    )
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["is_telemetry"] is False
+    assert disabled.json()["available_reports"] == ["cgm"]
+
+
+@pytest.mark.asyncio
 async def test_migrate_biomarker_data_refuses_legacy_cgm_telemetry_row_without_data_loss():
     tenant_id = await create_tenant("CGM legacy migration")
     patient_id = uuid.uuid4()

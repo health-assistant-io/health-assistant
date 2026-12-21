@@ -1081,19 +1081,20 @@ def _raise_state_telemetry_guard(existing: BiomarkerDefinition, data: BiomarkerU
         )
 
 
-def _raise_cgm_telemetry_guard(
+def raise_cgm_telemetry_guard(
     code: str | None, slug: str | None, requested_is_telemetry: bool | None
 ) -> None:
     """CGM-family definitions cannot enable telemetry routing.
 
     The canonical CGM store is ``fhir_observations`` (durable clinical records);
     ``telemetry_data`` is an operational Timescale store with finite retention
-    and no FK/RLS/soft-delete. Enabled definitions are refused at the catalog
-    write boundary, and the migration worker keeps an independent backstop.
+    and no FK/RLS/soft-delete. Enabled definitions are refused at every catalog
+    write boundary (domain, generic, proposal apply and AI auto-create), and the
+    migration worker keeps an independent backstop.
     """
     from app.services.analytics.cgm_family import is_cgm_family
 
-    if requested_is_telemetry is True and is_cgm_family(code, slug):
+    if bool(requested_is_telemetry) and is_cgm_family(code, slug):
         raise CatalogPolicyError(
             "cgm_telemetry_not_supported",
             "CGM-family biomarkers stay in fhir_observations and cannot be telemetry",
@@ -1134,7 +1135,7 @@ async def create_biomarker(db: AsyncSession, actor: Any, data: BiomarkerCreate) 
     class_concept_id = await _resolve_biomarker_class(db, actor, data)
     scope = DEFAULT_CATALOG_POLICY.create_scope(actor.role)
     slug = await _biomarker_slug(db, data, actor.tenant_id, scope)
-    _raise_cgm_telemetry_guard(data.code, slug, data.is_telemetry)
+    raise_cgm_telemetry_guard(data.code, slug, data.is_telemetry)
     bio = BiomarkerDefinition(
         slug=slug,
         name=data.name,
@@ -1207,7 +1208,10 @@ async def update_biomarker(
 
     _raise_state_telemetry_guard(bio, data)
     effective_code = data.code if "code" in data.model_fields_set else bio.code
-    _raise_cgm_telemetry_guard(effective_code, bio.slug, data.is_telemetry)
+    effective_is_telemetry = (
+        data.is_telemetry if "is_telemetry" in data.model_fields_set else bio.is_telemetry
+    )
+    raise_cgm_telemetry_guard(effective_code, bio.slug, effective_is_telemetry)
 
     fields = data.model_dump(exclude_unset=True)
     sent_fields = data.model_fields_set

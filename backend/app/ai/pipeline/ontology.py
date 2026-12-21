@@ -52,6 +52,9 @@ async def process_unknown_biomarkers(
             .limit(1)
         )
         if existing.scalars().first() is None:
+            from app.services.catalog.catalog_write_service import raise_cgm_telemetry_guard
+
+            raise_cgm_telemetry_guard(def_data.proposed_code, proposed_slug, def_data.is_telemetry)
             preferred_unit_id = None
             if def_data.preferred_unit_symbol:
                 u_lower = def_data.preferred_unit_symbol.lower()

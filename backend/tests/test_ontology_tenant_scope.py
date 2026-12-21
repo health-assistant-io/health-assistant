@@ -30,8 +30,10 @@ def _unique(prefix: str) -> str:
 class _FakeNlpExtractor:
     """The slice of the NLP extractor the Pass-2 biomarker handler consumes."""
 
-    def __init__(self, slug: str):
+    def __init__(self, slug: str, *, proposed_code: str | None = None, is_telemetry: bool = False):
         self.slug = slug
+        self.proposed_code = proposed_code
+        self.is_telemetry = is_telemetry
 
     async def parse_document_pass_2_biomarkers(self, unknown_bios):
         return SimpleNamespace(
@@ -41,14 +43,14 @@ class _FakeNlpExtractor:
                     proposed_slug=self.slug,
                     name="Shared Slug Marker",
                     proposed_coding_system="custom",
-                    proposed_code=None,
+                    proposed_code=self.proposed_code,
                     category="",
                     suggested_aliases=[],
                     reference_range_min=None,
                     reference_range_max=None,
                     preferred_unit_symbol=None,
                     info=None,
-                    is_telemetry=False,
+                    is_telemetry=self.is_telemetry,
                 )
             ]
         )
@@ -143,3 +145,43 @@ async def test_global_slug_still_dedupes():
         )
 
     assert rows == [], "a global row with the slug should still suppress a tenant duplicate"
+
+
+@pytest.mark.asyncio
+async def test_ontology_auto_create_refuses_cgm_family_telemetry():
+    from app.catalogs.policy import CatalogPolicyError
+
+    async with AsyncSessionLocal() as db:
+        tenant = await _tenant(db, "OntoCGM")
+        await db.commit()
+        slug = _unique("cgm-bio")
+        extractor = _FakeNlpExtractor(slug, proposed_code="2339-0", is_telemetry=True)
+        with pytest.raises(CatalogPolicyError) as excinfo:
+            await process_unknown_biomarkers(
+                db, [{"text": "Blood Glucose"}], extractor, tenant.id, {}
+            )
+        assert excinfo.value.code == "cgm_telemetry_not_supported"
+        await db.rollback()
+
+    async with AsyncSessionLocal() as db:
+        rows = (
+            (await db.execute(select(BiomarkerDefinition).where(BiomarkerDefinition.slug == slug)))
+            .scalars()
+            .all()
+        )
+    assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_ontology_auto_create_non_cgm_telemetry_still_allowed():
+    async with AsyncSessionLocal() as db:
+        tenant = await _tenant(db, "OntoTelemetry")
+        slug = _unique("hr-bio")
+        extractor = _FakeNlpExtractor(slug, is_telemetry=True)
+        await process_unknown_biomarkers(db, [{"text": "Heart Rate"}], extractor, tenant.id, {})
+        await db.commit()
+        row = (
+            await db.execute(select(BiomarkerDefinition).where(BiomarkerDefinition.slug == slug))
+        ).scalar_one()
+    assert row.is_telemetry is True
+    assert row.tenant_id == tenant.id

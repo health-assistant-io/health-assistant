@@ -257,9 +257,9 @@ selected in the header.
 - Pick one and step through its **config flow** (OAuth2 for some, an
   API key or webhook URL for others).
 - Once connected, it shows under **Active** and starts syncing on a
-  schedule. High-frequency data (heart rate, steps, continuous glucose)
-  goes into the time-series store so it doesn't bloat your clinical
-  records.
+  schedule. High-frequency data (heart rate, steps) goes into the time-series
+  store so it doesn't bloat your clinical records; CGM-family glucose stays
+  in the clinical record store (see [Integrations](INTEGRATIONS_FRAMEWORK.md#cgm-analytics-stored-glucose-observations)).
 
 You can also receive data from any custom script via the **webhook**
 integration (HMAC-verified).

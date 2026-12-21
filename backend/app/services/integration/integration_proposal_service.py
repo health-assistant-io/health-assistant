@@ -256,7 +256,8 @@ async def resolve_proposal(
             kind_code,
             exc,
         )
-        error = f"{type(exc).__name__}: {exc}"
+        code = getattr(exc, "code", None)
+        error = f"{type(exc).__name__}: {code}: {exc}" if code else f"{type(exc).__name__}: {exc}"
 
     # Re-fetch after a rollback (the ORM session was invalidated) or to see the
     # committed row before stamping the terminal state.

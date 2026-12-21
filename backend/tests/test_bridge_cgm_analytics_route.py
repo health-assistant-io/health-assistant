@@ -722,6 +722,32 @@ async def test_cgm_invalid_params_return_same_typed_400_as_web():
 
 
 @pytest.mark.asyncio
+async def test_cgm_family_selector_without_data_returns_empty_window():
+    ctx = await _make_world(scopes=["clinical:read"])
+    try:
+        for selector in ("2339-0", "glucose"):
+            body = await _provider_cgm(
+                ctx,
+                {
+                    "biomarker_code": selector,
+                    "start_date": "2026-01-01",
+                    "end_date": "2026-01-02",
+                },
+            )
+            assert body["metrics"] is None
+            assert body["agp"]["available"] is False
+            assert body["agp"]["reason"] == "no_data"
+            assert body["quality"]["readings"] == 0
+            assert body["quality"]["skippedReadings"] == 0
+            assert body["quality"]["daysWithData"] == 0
+            assert body["quality"]["firstReadingAt"] is None
+            assert body["source"]["readings"] == 0
+            assert body["source"]["skippedReadings"] == 0
+    finally:
+        await _purge_principals(ctx)
+
+
+@pytest.mark.asyncio
 async def test_cgm_empty_and_insufficient_agp_payloads():
     ctx = await _make_world(scopes=["clinical:read"])
     try:

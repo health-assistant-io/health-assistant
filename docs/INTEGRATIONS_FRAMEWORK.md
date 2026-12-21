@@ -78,7 +78,7 @@ When a third party pushes data to the unique `/api/v1/integrations/{domain}/webh
 ### 6. FHIR Normalization & Telemetry Split
 Whether data is pulled or pushed, the framework expects the integration to return standardized FHIR `ObservationCreate` objects. The core engine handles saving these observations to the database and mapping them to the correct semantic Clinical Ontology (Biomarkers).
 
-**Frequency-based routing (FHIR vs TimescaleDB):** observations linked to a `BiomarkerDefinition` flagged `is_telemetry=True` are routed to the `telemetry_data` TimescaleDB hypertable (heart rate, steps, CGM, etc.); everything else lands in the standard `fhir_observations` table. This routing is the telemetry-split step inside `IntegrationSyncService.run_sync` (`apply_telemetry_split`), which is called by the background task and the manual sync endpoint (both via `run_sync`). The webhook handler inlines the same logic — the only persistence path not currently routed through `run_sync`, but the post-sync notification dispatch is now shared via `post_sync_notifications` (see `integration_sync_service.py`).
+**Frequency-based routing (FHIR vs TimescaleDB):** observations linked to a `BiomarkerDefinition` flagged `is_telemetry=True` are routed to the `telemetry_data` TimescaleDB hypertable (heart rate, steps, etc.); everything else lands in the standard `fhir_observations` table. CGM-family glucose definitions cannot set `is_telemetry` — they stay in `fhir_observations` and are refused with typed `cgm_telemetry_not_supported` (see the CGM storage boundary below). This routing is the telemetry-split step inside `IntegrationSyncService.run_sync` (`apply_telemetry_split`), which is called by the background task and the manual sync endpoint (both via `run_sync`). The webhook handler inlines the same logic — the only persistence path not currently routed through `run_sync`, but the post-sync notification dispatch is now shared via `post_sync_notifications` (see `integration_sync_service.py`).
 
 The helper stamps the `performer` reference (`Integration/<id>`) on FHIR rows that don't already have one, and emits one **long-format** `TelemetryDataModel` row per telemetry observation (`slug`/`value`/`unit`/`patient_id` columns) — uniform across every biomarker, no dedicated-column or JSONB-catch-all branching.
 
@@ -128,9 +128,10 @@ soft-delete, retention and access controls. `telemetry_data` is operational
 TimescaleDB storage with 730-day drop-chunk retention and no foreign keys, RLS,
 soft-delete or external identity. CGM-family definitions cannot enable
 `is_telemetry` (`400 cgm_telemetry_not_supported` on create/update, both the
-domain and catalog doors), and the `migrate_biomarker_data` task refuses a
-legacy CGM-family row with `to_telemetry=true` (marking the migration failed)
-rather than converting observations and hard-deleting the clinical rows. There
+domain and catalog doors, plus proposal apply and AI ontology auto-create),
+and the `migrate_biomarker_data` task refuses a legacy CGM-family row with
+`to_telemetry=true` (marking the migration failed) rather than converting
+observations and hard-deleting the clinical rows. There
 is no SQL union across the two stores; a future durable-stream migration that
 gives telemetry dedup/retention/RLS parity is a separate follow-up, not a
 silent storage swap.
