@@ -4,6 +4,7 @@ import datetime
 import logging
 import re
 import secrets
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 from uuid import UUID
@@ -26,6 +27,24 @@ logger = logging.getLogger(__name__)
 # Per-request document upload byte cap for the bridge's /documents path.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
+#: Table-driven errors shared by the bridge CGM resolve/query calls: incoming
+#: ``CGMQueryError.code`` (or the reading-limit code) → ``(status, code)``.
+#: Unknown query codes fall back to ``(400, "validation")``. The schema
+#: exporter collects these codes alongside literal ``BridgeError`` sites.
+BRIDGE_TABLE_ERRORS: dict[str, tuple[int, str]] = {
+    "cgm_invalid_window": (400, "cgm_invalid_window"),
+    "cgm_invalid_thresholds": (400, "cgm_invalid_thresholds"),
+    "cgm_invalid_timezone": (400, "cgm_invalid_timezone"),
+    "cgm_biomarker_not_glucose": (400, "cgm_biomarker_not_glucose"),
+    "cgm_reading_limit_exceeded": (400, "cgm_reading_limit_exceeded"),
+}
+
+
+def _cgm_bridge_error(code: str, message: str) -> BridgeError:
+    status, bridge_code = BRIDGE_TABLE_ERRORS.get(code, (400, "validation"))
+    return BridgeError(status, bridge_code, message)
+
+
 #: BRG-005: hard cap on the number of records one ``POST /sync`` may carry
 #: (flat ``records`` plus every examination's nested records). A larger batch
 #: is rejected with HTTP 413 ``payload_too_large`` rather than processed in one
@@ -42,31 +61,8 @@ MAX_CATALOG_RESPONSE_BYTES = 256 * 1024
 #: bridge secret must not resolve it — the guard denies by default.
 HITL_BRIDGE_READ_ONLY_PROPOSAL_RESOLVERS = frozenset({"record_only"})
 
-# The closed feature-flag vocabulary the signed status handshake serves as
-# ``bridge_features`` (flags, not semver math, drive client gating). Single
-# source of truth for ``_api_status`` and the exported sub-API schema.
-BRIDGE_FEATURES: list[str] = [
-    "exam_enrichment",  # enriched exam list/detail (2026-10-10)
-    "ai_assistant",  # /ai/* chat paths (R7 P1)
-    "ai_streaming",  # POST /ai/chat/stream SSE (R7 P2)
-    "device_catalog",  # signed GET /catalog catalog + device catalog (ADR-0089 W5)
-    "cgm_analytics",  # signed GET /analytics/cgm glucose summary analytics
-]
-
-#: The operator kill-switch surfaces reported on ``/status.surface_flags``.
-#: Unlike ``bridge_features`` (always-on capabilities), these are the runtime
-#: flag values, so a client can gate a route before its first request.
-#: An older server omits the key entirely; clients then fall back to a 404
-#: ``feature_disabled`` probe rather than guessing.
-BRIDGE_SURFACE_FLAGS: dict[str, str] = {
-    "timeline": "BRIDGE_TIMELINE_ENABLED",
-    "search": "BRIDGE_SEARCH_ENABLED",
-    "summary": "BRIDGE_SUMMARY_ENABLED",
-    "share_links": "BRIDGE_SHARE_ENABLED",
-    "grants": "BRIDGE_GRANTS_ENABLED",
-    "catalog": "BRIDGE_CATALOG_ENABLED",
-    "cgm_analytics": "BRIDGE_CGM_ANALYTICS_ENABLED",
-}
+# ``BRIDGE_FEATURES`` and ``BRIDGE_SURFACE_FLAGS`` are derived from the route
+# descriptor table further down (single source of truth for route metadata).
 
 
 def enabled_bridge_surfaces(settings: Any) -> list[str]:
@@ -348,218 +344,370 @@ class MapRequestPayload(BaseModel):
     unmapped_metrics: list[MetricMappingRequest]
 
 
-# Route table served by ``handle_api_request``: entries are
-# ``(METHOD, pattern, handler-name)`` where pattern is a literal path
-# (``"ai/sessions"``) or an anchored regex whose named groups are passed to
-# the handler as keyword arguments. Routed handlers share the uniform
-# signature ``(integration, request, **named-groups)``.
-_ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
-    ("GET", "status", "_api_status"),
-    ("GET", "catalog", "_api_catalog"),
-    ("GET", "analytics/cgm", "_read_cgm_analytics"),
-    ("POST", "map", "_api_map"),
-    ("POST", "sync", "_api_sync"),
+# Declarative route table served by ``handle_api_request``. Each descriptor
+# names the HTTP method, literal-or-regex path pattern, and handler method;
+# regex named groups are passed to the handler as keyword arguments. Optional
+# metadata drives the derived dispatch, kill-switch, patient-read permission,
+# feature-vocabulary and surface-flag maps, so route metadata lives in one
+# place. Routed handlers share the uniform signature
+# ``(integration, request, **named-groups)``.
+@dataclass(frozen=True)
+class BridgeRoute:
+    """One declarative bridge API route descriptor."""
+
+    method: str
+    pattern: str | re.Pattern[str]
+    handler: str
+    #: Kill-switch setting checked before dispatch (404 ``feature_disabled``).
+    feature_flag: str | None = None
+    #: Handshake feature name advertised in ``bridge_features``.
+    feature_name: str | None = None
+    #: Surface name advertised in ``/status.surface_flags`` (flag = feature_flag).
+    surface: str | None = None
+    #: BRG-013 permission gating a patient-scoped read route.
+    read_permission: Permission | None = None
+
+
+#: Order of the surface-flag map in ``/status``; explicit so deriving the map
+#: from the route table preserves the wire ordering clients already see.
+_SURFACE_FLAG_ORDER: tuple[str, ...] = (
+    "timeline",
+    "search",
+    "summary",
+    "share_links",
+    "grants",
+    "catalog",
+    "cgm_analytics",
+)
+
+#: Capability flags advertised in ``bridge_features`` that are not tied to one
+#: route (enriched exams and assistant paths). Route-derived feature names
+#: follow them in ``BRIDGE_FEATURES``.
+_NON_ROUTE_BRIDGE_FEATURES: tuple[str, ...] = (
+    "exam_enrichment",  # enriched exam list/detail (2026-10-10)
+    "ai_assistant",  # /ai/* chat paths (R7 P1)
+    "ai_streaming",  # POST /ai/chat/stream SSE (R7 P2)
+)
+
+
+BRIDGE_ROUTES: tuple[BridgeRoute, ...] = (
+    BridgeRoute("GET", "status", "_api_status"),
+    BridgeRoute(
+        "GET",
+        "catalog",
+        "_api_catalog",
+        feature_flag="BRIDGE_CATALOG_ENABLED",
+        feature_name="device_catalog",
+        surface="catalog",
+        read_permission=Permission.PATIENT_READ,
+    ),
+    BridgeRoute(
+        "GET",
+        "analytics/cgm",
+        "_read_cgm_analytics",
+        feature_flag="BRIDGE_CGM_ANALYTICS_ENABLED",
+        feature_name="cgm_analytics",
+        surface="cgm_analytics",
+        read_permission=Permission.CLINICAL_READ,
+    ),
+    BridgeRoute("POST", "map", "_api_map"),
+    BridgeRoute("POST", "sync", "_api_sync"),
     # --- Phase 4: read/management paths (patient-scoped to the bound instance) ---
-    ("GET", "observations/latest", "_read_observations_latest"),
-    ("GET", "observations", "_read_observations"),
-    ("GET", "biomarkers", "_read_biomarkers"),
-    ("GET", "examinations", "_read_examinations"),
-    ("POST", "examinations", "_create_examination"),
-    (
+    BridgeRoute(
+        "GET",
+        "observations/latest",
+        "_read_observations_latest",
+        read_permission=Permission.CLINICAL_READ,
+    ),
+    BridgeRoute(
+        "GET", "observations", "_read_observations", read_permission=Permission.CLINICAL_READ
+    ),
+    BridgeRoute("GET", "biomarkers", "_read_biomarkers", read_permission=Permission.CLINICAL_READ),
+    BridgeRoute(
+        "GET", "examinations", "_read_examinations", read_permission=Permission.CLINICAL_READ
+    ),
+    BridgeRoute("POST", "examinations", "_create_examination"),
+    BridgeRoute(
         "POST",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)/documents$"),
         "_upload_document",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)$"),
         "_delete_examination",
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)$"),
         "_read_examination_detail",
+        read_permission=Permission.CLINICAL_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)/documents$"),
         "_list_documents",
+        read_permission=Permission.DOCUMENT_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)/status$"),
         "_examination_extraction_status",
+        read_permission=Permission.CLINICAL_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)/logs$"),
         "_extraction_logs",
+        read_permission=Permission.CLINICAL_READ,
     ),
-    ("GET", "documents", "_list_documents_all"),
+    BridgeRoute(
+        "GET", "documents", "_list_documents_all", read_permission=Permission.DOCUMENT_READ
+    ),
     # --- W3.0: bridge write + search surfaces (kill-switched) ---
-    ("POST", "documents", "_upload_document_standalone"),
-    (
+    BridgeRoute(
+        "POST",
+        "documents",
+        "_upload_document_standalone",
+        feature_flag="BRIDGE_DOCUMENT_WRITES_ENABLED",
+    ),
+    BridgeRoute(
         "PATCH",
         re.compile(r"^documents/(?P<doc_id>[^/]+)$"),
         "_update_document",
+        feature_flag="BRIDGE_DOCUMENT_WRITES_ENABLED",
     ),
-    (
+    BridgeRoute(
         "PUT",
         re.compile(r"^examinations/(?P<exam_id>[^/]+)$"),
         "_update_examination",
+        feature_flag="BRIDGE_EXAM_UPDATE_ENABLED",
     ),
-    ("POST", "search", "_search"),
-    ("POST", "timeline", "_read_timeline"),
-    ("GET", "grants", "_list_grants"),
-    (
+    # Cross-entity search (document hits additionally require DOCUMENT_READ in
+    # the handler).
+    BridgeRoute(
+        "POST",
+        "search",
+        "_search",
+        feature_flag="BRIDGE_SEARCH_ENABLED",
+        surface="search",
+        read_permission=Permission.CLINICAL_READ,
+    ),
+    # Merged timeline: CLINICAL_READ gates the route; the handler additionally
+    # checks DOCUMENT_READ and omits document items when it is absent.
+    BridgeRoute(
+        "POST",
+        "timeline",
+        "_read_timeline",
+        feature_flag="BRIDGE_TIMELINE_ENABLED",
+        surface="timeline",
+        read_permission=Permission.CLINICAL_READ,
+    ),
+    # Outbound grants (owner share management). Listing requires the grant
+    # permission plus ADMIN-level patient reach in the handler; revoke is a
+    # write with its own permission + ADMIN + grantor check.
+    BridgeRoute(
+        "GET",
+        "grants",
+        "_list_grants",
+        feature_flag="BRIDGE_GRANTS_ENABLED",
+        surface="grants",
+        read_permission=Permission.PATIENT_GRANT,
+    ),
+    BridgeRoute(
         "DELETE",
         re.compile(r"^grants/(?P<grant_id>[^/]+)$"),
         "_revoke_grant",
+        feature_flag="BRIDGE_GRANTS_ENABLED",
+        surface="grants",
     ),
     # --- W3.4: deterministic summary + frozen share links (kill-switched) ---
-    ("POST", "summary", "_read_summary"),
-    ("GET", "share-links", "_list_share_links"),
-    ("POST", "share-links", "_create_share_link"),
-    (
+    # Deterministic visit summary: the service is authorization-blind; the
+    # handler re-checks the bound patient's reach before touching the cache.
+    BridgeRoute(
+        "POST",
+        "summary",
+        "_read_summary",
+        feature_flag="BRIDGE_SUMMARY_ENABLED",
+        surface="summary",
+        read_permission=Permission.CLINICAL_READ,
+    ),
+    # Share links are owner artifacts minted with a URL: all three routes need
+    # ``patient:grant`` + ADMIN reach, never a read permission (a leaked
+    # ``clinical:read`` credential must not create a bearer PHI URL). The
+    # create/list/revoke handlers add the ADMIN + ownership check.
+    BridgeRoute(
+        "GET",
+        "share-links",
+        "_list_share_links",
+        feature_flag="BRIDGE_SHARE_ENABLED",
+        surface="share_links",
+        read_permission=Permission.PATIENT_GRANT,
+    ),
+    BridgeRoute(
+        "POST",
+        "share-links",
+        "_create_share_link",
+        feature_flag="BRIDGE_SHARE_ENABLED",
+        surface="share_links",
+    ),
+    BridgeRoute(
         "DELETE",
         re.compile(r"^share-links/(?P<link_id>[^/]+)$"),
         "_revoke_share_link",
+        feature_flag="BRIDGE_SHARE_ENABLED",
+        surface="share_links",
     ),
-    ("GET", "ai/sessions", "_ai_list_sessions"),
-    ("POST", "ai/chat", "_ai_chat"),
-    ("POST", "ai/chat/stream", "_ai_chat_stream"),
-    ("POST", "ai/transcribe", "_ai_transcribe"),
-    (
+    BridgeRoute("GET", "ai/sessions", "_ai_list_sessions"),
+    BridgeRoute("POST", "ai/chat", "_ai_chat"),
+    BridgeRoute("POST", "ai/chat/stream", "_ai_chat_stream"),
+    BridgeRoute("POST", "ai/transcribe", "_ai_transcribe"),
+    BridgeRoute(
         "GET",
         re.compile(r"^ai/sessions/(?P<session_id>[^/]+)/messages$"),
         "_ai_session_messages",
     ),
-    (
+    BridgeRoute(
         "PATCH",
         re.compile(r"^ai/sessions/(?P<session_id>[^/]+)$"),
         "_ai_rename_session",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^ai/sessions/(?P<session_id>[^/]+)$"),
         "_ai_delete_session",
     ),
-    (
+    BridgeRoute(
         "POST",
         re.compile(r"^ai/sessions/(?P<session_id>[^/]+)/tasks/(?P<proposal_id>[^/]+)/resolve$"),
         "_ai_resolve_task",
     ),
-    (
+    BridgeRoute(
         "POST",
         re.compile(r"^ai/sessions/(?P<session_id>[^/]+)/resume$"),
         "_ai_resume_stream",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^documents/(?P<doc_id>[^/]+)$"),
         "_delete_document",
     ),
-    (
+    BridgeRoute(
         "POST",
         re.compile(r"^documents/(?P<doc_id>[^/]+)/extract$"),
         "_trigger_document_extraction",
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^documents/(?P<doc_id>[^/]+)$"),
         "_read_document_detail",
+        read_permission=Permission.DOCUMENT_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^documents/(?P<doc_id>[^/]+)/content$"),
         "_send_document_content",
+        read_permission=Permission.DOCUMENT_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^documents/(?P<doc_id>[^/]+)/preview$"),
         "_send_document_preview",
+        read_permission=Permission.DOCUMENT_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^documents/(?P<doc_id>[^/]+)/text$"),
         "_read_document_text",
+        read_permission=Permission.DOCUMENT_READ,
     ),
-    (
+    BridgeRoute(
         "GET",
         re.compile(r"^documents/(?P<doc_id>[^/]+)/extract/status$"),
         "_document_extraction_status",
+        read_permission=Permission.DOCUMENT_READ,
     ),
     # --- Phase 3: clinical-record read paths (patient-scoped) ---
-    ("GET", "medications", "_read_medications"),
-    ("GET", "doses", "_read_doses"),
-    ("GET", "allergies", "_read_allergies"),
-    ("GET", "vaccines", "_read_vaccines"),
-    ("GET", "clinical-events", "_read_clinical_events"),
-    (
+    BridgeRoute(
+        "GET", "medications", "_read_medications", read_permission=Permission.CLINICAL_READ
+    ),
+    BridgeRoute("GET", "doses", "_read_doses", read_permission=Permission.CLINICAL_READ),
+    BridgeRoute("GET", "allergies", "_read_allergies", read_permission=Permission.CLINICAL_READ),
+    BridgeRoute("GET", "vaccines", "_read_vaccines", read_permission=Permission.CLINICAL_READ),
+    BridgeRoute(
+        "GET",
+        "clinical-events",
+        "_read_clinical_events",
+        read_permission=Permission.CLINICAL_READ,
+    ),
+    BridgeRoute(
         "GET",
         re.compile(r"^clinical-events/(?P<event_id>[^/]+)$"),
         "_read_clinical_event_detail",
+        read_permission=Permission.CLINICAL_READ,
     ),
-    ("GET", "doctors", "_read_doctors"),
-    ("GET", "changes", "_changes_since"),
+    # Read-only catalogs: not patient-scoped rows, but a narrowed credential
+    # must still hold a read permission to enumerate them.
+    BridgeRoute("GET", "doctors", "_read_doctors", read_permission=Permission.PATIENT_READ),
+    BridgeRoute("GET", "changes", "_changes_since", read_permission=Permission.CLINICAL_READ),
     # --- Phase 6: clinical-record mutations (patient-scoped to the bound instance) ---
-    ("POST", "medications", "_create_medication"),
-    ("POST", "dose-events", "_create_dose_event"),
-    (
+    BridgeRoute("POST", "medications", "_create_medication"),
+    BridgeRoute("POST", "dose-events", "_create_dose_event"),
+    BridgeRoute(
         "PUT",
         re.compile(r"^medications/(?P<medication_id>[^/]+)$"),
         "_update_medication",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^medications/(?P<medication_id>[^/]+)$"),
         "_delete_medication",
     ),
-    ("POST", "allergies", "_create_allergy"),
-    (
+    BridgeRoute("POST", "allergies", "_create_allergy"),
+    BridgeRoute(
         "PUT",
         re.compile(r"^allergies/(?P<allergy_id>[^/]+)$"),
         "_update_allergy",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^allergies/(?P<allergy_id>[^/]+)$"),
         "_delete_allergy",
     ),
-    ("POST", "vaccines", "_create_vaccine"),
-    (
+    BridgeRoute("POST", "vaccines", "_create_vaccine"),
+    BridgeRoute(
         "PUT",
         re.compile(r"^vaccines/(?P<vaccine_id>[^/]+)$"),
         "_update_vaccine",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^vaccines/(?P<vaccine_id>[^/]+)$"),
         "_delete_vaccine",
     ),
-    ("POST", "clinical-events", "_create_clinical_event"),
-    (
+    BridgeRoute("POST", "clinical-events", "_create_clinical_event"),
+    BridgeRoute(
         "PUT",
         re.compile(r"^clinical-events/(?P<event_id>[^/]+)$"),
         "_update_clinical_event",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^clinical-events/(?P<event_id>[^/]+)$"),
         "_delete_clinical_event",
     ),
-    (
+    BridgeRoute(
         "POST",
         re.compile(r"^clinical-events/(?P<event_id>[^/]+)/occurrences$"),
         "_add_clinical_event_occurrence",
     ),
-    ("POST", "doctors", "_create_doctor"),
-    (
+    BridgeRoute("POST", "doctors", "_create_doctor"),
+    BridgeRoute(
         "PUT",
         re.compile(r"^doctors/(?P<doctor_id>[^/]+)$"),
         "_update_doctor",
     ),
-    (
+    BridgeRoute(
         "DELETE",
         re.compile(r"^doctors/(?P<doctor_id>[^/]+)$"),
         "_delete_doctor",
@@ -569,120 +717,123 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     # addressed to the *owner* (the user who onboarded the integration).
     # The inbox + preferences therefore key on ``integration.user_id`` +
     # ``integration.tenant_id``, never on ``_bound_patient_id``.
-    ("GET", "notifications/inbox", "_notification_inbox"),
-    ("GET", "notifications/unread-count", "_notification_unread_count"),
-    ("POST", "notifications/read-all", "_notification_read_all"),
-    ("GET", "notifications/preferences", "_notification_preferences"),
-    (
+    BridgeRoute("GET", "notifications/inbox", "_notification_inbox"),
+    BridgeRoute("GET", "notifications/unread-count", "_notification_unread_count"),
+    BridgeRoute("POST", "notifications/read-all", "_notification_read_all"),
+    BridgeRoute("GET", "notifications/preferences", "_notification_preferences"),
+    BridgeRoute(
         "PUT",
         re.compile(r"^notifications/preferences/(?P<kind_id>[^/]+)$"),
         "_notification_set_preference",
     ),
-    ("GET", "notifications/triggers", "_notification_list_triggers"),
-    ("POST", "notifications/triggers", "_notification_create_trigger"),
-    (
+    BridgeRoute("GET", "notifications/triggers", "_notification_list_triggers"),
+    BridgeRoute("POST", "notifications/triggers", "_notification_create_trigger"),
+    BridgeRoute(
         "DELETE",
         re.compile(r"^notifications/triggers/(?P<trigger_id>[^/]+)$"),
         "_notification_delete_trigger",
     ),
-    (
+    BridgeRoute(
         "PATCH",
         re.compile(r"^notifications/(?P<recipient_id>[^/]+)/(?P<action>read|dismiss)$"),
         "_notification_mark",
     ),
     # --- Phase 8: native push device registration (owner-scoped) ---
-    ("POST", "notifications/register-device", "_register_push_device"),
-    ("POST", "notifications/confirm-device", "_confirm_push_device"),
-    (
+    BridgeRoute("POST", "notifications/register-device", "_register_push_device"),
+    BridgeRoute("POST", "notifications/confirm-device", "_confirm_push_device"),
+    BridgeRoute(
         "DELETE",
         re.compile(r"^notifications/register-device/(?P<device_id>[^/]+)$"),
         "_unregister_push_device",
     ),
-    ("GET", "devices", "_list_push_devices"),
+    BridgeRoute("GET", "devices", "_list_push_devices"),
+)
+
+
+def _validate_bridge_routes(routes: tuple[BridgeRoute, ...]) -> None:
+    """Refuse duplicate dispatch rows/handlers and inconsistent surface metadata."""
+    keys = [
+        (
+            route.method,
+            route.pattern if isinstance(route.pattern, str) else route.pattern.pattern,
+        )
+        for route in routes
+    ]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate bridge route method/pattern")
+    handlers = [route.handler for route in routes]
+    if len(handlers) != len(set(handlers)):
+        raise ValueError("duplicate bridge route handler")
+    surfaces: dict[str, str] = {}
+    for route in routes:
+        if route.surface is None:
+            continue
+        if route.feature_flag is None:
+            raise ValueError(
+                f"bridge route {route.handler!r} declares a surface without a feature flag"
+            )
+        previous = surfaces.setdefault(route.surface, route.feature_flag)
+        if previous != route.feature_flag:
+            raise ValueError(f"bridge surface {route.surface!r} mixes feature flags")
+    if set(surfaces) != set(_SURFACE_FLAG_ORDER):
+        raise ValueError("bridge surface descriptors do not match _SURFACE_FLAG_ORDER")
+
+
+def _surface_flag_map(routes: tuple[BridgeRoute, ...]) -> dict[str, str]:
+    declared: dict[str, str] = {}
+    for route in routes:
+        if route.surface is not None and route.feature_flag is not None:
+            declared[route.surface] = route.feature_flag
+    return {surface: declared[surface] for surface in _SURFACE_FLAG_ORDER}
+
+
+_validate_bridge_routes(BRIDGE_ROUTES)
+
+# Derived exports: keep the historical module-level names and shapes so
+# dispatch, schema export and the frozen route-inventory tests all read one
+# descriptor table.
+_ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
+    (route.method, route.pattern, route.handler) for route in BRIDGE_ROUTES
 ]
 
-
-#: W3.0.11: new-surface kill-switches. The dispatcher checks these before
-#: the read guard/handler and answers 404 ``feature_disabled`` when the flag
-#: is off. Only the new routes are gated — the pre-existing document reads
-#: and exam read/create/delete stay live regardless.
+#: W3.0.11: new-surface kill-switches, derived from route descriptors. The
+#: dispatcher checks these before the read guard/handler and answers 404
+#: ``feature_disabled`` when the flag is off. Only the new routes are gated —
+#: the pre-existing document reads and exam read/create/delete stay live
+#: regardless.
 _ROUTE_FEATURE_FLAGS: dict[str, str] = {
-    "_api_catalog": "BRIDGE_CATALOG_ENABLED",
-    "_read_cgm_analytics": "BRIDGE_CGM_ANALYTICS_ENABLED",
-    "_upload_document_standalone": "BRIDGE_DOCUMENT_WRITES_ENABLED",
-    "_update_document": "BRIDGE_DOCUMENT_WRITES_ENABLED",
-    "_update_examination": "BRIDGE_EXAM_UPDATE_ENABLED",
-    "_search": "BRIDGE_SEARCH_ENABLED",
-    "_read_timeline": "BRIDGE_TIMELINE_ENABLED",
-    "_list_grants": "BRIDGE_GRANTS_ENABLED",
-    "_revoke_grant": "BRIDGE_GRANTS_ENABLED",
-    "_read_summary": "BRIDGE_SUMMARY_ENABLED",
-    "_list_share_links": "BRIDGE_SHARE_ENABLED",
-    "_create_share_link": "BRIDGE_SHARE_ENABLED",
-    "_revoke_share_link": "BRIDGE_SHARE_ENABLED",
+    route.handler: route.feature_flag for route in BRIDGE_ROUTES if route.feature_flag is not None
 }
-
 
 #: BRG-013: every route that reads a patient's record must resolve the
 #: integration's scoped principal and require the matching read permission.
-#: Keyed by handler so the dispatch table above stays the single source of
-#: route truth. A handler absent from this map is either a write, an
-#: owner-scoped surface (notifications/inbox/devices), a catalog address book
-#: (`_read_biomarkers`/`_read_doctors` are gated too — see below), or the
-#: liveness probe. The 403/404 distinction is owned by
+#: Derived from the ``read_permission`` descriptors above. A handler absent
+#: from this map is either a write, an owner-scoped surface
+#: (notifications/inbox/devices), or the liveness probe. The 403/404
+#: distinction is owned by
 #: :meth:`HealthAssistantBridgeProvider._authorize_patient_read`.
 PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
-    # Clinical record (the bound patient's data).
-    "_read_observations_latest": Permission.CLINICAL_READ,
-    "_read_observations": Permission.CLINICAL_READ,
-    "_read_examinations": Permission.CLINICAL_READ,
-    "_read_examination_detail": Permission.CLINICAL_READ,
-    "_examination_extraction_status": Permission.CLINICAL_READ,
-    "_extraction_logs": Permission.CLINICAL_READ,
-    "_read_medications": Permission.CLINICAL_READ,
-    "_read_doses": Permission.CLINICAL_READ,
-    "_read_allergies": Permission.CLINICAL_READ,
-    "_read_vaccines": Permission.CLINICAL_READ,
-    "_read_clinical_events": Permission.CLINICAL_READ,
-    "_read_clinical_event_detail": Permission.CLINICAL_READ,
-    "_changes_since": Permission.CLINICAL_READ,
-    # Cross-entity search (document hits additionally require DOCUMENT_READ,
-    # enforced in the handler).
-    "_search": Permission.CLINICAL_READ,
-    # Merged timeline: CLINICAL_READ gates the route; the handler additionally
-    # checks DOCUMENT_READ and omits document items when it is absent.
-    "_read_timeline": Permission.CLINICAL_READ,
-    # Outbound grants (owner share management). Listing requires the grant
-    # permission; the handler additionally requires ADMIN-level patient reach.
-    # Revoke is a write and carries its own permission + ADMIN + grantor check
-    # in the handler, so it is not in this map.
-    "_list_grants": Permission.PATIENT_GRANT,
-    # Deterministic visit summary. The service is authorization-blind; the
-    # handler re-checks the bound patient's reach before touching the cache.
-    "_read_summary": Permission.CLINICAL_READ,
-    # Share links are owner artifacts minted with a URL: all three routes need
-    # ``patient:grant`` + ADMIN reach, never a read permission (a leaked
-    # ``clinical:read`` credential must not create a bearer PHI URL). The
-    # create/list/revoke handlers add the ADMIN + ownership check.
-    "_list_share_links": Permission.PATIENT_GRANT,
-    # Documents attached to the bound patient.
-    "_list_documents": Permission.DOCUMENT_READ,
-    "_list_documents_all": Permission.DOCUMENT_READ,
-    "_read_document_detail": Permission.DOCUMENT_READ,
-    "_read_document_text": Permission.DOCUMENT_READ,
-    "_send_document_content": Permission.DOCUMENT_READ,
-    "_send_document_preview": Permission.DOCUMENT_READ,
-    "_document_extraction_status": Permission.DOCUMENT_READ,
-    # Read-only catalogs the bridge exposes. Not patient-scoped rows, but a
-    # narrowed credential must still hold a read permission to enumerate them.
-    "_read_biomarkers": Permission.CLINICAL_READ,
-    "_read_doctors": Permission.PATIENT_READ,
-    # Signed official catalog + device catalog + bound-scope overlay (ADR-0089
-    # §6). The handler uses only the integration row's (user_id, patient_id).
-    "_api_catalog": Permission.PATIENT_READ,
-    # Stored glucose summary analytics: bound patient's observations only.
-    "_read_cgm_analytics": Permission.CLINICAL_READ,
+    route.handler: route.read_permission
+    for route in BRIDGE_ROUTES
+    if route.read_permission is not None
 }
+
+# The closed feature-flag vocabulary the signed status handshake serves as
+# ``bridge_features`` (flags, not semver math, drive client gating). Single
+# source of truth for ``_api_status`` and the exported sub-API schema; route
+# features derive from the descriptor table after the non-route capacities.
+BRIDGE_FEATURES: list[str] = [
+    *_NON_ROUTE_BRIDGE_FEATURES,
+    *(route.feature_name for route in BRIDGE_ROUTES if route.feature_name is not None),
+]
+
+#: The operator kill-switch surfaces reported on ``/status.surface_flags``.
+#: Unlike ``bridge_features`` (always-on capabilities), these are the runtime
+#: flag values, so a client can gate a route before its first request.
+#: Derived from route descriptors in stable wire order. An older server omits
+#: the key entirely; clients then fall back to a 404 ``feature_disabled``
+#: probe rather than guessing.
+BRIDGE_SURFACE_FLAGS: dict[str, str] = _surface_flag_map(BRIDGE_ROUTES)
 
 
 class HealthAssistantBridgeProvider(BaseHealthProvider):
@@ -709,12 +860,12 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         endpoint is the single auth chokepoint, and a request arriving here
         is already authenticated by a valid HMAC signature.
 
-        Dispatch is table-driven via the module-level ``_ROUTES`` list: the
-        first entry whose method matches and whose literal path equals the
-        request path (or whose anchored regex matches it) is called with
-        ``integration``, ``request`` and the regex's named groups as
-        keyword arguments. Unmatched requests raise
-        ``NotImplementedError``.
+        Dispatch is table-driven via the module-level ``BRIDGE_ROUTES``
+        descriptor table (derived into ``_ROUTES``): the first entry whose
+        method matches and whose literal path equals the request path (or
+        whose anchored regex matches it) is called with ``integration``,
+        ``request`` and the regex's named groups as keyword arguments.
+        Unmatched requests raise ``NotImplementedError``.
         """
         await self.log_debug_payload(
             integration,
@@ -971,15 +1122,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 very_high=qp.get("very_high"),
             )
         except CGMQueryError as exc:
-            if exc.code == "cgm_invalid_window":
-                raise BridgeError(400, "cgm_invalid_window", exc.message) from None
-            if exc.code == "cgm_invalid_thresholds":
-                raise BridgeError(400, "cgm_invalid_thresholds", exc.message) from None
-            if exc.code == "cgm_invalid_timezone":
-                raise BridgeError(400, "cgm_invalid_timezone", exc.message) from None
-            if exc.code == "cgm_biomarker_not_glucose":
-                raise BridgeError(400, "cgm_biomarker_not_glucose", exc.message) from None
-            raise BridgeError(400, "validation", exc.message) from None
+            raise _cgm_bridge_error(exc.code, exc.message) from None
 
         async with AsyncSessionLocal() as db:
             try:
@@ -996,11 +1139,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     thresholds=resolved.thresholds,
                 )
             except CGMQueryError as exc:
-                if exc.code == "cgm_biomarker_not_glucose":
-                    raise BridgeError(400, "cgm_biomarker_not_glucose", exc.message) from None
-                raise BridgeError(400, "validation", exc.message) from None
+                raise _cgm_bridge_error(exc.code, exc.message) from None
             except CGMReadingLimitExceeded as exc:
-                raise BridgeError(400, "cgm_reading_limit_exceeded", str(exc)) from None
+                raise _cgm_bridge_error("cgm_reading_limit_exceeded", str(exc)) from None
 
     async def _api_map(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """``POST /map``: map raw metric names onto catalog entries via LLM."""
