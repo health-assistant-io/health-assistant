@@ -21,12 +21,14 @@ from app.extensions import lifecycle
 from app.extensions.catalog.baseline import load_baseline_snapshot
 from app.extensions.catalog.canonical import loads_strict
 from app.extensions.catalog.parse_catalog import load_bundled_manifests
+from app.extensions.sdk.proposals import biomarker_hitl_proposal
 from app.models.audit_model import AuditEvent
 from app.models.enums import (
     ExtensionConsentDecision,
     IntegrationStatus,
     IntegrationSyncErrorClass,
     IntegrationSyncStream,
+    ProposalStatus,
 )
 from app.models.extension_catalog_model import (
     CatalogEntryVersion,
@@ -34,6 +36,7 @@ from app.models.extension_catalog_model import (
     load_or_create_catalog_state,
 )
 from app.models.extension_source_model import ExtensionConsent
+from app.models.proposal import Proposal
 from app.models.user_integration import (
     IntegrationSyncLog,
     IntegrationSyncState,
@@ -45,6 +48,9 @@ from app.services.integration import (
 )
 from app.services.integration import (
     extension_consent_service as consents,
+)
+from app.services.integration import (
+    integration_proposal_service as proposal_service,
 )
 from app.services.integration import (
     integration_sync_state as sync_state,
@@ -490,6 +496,54 @@ async def test_consent_refuses_unknown_planned_revoked_incompatible_mismatch(
 
 
 @pytest.mark.asyncio
+async def test_config_flow_update_checks_domain_and_consent(
+    async_client: AsyncClient, world, monkeypatch
+):
+    owner = world["owner"]
+    flow = _install_flow_mock()
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
+    )
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="PAUSED",
+    )
+    patient_id = str(owner["patient_id"])
+
+    missing = await async_client.post(
+        f"/api/v1/integrations/withings/config-flow?patient_id={patient_id}"
+        f"&integration_id={integration_id}",
+        headers=owner["headers"],
+        json={"instance_name": "Update"},
+    )
+    assert missing.status_code == 409, missing.text
+    assert missing.json()["detail"]["code"] == "consent_required"
+    audits = [
+        row
+        for row in await _audits("integration.sync_consent_required")
+        if row.resource_id == integration_id
+    ]
+    assert audits and audits[-1].outcome == "denied"
+    assert audits[-1].resource_type == "user_integration"
+    assert set(audits[-1].new_value["missingCapabilities"]) == set(
+        _binding("withings").capabilities
+    )
+    assert audits[-1].new_value["extensionId"] == "withings"
+
+    mismatch = await async_client.post(
+        f"/api/v1/integrations/dev_dummy/config-flow?patient_id={patient_id}"
+        f"&integration_id={integration_id}",
+        headers=owner["headers"],
+        json={"instance_name": "Update"},
+    )
+    assert mismatch.status_code == 400, mismatch.text
+    assert mismatch.json()["detail"]["code"] == "invalid"
+
+
+@pytest.mark.asyncio
 async def test_install_requires_consent_and_audits_catalog_install(
     async_client: AsyncClient, world, monkeypatch
 ):
@@ -523,6 +577,11 @@ async def test_install_requires_consent_and_audits_catalog_install(
     assert detail["reasonKey"] == "consent_required"
     assert set(detail["missingCapabilities"]) == set(binding.capabilities)
     assert await _audits("integration.catalog_install", user_id=owner["user_id"]) == []
+    consent_audits = await _audits("integration.sync_consent_required", user_id=owner["user_id"])
+    assert consent_audits and consent_audits[-1].resource_type == "user"
+    assert consent_audits[-1].resource_id == owner["user_id"]
+    assert consent_audits[-1].new_value["extensionId"] == "dev-dummy"
+    assert set(consent_audits[-1].new_value["missingCapabilities"]) == set(binding.capabilities)
 
     partial = dict.fromkeys(binding.capabilities, "granted")
     first_cap = binding.capabilities[0]
@@ -857,6 +916,15 @@ async def test_resume_requires_consent_and_caller_isolation(
     detail = resume_no_consent.json()["detail"]
     assert detail["code"] == "consent_required"
     assert set(detail["missingCapabilities"]) == set(_binding("withings").capabilities)
+    resume_audits = [
+        row
+        for row in await _audits("integration.sync_consent_required")
+        if row.resource_id == integration_id
+    ]
+    assert resume_audits and resume_audits[-1].outcome == "denied"
+    assert set(resume_audits[-1].new_value["missingCapabilities"]) == set(
+        _binding("withings").capabilities
+    )
     async with AsyncSessionLocal() as db:
         row = await db.get(UserIntegration, integration_id)
         assert row is not None and row.status == IntegrationStatus.PAUSED
@@ -891,7 +959,7 @@ async def test_resume_requires_consent_and_caller_isolation(
 
 
 @pytest.mark.asyncio
-async def test_resume_carries_over_unchanged_legacy_baseline_grants(
+async def test_resume_carries_over_unchanged_pre_ledger_baseline_grants(
     async_client: AsyncClient, world
 ):
     owner = world["owner"]
@@ -1646,6 +1714,11 @@ async def test_oauth_requires_consent_preserves_paused_and_checks_domain(world, 
         assert exc.value.status_code == 409
         assert exc.value.detail["code"] == "consent_required"
         provider.complete_oauth.assert_not_awaited()
+        oauth_audits = await _audits("integration.sync_consent_required", user_id=other["user_id"])
+        assert oauth_audits and oauth_audits[-1].outcome == "denied"
+        assert set(oauth_audits[-1].new_value["missingCapabilities"]) == set(
+            _binding("withings").capabilities
+        )
         with pytest.raises(HTTPException) as start_exc:
             await integrations_endpoint.oauth_start(
                 domain="withings",
@@ -1755,6 +1828,20 @@ async def test_manual_sync_maps_circuit_skips_and_lock_skip(world, monkeypatch):
     assert lock_exc.value.status_code == 409
     assert "already in progress" in str(lock_exc.value.detail)
 
+    with pytest.raises(HTTPException) as consent_exc:
+        await _call(
+            SyncResult(
+                status="skipped",
+                error="Consent is required for all declared capabilities before enabling.",
+                error_type="consent_required",
+                missing_capabilities=["push"],
+            )
+        )
+    assert consent_exc.value.status_code == 409
+    assert consent_exc.value.detail["code"] == "consent_required"
+    assert consent_exc.value.detail["reasonKey"] == "consent_required"
+    assert consent_exc.value.detail["missingCapabilities"] == ["push"]
+
     with pytest.raises(HTTPException) as auth_exc:
         await _call(SyncResult(status="failed", error="x", error_type="auth"))
     assert auth_exc.value.status_code == 401
@@ -1846,6 +1933,540 @@ async def test_non_bundled_pause_and_resume_do_not_require_bundled_context(
 
 
 @pytest.mark.asyncio
+async def test_runtime_consent_refuses_added_bundled_capability_until_granted(world, monkeypatch):
+    from app.extensions.registry import integration_registry
+    from app.extensions.sdk.base import BaseHealthProvider
+    from app.services import integration_sync_service as svc
+
+    owner = world["owner"]
+    base = _binding("dev-dummy")
+    previous_caps = ["sync", "secrets"]
+    previous_digest = "1" * 64
+    previous_version_id = catalog_entry_version_id("dev-dummy", previous_digest)
+    previous_created = datetime(2026, 1, 1, tzinfo=UTC)
+    async with AsyncSessionLocal() as db:
+        old = CatalogEntryVersion(
+            id=previous_version_id,
+            extension_id="dev-dummy",
+            version="2.9.0",
+            manifest_digest=previous_digest,
+            envelope={"id": "dev-dummy", "version": "2.9.0", "capabilities": previous_caps},
+            contract_version="extension/v1",
+            secret_declaration_digest="b" * 64,
+            created_at=previous_created,
+            updated_at=previous_created,
+        )
+        db.add(old)
+        await db.flush()
+        await consents.record_decisions(
+            db,
+            user_id=owner["user_id"],
+            tenant_id=owner["tenant_id"],
+            catalog_entry_version=old,
+            decisions=dict.fromkeys(previous_caps, "granted"),
+            decided_by=owner["user_id"],
+        )
+        await db.commit()
+
+    added_caps = [*previous_caps, "push"]
+    mutated = replace(
+        base,
+        version="3.0.1",
+        manifest_digest="2" * 64,
+        capabilities=tuple(added_caps),
+        envelope={**dict(base.envelope), "version": "3.0.1", "capabilities": added_caps},
+    )
+    monkeypatch.setattr(catalog_service, "_load_bundled_bindings", lambda: {"dev-dummy": mutated})
+    monkeypatch.setattr(
+        integration_registry,
+        "has_capability",
+        lambda domain, cap: cap in added_caps,
+    )
+    monkeypatch.setattr(integration_registry, "declared_data_classes", lambda domain: frozenset())
+
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="dev_dummy",
+        status="ACTIVE",
+    )
+
+    class _Provider(BaseHealthProvider):
+        domain = "dev_dummy"
+
+        def __init__(self):
+            super().__init__()
+            self.pulled = False
+
+        async def pull_data(self, integration):
+            self.pulled = True
+            return []
+
+    async def _run(provider):
+        with (
+            patch.object(svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))),
+            patch.object(svc, "_release_lock", AsyncMock()),
+            patch.object(svc, "post_sync_notifications", AsyncMock()),
+        ):
+            async with AsyncSessionLocal() as db:
+                row = await db.get(UserIntegration, integration_id)
+                assert row is not None
+                return await svc.run_sync(db, row, provider, source="test")
+
+    provider = _Provider()
+    try:
+        result = await _run(provider)
+        assert result.status == "skipped"
+        assert result.error_type == "consent_required"
+        assert provider.pulled is False, "missing consent must stop before the provider pull"
+
+        audits = await _audits("integration.sync_consent_required")
+        matching = [a for a in audits if a.resource_id == integration_id]
+        assert matching and matching[-1].outcome == "denied"
+        assert "push" in matching[-1].new_value["missingCapabilities"]
+
+        async with AsyncSessionLocal() as db:
+            current = await catalog_service.ensure_catalog_entry_version(db, mutated)
+            await consents.record_decisions(
+                db,
+                user_id=owner["user_id"],
+                tenant_id=owner["tenant_id"],
+                catalog_entry_version=current,
+                decisions={"push": "granted"},
+                decided_by=owner["user_id"],
+            )
+            await db.commit()
+
+        provider_allowed = _Provider()
+        try:
+            allowed = await _run(provider_allowed)
+            assert allowed.status == "success"
+            assert provider_allowed.pulled is True
+        finally:
+            await provider_allowed.close()
+    finally:
+        await provider.close()
+
+
+async def _seed_added_capability_world(
+    monkeypatch,
+    owner: dict,
+    *,
+    extension_id: str,
+    provider: str,
+    previous_caps: list[str],
+    added_cap: str,
+):
+    previous_digest = uuid.uuid4().hex * 2
+    previous_version = CatalogEntryVersion(
+        id=catalog_entry_version_id(extension_id, previous_digest),
+        extension_id=extension_id,
+        version="0.9.0",
+        manifest_digest=previous_digest,
+        envelope={"id": extension_id, "version": "0.9.0", "capabilities": previous_caps},
+        contract_version="extension/v1",
+        secret_declaration_digest="b" * 64,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    async with AsyncSessionLocal() as db:
+        db.add(previous_version)
+        await db.flush()
+        await consents.record_decisions(
+            db,
+            user_id=owner["user_id"],
+            tenant_id=owner["tenant_id"],
+            catalog_entry_version=previous_version,
+            decisions=dict.fromkeys(previous_caps, "granted"),
+            decided_by=owner["user_id"],
+        )
+        await db.commit()
+    base = load_bundled_manifests()[extension_id]
+    new_caps = [*previous_caps, added_cap]
+    mutated = replace(
+        base,
+        version="9.9.9",
+        manifest_digest=uuid.uuid4().hex * 2,
+        capabilities=tuple(new_caps),
+        envelope={**dict(base.envelope), "version": "9.9.9", "capabilities": new_caps},
+    )
+    monkeypatch.setattr(catalog_service, "_load_bundled_bindings", lambda: {extension_id: mutated})
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider=provider,
+        status="ACTIVE",
+    )
+    return integration_id, mutated
+
+
+async def _grant_added_capability(owner: dict, mutated, capability: str) -> None:
+    async with AsyncSessionLocal() as db:
+        current = await catalog_service.ensure_catalog_entry_version(db, mutated)
+        await consents.record_decisions(
+            db,
+            user_id=owner["user_id"],
+            tenant_id=owner["tenant_id"],
+            catalog_entry_version=current,
+            decisions={capability: "granted"},
+            decided_by=owner["user_id"],
+        )
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_runtime_consent_gates_custom_and_notification_actions(world, monkeypatch):
+    owner = world["owner"]
+    token = _token(owner)
+    integration_id, mutated = await _seed_added_capability_world(
+        monkeypatch,
+        owner,
+        extension_id="dev-dummy",
+        provider="dev_dummy",
+        previous_caps=["sync", "secrets"],
+        added_cap="push",
+    )
+    provider = MagicMock()
+    provider.domain = "dev_dummy"
+    provider.execute_custom_action = AsyncMock(return_value={"ok": True})
+    provider.handle_notification_action = AsyncMock(return_value={"ok": True})
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_revoked_provider", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: provider
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "has_capability", lambda domain, cap: True
+    )
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as custom_exc:
+            await integrations_endpoint.execute_custom_action(
+                integration_id=str(integration_id),
+                action_id="probe",
+                patient_id=str(owner["patient_id"]),
+                payload=None,
+                current_user=token,
+                db=db,
+            )
+    assert custom_exc.value.status_code == 409
+    assert custom_exc.value.detail["code"] == "consent_required"
+    assert custom_exc.value.detail["reasonKey"] == "consent_required"
+    assert custom_exc.value.detail["missingCapabilities"] == ["push"]
+    provider.execute_custom_action.assert_not_awaited()
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as note_exc:
+            await integrations_endpoint.execute_notification_action(
+                domain="dev_dummy",
+                integration_id=str(integration_id),
+                action_id="ack",
+                payload={},
+                current_user=token,
+                db=db,
+            )
+    assert note_exc.value.status_code == 409
+    assert note_exc.value.detail["code"] == "consent_required"
+    assert note_exc.value.detail["missingCapabilities"] == ["push"]
+    provider.handle_notification_action.assert_not_awaited()
+
+    audits = [
+        a
+        for a in await _audits("integration.sync_consent_required")
+        if a.resource_id == integration_id
+    ]
+    assert audits and audits[-1].new_value["missingCapabilities"] == ["push"]
+
+    await _grant_added_capability(owner, mutated, "push")
+    async with AsyncSessionLocal() as db:
+        assert await integrations_endpoint.execute_custom_action(
+            integration_id=str(integration_id),
+            action_id="probe",
+            patient_id=str(owner["patient_id"]),
+            payload=None,
+            current_user=token,
+            db=db,
+        ) == {"ok": True}
+    provider.execute_custom_action.assert_awaited_once()
+    async with AsyncSessionLocal() as db:
+        assert await integrations_endpoint.execute_notification_action(
+            domain="dev_dummy",
+            integration_id=str(integration_id),
+            action_id="ack",
+            payload={},
+            current_user=token,
+            db=db,
+        ) == {"ok": True}
+    provider.handle_notification_action.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_runtime_consent_gates_webhook_after_signature(world, monkeypatch):
+    import hashlib
+    import hmac
+
+    owner = world["owner"]
+    secret = "test-" * 8
+    integration_id, mutated = await _seed_added_capability_world(
+        monkeypatch,
+        owner,
+        extension_id="webhook",
+        provider="webhook",
+        previous_caps=["inbound-webhook", "secrets"],
+        added_cap="notify",
+    )
+    provider = MagicMock()
+    provider.handle_webhook = AsyncMock(return_value=[])
+    monkeypatch.setattr(
+        integrations_endpoint,
+        "_resolve_secret_field",
+        lambda domain, cfg, field, context=None: secret,
+    )
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_revoked_provider", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: provider
+    )
+
+    def _request(body_bytes: bytes = b'{"type":"heart_rate","value":72}'):
+        request = MagicMock()
+        sig = hmac.new(secret.encode(), body_bytes, hashlib.sha256).hexdigest()
+        request.headers = {"X-Webhook-Signature": sig}
+        request.body = AsyncMock(return_value=body_bytes)
+        return request
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as exc:
+            await integrations_endpoint.integration_webhook(
+                domain="webhook",
+                integration_id=str(integration_id),
+                request=_request(),
+                db=db,
+            )
+    assert exc.value.status_code == 409
+    assert exc.value.detail["code"] == "consent_required"
+    assert exc.value.detail["missingCapabilities"] == ["notify"]
+    provider.handle_webhook.assert_not_awaited()
+
+    await _grant_added_capability(owner, mutated, "notify")
+    async with AsyncSessionLocal() as db:
+        response = await integrations_endpoint.integration_webhook(
+            domain="webhook",
+            integration_id=str(integration_id),
+            request=_request(b'{"type":"heart_rate","value":73}'),
+            db=db,
+        )
+    assert response["message"] == "Webhook processed successfully"
+    provider.handle_webhook.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_runtime_consent_gates_api_proxy_after_hmac(world, monkeypatch):
+    import hashlib
+    import hmac
+    import time
+
+    owner = world["owner"]
+    secret = "test-" * 8
+    integration_id, mutated = await _seed_added_capability_world(
+        monkeypatch,
+        owner,
+        extension_id="health-assistant-bridge",
+        provider="health_assistant_bridge",
+        previous_caps=["inbound-api", "secrets"],
+        added_cap="sync",
+    )
+    provider = MagicMock()
+    provider.handle_api_request = AsyncMock(return_value={"ok": True})
+    provider.route_template = MagicMock(return_value="data")
+    provider.ai_api_paths = ()
+    monkeypatch.setattr(
+        integrations_endpoint,
+        "_resolve_secret_field",
+        lambda domain, cfg, field, context=None: secret,
+    )
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_revoked_provider", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: provider
+    )
+
+    unsigned_status = MagicMock()
+    unsigned_status.method = "GET"
+    unsigned_status.url.query = ""
+    unsigned_status.headers = {}
+    unsigned_status.body = AsyncMock(return_value=b"")
+    async with AsyncSessionLocal() as db:
+        probe = await integrations_endpoint.integration_api_proxy(
+            domain="health_assistant_bridge",
+            integration_id=str(integration_id),
+            path="status",
+            request=unsigned_status,
+            db=db,
+        )
+    assert probe["status"] == "active"
+
+    def _signed_request(body: bytes):
+        timestamp = int(time.time()) + 2
+        canonical = b"POST\ndata\n" + str(timestamp).encode() + b"\n" + body
+        sig = hmac.new(secret.encode(), canonical, hashlib.sha256).hexdigest()
+        request = MagicMock()
+        request.method = "POST"
+        request.url.query = ""
+        request.headers = {
+            "X-Api-Signature": sig,
+            "X-Api-Timestamp": str(timestamp),
+        }
+        request.body = AsyncMock(return_value=body)
+        return request
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(HTTPException) as exc:
+            await integrations_endpoint.integration_api_proxy(
+                domain="health_assistant_bridge",
+                integration_id=str(integration_id),
+                path="data",
+                request=_signed_request(b"{}"),
+                db=db,
+            )
+    assert exc.value.status_code == 409
+    assert exc.value.detail["code"] == "consent_required"
+    assert exc.value.detail["missingCapabilities"] == ["sync"]
+    provider.handle_api_request.assert_not_awaited()
+
+    await _grant_added_capability(owner, mutated, "sync")
+    async with AsyncSessionLocal() as db:
+        assert await integrations_endpoint.integration_api_proxy(
+            domain="health_assistant_bridge",
+            integration_id=str(integration_id),
+            path="data",
+            request=_signed_request(b'{"x":1}'),
+            db=db,
+        ) == {"ok": True}
+    provider.handle_api_request.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_runtime_consent_gates_proposal_approve_callback(async_client, monkeypatch):
+    owner = await create_org_user(role="ADMIN")
+    base_binding = _binding("withings")
+    previous_caps = list(base_binding.capabilities)
+    added_cap = "push"
+    assert added_cap not in previous_caps
+    integration_id, mutated = await _seed_added_capability_world(
+        monkeypatch,
+        owner,
+        extension_id="withings",
+        provider="withings",
+        previous_caps=previous_caps,
+        added_cap=added_cap,
+    )
+    spec = biomarker_hitl_proposal(
+        title=f"Proposal {uuid.uuid4().hex[:6]}",
+        name=f"Proposal Biomarker {uuid.uuid4().hex[:6]}",
+        slug=f"proposal-biomarker-{uuid.uuid4().hex[:8]}",
+    )
+    async with AsyncSessionLocal() as db:
+        row, _created = await proposal_service.create_proposal(
+            db,
+            integration_id=integration_id,
+            tenant_id=owner["tenant_id"],
+            proposal_type=spec.proposal_type,
+            title=spec.title,
+            proposed_payload=spec.proposed_payload,
+            context=spec.context,
+            patient_id=spec.patient_id,
+            created_by=owner["user_id"],
+        )
+        await db.commit()
+
+    provider = MagicMock()
+    provider.domain = "withings"
+    provider.handle_proposal_resolution = AsyncMock(return_value=None)
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: provider
+    )
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_revoked_provider", AsyncMock(return_value=None)
+    )
+    url = f"/api/v1/integrations/instance/{integration_id}/proposals/{row.id}/resolve"
+
+    refused = await async_client.post(url, headers=owner["headers"], json={"action": "approve"})
+    assert refused.status_code == 409, refused.text
+    detail = refused.json()["detail"]
+    assert detail["code"] == "consent_required"
+    assert detail["missingCapabilities"] == [added_cap]
+    provider.handle_proposal_resolution.assert_not_awaited()
+    async with AsyncSessionLocal() as db:
+        current = await db.get(Proposal, row.id)
+        assert current is not None and current.status == ProposalStatus.PROPOSED
+    audits = [
+        item
+        for item in await _audits("integration.sync_consent_required")
+        if item.resource_id == integration_id
+    ]
+    assert audits and added_cap in audits[-1].new_value["missingCapabilities"]
+
+    await _grant_added_capability(owner, mutated, added_cap)
+    approved = await async_client.post(url, headers=owner["headers"], json={"action": "approve"})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["status"] == ProposalStatus.APPLIED.value
+    provider.handle_proposal_resolution.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_runtime_consent_gates_chat_tool_exposure(world, monkeypatch):
+    from app.ai.tools import aggregator as aggregator_mod
+    from app.services.integration import integration_principals
+
+    owner = world["owner"]
+    integration_id, mutated = await _seed_added_capability_world(
+        monkeypatch,
+        owner,
+        extension_id="dev-dummy",
+        provider="dev_dummy",
+        previous_caps=["sync", "chat-tools"],
+        added_cap="push",
+    )
+    provider = MagicMock()
+    provider.domain = "dev_dummy"
+    provider.get_tools = AsyncMock(return_value=[])
+    fake_registry = MagicMock()
+    fake_registry.get_provider.side_effect = lambda domain: (
+        provider if domain == "dev_dummy" else None
+    )
+    fake_registry.has_capability.side_effect = lambda domain, capability: capability == "chat-tools"
+    monkeypatch.setattr(aggregator_mod, "integration_registry", fake_registry)
+    monkeypatch.setattr(integration_principals, "active_principal", AsyncMock(return_value=None))
+
+    async with AsyncSessionLocal() as db:
+        tools = await aggregator_mod.aggregate(
+            db, owner["user_id"], owner["tenant_id"], owner["patient_id"]
+        )
+    assert tools == []
+    provider.get_tools.assert_not_awaited()
+    audits = [
+        item
+        for item in await _audits("integration.sync_consent_required")
+        if item.resource_id == integration_id
+    ]
+    assert audits and "push" in audits[-1].new_value["missingCapabilities"]
+
+    await _grant_added_capability(owner, mutated, "push")
+    async with AsyncSessionLocal() as db:
+        tools = await aggregator_mod.aggregate(
+            db, owner["user_id"], owner["tenant_id"], owner["patient_id"]
+        )
+    assert tools == []
+    provider.get_tools.assert_awaited_once()
+
+
+@pytest.mark.asyncio
 async def test_non_active_instances_reject_provider_actions(world, monkeypatch):
     owner = world["owner"]
     token = _token(owner)
@@ -1906,6 +2527,11 @@ async def test_non_active_instances_reject_provider_actions(world, monkeypatch):
         patient_id=owner["patient_id"],
         provider="withings",
         status="ACTIVE",
+    )
+    await grant_official_consent(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
     )
     async with AsyncSessionLocal() as db:
         result = await integrations_endpoint.execute_custom_action(

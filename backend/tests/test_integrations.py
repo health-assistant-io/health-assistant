@@ -297,9 +297,13 @@ async def test_execute_custom_action_success(async_client: AsyncClient):
         mock_provider.execute_custom_action = execute_custom_action
         mock_registry.get_provider.return_value = mock_provider
 
-        response = await async_client.post(
-            f"/api/v1/integrations/instance/{integration_id}/action/my_action?patient_id={patient_uuid}"
-        )
+        with patch(
+            "app.api.v1.endpoints.integrations._guard_runtime_consent",
+            AsyncMock(return_value=None),
+        ):
+            response = await async_client.post(
+                f"/api/v1/integrations/instance/{integration_id}/action/my_action?patient_id={patient_uuid}"
+            )
 
         assert response.status_code == 200
         assert response.json()["message"] == "Action executed!"

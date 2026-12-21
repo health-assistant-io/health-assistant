@@ -15,6 +15,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
+
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    from app.api.v1.endpoints import integrations as integ
+
+    monkeypatch.setattr(integ, "_guard_runtime_consent", AsyncMock(return_value=None))
+
+
 # ---------------------------------------------------------------------------
 # C-4 — MCP stdio lockdown
 # ---------------------------------------------------------------------------

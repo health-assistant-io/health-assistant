@@ -18,15 +18,19 @@ from app.models.fhir.patient import Patient
 from app.models.tenant_model import TenantModel
 from app.models.user_integration import IntegrationCredential, UserIntegration
 from app.models.user_model import UserModel
+from app.services.integration import integration_credentials as credentials
 from app.services.integration.integration_credentials import (
     CATALOG_BINDING_KEY,
     CATALOG_BINDING_OFFICIAL_T1,
     CATALOG_MANIFEST_DIGEST_KEY,
     SECRET_DECLARATION_DIGEST_KEY,
+    CredentialError,
     RestampOutcome,
     official_catalog_binding,
     official_catalog_binding_for_integration,
     read_credential,
+    read_credential_for_reauthorization,
+    require_credentials,
     restamp_credential,
     revoke_credential,
     seal_credential,
@@ -100,7 +104,7 @@ async def _load_credential(integration_id: uuid.UUID) -> IntegrationCredential:
 
 @pytest.mark.asyncio
 async def test_restamp_merges_and_preserves_non_payload_columns():
-    integration_id, integration = await _make_integration()
+    integration_id, integration = await _make_integration(provider="test_restamp")
     access_exp = datetime.now(UTC) + timedelta(hours=1)
     refresh_exp = datetime.now(UTC) + timedelta(days=30)
     async with AsyncSessionLocal() as db:
@@ -142,7 +146,7 @@ async def test_restamp_merges_and_preserves_non_payload_columns():
 
 @pytest.mark.asyncio
 async def test_restamp_skips_revoked_and_reports_decrypt_failure_without_mutation():
-    integration_id, integration = await _make_integration()
+    integration_id, integration = await _make_integration(provider="test_restamp")
     async with AsyncSessionLocal() as db:
         await seal_credential(db, integration, "oauth2", SECRET)
         await revoke_credential(db, integration, "oauth2")
@@ -158,7 +162,7 @@ async def test_restamp_skips_revoked_and_reports_decrypt_failure_without_mutatio
     assert after_revoked.kid == revoked.kid
     assert after_revoked.revoked_at == revoked.revoked_at
 
-    corrupt_id, corrupt_integration = await _make_integration()
+    corrupt_id, corrupt_integration = await _make_integration(provider="test_restamp")
     async with AsyncSessionLocal() as db:
         await seal_credential(db, corrupt_integration, "api_key", {"api_key": "k-1"})
         await db.commit()
@@ -206,11 +210,197 @@ def test_official_catalog_binding_matches_bundled_manifest():
 
 
 @pytest.mark.asyncio
+async def test_reauthorization_read_skips_only_binding_and_fails_closed_otherwise():
+    integration_id, integration = await _make_integration(provider="withings")
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential_for_reauthorization(db, integration, "oauth2")
+        await seal_credential(db, integration, "oauth2", SECRET)
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.user_integration_id == integration_id
+                )
+            )
+        ).scalar_one()
+        row.sealed_blob, row.kid = credentials._seal(SECRET, context=str(integration.id))
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential(db, integration, "oauth2")
+        assert await read_credential_for_reauthorization(db, integration, "oauth2") == SECRET
+
+    async with AsyncSessionLocal() as db:
+        await revoke_credential(db, integration, "oauth2")
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential_for_reauthorization(db, integration, "oauth2")
+
+    corrupt_id, corrupt = await _make_integration(provider="withings")
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, corrupt, "oauth2", SECRET)
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.user_integration_id == corrupt_id
+                )
+            )
+        ).scalar_one()
+        row.sealed_blob = "not-json"
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential_for_reauthorization(db, corrupt, "oauth2")
+
+
+@pytest.mark.asyncio
 async def test_official_binding_helper_accepts_integration_instance():
     _id, integration = await _make_integration(provider="withings")
     assert official_catalog_binding_for_integration(integration) == official_catalog_binding(
         "withings"
     )
+
+
+@pytest.mark.asyncio
+async def test_seal_stamps_official_binding_and_non_official_passes_through():
+    _id, official = await _make_integration(provider="withings")
+    binding = official_catalog_binding("withings")
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, official, "oauth2", SECRET)
+        await db.commit()
+        payload = await read_credential(db, official, "oauth2")
+        assert payload == {**SECRET, **binding}
+        await require_credentials(db, official)
+
+    _id, dummy = await _make_integration(provider="test_dummy_provider")
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, dummy, "oauth2", SECRET)
+        await db.commit()
+        assert await read_credential(db, dummy, "oauth2") == SECRET
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tamper",
+    ["unstamped", "missing_key", "manifest_digest", "secret_digest", "binding_kind"],
+)
+async def test_unstamped_or_stale_official_slot_is_refused(tamper: str):
+    integration_id, integration = await _make_integration(provider="withings")
+    binding = official_catalog_binding("withings")
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, integration, "oauth2", SECRET)
+        await db.commit()
+
+    if tamper == "unstamped":
+        payload = dict(SECRET)
+    elif tamper == "missing_key":
+        payload = {**SECRET, **binding}
+        payload.pop(CATALOG_MANIFEST_DIGEST_KEY)
+    elif tamper == "manifest_digest":
+        payload = {**SECRET, **binding, CATALOG_MANIFEST_DIGEST_KEY: "f" * 64}
+    elif tamper == "secret_digest":
+        payload = {**SECRET, **binding, SECRET_DECLARATION_DIGEST_KEY: "e" * 64}
+    else:
+        payload = {**SECRET, **binding, CATALOG_BINDING_KEY: "imported-t3"}
+
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.user_integration_id == integration_id
+                )
+            )
+        ).scalar_one()
+        row.sealed_blob, row.kid = credentials._seal(payload, context=str(integration.id))
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential(db, integration, "oauth2")
+        with pytest.raises(CredentialError):
+            await require_credentials(db, integration)
+
+
+@pytest.mark.asyncio
+async def test_baseline_restamp_stamps_pre_ledger_unstamped_slot_and_reads():
+    from app.extensions.catalog.baseline import load_baseline_snapshot
+
+    integration_id, integration = await _make_integration(provider="withings")
+    baseline = load_baseline_snapshot().extensions["withings"]
+    snapshot_binding = {
+        CATALOG_BINDING_KEY: CATALOG_BINDING_OFFICIAL_T1,
+        CATALOG_MANIFEST_DIGEST_KEY: baseline.manifest_digest,
+        SECRET_DECLARATION_DIGEST_KEY: baseline.secret_declaration_digest,
+    }
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, integration, "oauth2", SECRET)
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.user_integration_id == integration_id
+                )
+            )
+        ).scalar_one()
+        row.sealed_blob, row.kid = credentials._seal(SECRET, context=str(integration.id))
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential(db, integration, "oauth2")
+        outcome = await restamp_credential(db, integration, "oauth2", snapshot_binding)
+        await db.commit()
+        assert outcome is RestampOutcome.STAMPED
+        payload = await read_credential(db, integration, "oauth2")
+        assert payload == {**SECRET, **snapshot_binding}
+
+
+@pytest.mark.asyncio
+async def test_baseline_binding_is_superseded_by_rotation_current_binding():
+    from app.extensions.catalog.baseline import load_baseline_snapshot
+
+    integration_id, integration = await _make_integration(provider="withings")
+    baseline = load_baseline_snapshot().extensions["withings"]
+    current = official_catalog_binding("withings")
+    snapshot_binding = {
+        CATALOG_BINDING_KEY: CATALOG_BINDING_OFFICIAL_T1,
+        CATALOG_MANIFEST_DIGEST_KEY: baseline.manifest_digest,
+        SECRET_DECLARATION_DIGEST_KEY: baseline.secret_declaration_digest,
+    }
+    assert current[CATALOG_MANIFEST_DIGEST_KEY] != baseline.manifest_digest
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, integration, "oauth2", SECRET)
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.user_integration_id == integration_id
+                )
+            )
+        ).scalar_one()
+        row.sealed_blob, row.kid = credentials._seal(SECRET, context=str(integration.id))
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        assert await restamp_credential(db, integration, "oauth2", snapshot_binding) is (
+            RestampOutcome.STAMPED
+        )
+        await db.commit()
+        payload = await read_credential(db, integration, "oauth2")
+        assert payload[CATALOG_MANIFEST_DIGEST_KEY] == baseline.manifest_digest
+
+    async with AsyncSessionLocal() as db:
+        await seal_credential(db, integration, "oauth2", {"access_token": "rotated"})
+        await db.commit()
+        rotated = await read_credential(db, integration, "oauth2")
+    for key, value in current.items():
+        assert rotated[key] == value
+    assert rotated[CATALOG_MANIFEST_DIGEST_KEY] != baseline.manifest_digest
 
 
 @pytest.mark.asyncio

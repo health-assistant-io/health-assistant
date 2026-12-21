@@ -73,6 +73,13 @@ async def tenant_user_patient_integration():
         )
         await db.commit()
 
+    from tests._catalog_testing import grant_official_consent
+
+    await grant_official_consent(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        extension_id="dev-dummy",
+    )
     return tenant_id, user_id, patient_id, integration_id
 
 

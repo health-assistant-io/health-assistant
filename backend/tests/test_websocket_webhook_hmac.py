@@ -19,6 +19,14 @@ from uuid import uuid4
 
 import pytest
 
+
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    from app.api.v1.endpoints import integrations as endpoint
+
+    monkeypatch.setattr(endpoint, "_guard_runtime_consent", AsyncMock(return_value=None))
+
+
 # ---------------------------------------------------------------------------
 # B15: webhook HMAC verification
 # ---------------------------------------------------------------------------

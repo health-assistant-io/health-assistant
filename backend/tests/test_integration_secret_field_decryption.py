@@ -31,6 +31,14 @@ import pytest
 from app.api.v1.endpoints import integrations as integrations_endpoint
 from app.api.v1.endpoints.integrations import _resolve_secret_field
 
+
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_runtime_consent", AsyncMock(return_value=None)
+    )
+
+
 PLAINTEXT_SECRET = "topsecret-topsecret"  # >= 16 chars (config-flow minimum)
 
 

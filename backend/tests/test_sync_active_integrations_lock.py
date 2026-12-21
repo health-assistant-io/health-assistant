@@ -32,7 +32,7 @@ def _async_engine():
     return e
 
 
-def _integration(provider="withings", integration_id=None):
+def _integration(provider="test_provider", integration_id=None):
     fake = MagicMock()
     fake.id = integration_id or uuid.uuid4()
     fake.provider = provider
@@ -307,7 +307,7 @@ async def test_sync_active_integrations_degrades_when_redis_down():
 @pytest.mark.asyncio
 async def test_sync_active_integrations_multiple_integrations_independent_locks():
     """Two integrations get independent locks — sync of one doesn't block the other."""
-    integ1 = _integration(provider="withings", integration_id=uuid.uuid4())
+    integ1 = _integration(provider="provider_a", integration_id=uuid.uuid4())
     integ2 = _integration(provider="fitbit", integration_id=uuid.uuid4())
 
     db = _db_with_integrations([integ1, integ2])

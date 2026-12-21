@@ -27,7 +27,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,7 +35,11 @@ from app.extensions import lifecycle
 from app.extensions.errors import ExtensionError
 from app.models.enums import ExtensionConsentDecision, ExtensionVersionStatus
 from app.models.extension_catalog_model import CatalogEntryVersion
-from app.models.extension_source_model import ExtensionConsent, ExtensionSourceVersion
+from app.models.extension_source_model import (
+    ExtensionConsent,
+    ExtensionSource,
+    ExtensionSourceVersion,
+)
 
 DECIDED_BY_CARRY_OVER = "carry-over"
 ConsentVersion = ExtensionSourceVersion | CatalogEntryVersion
@@ -52,6 +56,7 @@ class ConsentTarget:
     official: bool
     status: ExtensionVersionStatus | None
     extension_id: str
+    source_id: UUID | None = None
 
 
 def _envelope_of(version: ConsentVersion) -> dict[str, Any]:
@@ -98,6 +103,7 @@ def resolve_consent_target(
             official=False,
             status=cast(ExtensionVersionStatus | None, target.status),
             extension_id=str(envelope.get("id") or ""),
+            source_id=cast(UUID, target.source_id),
         )
     raise ExtensionError("invalid", "unsupported consent target")
 
@@ -136,6 +142,199 @@ def _imported_tier(version: ExtensionSourceVersion) -> str:
     return contract.derive_tier(_envelope_of(version), bundled=False)
 
 
+def _decision_value(raw: Any) -> str:
+    if isinstance(raw, ExtensionConsentDecision):
+        return raw.value
+    return str(raw)
+
+
+async def _decision_rows_for_target(
+    db: AsyncSession, *, tenant_id: UUID, user_id: UUID, target: ConsentTarget
+) -> dict[str, str]:
+    rows = (
+        (
+            await db.execute(
+                select(ExtensionConsent).where(
+                    ExtensionConsent.tenant_id == tenant_id,
+                    ExtensionConsent.user_id == user_id,
+                    _consent_column(target) == target.id,
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {str(row.capability): _decision_value(row.decision) for row in rows}
+
+
+async def _extension_version_history(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    official: bool,
+    extension_id: str,
+    source_id: UUID | None = None,
+    exclude_id: UUID | None = None,
+) -> list[ConsentVersion]:
+    """The extension's content-version history, newest first, scoped per lane.
+
+    Official history stays within one extension's ``catalog_entry_versions``;
+    imported history is scoped to the incoming version's ``source_id`` and
+    that source's owning tenant (or a system-level source with
+    ``tenant_id IS NULL``, which is shared catalog content visible to every
+    tenant) so another tenant-owned source can never leak decisions into
+    effective decisions or carry-over. Consent rows themselves remain strictly
+    tenant-scoped.
+    """
+    if official:
+        stmt = select(CatalogEntryVersion).where(CatalogEntryVersion.extension_id == extension_id)
+        if exclude_id is not None:
+            stmt = stmt.where(CatalogEntryVersion.id != exclude_id)
+        stmt = stmt.order_by(CatalogEntryVersion.created_at.desc(), CatalogEntryVersion.id.desc())
+        return list((await db.execute(stmt)).scalars().all())
+    if not extension_id or source_id is None:
+        return []
+    stmt = (
+        select(ExtensionSourceVersion)
+        .join(ExtensionSource, ExtensionSourceVersion.source_id == ExtensionSource.id)
+        .where(
+            ExtensionSourceVersion.source_id == source_id,
+            or_(
+                ExtensionSource.tenant_id == tenant_id,
+                ExtensionSource.tenant_id.is_(None),
+            ),
+            ExtensionSourceVersion.envelope["id"].astext == extension_id,
+        )
+    )
+    if exclude_id is not None:
+        stmt = stmt.where(ExtensionSourceVersion.id != exclude_id)
+    stmt = stmt.order_by(
+        ExtensionSourceVersion.first_seen_at.desc(),
+        ExtensionSourceVersion.created_at.desc(),
+        ExtensionSourceVersion.id.desc(),
+    )
+    return list((await db.execute(stmt)).scalars().all())
+
+
+def _history_running_capabilities(history: list[ConsentVersion]) -> set[str]:
+    return declared_capabilities(history[0]) if history else set()
+
+
+async def resolve_effective_decisions(
+    db: AsyncSession,
+    *,
+    tenant_id: UUID,
+    user_id: UUID,
+    version: ConsentVersion | None = None,
+    catalog_entry_version: CatalogEntryVersion | None = None,
+    extension_id: str | None = None,
+    official: bool | None = None,
+    declared: set[str] | frozenset[str] | None = None,
+    running: ConsentVersion | None = None,
+) -> dict[str, str]:
+    """Resolve the effective decisions for one content version.
+
+    Current explicit rows win. For capabilities not decided on the target,
+    an unchanged declared capability inherits the most recent prior decision
+    operating on the extension's content-version history (newest to oldest):
+    only capabilities declared by the immediately preceding/running version
+    are eligible, the first explicit decision row encountered decides
+    (including a denial, so an explicit denial is never resurrected by an
+    older grant), and a capability removed in the previous version and
+    re-added later is not eligible and needs fresh consent. All consent reads
+    are tenant-scoped; imported history is additionally source-scoped.
+    """
+    target: ConsentTarget | None = None
+    target_version: ConsentVersion | None = None
+    if version is not None or catalog_entry_version is not None:
+        target = resolve_consent_target(
+            version=version, catalog_entry_version=catalog_entry_version
+        )
+        target_version = cast(
+            ConsentVersion, version if version is not None else catalog_entry_version
+        )
+        declared_set = declared_capabilities(target_version) if declared is None else set(declared)
+        target_official = target.official
+        target_extension_id = target.extension_id
+        target_id: UUID | None = target.id
+        target_source_id: UUID | None = target.source_id
+    else:
+        if extension_id is None or official is None:
+            raise ExtensionError(
+                "invalid",
+                "effective decisions require a version target or extension_id with lane",
+            )
+        declared_set = set(declared or ())
+        target_official = official
+        target_extension_id = extension_id
+        target_id = None
+        target_source_id = None
+
+    current = (
+        await _decision_rows_for_target(db, tenant_id=tenant_id, user_id=user_id, target=target)
+        if target is not None
+        else {}
+    )
+    history = await _extension_version_history(
+        db,
+        tenant_id=tenant_id,
+        official=target_official,
+        extension_id=target_extension_id,
+        source_id=target_source_id,
+        exclude_id=target_id,
+    )
+    if running is not None:
+        running_target = _target_for(running)
+        if running_target.official != target_official:
+            raise ExtensionError(
+                "invalid",
+                "effective decisions require running and incoming versions in the same lane",
+            )
+        if not target_official and running_target.source_id != target_source_id:
+            raise ExtensionError(
+                "invalid",
+                "effective decisions require running and incoming versions "
+                "from the same imported source",
+            )
+        if not target_official and not any(item.id == running.id for item in history):
+            raise ExtensionError(
+                "invalid",
+                "running version is not in the incoming version's imported history",
+            )
+        history = [running] + [item for item in history if item.id != running.id]
+
+    eligible = declared_set & _history_running_capabilities(history)
+    remaining = set(eligible)
+    previous: dict[str, str] = {}
+    for prior in history:
+        if not remaining:
+            break
+        prior_target = _target_for(prior)
+        decisions = await _decision_rows_for_target(
+            db, tenant_id=tenant_id, user_id=user_id, target=prior_target
+        )
+        if not decisions:
+            continue
+        for capability in sorted(remaining):
+            if capability in decisions:
+                previous[capability] = decisions[capability]
+                remaining.discard(capability)
+
+    effective = {
+        capability: decision
+        for capability, decision in previous.items()
+        if capability in declared_set
+    }
+    effective.update(
+        {
+            capability: decision
+            for capability, decision in current.items()
+            if capability in declared_set
+        }
+    )
+    return effective
+
+
 async def consent_delta(
     db: AsyncSession,
     *,
@@ -157,7 +356,20 @@ async def consent_delta(
         )
     incoming_caps = declared_capabilities(incoming)
     running_caps = declared_capabilities(running) if running else set()
-    grants = await granted_capabilities(db, user_id=user_id, version=running) if running else set()
+    grants: set[str] = set()
+    if running is not None:
+        effective = await resolve_effective_decisions(
+            db,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            version=incoming,
+            running=running,
+        )
+        grants = {
+            capability
+            for capability, decision in effective.items()
+            if decision == ExtensionConsentDecision.GRANTED.value
+        }
     running_envelope = _envelope_of(running) if running else {}
     incoming_envelope = _envelope_of(incoming)
 
@@ -175,7 +387,7 @@ async def consent_delta(
         "capabilitiesAdded": added,
         "capabilitiesRemoved": removed,
         "capabilitiesUnchanged": unchanged,
-        "keptGrants": sorted(grants & incoming_caps),
+        "keptGrants": sorted(capability for capability in unchanged if capability in grants),
         "requiresReConsent": bool(added),
         "status": incoming_target.status.value if incoming_target.status else None,
         **disclosure_for(incoming),
@@ -185,6 +397,7 @@ async def consent_delta(
 async def granted_capabilities(
     db: AsyncSession,
     *,
+    tenant_id: UUID,
     user_id: UUID,
     version: ConsentVersion | None = None,
     catalog_entry_version: CatalogEntryVersion | None = None,
@@ -195,6 +408,7 @@ async def granted_capabilities(
         (
             await db.execute(
                 select(ExtensionConsent).where(
+                    ExtensionConsent.tenant_id == tenant_id,
                     ExtensionConsent.user_id == user_id,
                     column == target.id,
                     ExtensionConsent.decision == ExtensionConsentDecision.GRANTED,
@@ -293,6 +507,7 @@ async def record_decisions(
             await db.execute(
                 select(ExtensionConsent)
                 .where(
+                    ExtensionConsent.tenant_id == tenant_id,
                     ExtensionConsent.user_id == user_id,
                     column == target.id,
                     ExtensionConsent.capability.in_(sorted(decided_values)),
@@ -334,52 +549,115 @@ async def carry_over_grants(
     *,
     user_id: UUID,
     tenant_id: UUID,
-    running: ConsentVersion,
-    incoming: ConsentVersion,
+    running: ConsentVersion | None = None,
+    incoming: ConsentVersion | None = None,
+    catalog_entry_version: CatalogEntryVersion | None = None,
+    declared: set[str] | frozenset[str] | None = None,
+    exclude_capabilities: set[str] | None = None,
 ) -> list[ExtensionConsent]:
-    """Copy the running version's GRANTED rows onto the incoming digest for
-    capabilities that did not change — the unchanged set keeps its grants;
-    everything new stays ungranted until decided. Works for both lanes; the
-    official carry-over is audited in the same transaction."""
-    running_target = _target_for(running)
-    incoming_target = _target_for(incoming)
-    if running_target.official != incoming_target.official:
+    """Persist carried GRANTED rows for unchanged capabilities on the new digest.
+
+    Uses the canonical :func:`resolve_effective_decisions` semantics: only
+    capabilities declared by the immediately preceding/running version inherit
+    the most recent prior decision, current explicit rows and excluded
+    capabilities are never overwritten, and an explicit denial is never
+    resurrected as a grant. Works for both lanes; the official carry-over is
+    audited in the same transaction.
+    """
+    if incoming is not None and catalog_entry_version is not None:
         raise ExtensionError(
             "invalid",
-            "carry-over requires running and incoming versions in the same consent lane",
+            "carry-over accepts exactly one incoming target",
         )
-    grants = await granted_capabilities(db, user_id=user_id, version=running)
-    surviving = grants & declared_capabilities(incoming) & declared_capabilities(running)
-    column = _consent_column(incoming_target)
-    rows: list[ExtensionConsent] = []
-    now = datetime.now(UTC)
-    for capability in sorted(surviving):
-        stmt = select(ExtensionConsent).where(
-            ExtensionConsent.user_id == user_id,
-            column == incoming_target.id,
-            ExtensionConsent.capability == capability,
+    target_version = incoming if incoming is not None else catalog_entry_version
+    if target_version is None:
+        raise ExtensionError(
+            "invalid",
+            "carry-over requires an incoming version or catalog_entry_version",
         )
-        if (await db.execute(stmt)).scalar_one_or_none() is not None:
-            continue
-        target_kwargs = (
-            {"catalog_entry_version_id": incoming_target.id}
-            if incoming_target.official
-            else {"version_id": incoming_target.id}
-        )
-        row = ExtensionConsent(
+    target = _target_for(target_version)
+    declared_set = set(declared) if declared is not None else declared_capabilities(target_version)
+    if isinstance(target_version, CatalogEntryVersion):
+        effective = await resolve_effective_decisions(
+            db,
             tenant_id=tenant_id,
             user_id=user_id,
-            capability=capability,
-            decision=ExtensionConsentDecision.GRANTED,
-            scope_json={},
-            decided_at=now,
-            decided_by=None,
-            **target_kwargs,
+            catalog_entry_version=target_version,
+            declared=declared_set,
+            running=running,
         )
-        db.add(row)
-        rows.append(row)
-    await db.flush()
-    if rows and incoming_target.official:
+    else:
+        effective = await resolve_effective_decisions(
+            db,
+            tenant_id=tenant_id,
+            user_id=user_id,
+            version=target_version,
+            declared=declared_set,
+            running=running,
+        )
+    current = await _decision_rows_for_target(
+        db, tenant_id=tenant_id, user_id=user_id, target=target
+    )
+    undecided = declared_set - set(current)
+    if exclude_capabilities:
+        undecided -= set(exclude_capabilities)
+    granted = sorted(
+        capability
+        for capability in undecided
+        if effective.get(capability) == ExtensionConsentDecision.GRANTED.value
+    )
+    if not granted:
+        return []
+    now = datetime.now(UTC)
+    values = [
+        {
+            "id": uuid4(),
+            "tenant_id": tenant_id,
+            "user_id": user_id,
+            "version_id": target.id if not target.official else None,
+            "catalog_entry_version_id": target.id if target.official else None,
+            "capability": capability,
+            "decision": ExtensionConsentDecision.GRANTED,
+            "scope_json": {},
+            "decided_at": now,
+            "decided_by": None,
+        }
+        for capability in granted
+    ]
+    index_elements = (
+        ["user_id", "catalog_entry_version_id", "capability"]
+        if target.official
+        else ["user_id", "version_id", "capability"]
+    )
+    inserted_ids = list(
+        (
+            await db.execute(
+                pg_insert(ExtensionConsent)
+                .values(values)
+                .on_conflict_do_nothing(index_elements=index_elements)
+                .returning(ExtensionConsent.id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not inserted_ids:
+        return []
+    rows = list(
+        (
+            await db.execute(
+                select(ExtensionConsent)
+                .where(
+                    ExtensionConsent.tenant_id == tenant_id,
+                    ExtensionConsent.id.in_(inserted_ids),
+                )
+                .order_by(ExtensionConsent.capability)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if rows and target.official:
         from app.services.audit.audit_service import log_audit_action
 
         await log_audit_action(
@@ -387,12 +665,12 @@ async def carry_over_grants(
             user_id=user_id,
             action="integration.consent_recorded",
             resource_type="catalog_entry_version",
-            resource_id=cast(UUID, incoming_target.id),
+            resource_id=cast(UUID, target.id),
             outcome="ok",
             new_value={
-                "extensionId": incoming_target.extension_id,
-                "manifestDigest": incoming_target.digest,
-                "carriedOver": sorted(row.capability for row in rows),
+                "extensionId": target.extension_id,
+                "manifestDigest": target.digest,
+                "carriedOver": sorted(str(row.capability) for row in rows),
                 "decidedBy": DECIDED_BY_CARRY_OVER,
             },
             required=True,
@@ -429,6 +707,7 @@ async def create_baseline_grants(
         await db.execute(
             select(ExtensionConsent.id)
             .where(
+                ExtensionConsent.tenant_id == tenant_id,
                 ExtensionConsent.user_id == user_id,
                 ExtensionConsent.catalog_entry_version_id == catalog_entry_version.id,
             )
@@ -477,7 +756,10 @@ async def create_baseline_grants(
         (
             await db.execute(
                 select(ExtensionConsent)
-                .where(ExtensionConsent.id.in_(inserted_ids))
+                .where(
+                    ExtensionConsent.tenant_id == tenant_id,
+                    ExtensionConsent.id.in_(inserted_ids),
+                )
                 .order_by(ExtensionConsent.capability)
             )
         )
@@ -517,7 +799,14 @@ async def pending_consents(
         (
             await db.execute(
                 select(ExtensionSourceVersion)
-                .where(ExtensionSourceVersion.status == ExtensionVersionStatus.APPROVED)
+                .join(ExtensionSource, ExtensionSourceVersion.source_id == ExtensionSource.id)
+                .where(
+                    ExtensionSourceVersion.status == ExtensionVersionStatus.APPROVED,
+                    or_(
+                        ExtensionSource.tenant_id == tenant_id,
+                        ExtensionSource.tenant_id.is_(None),
+                    ),
+                )
                 .order_by(ExtensionSourceVersion.first_seen_at.desc())
             )
         )
@@ -530,6 +819,7 @@ async def pending_consents(
             (
                 await db.execute(
                     select(ExtensionConsent).where(
+                        ExtensionConsent.tenant_id == tenant_id,
                         ExtensionConsent.user_id == user_id,
                         ExtensionConsent.version_id == version.id,
                     )

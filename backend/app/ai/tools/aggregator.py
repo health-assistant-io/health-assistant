@@ -35,9 +35,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.tools.envelope import apply_data_envelopes
 from app.core.config import settings
+from app.core.database import AsyncSessionLocal
 from app.extensions.registry import integration_registry
 from app.models.enums import IntegrationStatus
 from app.models.user_integration import UserIntegration
+from app.services.integration import catalog_service
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,36 @@ async def aggregate(
         if provider is None or not integration_registry.has_capability(
             integration.provider, "chat-tools"
         ):
+            continue
+        # Runtime consent intersection applies before exposing any official
+        # integration's tools; refusal audits/skips without touching the
+        # provider. The check uses its own session so a refusal rollback
+        # cannot expire the caller's ORM rows.
+        try:
+            if catalog_service.bundled_manifest_for_provider(integration.provider) is not None:
+                async with AsyncSessionLocal() as consent_db:
+                    await catalog_service.require_runtime_consent(
+                        consent_db,
+                        user_id=integration.user_id,
+                        tenant_id=integration.tenant_id,
+                        provider=integration.provider,
+                        integration_id=integration.id,
+                    )
+        except catalog_service.CatalogServiceError as exc:
+            logger.warning(
+                "Skipping tools from %s/%s: runtime consent check failed (%s)",
+                integration.provider,
+                integration.id,
+                exc.code,
+            )
+            continue
+        except Exception as exc:
+            logger.warning(
+                "Skipping tools from %s/%s: runtime consent check error: %s",
+                integration.provider,
+                integration.id,
+                exc,
+            )
             continue
         try:
             # The integration's scoped identity lets the provider authorize

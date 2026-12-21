@@ -87,7 +87,6 @@ def test_settings_singleton_identity_survives_this_module():
     assert config.get_settings() is config.settings
 
 
-
 # --------------------------------------------------------------------------- security
 
 
@@ -571,6 +570,16 @@ class TestAdapterEndToEnd:
 
 class TestAggregator:
     """Test the generic integration_tool_aggregator with mocked DB + registry."""
+
+    @pytest.fixture(autouse=True)
+    def _bypass_runtime_consent(self, monkeypatch):
+        from unittest.mock import AsyncMock
+
+        from app.ai.tools import aggregator as agg_mod
+
+        monkeypatch.setattr(
+            agg_mod.catalog_service, "require_runtime_consent", AsyncMock(return_value=None)
+        )
 
     def _make_integration(self, domain="mcp_client", name="MCP", config=None):
         integration = MagicMock()

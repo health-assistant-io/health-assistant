@@ -59,6 +59,7 @@ from app.services.integration.integration_credentials import (
     CATALOG_MANIFEST_DIGEST_KEY,
     SECRET_DECLARATION_DIGEST_KEY,
     RestampOutcome,
+    official_catalog_binding_if_bundled,
     restamp_credential,
 )
 
@@ -304,4 +305,103 @@ async def reconcile_official_catalog_baseline(
         raise
 
 
-__all__ = ["reconcile_official_catalog_baseline"]
+async def backfill_official_credential_bindings(
+    db: AsyncSession, *, commit: bool = True
+) -> dict[str, Any]:
+    """Stamp the current official binding onto pre-H2 unstamped credential rows.
+
+    Instances created after the baseline marker but before official credential
+    binding enforcement (H2) have readable credential slots with no
+    ``_catalog_*`` keys. This idempotent boot pass scans bundled-provider
+    credentials and restamps only rows missing the binding with the current
+    bundled binding; already-stamped rows (including frozen-baseline
+    pre-ledger rows) are left untouched, while revoked and unreadable slots are skipped
+    without mutation. It never raises for a bad slot; the caller keeps boot
+    fail-soft around any unexpected database error.
+    """
+    counts: dict[str, int] = {
+        "scanned": 0,
+        "stamped": 0,
+        "unchanged": 0,
+        "skippedNonOfficial": 0,
+        "skippedRevoked": 0,
+        "skippedUnreadable": 0,
+        "missing": 0,
+    }
+    try:
+        await load_or_create_catalog_state(db, for_update=True)
+        rows = (
+            await db.execute(
+                select(IntegrationCredential, UserIntegration)
+                .join(
+                    UserIntegration,
+                    IntegrationCredential.user_integration_id == UserIntegration.id,
+                )
+                .order_by(
+                    UserIntegration.provider,
+                    IntegrationCredential.kind,
+                    IntegrationCredential.id,
+                )
+            )
+        ).all()
+        binding_cache: dict[str, dict[str, str] | None] = {}
+        for credential, integration in rows:
+            counts["scanned"] += 1
+            provider = str(integration.provider)
+            if provider not in binding_cache:
+                binding_cache[provider] = official_catalog_binding_if_bundled(provider)
+            binding = binding_cache[provider]
+            if binding is None:
+                counts["skippedNonOfficial"] += 1
+                continue
+            outcome = await restamp_credential(
+                db,
+                integration,
+                cast(Any, credential.kind),
+                binding,
+                skip_if_stamped=True,
+            )
+            if outcome is RestampOutcome.STAMPED:
+                counts["stamped"] += 1
+                try:
+                    await log_audit_action(
+                        tenant_id=cast(UUID | None, integration.tenant_id),
+                        user_id=cast(UUID | None, integration.user_id),
+                        action="integration.credential_binding_backfill",
+                        resource_type="integration_credential",
+                        resource_id=cast(UUID | None, credential.id),
+                        outcome="ok",
+                        new_value={
+                            "kind": str(cast(Any, credential.kind)),
+                            "provider": provider,
+                            "manifestDigest": binding[CATALOG_MANIFEST_DIGEST_KEY],
+                            "secretDeclarationDigest": binding[SECRET_DECLARATION_DIGEST_KEY],
+                            "outcome": outcome.value,
+                        },
+                        required=False,
+                        session=db,
+                    )
+                except Exception:  # pragma: no cover - best effort audit
+                    logger.exception("Backfill audit failed for credential %s", credential.id)
+            elif outcome is RestampOutcome.UNCHANGED:
+                counts["unchanged"] += 1
+            elif outcome is RestampOutcome.SKIPPED_REVOKED:
+                counts["skippedRevoked"] += 1
+            elif outcome is RestampOutcome.ERROR:
+                counts["skippedUnreadable"] += 1
+            elif outcome is RestampOutcome.MISSING:
+                counts["missing"] += 1
+        if commit:
+            await db.commit()
+        if counts["stamped"] or counts["skippedUnreadable"]:
+            logger.info("Official credential binding backfill complete: %s", counts)
+        else:
+            logger.debug("Official credential binding backfill complete: %s", counts)
+        return {"status": "completed", **counts}
+    except Exception:
+        if commit:
+            await db.rollback()
+        raise
+
+
+__all__ = ["backfill_official_credential_bindings", "reconcile_official_catalog_baseline"]

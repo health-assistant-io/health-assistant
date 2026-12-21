@@ -40,7 +40,10 @@ from app.services.integration.integration_credentials import (
     CATALOG_BINDING_OFFICIAL_T1,
     CATALOG_MANIFEST_DIGEST_KEY,
     SECRET_DECLARATION_DIGEST_KEY,
+    CredentialError,
+    official_catalog_binding,
     read_credential,
+    require_credentials,
     revoke_credential,
     seal_credential,
 )
@@ -59,7 +62,7 @@ async def _reset_catalog_state():
         await db.commit()
 
 
-async def _make_legacy(
+async def _make_pre_ledger(
     *,
     provider: str = "withings",
     config: dict | None = None,
@@ -124,16 +127,45 @@ async def _credential(db, integration_id: uuid.UUID, kind: str = "oauth2") -> In
     ).scalar_one()
 
 
+async def _seal_pre_ledger_credential(
+    db,
+    integration: UserIntegration,
+    kind: str,
+    payload: dict,
+    *,
+    scopes: list[str] | None = None,
+    access_expires_at: datetime | None = None,
+    refresh_expires_at: datetime | None = None,
+) -> IntegrationCredential:
+    """Insert a pre-ledger credential row without the ``_catalog_*`` stamp."""
+    from app.services.integration import integration_credentials as credential_helpers
+
+    sealed_blob, kid = credential_helpers._seal(payload, context=str(integration.id))
+    row = IntegrationCredential(
+        tenant_id=integration.tenant_id,
+        user_integration_id=integration.id,
+        kind=kind,
+        sealed_blob=sealed_blob,
+        kid=kid,
+        scopes=list(scopes or []),
+        access_expires_at=access_expires_at,
+        refresh_expires_at=refresh_expires_at,
+    )
+    db.add(row)
+    await db.flush()
+    return row
+
+
 @pytest.mark.asyncio
 async def test_legacy_withings_receives_baseline_grants_credential_stamp_and_marker():
     snapshot = load_baseline_snapshot()
     withings = snapshot.extensions["withings"]
     assert withings.version == "1.0.0"
-    tenant_id, user_id, integration_id, integration = await _make_legacy()
+    tenant_id, user_id, integration_id, integration = await _make_pre_ledger()
     access_exp = datetime.now(UTC) + timedelta(hours=2)
     refresh_exp = datetime.now(UTC) + timedelta(days=60)
     async with AsyncSessionLocal() as db:
-        await seal_credential(
+        await _seal_pre_ledger_credential(
             db,
             integration,
             "oauth2",
@@ -299,7 +331,7 @@ async def test_capability_added_later_is_never_baseline_granted():
         order=("withings",),
         raw_digest="c" * 64,
     )
-    _tenant_id, user_id, _integration_id, integration = await _make_legacy()
+    _tenant_id, user_id, _integration_id, integration = await _make_pre_ledger()
     async with AsyncSessionLocal() as db:
         await seal_credential(db, integration, "oauth2", {"access_token": "at"})
         await db.commit()
@@ -331,7 +363,7 @@ async def test_explicit_existing_consent_rows_stay_untouched():
     snapshot = load_baseline_snapshot()
     withings = snapshot.extensions["withings"]
     version_id = catalog_entry_version_id("withings", withings.manifest_digest)
-    tenant_id, user_id, integration_id, integration = await _make_legacy()
+    tenant_id, user_id, integration_id, integration = await _make_pre_ledger()
     async with AsyncSessionLocal() as db:
         db.add(
             CatalogEntryVersion(
@@ -399,7 +431,7 @@ async def test_explicit_existing_consent_rows_stay_untouched():
 
 @pytest.mark.asyncio
 async def test_revoked_and_corrupt_credentials_are_audited_without_crash():
-    _tenant_id, user_id, integration_id, integration = await _make_legacy()
+    _tenant_id, user_id, integration_id, integration = await _make_pre_ledger()
     async with AsyncSessionLocal() as db:
         await seal_credential(db, integration, "api_key", {"api_key": "k-1"})
         await seal_credential(db, integration, "oauth2", {"access_token": "at"})
@@ -468,12 +500,14 @@ async def test_revoked_and_corrupt_credentials_are_audited_without_crash():
 
 @pytest.mark.asyncio
 async def test_newer_instances_are_not_legacy_and_second_run_does_not_grant():
-    _tenant_id, future_user_id, _future_integration_id, future_integration = await _make_legacy(
+    _tenant_id, future_user_id, _future_integration_id, future_integration = await _make_pre_ledger(
         created_at=datetime.now(UTC) + timedelta(days=2)
     )
     async with AsyncSessionLocal() as db:
-        await seal_credential(db, future_integration, "oauth2", {"access_token": "at"})
+        await _seal_pre_ledger_credential(db, future_integration, "oauth2", {"access_token": "at"})
         await db.commit()
+        future_credential = await _credential(db, _future_integration_id)
+        future_blob = future_credential.sealed_blob
 
     async with AsyncSessionLocal() as db:
         result = await baseline.reconcile_official_catalog_baseline(db)
@@ -485,10 +519,11 @@ async def test_newer_instances_are_not_legacy_and_second_run_does_not_grant():
                 select(ExtensionConsent).where(ExtensionConsent.user_id == future_user_id)
             )
         ).scalars().all() == []
-        payload = await read_credential(db, future_integration, "oauth2")
-        assert CATALOG_BINDING_KEY not in payload
+        assert (await _credential(db, _future_integration_id)).sealed_blob == future_blob
+        with pytest.raises(CredentialError):
+            await read_credential(db, future_integration, "oauth2")
 
-    _tenant_id2, new_user_id, _new_integration_id, new_integration = await _make_legacy()
+    _tenant_id2, new_user_id, _new_integration_id, new_integration = await _make_pre_ledger()
     async with AsyncSessionLocal() as db:
         await seal_credential(db, new_integration, "oauth2", {"access_token": "at"})
         await db.commit()
@@ -508,7 +543,7 @@ async def test_newer_instances_are_not_legacy_and_second_run_does_not_grant():
 async def test_required_audit_failure_rolls_back_the_locked_transaction():
     snapshot = load_baseline_snapshot()
     withings = snapshot.extensions["withings"]
-    _tenant_id, user_id, _integration_id, _integration = await _make_legacy()
+    _tenant_id, user_id, _integration_id, _integration = await _make_pre_ledger()
 
     async def _fail(*_args, **_kwargs):
         raise AuditWriteError("forced audit failure")
@@ -548,9 +583,9 @@ async def test_required_audit_failure_rolls_back_the_locked_transaction():
 
 @pytest.mark.asyncio
 async def test_credential_restamp_audit_failure_rolls_back_whole_reconciliation():
-    _tenant_id, user_id, integration_id, integration = await _make_legacy()
+    _tenant_id, user_id, integration_id, integration = await _make_pre_ledger()
     async with AsyncSessionLocal() as db:
-        await seal_credential(db, integration, "oauth2", {"access_token": "at"})
+        await _seal_pre_ledger_credential(db, integration, "oauth2", {"access_token": "at"})
         await db.commit()
     async with AsyncSessionLocal() as db:
         before = await _credential(db, integration_id)
@@ -581,17 +616,17 @@ async def test_credential_restamp_audit_failure_rolls_back_whole_reconciliation(
         after = await _credential(db, integration_id)
         assert after.sealed_blob == before_blob
         assert after.kid == before_kid
-        payload = await read_credential(db, integration, "oauth2")
-        assert CATALOG_BINDING_KEY not in payload
+        with pytest.raises(CredentialError):
+            await read_credential(db, integration, "oauth2")
 
 
 @pytest.mark.asyncio
 async def test_concurrent_replicas_serialize_and_second_returns_already_reconciled():
     snapshot = load_baseline_snapshot()
     withings = snapshot.extensions["withings"]
-    _tenant_id, user_id, _integration_id, integration = await _make_legacy()
+    _tenant_id, user_id, _integration_id, integration = await _make_pre_ledger()
     async with AsyncSessionLocal() as db:
-        await seal_credential(db, integration, "oauth2", {"access_token": "at"})
+        await _seal_pre_ledger_credential(db, integration, "oauth2", {"access_token": "at"})
         await db.commit()
 
     entered = asyncio.Event()
@@ -658,6 +693,142 @@ async def test_concurrent_replicas_serialize_and_second_returns_already_reconcil
         assert len(stamp_audits) == 1
         payload = await read_credential(db, integration, "oauth2")
         assert payload[CATALOG_BINDING_KEY] == CATALOG_BINDING_OFFICIAL_T1
+
+
+@pytest.mark.asyncio
+async def test_credential_binding_backfill_stamps_pre_h2_rows_idempotently():
+    _tenant_id, _user_id, integration_id, integration = await _make_pre_ledger()
+    async with AsyncSessionLocal() as db:
+        await _seal_pre_ledger_credential(db, integration, "oauth2", {"access_token": "at"})
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        before = await _credential(db, integration_id)
+        before_blob = before.sealed_blob
+
+    async with AsyncSessionLocal() as db:
+        result = await baseline.backfill_official_credential_bindings(db)
+    assert result["status"] == "completed"
+    assert result["stamped"] >= 1
+    current = official_catalog_binding("withings")
+    async with AsyncSessionLocal() as db:
+        after = await _credential(db, integration_id)
+        assert after.sealed_blob != before_blob
+        payload = await read_credential(db, integration, "oauth2")
+        assert payload["access_token"] == "at"
+        for key, value in current.items():
+            assert payload[key] == value
+        await require_credentials(db, integration)
+        after_blob = after.sealed_blob
+        own_audits = (
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "integration.credential_binding_backfill",
+                        AuditEvent.resource_id == after.id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert len(own_audits) == 1
+
+    async with AsyncSessionLocal() as db:
+        second = await baseline.backfill_official_credential_bindings(db)
+    assert second["stamped"] == 0
+    assert second["unchanged"] >= 1
+    async with AsyncSessionLocal() as db:
+        assert (await _credential(db, integration_id)).sealed_blob == after_blob
+
+
+@pytest.mark.asyncio
+async def test_credential_binding_backfill_skips_revoked_and_unreadable_slots():
+    _tenant_id, _user_id, integration_id, integration = await _make_pre_ledger()
+    async with AsyncSessionLocal() as db:
+        await _seal_pre_ledger_credential(db, integration, "signed", {"secret": "s"})
+        await _seal_pre_ledger_credential(db, integration, "oauth2", {"access_token": "at"})
+        await _seal_pre_ledger_credential(db, integration, "api_key", {"api_key": "k"})
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        api_key = await _credential(db, integration_id, "api_key")
+        api_key.sealed_blob = "broken-ciphertext"
+        await revoke_credential(db, integration, "oauth2")
+        await db.commit()
+        api_blob = api_key.sealed_blob
+        oauth_blob = (await _credential(db, integration_id, "oauth2")).sealed_blob
+
+    async with AsyncSessionLocal() as db:
+        result = await baseline.backfill_official_credential_bindings(db)
+    assert result["stamped"] >= 1
+    assert result["skippedRevoked"] >= 1
+    assert result["skippedUnreadable"] >= 1
+    async with AsyncSessionLocal() as db:
+        assert (await _credential(db, integration_id, "api_key")).sealed_blob == api_blob
+        oauth_after = await _credential(db, integration_id, "oauth2")
+        assert oauth_after.sealed_blob == oauth_blob
+        assert oauth_after.revoked_at is not None
+        assert (await read_credential(db, integration, "signed"))["secret"] == "s"
+
+
+@pytest.mark.asyncio
+async def test_credential_binding_backfill_preserves_baseline_restamped_rows():
+    snapshot = load_baseline_snapshot()
+    withings = snapshot.extensions["withings"]
+    _tenant_id, _user_id, integration_id, integration = await _make_pre_ledger()
+    async with AsyncSessionLocal() as db:
+        await _seal_pre_ledger_credential(db, integration, "oauth2", {"access_token": "at"})
+        await db.commit()
+    async with AsyncSessionLocal() as db:
+        await baseline.reconcile_official_catalog_baseline(db)
+    async with AsyncSessionLocal() as db:
+        baseline_row = await _credential(db, integration_id)
+        baseline_blob = baseline_row.sealed_blob
+        payload = await read_credential(db, integration, "oauth2")
+        assert payload[CATALOG_MANIFEST_DIGEST_KEY] == withings.manifest_digest
+
+    async with AsyncSessionLocal() as db:
+        result = await baseline.backfill_official_credential_bindings(db)
+    assert result["stamped"] == 0
+    assert result["unchanged"] >= 1
+    async with AsyncSessionLocal() as db:
+        baseline_after = await _credential(db, integration_id)
+        assert baseline_after.sealed_blob == baseline_blob
+        assert (await read_credential(db, integration, "oauth2"))[CATALOG_MANIFEST_DIGEST_KEY] == (
+            withings.manifest_digest
+        )
+        own_audits = (
+            (
+                await db.execute(
+                    select(AuditEvent).where(
+                        AuditEvent.action == "integration.credential_binding_backfill",
+                        AuditEvent.resource_id == baseline_after.id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert own_audits == []
+
+
+@pytest.mark.asyncio
+async def test_boot_wrapper_backfills_under_system_scope():
+    from app.core import boot
+
+    _tenant_id, _user_id, _integration_id, integration = await _make_pre_ledger()
+    async with AsyncSessionLocal() as db:
+        await _seal_pre_ledger_credential(db, integration, "oauth2", {"access_token": "at"})
+        await db.commit()
+    result = await boot.backfill_official_credential_bindings()
+    assert result["status"] == "completed"
+    assert result["stamped"] >= 1
+    async with AsyncSessionLocal() as db:
+        payload = await read_credential(db, integration, "oauth2")
+        assert payload["access_token"] == "at"
+        assert (
+            payload[CATALOG_MANIFEST_DIGEST_KEY]
+            == official_catalog_binding("withings")[CATALOG_MANIFEST_DIGEST_KEY]
+        )
 
 
 @pytest.mark.asyncio

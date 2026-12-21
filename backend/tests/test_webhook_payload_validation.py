@@ -193,6 +193,13 @@ def test_get_parser_rejects_unknown_ids():
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    from app.api.v1.endpoints import integrations as endpoint
+
+    monkeypatch.setattr(endpoint, "_guard_runtime_consent", AsyncMock(return_value=None))
+
+
 @pytest.mark.asyncio
 async def test_webhook_route_writes_a_typed_failure_row_and_answers_422(async_client):
     from app.core.database import get_db
