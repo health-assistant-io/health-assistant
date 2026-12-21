@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Biomarker report tabs are server-driven and CGM response types are generated.**
+  The biomarker detail page now derives report tabs from the server's additive
+  `available_reports` field through a small typed web registry instead of a
+  hardcoded glucose predicate; unknown or hostile ids are ignored, a missing
+  field from older servers shows no report tab, and `/cgm` deep links fall back
+  to Trend when the report is unavailable. Web CGM response types are generated
+  from the canonical bridge schema (`frontend/scripts/generate-cgm-types.mjs`)
+  and checked for drift in the required backend CI job.
 - **Administration navigation split into Tenant Settings and System Settings.**
   The main sidebar's oversized Administration group (which mixed system and
   tenant settings with clinical pages) is replaced by two scope hubs with

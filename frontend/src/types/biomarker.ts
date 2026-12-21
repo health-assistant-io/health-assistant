@@ -74,6 +74,9 @@ export interface Biomarker {
   slug: string;
   coding_system?: CodingSystemType;
   code?: string;
+  /** Server-computed report ids available for this definition (e.g. `cgm`).
+   * Optional so older servers that omit the field fall back to no report tabs. */
+  available_reports?: string[];
   name: string;
   class_concept_id?: string | null;
   class_concept_slug?: string | null;

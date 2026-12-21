@@ -89,6 +89,7 @@ const GLUCOSE: Biomarker = {
   coding_system: 'loinc',
   code: '2339-0',
   aliases: [],
+  available_reports: ['cgm'],
   preferred_unit_symbol: 'mg/dL',
   reference_range_min: 70,
   reference_range_max: 99,
@@ -101,6 +102,22 @@ const GLUCOSE_FASTING: Biomarker = {
   slug: 'glucose-fasting',
   name: 'Fasting Glucose',
   code: '2345-7',
+  available_reports: ['cgm'],
+};
+
+const GLUCOSE_NO_REPORTS: Biomarker = {
+  ...GLUCOSE,
+  available_reports: [],
+};
+
+const GLUCOSE_LEGACY: Biomarker = (() => {
+  const { available_reports: _omitted, ...legacy } = GLUCOSE;
+  return legacy;
+})();
+
+const GLUCOSE_HOSTILE_REPORTS: Biomarker = {
+  ...GLUCOSE,
+  available_reports: ['cgm', '__proto__', 'constructor', 'future-report', '<script>alert(1)</script>'],
 };
 
 const HBA1C: Biomarker = {
@@ -109,7 +126,19 @@ const HBA1C: Biomarker = {
   slug: 'hba1c',
   name: 'HbA1c',
   code: '4548-4',
+  available_reports: [],
 };
+
+const HBA1C_WITH_CGM: Biomarker = {
+  ...HBA1C,
+  id: 'bio-4',
+  available_reports: ['cgm'],
+};
+
+function setBiomarker(fixture: Biomarker) {
+  getBiomarkerByIdMock.mockResolvedValue(fixture);
+  getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { [fixture.slug]: [] } });
+}
 
 function renderAt(path: string) {
   return render(
@@ -127,8 +156,7 @@ function renderAt(path: string) {
 describe('BiomarkerDetail CGM Analytics tab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getBiomarkerByIdMock.mockResolvedValue(GLUCOSE);
-    getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { glucose: [] } });
+    setBiomarker(GLUCOSE);
     getCgmAnalyticsMock.mockResolvedValue({});
     usePatientStore.setState({
       currentPatient: {
@@ -139,30 +167,66 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     });
   });
 
-  it('shows the CGM Analytics tab for the glucose code 2339-0', async () => {
+  it('shows the CGM Analytics tab when the server reports ["cgm"] for glucose', async () => {
+    setBiomarker(GLUCOSE);
     renderAt('/biomarkers/details/bio-1/trend');
     expect(
       await screen.findByRole('button', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
   });
 
-  it('shows the CGM Analytics tab for the glucose-fasting slug', async () => {
-    getBiomarkerByIdMock.mockResolvedValue(GLUCOSE_FASTING);
-    getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { 'glucose-fasting': [] } });
+  it('shows the CGM Analytics tab for a fasting glucose definition reported by the server', async () => {
+    setBiomarker(GLUCOSE_FASTING);
     renderAt('/biomarkers/details/bio-2/trend');
     expect(
       await screen.findByRole('button', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
   });
 
-  it('hides the CGM Analytics tab for non-glucose biomarkers', async () => {
-    getBiomarkerByIdMock.mockResolvedValue(HBA1C);
-    getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { hba1c: [] } });
+  it('shows no report tab when an old server omits available_reports', async () => {
+    setBiomarker(GLUCOSE_LEGACY);
+    renderAt('/biomarkers/details/bio-1/trend');
+    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'CGM Analytics' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hides the report tab when the server reports an empty list', async () => {
+    setBiomarker(GLUCOSE_NO_REPORTS);
+    renderAt('/biomarkers/details/bio-1/trend');
+    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'CGM Analytics' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('ignores unknown and hostile report ids while keeping known reports', async () => {
+    setBiomarker(GLUCOSE_HOSTILE_REPORTS);
+    renderAt('/biomarkers/details/bio-1/trend');
+    expect(
+      await screen.findByRole('button', { name: 'CGM Analytics' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'future-report' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '__proto__' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'constructor' })).not.toBeInTheDocument();
+  });
+
+  it('hides the CGM Analytics tab for non-glucose biomarkers with []', async () => {
+    setBiomarker(HBA1C);
     renderAt('/biomarkers/details/bio-3/trend');
     expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'CGM Analytics' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('follows server availability even for a non-glucose definition', async () => {
+    setBiomarker(HBA1C_WITH_CGM);
+    renderAt('/biomarkers/details/bio-4/trend');
+    expect(
+      await screen.findByRole('button', { name: 'CGM Analytics' }),
+    ).toBeInTheDocument();
   });
 
   it('opens the CGM tab from a URL deep link with the patient id', async () => {
@@ -175,6 +239,30 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    ['empty available_reports', GLUCOSE_NO_REPORTS],
+    ['missing available_reports', GLUCOSE_LEGACY],
+  ])('falls back to Trend for /cgm with %s', async (_label, fixture) => {
+    setBiomarker(fixture);
+    renderAt('/biomarkers/details/bio-1/cgm');
+    expect(await screen.findByTestId('trend-tab')).toBeInTheDocument();
+    expect(screen.queryByTestId('cgm-tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'CGM Analytics' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('falls back to Trend when a non-glucose biomarker opens /cgm with []', async () => {
+    setBiomarker(HBA1C);
+    renderAt('/biomarkers/details/bio-3/cgm');
+
+    expect(await screen.findByTestId('trend-tab')).toBeInTheDocument();
+    expect(screen.queryByTestId('cgm-tab')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'CGM Analytics' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('switches to the CGM tab body when the tab button is clicked', async () => {
     const user = userEvent.setup();
     renderAt('/biomarkers/details/bio-1/trend');
@@ -184,15 +272,14 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     expect(await screen.findByTestId('cgm-tab')).toBeInTheDocument();
   });
 
-  it('falls back to Trend when a non-glucose biomarker opens /cgm', async () => {
-    getBiomarkerByIdMock.mockResolvedValue(HBA1C);
-    getBiomarkerTrendsMock.mockResolvedValue({ biomarkers: { hba1c: [] } });
-    renderAt('/biomarkers/details/bio-3/cgm');
+  it('keeps the base tabs and their navigation unchanged', async () => {
+    const user = userEvent.setup();
+    renderAt('/biomarkers/details/bio-1/trend');
 
-    expect(await screen.findByTestId('trend-tab')).toBeInTheDocument();
-    expect(screen.queryByTestId('cgm-tab')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'CGM Analytics' }),
-    ).not.toBeInTheDocument();
+    for (const name of ['Trend', 'Clinical', 'History', 'Relations', 'Technical']) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole('button', { name: 'Clinical' }));
+    expect(await screen.findByTestId('info-tab')).toBeInTheDocument();
   });
 });
