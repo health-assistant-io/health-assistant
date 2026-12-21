@@ -161,6 +161,13 @@ async def typed_err_ctx():
         db.add_all([session_a, session_b])
         await db.flush()
         await db.commit()
+        from tests._catalog_testing import grant_official_consent
+
+        await grant_official_consent(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            extension_id="health-assistant-bridge",
+        )
         from app.services.chat.chat_session_service import ChatSessionService
 
         proposal_id = str(uuid.uuid4())
@@ -245,11 +252,7 @@ async def _status_probe(db, ctx, *, secret: str | None = None):
 
     with patch.object(ep.integration_registry, "get_provider") as gp:
         gp.return_value = HealthAssistantBridgeProvider()
-        req = (
-            _unsigned_request()
-            if secret is None
-            else _signed_request(secret, "GET", "status")
-        )
+        req = _unsigned_request() if secret is None else _signed_request(secret, "GET", "status")
         return await ep.integration_api_proxy(
             domain="health_assistant_bridge",
             integration_id=str(ctx["integration_id"]),
@@ -266,9 +269,7 @@ async def _delete_integration(ctx) -> None:
     from app.models.user_integration import UserIntegration
 
     async with AsyncSessionLocal() as db:
-        await db.execute(
-            delete(UserIntegration).where(UserIntegration.id == ctx["integration_id"])
-        )
+        await db.execute(delete(UserIntegration).where(UserIntegration.id == ctx["integration_id"]))
         await db.commit()
 
 
@@ -451,9 +452,7 @@ class TestTypedErrorsThroughTheProxy:
             "message": "This integration no longer exists.",
         }
 
-    async def test_deleted_integration_status_probe_is_404_integration_revoked(
-        self, typed_err_ctx
-    ):
+    async def test_deleted_integration_status_probe_is_404_integration_revoked(self, typed_err_ctx):
         """The cheap unsigned /status probe cannot be ambiguous: a deleted
         integration answers the same typed revocation."""
         ctx = typed_err_ctx
@@ -488,9 +487,7 @@ class TestTypedErrorsThroughTheProxy:
             assert probe.value.status_code == 403
             assert probe.value.detail["code"] == "integration_revoked"
 
-    async def test_admin_disabled_domain_is_403_even_with_a_live_provider(
-        self, typed_err_ctx
-    ):
+    async def test_admin_disabled_domain_is_403_even_with_a_live_provider(self, typed_err_ctx):
         """W3 BLOCKER: the admin reload never unregisters the old provider, so
         the proxy used to keep serving a SYSTEM_ADMIN-disabled domain. The
         disable evicts the provider before the reload: a signed route and the
@@ -589,9 +586,7 @@ class TestTypedErrorsThroughTheProxy:
         assert exc.value.status_code == 401
         assert exc.value.detail == "Invalid or missing X-Api-Signature."
 
-    async def test_feature_disabled_route_stays_feature_disabled(
-        self, typed_err_ctx, monkeypatch
-    ):
+    async def test_feature_disabled_route_stays_feature_disabled(self, typed_err_ctx, monkeypatch):
         """A kill-switched route on a live integration keeps its own code; the
         revocation signal never overrides a feature flag."""
         from app.core.config import settings

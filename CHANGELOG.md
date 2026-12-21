@@ -32,9 +32,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   target mapping (`cgm` → `frontend/src/generated/cgmAnalytics.ts`); `--check`
   verifies every target and the script fails closed on missing components,
   missing outputs or unsupported schema refs. Emitted types are unchanged.
+- **CI runs the integration conformance drift gate.** The backend test
+  workflow now executes `scripts/check_integration_conformance.py --check`
+  beside the integration catalog drift gate.
+
+### Security
+
+- **Official integration credentials are bound to the bundled manifest.**
+  Sealing or rotating a credential slot for a bundled official T1 provider now
+  stamps the official catalog binding (`_catalog_binding = official-t1`, the
+  manifest digest and the secret-declaration digest) into the sealed payload;
+  reading or running the engine's credential gate fails closed with the typed
+  `auth`/`credential` error when an official slot is unstamped or carries stale
+  digests. A startup backfill (`integration.credential_binding_backfill`)
+  stamps current bindings onto pre-H2 unstamped readable slots idempotently
+  (revoked/unreadable slots are skipped), while baseline-reconciled pre-ledger
+  slots remain usable until their next rotation/reauthorization. OAuth
+  reauthorization uses a narrowly scoped decrypt path that still fails on
+  missing/revoked/unreadable slots and reseals with the current binding after
+  the token exchange; non-bundled/imported providers are unaffected.
 
 ### Fixed
 
+- **Unified consent carry-over semantics across official and imported lanes.**
+  One canonical effective-decision/carry-over helper in
+  `extension_consent_service` now backs the official catalog and imported
+  consent lanes: current explicit rows win, unchanged declared capabilities
+  inherit the most recent prior decision across the extension's content-version
+  history (the first explicit row — grant or denial — wins), removed-then-
+  re-added capabilities require fresh consent, and explicit denials are never
+  resurrected as grants. Carry-over persists only granted rows with the
+  existing `integration.consent_recorded` audit. Imported-lane history and all
+  consent-row reads/writes are additionally scoped by source and tenant so
+  another source or tenant sharing a manifest id cannot leak decisions.
+- **Runtime consent intersection for bundled official integrations.** The
+  current-digest consent gate now runs before every provider-executing surface:
+  sync, custom actions, notification actions, signed webhook/API-proxy routes,
+  approved proposal callbacks and chat tool exposure, plus the existing
+  create/update/OAuth/resume gates (config-flow updates also require a matching
+  provider domain). A missing capability refuses with the typed
+  `consent_required` outcome (audited PHI-free `integration.sync_consent_required`;
+  HTTP providers answer `409` with `reasonKey` and `missingCapabilities`), while
+  the unsigned minimal `GET /status` probe and disconnect/revoke cleanup stay
+  callable. Baseline-reconciled instances keep working for their unchanged
+  capabilities; a manifest that adds a capability requires fresh consent before
+  it is exercised. Every consent-required refusal (install/update, OAuth,
+  resume, runtime) shares the same typed response plus PHI-free
+  `integration.sync_consent_required` audit/log and rollback contract.
+- **Imported consent surfaces honor system-level sources and tenant ownership.**
+  Pending consents, deltas, carry-over and the consent API treat a source with
+  `tenant_id IS NULL` as shared catalog content visible to every tenant, while
+  `ExtensionConsent` rows remain strictly tenant/user-scoped so one tenant's
+  decisions never leak into another's delta or carry-over. Version-scoped
+  consent endpoints resolve versions through their owning `ExtensionSource` and
+  reject foreign-tenant source versions with a typed `404 not_found` before any
+  delta read or decision write.
 - **Hardened Withings measure unscaling and CGM analytics inputs.** Withings
   measure groups now reject non-finite, non-integer or out-of-range decimal
   exponents (and overflowing values) as bad measures instead of raising and
@@ -58,12 +110,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Catalog install API test audits are scoped per test user/resource.** The
   `_audits()` helper filters by the test's user/integration so repeated
   full-suite runs on the same database no longer collide with stale audit rows.
-
-### Changed
-
-- **CI runs the integration conformance drift gate.** The backend test
-  workflow now executes `scripts/check_integration_conformance.py --check`
-  beside the integration catalog drift gate.
 
 ## [v0.18.1] - 2026-12-21
 

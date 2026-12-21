@@ -48,6 +48,7 @@ from app.models.fhir import Observation
 from app.models.telemetry_model import TelemetryDataModel, TelemetryDeviceModel
 from app.services.integration.integration_credentials import (
     CredentialError,
+    official_catalog_binding,
     read_credential,
     revoke_credential,
     seal_credential,
@@ -187,7 +188,7 @@ def _provider(client: httpx.AsyncClient) -> WithingsProvider:
     return provider
 
 
-async def _make_identity(config: dict, *, provider: str = "withings"):
+async def _make_identity(config: dict, *, provider: str = "withings", grant_consent: bool = True):
     from app.models.fhir.patient import Patient
     from app.models.tenant_model import TenantModel
     from app.models.user_integration import UserIntegration
@@ -237,6 +238,14 @@ async def _make_identity(config: dict, *, provider: str = "withings"):
             )
         )
         await db.commit()
+    if provider == "withings" and grant_consent:
+        from tests._catalog_testing import grant_official_consent
+
+        await grant_official_consent(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            extension_id="withings",
+        )
     return tenant_id, patient_id, integration_id
 
 
@@ -1055,6 +1064,71 @@ async def test_tenant_b_cannot_read_tenant_as_pull(integration):
 
 
 @pytest.mark.asyncio
+async def test_reauthorization_recovers_stale_unstamped_slot_and_self_heals(integration):
+    from app.models.user_integration import IntegrationCredential
+    from app.services.integration import integration_credentials as creds_module
+
+    await _seal_oauth_slot(integration, access_expires_at=_live_slot())
+    pre_ledger_payload = {
+        "client_secret": CLIENT_SECRET,
+        "access_token": "stale-token",
+        "refresh_token": "refresh-1",
+        "scope": "user.metrics",
+    }
+    async with AsyncSessionLocal() as db:
+        row = (
+            await db.execute(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.user_integration_id == integration.id,
+                    IntegrationCredential.kind == "oauth2",
+                )
+            )
+        ).scalar_one()
+        row.sealed_blob, row.kid = creds_module._seal(
+            pre_ledger_payload, context=str(integration.id)
+        )
+        await db.commit()
+
+    async with AsyncSessionLocal() as db:
+        with pytest.raises(CredentialError):
+            await read_credential(db, integration, "oauth2")
+
+    calls: list = []
+    client = _fixture_server(calls)
+    failed = await _run_sync(integration, client)
+    assert failed.status == "failed" and failed.error_type == "auth"
+    assert calls == [], "an unstamped official slot stops sync before any HTTP call"
+    await client.aclose()
+
+    token_client = _fixture_server(
+        [],
+        token_responses=[
+            httpx.Response(
+                200,
+                json={
+                    "status": 0,
+                    "body": _token_body(access_token="fresh-access", refresh_token="fresh-refresh"),
+                },
+            )
+        ],
+    )
+    provider = _provider(token_client)
+    redirect_uri = "https://app.example/cb"
+    _url, state = await provider.begin_oauth(integration, redirect_uri)
+    pending = await provider._state_store.consume(state)
+    result = await provider.complete_oauth(integration, pending, "code-1")
+    assert result == {"userid": "363"}
+    async with AsyncSessionLocal() as db:
+        payload = await read_credential(db, integration, "oauth2")
+    assert payload["access_token"] == "fresh-access"
+    assert payload["refresh_token"] == "fresh-refresh"
+    assert payload["client_secret"] == CLIENT_SECRET
+    for key, value in official_catalog_binding("withings").items():
+        assert payload[key] == value
+    await token_client.aclose()
+
+
+@pytest.mark.asyncio
 async def test_config_flow_seals_the_secret_and_keeps_user_config_clean(integration):
     from app.extensions.builtin.withings.config_flow import WithingsConfigFlow
 
@@ -1080,7 +1154,11 @@ async def test_config_flow_seals_the_secret_and_keeps_user_config_clean(integrat
         assert "_pending_credential" not in (row.user_config or {}), (
             "the transient slot is stripped before commit"
         )
-        assert await read_credential(db, integration, "oauth2") == {"client_secret": CLIENT_SECRET}
+        withings_binding = official_catalog_binding("withings")
+        assert await read_credential(db, integration, "oauth2") == {
+            "client_secret": CLIENT_SECRET,
+            **withings_binding,
+        }
 
     # Rotation: a new value reseals in place; a blank value keeps the old.
     stored2 = await flow.prepare_for_storage(
@@ -1092,7 +1170,10 @@ async def test_config_flow_seals_the_secret_and_keeps_user_config_clean(integrat
         await flow.store_credentials(db, row, stored2)
         await db.commit()
         payload = await read_credential(db, integration, "oauth2")
-        assert payload["client_secret"] == "rotated-secret"
+        assert payload == {
+            "client_secret": "rotated-secret",
+            **official_catalog_binding("withings"),
+        }
 
     # An update that omits the field (the UI's blank secret) keeps the slot.
     without_secret = {k: v for k, v in validated.items() if k != "withings_client_secret"}
@@ -1114,9 +1195,12 @@ async def test_config_flow_seals_the_secret_and_keeps_user_config_clean(integrat
         )
         await db.commit()
         payload = await read_credential(db, integration, "oauth2")
-    assert set(payload) == {"client_secret", "access_token", "refresh_token"}, (
-        "ONE oauth2 slot carries the whole credential set"
-    )
+    assert set(payload) == {
+        "client_secret",
+        "access_token",
+        "refresh_token",
+        *official_catalog_binding("withings"),
+    }, "ONE oauth2 slot carries the whole credential set"
 
 
 @pytest.mark.asyncio

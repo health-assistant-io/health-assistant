@@ -204,7 +204,13 @@ async def _make_world(
         ).scalar_one()
         await narrow_principal(db, integration, scopes or ["clinical:read"])
         await db.commit()
+    from tests._catalog_testing import grant_official_consent
 
+    await grant_official_consent(
+        tenant_id=tenant_id,
+        user_id=owner_id,
+        extension_id="health-assistant-bridge",
+    )
     return {
         "tenant_id": tenant_id,
         "owner_id": owner_id,

@@ -67,6 +67,7 @@ from app.models.user_integration import UserIntegration
 from app.services.integration.integration_credentials import (
     CredentialError,
     read_credential,
+    read_credential_for_reauthorization,
     revoke_credential,
     seal_credential,
 )
@@ -102,11 +103,16 @@ class WithingsProvider(BaseHealthProvider):
     def _config(self, integration: UserIntegration) -> dict:
         return integration.user_config or {}
 
-    async def _load_slot(self, integration: UserIntegration) -> tuple[Any, dict[str, Any]]:
+    async def _load_slot(
+        self, integration: UserIntegration, *, for_reauthorization: bool = False
+    ) -> tuple[Any, dict[str, Any]]:
         """The ``(row, payload)`` of the sealed ``oauth2`` slot — fail-closed.
 
         A missing, revoked or undecryptable slot raises
         :class:`CredentialError` (charter ``auth``) before any HTTP call.
+        ``for_reauthorization`` relaxes ONLY the official catalog binding check
+        so an unstamped/stale slot can still recover its client secret and be
+        resealed with the current binding after the token exchange.
         """
         from app.core.database import AsyncSessionLocal
         from app.models.user_integration import IntegrationCredential
@@ -123,7 +129,12 @@ class WithingsProvider(BaseHealthProvider):
                 raise CredentialError(
                     "No oauth2 credential is stored for this instance — authorize Withings first."
                 )
-            payload = await read_credential(db, integration, IntegrationCredentialKind.OAUTH2)
+            if for_reauthorization:
+                payload = await read_credential_for_reauthorization(
+                    db, integration, IntegrationCredentialKind.OAUTH2
+                )
+            else:
+                payload = await read_credential(db, integration, IntegrationCredentialKind.OAUTH2)
             return row, payload
 
     async def _live_token(self, integration: UserIntegration) -> str:
@@ -228,7 +239,7 @@ class WithingsProvider(BaseHealthProvider):
         client_id = (pending.get("client_id") or "").strip()
         if not client_id:
             raise ExtensionError("auth", "OAuth state carries no client id.")
-        _row, payload = await self._load_slot(integration)
+        _row, payload = await self._load_slot(integration, for_reauthorization=True)
         client_secret = payload.get("client_secret")
         if not isinstance(client_secret, str) or not client_secret:
             raise CredentialError(

@@ -62,6 +62,7 @@ class SyncResult:
     # into ``integration_sync_state.next_retry_at`` (backoff is data); the
     # beat reads that row instead of a code-embedded cooldown.
     retry_after_seconds: float | None = None
+    missing_capabilities: list[str] | None = None
 
 
 def _declared(provider: Any, capability: str) -> bool:

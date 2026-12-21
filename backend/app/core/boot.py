@@ -138,6 +138,20 @@ async def reconcile_official_catalog_baseline() -> dict:
             return await _reconcile(db)
 
 
+async def backfill_official_credential_bindings() -> dict:
+    """Idempotent boot backfill stamping current official bindings onto
+    pre-H2 unstamped credential rows, under the boot system scope."""
+    from app.core import tenant_context
+    from app.core.database import AsyncSessionLocal
+    from app.services.integration.catalog_baseline_service import (
+        backfill_official_credential_bindings as _backfill,
+    )
+
+    with tenant_context.system_scope("boot:credential-binding-backfill"):
+        async with AsyncSessionLocal() as db:
+            return await _backfill(db)
+
+
 async def verify_official_catalog() -> dict:
     """Startup verification of the signed bundled catalog + baseline snapshot.
 

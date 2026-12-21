@@ -23,6 +23,11 @@ you connect tells you exactly which of these you're granting:
 
 If a capability isn't on the card, the machinery behind it never runs for
 that integration — the platform gates on the declaration, not on probing.
+For bundled official integrations that declaration is also intersected with
+your current-digest recorded consent before every provider action (sync,
+actions, signed webhook/API traffic, chat tools): unchanged capabilities you
+already granted keep working, while a new capability added by an update stops
+execution until you grant it.
 
 ## Where your data goes — and never goes
 
@@ -48,6 +53,11 @@ that integration — the platform gates on the declaration, not on probing.
   connection at creation, shown **once**, and stored encrypted too. If
   one leaks (a lost laptop, a fork), rotate it — the old one dies
   immediately.
+- **Official credential slots are manifest-bound.** Credentials for bundled
+  official integrations are stamped against the bundled manifest digest and
+  declared secret slots; a slot that is unstamped or stale fails closed and
+  asks you to reconnect. Pre-upgrade unstamped slots are repaired on startup;
+  reauthorizing OAuth integrations re-binds the slot to the current manifest.
 - The integration's UUID is an *identifier*, not a credential: a URL
   without a valid signature proves nothing and is rejected.
 

@@ -45,7 +45,11 @@ from app.extensions.builtin.withings.mappers import (
 from app.extensions.errors import ExtensionError
 from app.models.fhir import Observation
 from app.models.telemetry_model import TelemetryDataModel, TelemetryDeviceModel
-from app.services.integration.integration_credentials import read_credential, seal_credential
+from app.services.integration.integration_credentials import (
+    official_catalog_binding,
+    read_credential,
+    seal_credential,
+)
 from app.services.integration.integration_sync_state import flush as flush_cursors
 from app.services.integration.integration_sync_state import hydrate as hydrate_cursors
 from app.services.integration.integration_sync_state import stream_health
@@ -1126,6 +1130,83 @@ async def test_legacy_reauthorize_with_wider_scope_enables_activity_and_sleep():
 
 
 @pytest.mark.asyncio
+async def test_baseline_reconciled_pre_ledger_slot_still_syncs_after_manifest_version_change():
+    from app.extensions.catalog.baseline import load_baseline_snapshot
+    from app.models.extension_catalog_model import CatalogEntryVersion, catalog_entry_version_id
+    from app.models.user_integration import IntegrationCredential
+    from app.services.integration import extension_consent_service as consents
+    from app.services.integration import integration_credentials as creds_module
+    from app.services.integration.integration_credentials import restamp_credential
+
+    previous_config = {
+        "withings_client_id": CLIENT_ID,
+        "withings_userid": "363",
+        "withings_scope": LEGACY_SCOPE,
+        "initial_window_days": 90,
+        "sync_interval": 60,
+    }
+    _tenant, _patient, integration_id = await _make_identity(previous_config, grant_consent=False)
+    integration = await _load_integration(integration_id)
+    baseline = load_baseline_snapshot().extensions["withings"]
+    baseline_version = CatalogEntryVersion(
+        id=catalog_entry_version_id("withings", baseline.manifest_digest),
+        extension_id="withings",
+        version=baseline.version,
+        manifest_digest=baseline.manifest_digest,
+        envelope=dict(baseline.envelope),
+        contract_version=baseline.contract_version,
+        secret_declaration_digest=baseline.secret_declaration_digest,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        updated_at=datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    pre_ledger_payload = {
+        "client_secret": CLIENT_SECRET,
+        "access_token": "pre-ledger-access",
+        "refresh_token": "pre-ledger-refresh",
+        "scope": LEGACY_SCOPE,
+    }
+    snapshot_binding = {
+        "_catalog_binding": "official-t1",
+        "_catalog_manifest_digest": baseline.manifest_digest,
+        "_secret_declaration_digest": baseline.secret_declaration_digest,
+    }
+    async with AsyncSessionLocal() as db:
+        db.add(baseline_version)
+        await db.flush()
+        await consents.create_baseline_grants(
+            db,
+            user_id=integration.user_id,
+            tenant_id=integration.tenant_id,
+            catalog_entry_version=baseline_version,
+        )
+        sealed_blob, kid = creds_module._seal(pre_ledger_payload, context=str(integration.id))
+        db.add(
+            IntegrationCredential(
+                tenant_id=integration.tenant_id,
+                user_integration_id=integration.id,
+                kind="oauth2",
+                sealed_blob=sealed_blob,
+                kid=kid,
+                scopes=[],
+                access_expires_at=datetime.now(UTC) + timedelta(hours=2),
+                refresh_expires_at=datetime.now(UTC) + timedelta(days=30),
+            )
+        )
+        await db.flush()
+        await restamp_credential(db, integration, "oauth2", snapshot_binding)
+        await db.commit()
+
+    client = _fixture_server(measure_body=_measure_body([]))
+    result = await _run_sync(integration, client)
+    assert result.status == "success"
+    async with AsyncSessionLocal() as db:
+        payload = await read_credential(db, integration, "oauth2")
+    assert payload["access_token"] == "pre-ledger-access"
+    assert payload["_catalog_manifest_digest"] == baseline.manifest_digest
+    await client.aclose()
+
+
+@pytest.mark.asyncio
 async def test_upgrade_from_1_0_0_keeps_config_and_credential_without_reconsent():
     from app.extensions.builtin.withings.config_flow import WithingsConfigFlow
 
@@ -1137,13 +1218,13 @@ async def test_upgrade_from_1_0_0_keeps_config_and_credential_without_reconsent(
         "sync_interval": 60,
     }
     integration = await _make_integration(old_config)
-    legacy_payload = {
+    previous_payload = {
         "client_secret": CLIENT_SECRET,
         "access_token": "legacy-access-token",
         "refresh_token": "legacy-refresh-token",
         "scope": LEGACY_SCOPE,
     }
-    await _seal_payload(integration, legacy_payload)
+    await _seal_payload(integration, previous_payload)
 
     created = _epoch(2026, 12, 18, 8, 0, 0)
     calls: list = []
@@ -1174,7 +1255,9 @@ async def test_upgrade_from_1_0_0_keeps_config_and_credential_without_reconsent(
         assert fresh.user_config == old_config, "no config rewrite or surprise fields"
         assert fresh.status.value != "ERROR"
         payload = await read_credential(db, fresh, "oauth2")
-    assert payload == legacy_payload, "sealed credential untouched — no re-consent/rotation"
+    assert payload == {**previous_payload, **official_catalog_binding("withings")}, (
+        "sealed credential untouched — no re-consent/rotation"
+    )
 
     flow = WithingsConfigFlow()
     validated = await flow.validate_input(dict(old_config))

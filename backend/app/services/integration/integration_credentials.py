@@ -128,6 +128,7 @@ async def seal_credential(
     has just re-authorized).
     """
     now = datetime.now(UTC)
+    payload = _stamp_official_binding(integration, payload)
     sealed_blob, kid = _seal(payload, context=str(integration.id))
     row = await _load(db, integration, kind)
     if row is None:
@@ -160,6 +161,30 @@ async def read_credential(
     kind: IntegrationCredentialKind | str,
 ) -> dict[str, Any]:
     """Decrypt and return the credential payload; fail closed when unusable."""
+    row = await _load(db, integration, kind)
+    if row is None:
+        raise CredentialError(f"No {_kind_value(kind)} credential is stored for this instance.")
+    if row.revoked_at is not None:
+        raise CredentialError("The stored credential was revoked — reconnect the source.")
+    payload = _unseal(row.sealed_blob, context=str(integration.id))
+    _validate_official_binding(integration, payload)
+    return payload
+
+
+async def read_credential_for_reauthorization(
+    db: AsyncSession,
+    integration: Any,
+    kind: IntegrationCredentialKind | str,
+) -> dict[str, Any]:
+    """Decrypt a slot for an OAuth reauthorization flow only.
+
+    Reauthorization must recover the stored client secret from a slot whose
+    official catalog binding is unstamped or stale (the pre-upgrade state or a
+    manifest change) so the provider can complete the token exchange and
+    reseal under the current binding. This still fails closed on a missing,
+    revoked or unreadable credential; normal runtime reads and
+    :func:`require_credentials` stay strict.
+    """
     row = await _load(db, integration, kind)
     if row is None:
         raise CredentialError(f"No {_kind_value(kind)} credential is stored for this instance.")
@@ -210,6 +235,47 @@ def is_catalog_stamped(payload: dict[str, Any] | None) -> bool:
     return isinstance(payload, dict) and all(key in payload for key in CATALOG_BINDING_KEYS)
 
 
+def _official_bindings_for_provider(provider: Any) -> list[dict[str, str]] | None:
+    """Accepted official bindings for a bundled provider, or None if non-bundled.
+
+    The current image manifest binding is always accepted. The frozen baseline
+    snapshot binding for the same extension is accepted only as a pre-ledger
+    exception until the slot's next rotation/reauthorization, which stamps the
+    current binding; a baseline-stamped pre-ledger slot keeps working in the
+    meantime.
+    """
+    from app.extensions.catalog.baseline import load_baseline_snapshot, secret_declaration_digest
+    from app.extensions.catalog.parse_catalog import BundledManifest, load_bundled_manifests
+
+    normalized = str(provider).replace("-", "_")
+    extension_id: str | None = None
+    binding: BundledManifest | None = None
+    for candidate_id, candidate in load_bundled_manifests().items():
+        if candidate_id.replace("-", "_") == normalized:
+            extension_id = candidate_id
+            binding = candidate
+            break
+    if binding is None or extension_id is None:
+        return None
+    accepted = [
+        {
+            CATALOG_BINDING_KEY: CATALOG_BINDING_OFFICIAL_T1,
+            CATALOG_MANIFEST_DIGEST_KEY: binding.manifest_digest,
+            SECRET_DECLARATION_DIGEST_KEY: secret_declaration_digest(binding.envelope),
+        }
+    ]
+    baseline = load_baseline_snapshot().extensions.get(extension_id)
+    if baseline is not None:
+        accepted.append(
+            {
+                CATALOG_BINDING_KEY: CATALOG_BINDING_OFFICIAL_T1,
+                CATALOG_MANIFEST_DIGEST_KEY: baseline.manifest_digest,
+                SECRET_DECLARATION_DIGEST_KEY: baseline.secret_declaration_digest,
+            }
+        )
+    return accepted
+
+
 def official_catalog_binding(provider: str) -> dict[str, str]:
     """The official T1 binding extra derived from the bundled manifest.
 
@@ -222,9 +288,15 @@ def official_catalog_binding(provider: str) -> dict[str, str]:
     from app.extensions.catalog.baseline import secret_declaration_digest
     from app.extensions.catalog.parse_catalog import load_bundled_manifests
 
-    extension_id = str(provider).replace("_", "-")
-    binding = load_bundled_manifests().get(extension_id)
-    if binding is None:
+    normalized = str(provider).replace("-", "_")
+    extension_id: str | None = None
+    binding = None
+    for candidate_id, candidate in load_bundled_manifests().items():
+        if candidate_id.replace("-", "_") == normalized:
+            extension_id = candidate_id
+            binding = candidate
+            break
+    if binding is None or extension_id is None:
         raise ExtensionError(
             "invalid",
             f"provider {provider!r} has no bundled manifest binding",
@@ -239,6 +311,36 @@ def official_catalog_binding(provider: str) -> dict[str, str]:
 def official_catalog_binding_for_integration(integration: Any) -> dict[str, str]:
     """The official binding extra for one integration instance."""
     return official_catalog_binding(str(getattr(integration, "provider", "")))
+
+
+def official_catalog_binding_if_bundled(provider: Any) -> dict[str, str] | None:
+    """The current official binding for a bundled provider, else ``None``."""
+    bindings = _official_bindings_for_provider(provider)
+    return bindings[0] if bindings else None
+
+
+def _stamp_official_binding(integration: Any, payload: dict[str, Any]) -> dict[str, Any]:
+    bindings = _official_bindings_for_provider(getattr(integration, "provider", ""))
+    if bindings is None:
+        return dict(payload)
+    return {**payload, **bindings[0]}
+
+
+def _validate_official_binding(integration: Any, payload: dict[str, Any]) -> None:
+    bindings = _official_bindings_for_provider(getattr(integration, "provider", ""))
+    if bindings is None:
+        return
+    if not is_catalog_stamped(payload):
+        raise CredentialError(
+            "The stored credential is missing the official catalog binding — reconnect the source."
+        )
+    for expected in bindings:
+        if all(payload.get(key) == value for key, value in expected.items()):
+            return
+    raise CredentialError(
+        "The stored credential no longer matches the bundled integration manifest — "
+        "reconnect the source."
+    )
 
 
 async def revoke_credential(
@@ -293,7 +395,8 @@ async def require_credentials(db: AsyncSession, integration: Any) -> None:
             refresh_expires_at = row.refresh_expires_at
             if refresh_expires_at is not None and refresh_expires_at <= now:
                 raise CredentialError("The OAuth refresh token expired — reconnect the source.")
-        _unseal(row.sealed_blob, context=str(integration.id))
+        payload = _unseal(row.sealed_blob, context=str(integration.id))
+        _validate_official_binding(integration, payload)
 
 
 async def credentials_summary(db: AsyncSession, integration: Any) -> list[dict[str, Any]]:

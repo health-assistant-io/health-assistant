@@ -18,6 +18,13 @@ from fastapi import HTTPException
 SECRET = "test-secret-value-1234567890"
 
 
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    from app.api.v1.endpoints import integrations as integ
+
+    monkeypatch.setattr(integ, "_guard_runtime_consent", AsyncMock(return_value=None))
+
+
 def _request(headers, method="POST", query="", body=b""):
     request = MagicMock()
     lowered = {k.lower(): v for k, v in headers.items()}
@@ -143,12 +150,8 @@ async def test_different_body_is_not_a_replay():
     ):
         req1 = _call(secret, body=b'{"a":1}')
         req2 = _call(secret, body=b'{"a":2}')
-        await integ.integration_api_proxy(
-            "health_assistant_bridge", str(row.id), "sync", req1, db
-        )
-        await integ.integration_api_proxy(
-            "health_assistant_bridge", str(row.id), "sync", req2, db
-        )
+        await integ.integration_api_proxy("health_assistant_bridge", str(row.id), "sync", req1, db)
+        await integ.integration_api_proxy("health_assistant_bridge", str(row.id), "sync", req2, db)
 
 
 @pytest.mark.asyncio

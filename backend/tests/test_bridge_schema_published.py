@@ -59,6 +59,13 @@ CONFORMANCE_MATRIX_PATH = SCHEMA_PATH.with_name("conformance-matrix.json")
 SECRET = "test-secret-value-1234567890"
 
 
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    from app.api.v1.endpoints import integrations as integ
+
+    monkeypatch.setattr(integ, "_guard_runtime_consent", AsyncMock(return_value=None))
+
+
 def _load_module(path: pathlib.Path, name: str, pkg=None):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
@@ -429,12 +436,7 @@ def test_shipped_entry_points_have_no_hand_declared_wire_types(schema):
         GENERATED_MODELS_PATH.with_name(name)
         for name in ("client.py", "async_client.py", "__init__.py")
     ]
-    ts_index = (
-        GENERATED_MODELS_PATH.parents[2]
-        / "ts-sdk"
-        / "src"
-        / "index.ts"
-    )
+    ts_index = GENERATED_MODELS_PATH.parents[2] / "ts-sdk" / "src" / "index.ts"
     entries = [*python_entries, ts_index]
     for name in schema["components"]:
         hand_declaration = re.compile(

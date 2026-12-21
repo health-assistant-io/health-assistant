@@ -249,6 +249,13 @@ async def ai_rl_ctx():
         )
         db.add(session)
         await db.commit()
+        from tests._catalog_testing import grant_official_consent
+
+        await grant_official_consent(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            extension_id="health-assistant-bridge",
+        )
         return {
             "integration_id": integration_id,
             "api_secret": api_secret,

@@ -138,6 +138,19 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             _abort_or_warn(e, "Official catalog baseline reconciliation")
 
+        # Idempotent credential-binding backfill for instances created after
+        # the baseline marker but before official credential stamping (H2).
+        # Best-effort: a bad slot or transient error never blocks boot.
+        try:
+            backfill_result = await boot.backfill_official_credential_bindings()
+            if backfill_result.get("stamped"):
+                logger.info(
+                    "Official credential binding backfill stamped %d slot(s).",
+                    backfill_result["stamped"],
+                )
+        except Exception as e:
+            logger.error("Official credential binding backfill failed (continuing): %s", e)
+
         # Signed official catalog startup verification (ADR-0089 §2): a
         # bundled-signature/baseline failure is CRITICAL for catalog surfaces
         # (typed unavailable) but must not take the record platform down —

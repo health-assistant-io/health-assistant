@@ -338,6 +338,34 @@ async def run_sync(
                         started_at=started,
                         completed_at=_now(),
                     )
+        from app.services.integration import catalog_service
+
+        try:
+            await catalog_service.require_runtime_consent(
+                db,
+                user_id=integration.user_id,
+                tenant_id=integration.tenant_id,
+                provider=integration.provider,
+                integration_id=integration.id,
+            )
+        except catalog_service.CatalogServiceError as exc:
+            if exc.code == "consent_required":
+                missing = list(exc.details.get("missingCapabilities") or [])
+                await db.rollback()
+                await restore_identity(db, integration)
+                return SyncResult(
+                    status="skipped",
+                    error=(
+                        "Consent is required for all declared capabilities before syncing "
+                        "this integration."
+                    ),
+                    error_type="consent_required",
+                    started_at=started,
+                    completed_at=_now(),
+                    missing_capabilities=missing,
+                )
+            logger.error("Runtime consent check failed for %s: %s", integration.provider, exc)
+            raise
         await require_credentials(db, integration)
         from app.services.integration.integration_principals import (
             provision_for_integration,

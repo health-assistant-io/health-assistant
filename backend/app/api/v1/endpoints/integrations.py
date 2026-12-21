@@ -335,6 +335,21 @@ def _catalog_unavailable_http() -> HTTPException:
     )
 
 
+async def _guard_runtime_consent(db: AsyncSession, integration: Any, domain: str) -> None:
+    """Shared runtime consent gate for every provider-executing HTTP surface."""
+    try:
+        await catalog_service.require_runtime_consent(
+            db,
+            user_id=integration.user_id,
+            tenant_id=integration.tenant_id,
+            provider=domain,
+            integration_id=integration.id,
+        )
+    except catalog_service.CatalogServiceError as exc:
+        await db.rollback()
+        raise _catalog_service_http_error(exc) from None
+
+
 async def _guard_revoked_provider(
     db: AsyncSession,
     integration: Any,
@@ -706,6 +721,7 @@ async def get_integration_consent(
         entry_ctx = await catalog_service.resolve_bundled_entry_context(db, domain)
         return await catalog_service.get_catalog_consent_payload(
             db,
+            tenant_id=current_user.tenant_id,
             user_id=current_user.user_id,
             binding=entry_ctx.binding,
         )
@@ -746,6 +762,7 @@ async def record_integration_consent(
         )
         payload = await catalog_service.get_catalog_consent_payload(
             db,
+            tenant_id=current_user.tenant_id,
             user_id=current_user.user_id,
             binding=entry_ctx.binding,
         )
@@ -855,11 +872,12 @@ async def submit_config_flow(
         instance_uuid = uuid4()
 
     try:
-        await catalog_service.require_catalog_consent(
+        await catalog_service.require_runtime_consent(
             db,
             user_id=current_user.user_id,
             tenant_id=current_user.tenant_id,
-            binding=entry_ctx.binding,
+            provider=domain,
+            integration_id=existing.id if existing is not None else None,
         )
     except catalog_service.CatalogServiceError as exc:
         await db.rollback()
@@ -1040,12 +1058,12 @@ async def _load_enabled_oauth(domain: str, db: AsyncSession, *, current_user: To
     if await is_domain_disabled(db, domain):
         raise HTTPException(status_code=400, detail="Integration is not enabled by system admin.")
     try:
-        entry_ctx = await catalog_service.resolve_bundled_entry_context(db, domain)
-        await catalog_service.require_catalog_consent(
+        await catalog_service.resolve_bundled_entry_context(db, domain)
+        await catalog_service.require_runtime_consent(
             db,
             user_id=current_user.user_id,
             tenant_id=current_user.tenant_id,
-            binding=entry_ctx.binding,
+            provider=domain,
         )
     except catalog_service.CatalogServiceError as exc:
         await db.rollback()
@@ -1650,11 +1668,12 @@ async def resume_integration(
             raise _catalog_service_http_error(exc) from None
     if entry_ctx is not None:
         try:
-            await catalog_service.require_catalog_consent(
+            await catalog_service.require_runtime_consent(
                 db,
                 user_id=current_user.user_id,
                 tenant_id=current_user.tenant_id,
-                binding=entry_ctx.binding,
+                provider=integration.provider,
+                integration_id=integration.id,
             )
         except catalog_service.CatalogServiceError as exc:
             await db.rollback()
@@ -1919,6 +1938,8 @@ async def execute_custom_action(
     if not provider:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
 
+    await _guard_runtime_consent(db, integration, domain)
+
     if not hasattr(provider, "execute_custom_action"):
         raise HTTPException(status_code=400, detail="Provider does not support custom actions")
 
@@ -1983,6 +2004,7 @@ async def execute_notification_action(
     provider = integration_registry.get_provider(domain)
     if provider is None:
         raise HTTPException(status_code=404, detail="Integration provider not loaded")
+    await _guard_runtime_consent(db, integration, domain)
     from app.extensions.registry import integration_registry as _registry
 
     if not _registry.has_capability(getattr(provider, "domain", ""), "notify"):
@@ -2191,6 +2213,8 @@ async def resolve_integration_proposal(
         )
 
     provider = integration_registry.get_provider(integration.provider)
+    if req.action == "approve" and provider is not None:
+        await _guard_runtime_consent(db, integration, integration.provider)
 
     try:
         result = await proposal_svc.resolve_proposal(
@@ -2348,6 +2372,17 @@ async def sync_integration(
                     "open; try again after the probe interval.",
                 },
             )
+        if result.error_type == "consent_required":
+            detail: dict[str, Any] = {
+                "code": "consent_required",
+                "reasonKey": "consent_required",
+                "message": result.error
+                or "Consent is required for all declared capabilities before syncing "
+                "this integration.",
+            }
+            if result.missing_capabilities is not None:
+                detail["missingCapabilities"] = result.missing_capabilities
+            raise HTTPException(status_code=409, detail=detail)
         raise HTTPException(
             status_code=409,
             detail="A sync is already in progress for this integration. Try again in a moment.",
@@ -2617,6 +2652,7 @@ async def integration_webhook(
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
 
     await _guard_revoked_provider(db, integration, domain, machine=True)
+    await _guard_runtime_consent(db, integration, domain)
 
     from app.models.enums import IntegrationSyncErrorClass
     from app.models.user_integration import IntegrationSyncLog
@@ -3025,6 +3061,7 @@ async def integration_api_proxy(
     tenant_context.set_tenant(integration.tenant_id, actor=f"integration:{integration.id}")
 
     await _guard_revoked_provider(db, integration, domain, machine=True)
+    await _guard_runtime_consent(db, integration, domain)
 
     # BRG-028: the signed schema artifact shares the HMAC base path. It is a
     # virtual route (not a ``_ROUTES`` row), so intercept it here — after

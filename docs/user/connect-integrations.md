@@ -41,7 +41,12 @@ No vendor logos or remote assets are loaded — icons are bundled.
    derived only from the bundled integration manifest (capabilities and data
    classes), never from catalog display text. A new capability added by an
    upgrade requires fresh consent; unchanged grants carry over; a denial
-   blocks enabling the integration until it is granted.
+   blocks enabling the integration until it is granted. The current-digest
+   consent is re-checked before every provider action too — sync, custom and
+   notification actions, signed webhook/API traffic and chat tools: an
+   already-active instance stops executing (audited) if an update adds a
+   capability until you grant it, while unchanged capabilities from a baseline
+   keep working.
 3. **Create an instance** — a connection bound to one patient. A user
    with several patients (or several wearable accounts) creates one
    instance each; per-user limits apply per integration.
@@ -103,7 +108,13 @@ instance configuration:
   in place; leaving it blank keeps the current one,
 - **revoking the credential stops the sync immediately** — the instance
   flips to an error state and pulls nothing rather than running
-  unauthenticated. Un-revoke or reconnect to resume.
+  unauthenticated. Un-revoke or reconnect to resume,
+- official integration credential slots are bound to the bundled manifest
+  (digest and declared secret slots); a slot that is unstamped or no longer
+  matches the shipped manifest fails closed and asks you to reconnect.
+  Pre-upgrade unstamped slots are repaired on server startup, and an OAuth
+  reauthorization recovers the stored client secret and re-binds the slot to
+  the current bundled manifest.
 
 ## OAuth connectors (Withings)
 

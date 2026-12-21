@@ -18,12 +18,17 @@ import uuid
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal
 from app.extensions import lifecycle
 from app.extensions.errors import ExtensionError
 from app.models.enums import ExtensionVersionStatus
-from app.models.extension_source_model import ExtensionSource, ExtensionSourceVersion
+from app.models.extension_source_model import (
+    ExtensionConsent,
+    ExtensionSource,
+    ExtensionSourceVersion,
+)
 from app.services.integration import extension_consent_service as consents
 
 
@@ -70,6 +75,7 @@ async def tenant(db_session):
     from tests._auth_helpers import create_user
 
     user = await create_user(full_name="Consent User")
+    db_session.sync_session.info["tenant_id"] = user.tenant_id
     return user.tenant_id
 
 
@@ -81,9 +87,13 @@ async def user_id(tenant):
     return user.id
 
 
-async def _source(db) -> ExtensionSource:
+async def _source(db, extension_id: str = "") -> ExtensionSource:
+    cache = db.sync_session.info.setdefault("test_sources", {})
+    source = cache.get(extension_id)
+    if source is not None:
+        return source
     source = ExtensionSource(
-        tenant_id=None,
+        tenant_id=db.sync_session.info.get("tenant_id"),
         kind="git",
         uri=f"https://git.example.com/ext/{uuid.uuid4().hex[:8]}.git",
         ref_spec='{"strategy": "branch", "value": "main"}',
@@ -92,18 +102,26 @@ async def _source(db) -> ExtensionSource:
     )
     db.add(source)
     await db.flush()
+    cache[extension_id] = source
     return source
 
 
 async def _version(
     db, digest_seed: str, manifest: dict, *, approved: bool
 ) -> ExtensionSourceVersion:
+    source = await _source(db, str(manifest.get("id") or ""))
+    return await _version_on_source(db, source, digest_seed, manifest, approved=approved)
+
+
+async def _version_on_source(
+    db, source: ExtensionSource, digest_seed: str, manifest: dict, *, approved: bool
+) -> ExtensionSourceVersion:
     import hashlib
     import json
 
     digest = hashlib.sha256(digest_seed.encode()).hexdigest()
     version = ExtensionSourceVersion(
-        source_id=(await _source(db)).id,
+        source_id=source.id,
         digest=digest,
         manifest_digest=hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest(),
         envelope=manifest,
@@ -147,7 +165,9 @@ class TestConsentDelta:
         )
         assert [row.capability for row in carried] == ["sync"]
         assert carried[0].version_id == v2.id, "the grant re-binds to the NEW digest"
-        grants = await consents.granted_capabilities(db_session, user_id=user_id, version=v2)
+        grants = await consents.granted_capabilities(
+            db_session, tenant_id=tenant, user_id=user_id, version=v2
+        )
         assert grants == {"sync"}
         assert "push" not in grants, "the added capability stays ungranted until decided"
 
@@ -185,6 +205,142 @@ class TestConsentDelta:
         assert delta["disclosureKey"] == "t3PerimeterDisclosure"
         charter_text = lifecycle.disclosures()["t3PerimeterDisclosure"]
         assert delta["disclosure"] == charter_text
+
+    async def test_system_source_visible_to_all_tenants_but_decisions_scoped(
+        self, db_session, tenant, user_id
+    ):
+        from tests._auth_helpers import create_tenant, create_user
+
+        other_tenant = await create_tenant(name="Other Consent Tenant")
+        other_user = await create_user(full_name="Other Consent User", tenant_id=other_tenant)
+        system_source = ExtensionSource(
+            tenant_id=None,
+            kind="git",
+            uri=f"https://git.example.com/ext/system-{uuid.uuid4().hex[:8]}.git",
+            ref_spec='{"strategy": "branch", "value": "main"}',
+            trust_tier="T3",
+            enabled=True,
+        )
+        db_session.add(system_source)
+        await db_session.flush()
+        v1 = await _version_on_source(
+            db_session,
+            system_source,
+            "sys-v1",
+            _manifest("system-mcp", "1.0.0", ["sync"]),
+            approved=True,
+        )
+        v2 = await _version_on_source(
+            db_session,
+            system_source,
+            "sys-v2",
+            _manifest("system-mcp", "1.1.0", ["sync", "push"]),
+            approved=True,
+        )
+        private_source = ExtensionSource(
+            tenant_id=tenant,
+            kind="git",
+            uri=f"https://git.example.com/ext/private-{uuid.uuid4().hex[:8]}.git",
+            ref_spec='{"strategy": "branch", "value": "main"}',
+            trust_tier="T3",
+            enabled=True,
+        )
+        db_session.add(private_source)
+        await db_session.flush()
+        private_version = await _version_on_source(
+            db_session,
+            private_source,
+            "private-v1",
+            _manifest("private-mcp", "1.0.0", ["sync"]),
+            approved=True,
+        )
+        await consents.record_decisions(
+            db_session,
+            user_id=user_id,
+            tenant_id=tenant,
+            version=v1,
+            decisions={"sync": "granted"},
+            decided_by=None,
+        )
+
+        pending_other = await consents.pending_consents(
+            db_session, user_id=other_user.id, tenant_id=other_tenant
+        )
+        other_pending_ids = {row["versionId"] for row in pending_other}
+        assert str(v1.id) in other_pending_ids, "system-level source is visible to every tenant"
+        assert str(private_version.id) not in other_pending_ids, (
+            "another tenant's source stays invisible"
+        )
+
+        delta_a = await consents.consent_delta(
+            db_session, user_id=user_id, tenant_id=tenant, incoming=v2, running=v1
+        )
+        assert delta_a["capabilitiesUnchanged"] == ["sync"]
+        assert delta_a["keptGrants"] == ["sync"]
+        assert delta_a["requiresReConsent"] is True
+
+        delta_b = await consents.consent_delta(
+            db_session,
+            user_id=other_user.id,
+            tenant_id=other_tenant,
+            incoming=v2,
+            running=v1,
+        )
+        assert delta_b["capabilitiesUnchanged"] == ["sync"]
+        assert delta_b["keptGrants"] == [], "tenant A's grant is not visible to tenant B"
+
+        carried_a = await consents.carry_over_grants(
+            db_session, user_id=user_id, tenant_id=tenant, running=v1, incoming=v2
+        )
+        assert [row.capability for row in carried_a] == ["sync"]
+        assert {row.tenant_id for row in carried_a} == {tenant}
+        carried_b = await consents.carry_over_grants(
+            db_session,
+            user_id=other_user.id,
+            tenant_id=other_tenant,
+            running=v1,
+            incoming=v2,
+        )
+        assert carried_b == [], "tenant B has not consented on the system source yet"
+
+        await consents.record_decisions(
+            db_session,
+            user_id=other_user.id,
+            tenant_id=other_tenant,
+            version=v1,
+            decisions={"sync": "granted"},
+            decided_by=None,
+        )
+        carried_b = await consents.carry_over_grants(
+            db_session,
+            user_id=other_user.id,
+            tenant_id=other_tenant,
+            running=v1,
+            incoming=v2,
+        )
+        assert [row.capability for row in carried_b] == ["sync"]
+        assert {row.tenant_id for row in carried_b} == {other_tenant}
+        assert await consents.granted_capabilities(
+            db_session, tenant_id=tenant, user_id=user_id, version=v2
+        ) == {"sync"}
+        assert await consents.granted_capabilities(
+            db_session, tenant_id=other_tenant, user_id=other_user.id, version=v2
+        ) == {"sync"}
+        v2_rows = (
+            (
+                await db_session.execute(
+                    select(ExtensionConsent).where(ExtensionConsent.version_id == v2.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert {row.tenant_id for row in v2_rows} == {tenant, other_tenant}
+        assert all(
+            (row.tenant_id == tenant and row.user_id == user_id)
+            or (row.tenant_id == other_tenant and row.user_id == other_user.id)
+            for row in v2_rows
+        ), "each tenant's consent rows stay scoped to its own user"
 
 
 class TestRecordDecisions:
@@ -236,7 +392,9 @@ class TestRecordDecisions:
         )
         assert rows[0].decision.value == "denied"
         assert (
-            await consents.granted_capabilities(db_session, user_id=user_id, version=version)
+            await consents.granted_capabilities(
+                db_session, tenant_id=tenant, user_id=user_id, version=version
+            )
             == set()
         )
 
@@ -325,7 +483,9 @@ class TestCapabilityGrantAfterRevocation:
             decisions={"chat-tools": "granted", "secrets": "granted"},
             decided_by=user_id,
         )
-        granted = await consents.granted_capabilities(db_session, user_id=user_id, version=version)
+        granted = await consents.granted_capabilities(
+            db_session, tenant_id=tenant, user_id=user_id, version=version
+        )
         live = capabilities.grant_for_manifest(
             version.envelope, bundled=False, granted_capabilities=granted
         )
@@ -340,7 +500,9 @@ class TestCapabilityGrantAfterRevocation:
             decisions={"chat-tools": "denied"},
             decided_by=user_id,
         )
-        revoked = await consents.granted_capabilities(db_session, user_id=user_id, version=version)
+        revoked = await consents.granted_capabilities(
+            db_session, tenant_id=tenant, user_id=user_id, version=version
+        )
         narrowed = capabilities.grant_for_manifest(
             version.envelope, bundled=False, granted_capabilities=revoked
         )

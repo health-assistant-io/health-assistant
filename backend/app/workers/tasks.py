@@ -601,11 +601,19 @@ async def sync_active_integrations(self):
 
                 result = await run_sync(db, integration, provider, source="background")
                 if result.status == "skipped":
-                    logger.debug(
-                        "Sync skipped (lock held) for %s (user %s)",
-                        integration.provider,
-                        integration.user_id,
-                    )
+                    if result.error_type == "consent_required":
+                        logger.warning(
+                            "Sync skipped (consent required) for %s (user %s): %s",
+                            integration.provider,
+                            integration.user_id,
+                            result.error,
+                        )
+                    else:
+                        logger.debug(
+                            "Sync skipped (lock held) for %s (user %s)",
+                            integration.provider,
+                            integration.user_id,
+                        )
                 elif result.status == "failed":
                     logger.warning(
                         "Sync failed for %s (user %s): %s",

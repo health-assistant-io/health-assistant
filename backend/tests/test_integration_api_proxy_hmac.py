@@ -31,6 +31,13 @@ from app.api.v1.endpoints import integrations as integrations_endpoint
 from app.api.v1.endpoints.integrations import _verify_api_signature
 
 
+@pytest.fixture(autouse=True)
+def _bypass_runtime_consent(monkeypatch):
+    monkeypatch.setattr(
+        integrations_endpoint, "_guard_runtime_consent", AsyncMock(return_value=None)
+    )
+
+
 def _sign(
     secret: str, method: str, path: str, body: bytes = b"", timestamp: int | None = None
 ) -> str:

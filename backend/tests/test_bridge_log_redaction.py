@@ -84,6 +84,13 @@ async def bridge_ctx():
         integration = (
             await db.execute(select(UserIntegration).where(UserIntegration.id == integration_id))
         ).scalar_one()
+    from tests._catalog_testing import grant_official_consent
+
+    await grant_official_consent(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        extension_id="health-assistant-bridge",
+    )
     return {
         "integration": integration,
         "tenant_id": tenant_id,

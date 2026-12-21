@@ -57,7 +57,7 @@ The user's form inputs are saved in the `user_integrations.user_config` JSON col
 Because the system allows multiple instances of the same integration (e.g., configuring two different Webhook endpoints for two different phones), all instance management, deletions, syncs, and custom actions are routed via this `integration_id` (UUID) rather than the generic `domain`.
 
 ### 4. Background Syncing (Polling)
-`celery_app.py` has a periodic beat (every 60 s) that triggers `sync_active_integrations` in `tasks.py`. This task loops through all active `UserIntegration` records whose `integration_sync_state.next_retry_at` gate has passed, loads their specific provider instance, and delegates to `IntegrationSyncService.run_sync` — the shared pipeline that runs (in order): credential gate → pull observations → **ingest funnel** (dedup, biomarker-map, telemetry-split, documents, appointments) → labs (opt-in `lab_report` providers — `pull_labs` through `ingest_labs`, deduped on tenant/patient/code/effective) → catalog proposals (opt-in) → HITL proposals (opt-in) → notifications → push → flush cursors + per-stream health → log → commit. Each integration's per-row `sync_interval` (default 15 min) gates whether the beat actually syncs. The manual Sync Now endpoint (`POST /api/v1/integrations/{id}/sync`) also delegates to `run_sync`.
+`celery_app.py` has a periodic beat (every 60 s) that triggers `sync_active_integrations` in `tasks.py`. This task loops through all active `UserIntegration` records whose `integration_sync_state.next_retry_at` gate has passed, loads their specific provider instance, and delegates to `IntegrationSyncService.run_sync` — the shared pipeline that runs (in order): runtime consent gate (official bundled providers — the current-digest declared capabilities must all be granted; missing consent refuses before any provider work) → credential gate → pull observations → **ingest funnel** (dedup, biomarker-map, telemetry-split, documents, appointments) → labs (opt-in `lab_report` providers — `pull_labs` through `ingest_labs`, deduped on tenant/patient/code/effective) → catalog proposals (opt-in) → HITL proposals (opt-in) → notifications → push → flush cursors + per-stream health → log → commit. Each integration's per-row `sync_interval` (default 15 min) gates whether the beat actually syncs. The manual Sync Now endpoint (`POST /api/v1/integrations/{id}/sync`) also delegates to `run_sync`.
 
 **Per-integration dedup lock (audit C4):** `run_sync` acquires a Redis lock keyed `sync_lock:{integration_id}` via `SET NX EX 600` (sync hard timeout). If the lock can't be acquired (another worker or a manual sync is already running this integration), the sync is SKIPPED — no duplicate writes. The lock is released in a `finally` block; if the process crashes mid-sync, the 600 s TTL expires it. Redis-down degrades gracefully to the legacy always-sync mode but logs a warning.
 
@@ -186,12 +186,26 @@ Adding a connector is an **extension plus rows, never a migration**:
    `etag` or `commit`. The engine hydrates the instance's buffer before the
    run and flushes it in the same transaction — a provider never touches
    `user_config` for state.
-3. Credentials: `services/integrations/integration_credentials.py` seals a payload under the
+3. Credentials: `services/integration/integration_credentials.py` seals a payload under the
    instance id (`seal_credential`), reads it fail-closed (`read_credential`),
    rotates in place under the current key's `_kid` (`rotated_at`) and revokes
-   (`revoke_credential`). A revoked/unreadable/expired credential makes
-   `run_sync` raise the typed `auth` error before any pull — the sync fails
-   closed and the instance flips to `ERROR`. The config-flow seal path is
+   (`revoke_credential`). For bundled official T1 providers, sealing stamps the
+   official catalog binding (`_catalog_binding = official-t1`, manifest digest,
+   secret-declaration digest) into the sealed payload and reads refuse an
+   unstamped or stale official slot with the typed `CredentialError`. The boot
+   backfill (`backfill_official_credential_bindings`, audited
+   `integration.credential_binding_backfill`) idempotently stamps current
+   bindings onto pre-H2 unstamped readable slots while skipping revoked and
+   unreadable slots; baseline-reconciled pre-ledger slots stamped with the frozen
+   baseline binding are accepted only until their next rotation/reauthorization,
+   which stamps the current binding. OAuth `complete_oauth` may use the
+   narrowly named `read_credential_for_reauthorization` to recover a client
+   secret from a stale/unstamped slot (still failing closed on missing, revoked
+   or unreadable credentials) and reseals current bindings; normal runtime
+   reads/`require_credentials` stay strict and non-bundled/imported providers
+   are unaffected. A revoked/unreadable/expired credential makes `run_sync`
+   raise the typed `auth` error before any pull — the sync fails closed and the
+   instance flips to `ERROR`. The config-flow seal path is
    `store_credentials` (called after the instance row exists, before commit).
 4. OAuth connectors (the Withings pattern): the config flow sets
    `is_oauth = True` and the provider overrides `begin_oauth` /
@@ -499,9 +513,10 @@ never the envelope, credentials or raw remote text. Audit actions on
 `integration_catalog`: `source_updated`, `refreshed`, `refresh_failed`,
 `state_cap_refused`, `imported`, `import_forced`, `reset`; integration
 lifecycle actions: `integration.catalog_install`, `integration.consent_recorded`,
-`integration.consent_baseline`, `integration.credential_baseline_stamp`,
-`integration.enable`, `integration.pause`, `integration.uninstall`,
-`integration.revoked_disable`.
+`integration.consent_baseline`, `integration.sync_consent_required`,
+`integration.credential_baseline_stamp`,
+`integration.credential_binding_backfill`, `integration.enable`,
+`integration.pause`, `integration.uninstall`, `integration.revoked_disable`.
 
 **Scenario table.**
 
@@ -715,6 +730,22 @@ The bundled install flow is **Details → Permissions → Configure → Done**:
    instances (no reactivation bypass). Custom and notification actions require
    an `ACTIVE` instance (`409 integration_not_active`; revoked still answers
    `integration_revoked`).
+8. The current-digest consent gate is re-applied at runtime for official
+   bundled providers on every provider-executing surface — `run_sync` before
+   the credential gate/pull, custom/notification actions, signed
+   webhook/API-proxy routes after their HMAC/revocation checks, approved
+   proposal callbacks and chat tool exposure (unsigned minimal `GET /status`
+   and disconnect/revoke cleanup remain callable). Baseline-reconciled
+   instances pass for their unchanged/frozen capabilities, while a manifest
+   that adds (or removed-then-re-adds) a capability refuses with the typed
+   `consent_required` outcome (audited PHI-free `integration.sync_consent_required`,
+   HTTP surfaces answer `409` with `missingCapabilities`, manual sync answers
+   `409 consent_required`) until the missing capability is granted. Config-flow
+   updates also require the target instance's provider to match the domain and
+   the same consent gate. The same canonical carry-over/effective-decision
+   helper backs the official catalog and imported consent lanes; imported
+   history is scoped to the version's source and owning tenant and consent-row
+   reads/writes are tenant-scoped.
 
 ### Diagnostics
 
@@ -789,7 +820,18 @@ tampered re-import cannot touch it.
 (`granted | denied`). Consent binds to a manifest **digest** via the
 version row, so an upgraded extension re-prompts for what is new while
 unchanged capabilities carry their grants forward as new rows (the
-browser-permission model). The surface contract:
+browser-permission model). Both the imported lane and the official catalog
+lane resolve effective decisions/carry-over through the one canonical helper in
+`extension_consent_service` (current explicit row wins; unchanged declared
+capabilities inherit the most recent prior decision across the content-version
+history; a removed-then-re-added capability needs fresh consent; an explicit
+denial is never resurrected as a grant; imported history is scoped to the
+incoming version's `source_id` and owning tenant — or a system-level source
+with `tenant_id IS NULL`, which is shared content visible to every tenant —
+while every consent row remains strictly tenant-scoped). The surface contract
+also resolves each version through its owning `ExtensionSource`: a
+foreign-tenant source version is a typed `404 not_found` before any delta or
+decision write, while same-tenant and system-level sources are allowed:
 
 - `GET /api/v1/integrations/consents/pending` — approved versions the user
   has not decided on;
@@ -828,8 +870,11 @@ object:
 
 - **T0** is declarative data only — no capabilities, no permissions, no
   code, no database handle.
-- **T1** (bundled, reviewed) gets exactly its declared capabilities and
-  data classes; the engine calls only what the grant allows, so a provider
+- **T1** (bundled, reviewed) gets its declared capabilities and data classes
+  intersected with the user's current-digest recorded consent at runtime (the
+  boot baseline reconciliation supplies unchanged/frozen pre-ledger grants;
+  a manifest that adds a capability requires fresh consent before it is
+  exercised), and the engine calls only what the grant allows, so a provider
   method that is not declared is never invoked (declaration, not display).
 - **T2** (imported + `entry`) gets the declared set **intersected with the
   granted consents**; a capability the user never granted is not in the

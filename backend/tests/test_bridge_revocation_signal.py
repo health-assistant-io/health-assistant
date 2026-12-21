@@ -235,9 +235,7 @@ async def test_integration_delete_delivers_access_revoked_to_the_device(world, m
     async def _record(target, payload):
         sent.append((target.device_id, payload))
 
-    monkeypatch.setattr(
-        "app.services.notifications.mobile_push_service.send_unifiedpush", _record
-    )
+    monkeypatch.setattr("app.services.notifications.mobile_push_service.send_unifiedpush", _record)
     monkeypatch.setattr("app.workers.tasks.deliver_notification.delay", lambda *a, **k: None)
 
     async with AsyncSessionLocal() as db:
@@ -332,9 +330,7 @@ async def test_delete_retires_only_the_deleted_integrations_target(world, monkey
     async def _record(target, payload):
         sent.append(target.device_id)
 
-    monkeypatch.setattr(
-        "app.services.notifications.mobile_push_service.send_unifiedpush", _record
-    )
+    monkeypatch.setattr("app.services.notifications.mobile_push_service.send_unifiedpush", _record)
     monkeypatch.setattr("app.workers.tasks.deliver_notification.delay", lambda *a, **k: None)
 
     async with AsyncSessionLocal() as db:
@@ -383,6 +379,13 @@ async def test_auth_error_transition_emits_access_revoked_once(world):
     from app.models.user_integration import IntegrationStatus
     from app.services import integration_sync_service as svc
     from app.services.integration import integration_credentials as creds
+    from tests._catalog_testing import grant_official_consent
+
+    await grant_official_consent(
+        tenant_id=world["tenant_id"],
+        user_id=world["owner_id"],
+        extension_id="health-assistant-bridge",
+    )
 
     async def _revoked(_db, _integration):
         raise ExtensionError("auth", "upstream revoked the token")
@@ -391,15 +394,11 @@ async def test_auth_error_transition_emits_access_revoked_once(world):
         async with AsyncSessionLocal() as db:
             row = (
                 await db.execute(
-                    select(UserIntegration).where(
-                        UserIntegration.id == world["integration_id"]
-                    )
+                    select(UserIntegration).where(UserIntegration.id == world["integration_id"])
                 )
             ).scalar_one()
             with (
-                patch.object(
-                    svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))
-                ),
+                patch.object(svc, "_try_acquire_lock", AsyncMock(return_value=(True, "test-lock"))),
                 patch.object(svc, "_release_lock", AsyncMock()),
                 patch.object(creds, "require_credentials", _revoked),
             ):

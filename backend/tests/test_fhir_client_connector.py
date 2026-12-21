@@ -42,6 +42,7 @@ from app.models.fhir import Observation
 from app.models.fhir.patient import DiagnosticReport
 from app.services.integration.integration_credentials import (
     CredentialError,
+    official_catalog_binding,
     read_credential,
     revoke_credential,
     seal_credential,
@@ -221,6 +222,14 @@ async def _make_identity(config: dict, *, provider: str = "fhir_client"):
             )
         )
         await db.commit()
+    if provider == "fhir_client":
+        from tests._catalog_testing import grant_official_consent
+
+        await grant_official_consent(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            extension_id="fhir-client",
+        )
     return tenant_id, patient_id, integration_id
 
 
@@ -651,7 +660,11 @@ async def test_config_flow_seals_the_key_and_keeps_user_config_clean(integration
         assert "_pending_credential" not in (row.user_config or {}), (
             "the transient slot is stripped before commit"
         )
-        assert await read_credential(db, integration, "api_key") == {"api_key": "tok-secret-1"}
+        fhir_binding = official_catalog_binding("fhir_client")
+        assert await read_credential(db, integration, "api_key") == {
+            "api_key": "tok-secret-1",
+            **fhir_binding,
+        }
 
     # Rotation: a new value reseals in place; a blank value keeps the old.
     stored2 = await flow.prepare_for_storage(
@@ -661,14 +674,20 @@ async def test_config_flow_seals_the_key_and_keeps_user_config_clean(integration
         row = await _load_integration_in(db, integration.id)
         await flow.store_credentials(db, row, stored2)
         await db.commit()
-        assert await read_credential(db, integration, "api_key") == {"api_key": "tok-secret-2"}
+        assert await read_credential(db, integration, "api_key") == {
+            "api_key": "tok-secret-2",
+            **fhir_binding,
+        }
 
     # An update that omits the field (the UI's blank token) keeps the slot.
     without_key = {k: v for k, v in validated.items() if k != "api_key"}
     stored3 = await flow.prepare_for_storage(without_key, context=str(integration.id))
     assert "_pending_credential" not in stored3, "blank token on update keeps the sealed slot"
     async with AsyncSessionLocal() as db:
-        assert await read_credential(db, integration, "api_key") == {"api_key": "tok-secret-2"}
+        assert await read_credential(db, integration, "api_key") == {
+            "api_key": "tok-secret-2",
+            **fhir_binding,
+        }
 
 
 @pytest.mark.asyncio
