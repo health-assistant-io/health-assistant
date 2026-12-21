@@ -13,6 +13,8 @@ from app.extensions.catalog.canonical import canonical_bytes, loads_strict
 from app.models.audit_model import AuditEvent
 from app.models.extension_catalog_model import load_or_create_catalog_state
 from app.services.integration import catalog_service
+from app.services.integration.catalog import fetch as catalog_fetch
+from app.services.integration.catalog import state as catalog_state
 from app.workers import tasks as worker_tasks
 from app.workers.celery_app import celery_app
 from tests._catalog_testing import clear_catalog_state, shipped_envelope_dict
@@ -139,7 +141,7 @@ async def test_worker_gates_non_remote_source_and_releases_lock():
             AsyncMock(return_value=(True, "tok-bundled")),
         ),
         patch.object(catalog_service, "release_catalog_refresh_lock", release),
-        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(catalog_fetch, "_fetch_catalog_document", fetch),
         patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
     ):
         await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)
@@ -186,7 +188,7 @@ async def test_worker_failure_keeps_last_good_and_audits_refresh_failed():
         ),
         patch.object(catalog_service, "release_catalog_refresh_lock", release),
         patch.object(
-            catalog_service,
+            catalog_fetch,
             "_fetch_catalog_document",
             AsyncMock(
                 return_value=(
@@ -234,7 +236,7 @@ async def test_worker_respects_refresh_interval_minutes(monkeypatch):
     from datetime import UTC, datetime
 
     clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
-    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    monkeypatch.setattr(catalog_state, "_utc_now", lambda: clock[0])
     async with AsyncSessionLocal() as setup:
         row = await load_or_create_catalog_state(setup)
         row.source = {
@@ -267,7 +269,7 @@ async def test_worker_respects_refresh_interval_minutes(monkeypatch):
             AsyncMock(return_value=(True, "tok-interval-1")),
         ),
         patch.object(catalog_service, "release_catalog_refresh_lock", release),
-        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(catalog_fetch, "_fetch_catalog_document", fetch),
         patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
     ):
         await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)
@@ -295,7 +297,7 @@ async def test_worker_respects_refresh_interval_minutes(monkeypatch):
             AsyncMock(return_value=(True, "tok-interval-2")),
         ),
         patch.object(catalog_service, "release_catalog_refresh_lock", release),
-        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(catalog_fetch, "_fetch_catalog_document", fetch),
         patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
     ):
         await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)
@@ -314,7 +316,7 @@ async def test_worker_refresh_interval_tolerates_beat_boundary_drift(monkeypatch
     from datetime import UTC, datetime
 
     clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
-    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    monkeypatch.setattr(catalog_state, "_utc_now", lambda: clock[0])
     async with AsyncSessionLocal() as setup:
         row = await load_or_create_catalog_state(setup)
         row.source = {
@@ -348,7 +350,7 @@ async def test_worker_refresh_interval_tolerates_beat_boundary_drift(monkeypatch
             AsyncMock(return_value=(True, "tok-boundary")),
         ),
         patch.object(catalog_service, "release_catalog_refresh_lock", release),
-        patch.object(catalog_service, "_fetch_catalog_document", fetch),
+        patch.object(catalog_fetch, "_fetch_catalog_document", fetch),
         patch.object(worker_tasks, "get_async_session", return_value=(session, None)),
     ):
         await worker_tasks.refresh_integration_catalog.__wrapped__.__wrapped__(None)

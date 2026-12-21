@@ -24,6 +24,10 @@ from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
 from app.services.integration import catalog_service
+from app.services.integration.catalog import audit as catalog_audit
+from app.services.integration.catalog import constants as catalog_constants
+from app.services.integration.catalog import fetch as catalog_fetch
+from app.services.integration.catalog import state as catalog_state
 from tests._catalog_testing import (
     NOW,
     TEST_KEY_ID,
@@ -207,7 +211,7 @@ async def test_bundled_failure_is_critical_unavailable_and_startup_status(monkey
             "catalog_signature_invalid", "no signature verified"
         )
 
-    monkeypatch.setattr(catalog_service, "_load_bundled_verified", _boom)
+    monkeypatch.setattr(catalog_state, "_load_bundled_verified", _boom)
     async with AsyncSessionLocal() as db:
         with pytest.raises(catalog_service.CatalogServiceError) as exc:
             await catalog_service.load_effective_catalog(db, now=NOW)
@@ -1039,7 +1043,7 @@ async def test_guarded_fetch_refuses_off_host_redirects():
 async def test_persistent_host_rate_limiter_throttles_consecutive_refreshes(monkeypatch):
     clock = [100.0]
     limiter = polite_http.HostRateLimiter(requests_per_minute=4, clock=lambda: clock[0])
-    monkeypatch.setattr(catalog_service, "CATALOG_RATE_LIMITER", limiter)
+    monkeypatch.setattr(catalog_constants, "CATALOG_RATE_LIMITER", limiter)
     sleeps: list[float] = []
 
     async def fake_sleep(seconds: float) -> None:
@@ -1078,7 +1082,7 @@ async def test_slow_fetch_does_not_block_source_update_and_discards_stale_fetch(
         return ("error", {"code": "unreachable", "message": "catalog source is unreachable"})
 
     new_url = "https://catalog-new.example.test/integrations.json"
-    with patch.object(catalog_service, "_fetch_catalog_document", side_effect=slow_fetch):
+    with patch.object(catalog_fetch, "_fetch_catalog_document", side_effect=slow_fetch):
 
         async def run_refresh():
             async with AsyncSessionLocal() as db:
@@ -1291,7 +1295,7 @@ async def test_required_audit_failure_rolls_back_source_and_import():
         await db.commit()
 
     with patch.object(
-        catalog_service,
+        catalog_audit,
         "log_audit_action",
         AsyncMock(side_effect=RuntimeError("audit storage failure")),
     ):

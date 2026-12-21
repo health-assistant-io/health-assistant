@@ -43,9 +43,7 @@ from app.models.user_integration import (
     UserIntegration,
 )
 from app.schemas.user import TokenData
-from app.services.integration import (
-    catalog_service,
-)
+from app.services.integration import catalog_service
 from app.services.integration import (
     extension_consent_service as consents,
 )
@@ -55,6 +53,7 @@ from app.services.integration import (
 from app.services.integration import (
     integration_sync_state as sync_state,
 )
+from app.services.integration.catalog import state as catalog_state
 from app.services.integration.sync_support import SyncResult
 from tests._catalog_testing import (
     NOW,
@@ -1976,7 +1975,7 @@ async def test_runtime_consent_refuses_added_bundled_capability_until_granted(wo
         capabilities=tuple(added_caps),
         envelope={**dict(base.envelope), "version": "3.0.1", "capabilities": added_caps},
     )
-    monkeypatch.setattr(catalog_service, "_load_bundled_bindings", lambda: {"dev-dummy": mutated})
+    monkeypatch.setattr(catalog_state, "_load_bundled_bindings", lambda: {"dev-dummy": mutated})
     monkeypatch.setattr(
         integration_registry,
         "has_capability",
@@ -2091,7 +2090,7 @@ async def _seed_added_capability_world(
         capabilities=tuple(new_caps),
         envelope={**dict(base.envelope), "version": "9.9.9", "capabilities": new_caps},
     )
-    monkeypatch.setattr(catalog_service, "_load_bundled_bindings", lambda: {extension_id: mutated})
+    monkeypatch.setattr(catalog_state, "_load_bundled_bindings", lambda: {extension_id: mutated})
     integration_id = await make_integration(
         tenant_id=owner["tenant_id"],
         user_id=owner["user_id"],

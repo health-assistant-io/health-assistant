@@ -17,6 +17,8 @@ from app.models.audit_model import AuditEvent
 from app.models.enums import Role
 from app.models.extension_catalog_model import load_or_create_catalog_state
 from app.services.integration import catalog_service
+from app.services.integration.catalog import fetch as catalog_fetch
+from app.services.integration.catalog import state as catalog_state
 from tests._auth_helpers import make_user_headers
 from tests._catalog_testing import (
     clear_catalog_state,
@@ -319,7 +321,7 @@ async def test_admin_refresh_lock_held_not_configured_and_failure_keep_last_good
         before_envelope = canonical_bytes(row.state["envelope"])
 
     monkeypatch.setattr(
-        catalog_service,
+        catalog_fetch,
         "_fetch_catalog_document",
         AsyncMock(
             return_value=(
@@ -350,7 +352,7 @@ async def test_admin_refresh_success_and_oversize_audit(
     async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
 ):
     clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
-    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    monkeypatch.setattr(catalog_state, "_utc_now", lambda: clock[0])
     updated = await async_client.post(
         "/api/v1/admin/integrations/catalog/source",
         json={
@@ -371,7 +373,7 @@ async def test_admin_refresh_success_and_oversize_audit(
     release_mock = AsyncMock()
     monkeypatch.setattr(catalog_service, "release_catalog_refresh_lock", release_mock)
     monkeypatch.setattr(
-        catalog_service,
+        catalog_fetch,
         "_fetch_catalog_document",
         AsyncMock(
             return_value=(
@@ -407,7 +409,7 @@ async def test_admin_refresh_success_and_oversize_audit(
         AsyncMock(return_value=(True, "token-3")),
     )
     monkeypatch.setattr(
-        catalog_service,
+        catalog_fetch,
         "_fetch_catalog_document",
         AsyncMock(
             return_value=(
@@ -437,7 +439,7 @@ async def test_admin_refresh_min_interval_throttles_rapid_calls(
     async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
 ):
     clock = [datetime(2026, 12, 20, 12, 0, tzinfo=UTC)]
-    monkeypatch.setattr(catalog_service, "_utc_now", lambda: clock[0])
+    monkeypatch.setattr(catalog_state, "_utc_now", lambda: clock[0])
     updated = await async_client.post(
         "/api/v1/admin/integrations/catalog/source",
         json={
@@ -461,7 +463,7 @@ async def test_admin_refresh_min_interval_throttles_rapid_calls(
             },
         )
     )
-    monkeypatch.setattr(catalog_service, "_fetch_catalog_document", fetch)
+    monkeypatch.setattr(catalog_fetch, "_fetch_catalog_document", fetch)
     acquire = AsyncMock(side_effect=[(True, "tok-a"), (True, "tok-b"), (True, "tok-c")])
     release = AsyncMock()
     monkeypatch.setattr(catalog_service, "acquire_catalog_refresh_lock", acquire)
@@ -497,12 +499,12 @@ async def test_offline_import_is_effective_from_bundled_and_after_reset(
     async_client: AsyncClient, system_admin_headers: dict[str, str], monkeypatch
 ):
     test_anchor = combined_anchor()
-    original_load = catalog_service.load_verified_catalog
+    original_load = catalog_state.load_verified_catalog
 
     def _load_with_test_anchor(source, anchor=None, **kwargs):
         return original_load(source, test_anchor if anchor is None else anchor, **kwargs)
 
-    monkeypatch.setattr(catalog_service, "load_verified_catalog", _load_with_test_anchor)
+    monkeypatch.setattr(catalog_state, "load_verified_catalog", _load_with_test_anchor)
     raw, signed = signed_document(
         catalog_version="2026-12-20.42", generated_at="2026-12-20T06:00:00Z"
     )
@@ -593,7 +595,7 @@ async def test_admin_refresh_source_changed_during_fetch_returns_typed_409(
         return ("error", {"code": "unreachable", "message": "unreachable"})
 
     monkeypatch.setattr(
-        catalog_service,
+        catalog_fetch,
         "_fetch_catalog_document",
         AsyncMock(side_effect=_flip_source_while_fetching),
     )

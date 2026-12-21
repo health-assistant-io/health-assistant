@@ -42,6 +42,7 @@ from app.models.tenant_model import TenantModel
 from app.models.user_integration import UserIntegration
 from app.models.user_model import UserModel
 from app.services.integration import catalog_service
+from app.services.integration.catalog import state as catalog_state
 from tests._catalog_testing import clear_catalog_state, revocation_record
 from tests._principal_helpers import narrow_principal
 
@@ -527,7 +528,7 @@ async def test_catalog_unavailable_is_typed_without_raw_error_detail(monkeypatch
                 "catalog_signature_invalid", "raw-remote-error-detail-must-not-leak"
             )
 
-        monkeypatch.setattr(catalog_service, "_load_bundled_verified", _boom)
+        monkeypatch.setattr(catalog_state, "_load_bundled_verified", _boom)
         with pytest.raises(BridgeError) as excinfo:
             await _provider_catalog(ctx)
         assert (excinfo.value.status_code, excinfo.value.code) == (

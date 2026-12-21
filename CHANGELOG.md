@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Integration catalog service split into internal modules; no behavior
+  change.** The implementation behind
+  `backend/app/services/integration/catalog_service.py` moved into the sibling
+  `services/integration/catalog/` package (source/verification, guarded fetch,
+  refresh/import, revocations, consent, payload and locks) while
+  `catalog_service.py` stays the compatibility facade with the same public and
+  private names, error codes, audit payloads and serialization.
 - **Bridge route metadata is declarative and CGM error mapping is table-driven.**
   The health-assistant bridge now defines its API routes as one frozen
   descriptor table (`BRIDGE_ROUTES`) in the provider; dispatch rows, per-route
