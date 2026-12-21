@@ -340,6 +340,20 @@ def test_cgm_flag_defaults_off_and_contract_registration():
     assert ("GET", "analytics/cgm", "_read_cgm_analytics") in provider_mod._ROUTES
 
 
+def test_cgm_error_map_preserves_known_codes_and_defaults_unknown_to_validation():
+    for code in (
+        "cgm_invalid_window",
+        "cgm_invalid_thresholds",
+        "cgm_invalid_timezone",
+        "cgm_biomarker_not_glucose",
+        "cgm_reading_limit_exceeded",
+    ):
+        error = provider_mod._cgm_bridge_error(code, "detail")
+        assert (error.status_code, error.code, str(error)) == (400, code, "detail")
+    unknown = provider_mod._cgm_bridge_error("cgm_unknown", "detail")
+    assert (unknown.status_code, unknown.code, str(unknown)) == (400, "validation", "detail")
+
+
 def test_schema_publishes_cgm_route_query_component_and_error_codes():
     schema = json.loads(SCHEMA_PATH.read_text())
     route = next(

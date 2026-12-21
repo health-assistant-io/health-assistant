@@ -11,6 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Bridge route metadata is declarative and CGM error mapping is table-driven.**
+  The health-assistant bridge now defines its API routes as one frozen
+  descriptor table (`BRIDGE_ROUTES`) in the provider; dispatch rows, per-route
+  kill-switches, patient-read permissions, the `bridge_features` vocabulary
+  and `surface_flags` are derived from it with duplicate route/handler
+  validation, keeping the serialized `/status` and schema output unchanged.
+  The bridge CGM analytics route now maps `CGMQueryError` codes through one
+  shared lookup table with the same typed 400 codes and messages.
+
 ## [v0.18.1] - 2026-12-21
 
 ### Fixed
