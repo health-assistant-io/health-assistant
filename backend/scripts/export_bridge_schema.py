@@ -13,7 +13,7 @@ Extraction sources (all live code):
   - ``provider._ROUTES``            → routes, methods, path templates
   - pydantic models the handlers parse / dump → request/response components
   - ``provider.BRIDGE_FEATURES``    → the feature-flag handshake vocabulary
-  - ``BridgeError(...)`` literals   → the closed typed error vocabulary
+  - ``BridgeError(...)`` literals + ``BRIDGE_TABLE_ERRORS`` → the closed typed error vocabulary
   - ``query_params.get(...)``       → per-route query parameter names
   - ``ai/flow_events*.py`` builders → the SSE stream event vocabulary + frames
   - ``ai/assistance/turns.py``      → SSE transport facts (headers, keep-alive,
@@ -284,6 +284,14 @@ def _bridge_error_vocabulary(provider_cls):
             codes.setdefault(code, [])
             if status not in codes[code]:
                 codes[code].append(status)
+    # Table-driven BridgeError sites: the provider's BRIDGE_TABLE_ERRORS maps
+    # an incoming code to (status, bridge error code) with no literal
+    # BridgeError call at the raise point.
+    provider_module = inspect.getmodule(provider_cls)
+    for status, code in getattr(provider_module, "BRIDGE_TABLE_ERRORS", {}).values():
+        codes.setdefault(code, [])
+        if status not in codes[code]:
+            codes[code].append(status)
     # Proxy-enforced codes (no provider BridgeError site): the BRG-011 replay
     # guard in integration_api_proxy answers 401 `replay`, and the instance
     # resolution answers 404 (deleted) / 403 (disabled) `integration_revoked`
