@@ -2712,6 +2712,7 @@
     "sessions_title": "Aktive Sitzungen",
     "sessions_desc": "Geräte, auf denen du derzeit angemeldet bist. Wenn du eine Sitzung widerrufst, wird das betreffende Gerät abgemeldet.",
     "sessions_empty": "Keine weiteren aktiven Sitzungen.",
+    "sessions_load_error": "Aktive Sitzungen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
     "sessions_unknown_device": "Unbekanntes Gerät",
     "sessions_current": "Dieses Gerät",
     "sessions_signed_in": "Angemeldet",

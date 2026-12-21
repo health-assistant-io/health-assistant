@@ -49,6 +49,7 @@ function Security() {
   const [showDisable, setShowDisable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sessions, setSessions] = useState<UserSession[] | null>(null);
+  const [sessionsError, setSessionsError] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
 
@@ -75,10 +76,15 @@ function Security() {
 
   const loadSessions = useCallback(async () => {
     try {
-      setSessions(await listMySessions());
+      const rows = await listMySessions();
+      setSessions(rows);
+      setSessionsError(false);
     } catch (err) {
       console.error('Failed to load sessions:', err);
-      setSessions([]);
+      // First failure stops the spinner; a later failure keeps the rows that
+      // are already on screen and shows the alert beside them.
+      setSessions((current) => current ?? []);
+      setSessionsError(true);
     }
   }, []);
 
@@ -414,33 +420,68 @@ function Security() {
         <div className="flex items-center justify-center py-4 text-gray-400">
           <Loader2 className="w-4 h-4 animate-spin" />
         </div>
+      ) : sessionsError && sessionRows.length === 0 ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900/40 dark:bg-red-900/10"
+        >
+          <p className="text-sm text-red-700 dark:text-red-400">
+            {t('settings.sessions_load_error', 'Could not load active sessions. Please try again.')}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadSessions()}
+            className="shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 dark:border-red-900/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
+          >
+            {t('common.retry', 'Retry')}
+          </button>
+        </div>
       ) : (
-        <AccountSessionList
-          rows={sessionRows}
-          onRevoke={revokeSessionById}
-          busyId={revoking ?? undefined}
-          labels={{
-            current: t('settings.sessions_current', 'This device'),
-            revoke: t('settings.sessions_revoke', 'Revoke'),
-            revoking: t('settings.sessions_revoking', 'Revoking…'),
-            empty: t('settings.sessions_empty', 'No other active sessions.'),
-          }}
-          headerAction={
-            sessions.length > 1 ? (
+        <>
+          {sessionsError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 dark:border-red-900/40 dark:bg-red-900/10"
+            >
+              <p className="text-sm text-red-700 dark:text-red-400">
+                {t('settings.sessions_load_error', 'Could not load active sessions. Please try again.')}
+              </p>
               <button
                 type="button"
-                onClick={revokeOthers}
-                disabled={revokingOthers}
-                className="shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-dark-border text-gray-600 dark:text-dark-muted hover:bg-gray-50 dark:hover:bg-dark-border disabled:opacity-50"
-                data-testid="sessions-revoke-others"
+                onClick={() => void loadSessions()}
+                className="shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 dark:border-red-900/40 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
               >
-                {revokingOthers
-                  ? t('settings.sessions_revoking', 'Revoking…')
-                  : t('settings.sessions_revoke_others', 'Sign out others')}
+                {t('common.retry', 'Retry')}
               </button>
-            ) : undefined
-          }
-        />
+            </div>
+          )}
+          <AccountSessionList
+            rows={sessionRows}
+            onRevoke={revokeSessionById}
+            busyId={revoking ?? undefined}
+            labels={{
+              current: t('settings.sessions_current', 'This device'),
+              revoke: t('settings.sessions_revoke', 'Revoke'),
+              revoking: t('settings.sessions_revoking', 'Revoking…'),
+              empty: t('settings.sessions_empty', 'No other active sessions.'),
+            }}
+            headerAction={
+              sessions.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={revokeOthers}
+                  disabled={revokingOthers || sessionsError}
+                  className="shrink-0 px-3 py-1.5 text-xs font-bold rounded-lg border border-gray-200 dark:border-dark-border text-gray-600 dark:text-dark-muted hover:bg-gray-50 dark:hover:bg-dark-border disabled:opacity-50"
+                  data-testid="sessions-revoke-others"
+                >
+                  {revokingOthers
+                    ? t('settings.sessions_revoking', 'Revoking…')
+                    : t('settings.sessions_revoke_others', 'Sign out others')}
+                </button>
+              ) : undefined
+            }
+          />
+        </>
       )}
     </div>
   );

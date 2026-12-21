@@ -226,3 +226,68 @@ describe('Security page — active sessions', () => {
     );
   });
 });
+
+describe('Security page — session load failure', () => {
+  const MFA_STATUS = { data: { enabled: false, enforced: false, pending: false } };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('shows a generic alert with retry instead of the empty state, then loads rows on retry', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const rawDetail = 'database password rotated: secret internal detail';
+    let sessionsAttempts = 0;
+    apiGet.mockImplementation((url: string) => {
+      if (url === '/me/sessions') {
+        sessionsAttempts += 1;
+        return sessionsAttempts === 1
+          ? Promise.reject({ response: { status: 500, data: { detail: rawDetail } } })
+          : Promise.resolve({ data: SESSIONS });
+      }
+      return Promise.resolve(MFA_STATUS);
+    });
+
+    setup();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not load active sessions. Please try again.');
+    expect(alert.textContent).not.toContain(rawDetail);
+    expect(screen.queryByText('No other active sessions.')).toBeNull();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Firefox on Linux')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(screen.getByTestId('sessions-revoke-others')).toBeTruthy();
+    expect(sessionsAttempts).toBe(2);
+    errorSpy.mockRestore();
+  });
+
+  it('keeps existing rows and disables sign-out-others when a reload fails', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let sessionsAttempts = 0;
+    apiGet.mockImplementation((url: string) => {
+      if (url === '/me/sessions') {
+        sessionsAttempts += 1;
+        return sessionsAttempts === 1
+          ? Promise.resolve({ data: SESSIONS })
+          : Promise.reject(new Error('session list unavailable'));
+      }
+      return Promise.resolve(MFA_STATUS);
+    });
+    apiDelete.mockResolvedValue({ status: 204 });
+
+    setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Revoke — Unknown device · s2' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not load active sessions. Please try again.');
+    expect(alert.textContent).not.toContain('session list unavailable');
+    expect(screen.getByText('Firefox on Linux')).toBeTruthy();
+    expect(screen.getByTestId('sessions-revoke-others')).toBeDisabled();
+    errorSpy.mockRestore();
+  });
+});

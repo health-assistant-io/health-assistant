@@ -2436,6 +2436,7 @@
     "sessions_title": "Active sessions",
     "sessions_desc": "Devices currently signed in to your account. Revoking one signs that device out.",
     "sessions_empty": "No other active sessions.",
+    "sessions_load_error": "Could not load active sessions. Please try again.",
     "sessions_unknown_device": "Unknown device",
     "sessions_current": "This device",
     "sessions_signed_in": "Signed in",

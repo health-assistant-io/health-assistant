@@ -2690,6 +2690,7 @@
     "sessions_title": "活跃会话",
     "sessions_desc": "当前已登录您账户的设备。撤销会话后，该设备将退出登录。",
     "sessions_empty": "没有其他活跃会话。",
+    "sessions_load_error": "无法加载活跃会话，请重试。",
     "sessions_unknown_device": "未知设备",
     "sessions_current": "此设备",
     "sessions_signed_in": "已登录",
