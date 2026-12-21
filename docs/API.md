@@ -1406,10 +1406,13 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   using the glucose molar mass (`mg/dL = mmol/L × 18.0156`); `mg/dL` is used
   as-is. `value_quantity.unit` is read with a `value_quantity.code` fallback
   (FHIR UCUM code-only quantities). Rows with a missing timestamp, a
-  missing/non-numeric/non-finite/non-positive value, or an unconvertible unit
-  are skipped and counted in `skippedReadings` rather than guessed; matching
-  observations with `effective_datetime IS NULL` are included in the window
-  query solely for this skipped count. Matching selects rows linked to a
+  missing/non-numeric/non-finite/non-positive value, a value above the
+  plausible `2000` mg/dL cap (checked for both `mg/dL` and converted
+  `mmol/L` readings), or an unconvertible unit are skipped and counted in
+  `skippedReadings` rather than guessed; matching observations with
+  `effective_datetime IS NULL` are counted in `skippedReadings` by a separate
+  tenant/patient/source-scoped aggregate query without materializing rows in
+  the window fetch. Matching selects rows linked to a
   resolved biomarker definition id or rows whose LOINC code matches a resolved
   code regardless of whether `biomarker_id` is set; exact label-text matching
   is restricted to unmapped rows (`biomarker_id IS NULL`) only when no
@@ -1425,8 +1428,8 @@ carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
   visible definitions first, then patient observations coded `2339-0`
   (including rows mapped to another definition); only when no `2339-0`
   definitions or observations exist does the glucose family fall back to
-  `glucose-fasting` (`2345-7`). A window with more than 200,000 glucose rows
-  returns `400` with
+  `glucose-fasting` (`2345-7`). A window with more than 200,000 in-window
+  glucose rows returns `400` with
   `{detail: {code: "cgm_reading_limit_exceeded", message}}`.
 - **Thresholds:** defaults are very low `54`, low `70`, high `180`, very high
   `250` mg/dL; target range is `70–180` inclusive, below/above bands are

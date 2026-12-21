@@ -72,6 +72,10 @@ MAX_PLAUSIBLE_SLEEP_SECONDS = 24 * 3600
 #: Tolerance between reported sleep seconds and the session wall span
 #: (startdate..enddate) before the duration is rejected as implausible.
 SLEEP_SPAN_TOLERANCE_SECONDS = 3600
+#: Defensive bound on the Withings measure ``unit`` decimal exponent
+#: (``value * 10**unit``): a finite integer-valued exponent outside this
+#: range (or a non-finite/non-integer one) is a bad measure.
+MAX_MEASURE_UNIT_EXPONENT = 12
 
 WITHINGS_CODE_SYSTEM = "https://wbsapi.withings.net/measure-types"
 LOINC_SYSTEM = "http://loinc.org"
@@ -193,14 +197,32 @@ def _group_datetime(grp: dict[str, Any]) -> datetime | None:
 
 def _unscaled_value(measure: dict[str, Any]) -> float | None:
     """``value * 10**unit`` with strict typing — a non-numeric value is a
-    rejected measure, never a best-effort coercion."""
+    rejected measure, never a best-effort coercion.
+
+    The exponent must be a finite integer-valued number in
+    ``[-MAX_MEASURE_UNIT_EXPONENT, MAX_MEASURE_UNIT_EXPONENT]`` and the
+    result must be finite; anything else (huge/NaN/inf/non-integer unit,
+    overflowing value) returns ``None`` so the caller counts it as a bad
+    measure instead of aborting the pull.
+    """
     value = measure.get("value")
     unit = measure.get("unit", 0)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     if isinstance(unit, bool) or not isinstance(unit, (int, float)):
         return None
-    return float(value) * (10.0 ** int(unit))
+    if isinstance(unit, float) and (not math.isfinite(unit) or not unit.is_integer()):
+        return None
+    exponent = int(unit)
+    if abs(exponent) > MAX_MEASURE_UNIT_EXPONENT:
+        return None
+    try:
+        unscaled = float(value) * (10.0**exponent)
+    except (OverflowError, ValueError):
+        return None
+    if not math.isfinite(unscaled):
+        return None
+    return unscaled
 
 
 def _finite_number(value: Any) -> float | None:

@@ -817,17 +817,16 @@ async def submit_config_flow(
             "fields": sorted(str(key) for key in validated_config),
         }
 
-    if not integration_id:
-        try:
-            await catalog_service.require_catalog_consent(
-                db,
-                user_id=current_user.user_id,
-                tenant_id=current_user.tenant_id,
-                binding=entry_ctx.binding,
-            )
-        except catalog_service.CatalogServiceError as exc:
-            await db.rollback()
-            raise _catalog_service_http_error(exc) from None
+    try:
+        await catalog_service.require_catalog_consent(
+            db,
+            user_id=current_user.user_id,
+            tenant_id=current_user.tenant_id,
+            binding=entry_ctx.binding,
+        )
+    except catalog_service.CatalogServiceError as exc:
+        await db.rollback()
+        raise _catalog_service_http_error(exc) from None
 
     # Extract instance_name if provided, otherwise default to domain
     instance_name = validated_config.pop("instance_name", domain.capitalize())
@@ -852,6 +851,11 @@ async def submit_config_flow(
         existing = (await db.execute(stmt)).scalar_one_or_none()
         if not existing:
             raise HTTPException(status_code=404, detail="Integration instance not found")
+        if existing.provider != domain:
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "invalid", "message": "Integration domain mismatch"},
+            )
         instance_uuid = existing.id
     else:
         instance_uuid = uuid4()

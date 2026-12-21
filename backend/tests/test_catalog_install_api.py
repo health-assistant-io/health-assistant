@@ -152,19 +152,19 @@ async def _set_revocations(*records: dict) -> None:
         await db.commit()
 
 
-async def _audits(action: str) -> list[AuditEvent]:
+async def _audits(
+    action: str,
+    *,
+    user_id: uuid.UUID | None = None,
+    resource_id: uuid.UUID | None = None,
+) -> list[AuditEvent]:
     async with AsyncSessionLocal() as db:
-        return list(
-            (
-                await db.execute(
-                    select(AuditEvent)
-                    .where(AuditEvent.action == action)
-                    .order_by(AuditEvent.created_at.desc())
-                )
-            )
-            .scalars()
-            .all()
-        )
+        stmt = select(AuditEvent).where(AuditEvent.action == action)
+        if user_id is not None:
+            stmt = stmt.where(AuditEvent.user_id == user_id)
+        if resource_id is not None:
+            stmt = stmt.where(AuditEvent.resource_id == resource_id)
+        return list((await db.execute(stmt.order_by(AuditEvent.created_at.desc()))).scalars().all())
 
 
 def _install_flow_mock() -> MagicMock:
@@ -395,7 +395,7 @@ async def test_consent_get_post_echo_and_audit(async_client: AsyncClient, world)
     assert after.status_code == 200
     assert after.json()["decisions"] == decisions
 
-    audits = await _audits("integration.consent_recorded")
+    audits = await _audits("integration.consent_recorded", user_id=owner["user_id"])
     assert any(
         (row.new_value or {}).get("extensionId") == "withings"
         and (row.new_value or {}).get("manifestDigest") == binding.manifest_digest
@@ -522,7 +522,7 @@ async def test_install_requires_consent_and_audits_catalog_install(
     assert detail["code"] == "consent_required"
     assert detail["reasonKey"] == "consent_required"
     assert set(detail["missingCapabilities"]) == set(binding.capabilities)
-    assert await _audits("integration.catalog_install") == []
+    assert await _audits("integration.catalog_install", user_id=owner["user_id"]) == []
 
     partial = dict.fromkeys(binding.capabilities, "granted")
     first_cap = binding.capabilities[0]
@@ -562,12 +562,110 @@ async def test_install_requires_consent_and_audits_catalog_install(
         ).scalar_one()
         assert integration.status == IntegrationStatus.ACTIVE
         integration_id = integration.id
-    audits = await _audits("integration.catalog_install")
+    audits = await _audits("integration.catalog_install", user_id=owner["user_id"])
     assert len(audits) == 1
     assert audits[0].resource_id == integration_id
     assert audits[0].new_value["extensionId"] == "dev-dummy"
     assert audits[0].new_value["manifestDigest"] == binding.manifest_digest
     assert audits[0].new_value["version"] == binding.version
+
+
+@pytest.mark.asyncio
+async def test_config_flow_update_requires_consent_and_preserves_config(
+    async_client: AsyncClient, world, monkeypatch
+):
+    owner = world["owner"]
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    flow = _install_flow_mock()
+    flow.validate_input = AsyncMock(return_value={"instance_name": "Updated", "sync_interval": 30})
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: None
+    )
+    update_url = (
+        f"/api/v1/integrations/withings/config-flow?patient_id={owner['patient_id']}"
+        f"&integration_id={integration_id}"
+    )
+
+    blocked = await async_client.post(
+        update_url, headers=owner["headers"], json={"instance_name": "Updated"}
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert blocked.json()["detail"]["code"] == "consent_required"
+    flow.prepare_for_storage.assert_not_awaited()
+    async with AsyncSessionLocal() as db:
+        row = await db.get(UserIntegration, integration_id)
+        assert row is not None
+        assert row.instance_name == "withings-instance"
+        assert row.user_config == {"sync_interval": 15}
+
+    await grant_official_consent(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="withings",
+    )
+    updated = await async_client.post(
+        update_url, headers=owner["headers"], json={"instance_name": "Updated"}
+    )
+    assert updated.status_code == 200, updated.text
+    async with AsyncSessionLocal() as db:
+        row = await db.get(UserIntegration, integration_id)
+        assert row is not None
+        assert row.provider == "withings"
+        assert row.instance_name == "Updated"
+        assert row.user_config == {"sync_interval": 30}
+
+
+@pytest.mark.asyncio
+async def test_config_flow_update_rejects_cross_provider_mutation(
+    async_client: AsyncClient, world, monkeypatch
+):
+    owner = world["owner"]
+    integration_id = await make_integration(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        patient_id=owner["patient_id"],
+        provider="withings",
+        status="ACTIVE",
+    )
+    await grant_official_consent(
+        tenant_id=owner["tenant_id"],
+        user_id=owner["user_id"],
+        extension_id="dev-dummy",
+    )
+    flow = _install_flow_mock()
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_config_flow", lambda domain: flow
+    )
+    monkeypatch.setattr(
+        integrations_endpoint.integration_registry, "get_provider", lambda domain: None
+    )
+    update_url = (
+        f"/api/v1/integrations/dev_dummy/config-flow?patient_id={owner['patient_id']}"
+        f"&integration_id={integration_id}"
+    )
+    response = await async_client.post(
+        update_url, headers=owner["headers"], json={"instance_name": "Hijack"}
+    )
+    assert response.status_code == 400, response.text
+    detail = response.json()["detail"]
+    assert detail["code"] == "invalid"
+    assert "domain mismatch" in detail["message"].lower()
+    flow.prepare_for_storage.assert_not_awaited()
+    async with AsyncSessionLocal() as db:
+        row = await db.get(UserIntegration, integration_id)
+        assert row is not None
+        assert row.provider == "withings"
+        assert row.instance_name == "withings-instance"
+        assert row.user_config == {"sync_interval": 15}
 
 
 # ---------------------------------------------------------------------------
@@ -600,7 +698,7 @@ async def test_pause_resume_audits_overlay_and_sync_skip(async_client: AsyncClie
     async with AsyncSessionLocal() as db:
         row = await db.get(UserIntegration, integration_id)
         assert row is not None and row.status == IntegrationStatus.PAUSED
-    pause_audits = await _audits("integration.pause")
+    pause_audits = await _audits("integration.pause", resource_id=integration_id)
     assert any(a.resource_id == integration_id for a in pause_audits)
 
     active = await async_client.get(
@@ -652,7 +750,7 @@ async def test_pause_resume_audits_overlay_and_sync_skip(async_client: AsyncClie
     async with AsyncSessionLocal() as db:
         row = await db.get(UserIntegration, integration_id)
         assert row is not None and row.status == IntegrationStatus.ACTIVE
-    enable_audits = await _audits("integration.enable")
+    enable_audits = await _audits("integration.enable", resource_id=integration_id)
     assert any(
         a.resource_id == integration_id
         and (a.new_value or {}).get("manifestDigest") == binding.manifest_digest
@@ -786,7 +884,7 @@ async def test_resume_carries_over_unchanged_legacy_baseline_grants(
             .all()
         )
     assert sorted(r.capability for r in current_rows) == sorted(_binding("withings").capabilities)
-    audits = await _audits("integration.consent_recorded")
+    audits = await _audits("integration.consent_recorded", user_id=owner["user_id"])
     assert any((a.new_value or {}).get("carriedOver") for a in audits)
 
 
@@ -911,7 +1009,7 @@ async def test_uninstall_audit_and_retention_truth(async_client: AsyncClient, wo
         ).scalar_one()
     assert consent_count == len(_binding("withings").capabilities)
     assert log_count == 0
-    audits = await _audits("integration.uninstall")
+    audits = await _audits("integration.uninstall", resource_id=integration_id)
     assert any(
         a.resource_id == integration_id
         and (a.new_value or {}).get("provider") == "withings"
@@ -1221,7 +1319,7 @@ async def test_newer_granted_version_carries_and_unchanged_caps_persist(
         cap_b: "granted",
     }
     assert all(row.decided_by is None for row in rows)
-    audits = await _audits("integration.consent_recorded")
+    audits = await _audits("integration.consent_recorded", user_id=owner["user_id"])
     carried = [a for a in audits if (a.new_value or {}).get("carriedOver")]
     assert any(sorted(a.new_value["carriedOver"]) == sorted([cap_a, cap_b]) for a in carried)
 
@@ -1261,7 +1359,7 @@ async def test_partial_consent_post_persists_carry_over_and_keeps_get_complete(
     )
     assert fetched.status_code == 200
     assert fetched.json()["decisions"] == {cap_a: "granted", cap_b: "granted"}
-    audits = await _audits("integration.consent_recorded")
+    audits = await _audits("integration.consent_recorded", user_id=owner["user_id"])
     carried = [a for a in audits if (a.new_value or {}).get("carriedOver")]
     assert any(a.new_value["carriedOver"] == [cap_b] for a in carried)
     resumed = await async_client.post(
