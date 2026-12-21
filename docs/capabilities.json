@@ -1,7 +1,7 @@
 {
   "version": 1,
   "project": "health",
-  "updated": "2026-12-09",
+  "updated": "2026-12-20",
   "capabilities": [
     {
       "id": "own-your-records",
@@ -73,7 +73,8 @@
       "proofs": [
         "Results from different labs auto-convert to a common unit",
         "Every result is scored 0.0–1.0 inside its reference range",
-        "Trend charts flag normal versus abnormal values over time"
+        "Trend charts flag normal versus abnormal values over time",
+        "Glucose analytics API and web CGM tab: time-in-range, GMI, hypo/hyper burden and AGP bands"
       ],
       "links": [
         {
@@ -309,7 +310,7 @@
       "status": "shipped",
       "proofs": [
         "Pulls records from hospital FHIR servers over SMART-on-FHIR with PKCE",
-        "The bundled Withings connector pulls weight, blood pressure, heart rate and SpO2 over OAuth2",
+        "The bundled Withings connector pulls weight, blood pressure, heart rate, SpO2 plus activity and sleep over OAuth2",
         "The inbound webhook verifies HMAC-SHA256 signatures with replay protection",
         "Official bridge client SDKs ship for Python, TypeScript and Kotlin",
         "An MCP client connection exposes external tool servers to the assistant"
@@ -395,6 +396,7 @@
         "One validated manifest gates every declared capability at registration",
         "BaseHealthProvider, BaseConfigFlow and ObservationBuilder ship in the SDK",
         "OAuth2 + PKCE, rate-limit handling and cursor-based delta sync included",
+        "A scaffold script and conformance check keep bundled integrations on-contract",
         "A ten-chapter doc set starts with a ten-minute quickstart"
       ],
       "metric": {
@@ -658,6 +660,35 @@
         "web"
       ],
       "order": 68
+    },
+    {
+      "id": "verified-official-catalog",
+      "verb": "Browse a verified official integration and device catalog",
+      "summary": "A signed catalog bundled with the server lists official integrations and ranked health devices; a system admin can opt into a signed remote source with cached fallback and offline import.",
+      "category": "integrate",
+      "status": "shipped",
+      "proofs": [
+        "Catalog documents are Ed25519-verified against a shipped trust anchor before any parsing or persistence",
+        "Remote refresh requires a validated https URL and an SSRF-guarded fetch; failures keep the last-good or bundled catalog",
+        "Permissions and compatibility come from the bundled manifests, never from remote catalog text",
+        "Revocations disable affected integrations and refuse new installs; the catalogue API returns only the caller's own overlay",
+        "Installing an official integration requires echo-verified capability consent and reports pause/uninstall retention truthfully"
+      ],
+      "links": [
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/integrations-framework"
+        },
+        {
+          "kind": "guide",
+          "href": "https://health-assistant.io/docs/api"
+        }
+      ],
+      "platforms": [
+        "selfhosted",
+        "web"
+      ],
+      "order": 69
     }
   ],
   "useCases": [

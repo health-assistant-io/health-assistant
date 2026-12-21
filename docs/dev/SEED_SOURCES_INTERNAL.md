@@ -187,7 +187,7 @@ both back.
   baked bundle (no network) and registers its derived digest as `pending`;
   approve/reject/revoke/disable/retire use the normal lane; upload is
   refused (`INVALID_KIND`). Retiring marks `retired` (migration
-  `0052_seed_source_retired`); enabling a retired source refuses
+  `0054_seed_source_retired`); enabling a retired source refuses
   `SOURCE_RETIRED` and `install-default` clears the flag. Boot never creates
   or applies it.
 - **Bundled guards (retired):** the legacy `bundled` kind cannot be created,

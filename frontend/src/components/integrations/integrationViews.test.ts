@@ -11,7 +11,9 @@ import {
   landingDocFile,
   audienceOfFile,
   instanceGroups,
+  isPausedStatus,
   kindOf,
+  manifestFromCatalogEntry,
   statusOf,
   tierFor,
 } from './integrationViews';
@@ -60,6 +62,61 @@ describe('integrationViews (wire → kit mapping)', () => {
     expect(statusOf(null, 'ERROR')).toBe('failing');
     expect(statusOf(null, 'PENDING')).toBe('stale');
     expect(statusOf({ status: 'ok' })).toBe('ok');
+  });
+
+  it('never reports a PAUSED instance as connected', () => {
+    expect(isPausedStatus('PAUSED')).toBe(true);
+    expect(isPausedStatus('paused')).toBe(true);
+    expect(isPausedStatus('ACTIVE')).toBe(false);
+    expect(statusOf({ status: 'ok' }, 'PAUSED')).toBe('stale');
+    expect(statusOf(null, 'paused')).toBe('stale');
+    expect(statusOf({ status: 'ok' }, 'PAUSED')).not.toBe('ok');
+  });
+
+  it('maps paused instances to parked (switch off, no Connected status badge)', () => {
+    const groups = instanceGroups(
+      [
+        {
+          id: 'p-1',
+          domain: 'withings',
+          instance_name: 'Scale',
+          status: 'PAUSED',
+          last_synced_at: '2026-12-01T00:00:00Z',
+          sync_status: { status: 'ok', consecutive_failures: 0 },
+        },
+      ],
+      [manifest({ domain: 'withings', name: 'Withings', categories: ['data'] })],
+    );
+    const instance = groups[0].instances[0];
+    expect(instance.enabled).toBe(false);
+    expect(instance.parked).toBe(true);
+    expect(instance.status).toBeNull();
+    expect(instance.metadata).toMatchObject({ paused: true, domain: 'withings' });
+  });
+
+  it('maps a catalog entry to a manifest (hyphenated id → underscored domain)', () => {
+    const mapped = manifestFromCatalogEntry(
+      {
+        id: 'health-assistant-bridge',
+        version: '2.0.0',
+        categories: ['data', 'productivity'],
+        compat: { kind: 'bridge' },
+        capabilities: ['inbound-api', 'secrets'],
+        icon: 'health-assistant-bridge',
+        display: {
+          title: 'Health Assistant Bridge Default',
+          summary: 'Signed two-way API',
+          locales: { el: { title: 'Γέφυρα Health Assistant' } },
+        },
+      },
+      'el',
+    );
+    expect(mapped.domain).toBe('health_assistant_bridge');
+    expect(mapped.name).toBe('Γέφυρα Health Assistant');
+    expect(mapped.description).toBe('Signed two-way API');
+    expect(mapped.kind).toBe('bridge');
+    expect(mapped.capabilities).toEqual(['inbound-api', 'secrets']);
+    expect(mapped.icon).toBe('health-assistant-bridge');
   });
 
   it('keeps only the known conditions', () => {

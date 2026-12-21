@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe } from 'jest-axe';
 import { TaskAssignment } from './TaskAssignment';
 import { aiConfigApi } from '../../api/aiConfig';
 import type { AIModel, AIProvider, AITaskAssignment } from '../../api/aiConfig';
@@ -94,11 +95,12 @@ const store = {
   providers,
   models,
   taskAssignments: assignments,
+  configSummary: null as any,
   createTaskAssignment: vi.fn().mockResolvedValue(assignments[0]),
   updateTaskAssignment: vi.fn().mockResolvedValue(assignments[0]),
   deleteTaskAssignment: vi.fn().mockResolvedValue(undefined),
   isLoading: false,
-  error: null,
+  error: null as string | null,
   clearError: vi.fn(),
 };
 
@@ -110,6 +112,10 @@ const STRINGS: Record<string, string> = {
   'settings.ai.tasks_hint': 'Assign a model to each AI task.',
   'settings.ai.section_defaults': 'Default models',
   'settings.ai.section_defaults_hint': 'The modality slots every task falls back to.',
+  'settings.ai.section_defaults_hint_no_embeddings':
+    'The modality slots every task falls back to — text, vision and transcription.',
+  'settings.ai.inherited_from': 'Inherited from {{scope}}',
+  'settings.ai.system_only_hint': 'Instance only — tenants and users cannot override this task.',
   'settings.ai.section_decision': 'Decision models',
   'settings.ai.decision_privacy':
     'Decision models run in the cloud: your prompt and the candidate tools for the step are sent to the assigned provider (e.g. TypeSafe or OpenRouter). Your API key stays on this device.',
@@ -155,6 +161,7 @@ const STRINGS: Record<string, string> = {
   'settings.ai.not_assigned_hint': 'No assignment — the {{scope}} default fallback is used.',
   'settings.ai.scope_org': 'organization',
   'settings.ai.scope_system': 'system',
+  'settings.ai.scope_personal': 'personal',
   'settings.ai.dismiss': 'Dismiss',
   'settings.ai.suggested_default': 'Suggested: {{model}}',
   'settings.ai.advanced_title': 'Advanced — per-task overrides',
@@ -180,6 +187,9 @@ let listPresetsSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.taskAssignments = assignments;
+  store.configSummary = null;
+  store.error = null;
   // The decision pre-suggestion fetches the preset surface on mount; tests
   // default to an empty surface and opt in where the hint is asserted.
   listPresetsSpy = vi
@@ -224,6 +234,15 @@ describe('TaskAssignment', () => {
       within(screen.getByRole('combobox', { name: 'Default model' })).getByText('GPT-4o Clinical'),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/the organization default fallback/).length).toBeGreaterThan(0);
+  });
+
+  it('uses the non-embeddings defaults description on user and tenant surfaces', () => {
+    render(<TaskAssignment scope="user" userId="u1" />);
+    expect(
+      screen.getByText(
+        'The modality slots every task falls back to — text, vision and transcription.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('creates a new assignment scoped to the current user', async () => {
@@ -402,9 +421,9 @@ describe('TaskAssignment', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('renders the embed slot in the defaults group and filters it to embeddings-capable models (§15 embeddings wave)', async () => {
+  it('renders the embed slot in the defaults group on the system surface and filters it to embeddings-capable models (§15 embeddings wave)', async () => {
     const user = userEvent.setup();
-    render(<TaskAssignment scope="user" userId="u1" />);
+    render(<TaskAssignment scope="global" />);
     expect(screen.getByText('Embeddings')).toBeInTheDocument();
     const defaults = screen.getByText('Default models');
     const defaultsGroup = defaults.closest('div')?.parentElement ?? document.body;
@@ -416,21 +435,124 @@ describe('TaskAssignment', () => {
     expect(within(listbox).queryByRole('option', { name: 'GPT-4o Clinical' })).not.toBeInTheDocument();
   });
 
-  it('creates an embed assignment through the new slot', async () => {
+  it('creates an embed assignment through the new slot at system scope', async () => {
     const user = userEvent.setup();
-    render(<TaskAssignment scope="user" userId="u1" />);
+    render(<TaskAssignment scope="global" />);
     await user.click(screen.getByRole('combobox', { name: 'Embeddings' }));
     await user.click(await screen.findByRole('option', { name: 'Embed Small' }));
     await waitFor(() =>
       expect(store.createTaskAssignment).toHaveBeenCalledWith(
         expect.objectContaining({
           task_type: 'embed',
-          scope: 'USER',
+          scope: 'SYSTEM',
           provider_id: 'prov-1',
           model_id: 'm-embed',
         }),
       ),
     );
+  });
+
+  it('filters tasks by scope policy: personal hides system-only and tenant-overridable tasks', () => {
+    render(<TaskAssignment scope="user" userId="u1" />);
+    expect(screen.queryByText('Embeddings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anatomy graph definition')).not.toBeInTheDocument();
+    expect(screen.queryByText('Category icon suggestion')).not.toBeInTheDocument();
+    expect(screen.queryByText('Category icon design')).not.toBeInTheDocument();
+    expect(screen.getByText('Assistant chat')).toBeInTheDocument();
+    expect(screen.getByText('Transcription')).toBeInTheDocument();
+  });
+
+  it('filters tasks by scope policy: tenant hides system-only tasks but keeps tenant-overridable ones', () => {
+    render(<TaskAssignment scope="tenant" tenantId="t1" />);
+    expect(screen.queryByText('Embeddings')).not.toBeInTheDocument();
+    expect(screen.queryByText('Category icon suggestion')).not.toBeInTheDocument();
+    expect(screen.getByText('Anatomy graph definition')).toBeInTheDocument();
+    expect(screen.getByText('Assistant chat')).toBeInTheDocument();
+  });
+
+  it('shows every assignable task on the system surface with the system-only policy hint', () => {
+    render(<TaskAssignment scope="global" />);
+    expect(screen.getByText('Embeddings')).toBeInTheDocument();
+    expect(screen.getByText('Anatomy graph definition')).toBeInTheDocument();
+    expect(screen.getByText('Category icon suggestion')).toBeInTheDocument();
+    expect(screen.getByTestId('task-system-only-embed')).toHaveTextContent(
+      'Instance only — tenants and users cannot override this task.',
+    );
+  });
+
+  it('ignores stale assignments for disallowed tasks and mismatched scopes', () => {
+    store.taskAssignments = [
+      ...assignments,
+      {
+        id: 'a-stale-embed',
+        task_type: 'embed',
+        scope: 'USER',
+        provider_id: 'prov-1',
+        model_id: 'm-embed',
+        user_id: 'u1',
+      },
+      {
+        id: 'a-stale-scope',
+        task_type: 'chat',
+        scope: 'SYSTEM',
+        provider_id: 'prov-1',
+        model_id: 'm-chat',
+      },
+      {
+        id: 'a-chat',
+        task_type: 'chat',
+        scope: 'USER',
+        provider_id: 'prov-1',
+        model_id: 'm-chat',
+        user_id: 'u1',
+      },
+    ];
+    render(<TaskAssignment scope="user" userId="u1" />);
+    expect(screen.queryByRole('combobox', { name: 'Embeddings' })).not.toBeInTheDocument();
+    // Only the valid user-scoped specialist override is counted.
+    expect(screen.getByText('1 active')).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Assistant chat' }),
+    ).toHaveTextContent('GPT-4o Clinical');
+  });
+
+  it('labels inherited assignments with the provider scope consistently', () => {
+    store.configSummary = {
+      providers: [],
+      models: [],
+      task_assignments: [],
+      ai_agent_max_iterations: 4,
+      tasks: {
+        chat: {
+          task_type: 'chat',
+          scope_policy: 'user_overridable',
+          provider: { ...providers[0], id: 'prov-tenant', scope: 'TENANT', name: 'Tenant AI' },
+          model: { ...models[0], id: 'm-tenant', provider_id: 'prov-tenant' },
+        },
+        ocr: {
+          task_type: 'ocr',
+          scope_policy: 'user_overridable',
+          provider: { ...providers[0], id: 'prov-system', scope: 'SYSTEM', name: 'System AI' },
+          model: { ...models[1], id: 'm-system', provider_id: 'prov-system' },
+        },
+      },
+    };
+    render(<TaskAssignment scope="user" userId="u1" />);
+    expect(screen.getByTestId('task-inherited-chat')).toHaveTextContent(
+      'Inherited from organization',
+    );
+    expect(screen.getByTestId('task-inherited-ocr')).toHaveTextContent('Inherited from system');
+  });
+
+  it('surfaces the backend 422 detail in the error alert when a stale write is rejected', async () => {
+    const user = userEvent.setup();
+    store.error = "Task 'embed' cannot be configured at user scope (policy: system_only).";
+    render(<TaskAssignment scope="user" userId="u1" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "Task 'embed' cannot be configured at user scope (policy: system_only).",
+    );
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(store.clearError).toHaveBeenCalled();
   });
 
   it('hints the preset decision_default on EMPTY decision pickers — display-only (never auto-assigns)', async () => {
@@ -485,5 +607,13 @@ describe('TaskAssignment', () => {
       screen.queryByRole('combobox', { name: 'Tool dispatch' }),
     ).toBeInTheDocument();
     store.taskAssignments = assignments;
+  });
+
+  it('has no detected axe violations on the filtered tasks surface and error alert', async () => {
+    store.error = "Task 'embed' cannot be configured at user scope (policy: system_only).";
+    const { container } = render(<TaskAssignment scope="user" userId="u1" />);
+    const results = await axe(container);
+    expect(results.violations).toEqual([]);
+    store.error = null;
   });
 });

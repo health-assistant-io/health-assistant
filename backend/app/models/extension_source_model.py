@@ -28,11 +28,13 @@ persistence for it.
     Tenancy rides the parent source (FK cascade).
 
 ``extension_consents``
-    Who allowed what, version-bound: one row per ``(user, version,
-    capability)`` with ``decision`` (``granted|denied``) and the optional
-    ``scope_json`` payload. Consent binds to a manifest DIGEST via
-    ``version_id`` — an upgraded extension re-prompts for what is new while
-    unchanged capabilities carry their grants forward as new rows.
+    Who allowed what, digest-bound: one row per ``(user, target,
+    capability)`` where the target is either an imported
+    ``version_id`` or an official ``catalog_entry_version_id`` (a CHECK
+    enforces exactly one), with ``decision`` (``granted|denied``) and the
+    optional ``scope_json`` payload. Consent binds to a manifest DIGEST — an
+    upgraded extension re-prompts for what is new while unchanged
+    capabilities carry their grants forward as new rows.
 
 ``extension_isolation_posture``
     Runtime evidence per (version, host profile): the source's
@@ -194,7 +196,13 @@ class ExtensionConsent(Base, UUIDMixin, TenantMixin, TimestampMixin):
     version_id = Column(
         UUID(as_uuid=True),
         ForeignKey("extension_source_versions.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
+        index=True,
+    )
+    catalog_entry_version_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("catalog_entry_versions.id", ondelete="CASCADE"),
+        nullable=True,
         index=True,
     )
     capability = Column(String(64), nullable=False)
@@ -217,7 +225,17 @@ class ExtensionConsent(Base, UUIDMixin, TenantMixin, TimestampMixin):
         UniqueConstraint(
             "user_id", "version_id", "capability", name="uq_extension_consents_user_version_cap"
         ),
+        UniqueConstraint(
+            "user_id",
+            "catalog_entry_version_id",
+            "capability",
+            name="uq_extension_consents_user_catalog_cap",
+        ),
         CheckConstraint("capability <> ''", name="capability_not_empty"),
+        CheckConstraint(
+            "num_nonnulls(version_id, catalog_entry_version_id) = 1",
+            name="consent_target_exactly_one",
+        ),
     )
 
     def to_dict(self) -> dict:
@@ -225,7 +243,10 @@ class ExtensionConsent(Base, UUIDMixin, TenantMixin, TimestampMixin):
             "id": str(self.id),
             "tenant_id": str(self.tenant_id),
             "user_id": str(self.user_id),
-            "version_id": str(self.version_id),
+            "version_id": str(self.version_id) if self.version_id else None,
+            "catalog_entry_version_id": (
+                str(self.catalog_entry_version_id) if self.catalog_entry_version_id else None
+            ),
             "capability": self.capability,
             "decision": self.decision.value if self.decision else None,
             "scope_json": self.scope_json or {},

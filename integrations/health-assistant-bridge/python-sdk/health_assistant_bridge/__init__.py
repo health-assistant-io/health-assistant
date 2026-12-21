@@ -5,6 +5,8 @@ from .client import HealthAssistantBridgeClient
 from .generated_models import (
     Allergy,
     BridgeStatus,
+    CatalogResponse,
+    CGMResponse,
     ChatMessage,
     ChatTurnResult,
     ClientExaminationRecord,
@@ -33,6 +35,8 @@ __all__ = [
     "Allergy",
     "AsyncHealthAssistantBridgeClient",
     "BridgeStatus",
+    "CatalogResponse",
+    "CGMResponse",
     "ChatMessage",
     "ChatTurnResult",
     "ClientExaminationRecord",

@@ -28,15 +28,37 @@ once, and the connector keeps the tokens fresh afterwards.
 | Blood pressure (systolic, diastolic) | Telemetry store |
 | Heart rate, SpO2 | Telemetry store |
 | Temperature (body) | Telemetry store |
+| Activity summary: steps, distance, calories, total calories, daily heart rate | Telemetry/FHIR store (catalog codes) |
+| Sleep summary: sleep duration, sleep heart rate, sleep respiratory rate | Telemetry/FHIR store (catalog codes) |
+| Sleep series: stage intervals (awake / light / deep / REM) | `sleep-stage` STATE biomarker |
 
 Measurements whose type has no catalog mapping are still stored — as raw
 observations with the gap recorded — never dropped.
 
-## What it deliberately does not pull (yet)
+**Scope and upgrade:** sleep and activity ride Withings' `user.activity`
+OAuth scope alongside `user.metrics`. An instance authorized on an earlier
+version with only `user.metrics` keeps its sealed credential and keeps
+pulling measures — no re-prompt — while sleep/activity stay off until you
+click **Authorize** again to grant the wider scope. The scope syntax and
+sleep/activity vendor field shapes are **unverified assumptions** to
+confirm before rollout — see
+[Pull → Unverified vendor assumptions](pull.md#unverified-vendor-assumptions-follow-up-verification-item).
 
-**Sleep and activity series** (night summaries, steps, workouts) are not
-wired: the platform has no catalog mappers for them yet. Flagging the gap
-beats half-wiring a stream that lands nowhere.
+**Withings free tier caveat:** Withings' free partner app tier is limited
+to about **10 linked users**. Each self-hosted administrator registers
+their own partner app and callback URL
+(`{APP_URL}/api/v1/integrations/withings/oauth/callback`, with `APP_URL`
+set to the deployment's public base URL — see
+[Connection](connection.md#what-you-need)).
+
+## What it deliberately does not pull
+
+Withings fields without a catalog mapping — activity intensity seconds,
+elevation, HR zones/min/max, sleep score, snoring and apnea index, and
+per-stage duration quantities — are counted and ignored rather than
+invented as new catalog vocabulary. Stage membership lands as categorical
+`sleep-stage` markers; total sleep duration carries the quantitative
+duration.
 
 ## When NOT to use it
 

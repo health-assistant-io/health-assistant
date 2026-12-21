@@ -1012,6 +1012,103 @@
         ]
       }
     },
+    "/analytics/cgm": {
+      "get": {
+        "operationId": "_read_cgm_analytics",
+        "summary": "GET analytics/cgm",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CGMResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "biomarker_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "high",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "low",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "very_high",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "very_low",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
     "/biomarkers": {
       "get": {
         "operationId": "_read_biomarkers",
@@ -1070,6 +1167,29 @@
             }
           }
         ],
+        "security": [
+          {
+            "bridgeHmac": []
+          }
+        ]
+      }
+    },
+    "/catalog": {
+      "get": {
+        "operationId": "_api_catalog",
+        "summary": "GET catalog",
+        "responses": {
+          "200": {
+            "description": "The route's typed answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogResponse"
+                }
+              }
+            }
+          }
+        },
         "security": [
           {
             "bridgeHmac": []
@@ -3503,7 +3623,7 @@
                 "type": "null"
               }
             ],
-            "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off."
+            "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants, catalog, cgm_analytics). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off."
           }
         },
         "required": [
@@ -3525,14 +3645,18 @@
             "bridge_features": [
               "exam_enrichment",
               "ai_assistant",
-              "ai_streaming"
+              "ai_streaming",
+              "device_catalog",
+              "cgm_analytics"
             ],
             "surface_flags": [
               "timeline",
               "search",
               "summary",
               "share_links",
-              "grants"
+              "grants",
+              "catalog",
+              "cgm_analytics"
             ]
           }
         ],
@@ -3558,6 +3682,2668 @@
           {
             "status": "active",
             "server_time": 1794936000
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogCompat": {
+        "type": "object",
+        "properties": {
+          "apiVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kindVersion": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "apiVersion",
+          "kindVersion",
+          "kind"
+        ],
+        "description": "Compatibility metadata bound to the bundled manifest, never catalog-supplied copy",
+        "examples": [
+          {
+            "apiVersion": "extension/v1",
+            "kindVersion": 1,
+            "kind": "connector"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogDisplay": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Plain text"
+          },
+          "summary": {
+            "type": "string",
+            "description": "Plain text"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text"
+          },
+          "changelog": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text"
+          },
+          "locales": {
+            "type": "object",
+            "description": "Localized plain-text display strings keyed by locale tag"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "description",
+          "changelog",
+          "locales"
+        ],
+        "description": "Display metadata rendered as plain text (never HTML/Markdown)",
+        "examples": [
+          {
+            "title": "Withings",
+            "summary": "Sync Withings health data.",
+            "description": "Body scale and sleep/activity data from Withings.",
+            "changelog": null,
+            "locales": {}
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogLink": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Closed link kind"
+          },
+          "url": {
+            "type": "string",
+            "description": "Allowlisted URL"
+          }
+        },
+        "required": [
+          "kind",
+          "url"
+        ],
+        "examples": [
+          {
+            "kind": "docs",
+            "url": "https://health-assistant.io/docs/integrations/withings"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogIntegration": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tier": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Official | null for planned/revoked/incompatible entries"
+          },
+          "officialBundled": {
+            "type": "boolean"
+          },
+          "availability": {
+            "type": "string",
+            "enum": [
+              "bundled",
+              "planned"
+            ]
+          },
+          "manifestDigest": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "sha256 hex of the bundled manifest bytes"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dataClasses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "compat": {
+            "$ref": "#/components/schemas/CatalogCompat"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "display": {
+            "$ref": "#/components/schemas/CatalogDisplay"
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bundled asset id, never a URL"
+          },
+          "screenshots": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "Bundled asset id, never a URL"
+            }
+          },
+          "docs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Same-origin docs route"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogLink"
+            }
+          },
+          "updateMode": {
+            "type": "string",
+            "description": "bundled-with-core"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "requiresCoreUpgrade": {
+            "type": "boolean"
+          },
+          "incompatible": {
+            "type": "boolean"
+          },
+          "revoked": {
+            "type": "boolean"
+          },
+          "reasonKey": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Typed message key; never remote display text"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "tier",
+          "officialBundled",
+          "availability",
+          "manifestDigest",
+          "capabilities",
+          "dataClasses",
+          "compat",
+          "categories",
+          "display",
+          "icon",
+          "screenshots",
+          "docs",
+          "links",
+          "updateMode",
+          "installed",
+          "enabled",
+          "updateAvailable",
+          "requiresCoreUpgrade",
+          "incompatible",
+          "revoked",
+          "reasonKey"
+        ],
+        "description": "One catalog entry with bundled-manifest permission truth and caller-scoped install state",
+        "examples": [
+          {
+            "id": "withings",
+            "version": "1.1.0",
+            "tier": "Official",
+            "officialBundled": true,
+            "availability": "bundled",
+            "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+            "capabilities": [
+              "sync",
+              "secrets"
+            ],
+            "dataClasses": [
+              "observation",
+              "sleep"
+            ],
+            "compat": {
+              "apiVersion": "extension/v1",
+              "kindVersion": 1,
+              "kind": "connector"
+            },
+            "categories": [
+              "wearables",
+              "health"
+            ],
+            "display": {
+              "title": "Withings",
+              "summary": "Sync Withings health data.",
+              "description": null,
+              "changelog": null,
+              "locales": {}
+            },
+            "icon": "withings",
+            "screenshots": [],
+            "docs": "/api/v1/integrations/withings/documentation",
+            "links": [],
+            "updateMode": "bundled-with-core",
+            "installed": true,
+            "enabled": true,
+            "updateAvailable": false,
+            "requiresCoreUpgrade": false,
+            "incompatible": false,
+            "revoked": false,
+            "reasonKey": null
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogDeviceRoute": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "description": "android | ios"
+          },
+          "kind": {
+            "type": "string",
+            "description": "health_connect | cloud | gadgetbridge | apple_export | healthkit"
+          },
+          "status": {
+            "type": "string",
+            "description": "supported | via_relay | planned | no_public_api"
+          },
+          "integrationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Catalog entry id (cloud routes)"
+          }
+        },
+        "required": [
+          "platform",
+          "kind",
+          "status"
+        ],
+        "examples": [
+          {
+            "platform": "android",
+            "kind": "health_connect",
+            "status": "supported"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogCompanionApp": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string"
+          },
+          "storeUrl": {
+            "type": "string",
+            "description": "https store URL"
+          }
+        },
+        "required": [
+          "packageId",
+          "storeUrl"
+        ],
+        "examples": [
+          {
+            "packageId": "com.sec.android.app.shealth",
+            "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogCompanionApps": {
+        "type": "object",
+        "properties": {
+          "android": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogCompanionApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ios": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogCompanionApp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Typed companion-app entries keyed by platform",
+        "examples": [
+          {
+            "android": {
+              "packageId": "com.sec.android.app.shealth",
+              "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogDevice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "availability": {
+            "type": "string",
+            "description": "available | planned"
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogDeviceRoute"
+            }
+          },
+          "companionApps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogCompanionApps"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Bundled asset id"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain text"
+          }
+        },
+        "required": [
+          "id",
+          "vendor",
+          "model",
+          "category",
+          "aliases",
+          "availability",
+          "routes"
+        ],
+        "examples": [
+          {
+            "id": "galaxy-watch",
+            "vendor": "samsung",
+            "model": "Samsung Galaxy Watch",
+            "category": "wearables",
+            "aliases": [
+              "Galaxy Watch"
+            ],
+            "availability": "available",
+            "routes": [
+              {
+                "platform": "android",
+                "kind": "health_connect",
+                "status": "via_relay"
+              }
+            ],
+            "companionApps": {
+              "android": {
+                "packageId": "com.sec.android.app.shealth",
+                "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+              }
+            },
+            "notes": "Health Connect relay via Samsung Health."
+          }
+        ],
+        "x-sdk": true
+      },
+      "DeviceCatalog": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogDevice"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "devices"
+        ],
+        "description": "The embedded device catalog (same shape as the web catalog)",
+        "examples": [
+          {
+            "schemaVersion": 1,
+            "devices": [
+              {
+                "id": "galaxy-watch",
+                "vendor": "samsung",
+                "model": "Samsung Galaxy Watch",
+                "category": "wearables",
+                "aliases": [
+                  "Galaxy Watch"
+                ],
+                "availability": "available",
+                "routes": [
+                  {
+                    "platform": "android",
+                    "kind": "health_connect",
+                    "status": "via_relay"
+                  }
+                ],
+                "companionApps": {
+                  "android": {
+                    "packageId": "com.sec.android.app.shealth",
+                    "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth"
+                  }
+                },
+                "notes": "Health Connect relay via Samsung Health."
+              }
+            ]
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogInstalledIntegration": {
+        "type": "object",
+        "properties": {
+          "integrationId": {
+            "type": "string",
+            "description": "Catalog entry id (provider domain with underscores → hyphens)"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "description": "Instance status (ACTIVE | PENDING | ERROR)"
+          }
+        },
+        "required": [
+          "integrationId",
+          "enabled",
+          "status"
+        ],
+        "examples": [
+          {
+            "integrationId": "withings",
+            "enabled": true,
+            "status": "ACTIVE"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CatalogResponse": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "feature": {
+            "type": "string",
+            "enum": [
+              "device_catalog"
+            ]
+          },
+          "catalogVersion": {
+            "type": "string"
+          },
+          "catalogDigest": {
+            "type": "string",
+            "description": "sha256:<hex> of the verified signed catalog object"
+          },
+          "catalogEtag": {
+            "type": "string",
+            "description": "sha256:<hex> of the canonical response minus catalogEtag"
+          },
+          "generatedAt": {
+            "type": "string",
+            "description": "ISO 8601 UTC"
+          },
+          "integrations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogIntegration"
+            }
+          },
+          "devices": {
+            "$ref": "#/components/schemas/DeviceCatalog"
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogInstalledIntegration"
+            }
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "feature",
+          "catalogVersion",
+          "catalogDigest",
+          "catalogEtag",
+          "generatedAt",
+          "integrations",
+          "devices",
+          "installed"
+        ],
+        "description": "Signed GET /catalog answer (ADR-0089 §6), flattened: verified official catalog + embedded device catalog + the bridge integration's (user_id, patient_id) installed overlay. Never tenant config, credentials, other patients or PHI; unknown response fields are ignored by clients.",
+        "examples": [
+          {
+            "schemaVersion": 1,
+            "feature": "device_catalog",
+            "catalogVersion": "2026-12-19.1",
+            "catalogDigest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+            "catalogEtag": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+            "generatedAt": "2026-12-19T00:00:00Z",
+            "integrations": [
+              {
+                "id": "withings",
+                "version": "1.1.0",
+                "tier": "Official",
+                "officialBundled": true,
+                "availability": "bundled",
+                "manifestDigest": "0000000000000000000000000000000000000000000000000000000000000000",
+                "capabilities": [
+                  "sync",
+                  "secrets"
+                ],
+                "dataClasses": [
+                  "observation",
+                  "sleep"
+                ],
+                "compat": {
+                  "apiVersion": "extension/v1",
+                  "kindVersion": 1,
+                  "kind": "connector"
+                },
+                "categories": [
+                  "wearables",
+                  "health"
+                ],
+                "display": {
+                  "title": "Withings",
+                  "summary": "Sync Withings health data.",
+                  "description": null,
+                  "changelog": null,
+                  "locales": {}
+                },
+                "icon": "withings",
+                "screenshots": [],
+                "docs": "/api/v1/integrations/withings/documentation",
+                "links": [],
+                "updateMode": "bundled-with-core",
+                "installed": true,
+                "enabled": true,
+                "updateAvailable": false,
+                "requiresCoreUpgrade": false,
+                "incompatible": false,
+                "revoked": false,
+                "reasonKey": null
+              }
+            ],
+            "devices": {
+              "schemaVersion": 1,
+              "devices": [
+                {
+                  "id": "galaxy-watch",
+                  "vendor": "samsung",
+                  "model": "Samsung Galaxy Watch",
+                  "category": "wearables",
+                  "aliases": [
+                    "Galaxy Watch"
+                  ],
+                  "availability": "available",
+                  "routes": [
+                    {
+                      "platform": "android",
+                      "kind": "health_connect",
+                      "status": "via_relay"
+                    }
+                  ]
+                }
+              ]
+            },
+            "installed": [
+              {
+                "integrationId": "withings",
+                "enabled": true,
+                "status": "ACTIVE"
+              }
+            ]
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMWindow": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "description": "ISO 8601 UTC window start"
+          },
+          "end": {
+            "type": "string",
+            "description": "ISO 8601 UTC window end"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string",
+            "description": "IANA timezone used for AGP binning"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "days",
+          "timezone"
+        ],
+        "examples": [
+          {
+            "start": "2026-12-01T00:00:00Z",
+            "end": "2026-12-15T00:00:00Z",
+            "days": 14,
+            "timezone": "UTC"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMThresholds": {
+        "type": "object",
+        "properties": {
+          "veryLow": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "veryHigh": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Canonical glucose unit (mg/dL)"
+          }
+        },
+        "required": [
+          "veryLow",
+          "low",
+          "high",
+          "veryHigh",
+          "unit"
+        ],
+        "examples": [
+          {
+            "veryLow": 54.0,
+            "low": 70.0,
+            "high": 180.0,
+            "veryHigh": 250.0,
+            "unit": "mg/dL"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMSource": {
+        "type": "object",
+        "properties": {
+          "biomarkerCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Resolved LOINC codes"
+          },
+          "biomarkerSlugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Resolved biomarker slugs"
+          },
+          "readings": {
+            "type": "integer"
+          },
+          "skippedReadings": {
+            "type": "integer"
+          },
+          "firstReadingAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 UTC"
+          },
+          "lastReadingAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 UTC"
+          }
+        },
+        "required": [
+          "biomarkerCodes",
+          "biomarkerSlugs",
+          "readings",
+          "skippedReadings",
+          "firstReadingAt",
+          "lastReadingAt"
+        ],
+        "examples": [
+          {
+            "biomarkerCodes": [
+              "2339-0"
+            ],
+            "biomarkerSlugs": [
+              "glucose"
+            ],
+            "readings": 3696,
+            "skippedReadings": 4,
+            "firstReadingAt": "2026-12-01T00:00:00Z",
+            "lastReadingAt": "2026-12-14T23:55:00Z"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMMetricGmi": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "number"
+          },
+          "reliable": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "formula": {
+            "type": "string",
+            "description": "Estimate formula, never a lab HbA1c"
+          }
+        },
+        "required": [
+          "percent",
+          "reliable",
+          "days",
+          "formula"
+        ],
+        "examples": [
+          {
+            "percent": 6.62,
+            "reliable": true,
+            "days": 14,
+            "formula": "3.31 + 0.02392 * mean_mg_dl"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMPercentMinutes": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "number"
+          },
+          "minutesPerDay": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "percent",
+          "minutesPerDay"
+        ],
+        "examples": [
+          {
+            "percent": 72.5,
+            "minutesPerDay": 1044.0
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMThresholdPercentMinutes": {
+        "type": "object",
+        "properties": {
+          "threshold": {
+            "type": "number"
+          },
+          "percent": {
+            "type": "number"
+          },
+          "minutesPerDay": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "threshold",
+          "percent",
+          "minutesPerDay"
+        ],
+        "examples": [
+          {
+            "threshold": 70.0,
+            "percent": 5.4,
+            "minutesPerDay": 77.76
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMBurdenEntry": {
+        "type": "object",
+        "properties": {
+          "percent": {
+            "type": "number"
+          },
+          "minutesPerDay": {
+            "type": "number"
+          },
+          "episodes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "percent",
+          "minutesPerDay",
+          "episodes"
+        ],
+        "examples": [
+          {
+            "percent": 5.4,
+            "minutesPerDay": 77.76,
+            "episodes": 9
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMHypoBurden": {
+        "type": "object",
+        "properties": {
+          "below54": {
+            "$ref": "#/components/schemas/CGMBurdenEntry"
+          },
+          "below70": {
+            "$ref": "#/components/schemas/CGMBurdenEntry"
+          }
+        },
+        "required": [
+          "below54",
+          "below70"
+        ],
+        "examples": [
+          {
+            "below54": {
+              "percent": 1.2,
+              "minutesPerDay": 17.28,
+              "episodes": 3
+            },
+            "below70": {
+              "percent": 5.4,
+              "minutesPerDay": 77.76,
+              "episodes": 9
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMHyperBurden": {
+        "type": "object",
+        "properties": {
+          "above180": {
+            "$ref": "#/components/schemas/CGMBurdenEntry"
+          },
+          "above250": {
+            "$ref": "#/components/schemas/CGMBurdenEntry"
+          }
+        },
+        "required": [
+          "above180",
+          "above250"
+        ],
+        "examples": [
+          {
+            "above180": {
+              "percent": 22.1,
+              "minutesPerDay": 318.24,
+              "episodes": 11
+            },
+            "above250": {
+              "percent": 4.8,
+              "minutesPerDay": 69.12,
+              "episodes": 4
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMBurden": {
+        "type": "object",
+        "properties": {
+          "hypo": {
+            "$ref": "#/components/schemas/CGMHypoBurden"
+          },
+          "hyper": {
+            "$ref": "#/components/schemas/CGMHyperBurden"
+          }
+        },
+        "required": [
+          "hypo",
+          "hyper"
+        ],
+        "description": "Hypo/hyper burden episodes use the configured thresholds even when labels keep consensus keys",
+        "examples": [
+          {
+            "hypo": {
+              "below54": {
+                "percent": 1.2,
+                "minutesPerDay": 17.28,
+                "episodes": 3
+              },
+              "below70": {
+                "percent": 5.4,
+                "minutesPerDay": 77.76,
+                "episodes": 9
+              }
+            },
+            "hyper": {
+              "above180": {
+                "percent": 22.1,
+                "minutesPerDay": 318.24,
+                "episodes": 11
+              },
+              "above250": {
+                "percent": 4.8,
+                "minutesPerDay": 69.12,
+                "episodes": 4
+              }
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMTimeBelowRange": {
+        "type": "object",
+        "properties": {
+          "veryLow": {
+            "$ref": "#/components/schemas/CGMThresholdPercentMinutes"
+          },
+          "low": {
+            "$ref": "#/components/schemas/CGMThresholdPercentMinutes"
+          }
+        },
+        "required": [
+          "veryLow",
+          "low"
+        ],
+        "examples": [
+          {
+            "veryLow": {
+              "threshold": 54.0,
+              "percent": 1.2,
+              "minutesPerDay": 17.28
+            },
+            "low": {
+              "threshold": 70.0,
+              "percent": 5.4,
+              "minutesPerDay": 77.76
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMTimeAboveRange": {
+        "type": "object",
+        "properties": {
+          "high": {
+            "$ref": "#/components/schemas/CGMThresholdPercentMinutes"
+          },
+          "veryHigh": {
+            "$ref": "#/components/schemas/CGMThresholdPercentMinutes"
+          }
+        },
+        "required": [
+          "high",
+          "veryHigh"
+        ],
+        "examples": [
+          {
+            "high": {
+              "threshold": 180.0,
+              "percent": 22.1,
+              "minutesPerDay": 318.24
+            },
+            "veryHigh": {
+              "threshold": 250.0,
+              "percent": 4.8,
+              "minutesPerDay": 69.12
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMMetrics": {
+        "type": "object",
+        "properties": {
+          "meanGlucose": {
+            "type": "number"
+          },
+          "gmi": {
+            "$ref": "#/components/schemas/CGMMetricGmi"
+          },
+          "timeInRange": {
+            "$ref": "#/components/schemas/CGMPercentMinutes"
+          },
+          "timeBelowRange": {
+            "$ref": "#/components/schemas/CGMTimeBelowRange"
+          },
+          "timeAboveRange": {
+            "$ref": "#/components/schemas/CGMTimeAboveRange"
+          },
+          "burden": {
+            "$ref": "#/components/schemas/CGMBurden"
+          },
+          "standardDeviation": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "coefficientOfVariationPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "meanGlucose",
+          "standardDeviation",
+          "coefficientOfVariationPercent",
+          "gmi",
+          "timeInRange",
+          "timeBelowRange",
+          "timeAboveRange",
+          "burden"
+        ],
+        "description": "Null when the window has no valid glucose readings; SD/CV are null for a single reading",
+        "examples": [
+          {
+            "meanGlucose": 138.4,
+            "standardDeviation": 42.7,
+            "coefficientOfVariationPercent": 30.9,
+            "gmi": {
+              "percent": 6.62,
+              "reliable": true,
+              "days": 14,
+              "formula": "3.31 + 0.02392 * mean_mg_dl"
+            },
+            "timeInRange": {
+              "percent": 72.5,
+              "minutesPerDay": 1044.0
+            },
+            "timeBelowRange": {
+              "veryLow": {
+                "threshold": 54.0,
+                "percent": 1.2,
+                "minutesPerDay": 17.28
+              },
+              "low": {
+                "threshold": 70.0,
+                "percent": 5.4,
+                "minutesPerDay": 77.76
+              }
+            },
+            "timeAboveRange": {
+              "high": {
+                "threshold": 180.0,
+                "percent": 22.1,
+                "minutesPerDay": 318.24
+              },
+              "veryHigh": {
+                "threshold": 250.0,
+                "percent": 4.8,
+                "minutesPerDay": 69.12
+              }
+            },
+            "burden": {
+              "hypo": {
+                "below54": {
+                  "percent": 1.2,
+                  "minutesPerDay": 17.28,
+                  "episodes": 3
+                },
+                "below70": {
+                  "percent": 5.4,
+                  "minutesPerDay": 77.76,
+                  "episodes": 9
+                }
+              },
+              "hyper": {
+                "above180": {
+                  "percent": 22.1,
+                  "minutesPerDay": 318.24,
+                  "episodes": 11
+                },
+                "above250": {
+                  "percent": 4.8,
+                  "minutesPerDay": 69.12,
+                  "episodes": 4
+                }
+              }
+            }
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMAGPBin": {
+        "type": "object",
+        "properties": {
+          "startMinute": {
+            "type": "integer"
+          },
+          "endMinute": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "p10": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p25": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p50": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p75": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p90": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "mean": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "startMinute",
+          "endMinute",
+          "count",
+          "p10",
+          "p25",
+          "p50",
+          "p75",
+          "p90",
+          "mean"
+        ],
+        "description": "One 30-minute modal-day bin; percentile/mean fields are null when count is 0",
+        "examples": [
+          {
+            "startMinute": 0,
+            "endMinute": 30,
+            "count": 84,
+            "p10": 86.0,
+            "p25": 99.0,
+            "p50": 112.0,
+            "p75": 126.0,
+            "p90": 143.0,
+            "mean": 113.5
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMAGP": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "minimumDays": {
+            "type": "integer"
+          },
+          "minimumCoveragePercent": {
+            "type": "number"
+          },
+          "daysWithData": {
+            "type": "integer"
+          },
+          "coveragePercent": {
+            "type": "number"
+          },
+          "bins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CGMAGPBin"
+            },
+            "description": "Always 48 bins"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "insufficient_days",
+              "insufficient_coverage",
+              "no_data"
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "reason",
+          "minimumDays",
+          "minimumCoveragePercent",
+          "daysWithData",
+          "coveragePercent",
+          "bins"
+        ],
+        "examples": [
+          {
+            "available": true,
+            "reason": null,
+            "minimumDays": 5,
+            "minimumCoveragePercent": 70.0,
+            "daysWithData": 14,
+            "coveragePercent": 91.7,
+            "bins": [
+              {
+                "startMinute": 0,
+                "endMinute": 30,
+                "count": 84,
+                "p10": 86.0,
+                "p25": 99.0,
+                "p50": 112.0,
+                "p75": 126.0,
+                "p90": 143.0,
+                "mean": 113.5
+              },
+              {
+                "startMinute": 30,
+                "endMinute": 60,
+                "count": 84,
+                "p10": 89.5,
+                "p25": 102.5,
+                "p50": 115.5,
+                "p75": 129.5,
+                "p90": 146.5,
+                "mean": 117.0
+              },
+              {
+                "startMinute": 60,
+                "endMinute": 90,
+                "count": 84,
+                "p10": 93.0,
+                "p25": 106.0,
+                "p50": 119.0,
+                "p75": 133.0,
+                "p90": 150.0,
+                "mean": 120.5
+              },
+              {
+                "startMinute": 90,
+                "endMinute": 120,
+                "count": 84,
+                "p10": 96.5,
+                "p25": 109.5,
+                "p50": 122.5,
+                "p75": 136.5,
+                "p90": 153.5,
+                "mean": 124.0
+              },
+              {
+                "startMinute": 120,
+                "endMinute": 150,
+                "count": 84,
+                "p10": 100.0,
+                "p25": 113.0,
+                "p50": 126.0,
+                "p75": 140.0,
+                "p90": 157.0,
+                "mean": 127.5
+              },
+              {
+                "startMinute": 150,
+                "endMinute": 180,
+                "count": 84,
+                "p10": 103.5,
+                "p25": 116.5,
+                "p50": 129.5,
+                "p75": 143.5,
+                "p90": 160.5,
+                "mean": 131.0
+              },
+              {
+                "startMinute": 180,
+                "endMinute": 210,
+                "count": 84,
+                "p10": 107.0,
+                "p25": 120.0,
+                "p50": 133.0,
+                "p75": 147.0,
+                "p90": 164.0,
+                "mean": 134.5
+              },
+              {
+                "startMinute": 210,
+                "endMinute": 240,
+                "count": 84,
+                "p10": 110.5,
+                "p25": 123.5,
+                "p50": 136.5,
+                "p75": 150.5,
+                "p90": 167.5,
+                "mean": 138.0
+              },
+              {
+                "startMinute": 240,
+                "endMinute": 270,
+                "count": 0,
+                "p10": null,
+                "p25": null,
+                "p50": null,
+                "p75": null,
+                "p90": null,
+                "mean": null
+              },
+              {
+                "startMinute": 270,
+                "endMinute": 300,
+                "count": 0,
+                "p10": null,
+                "p25": null,
+                "p50": null,
+                "p75": null,
+                "p90": null,
+                "mean": null
+              },
+              {
+                "startMinute": 300,
+                "endMinute": 330,
+                "count": 0,
+                "p10": null,
+                "p25": null,
+                "p50": null,
+                "p75": null,
+                "p90": null,
+                "mean": null
+              },
+              {
+                "startMinute": 330,
+                "endMinute": 360,
+                "count": 0,
+                "p10": null,
+                "p25": null,
+                "p50": null,
+                "p75": null,
+                "p90": null,
+                "mean": null
+              },
+              {
+                "startMinute": 360,
+                "endMinute": 390,
+                "count": 84,
+                "p10": 86.0,
+                "p25": 99.0,
+                "p50": 112.0,
+                "p75": 126.0,
+                "p90": 143.0,
+                "mean": 113.5
+              },
+              {
+                "startMinute": 390,
+                "endMinute": 420,
+                "count": 84,
+                "p10": 89.5,
+                "p25": 102.5,
+                "p50": 115.5,
+                "p75": 129.5,
+                "p90": 146.5,
+                "mean": 117.0
+              },
+              {
+                "startMinute": 420,
+                "endMinute": 450,
+                "count": 84,
+                "p10": 93.0,
+                "p25": 106.0,
+                "p50": 119.0,
+                "p75": 133.0,
+                "p90": 150.0,
+                "mean": 120.5
+              },
+              {
+                "startMinute": 450,
+                "endMinute": 480,
+                "count": 84,
+                "p10": 96.5,
+                "p25": 109.5,
+                "p50": 122.5,
+                "p75": 136.5,
+                "p90": 153.5,
+                "mean": 124.0
+              },
+              {
+                "startMinute": 480,
+                "endMinute": 510,
+                "count": 84,
+                "p10": 100.0,
+                "p25": 113.0,
+                "p50": 126.0,
+                "p75": 140.0,
+                "p90": 157.0,
+                "mean": 127.5
+              },
+              {
+                "startMinute": 510,
+                "endMinute": 540,
+                "count": 84,
+                "p10": 103.5,
+                "p25": 116.5,
+                "p50": 129.5,
+                "p75": 143.5,
+                "p90": 160.5,
+                "mean": 131.0
+              },
+              {
+                "startMinute": 540,
+                "endMinute": 570,
+                "count": 84,
+                "p10": 107.0,
+                "p25": 120.0,
+                "p50": 133.0,
+                "p75": 147.0,
+                "p90": 164.0,
+                "mean": 134.5
+              },
+              {
+                "startMinute": 570,
+                "endMinute": 600,
+                "count": 84,
+                "p10": 110.5,
+                "p25": 123.5,
+                "p50": 136.5,
+                "p75": 150.5,
+                "p90": 167.5,
+                "mean": 138.0
+              },
+              {
+                "startMinute": 600,
+                "endMinute": 630,
+                "count": 84,
+                "p10": 114.0,
+                "p25": 127.0,
+                "p50": 140.0,
+                "p75": 154.0,
+                "p90": 171.0,
+                "mean": 141.5
+              },
+              {
+                "startMinute": 630,
+                "endMinute": 660,
+                "count": 84,
+                "p10": 117.5,
+                "p25": 130.5,
+                "p50": 143.5,
+                "p75": 157.5,
+                "p90": 174.5,
+                "mean": 145.0
+              },
+              {
+                "startMinute": 660,
+                "endMinute": 690,
+                "count": 84,
+                "p10": 121.0,
+                "p25": 134.0,
+                "p50": 147.0,
+                "p75": 161.0,
+                "p90": 178.0,
+                "mean": 148.5
+              },
+              {
+                "startMinute": 690,
+                "endMinute": 720,
+                "count": 84,
+                "p10": 124.5,
+                "p25": 137.5,
+                "p50": 150.5,
+                "p75": 164.5,
+                "p90": 181.5,
+                "mean": 152.0
+              },
+              {
+                "startMinute": 720,
+                "endMinute": 750,
+                "count": 84,
+                "p10": 86.0,
+                "p25": 99.0,
+                "p50": 112.0,
+                "p75": 126.0,
+                "p90": 143.0,
+                "mean": 113.5
+              },
+              {
+                "startMinute": 750,
+                "endMinute": 780,
+                "count": 84,
+                "p10": 89.5,
+                "p25": 102.5,
+                "p50": 115.5,
+                "p75": 129.5,
+                "p90": 146.5,
+                "mean": 117.0
+              },
+              {
+                "startMinute": 780,
+                "endMinute": 810,
+                "count": 84,
+                "p10": 93.0,
+                "p25": 106.0,
+                "p50": 119.0,
+                "p75": 133.0,
+                "p90": 150.0,
+                "mean": 120.5
+              },
+              {
+                "startMinute": 810,
+                "endMinute": 840,
+                "count": 84,
+                "p10": 96.5,
+                "p25": 109.5,
+                "p50": 122.5,
+                "p75": 136.5,
+                "p90": 153.5,
+                "mean": 124.0
+              },
+              {
+                "startMinute": 840,
+                "endMinute": 870,
+                "count": 84,
+                "p10": 100.0,
+                "p25": 113.0,
+                "p50": 126.0,
+                "p75": 140.0,
+                "p90": 157.0,
+                "mean": 127.5
+              },
+              {
+                "startMinute": 870,
+                "endMinute": 900,
+                "count": 84,
+                "p10": 103.5,
+                "p25": 116.5,
+                "p50": 129.5,
+                "p75": 143.5,
+                "p90": 160.5,
+                "mean": 131.0
+              },
+              {
+                "startMinute": 900,
+                "endMinute": 930,
+                "count": 84,
+                "p10": 107.0,
+                "p25": 120.0,
+                "p50": 133.0,
+                "p75": 147.0,
+                "p90": 164.0,
+                "mean": 134.5
+              },
+              {
+                "startMinute": 930,
+                "endMinute": 960,
+                "count": 84,
+                "p10": 110.5,
+                "p25": 123.5,
+                "p50": 136.5,
+                "p75": 150.5,
+                "p90": 167.5,
+                "mean": 138.0
+              },
+              {
+                "startMinute": 960,
+                "endMinute": 990,
+                "count": 84,
+                "p10": 114.0,
+                "p25": 127.0,
+                "p50": 140.0,
+                "p75": 154.0,
+                "p90": 171.0,
+                "mean": 141.5
+              },
+              {
+                "startMinute": 990,
+                "endMinute": 1020,
+                "count": 84,
+                "p10": 117.5,
+                "p25": 130.5,
+                "p50": 143.5,
+                "p75": 157.5,
+                "p90": 174.5,
+                "mean": 145.0
+              },
+              {
+                "startMinute": 1020,
+                "endMinute": 1050,
+                "count": 84,
+                "p10": 121.0,
+                "p25": 134.0,
+                "p50": 147.0,
+                "p75": 161.0,
+                "p90": 178.0,
+                "mean": 148.5
+              },
+              {
+                "startMinute": 1050,
+                "endMinute": 1080,
+                "count": 84,
+                "p10": 124.5,
+                "p25": 137.5,
+                "p50": 150.5,
+                "p75": 164.5,
+                "p90": 181.5,
+                "mean": 152.0
+              },
+              {
+                "startMinute": 1080,
+                "endMinute": 1110,
+                "count": 84,
+                "p10": 86.0,
+                "p25": 99.0,
+                "p50": 112.0,
+                "p75": 126.0,
+                "p90": 143.0,
+                "mean": 113.5
+              },
+              {
+                "startMinute": 1110,
+                "endMinute": 1140,
+                "count": 84,
+                "p10": 89.5,
+                "p25": 102.5,
+                "p50": 115.5,
+                "p75": 129.5,
+                "p90": 146.5,
+                "mean": 117.0
+              },
+              {
+                "startMinute": 1140,
+                "endMinute": 1170,
+                "count": 84,
+                "p10": 93.0,
+                "p25": 106.0,
+                "p50": 119.0,
+                "p75": 133.0,
+                "p90": 150.0,
+                "mean": 120.5
+              },
+              {
+                "startMinute": 1170,
+                "endMinute": 1200,
+                "count": 84,
+                "p10": 96.5,
+                "p25": 109.5,
+                "p50": 122.5,
+                "p75": 136.5,
+                "p90": 153.5,
+                "mean": 124.0
+              },
+              {
+                "startMinute": 1200,
+                "endMinute": 1230,
+                "count": 84,
+                "p10": 100.0,
+                "p25": 113.0,
+                "p50": 126.0,
+                "p75": 140.0,
+                "p90": 157.0,
+                "mean": 127.5
+              },
+              {
+                "startMinute": 1230,
+                "endMinute": 1260,
+                "count": 84,
+                "p10": 103.5,
+                "p25": 116.5,
+                "p50": 129.5,
+                "p75": 143.5,
+                "p90": 160.5,
+                "mean": 131.0
+              },
+              {
+                "startMinute": 1260,
+                "endMinute": 1290,
+                "count": 84,
+                "p10": 107.0,
+                "p25": 120.0,
+                "p50": 133.0,
+                "p75": 147.0,
+                "p90": 164.0,
+                "mean": 134.5
+              },
+              {
+                "startMinute": 1290,
+                "endMinute": 1320,
+                "count": 84,
+                "p10": 110.5,
+                "p25": 123.5,
+                "p50": 136.5,
+                "p75": 150.5,
+                "p90": 167.5,
+                "mean": 138.0
+              },
+              {
+                "startMinute": 1320,
+                "endMinute": 1350,
+                "count": 84,
+                "p10": 114.0,
+                "p25": 127.0,
+                "p50": 140.0,
+                "p75": 154.0,
+                "p90": 171.0,
+                "mean": 141.5
+              },
+              {
+                "startMinute": 1350,
+                "endMinute": 1380,
+                "count": 84,
+                "p10": 117.5,
+                "p25": 130.5,
+                "p50": 143.5,
+                "p75": 157.5,
+                "p90": 174.5,
+                "mean": 145.0
+              },
+              {
+                "startMinute": 1380,
+                "endMinute": 1410,
+                "count": 84,
+                "p10": 121.0,
+                "p25": 134.0,
+                "p50": 147.0,
+                "p75": 161.0,
+                "p90": 178.0,
+                "mean": 148.5
+              },
+              {
+                "startMinute": 1410,
+                "endMinute": 1440,
+                "count": 84,
+                "p10": 124.5,
+                "p25": 137.5,
+                "p50": 150.5,
+                "p75": 164.5,
+                "p90": 181.5,
+                "mean": 152.0
+              }
+            ]
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMQuality": {
+        "type": "object",
+        "properties": {
+          "readings": {
+            "type": "integer"
+          },
+          "skippedReadings": {
+            "type": "integer"
+          },
+          "daysWithData": {
+            "type": "integer"
+          },
+          "daysInWindow": {
+            "type": "integer"
+          },
+          "coveragePercent": {
+            "type": "number"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "firstReadingAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 UTC"
+          },
+          "lastReadingAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "ISO 8601 UTC"
+          }
+        },
+        "required": [
+          "readings",
+          "skippedReadings",
+          "daysWithData",
+          "daysInWindow",
+          "coveragePercent",
+          "firstReadingAt",
+          "lastReadingAt",
+          "timezone"
+        ],
+        "examples": [
+          {
+            "readings": 3696,
+            "skippedReadings": 4,
+            "daysWithData": 14,
+            "daysInWindow": 14,
+            "coveragePercent": 91.7,
+            "firstReadingAt": "2026-12-01T00:00:00Z",
+            "lastReadingAt": "2026-12-14T23:55:00Z",
+            "timezone": "UTC"
+          }
+        ],
+        "x-sdk": true
+      },
+      "CGMResponse": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "patientId": {
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/components/schemas/CGMWindow"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CGMSource"
+          },
+          "unit": {
+            "type": "string",
+            "description": "Canonical glucose unit (mg/dL)"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/CGMThresholds"
+          },
+          "agp": {
+            "$ref": "#/components/schemas/CGMAGP"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/CGMQuality"
+          },
+          "disclaimer": {
+            "type": "string",
+            "description": "Informational summary statistics, not a diagnosis"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CGMMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "patientId",
+          "window",
+          "source",
+          "unit",
+          "thresholds",
+          "metrics",
+          "agp",
+          "quality",
+          "disclaimer"
+        ],
+        "description": "Signed GET /analytics/cgm answer — same schemaVersion 1 payload as the web CGM endpoint, scoped to the bridge instance's tenant and bound patient. Unknown response fields are ignored by clients.",
+        "examples": [
+          {
+            "schemaVersion": 1,
+            "patientId": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "window": {
+              "start": "2026-12-01T00:00:00Z",
+              "end": "2026-12-15T00:00:00Z",
+              "days": 14,
+              "timezone": "UTC"
+            },
+            "source": {
+              "biomarkerCodes": [
+                "2339-0"
+              ],
+              "biomarkerSlugs": [
+                "glucose"
+              ],
+              "readings": 3696,
+              "skippedReadings": 4,
+              "firstReadingAt": "2026-12-01T00:00:00Z",
+              "lastReadingAt": "2026-12-14T23:55:00Z"
+            },
+            "unit": "mg/dL",
+            "thresholds": {
+              "veryLow": 54.0,
+              "low": 70.0,
+              "high": 180.0,
+              "veryHigh": 250.0,
+              "unit": "mg/dL"
+            },
+            "metrics": {
+              "meanGlucose": 138.4,
+              "standardDeviation": 42.7,
+              "coefficientOfVariationPercent": 30.9,
+              "gmi": {
+                "percent": 6.62,
+                "reliable": true,
+                "days": 14,
+                "formula": "3.31 + 0.02392 * mean_mg_dl"
+              },
+              "timeInRange": {
+                "percent": 72.5,
+                "minutesPerDay": 1044.0
+              },
+              "timeBelowRange": {
+                "veryLow": {
+                  "threshold": 54.0,
+                  "percent": 1.2,
+                  "minutesPerDay": 17.28
+                },
+                "low": {
+                  "threshold": 70.0,
+                  "percent": 5.4,
+                  "minutesPerDay": 77.76
+                }
+              },
+              "timeAboveRange": {
+                "high": {
+                  "threshold": 180.0,
+                  "percent": 22.1,
+                  "minutesPerDay": 318.24
+                },
+                "veryHigh": {
+                  "threshold": 250.0,
+                  "percent": 4.8,
+                  "minutesPerDay": 69.12
+                }
+              },
+              "burden": {
+                "hypo": {
+                  "below54": {
+                    "percent": 1.2,
+                    "minutesPerDay": 17.28,
+                    "episodes": 3
+                  },
+                  "below70": {
+                    "percent": 5.4,
+                    "minutesPerDay": 77.76,
+                    "episodes": 9
+                  }
+                },
+                "hyper": {
+                  "above180": {
+                    "percent": 22.1,
+                    "minutesPerDay": 318.24,
+                    "episodes": 11
+                  },
+                  "above250": {
+                    "percent": 4.8,
+                    "minutesPerDay": 69.12,
+                    "episodes": 4
+                  }
+                }
+              }
+            },
+            "agp": {
+              "available": true,
+              "reason": null,
+              "minimumDays": 5,
+              "minimumCoveragePercent": 70.0,
+              "daysWithData": 14,
+              "coveragePercent": 91.7,
+              "bins": [
+                {
+                  "startMinute": 0,
+                  "endMinute": 30,
+                  "count": 84,
+                  "p10": 86.0,
+                  "p25": 99.0,
+                  "p50": 112.0,
+                  "p75": 126.0,
+                  "p90": 143.0,
+                  "mean": 113.5
+                },
+                {
+                  "startMinute": 30,
+                  "endMinute": 60,
+                  "count": 84,
+                  "p10": 89.5,
+                  "p25": 102.5,
+                  "p50": 115.5,
+                  "p75": 129.5,
+                  "p90": 146.5,
+                  "mean": 117.0
+                },
+                {
+                  "startMinute": 60,
+                  "endMinute": 90,
+                  "count": 84,
+                  "p10": 93.0,
+                  "p25": 106.0,
+                  "p50": 119.0,
+                  "p75": 133.0,
+                  "p90": 150.0,
+                  "mean": 120.5
+                },
+                {
+                  "startMinute": 90,
+                  "endMinute": 120,
+                  "count": 84,
+                  "p10": 96.5,
+                  "p25": 109.5,
+                  "p50": 122.5,
+                  "p75": 136.5,
+                  "p90": 153.5,
+                  "mean": 124.0
+                },
+                {
+                  "startMinute": 120,
+                  "endMinute": 150,
+                  "count": 84,
+                  "p10": 100.0,
+                  "p25": 113.0,
+                  "p50": 126.0,
+                  "p75": 140.0,
+                  "p90": 157.0,
+                  "mean": 127.5
+                },
+                {
+                  "startMinute": 150,
+                  "endMinute": 180,
+                  "count": 84,
+                  "p10": 103.5,
+                  "p25": 116.5,
+                  "p50": 129.5,
+                  "p75": 143.5,
+                  "p90": 160.5,
+                  "mean": 131.0
+                },
+                {
+                  "startMinute": 180,
+                  "endMinute": 210,
+                  "count": 84,
+                  "p10": 107.0,
+                  "p25": 120.0,
+                  "p50": 133.0,
+                  "p75": 147.0,
+                  "p90": 164.0,
+                  "mean": 134.5
+                },
+                {
+                  "startMinute": 210,
+                  "endMinute": 240,
+                  "count": 84,
+                  "p10": 110.5,
+                  "p25": 123.5,
+                  "p50": 136.5,
+                  "p75": 150.5,
+                  "p90": 167.5,
+                  "mean": 138.0
+                },
+                {
+                  "startMinute": 240,
+                  "endMinute": 270,
+                  "count": 0,
+                  "p10": null,
+                  "p25": null,
+                  "p50": null,
+                  "p75": null,
+                  "p90": null,
+                  "mean": null
+                },
+                {
+                  "startMinute": 270,
+                  "endMinute": 300,
+                  "count": 0,
+                  "p10": null,
+                  "p25": null,
+                  "p50": null,
+                  "p75": null,
+                  "p90": null,
+                  "mean": null
+                },
+                {
+                  "startMinute": 300,
+                  "endMinute": 330,
+                  "count": 0,
+                  "p10": null,
+                  "p25": null,
+                  "p50": null,
+                  "p75": null,
+                  "p90": null,
+                  "mean": null
+                },
+                {
+                  "startMinute": 330,
+                  "endMinute": 360,
+                  "count": 0,
+                  "p10": null,
+                  "p25": null,
+                  "p50": null,
+                  "p75": null,
+                  "p90": null,
+                  "mean": null
+                },
+                {
+                  "startMinute": 360,
+                  "endMinute": 390,
+                  "count": 84,
+                  "p10": 86.0,
+                  "p25": 99.0,
+                  "p50": 112.0,
+                  "p75": 126.0,
+                  "p90": 143.0,
+                  "mean": 113.5
+                },
+                {
+                  "startMinute": 390,
+                  "endMinute": 420,
+                  "count": 84,
+                  "p10": 89.5,
+                  "p25": 102.5,
+                  "p50": 115.5,
+                  "p75": 129.5,
+                  "p90": 146.5,
+                  "mean": 117.0
+                },
+                {
+                  "startMinute": 420,
+                  "endMinute": 450,
+                  "count": 84,
+                  "p10": 93.0,
+                  "p25": 106.0,
+                  "p50": 119.0,
+                  "p75": 133.0,
+                  "p90": 150.0,
+                  "mean": 120.5
+                },
+                {
+                  "startMinute": 450,
+                  "endMinute": 480,
+                  "count": 84,
+                  "p10": 96.5,
+                  "p25": 109.5,
+                  "p50": 122.5,
+                  "p75": 136.5,
+                  "p90": 153.5,
+                  "mean": 124.0
+                },
+                {
+                  "startMinute": 480,
+                  "endMinute": 510,
+                  "count": 84,
+                  "p10": 100.0,
+                  "p25": 113.0,
+                  "p50": 126.0,
+                  "p75": 140.0,
+                  "p90": 157.0,
+                  "mean": 127.5
+                },
+                {
+                  "startMinute": 510,
+                  "endMinute": 540,
+                  "count": 84,
+                  "p10": 103.5,
+                  "p25": 116.5,
+                  "p50": 129.5,
+                  "p75": 143.5,
+                  "p90": 160.5,
+                  "mean": 131.0
+                },
+                {
+                  "startMinute": 540,
+                  "endMinute": 570,
+                  "count": 84,
+                  "p10": 107.0,
+                  "p25": 120.0,
+                  "p50": 133.0,
+                  "p75": 147.0,
+                  "p90": 164.0,
+                  "mean": 134.5
+                },
+                {
+                  "startMinute": 570,
+                  "endMinute": 600,
+                  "count": 84,
+                  "p10": 110.5,
+                  "p25": 123.5,
+                  "p50": 136.5,
+                  "p75": 150.5,
+                  "p90": 167.5,
+                  "mean": 138.0
+                },
+                {
+                  "startMinute": 600,
+                  "endMinute": 630,
+                  "count": 84,
+                  "p10": 114.0,
+                  "p25": 127.0,
+                  "p50": 140.0,
+                  "p75": 154.0,
+                  "p90": 171.0,
+                  "mean": 141.5
+                },
+                {
+                  "startMinute": 630,
+                  "endMinute": 660,
+                  "count": 84,
+                  "p10": 117.5,
+                  "p25": 130.5,
+                  "p50": 143.5,
+                  "p75": 157.5,
+                  "p90": 174.5,
+                  "mean": 145.0
+                },
+                {
+                  "startMinute": 660,
+                  "endMinute": 690,
+                  "count": 84,
+                  "p10": 121.0,
+                  "p25": 134.0,
+                  "p50": 147.0,
+                  "p75": 161.0,
+                  "p90": 178.0,
+                  "mean": 148.5
+                },
+                {
+                  "startMinute": 690,
+                  "endMinute": 720,
+                  "count": 84,
+                  "p10": 124.5,
+                  "p25": 137.5,
+                  "p50": 150.5,
+                  "p75": 164.5,
+                  "p90": 181.5,
+                  "mean": 152.0
+                },
+                {
+                  "startMinute": 720,
+                  "endMinute": 750,
+                  "count": 84,
+                  "p10": 86.0,
+                  "p25": 99.0,
+                  "p50": 112.0,
+                  "p75": 126.0,
+                  "p90": 143.0,
+                  "mean": 113.5
+                },
+                {
+                  "startMinute": 750,
+                  "endMinute": 780,
+                  "count": 84,
+                  "p10": 89.5,
+                  "p25": 102.5,
+                  "p50": 115.5,
+                  "p75": 129.5,
+                  "p90": 146.5,
+                  "mean": 117.0
+                },
+                {
+                  "startMinute": 780,
+                  "endMinute": 810,
+                  "count": 84,
+                  "p10": 93.0,
+                  "p25": 106.0,
+                  "p50": 119.0,
+                  "p75": 133.0,
+                  "p90": 150.0,
+                  "mean": 120.5
+                },
+                {
+                  "startMinute": 810,
+                  "endMinute": 840,
+                  "count": 84,
+                  "p10": 96.5,
+                  "p25": 109.5,
+                  "p50": 122.5,
+                  "p75": 136.5,
+                  "p90": 153.5,
+                  "mean": 124.0
+                },
+                {
+                  "startMinute": 840,
+                  "endMinute": 870,
+                  "count": 84,
+                  "p10": 100.0,
+                  "p25": 113.0,
+                  "p50": 126.0,
+                  "p75": 140.0,
+                  "p90": 157.0,
+                  "mean": 127.5
+                },
+                {
+                  "startMinute": 870,
+                  "endMinute": 900,
+                  "count": 84,
+                  "p10": 103.5,
+                  "p25": 116.5,
+                  "p50": 129.5,
+                  "p75": 143.5,
+                  "p90": 160.5,
+                  "mean": 131.0
+                },
+                {
+                  "startMinute": 900,
+                  "endMinute": 930,
+                  "count": 84,
+                  "p10": 107.0,
+                  "p25": 120.0,
+                  "p50": 133.0,
+                  "p75": 147.0,
+                  "p90": 164.0,
+                  "mean": 134.5
+                },
+                {
+                  "startMinute": 930,
+                  "endMinute": 960,
+                  "count": 84,
+                  "p10": 110.5,
+                  "p25": 123.5,
+                  "p50": 136.5,
+                  "p75": 150.5,
+                  "p90": 167.5,
+                  "mean": 138.0
+                },
+                {
+                  "startMinute": 960,
+                  "endMinute": 990,
+                  "count": 84,
+                  "p10": 114.0,
+                  "p25": 127.0,
+                  "p50": 140.0,
+                  "p75": 154.0,
+                  "p90": 171.0,
+                  "mean": 141.5
+                },
+                {
+                  "startMinute": 990,
+                  "endMinute": 1020,
+                  "count": 84,
+                  "p10": 117.5,
+                  "p25": 130.5,
+                  "p50": 143.5,
+                  "p75": 157.5,
+                  "p90": 174.5,
+                  "mean": 145.0
+                },
+                {
+                  "startMinute": 1020,
+                  "endMinute": 1050,
+                  "count": 84,
+                  "p10": 121.0,
+                  "p25": 134.0,
+                  "p50": 147.0,
+                  "p75": 161.0,
+                  "p90": 178.0,
+                  "mean": 148.5
+                },
+                {
+                  "startMinute": 1050,
+                  "endMinute": 1080,
+                  "count": 84,
+                  "p10": 124.5,
+                  "p25": 137.5,
+                  "p50": 150.5,
+                  "p75": 164.5,
+                  "p90": 181.5,
+                  "mean": 152.0
+                },
+                {
+                  "startMinute": 1080,
+                  "endMinute": 1110,
+                  "count": 84,
+                  "p10": 86.0,
+                  "p25": 99.0,
+                  "p50": 112.0,
+                  "p75": 126.0,
+                  "p90": 143.0,
+                  "mean": 113.5
+                },
+                {
+                  "startMinute": 1110,
+                  "endMinute": 1140,
+                  "count": 84,
+                  "p10": 89.5,
+                  "p25": 102.5,
+                  "p50": 115.5,
+                  "p75": 129.5,
+                  "p90": 146.5,
+                  "mean": 117.0
+                },
+                {
+                  "startMinute": 1140,
+                  "endMinute": 1170,
+                  "count": 84,
+                  "p10": 93.0,
+                  "p25": 106.0,
+                  "p50": 119.0,
+                  "p75": 133.0,
+                  "p90": 150.0,
+                  "mean": 120.5
+                },
+                {
+                  "startMinute": 1170,
+                  "endMinute": 1200,
+                  "count": 84,
+                  "p10": 96.5,
+                  "p25": 109.5,
+                  "p50": 122.5,
+                  "p75": 136.5,
+                  "p90": 153.5,
+                  "mean": 124.0
+                },
+                {
+                  "startMinute": 1200,
+                  "endMinute": 1230,
+                  "count": 84,
+                  "p10": 100.0,
+                  "p25": 113.0,
+                  "p50": 126.0,
+                  "p75": 140.0,
+                  "p90": 157.0,
+                  "mean": 127.5
+                },
+                {
+                  "startMinute": 1230,
+                  "endMinute": 1260,
+                  "count": 84,
+                  "p10": 103.5,
+                  "p25": 116.5,
+                  "p50": 129.5,
+                  "p75": 143.5,
+                  "p90": 160.5,
+                  "mean": 131.0
+                },
+                {
+                  "startMinute": 1260,
+                  "endMinute": 1290,
+                  "count": 84,
+                  "p10": 107.0,
+                  "p25": 120.0,
+                  "p50": 133.0,
+                  "p75": 147.0,
+                  "p90": 164.0,
+                  "mean": 134.5
+                },
+                {
+                  "startMinute": 1290,
+                  "endMinute": 1320,
+                  "count": 84,
+                  "p10": 110.5,
+                  "p25": 123.5,
+                  "p50": 136.5,
+                  "p75": 150.5,
+                  "p90": 167.5,
+                  "mean": 138.0
+                },
+                {
+                  "startMinute": 1320,
+                  "endMinute": 1350,
+                  "count": 84,
+                  "p10": 114.0,
+                  "p25": 127.0,
+                  "p50": 140.0,
+                  "p75": 154.0,
+                  "p90": 171.0,
+                  "mean": 141.5
+                },
+                {
+                  "startMinute": 1350,
+                  "endMinute": 1380,
+                  "count": 84,
+                  "p10": 117.5,
+                  "p25": 130.5,
+                  "p50": 143.5,
+                  "p75": 157.5,
+                  "p90": 174.5,
+                  "mean": 145.0
+                },
+                {
+                  "startMinute": 1380,
+                  "endMinute": 1410,
+                  "count": 84,
+                  "p10": 121.0,
+                  "p25": 134.0,
+                  "p50": 147.0,
+                  "p75": 161.0,
+                  "p90": 178.0,
+                  "mean": 148.5
+                },
+                {
+                  "startMinute": 1410,
+                  "endMinute": 1440,
+                  "count": 84,
+                  "p10": 124.5,
+                  "p25": 137.5,
+                  "p50": 150.5,
+                  "p75": 164.5,
+                  "p90": 181.5,
+                  "mean": 152.0
+                }
+              ]
+            },
+            "quality": {
+              "readings": 3696,
+              "skippedReadings": 4,
+              "daysWithData": 14,
+              "daysInWindow": 14,
+              "coveragePercent": 91.7,
+              "firstReadingAt": "2026-12-01T00:00:00Z",
+              "lastReadingAt": "2026-12-14T23:55:00Z",
+              "timezone": "UTC"
+            },
+            "disclaimer": "Informational summary statistics from stored glucose readings, not a diagnosis or treatment recommendation."
           }
         ],
         "x-sdk": true

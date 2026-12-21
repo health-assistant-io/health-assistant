@@ -425,6 +425,15 @@ async def test_config_flow_provisions_machine_secrets():
             return_value=_FakeCipher(),
         ),
         patch.object(integ, "is_domain_disabled", new=AsyncMock(return_value=False)),
+        patch.object(
+            integ.catalog_service,
+            "require_catalog_consent",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "app.services.audit.audit_service.log_audit_action",
+            new=AsyncMock(return_value=None),
+        ),
     ):
         gcf.return_value = config_flow
         gp.return_value = provider

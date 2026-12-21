@@ -27,6 +27,12 @@ by path (no application settings, no DB, no package side effects).
 Taxonomy (plan 4 W4): ``medication_interaction`` and ``anomaly_detection`` are
 NOT AI tasks. They are engine tasks (RxNorm / analytics workers) and live in
 :mod:`app.services.engine.engine_task_registry`; they must never reappear here.
+
+Task scope policy (plan 260): every task declares who may override its
+assignment — ``system_only`` (system layer only: embeddings and shared category
+icons), ``tenant_overridable`` (tenant > system, never user: shared anatomy
+catalog) or ``user_overridable`` (user > tenant > system: personal chat, form
+fillers, definitions, transcription, persona localization and decisions).
 """
 
 from __future__ import annotations
@@ -48,6 +54,14 @@ class TaskPhiClass(enum.StrEnum):
 
     NONE = "none"
     PHI = "phi"
+
+
+class TaskScopePolicy(enum.StrEnum):
+    """Which configuration layers may override a task's assignment."""
+
+    SYSTEM_ONLY = "system_only"
+    TENANT_OVERRIDABLE = "tenant_overridable"
+    USER_OVERRIDABLE = "user_overridable"
 
 
 class TaskRoute(enum.StrEnum):
@@ -82,12 +96,14 @@ class TaskDef:
 
     ``route`` is what a call for the task records in ``ai_call_logs.route``;
     ``trigger`` says how the product runs it; ``phi_class`` says whether its
-    prompts may carry PHI.
+    prompts may carry PHI; ``scope_policy`` gates which configuration layers
+    participate in resolution, task listing and assignment writes.
     """
 
     id: str
     label_key: str
     capability: str
+    scope_policy: TaskScopePolicy
     trigger: TaskTrigger
     phi_class: TaskPhiClass
     accepts_priority: bool
@@ -109,6 +125,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="default",
         label_key=_label("default"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -118,6 +135,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="ocr",
         label_key=_label("ocr"),
         capability="vision",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -128,6 +146,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="nlp",
         label_key=_label("nlp"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -137,6 +156,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="fill_biomarker_form",
         label_key=_label("fill_biomarker_form"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -146,6 +166,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="fill_medication_form",
         label_key=_label("fill_medication_form"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -155,6 +176,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="magic_fill_examination",
         label_key=_label("magic_fill_examination"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -164,6 +186,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="define_biomarker",
         label_key=_label("define_biomarker"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -172,6 +195,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="define_medication",
         label_key=_label("define_medication"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -180,6 +204,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="define_anatomy_graph",
         label_key=_label("define_anatomy_graph"),
         capability="text",
+        scope_policy=TaskScopePolicy.TENANT_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.NONE,
         accepts_priority=False,
@@ -188,6 +213,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="suggest_category_icon",
         label_key=_label("suggest_category_icon"),
         capability="text",
+        scope_policy=TaskScopePolicy.SYSTEM_ONLY,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.NONE,
         accepts_priority=False,
@@ -196,6 +222,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="generate_category_icon",
         label_key=_label("generate_category_icon"),
         capability="text",
+        scope_policy=TaskScopePolicy.SYSTEM_ONLY,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.NONE,
         accepts_priority=False,
@@ -204,6 +231,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="persona_localize",
         label_key=_label("persona_localize"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -212,6 +240,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="chat",
         label_key=_label("chat"),
         capability="text",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.STREAM,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -220,6 +249,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="transcription",
         label_key=_label("transcription"),
         capability="stt",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -230,6 +260,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="embed",
         label_key=_label("embed"),
         capability="embeddings",
+        scope_policy=TaskScopePolicy.SYSTEM_ONLY,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -240,6 +271,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="decision_tool_dispatch",
         label_key=_label("decision_tool_dispatch"),
         capability="decision",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -250,6 +282,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="decision_boolean_gate",
         label_key=_label("decision_boolean_gate"),
         capability="decision",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -260,6 +293,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="decision_choice",
         label_key=_label("decision_choice"),
         capability="decision",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -270,6 +304,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="decision_score",
         label_key=_label("decision_score"),
         capability="decision",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -280,6 +315,7 @@ TASKS: tuple[TaskDef, ...] = (
         id="decision",
         label_key=_label("decision"),
         capability="decision",
+        scope_policy=TaskScopePolicy.USER_OVERRIDABLE,
         trigger=TaskTrigger.SYNC,
         phi_class=TaskPhiClass.PHI,
         accepts_priority=False,
@@ -302,6 +338,45 @@ DECISION_TASK_IDS: tuple[str, ...] = tuple(
 _DECISION_DEFAULT_BY_CAPABILITY: dict[str, TaskDef] = {
     task.capability: task for task in TASKS if task.capability_default
 }
+
+_SCOPE_POLICY_RANK: dict[TaskScopePolicy, int] = {
+    TaskScopePolicy.SYSTEM_ONLY: 0,
+    TaskScopePolicy.TENANT_OVERRIDABLE: 1,
+    TaskScopePolicy.USER_OVERRIDABLE: 2,
+}
+
+_SCOPE_POLICY_ALLOWED_SCOPES: dict[TaskScopePolicy, frozenset[str]] = {
+    TaskScopePolicy.SYSTEM_ONLY: frozenset({"SYSTEM"}),
+    TaskScopePolicy.TENANT_OVERRIDABLE: frozenset({"SYSTEM", "TENANT"}),
+    TaskScopePolicy.USER_OVERRIDABLE: frozenset({"SYSTEM", "TENANT", "USER"}),
+}
+
+
+def _scope_token(scope: object) -> str:
+    value = getattr(scope, "value", scope)
+    return str(value).upper()
+
+
+def most_restrictive_scope_policy(*policies: TaskScopePolicy) -> TaskScopePolicy:
+    """The most restrictive policy in ``policies`` (fallback capability gate)."""
+    return min(policies, key=lambda policy: _SCOPE_POLICY_RANK[policy])
+
+
+def task_scope_allows(task: TaskDef, scope: object) -> bool:
+    """True when ``scope`` (SYSTEM/TENANT/USER) may assign ``task``."""
+    return _scope_token(scope) in _SCOPE_POLICY_ALLOWED_SCOPES[task.scope_policy]
+
+
+def validate_task_scope_allowed(task_id: str, scope: object) -> None:
+    """Refuse a task/scope pair the registry policy does not allow."""
+    task = get_task_def(task_id)
+    if task is None:
+        raise ValueError(f"unknown task type '{task_id}'")
+    if not task_scope_allows(task, scope):
+        raise ValueError(
+            f"task '{task.id}' is not configurable at {_scope_token(scope).lower()} scope "
+            f"(scope policy: {task.scope_policy.value})"
+        )
 
 
 def get_task_def(task_id: str | None) -> TaskDef | None:
@@ -363,6 +438,7 @@ def registry_payload() -> dict:
                 "id": task.id,
                 "labelKey": task.label_key,
                 "capability": task.capability,
+                "scopePolicy": task.scope_policy.value,
                 "trigger": task.trigger.value,
                 "phiClass": task.phi_class.value,
                 "acceptsPriority": task.accepts_priority,

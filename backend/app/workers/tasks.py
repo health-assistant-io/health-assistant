@@ -522,10 +522,18 @@ async def sync_active_integrations(self):
             # Backoff is DATA (plan 8 W3): every stream row carries
             # ``next_retry_at``. One query tells the cycle which integrations
             # an upstream (or a failure streak) asked us to leave alone; no
-            # Redis key, no code-embedded cooldown state.
-            from app.services.integration.integration_sync_state import backoff_gate
+            # Redis key, no code-embedded cooldown state. The circuit breaker
+            # is derived from those same rows (no parallel state) so the skip
+            # carries a typed reason and a half-open probe proceeds after the
+            # cooldown has elapsed.
+            from app.services.integration.integration_sync_state import (
+                backoff_gate,
+                circuit_statuses,
+            )
 
-            retry_gate = await backoff_gate(db, [i.id for i in active_integrations])
+            active_ids = [i.id for i in active_integrations]
+            retry_gate = await backoff_gate(db, active_ids)
+            circuit_by_id = await circuit_statuses(db, active_ids)
 
             # Snapshot the loop-decision fields before any sync runs:
             # ``run_sync``'s error paths roll the session back, and a
@@ -543,12 +551,14 @@ async def sync_active_integrations(self):
                 start_time = datetime.datetime.now(datetime.UTC)
 
                 retry_at = retry_gate.get(integration_id)
-                if retry_at is not None:
+                circuit_state = circuit_by_id.get(integration_id)
+                if retry_at is not None or circuit_state == "open":
                     logger.debug(
-                        "Skipping sync for %s (user %s): next_retry_at=%s",
+                        "Skipping sync for %s (user %s): reason=%s next_retry_at=%s",
                         provider_slug,
                         user_id,
-                        retry_at.isoformat(),
+                        "circuit_open" if circuit_state == "open" else "backoff",
+                        retry_at.isoformat() if retry_at is not None else None,
                     )
                     continue
 
@@ -620,6 +630,50 @@ async def sync_active_integrations(self):
         logger.error(f"Critical error during integration sync cycle: {e}")
     finally:
         await db.close()
+
+
+@celery_app.task(name="app.workers.tasks.refresh_integration_catalog", bind=True, max_retries=0)
+@async_task
+async def refresh_integration_catalog(self):
+    """Guarded beat refresh of the signed official catalog (remote + autoRefresh only).
+
+    Single-flight via the Redis ``integration_catalog:refresh`` lock (compare-
+    and-delete release of the worker's own token). Lock held means another
+    worker is already refreshing — this tick is skipped, never an error.
+    Failures persist typed ``lastError``/last-good untouched and audit
+    ``integration_catalog.refresh_failed`` inside the service transaction.
+    """
+    from app.services.integration import catalog_service
+
+    acquired, token = await catalog_service.acquire_catalog_refresh_lock()
+    if not acquired:
+        logger.debug("Integration catalog refresh skipped (lock held by another worker)")
+        return
+    db = None
+    try:
+        db, _engine = get_async_session()
+        async with db:
+            result = await catalog_service.refresh_catalog(
+                db,
+                trigger="worker",
+                respect_auto_refresh=True,
+                commit=True,
+            )
+            if result["status"] == "failed":
+                logger.warning("Integration catalog refresh failed: %s", result.get("code"))
+            elif result["status"] == "skipped":
+                logger.debug("Integration catalog refresh skipped: %s", result.get("reason"))
+            elif result["status"] == "refreshed":
+                logger.info(
+                    "Integration catalog refreshed: version=%s",
+                    result.get("catalogVersion"),
+                )
+    except Exception as e:
+        logger.error("Integration catalog refresh task failed: %s", e)
+    finally:
+        if db is not None:
+            await db.close()
+        await catalog_service.release_catalog_refresh_lock(token)
 
 
 @celery_app.task(

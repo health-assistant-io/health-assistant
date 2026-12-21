@@ -5,8 +5,8 @@ source indistinguishable from a disabled one in the admin view and letting a
 caller re-enable it. The column records the terminal state; existing rows
 with a successful ``seed.source.retire`` audit event are backfilled.
 
-Revision ID: 0052_seed_source_retired
-Revises: 0051_seed_provenance_user_rows
+Revision ID: 0054_seed_source_retired
+Revises: 0053_integration_paused_status
 Create Date: 2026-12-21
 """
 
@@ -16,8 +16,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision = "0052_seed_source_retired"
-down_revision = "0051_seed_provenance_user_rows"
+revision = "0054_seed_source_retired"
+down_revision = "0053_integration_paused_status"
 branch_labels = None
 depends_on = None
 

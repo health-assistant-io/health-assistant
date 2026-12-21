@@ -1024,6 +1024,12 @@ class Settings(BaseSettings):
     # kill-switches (both default off, as every new bridge surface).
     BRIDGE_SUMMARY_ENABLED: bool = False
     BRIDGE_SHARE_ENABLED: bool = False
+    # ADR-0089 §6 — signed GET /catalog (official + device catalog) rollout
+    # switch; default off like every new bridge surface.
+    BRIDGE_CATALOG_ENABLED: bool = False
+    # Signed bridge GET /analytics/cgm (stored glucose summary analytics)
+    # rollout switch; default off like every new bridge surface.
+    BRIDGE_CGM_ANALYTICS_ENABLED: bool = False
 
     # Channel ownership (W2.0.7): when the companion app has a confirmed
     # push endpoint registered through a bridge integration, the device owns

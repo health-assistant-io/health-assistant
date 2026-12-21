@@ -1,9 +1,4 @@
-"""Round-trip for 0052_seed_source_retired.
-
-Adds the NOT NULL ``retired`` boolean (default false), backfills rows that
-have a successful ``seed.source.retire`` audit event, and drops the column on
-downgrade. Runs the real chain against a scratch database.
-"""
+"""Round-trip for 0053_integration_paused_status."""
 
 from __future__ import annotations
 
@@ -20,8 +15,8 @@ import pytest
 from app.core.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
-PREVIOUS = "0051_seed_provenance_user_rows"
-NEW = "0052_seed_source_retired"
+PREVIOUS = "0052_integration_catalog_model"
+NEW = "0053_integration_paused_status"
 
 
 def _admin_dsn() -> dict:
@@ -62,7 +57,7 @@ def _alembic(action: str, revision: str, url: str) -> None:
 
 @pytest.fixture(scope="module")
 def scratch_db():
-    name = f"neuronection_health_ret_{uuid.uuid4().hex[:8]}"
+    name = f"neuronection_health_m53_{uuid.uuid4().hex[:8]}"
     admin = psycopg2.connect(**_admin_dsn())
     admin.autocommit = True
     try:
@@ -95,71 +90,65 @@ def _connect(name: str):
     )
 
 
-def test_0052_adds_retired_default_false_backfills_audit_and_downgrades(scratch_db, scratch_url):
-    _alembic("upgrade", PREVIOUS, scratch_url)
+def _labels(conn) -> set[str]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT e.enumlabel FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid "
+            "WHERE t.typname = 'integrationstatus'"
+        )
+        return {row[0] for row in cur.fetchall()}
 
+
+def test_0053_adds_paused_and_downgrade_maps_rows(scratch_db, scratch_url):
+    _alembic("upgrade", PREVIOUS, scratch_url)
     conn = _connect(scratch_db)
     try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO seed_sources (id, kind, uri, priority, scope, enabled) "
-                "VALUES (%s, 'git', 'https://example.com/retired.git', 100, 'system', false)",
-                (uuid.uuid4(),),
-            )
-            retired_id = cur.execute(
-                "SELECT id FROM seed_sources WHERE uri = "
-                "'https://example.com/retired.git'"
-            )
-            retired_id = cur.fetchone()[0]
-            cur.execute(
-                "INSERT INTO seed_sources (id, kind, uri, priority, scope, enabled) "
-                "VALUES (%s, 'git', 'https://example.com/active.git', 100, 'system', true)",
-                (uuid.uuid4(),),
-            )
-            cur.execute(
-                "INSERT INTO audit_events (action, resource_type, resource_id, outcome, "
-                "chain_key, seq, prev_hash, entry_hash) "
-                "VALUES ('seed.source.retire', 'seed_source', %s, 'ok', 'test', 1, 'p', 'e')",
-                (retired_id,),
-            )
-        conn.commit()
+        assert "PAUSED" not in _labels(conn)
     finally:
         conn.close()
 
     _alembic("upgrade", NEW, scratch_url)
-
+    tenant_id = uuid.uuid4()
+    user_id = uuid.uuid4()
+    patient_id = uuid.uuid4()
+    integration_id = uuid.uuid4()
     conn = _connect(scratch_db)
     try:
+        assert "PAUSED" in _labels(conn)
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT data_type, is_nullable, column_default "
-                "FROM information_schema.columns "
-                "WHERE table_name = 'seed_sources' AND column_name = 'retired'"
+                "INSERT INTO tenants (id, name, slug) VALUES (%s, 'Mig', %s)",
+                (str(tenant_id), f"mig53-{tenant_id.hex[:8]}"),
             )
-            data_type, is_nullable, column_default = cur.fetchone()
-            assert data_type == "boolean"
-            assert is_nullable == "NO"
-            assert "false" in (column_default or "")
             cur.execute(
-                "SELECT uri, retired FROM seed_sources ORDER BY uri"
+                "INSERT INTO users (id, email, tenant_id, role, is_active) "
+                "VALUES (%s, %s, %s, 'USER', true)",
+                (str(user_id), f"mig53-{user_id.hex[:6]}@test.local", str(tenant_id)),
             )
-            rows = dict(cur.fetchall())
-        assert rows["https://example.com/retired.git"] is True
-        assert rows["https://example.com/active.git"] is False
+            cur.execute(
+                "INSERT INTO fhir_patients (id, tenant_id, name, gender) "
+                "VALUES (%s, %s, %s::jsonb, 'UNKNOWN')",
+                (str(patient_id), str(tenant_id), '{"family": "Mig", "given": ["P"]}'),
+            )
+            cur.execute(
+                "INSERT INTO user_integrations "
+                "(id, tenant_id, user_id, patient_id, provider, status, is_debug_enabled) "
+                "VALUES (%s, %s, %s, %s, 'withings', 'PAUSED'::integrationstatus, false)",
+                (str(integration_id), str(tenant_id), str(user_id), str(patient_id)),
+            )
+        conn.commit()
     finally:
         conn.close()
 
     _alembic("downgrade", PREVIOUS, scratch_url)
     conn = _connect(scratch_db)
     try:
+        assert "PAUSED" not in _labels(conn)
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT 1 FROM information_schema.columns "
-                "WHERE table_name = 'seed_sources' AND column_name = 'retired'"
+                "SELECT status::text FROM user_integrations WHERE id = %s",
+                (str(integration_id),),
             )
-            assert cur.fetchone() is None
-        with conn.cursor() as cur:
-            cur.execute("SELECT count(*) FROM seed_sources")
-            assert cur.fetchone()[0] == 2
+            assert cur.fetchone()[0] == "EXPIRED"
     finally:
         conn.close()

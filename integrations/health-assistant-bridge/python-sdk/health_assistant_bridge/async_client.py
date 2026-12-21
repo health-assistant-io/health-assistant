@@ -14,6 +14,8 @@ from .generated_models import (
     AllergyUpdateRequest,
     BiomarkerSummary,
     BridgeStatus,
+    CatalogResponse,
+    CGMResponse,
     ChangesResponse,
     ChatTurnRequest,
     ChatTurnResult,
@@ -71,8 +73,13 @@ from .generated_models import (
     SessionListResponse,
     SessionRenameRequest,
     SessionRenameResult,
+    ShareLinkCreated,
+    ShareLinkCreateRequest,
+    ShareLinkSummary,
     StatusAck,
     SuccessAck,
+    SummaryRequest,
+    SummaryResponse,
     SyncRequest,
     SyncResponse,
     TimelineItem,
@@ -176,6 +183,16 @@ class AsyncHealthAssistantBridgeClient:
                 )
         return status_obj
 
+    async def get_catalog(self) -> CatalogResponse:
+        """Fetch the signed official catalog + device catalog + bound overlay.
+
+        A 404 (``feature_disabled`` on an older server or with the flag off)
+        means the client falls back to its bundled device catalog.
+        """
+        return CatalogResponse.model_validate(
+            await self._json_request("GET", "/catalog")
+        )
+
     async def request_mapping(
         self, metrics: List[MetricMappingRequest]
     ) -> MapResponse:
@@ -248,6 +265,42 @@ class AsyncHealthAssistantBridgeClient:
         return self._envelope(
             BiomarkerSummary,
             await self._json_request("GET", "/biomarkers", params={"limit": limit}),
+        )
+
+    async def get_cgm_analytics(
+        self,
+        days: Optional[int] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        biomarker_code: Optional[str] = None,
+        timezone: Optional[str] = None,
+        very_low: Optional[float] = None,
+        low: Optional[float] = None,
+        high: Optional[float] = None,
+        very_high: Optional[float] = None,
+    ) -> CGMResponse:
+        """Read stored glucose CGM summary analytics for the bound patient.
+
+        A 404 (``feature_disabled``) or absent ``surface_flags.cgm_analytics``
+        means the server does not expose analytics; callers keep their raw
+        glucose curve. Unknown response fields are ignored.
+        """
+        return CGMResponse.model_validate(
+            await self._json_request(
+                "GET",
+                "/analytics/cgm",
+                params={
+                    "days": days,
+                    "start_date": start_date,
+                    "end_date": end_date,
+                    "biomarker_code": biomarker_code,
+                    "timezone": timezone,
+                    "very_low": very_low,
+                    "low": low,
+                    "high": high,
+                    "very_high": very_high,
+                },
+            )
         )
 
     # --- clinical reads ----------------------------------------------------
@@ -648,6 +701,39 @@ class AsyncHealthAssistantBridgeClient:
         """Revoke one of the bound patient's access grants (idempotent)."""
         return GrantSummary.model_validate(
             await self._json_request("DELETE", f"/grants/{grant_id}", body=b"")
+        )
+
+    async def read_summary(self, request: SummaryRequest) -> SummaryResponse:
+        """Render the deterministic visit summary (signed body parameters)."""
+        return SummaryResponse.model_validate(
+            await self._json_request(
+                "POST", "/summary", body=self._body(request)
+            )
+        )
+
+    async def list_share_links(self) -> ReadEnvelope[ShareLinkSummary]:
+        """List the bound patient's share links (never tokens)."""
+        return self._envelope(
+            ShareLinkSummary,
+            await self._json_request("GET", "/share-links"),
+        )
+
+    async def create_share_link(
+        self, request: ShareLinkCreateRequest
+    ) -> ShareLinkCreated:
+        """Create a frozen share link (passcode returned once)."""
+        return ShareLinkCreated.model_validate(
+            await self._json_request(
+                "POST", "/share-links", body=self._body(request)
+            )
+        )
+
+    async def revoke_share_link(self, link_id: str) -> ShareLinkSummary:
+        """Revoke one of the bound patient's share links."""
+        return ShareLinkSummary.model_validate(
+            await self._json_request(
+                "DELETE", f"/share-links/{link_id}", body=b""
+            )
         )
 
     async def get_document_content(self, doc_id: str) -> bytes:

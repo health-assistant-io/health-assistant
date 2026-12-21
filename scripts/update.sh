@@ -8,7 +8,8 @@
 #   records and keeps the previous image pins → bumps
 #   HA_BACKEND_IMAGE / HA_FRONTEND_IMAGE (per-slot --image KEY=REF flags,
 #   --image-tag, or the manifest.json shipped beside the new bundle) →
-#   pull → up -d → wait for /health and /ready.
+#   pull → up -d → wait for /health and /ready. Backfills a missing non-secret
+#   HTTP_BIND=127.0.0.1 for older .env files.
 #
 # Usage (from the new bundle's root, over the existing install):
 #   bash scripts/update.sh                     # pins from manifest.json when present
@@ -20,8 +21,9 @@
 #   bash scripts/update.sh -h|--help           # this help
 #
 # No git, no destructive data operations: this script never removes volumes
-# and never touches secrets in .env (the only writes are the image pins and
-# a comment recording the previous ones). Take a backup first —
+# and never touches secrets in .env (the only writes are the image pins,
+# previous-pin comments, and a missing non-secret HTTP_BIND loopback
+# backfill). Take a backup first —
 # scripts/backup.sh — pre-1.0 schema migrations have no downgrade path.
 #
 # Rollback: the previous pins are printed and kept as comments in .env —
@@ -89,6 +91,12 @@ check_docker
 normalize_env_inline_comments
 
 # ── product config (installer.json ships with the bundle) ───────────────────
+# The updater never touches secrets; it only backfills the non-secret loopback
+# HTTP_BIND when an older .env omitted it.
+if [ -z "$(env_value HTTP_BIND '')" ]; then
+    set_env_value HTTP_BIND "127.0.0.1"
+    echo -e "${GREEN}Set HTTP_BIND=127.0.0.1 (saved in ${ENV_FILE}).${NC}"
+fi
 HEALTH_PATH="$(json_field installer.json healthPath)"; [ -n "$HEALTH_PATH" ] || HEALTH_PATH="/health"
 READY_PATH="$(json_field installer.json readyPath)"
 IMAGE_ENV="$(json_field installer.json imageEnv)"; [ -n "$IMAGE_ENV" ] || IMAGE_ENV="IMAGE_TAG"

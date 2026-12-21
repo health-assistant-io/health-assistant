@@ -7,19 +7,27 @@ is the author-side internals: where extension code lives on disk, what the
 registry does with it, the admin gating, and how health's host profile is
 shaped.
 
-## Bundled vs imported — health is bundled-only
+## Bundled vs imported — health's steady state
 
-Per the charter's host profile, health ships a **bundled-only,
-admin-curated** steady state: the extensions in the image are discovered at
-boot and **enabled by default**; a SYSTEM_ADMIN writing an explicit
-`is_enabled=False` row is the only way one goes off. Nobody imports
-third-party code and there is no consent/import machinery health-side —
-imported extensions (git sources, digests, consent records) are career and
-desktop features, deferred for health ("no GitOps import on this host").
-Consequently:
+Per the charter's host profile, health's steady state is **admin-curated
+bundled T1 plus T3-MCP** (the `mcp_client` connector points at external MCP
+servers). The extensions in the image are discovered at boot and **enabled
+by default**; a SYSTEM_ADMIN writing an explicit `is_enabled=False` row is
+the only way one goes off. **Git import is deferred** for health
+(`gitImport: deferred`) and T2 is not hosted — the profile lists T0/T1/T3
+with `t2IsolationByPlatform: {linux: none}`, so T2 registrations land and
+are refused with a typed profile reason. The imported-lane persistence and
+shared consent ledger do exist health-side: `extension_sources`,
+`extension_source_versions` and `extension_isolation_posture` (exposed at
+`/api/v1/extensions/sources`), and the shared `extension_consents`
+digest-bound consent ledger backs both the imported lane and the official
+catalog consent path (`catalog_entry_versions`). That is persistence and
+shared consent plumbing, not an available import UI; local (`file`) sources
+import end-to-end only on a dev box for the lane's tests. Consequently:
 
-- Tier `T1 bundled` is the whole game on this host: "imported" code does
-  not exist outside the repo review process.
+- Tier `T1 bundled` is the production authoring steady state on this host:
+  imported code does not run outside the repo review process (T3-MCP
+  external processes are the separate MCP lane).
 - The authoring bar is therefore *reviewed with the product* — anything
   landing under `builtin/` is code the family ships, exactly like core.
 - External parties never load code into your server: they connect to the
@@ -54,11 +62,12 @@ Consequently:
 
 - **Enabled by default** (`admin-curated`): `SystemIntegration.is_enabled`
   defaults to available; an explicit false row skips the domain at boot
-  (`admin → integrations` in the UI; `POST /api/v1/integrations/admin/{domain}/enable|disable`
+  (`admin → integrations` in the UI; `POST /api/v1/admin/integrations/{domain}/enable|disable`
   server-side vs `GET /available`+`/active`).
 - The config-flow endpoints refuse **disabled** domains with
   `400 Integration is not enabled by system admin.`
 - Gating is `GET/POST /api/v1/admin/integrations[/{domain}/enable|disable]`
+  and the official catalog controls under `/api/v1/admin/integrations/catalog/*`
   server-side (SYSTEM_ADMIN); `GET /available` + `/active` are the user view.
 - The documentation endpoint deliberately does *not* check enablement
   (users read docs before enabling); the schema endpoint (`/schema`)

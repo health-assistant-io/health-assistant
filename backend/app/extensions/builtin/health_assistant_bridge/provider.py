@@ -32,6 +32,9 @@ MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 #: transaction under the 40 MiB body cap.
 MAX_SYNC_RECORDS = 1000
 
+#: ADR-0089 §6 response size budget for the signed ``GET /catalog`` route.
+MAX_CATALOG_RESPONSE_BYTES = 256 * 1024
+
 #: BRG-012: the only proposal-kind resolver the bridge credential may
 #: resolve. ``record_only`` is the resolver of the read-only ``ask_user`` card
 #: (``app/extensions/hitl-proposal-kinds.json``): resolution records the answer
@@ -46,6 +49,8 @@ BRIDGE_FEATURES: list[str] = [
     "exam_enrichment",  # enriched exam list/detail (2026-10-10)
     "ai_assistant",  # /ai/* chat paths (R7 P1)
     "ai_streaming",  # POST /ai/chat/stream SSE (R7 P2)
+    "device_catalog",  # signed GET /catalog catalog + device catalog (ADR-0089 W5)
+    "cgm_analytics",  # signed GET /analytics/cgm glucose summary analytics
 ]
 
 #: The operator kill-switch surfaces reported on ``/status.surface_flags``.
@@ -59,6 +64,8 @@ BRIDGE_SURFACE_FLAGS: dict[str, str] = {
     "summary": "BRIDGE_SUMMARY_ENABLED",
     "share_links": "BRIDGE_SHARE_ENABLED",
     "grants": "BRIDGE_GRANTS_ENABLED",
+    "catalog": "BRIDGE_CATALOG_ENABLED",
+    "cgm_analytics": "BRIDGE_CGM_ANALYTICS_ENABLED",
 }
 
 
@@ -348,6 +355,8 @@ class MapRequestPayload(BaseModel):
 # signature ``(integration, request, **named-groups)``.
 _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
     ("GET", "status", "_api_status"),
+    ("GET", "catalog", "_api_catalog"),
+    ("GET", "analytics/cgm", "_read_cgm_analytics"),
     ("POST", "map", "_api_map"),
     ("POST", "sync", "_api_sync"),
     # --- Phase 4: read/management paths (patient-scoped to the bound instance) ---
@@ -598,6 +607,8 @@ _ROUTES: list[tuple[str, str | re.Pattern[str], str]] = [
 #: is off. Only the new routes are gated — the pre-existing document reads
 #: and exam read/create/delete stay live regardless.
 _ROUTE_FEATURE_FLAGS: dict[str, str] = {
+    "_api_catalog": "BRIDGE_CATALOG_ENABLED",
+    "_read_cgm_analytics": "BRIDGE_CGM_ANALYTICS_ENABLED",
     "_upload_document_standalone": "BRIDGE_DOCUMENT_WRITES_ENABLED",
     "_update_document": "BRIDGE_DOCUMENT_WRITES_ENABLED",
     "_update_examination": "BRIDGE_EXAM_UPDATE_ENABLED",
@@ -666,6 +677,11 @@ PATIENT_SCOPED_READ_PERMISSIONS: dict[str, Permission] = {
     # narrowed credential must still hold a read permission to enumerate them.
     "_read_biomarkers": Permission.CLINICAL_READ,
     "_read_doctors": Permission.PATIENT_READ,
+    # Signed official catalog + device catalog + bound-scope overlay (ADR-0089
+    # §6). The handler uses only the integration row's (user_id, patient_id).
+    "_api_catalog": Permission.PATIENT_READ,
+    # Stored glucose summary analytics: bound patient's observations only.
+    "_read_cgm_analytics": Permission.CLINICAL_READ,
 }
 
 
@@ -810,6 +826,176 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             "surface_flags": enabled_bridge_surfaces(settings),
         }
 
+    async def _api_catalog(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
+        """``GET /catalog``: verified catalog + device catalog + bound overlay.
+
+        ADR-0089 §6: signed route, flattened (no ``catalog`` envelope). The
+        catalog and bundled-manifest permission truth come from the shared
+        catalog service; the overlay is scoped strictly to the bridge
+        integration row's ``(tenant_id, user_id, patient_id)`` — request input
+        never selects a patient or user. No tenant config, credentials,
+        tokens, other patients or PHI are included.
+        """
+        from sqlalchemy import select
+
+        from app.core.database import AsyncSessionLocal
+        from app.extensions.catalog.canonical import CanonicalJSONError, canonical_bytes
+        from app.models.enums import IntegrationStatus
+        from app.services.integration import catalog_service
+
+        patient_id = self._bound_patient_id(integration)
+        user_id = getattr(integration, "user_id", None)
+        tenant_id = getattr(integration, "tenant_id", None)
+        if user_id is None or tenant_id is None:
+            raise BridgeError(400, "validation", "Bridge instance is not fully bound.")
+
+        async with AsyncSessionLocal() as db:
+            try:
+                resolved = await catalog_service.load_effective_catalog(db)
+            except catalog_service.CatalogServiceError as exc:
+                logger.error("Bridge catalog unavailable: %s", exc.code)
+                raise BridgeError(
+                    503, "catalog_unavailable", "The integration catalog is unavailable."
+                ) from None
+
+            rows = (
+                (
+                    await db.execute(
+                        select(UserIntegration)
+                        .where(
+                            UserIntegration.tenant_id == tenant_id,
+                            UserIntegration.user_id == user_id,
+                            UserIntegration.patient_id == patient_id,
+                        )
+                        .order_by(UserIntegration.provider.asc(), UserIntegration.id.asc())
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            overlay_entries: list[dict[str, Any]] = []
+            installed: list[dict[str, Any]] = []
+            for row in rows:
+                status = getattr(row.status, "value", row.status)
+                domain = str(row.provider)
+                overlay_entries.append({"domain": domain, "status": str(status)})
+                installed.append(
+                    {
+                        "integrationId": domain.replace("_", "-"),
+                        "enabled": status == IntegrationStatus.ACTIVE.value,
+                        "status": str(status),
+                    }
+                )
+
+            try:
+                web_payload = catalog_service.build_catalog_payload(
+                    resolved,
+                    patient_id=str(patient_id),
+                    overlay_entries=overlay_entries,
+                )
+            except catalog_service.CatalogServiceError as exc:
+                logger.error("Bridge catalog payload failed: %s", exc.code)
+                raise BridgeError(
+                    503, "catalog_unavailable", "The integration catalog is unavailable."
+                ) from None
+
+        catalog = web_payload["catalog"]
+        integrations: list[dict[str, Any]] = []
+        for entry in catalog["integrations"]:
+            item = dict(entry)
+            # T1 newer-version notice fields: consumed defensively so this
+            # route stays valid whether or not the catalog service populates
+            # them yet (ADR-0089 §8; reconciled at merge).
+            item["updateAvailable"] = bool(entry.get("updateAvailable", False))
+            item["requiresCoreUpgrade"] = bool(entry.get("requiresCoreUpgrade", False))
+            integrations.append(item)
+
+        response = {
+            "schemaVersion": 1,
+            "feature": "device_catalog",
+            "catalogVersion": resolved.catalog.catalog_version,
+            "catalogDigest": resolved.catalog.catalog_digest,
+            "generatedAt": resolved.catalog.generated_at,
+            "integrations": integrations,
+            "devices": catalog["devices"],
+            "installed": installed,
+        }
+        try:
+            response = catalog_service.add_catalog_etag(response)
+            size = len(canonical_bytes(response))
+        except (catalog_service.CatalogServiceError, CanonicalJSONError):
+            raise BridgeError(
+                503, "catalog_unavailable", "The integration catalog is unavailable."
+            ) from None
+        if size > MAX_CATALOG_RESPONSE_BYTES:
+            raise BridgeError(
+                503,
+                "catalog_unavailable",
+                "The integration catalog exceeds the response size limit.",
+            )
+        return response
+
+    async def _read_cgm_analytics(
+        self, integration: UserIntegration, request: Any
+    ) -> dict[str, Any]:
+        """``GET /analytics/cgm``: stored glucose summary analytics.
+
+        Signed route behind ``BRIDGE_CGM_ANALYTICS_ENABLED`` (off → typed
+        ``404 feature_disabled``). Strictly scoped to the integration row's
+        tenant and bound patient — request input never selects a patient.
+        Reuses the web endpoint's validation/query layer so both surfaces
+        return the same schema-versioned payload and typed 400 codes.
+        """
+        from app.core.database import AsyncSessionLocal
+        from app.services.analytics.cgm_query import (
+            CGMQueryError,
+            CGMReadingLimitExceeded,
+            get_cgm_analytics,
+            resolve_cgm_query,
+        )
+
+        patient_id = self._bound_patient_id(integration)
+        tenant_id = getattr(integration, "tenant_id", None)
+        if tenant_id is None:
+            raise BridgeError(400, "validation", "Bridge instance is not fully bound.")
+        qp = request.query_params
+        try:
+            resolved = resolve_cgm_query(
+                start_date=qp.get("start_date"),
+                end_date=qp.get("end_date"),
+                days=qp.get("days"),
+                timezone=qp.get("timezone", "UTC"),
+                very_low=qp.get("very_low"),
+                low=qp.get("low"),
+                high=qp.get("high"),
+                very_high=qp.get("very_high"),
+            )
+        except CGMQueryError as exc:
+            if exc.code == "cgm_invalid_window":
+                raise BridgeError(400, "cgm_invalid_window", exc.message) from None
+            if exc.code == "cgm_invalid_thresholds":
+                raise BridgeError(400, "cgm_invalid_thresholds", exc.message) from None
+            if exc.code == "cgm_invalid_timezone":
+                raise BridgeError(400, "cgm_invalid_timezone", exc.message) from None
+            raise BridgeError(400, "validation", exc.message) from None
+
+        async with AsyncSessionLocal() as db:
+            try:
+                return await get_cgm_analytics(
+                    db,
+                    tenant_id=str(tenant_id),
+                    patient_id=patient_id,
+                    patient_ref=str(patient_id),
+                    start=resolved.start,
+                    end=resolved.end,
+                    days_in_window=resolved.days,
+                    timezone_name=resolved.timezone,
+                    biomarker_code=qp.get("biomarker_code"),
+                    thresholds=resolved.thresholds,
+                )
+            except CGMReadingLimitExceeded as exc:
+                raise BridgeError(400, "cgm_reading_limit_exceeded", str(exc)) from None
+
     async def _api_map(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
         """``POST /map``: map raw metric names onto catalog entries via LLM."""
         # The client asks the backend to map raw names to existing catalog entries via LLM
@@ -869,9 +1055,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 {
                     "inserted": inserted_count,
                     "rejected": sum(bucket["count"] for bucket in outcome["rejected"]),
-                    "mapping_gaps": sum(
-                        bucket["count"] for bucket in outcome["mapping_gaps"]
-                    ),
+                    "mapping_gaps": sum(bucket["count"] for bucket in outcome["mapping_gaps"]),
                     "possible_duplicates": sum(
                         bucket["count"] for bucket in outcome["possible_duplicates"]
                     ),
@@ -963,9 +1147,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             actor = await resolve_integration_actor(db, integration)
             require_principal_permission(actor, permission)
             try:
-                await check_patient_access(
-                    patient_id, actor, db, required=GrantPermission.READ
-                )
+                await check_patient_access(patient_id, actor, db, required=GrantPermission.READ)
             except AuthorizationError as exc:
                 raise NotFoundError("Patient not found") from exc
 
@@ -1493,12 +1675,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             content = await storage.aread(d)
         if content is None:
             raise BridgeError(404, "not_found", "Document file not found.")
-        safe_name = safe_download_filename(
-            sanitize_upload_filename(filename, fallback="document")
-        )
+        safe_name = safe_download_filename(sanitize_upload_filename(filename, fallback="document"))
         disposition = (
-            f'inline; filename="{safe_name}"; '
-            f"filename*=UTF-8''{quote(safe_name, safe='')}"
+            f"inline; filename=\"{safe_name}\"; filename*=UTF-8''{quote(safe_name, safe='')}"
         )
         return Response(
             content=content,
@@ -1642,9 +1821,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         end = _parse(request.query_params.get("to"))
         async with AsyncSessionLocal() as db:
             actor = await resolve_integration_actor(db, integration)
-            rows = await list_dose_events(
-                db, actor, patient_id, start=start, end=end, limit=limit
-            )
+            rows = await list_dose_events(db, actor, patient_id, start=start, end=end, limit=limit)
         return self._read_envelope([row.to_dict() for row in rows])
 
     async def _read_allergies(self, integration: UserIntegration, request: Any) -> dict[str, Any]:
@@ -2635,9 +2812,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     "id": str(v.id),
                     "updated_at": v.updated_at.isoformat() if v.updated_at else None,
                     "status": v.status.value if hasattr(v.status, "value") else v.status,
-                    "administered_at": v.administered_at.isoformat()
-                    if v.administered_at
-                    else None,
+                    "administered_at": v.administered_at.isoformat() if v.administered_at else None,
                 },
             ),
             "clinical_events": (
@@ -2704,7 +2879,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                 last = (rows[-1].updated_at, rows[-1].id)
                 delivered_max = last if delivered_max is None else max(delivered_max, last)
                 if truncated[key]:
-                    truncated_bound = last if truncated_bound is None else min(truncated_bound, last)
+                    truncated_bound = (
+                        last if truncated_bound is None else min(truncated_bound, last)
+                    )
 
         # Hold the cursor at the earliest undelivered boundary so no row is
         # skipped; only advance to the batch max when nothing was truncated.
@@ -3012,9 +3189,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         async with AsyncSessionLocal() as db:
             actor = await resolve_integration_actor(db, integration)
             require_principal_permission(actor, Permission.DOCUMENT_WRITE)
-            await check_patient_access(
-                patient_id, actor, db, required=GrantPermission.WRITE
-            )
+            await check_patient_access(patient_id, actor, db, required=GrantPermission.WRITE)
             try:
                 doc = await upload_document(
                     upload,
@@ -3319,9 +3494,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         async with AsyncSessionLocal() as db:
             actor = await resolve_integration_actor(db, integration)
             require_principal_permission(actor, Permission.PATIENT_GRANT)
-            await check_patient_access(
-                patient_id, actor, db, required=GrantPermission.ADMIN
-            )
+            await check_patient_access(patient_id, actor, db, required=GrantPermission.ADMIN)
             grants = await list_patient_grants(db, integration.tenant_id, patient_id)
             labels = await self._grantee_labels(db, grants)
             items = [
@@ -3372,9 +3545,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         async with AsyncSessionLocal() as db:
             actor = await resolve_integration_actor(db, integration)
             require_principal_permission(actor, Permission.PATIENT_GRANT)
-            await check_patient_access(
-                patient_id, actor, db, required=GrantPermission.ADMIN
-            )
+            await check_patient_access(patient_id, actor, db, required=GrantPermission.ADMIN)
             grant = (
                 await db.execute(
                     select(PatientAccessGrant).where(
@@ -3594,9 +3765,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             requested_format=requested_format,
         )
 
-    async def _share_owner(
-        self, db: Any, integration: UserIntegration
-    ) -> UUID:
+    async def _share_owner(self, db: Any, integration: UserIntegration) -> UUID:
         """The patient a connector may mint/revoke links for.
 
         Requires ``patient:grant`` and ADMIN reach on the patient. A record
@@ -3667,7 +3836,9 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             expiry_days = int(payload.get("expiry_days", DEFAULT_EXPIRY_DAYS))
             passcode_length = int(payload.get("passcode_length", DEFAULT_PASSCODE_LENGTH))
         except (TypeError, ValueError) as exc:
-            raise BridgeError(422, "validation", "expiry_days and passcode_length must be integers.") from exc
+            raise BridgeError(
+                422, "validation", "expiry_days and passcode_length must be integers."
+            ) from exc
 
         body_locale = payload.get("locale")
         if body_locale is not None:
@@ -3737,9 +3908,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             ).scalar_one_or_none()
             if link is None:
                 raise BridgeError(404, "not_found", "Share link not found.")
-            await revoke_share_link(
-                db, link=link, revoked_by_user_id=integration.user_id
-            )
+            await revoke_share_link(db, link=link, revoked_by_user_id=integration.user_id)
             await db.commit()
             summary = link_summary(link)
         return summary
@@ -5067,9 +5236,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
                     400, "validation", "FCM registration token is too long (4096 char cap)."
                 )
 
-    async def _register_push_device(
-        self, integration: UserIntegration, request: Any
-    ) -> Any:
+    async def _register_push_device(self, integration: UserIntegration, request: Any) -> Any:
         """`POST /notifications/register-device` — challenge-gated registration.
 
         A caller-supplied ``endpoint_url`` on the bridge credential could let a
@@ -5106,9 +5273,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
         if len(device_id) > 255:
             raise BridgeError(400, "validation", "'device_id' is too long (255 char cap).")
         if platform not in ("unifiedpush", "fcm"):
-            raise BridgeError(
-                400, "validation", "'platform' is required ('unifiedpush' or 'fcm')."
-            )
+            raise BridgeError(400, "validation", "'platform' is required ('unifiedpush' or 'fcm').")
         if not endpoint_url:
             raise BridgeError(400, "validation", "'endpoint_url' is required.")
         self._validate_push_endpoint(platform, endpoint_url)
@@ -5190,9 +5355,7 @@ class HealthAssistantBridgeProvider(BaseHealthProvider):
             else:
                 await send_fcm(target, challenge_payload)
         except Exception as e:  # never fail registration on a push error
-            logger.warning(
-                "Push challenge delivery to device %s failed: %s", target.device_id, e
-            )
+            logger.warning("Push challenge delivery to device %s failed: %s", target.device_id, e)
 
         return JSONResponse(
             status_code=202,

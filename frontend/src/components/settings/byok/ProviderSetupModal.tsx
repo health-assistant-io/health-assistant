@@ -32,6 +32,7 @@ import { useAIConfigStore } from '../../../store/slices/aiConfigSlice';
 import { Button } from '../../ui/Button';
 import { Modal } from '../../ui/Modal';
 import { SearchableDropdown } from '../../ui/SearchableDropdown';
+import { isEmbeddingsModel, type AiConfigScope } from '../../../utils/aiTaskScope';
 
 import { ERROR_CODES, SetupErrorPanel } from './setupErrors';
 import { CAP_ICONS, guessCaps } from './ReRunSetupDialog';
@@ -145,10 +146,12 @@ function CountrySelect({ country, onChange }: { country: string; onChange: (c: s
 function SuccessDefaults({
   providerId,
   result,
+  scope,
   onOpenModels,
 }: {
   providerId: string;
   result: ProviderSetupResult;
+  scope: AiConfigScope;
   onOpenModels?: () => void;
 }) {
   const { t } = useTranslation();
@@ -172,7 +175,10 @@ function SuccessDefaults({
   }, [providerId]);
 
   if (models === null) return null;
-  const providerModels = models.filter((model) => model.is_active);
+  const providerModels = models.filter(
+    (model) =>
+      model.is_active && (scope === 'global' || !isEmbeddingsModel(model)),
+  );
   const decisionModels = providerModels.filter(
     (model) => Boolean(model.decision_transport) || model.capabilities?.includes('decision'),
   );
@@ -244,7 +250,7 @@ function SuccessDefaults({
           },
         ]
       : []),
-    ...(hasCap('embeddings')
+    ...(scope === 'global' && hasCap('embeddings')
       ? [
           {
             task: 'embed',
@@ -333,7 +339,7 @@ export const ProviderSetupModal: React.FC<{
   open: boolean;
   onClose: () => void;
   onManual: () => void;
-  scope?: 'global' | 'tenant' | 'user';
+  scope?: AiConfigScope;
   /** Finish: close and open this scope's task assignments. */
   onContinueToTasks?: () => void;
   /** Finish: open this scope's models surface. */
@@ -390,6 +396,16 @@ export const ProviderSetupModal: React.FC<{
   if (!open) return null;
 
   const preset: ProviderPreset | null = presetKey ? presets?.[presetKey] ?? null : null;
+  const curatedModelsForScope = (target: ProviderPreset | null): string[] => {
+    const list = target?.curated_models ?? [];
+    if (scope === 'global') return list;
+    return list.filter(
+      (id) =>
+        id !== target?.embeddings_model &&
+        !/embed|bge/i.test(id) &&
+        !guessCaps(id).includes('embeddings'),
+    );
+  };
   // Decision models never ride the curated cards (ADR-0036 §3: one default
   // slot, kinds inherit) — the switch binds the preset's `decision_default`
   // only, so a decision section without one stays hidden (it could not
@@ -452,7 +468,7 @@ export const ProviderSetupModal: React.FC<{
       setResultName(name.trim() || preset.name);
       setResult(data);
       setReviewOptions({
-        curatedIds: preset.curated_models ?? [],
+        curatedIds: curatedModelsForScope(preset),
         bindChat: true,
         bindVision: true,
         bindStt: true,
@@ -489,7 +505,7 @@ export const ProviderSetupModal: React.FC<{
           bind_chat: reviewOptions.bindChat,
           bind_vision: reviewOptions.bindVision,
           bind_stt: reviewOptions.bindStt,
-          bind_embeddings: bindEmbeddings,
+          bind_embeddings: scope === 'global' && bindEmbeddings,
           bind_decision: reviewOptions.bindDecision && decisionDeclared,
         },
       });
@@ -536,7 +552,8 @@ export const ProviderSetupModal: React.FC<{
     // preferred model (when its card stays selected) → first selected
     // curated text model; vision rides the same model when capable, else
     // the first selected vision-capable card; stt must keep its card.
-    const selectedCurated = (preset.curated_models ?? []).filter((id) =>
+    const scopedCurated = curatedModelsForScope(preset);
+    const selectedCurated = scopedCurated.filter((id) =>
       reviewOptions.curatedIds.includes(id),
     );
     const preferredId = preset.preferred_model?.id ?? null;
@@ -605,7 +622,7 @@ export const ProviderSetupModal: React.FC<{
                   },
                 ]
               : []),
-            ...(preset.embeddings_model
+            ...(scope === 'global' && preset.embeddings_model
               ? [
                   {
                     id: 'embeddings',
@@ -678,7 +695,7 @@ export const ProviderSetupModal: React.FC<{
             label={t('settings.ai.setup.step.progress')}
           />
 
-          {(preset.curated_models ?? []).length > 0 ? (
+          {scopedCurated.length > 0 ? (
             <section className="space-y-2">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-dark-text">
@@ -689,7 +706,7 @@ export const ProviderSetupModal: React.FC<{
                 </p>
               </div>
               <SetupReview
-                models={(preset.curated_models ?? []).map((modelId) => ({
+                models={scopedCurated.map((modelId) => ({
                   id: modelId,
                   name: modelId,
                   caps: guessCaps(modelId),
@@ -771,6 +788,7 @@ export const ProviderSetupModal: React.FC<{
           <SuccessDefaults
             providerId={result.provider.id}
             result={result}
+            scope={scope}
             onOpenModels={onOpenModels}
           />
         </div>

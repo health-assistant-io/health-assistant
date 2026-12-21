@@ -6,6 +6,7 @@
 export const AI_TASK_REGISTRY_SCHEMA = 1;
 
 export type AiTaskCapability = "text" | "vision" | "stt" | "embeddings" | "decision";
+export type AiTaskScopePolicy = "user_overridable" | "tenant_overridable" | "system_only";
 export type AiTaskTrigger = "sync" | "stream";
 export type AiTaskPhiClass = "phi" | "none";
 export type AiTaskRoute = "chat" | "decision" | "embed" | "extract" | "ocr" | "stt";
@@ -14,6 +15,7 @@ export interface AiTaskDef {
   readonly id: string;
   readonly labelKey: string;
   readonly capability: AiTaskCapability;
+  readonly scopePolicy: AiTaskScopePolicy;
   readonly trigger: AiTaskTrigger;
   readonly phiClass: AiTaskPhiClass;
   readonly acceptsPriority: boolean;
@@ -28,6 +30,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "default",
     labelKey: "settings.ai.task_default",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -40,6 +43,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "ocr",
     labelKey: "settings.ai.task_ocr",
     capability: "vision",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -52,6 +56,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "nlp",
     labelKey: "settings.ai.task_nlp",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -64,6 +69,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "fill_biomarker_form",
     labelKey: "settings.ai.task_fill_biomarker_form",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -76,6 +82,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "fill_medication_form",
     labelKey: "settings.ai.task_fill_medication_form",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -88,6 +95,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "magic_fill_examination",
     labelKey: "settings.ai.task_magic_fill_examination",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -100,6 +108,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "define_biomarker",
     labelKey: "settings.ai.task_define_biomarker",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -112,6 +121,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "define_medication",
     labelKey: "settings.ai.task_define_medication",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -124,6 +134,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "define_anatomy_graph",
     labelKey: "settings.ai.task_define_anatomy_graph",
     capability: "text",
+    scopePolicy: "tenant_overridable",
     trigger: "sync",
     phiClass: "none",
     acceptsPriority: false,
@@ -136,6 +147,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "suggest_category_icon",
     labelKey: "settings.ai.task_suggest_category_icon",
     capability: "text",
+    scopePolicy: "system_only",
     trigger: "sync",
     phiClass: "none",
     acceptsPriority: false,
@@ -148,6 +160,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "generate_category_icon",
     labelKey: "settings.ai.task_generate_category_icon",
     capability: "text",
+    scopePolicy: "system_only",
     trigger: "sync",
     phiClass: "none",
     acceptsPriority: false,
@@ -160,6 +173,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "persona_localize",
     labelKey: "settings.ai.task_persona_localize",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -172,6 +186,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "chat",
     labelKey: "settings.ai.task_chat",
     capability: "text",
+    scopePolicy: "user_overridable",
     trigger: "stream",
     phiClass: "phi",
     acceptsPriority: false,
@@ -184,6 +199,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "transcription",
     labelKey: "settings.ai.task_transcription",
     capability: "stt",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -196,6 +212,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "embed",
     labelKey: "settings.ai.task_embed",
     capability: "embeddings",
+    scopePolicy: "system_only",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -208,6 +225,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "decision_tool_dispatch",
     labelKey: "settings.ai.task_decision_tool_dispatch",
     capability: "decision",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -220,6 +238,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "decision_boolean_gate",
     labelKey: "settings.ai.task_decision_boolean_gate",
     capability: "decision",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -232,6 +251,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "decision_choice",
     labelKey: "settings.ai.task_decision_choice",
     capability: "decision",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -244,6 +264,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "decision_score",
     labelKey: "settings.ai.task_decision_score",
     capability: "decision",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,
@@ -256,6 +277,7 @@ export const AI_TASKS: readonly AiTaskDef[] = [
     id: "decision",
     labelKey: "settings.ai.task_decision",
     capability: "decision",
+    scopePolicy: "user_overridable",
     trigger: "sync",
     phiClass: "phi",
     acceptsPriority: false,

@@ -580,7 +580,7 @@
     {
       "class": "session",
       "manual_review": {
-        "baseline_count": 4,
+        "baseline_count": 9,
         "expiry": "2027-01-15",
         "owner": "health",
         "reason": "System integration administration has no admin-surface resource in the vendored contract",
@@ -596,7 +596,87 @@
     {
       "class": "session",
       "manual_review": {
-        "baseline_count": 4,
+        "baseline_count": 9,
+        "expiry": "2027-01-15",
+        "owner": "health",
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "target_phase": "3"
+      },
+      "method": "POST",
+      "name": "admin-integrations-catalog-import",
+      "path": "/api/v1/admin/integrations/catalog/import",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "manual_review": {
+        "baseline_count": 9,
+        "expiry": "2027-01-15",
+        "owner": "health",
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "target_phase": "3"
+      },
+      "method": "POST",
+      "name": "admin-integrations-catalog-refresh",
+      "path": "/api/v1/admin/integrations/catalog/refresh",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "manual_review": {
+        "baseline_count": 9,
+        "expiry": "2027-01-15",
+        "owner": "health",
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "target_phase": "3"
+      },
+      "method": "POST",
+      "name": "admin-integrations-catalog-reset",
+      "path": "/api/v1/admin/integrations/catalog/reset",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "manual_review": {
+        "baseline_count": 9,
+        "expiry": "2027-01-15",
+        "owner": "health",
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "target_phase": "3"
+      },
+      "method": "GET",
+      "name": "admin-integrations-catalog-source",
+      "path": "/api/v1/admin/integrations/catalog/source",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "manual_review": {
+        "baseline_count": 9,
+        "expiry": "2027-01-15",
+        "owner": "health",
+        "reason": "System integration administration has no admin-surface resource in the vendored contract",
+        "target_phase": "3"
+      },
+      "method": "POST",
+      "name": "admin-integrations-catalog-source",
+      "path": "/api/v1/admin/integrations/catalog/source",
+      "permission": "integration:manage",
+      "scope": "tenant",
+      "source": "backend/app/core/authz/route_policy.py (resolved)"
+    },
+    {
+      "class": "session",
+      "manual_review": {
+        "baseline_count": 9,
         "expiry": "2027-01-15",
         "owner": "health",
         "reason": "System integration administration has no admin-surface resource in the vendored contract",
@@ -612,7 +692,7 @@
     {
       "class": "session",
       "manual_review": {
-        "baseline_count": 4,
+        "baseline_count": 9,
         "expiry": "2027-01-15",
         "owner": "health",
         "reason": "System integration administration has no admin-surface resource in the vendored contract",
@@ -628,7 +708,7 @@
     {
       "class": "session",
       "manual_review": {
-        "baseline_count": 4,
+        "baseline_count": 9,
         "expiry": "2027-01-15",
         "owner": "health",
         "reason": "System integration administration has no admin-surface resource in the vendored contract",

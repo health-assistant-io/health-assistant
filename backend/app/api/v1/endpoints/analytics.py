@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,12 @@ from app.services.analytics import (
     get_biomarker_trends,
     get_category_analytics,
     get_dashboard_data,
+)
+from app.services.analytics.cgm_query import (
+    CGMQueryError,
+    CGMReadingLimitExceeded,
+    get_cgm_analytics,
+    resolve_cgm_query,
 )
 from app.services.auth.access import apply_patient_scope, check_patient_access
 
@@ -99,6 +105,59 @@ async def get_anomalies_endpoint(
         db=db,
     )
     return result
+
+
+@router.get("/cgm")
+async def get_cgm_analytics_endpoint(
+    patient_id: str = Query(...),
+    start_date: str | None = Query(None),
+    end_date: str | None = Query(None),
+    days: str | None = Query(None),
+    biomarker_code: str | None = Query(None),
+    timezone: str = Query("UTC"),
+    very_low: str | None = Query(None),
+    low: str | None = Query(None),
+    high: str | None = Query(None),
+    very_high: str | None = Query(None),
+    current_user: TokenData = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stored glucose summary metrics, burden episodes and AGP modal-day bins."""
+    patient = await check_patient_access(patient_id, current_user, db)
+    try:
+        resolved = resolve_cgm_query(
+            start_date=start_date,
+            end_date=end_date,
+            days=days,
+            timezone=timezone,
+            very_low=very_low,
+            low=low,
+            high=high,
+            very_high=very_high,
+        )
+    except CGMQueryError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": exc.code, "message": exc.message},
+        ) from None
+    try:
+        return await get_cgm_analytics(
+            db,
+            tenant_id=str(current_user.tenant_id),
+            patient_id=patient.id,
+            patient_ref=str(patient.id),
+            start=resolved.start,
+            end=resolved.end,
+            days_in_window=resolved.days,
+            timezone_name=resolved.timezone,
+            biomarker_code=biomarker_code,
+            thresholds=resolved.thresholds,
+        )
+    except CGMReadingLimitExceeded as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "cgm_reading_limit_exceeded", "message": str(exc)},
+        ) from None
 
 
 @router.get("/reference-ranges")

@@ -7,6 +7,8 @@ import type {
   AllergyUpdateRequest,
   BiomarkerSummary,
   BridgeStatus,
+  CatalogResponse,
+  CGMResponse,
   ChangesResponse,
   ChatMessage,
   ChatTurnResult,
@@ -61,8 +63,13 @@ import type {
   SearchResponse,
   SessionListResponse,
   SessionRenameResult,
+  ShareLinkCreated,
+  ShareLinkCreateRequest,
+  ShareLinkSummary,
   StatusAck,
   SuccessAck,
+  SummaryRequest,
+  SummaryResponse,
   SyncRequest,
   SyncResponse,
   TimelineItem,
@@ -84,6 +91,8 @@ export type {
   AllergyUpdateRequest,
   BiomarkerSummary,
   BridgeStatus,
+  CatalogResponse,
+  CGMResponse,
   ChangesResponse,
   ChatMessage,
   ChatTurnResult,
@@ -137,8 +146,13 @@ export type {
   SearchResponse,
   SessionListResponse,
   SessionRenameResult,
+  ShareLinkCreated,
+  ShareLinkCreateRequest,
+  ShareLinkSummary,
   StatusAck,
   SuccessAck,
+  SummaryRequest,
+  SummaryResponse,
   SyncRequest,
   SyncResponse,
   TimelineItem,
@@ -348,6 +362,17 @@ export class HealthAssistantBridgeClient {
     return data;
   }
 
+  /**
+   * Fetch the signed official catalog + device catalog + bound overlay.
+   *
+   * A 404 (`feature_disabled` on an older server or with the kill-switch off)
+   * is treated as unreported: callers fall back to the bundled device catalog.
+   * Unknown response fields are ignored.
+   */
+  async getCatalog(): Promise<CatalogResponse> {
+    return this.json<CatalogResponse>("GET", "/catalog");
+  }
+
   /** Ask the Health Assistant AI to map unrecognized metrics. */
   async requestMapping(metrics: MetricMappingRequest[]): Promise<MapResponse> {
     const payload: MapRequest = { unmapped_metrics: metrics };
@@ -402,6 +427,27 @@ export class HealthAssistantBridgeClient {
       "GET",
       this.query("/biomarkers", { limit }),
     );
+  }
+
+  /**
+   * Stored glucose CGM summary analytics for the bound patient.
+   *
+   * A 404 (`feature_disabled`) or absent `surface_flags.cgm_analytics` means
+   * the server does not expose analytics; callers keep their raw glucose curve.
+   * Unknown response fields are ignored.
+   */
+  async getCgmAnalytics(params: {
+    days?: number;
+    start_date?: string;
+    end_date?: string;
+    biomarker_code?: string;
+    timezone?: string;
+    very_low?: number;
+    low?: number;
+    high?: number;
+    very_high?: number;
+  } = {}): Promise<CGMResponse> {
+    return this.json<CGMResponse>("GET", this.query("/analytics/cgm", params));
   }
 
   // --- clinical reads ----------------------------------------------------
@@ -787,6 +833,32 @@ export class HealthAssistantBridgeClient {
   /** Revoke one of the bound patient's access grants (idempotent). */
   async revokeGrant(grantId: string): Promise<GrantSummary> {
     return this.json<GrantSummary>("DELETE", `/grants/${grantId}`);
+  }
+
+  /** Render the deterministic visit summary (signed body parameters). */
+  async readSummary(params: SummaryRequest = {}): Promise<SummaryResponse> {
+    return this.json<SummaryResponse>("POST", "/summary", this.body(params));
+  }
+
+  /** List the bound patient's share links (never tokens). */
+  async listShareLinks(): Promise<ReadEnvelope<ShareLinkSummary>> {
+    return this.json<ReadEnvelope<ShareLinkSummary>>("GET", "/share-links");
+  }
+
+  /** Create a frozen share link (passcode returned once). */
+  async createShareLink(
+    request: ShareLinkCreateRequest,
+  ): Promise<ShareLinkCreated> {
+    return this.json<ShareLinkCreated>(
+      "POST",
+      "/share-links",
+      this.body(request),
+    );
+  }
+
+  /** Revoke one of the bound patient's share links. */
+  async revokeShareLink(linkId: string): Promise<ShareLinkSummary> {
+    return this.json<ShareLinkSummary>("DELETE", `/share-links/${linkId}`);
   }
 
   /** Download the stored file bytes. */

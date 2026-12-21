@@ -151,6 +151,13 @@ async def test_user_entered_secret_is_bound_to_the_new_instance(org_ctx, data_ke
         role="ADMIN",
     )
     flow = DevDummyConfigFlow()
+    from tests._catalog_testing import grant_official_consent
+
+    await grant_official_consent(
+        tenant_id=org_ctx["tenant_id"],
+        user_id=org_ctx["user_id"],
+        extension_id="dev-dummy",
+    )
 
     async with AsyncSessionLocal() as db:
         with (

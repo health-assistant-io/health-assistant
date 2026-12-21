@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026-12-19.1",
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "integrations": [
+    {
+      "id": "dev-dummy",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "developer",
+        "data"
+      ],
+      "display": {
+        "title": "Developer Dummy Data",
+        "summary": "Reference extension exercising every SDK capability — the contract test-bed.",
+        "description": "Reference extension that exercises every SDK capability — pull/push, inbound webhook, two-way API, chat tools, notifications, clinical events, examinations, catalog/HITL proposals, documents. The contract test-bed for the whole extension surface."
+      },
+      "icon": "dev-dummy",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/dev_dummy/documentation",
+      "links": []
+    },
+    {
+      "id": "dexcom",
+      "tier": "Official",
+      "availability": "planned",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "Dexcom",
+        "summary": "Continuous glucose monitoring (CGM) connector — planned.",
+        "description": "Planned Dexcom API v3 connector for continuous glucose monitoring. Not available in this release; the route is listed so device catalog entries can point at it."
+      },
+      "icon": "dexcom",
+      "screenshots": [],
+      "docs": null,
+      "links": []
+    },
+    {
+      "id": "fhir-client",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "FHIR Client (Keyed Pull)",
+        "summary": "Pull-only FHIR R4 sync from a token-issuing external server.",
+        "description": "Pull-only FHIR R4 client for an external server that issues a static access token. Reads the bound patient's Observations, DiagnosticReports, MedicationStatements and Encounters into the ingest funnel with per-resource cursors and sealed credentials; unmapped codes land raw with the mapping gap recorded. Push and SMART-on-FHIR live in the FHIR Server connector."
+      },
+      "icon": "fhir-client",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/fhir_client/documentation",
+      "links": []
+    },
+    {
+      "id": "fhir-server",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "FHIR Server (Hospital Sync)",
+        "summary": "Two-way FHIR R4 sync with a hospital or personal health record.",
+        "description": "Two-way FHIR R4 sync with an external server (hospital or personal health record) via SMART-on-FHIR. Pulls remote Observations, encounters, documents, medications, allergies and immunizations into the Biomarker Engine and pushes local Observations out. The base URL is instance-configured; outbound calls ride the polite runtime's SSRF guard without a declared domain scope."
+      },
+      "icon": "fhir-server",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/fhir_server/documentation",
+      "links": []
+    },
+    {
+      "id": "google-health",
+      "tier": "Official",
+      "availability": "planned",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "Google Health",
+        "summary": "Google Health API v4 connector — planned.",
+        "description": "Planned Google Health API v4 cloud connector for Fitbit and Pixel Watch data. Not available in this release; device catalog entries point at it for the planned cloud route."
+      },
+      "icon": "google-health",
+      "screenshots": [],
+      "docs": null,
+      "links": []
+    },
+    {
+      "id": "health-assistant-bridge",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "data",
+        "productivity"
+      ],
+      "display": {
+        "title": "Health Assistant Bridge",
+        "summary": "Signed two-way API for mobile apps and custom clients.",
+        "description": "Connect mobile apps and custom clients to this Health Assistant instance through a signed two-way API (HMAC-SHA256). Ships the official Python, TypeScript and Kotlin client SDKs as satellites under integrations/health-assistant-bridge/."
+      },
+      "icon": "health-assistant-bridge",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/health_assistant_bridge/documentation",
+      "links": []
+    },
+    {
+      "id": "mcp-client",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "developer",
+        "productivity"
+      ],
+      "display": {
+        "title": "MCP Client",
+        "summary": "Expose Model Context Protocol server tools in the chat.",
+        "description": "Connect to Model Context Protocol servers (STDIO / HTTP / SSE) and expose their tools to the Health Assistant chat. Server processes run out-of-band (T3): they open their own network connections outside this app's SSRF perimeter; the app governs what they return (per-tool allowlist, result caps, audited calls)."
+      },
+      "icon": "mcp-client",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/mcp_client/documentation",
+      "links": []
+    },
+    {
+      "id": "omron",
+      "tier": "Official",
+      "availability": "planned",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "Omron",
+        "summary": "Omron blood-pressure cloud connector — planned.",
+        "description": "Planned Omron cloud connector for blood-pressure and scale readings. Not available in this release; device catalog entries point at it for the planned cloud route."
+      },
+      "icon": "omron",
+      "screenshots": [],
+      "docs": null,
+      "links": []
+    },
+    {
+      "id": "oura",
+      "tier": "Official",
+      "availability": "planned",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "Oura",
+        "summary": "Oura cloud connector — planned.",
+        "description": "Planned Oura cloud connector for sleep, readiness and activity data. Not available in this release; device catalog entries point at it for the planned cloud route."
+      },
+      "icon": "oura",
+      "screenshots": [],
+      "docs": null,
+      "links": []
+    },
+    {
+      "id": "webhook",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "data",
+        "productivity"
+      ],
+      "display": {
+        "title": "Universal Webhook",
+        "summary": "Receive data from any app or script via signed HTTP POST.",
+        "description": "Receive data from any app or custom script via signed HTTP POST with customizable parsers. Inbound-only bridge: deliveries are HMAC-verified, parsed and stored as observations."
+      },
+      "icon": "webhook",
+      "screenshots": [],
+      "docs": null,
+      "links": []
+    },
+    {
+      "id": "whoop",
+      "tier": "Official",
+      "availability": "planned",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "WHOOP",
+        "summary": "WHOOP cloud connector — planned.",
+        "description": "Planned WHOOP cloud connector for recovery, strain and sleep data. Not available in this release; device catalog entries point at it for the planned cloud route."
+      },
+      "icon": "whoop",
+      "screenshots": [],
+      "docs": null,
+      "links": []
+    },
+    {
+      "id": "withings",
+      "tier": "Official",
+      "availability": "bundled",
+      "categories": [
+        "data"
+      ],
+      "display": {
+        "title": "Withings",
+        "summary": "OAuth2 sync of Withings scale, blood-pressure, sleep and activity measurements.",
+        "description": "OAuth2 wearable connector for Withings: pulls measure categories (weight, body composition, blood pressure, heart rate, SpO2, temperature), sleep summaries and stage series, and daily activity through the user's own Withings partner app. The sealed oauth2 credential refreshes before every pull and fails closed on refresh failure. Existing instances re-authorize once for sleep and activity."
+      },
+      "icon": "withings",
+      "screenshots": [],
+      "docs": "/api/v1/integrations/withings/documentation",
+      "links": []
+    }
+  ],
+  "revocations": []
+}

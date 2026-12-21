@@ -229,7 +229,7 @@
     "id": "sdk-overview",
     "file": "dev/sdk/overview.md",
     "title": "Integration SDK: overview",
-    "description": "What the integration SDK is, the five bundled extensions, and when to write an extension instead of a core feature — the entry of the ten-chapter SDK doc set."
+    "description": "What the integration SDK is, the seven bundled extensions, and when to write an extension instead of a core feature — the entry of the ten-chapter SDK doc set."
    },
    {
     "id": "sdk-quickstart",
@@ -320,6 +320,12 @@
     "file": "dev/storage.md",
     "title": "Object storage — implementation",
     "description": "Health host map for document, export, import and anatomy object storage: keys, bootstrap, worker materialization, PHI presign limits, backup boundary and tests."
+   },
+   {
+    "id": "server-installation",
+    "file": "dev/installation.md",
+    "title": "Server installation",
+    "description": "Choose a release or manual Compose, configure access and verify startup."
    },
    {
     "id": "deployment-dev",

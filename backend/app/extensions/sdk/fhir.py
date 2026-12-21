@@ -190,6 +190,7 @@ def fhir_observation_to_create(
 
     The biomarker engine (:func:`map_observations_to_biomarkers`) resolves
     ``biomarker_id`` afterwards from ``code.coding[]`` (LOINC) / ``code.text``.
+    STATE (categorical) observations preserve FHIR ``valueCodeableConcept``.
     """
     code = fhir_obs.get("code")
     if not isinstance(code, dict):
@@ -197,10 +198,19 @@ def fhir_observation_to_create(
 
     value_quantity = fhir_obs.get("valueQuantity")
     value_string = fhir_obs.get("valueString")
+    value_codeable_concept = fhir_obs.get("valueCodeableConcept")
+    if value_codeable_concept is None:
+        value_codeable_concept = fhir_obs.get("value_codeable_concept")
     component = fhir_obs.get("component")
     # H2: multi-component observations (blood pressure, panels) have no
-    # valueQuantity/valueString — don't drop them.
-    if not value_quantity and not value_string and not component:
+    # valueQuantity/valueString — don't drop them; STATE categoricals carry
+    # valueCodeableConcept instead.
+    if (
+        not value_quantity
+        and not value_string
+        and not isinstance(value_codeable_concept, dict)
+        and not component
+    ):
         return None  # no usable value
 
     effective = _parse_fhir_datetime(fhir_obs.get("effectiveDateTime")) or _parse_fhir_datetime(
@@ -236,6 +246,8 @@ def fhir_observation_to_create(
         kwargs["value_quantity"] = value_quantity
     if isinstance(value_string, str):
         kwargs["value_string"] = value_string
+    if isinstance(value_codeable_concept, dict):
+        kwargs["value_codeable_concept"] = value_codeable_concept
 
     # H6: preserve the full referenceRange[] list (canonical FHIR shape) —
     # multi-range observations (age-stratified) no longer lose data.

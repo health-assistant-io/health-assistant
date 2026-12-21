@@ -267,9 +267,12 @@ async def test_execute_custom_action_success(async_client: AsyncClient):
     integration_id = uuid.uuid4()
 
     # Mock DB
+    from app.models.enums import IntegrationStatus
+
     mock_result = MagicMock()
     mock_integration = MagicMock()
     mock_integration.provider = "dev_dummy"
+    mock_integration.status = IntegrationStatus.ACTIVE
     mock_result.scalar_one_or_none.return_value = mock_integration
 
     class MockDB:
@@ -314,9 +317,12 @@ async def test_execute_custom_action_not_supported(async_client: AsyncClient):
 
     integration_id = uuid.uuid4()
 
+    from app.models.enums import IntegrationStatus
+
     mock_result = MagicMock()
     mock_integration = MagicMock()
     mock_integration.provider = "test_provider"
+    mock_integration.status = IntegrationStatus.ACTIVE
     mock_result.scalar_one_or_none.return_value = mock_integration
 
     class MockDB:

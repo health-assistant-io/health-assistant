@@ -1,5 +1,7 @@
 package io.healthassistant.bridge
 
+import io.healthassistant.bridge.models.CatalogResponse
+import io.healthassistant.bridge.models.CGMResponse
 import io.healthassistant.bridge.models.GrantSummary
 import io.healthassistant.bridge.models.TimelineItem
 import io.ktor.client.HttpClient
@@ -99,6 +101,13 @@ class BridgeClient(
      *  [BridgeStatus.bridgeFeatures] flags the app gates on. */
     suspend fun getStatus(): BridgeStatus =
         decode(send("GET", "/status", ByteArray(0)), BridgeStatus.serializer())
+
+    /** Fetch the signed official catalog + device catalog + bound overlay.
+     *  A 404/400 (`feature_disabled` on an older server) or an absent
+     *  `surface_flags.catalog` means fall back to the bundled catalog;
+     *  unknown response fields are ignored. */
+    suspend fun getCatalog(): CatalogResponse =
+        decode(send("GET", "/catalog", ByteArray(0)), CatalogResponse.serializer())
 
     suspend fun requestMapping(metrics: List<MetricMappingRequest>): MapResponsePayload {
         val body = json.encodeToString(
@@ -266,6 +275,36 @@ class BridgeClient(
     /** `GET /biomarkers?limit=` — the patient's catalog (tenant + global). */
     suspend fun getBiomarkers(limit: Int? = null): ReadEnvelope<BiomarkerSummary> =
         readEnvelope("/biomarkers" + (limit?.let { "?limit=$it" } ?: ""), BiomarkerSummary.serializer())
+
+    /** `GET /analytics/cgm?...` — stored glucose summary analytics
+     *  (server-computed). A 404 (`feature_disabled`) or absent
+     *  `surface_flags.cgm_analytics` means analytics are unavailable; callers
+     *  keep the raw glucose curve. Unknown response fields are ignored. */
+    suspend fun getCgmAnalytics(
+        days: Int? = null,
+        startDate: String? = null,
+        endDate: String? = null,
+        biomarkerCode: String? = null,
+        timezone: String? = null,
+        veryLow: Double? = null,
+        low: Double? = null,
+        high: Double? = null,
+        veryHigh: Double? = null,
+    ): CGMResponse {
+        val params = buildList {
+            days?.let { add("days=$it") }
+            startDate?.let { add("start_date=${encodeQuery(it)}") }
+            endDate?.let { add("end_date=${encodeQuery(it)}") }
+            biomarkerCode?.let { add("biomarker_code=${encodeQuery(it)}") }
+            timezone?.let { add("timezone=${encodeQuery(it)}") }
+            veryLow?.let { add("very_low=$it") }
+            low?.let { add("low=$it") }
+            high?.let { add("high=$it") }
+            veryHigh?.let { add("very_high=$it") }
+        }
+        val qs = if (params.isEmpty()) "" else "?" + params.joinToString("&")
+        return readDetail("/analytics/cgm$qs", CGMResponse.serializer())
+    }
 
     /** `GET /examinations?limit=` — the patient's exam cards (newest first;
      *  dateless exams last). */
@@ -660,6 +699,8 @@ class BridgeClient(
     }
 
     private fun normalize(path: String): String = if (path.startsWith("/")) path else "/$path"
+
+    private fun encodeQuery(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 
     /** Serialize a [JsonObject] payload to UTF-8 bytes for a signed POST/PUT.
      *  Used by every Phase 6+ mutation helper. */

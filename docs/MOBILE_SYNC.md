@@ -97,6 +97,28 @@ telemetry and instance-only lab biomarkers alike — with unit, reference range,
 and `is_telemetry` so the app can drive Home/Insights from it instead of a
 hardcoded list of data types.
 
+**`GET /analytics/cgm`** returns server-computed glucose summary analytics for
+the bound patient — the Glucose screen's analytics card shows server values
+(no client clinical math). Query parameters: `days` (1..90, default 14) or
+`start_date`/`end_date`, optional `biomarker_code`, `timezone` (IANA, default
+UTC), and threshold overrides `very_low`/`low`/`high`/`very_high`. The
+`schemaVersion: 1` payload matches the web endpoint: window, source,
+thresholds, metrics (TIR, below/above range, mean, GMI estimate, CV/SD,
+burden/episodes), 48-bin AGP modal-day data, quality and disclaimer; empty
+windows return `metrics: null` with `agp.available: false, reason: "no_data"`
+and AGP requires at least 5 days and 70% coverage. The route is gated by
+`BRIDGE_CGM_ANALYTICS_ENABLED` (off → typed `404 feature_disabled`,
+advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`),
+requires `clinical:read` plus live bound-patient reach, and passes invalid
+params through as typed `400` codes (`cgm_invalid_window`,
+`cgm_invalid_thresholds`, `cgm_invalid_timezone`,
+`cgm_reading_limit_exceeded`). An older core that omits the route/flag or a
+disabled surface is treated as analytics unavailable: the app keeps the raw
+glucose curve without an error UI; unknown response fields are ignored. The
+card offers a 7/14/30/90-day period selector (default 14), shows the
+informational disclaimer, and discloses that GMI is an estimate, not a lab
+HbA1c.
+
 Every observation row carries the same fields regardless of source:
 `effective_datetime`, `code`, `raw_value`/`normalized_value`/`normalized_unit`,
 a flat `{low, high}` `reference_range`, `interpretation`, `relative_score`,
@@ -136,6 +158,53 @@ doing:
   synced/failed counts (in a details popup), the latest reading observed per
   type, the outbox snapshot, a dead-letter list with per-item retry, and a
   "clear outbox" action for when a backlog is unwanted.
+
+---
+
+## Devices & apps (device catalog + connected apps)
+
+**Profile › Devices & apps** is the phone-side device surface. It has two
+sections:
+
+- **Connected apps** reads Health Connect's contributor applications
+  (`getContributorApplicationsInfo()`) and resolves each app's label/icon via
+  `PackageManager` (falling back to the package name when app info is
+  unavailable or the package is uninstalled/sync-bridge). Record types per
+  origin come from bounded, cached, time-windowed Health Connect queries (a
+  30-day scan; newest 50 per type), with an explicit footnote that the list
+  is bounded. Copy is truthful: Health Connect permissions are granted **per
+  record type globally, not per app**, and the screen links to the existing
+  Health Connect permission flow. States cover loading, no contributors,
+  permission-missing, update-required, empty and error.
+- **Supported devices** renders the official device catalog grouped by
+  category with search and a category filter; a top-bar refresh action appears
+  when connected. The bundled catalog is a generated copy of core
+  `devices.json` (synced by the app repo's `scripts/sync-device-catalog.py`;
+  `--check` catches drift — core remains the single source of truth).
+  Device detail explains the Android route derived from route kind/status
+  (Health Connect companion-app steps, cloud "Connect on your server",
+  Gadgetbridge guidance, planned notice); iOS-only routes are omitted on
+  Android; raw catalog research notes are never shown. Companion-app store
+  links open only after https/store host validation in Custom Tabs; a cloud
+  route opens the configured core base URL only through the existing
+  `WebAppLauncher` Custom Tabs path (falling back to the base URL and
+  explaining when the route is blocked or planned).
+
+**Refresh and cache.** The screen renders the bundled catalog immediately and
+attempts a signed bridge `GET /catalog` refresh on every open and via the
+refresh action (single in-flight guard). A successful answer updates the
+device catalog and the installed/enabled/revoked/incompatible/T1
+core-upgrade overlay, cached per server in app-private DataStore storage
+(the app-private `ha_device_catalog` preferences store; not encrypted, keyed
+by the response's `catalogEtag`/`catalogVersion`; cleared on connection purge
+or server change). A 6-hour TTL only seeds the pre-refresh stale marker; a
+failed refresh marks the cached overlay stale immediately and keeps the
+last-good overlay; the bundled catalog stays the silent fallback whenever
+the route is absent, the server's `BRIDGE_CATALOG_ENABLED` kill-switch is off
+(`404 feature_disabled` / absent `surface_flags.catalog`), the response is
+malformed/oversize, or catalog answers `503 catalog_unavailable`. Old cores
+that omit the route are treated as unreported; unknown response fields are
+ignored (forward tolerance).
 
 ---
 

@@ -2,12 +2,17 @@
 
 Connects a Withings account through the user's own Withings partner app
 and pulls the ``measure`` categories (weight, body composition, blood
-pressure, heart rate, SpO2, temperature) into the ingest funnel: mapped
-measure types ride the telemetry stream with canonical units per
+pressure, heart rate, SpO2, temperature), the daily **activity** summary
+and the **sleep** summaries + stage series into the ingest funnel: mapped
+values ride the telemetry/FHIR streams with canonical units per
 ``BiomarkerDefinition`` and a registered ``telemetry_devices`` row; an
-unmapped type lands as a raw observation with the mapping gap recorded —
-never dropped silently. Sleep and activity endpoints are deliberately not
-wired (no catalog mappers exist yet — flagged, not half-wired).
+unmapped value lands as a raw observation with the mapping gap recorded —
+never dropped silently.
+
+Activity and sleep pulls request the ``user.activity`` OAuth scope and are
+gated on the recorded grant: an instance authorized before 1.1.0 keeps its
+sealed credential and keeps pulling measures without a re-prompt; clicking
+**Authorize** again grants the wider scope and enables the new streams.
 
 This connector is the OAuth proof of the connector framework:
 
@@ -24,11 +29,12 @@ This connector is the OAuth proof of the connector framework:
   missing/revoked slot both raise the typed :class:`CredentialError`
   BEFORE any data call — the sync fails closed, the instance flips to
   ERROR with a reconnect prompt.
-- **Cursors**: the measure category keeps its ``lastupdate``-style cursor
-  (the newest group ``created`` epoch seen) in ``integration_sync_state``
-  (stream ``telemetry``, key ``measure``); the engine's ``next_retry_at``
-  backoff honors the provider ``Retry-After`` on 429 (the guarded runtime
-  surfaces it; the engine writes it as data).
+- **Cursors**: each stream keeps its own ``integration_sync_state`` cursor
+  under the ``telemetry`` stream — ``measure`` (newest group ``created``
+  epoch), ``activity`` (newest summary date) and ``sleep`` (newest sleep
+  session end); the engine's ``next_retry_at`` backoff honors the provider
+  ``Retry-After`` on 429 (the guarded runtime surfaces it; the engine
+  writes it as data).
 - **Transport**: every call rides the guarded runtime
   (:func:`app.extensions.runtime.http.guarded_request`) — SSRF-guarded,
   per-hop revalidated, pinned-address.
@@ -44,9 +50,14 @@ from sqlalchemy import select
 
 from app.extensions.builtin.withings import oauth
 from app.extensions.builtin.withings.mappers import (
+    activity_record_to_observations,
+    epoch_field,
     group_created_epoch,
     measuregrp_is_hostile,
     measuregrp_to_observations,
+    record_is_hostile,
+    sleep_series_record_to_observations,
+    sleep_summary_to_observations,
 )
 from app.extensions.errors import ExtensionError
 from app.extensions.sdk import BaseHealthProvider, action_result, kv_block, list_block
@@ -63,11 +74,20 @@ from app.services.integration.integration_credentials import (
 logger = logging.getLogger(__name__)
 
 _MEASURE_CURSOR_KEY = "measure"
+_ACTIVITY_CURSOR_KEY = "activity"
+_SLEEP_CURSOR_KEY = "sleep"
+_ACTIVITY_SCOPE = "user.activity"
 _PAGE_SIZE = 100
 _MAX_PAGES = 20
 #: Refresh when the access token expires within this leeway.
 _REFRESH_LEEWAY_SECONDS = 300
 _DEFAULT_WINDOW_DAYS = 90
+
+
+def _merge_counts(target: dict[str, int], source: dict[str, int]) -> None:
+    for key, count in source.items():
+        if count:
+            target[key] = target.get(key, 0) + count
 
 
 class WithingsProvider(BaseHealthProvider):
@@ -223,9 +243,22 @@ class WithingsProvider(BaseHealthProvider):
                 f"Withings authorization failed — reconnect the source ({exc.code})."
             ) from exc
         new_payload, access_expires_at, refresh_expires_at = oauth.normalize_token(body)
+        server_scope = new_payload.get("scope")
+        existing_scope = payload.get("scope")
+        if isinstance(server_scope, str) and server_scope.strip():
+            effective_scope: str | None = server_scope.strip()
+        elif isinstance(existing_scope, str) and existing_scope.strip():
+            effective_scope = existing_scope.strip()
+        else:
+            effective_scope = None
+        merged_payload = {**payload, **new_payload}
+        if effective_scope is not None:
+            merged_payload["scope"] = effective_scope
+        else:
+            merged_payload.pop("scope", None)
         await self._reseal(
             integration,
-            {**payload, **new_payload},
+            merged_payload,
             access_expires_at,
             refresh_expires_at,
         )
@@ -233,8 +266,10 @@ class WithingsProvider(BaseHealthProvider):
         config = dict(integration.user_config or {})
         if isinstance(body.get("userid"), (str, int)):
             config["withings_userid"] = str(body["userid"])
-        if isinstance(new_payload.get("scope"), str):
-            config["withings_scope"] = new_payload["scope"]
+        if effective_scope is not None:
+            config["withings_scope"] = effective_scope
+        else:
+            config.pop("withings_scope", None)
         integration.user_config = config
         return {"userid": config.get("withings_userid")}
 
@@ -254,23 +289,60 @@ class WithingsProvider(BaseHealthProvider):
             await revoke_credential(db, integration, IntegrationCredentialKind.OAUTH2)
             await db.commit()
 
-    # ------------------------------------------------------------- measure pull
+    # ------------------------------------------------------------- data pulls
 
     async def pull_data(self, integration: UserIntegration) -> list[Any]:
-        """Withings ``measure`` groups → ingest-funnel payloads.
+        """Withings measure, activity and sleep pulls → ingest-funnel payloads.
 
         Refreshes the access token first (fail-closed on a broken
-        credential), then pulls the measure category behind its
-        ``integration_sync_state`` cursor (the newest group ``created``
-        epoch seen; the initial pull covers the configured window). The
-        mapped measure types convert to FHIR Observation payloads through
-        the mappers — the funnel routes them (telemetry for
-        catalog-flagged biomarkers with canonical units and a registered
-        device; everything unmapped lands raw with the gap recorded).
+        credential), then pulls every stream behind its own
+        ``integration_sync_state`` cursor: ``measure`` (always), and —
+        only when the recorded OAuth grant includes ``user.activity`` —
+        ``activity`` and ``sleep``. An instance authorized before the scope
+        widened keeps pulling measures with its existing credential; no
+        config or credential rewrite is required.
         """
         access_token = await self._live_token(integration)
         config = self._config(integration)
-        cursor = self._initial_cursor(integration)
+        accepted: list[dict[str, Any]] = await self._pull_measure_groups(
+            integration, access_token, config
+        )
+
+        scopes = await self._granted_scopes(integration)
+        if _ACTIVITY_SCOPE in scopes:
+            accepted.extend(await self._pull_activity(integration, access_token, config))
+            accepted.extend(await self._pull_sleep(integration, access_token, config))
+        else:
+            await self.log_debug_payload(
+                integration,
+                "Withings sleep/activity pull skipped",
+                {"reason": "missing_scope", "required_scope": _ACTIVITY_SCOPE},
+                level="info",
+            )
+
+        return self._payloads_from_fhir(accepted, integration)
+
+    async def _granted_scopes(self, integration: UserIntegration) -> set[str]:
+        raw = None
+        _row, payload = await self._load_slot(integration)
+        scope = payload.get("scope")
+        if isinstance(scope, str) and scope.strip():
+            raw = scope
+        else:
+            config_scope = self._config(integration).get("withings_scope")
+            if isinstance(config_scope, str) and config_scope.strip():
+                raw = config_scope
+        if not isinstance(raw, str) or not raw.strip():
+            return set()
+        return {part.lower() for part in raw.replace(",", " ").split() if part}
+
+    async def _pull_measure_groups(
+        self,
+        integration: UserIntegration,
+        access_token: str,
+        config: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        cursor = self._cursor_epoch(integration, _MEASURE_CURSOR_KEY)
         form: dict[str, str] = {"category": "1", "limit": str(_PAGE_SIZE)}
         if cursor is not None:
             form["lastupdate"] = str(cursor)
@@ -331,11 +403,206 @@ class WithingsProvider(BaseHealthProvider):
                 "latest": latest or None,
             },
         )
+        return accepted
 
+    async def _pull_activity(
+        self,
+        integration: UserIntegration,
+        access_token: str,
+        config: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        cursor = self._cursor_epoch(integration, _ACTIVITY_CURSOR_KEY)
+        start, end = self._window_bounds(config, cursor)
+        form: dict[str, str] = {
+            "startdate": str(start),
+            "enddate": str(end),
+            "offset": "0",
+        }
+        accepted: list[dict[str, Any]] = []
+        rejected: dict[str, int] = {}
+        counters: dict[str, int] = {}
+        latest = cursor or 0
+        for _page in range(_MAX_PAGES):
+            body = await oauth.fetch_activity(self._http_client, access_token, form)
+            records = body.get("activities")
+            if records is None:
+                break
+            if not isinstance(records, list):
+                raise ExtensionError(
+                    "protocol", "Withings activity pull returned non-list activities"
+                )
+            for record in records:
+                hostile = record_is_hostile(record)
+                if hostile is not None:
+                    rejected[hostile] = rejected.get(hostile, 0) + 1
+                    continue
+                observations, record_counters = activity_record_to_observations(
+                    record, patient_id=integration.patient_id
+                )
+                _merge_counts(counters, record_counters)
+                accepted.extend(observations)
+                seen = epoch_field(record, "date", "startdate", "enddate")
+                if seen is not None and seen > latest:
+                    latest = seen
+            if not body.get("more"):
+                break
+            offset = body.get("offset")
+            form["offset"] = str(
+                int(offset)
+                if isinstance(offset, (int, float)) and not isinstance(offset, bool)
+                else _PAGE_SIZE
+            )
+
+        if latest > (cursor or 0):
+            self.set_cursor(
+                integration,
+                IntegrationSyncStream.TELEMETRY,
+                str(latest),
+                key=_ACTIVITY_CURSOR_KEY,
+            )
+        if rejected or counters.get("bad_fields"):
+            await self.log_debug_payload(
+                integration,
+                "Withings activity pull — rejected records",
+                {"rejected": rejected, "counters": counters},
+                level="warning",
+            )
+        await self.log_debug_payload(
+            integration,
+            "Withings activity pull",
+            {
+                "accepted": len(accepted),
+                "rejected": rejected,
+                "counters": counters,
+                "cursor_key": _ACTIVITY_CURSOR_KEY,
+                "stream": IntegrationSyncStream.TELEMETRY.value,
+                "latest": latest or None,
+            },
+        )
+        return accepted
+
+    async def _pull_sleep(
+        self,
+        integration: UserIntegration,
+        access_token: str,
+        config: dict[str, Any],
+    ) -> list[dict[str, Any]]:
+        cursor = self._cursor_epoch(integration, _SLEEP_CURSOR_KEY)
+        start, end = self._window_bounds(config, cursor)
+        accepted: list[dict[str, Any]] = []
+        rejected: dict[str, int] = {}
+        counters: dict[str, int] = {}
+        latest = cursor or 0
+
+        form: dict[str, str] = {
+            "startdate": str(start),
+            "enddate": str(end),
+            "data_fields": "hr,rr",
+            "offset": "0",
+        }
+        for _page in range(_MAX_PAGES):
+            body = await oauth.fetch_sleep_summary(self._http_client, access_token, form)
+            records = body.get("series")
+            if records is None:
+                break
+            if not isinstance(records, list):
+                raise ExtensionError(
+                    "protocol", "Withings sleep summary pull returned non-list series"
+                )
+            for record in records:
+                hostile = record_is_hostile(record)
+                if hostile is not None:
+                    rejected[hostile] = rejected.get(hostile, 0) + 1
+                    continue
+                observations, record_counters = sleep_summary_to_observations(
+                    record, patient_id=integration.patient_id
+                )
+                _merge_counts(counters, record_counters)
+                accepted.extend(observations)
+                seen = epoch_field(record, "enddate", "date", "startdate")
+                if seen is not None and seen > latest:
+                    latest = seen
+            if not body.get("more"):
+                break
+            offset = body.get("offset")
+            form["offset"] = str(
+                int(offset)
+                if isinstance(offset, (int, float)) and not isinstance(offset, bool)
+                else _PAGE_SIZE
+            )
+
+        form = {
+            "startdate": str(start),
+            "enddate": str(end),
+            "data_fields": "hr,rr",
+            "offset": "0",
+        }
+        for _page in range(_MAX_PAGES):
+            body = await oauth.fetch_sleep_series(self._http_client, access_token, form)
+            records = body.get("series")
+            if records is None:
+                break
+            if not isinstance(records, list):
+                raise ExtensionError(
+                    "protocol", "Withings sleep series pull returned non-list series"
+                )
+            for record in records:
+                hostile = record_is_hostile(record)
+                if hostile is not None:
+                    rejected[hostile] = rejected.get(hostile, 0) + 1
+                    continue
+                observations, record_counters = sleep_series_record_to_observations(
+                    record, patient_id=integration.patient_id
+                )
+                _merge_counts(counters, record_counters)
+                accepted.extend(observations)
+                seen = epoch_field(record, "enddate", "startdate", "date")
+                if seen is not None and seen > latest:
+                    latest = seen
+            if not body.get("more"):
+                break
+            offset = body.get("offset")
+            form["offset"] = str(
+                int(offset)
+                if isinstance(offset, (int, float)) and not isinstance(offset, bool)
+                else _PAGE_SIZE
+            )
+
+        if latest > (cursor or 0):
+            self.set_cursor(
+                integration,
+                IntegrationSyncStream.TELEMETRY,
+                str(latest),
+                key=_SLEEP_CURSOR_KEY,
+            )
+        if rejected or counters.get("bad_fields"):
+            await self.log_debug_payload(
+                integration,
+                "Withings sleep pull — rejected records",
+                {"rejected": rejected, "counters": counters},
+                level="warning",
+            )
+        await self.log_debug_payload(
+            integration,
+            "Withings sleep pull",
+            {
+                "accepted": len(accepted),
+                "rejected": rejected,
+                "counters": counters,
+                "cursor_key": _SLEEP_CURSOR_KEY,
+                "stream": IntegrationSyncStream.TELEMETRY.value,
+                "latest": latest or None,
+            },
+        )
+        return accepted
+
+    def _payloads_from_fhir(
+        self, fhir_observations: list[dict[str, Any]], integration: UserIntegration
+    ) -> list[Any]:
         from app.extensions.sdk.fhir import fhir_observation_to_create
 
         out = []
-        for fhir_obs in accepted:
+        for fhir_obs in fhir_observations:
             try:
                 payload = fhir_observation_to_create(
                     fhir_obs,
@@ -343,24 +610,31 @@ class WithingsProvider(BaseHealthProvider):
                     patient_id=integration.patient_id,
                 )
             except Exception as map_err:
-                logger.debug("measure map failed for %s: %s", integration.id, map_err)
+                logger.debug("observation map failed for %s: %s", integration.id, map_err)
                 payload = None
             if payload is not None:
                 out.append(payload)
         return out
 
-    def _initial_cursor(self, integration: UserIntegration) -> int | None:
-        """The measure cursor: the saved ``created`` floor, or ``None`` on
-        first sync (the window form applies)."""
-        saved = self.get_cursor(
-            integration, IntegrationSyncStream.TELEMETRY, key=_MEASURE_CURSOR_KEY
-        )
+    def _cursor_epoch(self, integration: UserIntegration, key: str) -> int | None:
+        saved = self.get_cursor(integration, IntegrationSyncStream.TELEMETRY, key=key)
         if saved in (None, ""):
             return None
         try:
             return int(saved)
         except (TypeError, ValueError):
             return None
+
+    def _initial_cursor(self, integration: UserIntegration) -> int | None:
+        """The measure cursor: the saved ``created`` floor, or ``None`` on
+        first sync (the window form applies)."""
+        return self._cursor_epoch(integration, _MEASURE_CURSOR_KEY)
+
+    def _window_bounds(self, config: dict[str, Any], cursor: int | None) -> tuple[int, int]:
+        now = int(datetime.now(UTC).timestamp())
+        if cursor is not None:
+            return cursor, now
+        return self._window_start_epoch(config), now
 
     def _window_start_epoch(self, config: dict) -> int:
         days = config.get("initial_window_days")
@@ -419,6 +693,21 @@ class WithingsProvider(BaseHealthProvider):
                 results=[kv_block("Connection", {"error": e.detail})],
             )
         binding = config.get("withings_userid")
+        scopes = await self._granted_scopes(integration)
+        pulls = [
+            "measure (weight, body composition, blood pressure, heart rate, SpO2, temperature)"
+        ]
+        if _ACTIVITY_SCOPE in scopes:
+            pulls.extend(
+                [
+                    "activity (steps, distance, calories, heart rate)",
+                    "sleep (sleep duration, sleep heart rate / respiratory rate, sleep stages)",
+                ]
+            )
+        else:
+            pulls.append(
+                f"activity + sleep: not authorized — re-run Authorize to grant {_ACTIVITY_SCOPE}"
+            )
         return action_result(
             message="Connection OK — credential accepted and Withings answered.",
             results=[
@@ -427,16 +716,11 @@ class WithingsProvider(BaseHealthProvider):
                     {
                         "client_id": client_id,
                         "withings_user": binding or "unknown",
+                        "withings_scope": ",".join(sorted(scopes)) if scopes else "unknown",
                         "groups_in_window": len(body.get("measuregrps") or []),
                     },
                 ),
-                list_block(
-                    "Pulls",
-                    [
-                        "measure (weight, body composition, blood pressure, "
-                        "heart rate, SpO2, temperature)"
-                    ],
-                ),
+                list_block("Pulls", pulls),
             ],
         )
 

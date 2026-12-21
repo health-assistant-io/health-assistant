@@ -142,7 +142,7 @@ def _token_body(**overrides) -> dict:
         "userid": 363,
         "access_token": "access-token-1",
         "refresh_token": "refresh-token-1",
-        "scope": "user.metrics",
+        "scope": "user.metrics,user.activity",
         "expires_in": 10800,
         "token_type": "Bearer",
     }
@@ -377,7 +377,7 @@ def test_authorize_url_carries_the_code_flow_params():
     assert qs["client_id"] == [CLIENT_ID]
     assert qs["redirect_uri"] == ["https://app.example/cb"]
     assert qs["state"] == ["state-123"]
-    assert qs["scope"] == ["user.metrics"]
+    assert qs["scope"] == ["user.metrics,user.activity"]
 
 
 @pytest.mark.asyncio
@@ -444,7 +444,7 @@ async def test_normalize_token_stamps_both_expiry_columns():
     payload, access_exp, refresh_exp = oauth.normalize_token(_token_body(expires_in=10800))
     assert payload["access_token"] == "access-token-1"
     assert payload["refresh_token"] == "refresh-token-1"
-    assert payload["scope"] == "user.metrics"
+    assert payload["scope"] == "user.metrics,user.activity"
     assert timedelta(seconds=10795) < access_exp - now < timedelta(seconds=10805)
     assert refresh_exp - now > timedelta(days=300), "the conservative refresh floor"
     assert "client_secret" not in payload, "the secret joins at reseal time, not here"
@@ -505,7 +505,7 @@ async def test_complete_oauth_seals_the_full_slot_and_records_the_binding(integr
 
     fresh = await _load_integration(integration.id)
     assert fresh.user_config.get("withings_userid") == "363", "non-secret binding in config"
-    assert fresh.user_config.get("withings_scope") == "user.metrics"
+    assert fresh.user_config.get("withings_scope") == "user.metrics,user.activity"
     for key in ("access_token", "refresh_token", "client_secret"):
         assert key not in fresh.user_config, f"{key} never persists in user_config"
     await client.aclose()
@@ -864,9 +864,7 @@ async def test_blood_pressure_pair_is_one_reading_with_both_trends(integration):
         observations = (
             (
                 await db.execute(
-                    select(Observation).where(
-                        Observation.tenant_id == integration.tenant_id
-                    )
+                    select(Observation).where(Observation.tenant_id == integration.tenant_id)
                 )
             )
             .scalars()

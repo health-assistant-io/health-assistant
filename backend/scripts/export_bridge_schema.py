@@ -398,7 +398,7 @@ def _authored_components(extracted):
                     ),
                     {"type": "null"},
                 ],
-                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
+                "description": "Runtime values of the per-route kill-switches (timeline, search, summary, share_links, grants, catalog, cgm_analytics). Absent means 'not reported' — probe the route and treat 404 feature_disabled as off.",
             },
         },
         required=["status"],
@@ -410,8 +410,22 @@ def _authored_components(extracted):
             "latest_sdks": {"python": "1.4.0", "ts": "1.4.0", "kotlin": "0.6.0"},
             "frontend_base_url": "http://localhost:3000",
             "server_version": "1.7.0",
-            "bridge_features": ["exam_enrichment", "ai_assistant", "ai_streaming"],
-            "surface_flags": ["timeline", "search", "summary", "share_links", "grants"],
+            "bridge_features": [
+                "exam_enrichment",
+                "ai_assistant",
+                "ai_streaming",
+                "device_catalog",
+                "cgm_analytics",
+            ],
+            "surface_flags": [
+                "timeline",
+                "search",
+                "summary",
+                "share_links",
+                "grants",
+                "catalog",
+                "cgm_analytics",
+            ],
         },
     )
     c["UnsignedStatus"] = _obj(
@@ -419,6 +433,754 @@ def _authored_components(extracted):
         required=["status", "server_time"],
         description="The tokenless liveness probe answer (pre-pairing; leaks nothing else)",
         example={"status": "active", "server_time": 1794936000},
+    )
+
+    # --- signed official catalog + device catalog (ADR-0089 §6) ----------
+    c["CatalogCompat"] = _obj(
+        {
+            "apiVersion": _nullable(_s()),
+            "kindVersion": _nullable({"type": "integer"}),
+            "kind": _nullable(_s()),
+        },
+        required=["apiVersion", "kindVersion", "kind"],
+        description="Compatibility metadata bound to the bundled manifest, never catalog-supplied copy",
+        example={"apiVersion": "extension/v1", "kindVersion": 1, "kind": "connector"},
+    )
+    c["CatalogDisplay"] = _obj(
+        {
+            "title": _s("Plain text"),
+            "summary": _s("Plain text"),
+            "description": _nullable(_s("Plain text")),
+            "changelog": _nullable(_s("Plain text")),
+            "locales": _open("Localized plain-text display strings keyed by locale tag"),
+        },
+        required=["title", "summary", "description", "changelog", "locales"],
+        description="Display metadata rendered as plain text (never HTML/Markdown)",
+        example={
+            "title": "Withings",
+            "summary": "Sync Withings health data.",
+            "description": "Body scale and sleep/activity data from Withings.",
+            "changelog": None,
+            "locales": {},
+        },
+    )
+    c["CatalogLink"] = _obj(
+        {"kind": _s("Closed link kind"), "url": _s("Allowlisted URL")},
+        required=["kind", "url"],
+        example={"kind": "docs", "url": "https://health-assistant.io/docs/integrations/withings"},
+    )
+    c["CatalogIntegration"] = _obj(
+        {
+            "id": _s(),
+            "version": _nullable(_s()),
+            "tier": _nullable(_s("Official | null for planned/revoked/incompatible entries")),
+            "officialBundled": {"type": "boolean"},
+            "availability": {"type": "string", "enum": ["bundled", "planned"]},
+            "manifestDigest": _nullable(_s("sha256 hex of the bundled manifest bytes")),
+            "capabilities": _arr(_s()),
+            "dataClasses": _arr(_s()),
+            "compat": {"$ref": "#/components/CatalogCompat"},
+            "categories": _arr(_s()),
+            "display": {"$ref": "#/components/CatalogDisplay"},
+            "icon": _nullable(_s("Bundled asset id, never a URL")),
+            "screenshots": _arr(_s("Bundled asset id, never a URL")),
+            "docs": _nullable(_s("Same-origin docs route")),
+            "links": _arr({"$ref": "#/components/CatalogLink"}),
+            "updateMode": _s("bundled-with-core"),
+            "installed": {"type": "boolean"},
+            "enabled": {"type": "boolean"},
+            "updateAvailable": {"type": "boolean"},
+            "requiresCoreUpgrade": {"type": "boolean"},
+            "incompatible": {"type": "boolean"},
+            "revoked": {"type": "boolean"},
+            "reasonKey": _nullable(_s("Typed message key; never remote display text")),
+        },
+        required=[
+            "id",
+            "version",
+            "tier",
+            "officialBundled",
+            "availability",
+            "manifestDigest",
+            "capabilities",
+            "dataClasses",
+            "compat",
+            "categories",
+            "display",
+            "icon",
+            "screenshots",
+            "docs",
+            "links",
+            "updateMode",
+            "installed",
+            "enabled",
+            "updateAvailable",
+            "requiresCoreUpgrade",
+            "incompatible",
+            "revoked",
+            "reasonKey",
+        ],
+        description="One catalog entry with bundled-manifest permission truth and caller-scoped install state",
+        example={
+            "id": "withings",
+            "version": "1.1.0",
+            "tier": "Official",
+            "officialBundled": True,
+            "availability": "bundled",
+            "manifestDigest": "0" * 64,
+            "capabilities": ["sync", "secrets"],
+            "dataClasses": ["observation", "sleep"],
+            "compat": {"apiVersion": "extension/v1", "kindVersion": 1, "kind": "connector"},
+            "categories": ["wearables", "health"],
+            "display": {
+                "title": "Withings",
+                "summary": "Sync Withings health data.",
+                "description": None,
+                "changelog": None,
+                "locales": {},
+            },
+            "icon": "withings",
+            "screenshots": [],
+            "docs": "/api/v1/integrations/withings/documentation",
+            "links": [],
+            "updateMode": "bundled-with-core",
+            "installed": True,
+            "enabled": True,
+            "updateAvailable": False,
+            "requiresCoreUpgrade": False,
+            "incompatible": False,
+            "revoked": False,
+            "reasonKey": None,
+        },
+    )
+    c["CatalogDeviceRoute"] = _obj(
+        {
+            "platform": _s("android | ios"),
+            "kind": _s("health_connect | cloud | gadgetbridge | apple_export | healthkit"),
+            "status": _s("supported | via_relay | planned | no_public_api"),
+            "integrationId": _nullable(_s("Catalog entry id (cloud routes)")),
+        },
+        required=["platform", "kind", "status"],
+        example={"platform": "android", "kind": "health_connect", "status": "supported"},
+    )
+    c["CatalogCompanionApp"] = _obj(
+        {"packageId": _s(), "storeUrl": _s("https store URL")},
+        required=["packageId", "storeUrl"],
+        example={
+            "packageId": "com.sec.android.app.shealth",
+            "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth",
+        },
+    )
+    c["CatalogCompanionApps"] = _obj(
+        {
+            "android": _nullable({"$ref": "#/components/CatalogCompanionApp"}),
+            "ios": _nullable({"$ref": "#/components/CatalogCompanionApp"}),
+        },
+        description="Typed companion-app entries keyed by platform",
+        example={
+            "android": {
+                "packageId": "com.sec.android.app.shealth",
+                "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth",
+            }
+        },
+    )
+    c["CatalogDevice"] = _obj(
+        {
+            "id": _s(),
+            "vendor": _s(),
+            "model": _s(),
+            "category": _s(),
+            "aliases": _arr(_s()),
+            "availability": _s("available | planned"),
+            "routes": _arr({"$ref": "#/components/CatalogDeviceRoute"}),
+            "companionApps": _nullable({"$ref": "#/components/CatalogCompanionApps"}),
+            "icon": _nullable(_s("Bundled asset id")),
+            "notes": _nullable(_s("Plain text")),
+        },
+        required=["id", "vendor", "model", "category", "aliases", "availability", "routes"],
+        example={
+            "id": "galaxy-watch",
+            "vendor": "samsung",
+            "model": "Samsung Galaxy Watch",
+            "category": "wearables",
+            "aliases": ["Galaxy Watch"],
+            "availability": "available",
+            "routes": [{"platform": "android", "kind": "health_connect", "status": "via_relay"}],
+            "companionApps": {
+                "android": {
+                    "packageId": "com.sec.android.app.shealth",
+                    "storeUrl": "https://play.google.com/store/apps/details?id=com.sec.android.app.shealth",
+                }
+            },
+            "notes": "Health Connect relay via Samsung Health.",
+        },
+    )
+    c["DeviceCatalog"] = _obj(
+        {
+            "schemaVersion": {"type": "integer"},
+            "devices": _arr({"$ref": "#/components/CatalogDevice"}),
+        },
+        required=["schemaVersion", "devices"],
+        description="The embedded device catalog (same shape as the web catalog)",
+        example={
+            "schemaVersion": 1,
+            "devices": [c.get("CatalogDevice", {}).get("examples", [{}])[0]],
+        },
+    )
+    c["CatalogInstalledIntegration"] = _obj(
+        {
+            "integrationId": _s("Catalog entry id (provider domain with underscores → hyphens)"),
+            "enabled": {"type": "boolean"},
+            "status": _s("Instance status (ACTIVE | PENDING | ERROR)"),
+        },
+        required=["integrationId", "enabled", "status"],
+        example={"integrationId": "withings", "enabled": True, "status": "ACTIVE"},
+    )
+    c["CatalogResponse"] = _obj(
+        {
+            "schemaVersion": {"type": "integer"},
+            "feature": {"type": "string", "enum": ["device_catalog"]},
+            "catalogVersion": _s(),
+            "catalogDigest": _s("sha256:<hex> of the verified signed catalog object"),
+            "catalogEtag": _s("sha256:<hex> of the canonical response minus catalogEtag"),
+            "generatedAt": _s("ISO 8601 UTC"),
+            "integrations": _arr({"$ref": "#/components/CatalogIntegration"}),
+            "devices": {"$ref": "#/components/DeviceCatalog"},
+            "installed": _arr({"$ref": "#/components/CatalogInstalledIntegration"}),
+        },
+        required=[
+            "schemaVersion",
+            "feature",
+            "catalogVersion",
+            "catalogDigest",
+            "catalogEtag",
+            "generatedAt",
+            "integrations",
+            "devices",
+            "installed",
+        ],
+        description=(
+            "Signed GET /catalog answer (ADR-0089 §6), flattened: verified official "
+            "catalog + embedded device catalog + the bridge integration's "
+            "(user_id, patient_id) installed overlay. Never tenant config, credentials, "
+            "other patients or PHI; unknown response fields are ignored by clients."
+        ),
+        example={
+            "schemaVersion": 1,
+            "feature": "device_catalog",
+            "catalogVersion": "2026-12-19.1",
+            "catalogDigest": "sha256:" + "1" * 64,
+            "catalogEtag": "sha256:" + "2" * 64,
+            "generatedAt": "2026-12-19T00:00:00Z",
+            "integrations": [
+                {
+                    "id": "withings",
+                    "version": "1.1.0",
+                    "tier": "Official",
+                    "officialBundled": True,
+                    "availability": "bundled",
+                    "manifestDigest": "0" * 64,
+                    "capabilities": ["sync", "secrets"],
+                    "dataClasses": ["observation", "sleep"],
+                    "compat": {
+                        "apiVersion": "extension/v1",
+                        "kindVersion": 1,
+                        "kind": "connector",
+                    },
+                    "categories": ["wearables", "health"],
+                    "display": {
+                        "title": "Withings",
+                        "summary": "Sync Withings health data.",
+                        "description": None,
+                        "changelog": None,
+                        "locales": {},
+                    },
+                    "icon": "withings",
+                    "screenshots": [],
+                    "docs": "/api/v1/integrations/withings/documentation",
+                    "links": [],
+                    "updateMode": "bundled-with-core",
+                    "installed": True,
+                    "enabled": True,
+                    "updateAvailable": False,
+                    "requiresCoreUpgrade": False,
+                    "incompatible": False,
+                    "revoked": False,
+                    "reasonKey": None,
+                }
+            ],
+            "devices": {
+                "schemaVersion": 1,
+                "devices": [
+                    {
+                        "id": "galaxy-watch",
+                        "vendor": "samsung",
+                        "model": "Samsung Galaxy Watch",
+                        "category": "wearables",
+                        "aliases": ["Galaxy Watch"],
+                        "availability": "available",
+                        "routes": [
+                            {
+                                "platform": "android",
+                                "kind": "health_connect",
+                                "status": "via_relay",
+                            }
+                        ],
+                    }
+                ],
+            },
+            "installed": [{"integrationId": "withings", "enabled": True, "status": "ACTIVE"}],
+        },
+    )
+
+    # --- CGM summary analytics (signed GET /analytics/cgm) ---------------
+    agp_bins = []
+    gap_bins = {8, 9, 10, 11}
+    for index in range(48):
+        start_minute = index * 30
+        end_minute = start_minute + 30
+        if index in gap_bins:
+            agp_bins.append(
+                {
+                    "startMinute": start_minute,
+                    "endMinute": end_minute,
+                    "count": 0,
+                    "p10": None,
+                    "p25": None,
+                    "p50": None,
+                    "p75": None,
+                    "p90": None,
+                    "mean": None,
+                }
+            )
+            continue
+        base = 112.0 + (index % 12) * 3.5
+        agp_bins.append(
+            {
+                "startMinute": start_minute,
+                "endMinute": end_minute,
+                "count": 84,
+                "p10": round(base - 26.0, 1),
+                "p25": round(base - 13.0, 1),
+                "p50": round(base, 1),
+                "p75": round(base + 14.0, 1),
+                "p90": round(base + 31.0, 1),
+                "mean": round(base + 1.5, 1),
+            }
+        )
+
+    c["CGMWindow"] = _obj(
+        {
+            "start": _s("ISO 8601 UTC window start"),
+            "end": _s("ISO 8601 UTC window end"),
+            "days": {"type": "integer"},
+            "timezone": _s("IANA timezone used for AGP binning"),
+        },
+        required=["start", "end", "days", "timezone"],
+        example={
+            "start": "2026-12-01T00:00:00Z",
+            "end": "2026-12-15T00:00:00Z",
+            "days": 14,
+            "timezone": "UTC",
+        },
+    )
+    c["CGMThresholds"] = _obj(
+        {
+            "veryLow": {"type": "number"},
+            "low": {"type": "number"},
+            "high": {"type": "number"},
+            "veryHigh": {"type": "number"},
+            "unit": _s("Canonical glucose unit (mg/dL)"),
+        },
+        required=["veryLow", "low", "high", "veryHigh", "unit"],
+        example={
+            "veryLow": 54.0,
+            "low": 70.0,
+            "high": 180.0,
+            "veryHigh": 250.0,
+            "unit": "mg/dL",
+        },
+    )
+    c["CGMSource"] = _obj(
+        {
+            "biomarkerCodes": _arr(_s(), "Resolved LOINC codes"),
+            "biomarkerSlugs": _arr(_s(), "Resolved biomarker slugs"),
+            "readings": {"type": "integer"},
+            "skippedReadings": {"type": "integer"},
+            "firstReadingAt": _nullable(_s("ISO 8601 UTC")),
+            "lastReadingAt": _nullable(_s("ISO 8601 UTC")),
+        },
+        required=[
+            "biomarkerCodes",
+            "biomarkerSlugs",
+            "readings",
+            "skippedReadings",
+            "firstReadingAt",
+            "lastReadingAt",
+        ],
+        example={
+            "biomarkerCodes": ["2339-0"],
+            "biomarkerSlugs": ["glucose"],
+            "readings": 3696,
+            "skippedReadings": 4,
+            "firstReadingAt": "2026-12-01T00:00:00Z",
+            "lastReadingAt": "2026-12-14T23:55:00Z",
+        },
+    )
+    c["CGMMetricGmi"] = _obj(
+        {
+            "percent": {"type": "number"},
+            "reliable": {"type": "boolean"},
+            "days": {"type": "integer"},
+            "formula": _s("Estimate formula, never a lab HbA1c"),
+        },
+        required=["percent", "reliable", "days", "formula"],
+        example={
+            "percent": 6.62,
+            "reliable": True,
+            "days": 14,
+            "formula": "3.31 + 0.02392 * mean_mg_dl",
+        },
+    )
+    c["CGMPercentMinutes"] = _obj(
+        {"percent": {"type": "number"}, "minutesPerDay": {"type": "number"}},
+        required=["percent", "minutesPerDay"],
+        example={"percent": 72.5, "minutesPerDay": 1044.0},
+    )
+    c["CGMThresholdPercentMinutes"] = _obj(
+        {
+            "threshold": {"type": "number"},
+            "percent": {"type": "number"},
+            "minutesPerDay": {"type": "number"},
+        },
+        required=["threshold", "percent", "minutesPerDay"],
+        example={"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+    )
+    c["CGMBurdenEntry"] = _obj(
+        {
+            "percent": {"type": "number"},
+            "minutesPerDay": {"type": "number"},
+            "episodes": {"type": "integer"},
+        },
+        required=["percent", "minutesPerDay", "episodes"],
+        example={"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+    )
+    c["CGMHypoBurden"] = _obj(
+        {
+            "below54": {"$ref": "#/components/CGMBurdenEntry"},
+            "below70": {"$ref": "#/components/CGMBurdenEntry"},
+        },
+        required=["below54", "below70"],
+        example={
+            "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+            "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+        },
+    )
+    c["CGMHyperBurden"] = _obj(
+        {
+            "above180": {"$ref": "#/components/CGMBurdenEntry"},
+            "above250": {"$ref": "#/components/CGMBurdenEntry"},
+        },
+        required=["above180", "above250"],
+        example={
+            "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+            "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+        },
+    )
+    c["CGMBurden"] = _obj(
+        {
+            "hypo": {"$ref": "#/components/CGMHypoBurden"},
+            "hyper": {"$ref": "#/components/CGMHyperBurden"},
+        },
+        required=["hypo", "hyper"],
+        description="Hypo/hyper burden episodes use the configured thresholds even when labels keep consensus keys",
+        example={
+            "hypo": {
+                "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+                "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+            },
+            "hyper": {
+                "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+                "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+            },
+        },
+    )
+    c["CGMTimeBelowRange"] = _obj(
+        {
+            "veryLow": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+            "low": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+        },
+        required=["veryLow", "low"],
+        example={
+            "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
+            "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+        },
+    )
+    c["CGMTimeAboveRange"] = _obj(
+        {
+            "high": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+            "veryHigh": {"$ref": "#/components/CGMThresholdPercentMinutes"},
+        },
+        required=["high", "veryHigh"],
+        example={
+            "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
+            "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
+        },
+    )
+    c["CGMMetrics"] = _obj(
+        {
+            "meanGlucose": {"type": "number"},
+            "gmi": {"$ref": "#/components/CGMMetricGmi"},
+            "timeInRange": {"$ref": "#/components/CGMPercentMinutes"},
+            "timeBelowRange": {"$ref": "#/components/CGMTimeBelowRange"},
+            "timeAboveRange": {"$ref": "#/components/CGMTimeAboveRange"},
+            "burden": {"$ref": "#/components/CGMBurden"},
+            "standardDeviation": _nullable({"type": "number"}),
+            "coefficientOfVariationPercent": _nullable({"type": "number"}),
+        },
+        required=[
+            "meanGlucose",
+            "standardDeviation",
+            "coefficientOfVariationPercent",
+            "gmi",
+            "timeInRange",
+            "timeBelowRange",
+            "timeAboveRange",
+            "burden",
+        ],
+        description="Null when the window has no valid glucose readings; SD/CV are null for a single reading",
+        example={
+            "meanGlucose": 138.4,
+            "standardDeviation": 42.7,
+            "coefficientOfVariationPercent": 30.9,
+            "gmi": {
+                "percent": 6.62,
+                "reliable": True,
+                "days": 14,
+                "formula": "3.31 + 0.02392 * mean_mg_dl",
+            },
+            "timeInRange": {"percent": 72.5, "minutesPerDay": 1044.0},
+            "timeBelowRange": {
+                "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
+                "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+            },
+            "timeAboveRange": {
+                "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
+                "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
+            },
+            "burden": {
+                "hypo": {
+                    "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+                    "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+                },
+                "hyper": {
+                    "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+                    "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+                },
+            },
+        },
+    )
+    c["CGMAGPBin"] = _obj(
+        {
+            "startMinute": {"type": "integer"},
+            "endMinute": {"type": "integer"},
+            "count": {"type": "integer"},
+            "p10": _nullable({"type": "number"}),
+            "p25": _nullable({"type": "number"}),
+            "p50": _nullable({"type": "number"}),
+            "p75": _nullable({"type": "number"}),
+            "p90": _nullable({"type": "number"}),
+            "mean": _nullable({"type": "number"}),
+        },
+        required=[
+            "startMinute",
+            "endMinute",
+            "count",
+            "p10",
+            "p25",
+            "p50",
+            "p75",
+            "p90",
+            "mean",
+        ],
+        description="One 30-minute modal-day bin; percentile/mean fields are null when count is 0",
+        example=agp_bins[0],
+    )
+    c["CGMAGP"] = _obj(
+        {
+            "available": {"type": "boolean"},
+            "minimumDays": {"type": "integer"},
+            "minimumCoveragePercent": {"type": "number"},
+            "daysWithData": {"type": "integer"},
+            "coveragePercent": {"type": "number"},
+            "bins": _arr({"$ref": "#/components/CGMAGPBin"}, "Always 48 bins"),
+            "reason": _nullable(
+                {
+                    "type": "string",
+                    "enum": ["insufficient_days", "insufficient_coverage", "no_data"],
+                }
+            ),
+        },
+        required=[
+            "available",
+            "reason",
+            "minimumDays",
+            "minimumCoveragePercent",
+            "daysWithData",
+            "coveragePercent",
+            "bins",
+        ],
+        example={
+            "available": True,
+            "reason": None,
+            "minimumDays": 5,
+            "minimumCoveragePercent": 70.0,
+            "daysWithData": 14,
+            "coveragePercent": 91.7,
+            "bins": agp_bins,
+        },
+    )
+    c["CGMQuality"] = _obj(
+        {
+            "readings": {"type": "integer"},
+            "skippedReadings": {"type": "integer"},
+            "daysWithData": {"type": "integer"},
+            "daysInWindow": {"type": "integer"},
+            "coveragePercent": {"type": "number"},
+            "timezone": _s(),
+            "firstReadingAt": _nullable(_s("ISO 8601 UTC")),
+            "lastReadingAt": _nullable(_s("ISO 8601 UTC")),
+        },
+        required=[
+            "readings",
+            "skippedReadings",
+            "daysWithData",
+            "daysInWindow",
+            "coveragePercent",
+            "firstReadingAt",
+            "lastReadingAt",
+            "timezone",
+        ],
+        example={
+            "readings": 3696,
+            "skippedReadings": 4,
+            "daysWithData": 14,
+            "daysInWindow": 14,
+            "coveragePercent": 91.7,
+            "firstReadingAt": "2026-12-01T00:00:00Z",
+            "lastReadingAt": "2026-12-14T23:55:00Z",
+            "timezone": "UTC",
+        },
+    )
+    c["CGMResponse"] = _obj(
+        {
+            "schemaVersion": {"type": "integer"},
+            "patientId": _s(),
+            "window": {"$ref": "#/components/CGMWindow"},
+            "source": {"$ref": "#/components/CGMSource"},
+            "unit": _s("Canonical glucose unit (mg/dL)"),
+            "thresholds": {"$ref": "#/components/CGMThresholds"},
+            "agp": {"$ref": "#/components/CGMAGP"},
+            "quality": {"$ref": "#/components/CGMQuality"},
+            "disclaimer": _s("Informational summary statistics, not a diagnosis"),
+            "metrics": _nullable({"$ref": "#/components/CGMMetrics"}),
+        },
+        required=[
+            "schemaVersion",
+            "patientId",
+            "window",
+            "source",
+            "unit",
+            "thresholds",
+            "metrics",
+            "agp",
+            "quality",
+            "disclaimer",
+        ],
+        description=(
+            "Signed GET /analytics/cgm answer — same schemaVersion 1 payload as the "
+            "web CGM endpoint, scoped to the bridge instance's tenant and bound patient. "
+            "Unknown response fields are ignored by clients."
+        ),
+        example={
+            "schemaVersion": 1,
+            "patientId": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+            "window": {
+                "start": "2026-12-01T00:00:00Z",
+                "end": "2026-12-15T00:00:00Z",
+                "days": 14,
+                "timezone": "UTC",
+            },
+            "source": {
+                "biomarkerCodes": ["2339-0"],
+                "biomarkerSlugs": ["glucose"],
+                "readings": 3696,
+                "skippedReadings": 4,
+                "firstReadingAt": "2026-12-01T00:00:00Z",
+                "lastReadingAt": "2026-12-14T23:55:00Z",
+            },
+            "unit": "mg/dL",
+            "thresholds": {
+                "veryLow": 54.0,
+                "low": 70.0,
+                "high": 180.0,
+                "veryHigh": 250.0,
+                "unit": "mg/dL",
+            },
+            "metrics": {
+                "meanGlucose": 138.4,
+                "standardDeviation": 42.7,
+                "coefficientOfVariationPercent": 30.9,
+                "gmi": {
+                    "percent": 6.62,
+                    "reliable": True,
+                    "days": 14,
+                    "formula": "3.31 + 0.02392 * mean_mg_dl",
+                },
+                "timeInRange": {"percent": 72.5, "minutesPerDay": 1044.0},
+                "timeBelowRange": {
+                    "veryLow": {"threshold": 54.0, "percent": 1.2, "minutesPerDay": 17.28},
+                    "low": {"threshold": 70.0, "percent": 5.4, "minutesPerDay": 77.76},
+                },
+                "timeAboveRange": {
+                    "high": {"threshold": 180.0, "percent": 22.1, "minutesPerDay": 318.24},
+                    "veryHigh": {"threshold": 250.0, "percent": 4.8, "minutesPerDay": 69.12},
+                },
+                "burden": {
+                    "hypo": {
+                        "below54": {"percent": 1.2, "minutesPerDay": 17.28, "episodes": 3},
+                        "below70": {"percent": 5.4, "minutesPerDay": 77.76, "episodes": 9},
+                    },
+                    "hyper": {
+                        "above180": {"percent": 22.1, "minutesPerDay": 318.24, "episodes": 11},
+                        "above250": {"percent": 4.8, "minutesPerDay": 69.12, "episodes": 4},
+                    },
+                },
+            },
+            "agp": {
+                "available": True,
+                "reason": None,
+                "minimumDays": 5,
+                "minimumCoveragePercent": 70.0,
+                "daysWithData": 14,
+                "coveragePercent": 91.7,
+                "bins": agp_bins,
+            },
+            "quality": {
+                "readings": 3696,
+                "skippedReadings": 4,
+                "daysWithData": 14,
+                "daysInWindow": 14,
+                "coveragePercent": 91.7,
+                "firstReadingAt": "2026-12-01T00:00:00Z",
+                "lastReadingAt": "2026-12-14T23:55:00Z",
+                "timezone": "UTC",
+            },
+            "disclaimer": (
+                "Informational summary statistics from stored glucose readings, "
+                "not a diagnosis or treatment recommendation."
+            ),
+        },
     )
 
     # --- read envelope ----------------------------------------------------
@@ -935,9 +1697,7 @@ def _authored_components(extracted):
     c["SearchRequest"] = _obj(
         {
             "q": _s("Free-text query; the bridge requires at least 3 characters"),
-            "types": _nullable(
-                _s("Comma-separated entity types; omit to search all")
-            ),
+            "types": _nullable(_s("Comma-separated entity types; omit to search all")),
             "limit": _nullable(
                 {"type": "integer", "description": "Max hits per entity type (1-20)"}
             ),
@@ -952,14 +1712,10 @@ def _authored_components(extracted):
     c["TimelineRequest"] = _obj(
         {
             "cursor": _nullable(_s("Opaque continuation cursor from the previous page")),
-            "type": _nullable(
-                _s("Comma-separated entity types; omit to merge every kind")
-            ),
+            "type": _nullable(_s("Comma-separated entity types; omit to merge every kind")),
             "from": _nullable(_s("ISO 8601 lower bound (inclusive)")),
             "to": _nullable(_s("ISO 8601 upper bound (inclusive)")),
-            "limit": _nullable(
-                {"type": "integer", "description": "Page size (1-100; default 50)"}
-            ),
+            "limit": _nullable({"type": "integer", "description": "Page size (1-100; default 50)"}),
         },
         description=(
             "Bridge timeline request (W3.0.6). Filters travel in the signed "
@@ -989,7 +1745,9 @@ def _authored_components(extracted):
     )
     c["SummarySource"] = _obj(
         {
-            "kind": _s("observation | examination | document | medication | allergy | vaccine | clinical_event"),
+            "kind": _s(
+                "observation | examination | document | medication | allergy | vaccine | clinical_event"
+            ),
             "id": _s("Source row id — every number/item traces to one"),
             "date": _nullable(_s("ISO 8601")),
             "label": _nullable(_s()),
@@ -1051,7 +1809,9 @@ def _authored_components(extracted):
             "sections": _arr(
                 _obj(
                     {
-                        "kind": _s("changes | conditions | medications | allergies | vaccines | results | visits"),
+                        "kind": _s(
+                            "changes | conditions | medications | allergies | vaccines | results | visits"
+                        ),
                         "items": _arr({"$ref": "#/components/SummaryItem"}),
                     },
                     required=["kind", "items"],
@@ -1092,9 +1852,7 @@ def _authored_components(extracted):
                 "type": "integer",
                 "description": "6 (default) or 8 digits; the server generates it",
             },
-            "since": _nullable(
-                _s("ISO date anchor; same 12-month window as POST /summary")
-            ),
+            "since": _nullable(_s("ISO date anchor; same 12-month window as POST /summary")),
             "locale": _nullable(_s("Language tag used for the frozen artifact")),
         },
         example={"expiry_days": 7, "passcode_length": 6, "since": "2026-09-12", "locale": "el"},
@@ -1189,9 +1947,7 @@ def _authored_components(extracted):
     )
     c["TimelineItem"] = _obj(
         {
-            "type": _s(
-                "observation | examination | document | clinical_event | dose"
-            ),
+            "type": _s("observation | examination | document | clinical_event | dose"),
             "id": _s(),
             "title": _nullable(_s()),
             "subtitle": _nullable(_s()),
@@ -1477,9 +2233,7 @@ def _authored_components(extracted):
     dose_create = copy.deepcopy(ex["DoseEventCreate"])
     dose_props = dose_create.get("properties", {})
     dose_props.pop("patient_id", None)
-    dose_create["required"] = [
-        r for r in dose_create.get("required", []) if r != "patient_id"
-    ]
+    dose_create["required"] = [r for r in dose_create.get("required", []) if r != "patient_id"]
     dose_create["description"] = (
         "DoseEventCreate as the bridge accepts it; patient_id is pinned "
         "server-side to the bound patient"
@@ -2549,6 +3303,8 @@ def _response_table(authored):
             "oneOf": ["UnsignedStatus", "BridgeStatus"],
             "description": "Unsigned probe → UnsignedStatus; signed → the full BridgeStatus discovery payload",
         },
+        ("GET", "catalog"): comp("CatalogResponse"),
+        ("GET", "analytics/cgm"): comp("CGMResponse"),
         ("POST", "map"): comp("MapResponse"),
         ("POST", "sync"): comp("SyncResponse"),
         ("GET", "observations/latest"): env("ObservationPoint"),
@@ -2915,6 +3671,50 @@ def _error_fixtures():
         {
             "status": 400,
             "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_invalid_window",
+                    "message": "start_date must be before end_date",
+                }
+            },
+            "note": "GET /analytics/cgm — invalid window bounds/days or a span beyond 90 days",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_invalid_thresholds",
+                    "message": "thresholds must satisfy 0 < veryLow < low < high < veryHigh <= 1000",
+                }
+            },
+            "note": "GET /analytics/cgm — threshold override outside the ordered mg/dL bounds",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_invalid_timezone",
+                    "message": "Unknown IANA timezone: Mars/Olympus",
+                }
+            },
+            "note": "GET /analytics/cgm — timezone is not a known IANA zone",
+        },
+        {
+            "status": 400,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "cgm_reading_limit_exceeded",
+                    "message": "window contains more than 200000 glucose readings",
+                }
+            },
+            "note": "GET /analytics/cgm — the window exceeds the 200,000-reading cap",
+        },
+        {
+            "status": 400,
+            "typed": True,
             "body": {"detail": {"code": "validation", "message": "message is required"}},
         },
         {
@@ -2943,6 +3743,17 @@ def _error_fixtures():
                 }
             },
             "note": "BRG-005 batch cap — records (flat + nested examination records) beyond MAX_SYNC_RECORDS",
+        },
+        {
+            "status": 503,
+            "typed": True,
+            "body": {
+                "detail": {
+                    "code": "catalog_unavailable",
+                    "message": "The integration catalog is unavailable.",
+                }
+            },
+            "note": "GET /catalog — bundled catalog verification failed or the response exceeds the 256 KiB budget",
         },
         {
             "status": 409,
@@ -3106,6 +3917,8 @@ def _component_examples(components, by_key):
     """Route → example payload pairs the SDK suites deserialize (the wall)."""
     wanted = [
         ("GET", "status", None, "BridgeStatus"),
+        ("GET", "catalog", None, "CatalogResponse"),
+        ("GET", "analytics/cgm", None, "CGMResponse"),
         ("POST", "map", "MapRequest", "MapResponse"),
         ("POST", "sync", "SyncRequest", "SyncResponse"),
         ("POST", "ai/chat", "ChatTurnRequest", "ChatTurnResult"),

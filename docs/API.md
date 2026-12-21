@@ -18,7 +18,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
-> 517 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
+> 530 HTTP/WS handlers across 63 router modules (incl. `oauth` client management). For
 > the always-current OpenAPI rendering, visit `http://localhost:8000/docs` while
 > the server is running.
 
@@ -521,27 +521,36 @@ PATIENT_ID="5e0c..."
 curl -s http://localhost:8000/api/v1/integrations/available \
   -H "Authorization: Bearer $TOKEN" | jq '.[] | {domain, name, version}'
 
-# 2. Read the config flow schema for the integration you want
+# 2. Read the bundled-manifest permission prompt and echo
+curl -s http://localhost:8000/api/v1/integrations/withings/consent \
+  -H "Authorization: Bearer $TOKEN" | jq
+
+# 3. Grant every declared capability (echo is the host-derived object from step 2)
+curl -s -X POST http://localhost:8000/api/v1/integrations/withings/consent \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"decisions": {"sync": "granted", "secrets": "granted"},
+       "echo": {"digest": "<manifestDigest>", "capabilities": ["sync", "secrets"], "version": "1.1.0"}}' | jq
+
+# 4. Read the config flow schema for the integration you want
 curl -s http://localhost:8000/api/v1/integrations/withings/config-flow \
   -H "Authorization: Bearer $TOKEN" | jq
 
-# 3. Submit config (provider-specific payload) — returns the new instance id
+# 5. Submit config (provider-specific payload) — creating an instance requires granted consent
 curl -s -X POST "http://localhost:8000/api/v1/integrations/withings/config-flow?patient_id=$PATIENT_ID" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"access_token": "...", "refresh_token": "..."}' | jq
-# → { "id": "int-uuid", "status": "ACTIVE", ... }
 
 INTEGRATION_ID="<id from above>"
 
-# 4. Manual sync (also auto-runs every sync_interval via the beat)
+# 6. Manual sync (also auto-runs every sync_interval via the beat)
 curl -s -X POST "http://localhost:8000/api/v1/integrations/instance/$INTEGRATION_ID/sync?patient_id=$PATIENT_ID" \
   -H "Authorization: Bearer $TOKEN" | jq
 # → { "message": "Sync completed", "metrics_synced": 12, "pulled": 47,
 #     "dropped_invalid": 0, "status": "ACTIVE", "last_synced_at": "..." }
 ```
 
-For OAuth-based providers (Garmin, Withings, Apple Health), substitute steps 3–4
+For OAuth-based providers (Garmin, Withings, Apple Health), substitute steps 4–6
 with the OAuth start/callback flow — see
 [INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md).
 
@@ -909,6 +918,11 @@ All routes `SYSTEM_ADMIN`-only.
 | `GET` | `/admin/integrations` | `List[{domain, name, version, is_enabled, on_filesystem, description, categories, kind, capabilities}]` | Merges on-disk wire manifests (identity fields included) with DB state; stale DB-only domains carry `on_filesystem: false`. |
 | `POST` | `/admin/integrations/{domain}/enable` | `{message}` | Enable globally; creates `SystemIntegration` row + re-initializes the registry. |
 | `POST` | `/admin/integrations/{domain}/disable` | `{message}` | Disable globally. |
+| `GET` | `/admin/integrations/catalog/source` | `{source: {schemaVersion, mode, url, autoRefresh, refreshIntervalMinutes}, status: {available, unavailableCode, source, sourceUrl, catalogVersion, catalogDigest, verifiedKeyId, generatedAt, fetchedAt, lastCheckedAt, lastSuccessAt, lastError: {code, message}\|null}}` | Safe catalog source + derived status (no envelope, no secrets). `mode` is `bundled \| remote \| offline` (a URL is allowed only in `remote`); `refreshIntervalMinutes` defaults to 360 and accepts 1–10080. |
+| `POST` | `/admin/integrations/catalog/source` | `{result: "updated", source, status}` | Validates + persists source (https URL via the extension-source grammar, URL cleared/changed semantics); audited `integration_catalog.source_updated`; typed `400` on invalid config (`catalog_source_invalid` / `URI_INVALID` / `NET_DENIED`). |
+| `POST` | `/admin/integrations/catalog/refresh` | refresh status dict | Synchronous guarded refresh under the Redis single-flight lock; audited `refreshed`/`refresh_failed`/`state_cap_refused`; typed `409` when locked/not remote/`catalog_source_changed` (source changed while fetching — retry), `429 catalog_refresh_rate_limited` (60 s minimum interval between catalog checks, measured from `lastCheckedAt`), `502`/`413`/`503` by failure code. |
+| `POST` | `/admin/integrations/catalog/import?force=false` | import status dict | Offline import of a bounded signed envelope (raw strict JSON envelope or `{document, force}` ≤576 KiB buffer, 512 KiB document cap); verify-before-parse; a successful import switches `source.mode` to `offline` (remote URL cleared) so the imported catalog is served immediately; audited `imported` (+ `import_forced` when `force=true`); typed refusals (`409 catalog_stale` / `catalog_conflict`, `400` parse/schema/source, `413` oversize, `502`/`503` fetch/verification) leave last-good untouched. |
+| `POST` | `/admin/integrations/catalog/reset` | `{result: "reset", source, status}` | Restores bundled defaults, clears remote cache/validators but preserves the baseline marker and `knownRevocations`; audited `integration_catalog.reset`. |
 
 ---
 
@@ -1363,6 +1377,86 @@ figure writes/deletes and bulk import are `SYSTEM_ADMIN`.
 | `GET` | `/analytics/reference-ranges` | any | — | `{slug → {min, max, unit}}` | Reads each visible biomarker's default reference range from the catalog (not a hardcoded table). Stratified ranges live under `/biomarkers/{id}/reference-ranges`. |
 | `GET` | `/analytics/available-categories` | any | `patient_id?` | `{categories}` | Categories that have completed-document data for the caller/patient. |
 | `GET` | `/analytics/category/{category_name}` | any | `patient_id?` | category data | Per-category rollup. |
+| `GET` | `/analytics/cgm` | any | `patient_id` *, `start_date?`, `end_date?`, `days?="14"`, `biomarker_code?`, `timezone?="UTC"`, `very_low?`, `low?`, `high?`, `very_high?` | CGM summary (`schemaVersion: 1`) | Stored glucose observation summary metrics, hypo/hyper burden episodes and 24-hour AGP bins. See [CGM analytics](#cgm-analytics) below. |
+
+#### CGM analytics
+
+`GET /api/v1/analytics/cgm` reads existing `fhir_observations` glucose rows for
+one patient (tenant-scoped and patient-access checked) and returns pure summary
+statistics — never a diagnosis or treatment recommendation. The response
+carries `schemaVersion: 1`, `patientId`, `window`, `source`, `unit: "mg/dL"`,
+`thresholds`, `metrics`, `agp`, `quality` and `disclaimer`.
+
+- **Window:** `start_date` / `end_date` accept an ISO-8601 date or datetime
+  (naive datetimes are UTC; a date-only `end_date` covers the whole UTC day).
+  When both are omitted, `days` (default `14`, range `1..90`) selects a window
+  ending at the current UTC time. One-sided bounds: when `start_date` is
+  omitted, `start = end − days`; when `end_date` is omitted, `end = now` UTC.
+  Windows must have `start < end` and span at most 90 days. Invalid bounds
+  return `400` with `{detail: {code: "cgm_invalid_window", message}}`.
+- **Source:** canonical unit is **mg/dL**. Stored `mmol/L` readings convert
+  using the glucose molar mass (`mg/dL = mmol/L × 18.0156`); `mg/dL` is used
+  as-is. `value_quantity.unit` is read with a `value_quantity.code` fallback
+  (FHIR UCUM code-only quantities). Rows with a missing timestamp, a
+  missing/non-numeric/non-finite/non-positive value, or an unconvertible unit
+  are skipped and counted in `skippedReadings` rather than guessed; matching
+  observations with `effective_datetime IS NULL` are included in the window
+  query solely for this skipped count. Matching selects rows linked to a
+  resolved biomarker definition id or rows whose LOINC code matches a resolved
+  code regardless of whether `biomarker_id` is set; exact label-text matching
+  is restricted to unmapped rows (`biomarker_id IS NULL`) only when no
+  definition/code match exists (for an unknown slug), so other glucose-coded
+  labs cannot be pulled in by label. `biomarker_code` accepts a LOINC code
+  (e.g. `2339-0`) or slug. When omitted, Blood Glucose (`2339-0`, slugs
+  `glucose`/`blood-glucose`) is preferred using visible definitions first, then
+  patient observations coded `2339-0` (including rows mapped to another
+  definition); only when no `2339-0` definitions or observations exist does
+  the glucose family fall back to `glucose-fasting` (`2345-7`). A window with
+  more than 200,000 glucose rows returns `400` with
+  `{detail: {code: "cgm_reading_limit_exceeded", message}}`.
+- **Thresholds:** defaults are very low `54`, low `70`, high `180`, very high
+  `250` mg/dL; target range is `70–180` inclusive, below/above bands are
+  strict. Request overrides must be finite and satisfy
+  `0 < veryLow < low < high < veryHigh <= 1000`, otherwise `400`
+  `{detail: {code: "cgm_invalid_thresholds", message}}`. `metrics` includes
+  mean glucose, sample standard deviation (n−1), CV% = SD/mean × 100,
+  `timeInRange`, `timeBelowRange`, `timeAboveRange`, and `burden`
+  (`below54`/`below70`/`above180`/`above250`, each with
+  `{percent, minutesPerDay, episodes}`; episodes are contiguous runs of
+  readings beyond the threshold with consecutive readings ≤ 30 minutes apart
+  and span ≥ 15 minutes). The burden object keys are fixed at
+  `below54`/`below70`/`above180`/`above250` even when thresholds are
+  overridden — they evaluate against the configured `veryLow`/`low`/`high`/
+  `veryHigh` values shown in `thresholds`. `minutesPerDay = percent / 100 ×
+  1440`.
+- **GMI estimate:** `GMI% = 3.31 + 0.02392 × mean_mg_dl`, reported with its
+  formula string, distinct local days with data (`days`) and `reliable` when
+  `days >= 14`. It is an estimate from stored readings, not a lab HbA1c.
+- **AGP:** a 24-hour modal day in the requested IANA `timezone` (default
+  `UTC`; invalid names return `400`
+  `{detail: {code: "cgm_invalid_timezone", message}}`) with 48 × 30-minute
+  bins; each bin carries `startMinute`, `endMinute`, `count`, linearly
+  interpolated `p10`/`p25`/`p50`/`p75`/`p90` and `mean` (`null` where empty).
+  AGP is `available: true` only when distinct local days with data ≥ 5 **and**
+  coverage ≥ 70% of expected 5-minute readings (288/day × days in the window);
+  otherwise `available: false` with `reason` `insufficient_days`,
+  `insufficient_coverage` or `no_data`.
+- **Quality & empty windows:** `quality` reports readings, skipped readings,
+  days with data, days in window, coverage% (capped at `100`), first/last
+  reading timestamps and timezone. A window with no valid readings still
+  returns `200` with `metrics: null`, `agp.available: false`,
+  `agp.reason: "no_data"` and zeroed quality counts.
+- **Signed bridge mirror:** the same payload is served by signed
+  `GET analytics/cgm` through the two-way API proxy for the bound patient
+  (query: `days`, `start_date`, `end_date`, `biomarker_code`, `timezone`,
+  `very_low`, `low`, `high`, `very_high`; `patient_id` is never accepted).
+  Behind `BRIDGE_CGM_ANALYTICS_ENABLED` (default off → typed
+  `404 feature_disabled`) and advertised as `surface_flags.cgm_analytics`
+  and `bridge_features.cgm_analytics`; requires `clinical:read` and live
+  bound-patient reach (403 without permission, hidden 404 outside reach).
+  Invalid params return the same typed 400 codes; old cores omitting the
+  route/flag are treated as analytics unavailable and clients keep the raw
+  glucose curve.
 
 ### `telemetry` — high-frequency wearable/device ingest
 
@@ -1469,26 +1563,34 @@ systems that don't carry the platform JWT.
 |---|---|---|---|---|---|
 | `GET` | `/integrations/available` | any | — | `List[{domain, manifest}]` | Manifests of every integration the `SYSTEM_ADMIN` has enabled (`SystemIntegration.is_enabled == True`). |
 | `GET` | `/integrations/active?patient_id=*` | any | `patient_id` * | `List[{id, domain, instance_name, status, last_synced_at}]` | User's `UserIntegration` rows for a patient context. |
+| `GET` | `/integrations/catalog?patient_id=*` | any (`ls`) | `patient_id` * | schema-versioned `{schemaVersion, catalogEtag, catalog: {catalogVersion, catalogSchemaVersion, catalogDigest, source, verifiedKeyId, generatedAt, integrations[], devices}, overlay: {patientId, installed[]}}` | Verified signed official catalog + device catalog; overlay scoped exactly like `/active` (`user_id` + `patient_id`); `Cache-Control: private, no-store`; supports `If-None-Match` 304; typed `503 catalog_unavailable` when the bundled catalog fails verification. Each bundled entry declares `updateMode: "bundled-with-core"`, `updateAvailable`/`requiresCoreUpgrade` (true only when the verified catalog advertises a semver-newer version for the same manifest digest — a display-only core-upgrade notice; permission/version/compat authority stays the bundled manifest) and `catalogMismatch` (defence-in-depth payload flag; production verification rejects any bundled-entry manifest-digest disagreement at the whole-document level as `catalog_manifest_digest_mismatch`, falling back to the last-good or bundled catalog before a payload is built). |
+| `GET` | `/integrations/catalog/assets/{asset_id}` | any (session) | — | PNG/WebP bytes | Serves only ids listed in the bundled asset manifest (id regex + path confinement + sha256/size checks); `Cache-Control: private, max-age=3600`, ETag/304; unknown/traversal → typed `404 catalog_asset_not_found`; `503 catalog_unavailable` when bundled verification fails. |
 | `GET` | `/integrations/{domain}/documentation?file=?` | any | — | markdown dict | Reads markdown docs (docs-tree.json → README.md → DOCS.md). Path-traversal mitigated. |
 | `GET` | `/integrations/{domain}/config-flow` | any | — | schema dict | The config UI schema. 400 if not enabled by admin, 404 if no config flow. |
-| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). |
+| `POST` | `/integrations/{domain}/config-flow?patient_id=*&integration_id=?` | any | config payload | result dict | Validates + persists user config (encrypts secret fields, enforces per-user instance cap). Updates existing if `integration_id` supplied; else creates new (PENDING if OAuth/SMART, ACTIVE otherwise). Creating an instance requires granted consent for every capability declared by the bundled manifest (else `409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`) and audits `integration.catalog_install`. Revoked/incompatible/digest-mismatch integrations answer typed `409 integration_revoked` (with `reasonKey`)/`409 incompatible`/`409 catalog_entry_mismatch`; catalog-unavailable answers `503 catalog_unavailable`. |
+| `GET` | `/integrations/{domain}/consent` | any | — | `{extensionId, domain, version, manifestDigest, capabilities[], dataClasses[], decisions{cap: granted\|denied}, echo{digest, capabilities, version}}` | Derived only from the bundled manifest matching the digest and the shared consent ledger (`catalog_entry_versions` + `extension_consents`); unchanged grants carry over only for capabilities declared by the immediately preceding official digest (resolved from the most recent prior decision row for each such capability; removed-then-re-added capabilities require fresh consent). Typed refusals: `404 integration_not_found` / `integration_planned` / `integration_not_bundled`; `409 integration_revoked` with `reasonKey`; `409 incompatible` with `reasonKey`; `409 catalog_entry_mismatch`; `503 catalog_unavailable`. |
+| `POST` | `/integrations/{domain}/consent` | any | `{decisions: {capability: "granted"\|"denied"}, echo: {digest, capabilities, version}}` | same shape as `GET` with updated `decisions` | Echo is verified against the bundled manifest digest/capabilities/version before anything is written; a forged echo, missing echo, undeclared capability or bad decision is `409 {code: "invalid", message}` with no rows written. Valid requests write one consent row per decided capability plus the required `integration.consent_recorded` audit in one transaction. Same typed catalog refusals as `GET`. |
 
 ### OAuth (Authorization Code + PKCE)
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
-| `POST` | `/integrations/{domain}/oauth/start?integration_id=*&patient_id=*` | any | — | `{authorize_url, state}` | Discover + DCR + authorize URL. Stores PKCE verifier + endpoints + ids under opaque state in Redis. |
-| `GET` | `/integrations/{domain}/oauth/callback?state=&code=` | one-shot Redis `state` | — | `302 redirect` | Exchanges code for tokens, flips integration to ACTIVE, redirects to the SPA `/connected` landing. |
+| `POST` | `/integrations/{domain}/oauth/start?integration_id=*&patient_id=*` | any | — | `{authorize_url, state}` | Discover + DCR + authorize URL. Requires the bundled catalog context and granted consent for the caller (`409 consent_required` / `integration_revoked` / `incompatible` / `catalog_entry_mismatch`), and refuses an `integration_id` whose provider is not `domain` (`400 {code: "invalid"}`). Stores PKCE verifier + endpoints + ids under opaque state in Redis. |
+| `GET` | `/integrations/{domain}/oauth/callback?state=&code=` | one-shot Redis `state` | — | `302 redirect` | Same catalog/consent/domain gate as start. Exchanges code for tokens, flips `PENDING` → `ACTIVE` only (a `PAUSED`, `ERROR` or `EXPIRED` instance keeps its status — an OAuth callback never bypasses pause/resume), redirects to the SPA `/connected` landing. |
 
 ### Instance management
 
 | Method | Path | Auth | Query | Response | Notes |
 |---|---|---|---|---|---|
 | `GET` | `/integrations/instance/{integration_id}/details` | any | `patient_id` * | detail dict | Status, masked `user_config`, sync history (last 20), exposed biomarkers, recent data (30 obs), synced examinations, custom actions. |
+| `GET` | `/integrations/instance/{integration_id}/diagnostics` | any (caller-scoped like details) | `patient_id` * | `{integrationId, domain, status, generatedAt, lastRun{status, startedAt, completedAt, recordsSynced, errorClass}, lastAttemptAt, errorClass, requestCount, backoff{active, nextRetryAt, consecutiveFailures}, rateLimit{limited, nextRetryAt, retryAfterSeconds, lastErrorClass}, circuit{state, consecutive_failures, threshold, cooldown_seconds, manual_probe_interval_seconds, open_until, retry_after_seconds, last_error_class, last_error_at, last_success_at}, streams[]}` | Derived from existing `integration_sync_logs` and `integration_sync_state` rows only (no parallel state, no secrets/raw error text); `requestCount` is the number of recorded sync runs for the instance; `circuit` carries the server's circuit-snapshot fields (state `closed \| open \| half_open`, threshold 5 consecutive failures, 900 s open cooldown, 60 s manual-probe interval). `errorClass`/`rateLimit.lastErrorClass` reflect the **latest sync run** (a successful latest run clears the stale error). Unknown/foreign user or patient → typed `404 integration_not_found`; bad UUID → typed `400 invalid`. |
 | `GET` | `/integrations/instance/{integration_id}/debug-logs` | any | `patient_id` *, `limit?=200` | list of log dicts | `IntegrationDebugLog` rows. |
 | `POST` | `/integrations/instance/{integration_id}/toggle-debug` | any | `patient_id` * | `{message, is_debug_enabled}` |  |
-| `DELETE` | `/integrations/instance/{integration_id}` | any | `patient_id` * | `{message}` | Best-effort revokes OAuth tokens (RFC 7009). |
-| `POST` | `/integrations/instance/{integration_id}/action/{action_id}` | any | `patient_id` * | provider ActionResult | 400 if the provider doesn't implement `execute_custom_action`. |
+| `POST` | `/integrations/instance/{integration_id}/pause` | any | `patient_id?` | `{id, domain, status: "PAUSED", message}` | Flips `UserIntegration.status` to `PAUSED` (sync beat/machine routes skip non-ACTIVE instances; the installed overlay reports `PAUSED` and catalog `enabled: false`), audits `integration.pause`. An already-paused instance returns idempotent `200` **before** any catalog check; otherwise catalog-unavailable answers `503` and revoked answers typed `409 integration_revoked` with `reasonKey`. Works for bundled and non-bundled providers. `404 integration_not_found` for a foreign user/patient. |
+| `POST` | `/integrations/instance/{integration_id}/resume` | any | `patient_id?` | `{id, domain, status: "ACTIVE", message}` | Re-checks revocation/compatibility/digest before re-enabling. Bundled entries require granted consent for every bundled-manifest capability for the current digest (unchanged grants carry forward only when the immediately preceding official digest also declared the capability (resolved from the most recent prior decision row); a newer explicit denial is never resurrected; newly added or removed-then-re-added capabilities `409 consent_required` with `missingCapabilities`); non-bundled providers skip the bundled consent lane and still pass the revocation/catalog check. Flips non-active to `ACTIVE` and audits `integration.enable`. Typed `409 integration_revoked`/`incompatible`/`catalog_entry_mismatch`/`consent_required`; `404 integration_not_found` for a foreign user/patient. |
+| `POST` | `/integrations/instance/{integration_id}/sync` | any | `patient_id` * | `{message, metrics_synced, pulled, dropped_invalid, status, last_synced_at}` | Manual Sync Now for an ACTIVE instance (also the explicit circuit probe). Lock-held skip keeps `409` "A sync is already in progress…"; circuit skips answer typed `429 {code: "circuit_open"}` / `429 {code: "circuit_probe_throttled"}`; failures map `auth` → `401`, `rate-limited` → `429`, other → `500`. |
+| `DELETE` | `/integrations/instance/{integration_id}` | any | `patient_id` * | `{message, dataRetention{deleted[], retained[]}}` | Validates integration and patient UUIDs (`400 {code: "invalid"}`) and caller tenant/user/patient scope (`404 integration_not_found`). Uninstalls: best-effort OAuth token revocation (RFC 7009), revokes share links and principals, removes the instance plus `integration_credentials`, `integration_sync_state`, `integration_sync_history` and `integration_debug_logs`, audits `integration.uninstall`. Retained rows: stored observations/clinical records, consent decisions, audit events, revoked share links and deactivated mobile push targets. |
+| `POST` | `/integrations/instance/{integration_id}/action/{action_id}` | any | `patient_id` * | provider ActionResult | Requires an ACTIVE instance (non-active → `409 {code: "integration_not_active"}`; revoked still answers `integration_revoked`); 400 if the provider doesn't implement `execute_custom_action`. |
 | `POST` | `/integrations/instance/{integration_id}/rotate-secret` | any | — | `{secret}` | Regenerates the HMAC `api_secret` (shown once; stored Fernet-encrypted); 500 on other failures. Runs every opt-in hook the provider supports (events / exams / catalog-proposals / HITL-proposals / documents). |
 
 ### HITL proposals (review + resolve)
@@ -1512,7 +1614,7 @@ Per-integration-instance notification preferences are managed via the unified [`
 
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
-| `POST` | `/integrations/{domain}/notification-action/{integration_id}/{action_id}` | any (tenant-scoped; caller must own the integration) | JSON passthrough | provider ActionResult | Dispatches a clicked action button (`type="post"`) on an integration-authored notification to `provider.handle_notification_action`. 400 if the extension does not declare the `notify` capability. |
+| `POST` | `/integrations/{domain}/notification-action/{integration_id}/{action_id}` | any (tenant-scoped; caller must own the integration) | JSON passthrough | provider ActionResult | Dispatches a clicked action button (`type="post"`) on an integration-authored notification to `provider.handle_notification_action`. Requires an ACTIVE instance (`409 {code: "integration_not_active"}` otherwise; revoked still answers `integration_revoked`). 400 if the extension does not declare the `notify` capability. |
 
 ### Inbound machine routes (HMAC — secrets are mandatory)
 
@@ -1525,7 +1627,7 @@ rejected with 401 (fail-closed). Bodies are capped at 40 MiB.
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
 | `POST` | `/integrations/{domain}/webhook/{integration_id}` | **mandatory** HMAC via `webhook_secret` | raw Request body (≤40 MiB) | `{message, metrics_synced}` | Signature headers: `X-Webhook-Signature`, `X-Webhook-Signature-256`, `X-Hub-Signature-256` (GitHub; `sha256=<hex>` tolerated). **Replay protection:** with `X-Webhook-Timestamp` the canonical timestamped scheme applies (±5-min skew); bare body-MACs are deduplicated via a 10-minute Redis replay guard. Calls `provider.handle_webhook`, maps observations, splits telemetry vs FHIR, writes `IntegrationSyncLog`, dispatches post-sync notifications. |
-| `ANY` | `/integrations/{domain}/api/{integration_id}/{path:path}` | **mandatory** HMAC via `api_secret` | raw Request body (≤40 MiB) | provider-defined | Two-way API proxy. Requires `X-Api-Signature` = HMAC-SHA256 of `METHOD\n<path>[?query]\n<timestamp>\n<raw_body>` **and** a mandatory `X-Api-Timestamp` (±5-min skew; no timestamp → 401). The MAC covers the **query string**, so query params can't be tampered on a captured request. `GET /status` without a signature returns only `{status, server_time}` (pairing probe + clock resync); see [the typed errors](dev/sdk/reference.md#the-bridge-error-vocabulary-bridgeerror)
+| `ANY` | `/integrations/{domain}/api/{integration_id}/{path:path}` | **mandatory** HMAC via `api_secret` | raw Request body (≤40 MiB) | provider-defined | Two-way API proxy. Requires `X-Api-Signature` = HMAC-SHA256 of `METHOD\n<path>[?query]\n<timestamp>\n<raw_body>` **and** a mandatory `X-Api-Timestamp` (±5-min skew; no timestamp → 401). The MAC covers the **query string**, so query params can't be tampered on a captured request. `GET /status` without a signature returns only `{status, server_time}` (pairing probe + clock resync). The bridge's signed `GET /catalog` (behind `BRIDGE_CATALOG_ENABLED`, off → typed `404 feature_disabled`) returns the flattened verified catalog + device catalog + bound-`(tenant_id, user_id, patient_id)` overlay: `{schemaVersion: 1, feature: "device_catalog", catalogVersion, catalogDigest, catalogEtag, generatedAt, integrations[], devices, installed[{integrationId, enabled, status}]}`; requires `patient:read` + live reach (hidden 404 outside reach); `catalogEtag` is the canonical response SHA-256; ≤256 KiB (`503 catalog_unavailable`); no secrets/other patients/PHI. Old cores omit the route and clients fall back to their bundled catalog. The signed `GET /analytics/cgm` (behind `BRIDGE_CGM_ANALYTICS_ENABLED`, off → typed `404 feature_disabled`, advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`) returns the web CGM `schemaVersion: 1` summary payload for the bound patient with the same typed 400 validation codes; requires `clinical:read` + live reach (hidden 404 outside reach) and old cores are treated as unavailable while clients keep the raw glucose curve. See [the typed errors](dev/sdk/reference.md#the-bridge-error-vocabulary-bridgeerror)
 for the notification-action contract.
 
 ---

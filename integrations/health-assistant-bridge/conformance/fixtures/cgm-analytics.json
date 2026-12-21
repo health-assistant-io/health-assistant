@@ -1,0 +1,644 @@
+{
+  "schemaVersion": 1,
+  "patientId": "1a2b3c4d-5e6f-4071-8293-a4b5c6d7e8f9",
+  "window": {
+    "start": "2026-12-01T00:00:00Z",
+    "end": "2026-12-15T00:00:00Z",
+    "days": 14,
+    "timezone": "UTC"
+  },
+  "source": {
+    "biomarkerCodes": [
+      "2339-0"
+    ],
+    "biomarkerSlugs": [
+      "glucose"
+    ],
+    "readings": 3696,
+    "skippedReadings": 4,
+    "firstReadingAt": "2026-12-01T00:00:00Z",
+    "lastReadingAt": "2026-12-14T23:55:00Z"
+  },
+  "unit": "mg/dL",
+  "thresholds": {
+    "veryLow": 54.0,
+    "low": 70.0,
+    "high": 180.0,
+    "veryHigh": 250.0,
+    "unit": "mg/dL"
+  },
+  "metrics": {
+    "meanGlucose": 138.4,
+    "standardDeviation": 42.7,
+    "coefficientOfVariationPercent": 30.9,
+    "gmi": {
+      "percent": 6.62,
+      "reliable": true,
+      "days": 14,
+      "formula": "3.31 + 0.02392 * mean_mg_dl"
+    },
+    "timeInRange": {
+      "percent": 72.5,
+      "minutesPerDay": 1044.0
+    },
+    "timeBelowRange": {
+      "veryLow": {
+        "threshold": 54.0,
+        "percent": 1.2,
+        "minutesPerDay": 17.28
+      },
+      "low": {
+        "threshold": 70.0,
+        "percent": 5.4,
+        "minutesPerDay": 77.76
+      }
+    },
+    "timeAboveRange": {
+      "high": {
+        "threshold": 180.0,
+        "percent": 22.1,
+        "minutesPerDay": 318.24
+      },
+      "veryHigh": {
+        "threshold": 250.0,
+        "percent": 4.8,
+        "minutesPerDay": 69.12
+      }
+    },
+    "burden": {
+      "hypo": {
+        "below54": {
+          "percent": 1.2,
+          "minutesPerDay": 17.28,
+          "episodes": 3
+        },
+        "below70": {
+          "percent": 5.4,
+          "minutesPerDay": 77.76,
+          "episodes": 9
+        }
+      },
+      "hyper": {
+        "above180": {
+          "percent": 22.1,
+          "minutesPerDay": 318.24,
+          "episodes": 11
+        },
+        "above250": {
+          "percent": 4.8,
+          "minutesPerDay": 69.12,
+          "episodes": 4
+        }
+      }
+    }
+  },
+  "agp": {
+    "available": true,
+    "reason": null,
+    "minimumDays": 5,
+    "minimumCoveragePercent": 70.0,
+    "daysWithData": 14,
+    "coveragePercent": 91.7,
+    "bins": [
+      {
+        "startMinute": 0,
+        "endMinute": 30,
+        "count": 84,
+        "p10": 86.0,
+        "p25": 99.0,
+        "p50": 112.0,
+        "p75": 126.0,
+        "p90": 143.0,
+        "mean": 113.5
+      },
+      {
+        "startMinute": 30,
+        "endMinute": 60,
+        "count": 84,
+        "p10": 89.5,
+        "p25": 102.5,
+        "p50": 115.5,
+        "p75": 129.5,
+        "p90": 146.5,
+        "mean": 117.0
+      },
+      {
+        "startMinute": 60,
+        "endMinute": 90,
+        "count": 84,
+        "p10": 93.0,
+        "p25": 106.0,
+        "p50": 119.0,
+        "p75": 133.0,
+        "p90": 150.0,
+        "mean": 120.5
+      },
+      {
+        "startMinute": 90,
+        "endMinute": 120,
+        "count": 84,
+        "p10": 96.5,
+        "p25": 109.5,
+        "p50": 122.5,
+        "p75": 136.5,
+        "p90": 153.5,
+        "mean": 124.0
+      },
+      {
+        "startMinute": 120,
+        "endMinute": 150,
+        "count": 84,
+        "p10": 100.0,
+        "p25": 113.0,
+        "p50": 126.0,
+        "p75": 140.0,
+        "p90": 157.0,
+        "mean": 127.5
+      },
+      {
+        "startMinute": 150,
+        "endMinute": 180,
+        "count": 84,
+        "p10": 103.5,
+        "p25": 116.5,
+        "p50": 129.5,
+        "p75": 143.5,
+        "p90": 160.5,
+        "mean": 131.0
+      },
+      {
+        "startMinute": 180,
+        "endMinute": 210,
+        "count": 84,
+        "p10": 107.0,
+        "p25": 120.0,
+        "p50": 133.0,
+        "p75": 147.0,
+        "p90": 164.0,
+        "mean": 134.5
+      },
+      {
+        "startMinute": 210,
+        "endMinute": 240,
+        "count": 84,
+        "p10": 110.5,
+        "p25": 123.5,
+        "p50": 136.5,
+        "p75": 150.5,
+        "p90": 167.5,
+        "mean": 138.0
+      },
+      {
+        "startMinute": 240,
+        "endMinute": 270,
+        "count": 0,
+        "p10": null,
+        "p25": null,
+        "p50": null,
+        "p75": null,
+        "p90": null,
+        "mean": null
+      },
+      {
+        "startMinute": 270,
+        "endMinute": 300,
+        "count": 0,
+        "p10": null,
+        "p25": null,
+        "p50": null,
+        "p75": null,
+        "p90": null,
+        "mean": null
+      },
+      {
+        "startMinute": 300,
+        "endMinute": 330,
+        "count": 0,
+        "p10": null,
+        "p25": null,
+        "p50": null,
+        "p75": null,
+        "p90": null,
+        "mean": null
+      },
+      {
+        "startMinute": 330,
+        "endMinute": 360,
+        "count": 0,
+        "p10": null,
+        "p25": null,
+        "p50": null,
+        "p75": null,
+        "p90": null,
+        "mean": null
+      },
+      {
+        "startMinute": 360,
+        "endMinute": 390,
+        "count": 84,
+        "p10": 86.0,
+        "p25": 99.0,
+        "p50": 112.0,
+        "p75": 126.0,
+        "p90": 143.0,
+        "mean": 113.5
+      },
+      {
+        "startMinute": 390,
+        "endMinute": 420,
+        "count": 84,
+        "p10": 89.5,
+        "p25": 102.5,
+        "p50": 115.5,
+        "p75": 129.5,
+        "p90": 146.5,
+        "mean": 117.0
+      },
+      {
+        "startMinute": 420,
+        "endMinute": 450,
+        "count": 84,
+        "p10": 93.0,
+        "p25": 106.0,
+        "p50": 119.0,
+        "p75": 133.0,
+        "p90": 150.0,
+        "mean": 120.5
+      },
+      {
+        "startMinute": 450,
+        "endMinute": 480,
+        "count": 84,
+        "p10": 96.5,
+        "p25": 109.5,
+        "p50": 122.5,
+        "p75": 136.5,
+        "p90": 153.5,
+        "mean": 124.0
+      },
+      {
+        "startMinute": 480,
+        "endMinute": 510,
+        "count": 84,
+        "p10": 100.0,
+        "p25": 113.0,
+        "p50": 126.0,
+        "p75": 140.0,
+        "p90": 157.0,
+        "mean": 127.5
+      },
+      {
+        "startMinute": 510,
+        "endMinute": 540,
+        "count": 84,
+        "p10": 103.5,
+        "p25": 116.5,
+        "p50": 129.5,
+        "p75": 143.5,
+        "p90": 160.5,
+        "mean": 131.0
+      },
+      {
+        "startMinute": 540,
+        "endMinute": 570,
+        "count": 84,
+        "p10": 107.0,
+        "p25": 120.0,
+        "p50": 133.0,
+        "p75": 147.0,
+        "p90": 164.0,
+        "mean": 134.5
+      },
+      {
+        "startMinute": 570,
+        "endMinute": 600,
+        "count": 84,
+        "p10": 110.5,
+        "p25": 123.5,
+        "p50": 136.5,
+        "p75": 150.5,
+        "p90": 167.5,
+        "mean": 138.0
+      },
+      {
+        "startMinute": 600,
+        "endMinute": 630,
+        "count": 84,
+        "p10": 114.0,
+        "p25": 127.0,
+        "p50": 140.0,
+        "p75": 154.0,
+        "p90": 171.0,
+        "mean": 141.5
+      },
+      {
+        "startMinute": 630,
+        "endMinute": 660,
+        "count": 84,
+        "p10": 117.5,
+        "p25": 130.5,
+        "p50": 143.5,
+        "p75": 157.5,
+        "p90": 174.5,
+        "mean": 145.0
+      },
+      {
+        "startMinute": 660,
+        "endMinute": 690,
+        "count": 84,
+        "p10": 121.0,
+        "p25": 134.0,
+        "p50": 147.0,
+        "p75": 161.0,
+        "p90": 178.0,
+        "mean": 148.5
+      },
+      {
+        "startMinute": 690,
+        "endMinute": 720,
+        "count": 84,
+        "p10": 124.5,
+        "p25": 137.5,
+        "p50": 150.5,
+        "p75": 164.5,
+        "p90": 181.5,
+        "mean": 152.0
+      },
+      {
+        "startMinute": 720,
+        "endMinute": 750,
+        "count": 84,
+        "p10": 86.0,
+        "p25": 99.0,
+        "p50": 112.0,
+        "p75": 126.0,
+        "p90": 143.0,
+        "mean": 113.5
+      },
+      {
+        "startMinute": 750,
+        "endMinute": 780,
+        "count": 84,
+        "p10": 89.5,
+        "p25": 102.5,
+        "p50": 115.5,
+        "p75": 129.5,
+        "p90": 146.5,
+        "mean": 117.0
+      },
+      {
+        "startMinute": 780,
+        "endMinute": 810,
+        "count": 84,
+        "p10": 93.0,
+        "p25": 106.0,
+        "p50": 119.0,
+        "p75": 133.0,
+        "p90": 150.0,
+        "mean": 120.5
+      },
+      {
+        "startMinute": 810,
+        "endMinute": 840,
+        "count": 84,
+        "p10": 96.5,
+        "p25": 109.5,
+        "p50": 122.5,
+        "p75": 136.5,
+        "p90": 153.5,
+        "mean": 124.0
+      },
+      {
+        "startMinute": 840,
+        "endMinute": 870,
+        "count": 84,
+        "p10": 100.0,
+        "p25": 113.0,
+        "p50": 126.0,
+        "p75": 140.0,
+        "p90": 157.0,
+        "mean": 127.5
+      },
+      {
+        "startMinute": 870,
+        "endMinute": 900,
+        "count": 84,
+        "p10": 103.5,
+        "p25": 116.5,
+        "p50": 129.5,
+        "p75": 143.5,
+        "p90": 160.5,
+        "mean": 131.0
+      },
+      {
+        "startMinute": 900,
+        "endMinute": 930,
+        "count": 84,
+        "p10": 107.0,
+        "p25": 120.0,
+        "p50": 133.0,
+        "p75": 147.0,
+        "p90": 164.0,
+        "mean": 134.5
+      },
+      {
+        "startMinute": 930,
+        "endMinute": 960,
+        "count": 84,
+        "p10": 110.5,
+        "p25": 123.5,
+        "p50": 136.5,
+        "p75": 150.5,
+        "p90": 167.5,
+        "mean": 138.0
+      },
+      {
+        "startMinute": 960,
+        "endMinute": 990,
+        "count": 84,
+        "p10": 114.0,
+        "p25": 127.0,
+        "p50": 140.0,
+        "p75": 154.0,
+        "p90": 171.0,
+        "mean": 141.5
+      },
+      {
+        "startMinute": 990,
+        "endMinute": 1020,
+        "count": 84,
+        "p10": 117.5,
+        "p25": 130.5,
+        "p50": 143.5,
+        "p75": 157.5,
+        "p90": 174.5,
+        "mean": 145.0
+      },
+      {
+        "startMinute": 1020,
+        "endMinute": 1050,
+        "count": 84,
+        "p10": 121.0,
+        "p25": 134.0,
+        "p50": 147.0,
+        "p75": 161.0,
+        "p90": 178.0,
+        "mean": 148.5
+      },
+      {
+        "startMinute": 1050,
+        "endMinute": 1080,
+        "count": 84,
+        "p10": 124.5,
+        "p25": 137.5,
+        "p50": 150.5,
+        "p75": 164.5,
+        "p90": 181.5,
+        "mean": 152.0
+      },
+      {
+        "startMinute": 1080,
+        "endMinute": 1110,
+        "count": 84,
+        "p10": 86.0,
+        "p25": 99.0,
+        "p50": 112.0,
+        "p75": 126.0,
+        "p90": 143.0,
+        "mean": 113.5
+      },
+      {
+        "startMinute": 1110,
+        "endMinute": 1140,
+        "count": 84,
+        "p10": 89.5,
+        "p25": 102.5,
+        "p50": 115.5,
+        "p75": 129.5,
+        "p90": 146.5,
+        "mean": 117.0
+      },
+      {
+        "startMinute": 1140,
+        "endMinute": 1170,
+        "count": 84,
+        "p10": 93.0,
+        "p25": 106.0,
+        "p50": 119.0,
+        "p75": 133.0,
+        "p90": 150.0,
+        "mean": 120.5
+      },
+      {
+        "startMinute": 1170,
+        "endMinute": 1200,
+        "count": 84,
+        "p10": 96.5,
+        "p25": 109.5,
+        "p50": 122.5,
+        "p75": 136.5,
+        "p90": 153.5,
+        "mean": 124.0
+      },
+      {
+        "startMinute": 1200,
+        "endMinute": 1230,
+        "count": 84,
+        "p10": 100.0,
+        "p25": 113.0,
+        "p50": 126.0,
+        "p75": 140.0,
+        "p90": 157.0,
+        "mean": 127.5
+      },
+      {
+        "startMinute": 1230,
+        "endMinute": 1260,
+        "count": 84,
+        "p10": 103.5,
+        "p25": 116.5,
+        "p50": 129.5,
+        "p75": 143.5,
+        "p90": 160.5,
+        "mean": 131.0
+      },
+      {
+        "startMinute": 1260,
+        "endMinute": 1290,
+        "count": 84,
+        "p10": 107.0,
+        "p25": 120.0,
+        "p50": 133.0,
+        "p75": 147.0,
+        "p90": 164.0,
+        "mean": 134.5
+      },
+      {
+        "startMinute": 1290,
+        "endMinute": 1320,
+        "count": 84,
+        "p10": 110.5,
+        "p25": 123.5,
+        "p50": 136.5,
+        "p75": 150.5,
+        "p90": 167.5,
+        "mean": 138.0
+      },
+      {
+        "startMinute": 1320,
+        "endMinute": 1350,
+        "count": 84,
+        "p10": 114.0,
+        "p25": 127.0,
+        "p50": 140.0,
+        "p75": 154.0,
+        "p90": 171.0,
+        "mean": 141.5
+      },
+      {
+        "startMinute": 1350,
+        "endMinute": 1380,
+        "count": 84,
+        "p10": 117.5,
+        "p25": 130.5,
+        "p50": 143.5,
+        "p75": 157.5,
+        "p90": 174.5,
+        "mean": 145.0
+      },
+      {
+        "startMinute": 1380,
+        "endMinute": 1410,
+        "count": 84,
+        "p10": 121.0,
+        "p25": 134.0,
+        "p50": 147.0,
+        "p75": 161.0,
+        "p90": 178.0,
+        "mean": 148.5
+      },
+      {
+        "startMinute": 1410,
+        "endMinute": 1440,
+        "count": 84,
+        "p10": 124.5,
+        "p25": 137.5,
+        "p50": 150.5,
+        "p75": 164.5,
+        "p90": 181.5,
+        "mean": 152.0
+      }
+    ]
+  },
+  "quality": {
+    "readings": 3696,
+    "skippedReadings": 4,
+    "daysWithData": 14,
+    "daysInWindow": 14,
+    "coveragePercent": 91.7,
+    "firstReadingAt": "2026-12-01T00:00:00Z",
+    "lastReadingAt": "2026-12-14T23:55:00Z",
+    "timezone": "UTC"
+  },
+  "disclaimer": "Informational summary statistics from stored glucose readings, not a diagnosis or treatment recommendation."
+}
