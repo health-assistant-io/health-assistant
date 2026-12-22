@@ -51,6 +51,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Documented `pip-audit` exception for Pillow CVE-2026-137940
+  (GHSA-rr9w-vmjp-9cg9).** Upstream published the advisory on 2026-12-22 with
+  no fixed release yet (13.0.0 is listed as `last_affected`). The flaw is an
+  `ImageMath` integer division/modulo overflow on crafted mode-I images; app
+  code does not call `ImageMath`. The audit exception is reviewed and dated,
+  and must be dropped once an upstream fix ships.
 - **Official integration credentials are bound to the bundled manifest.**
   Sealing or rotating a credential slot for a bundled official T1 provider now
   stamps the official catalog binding (`_catalog_binding = official-t1`, the
