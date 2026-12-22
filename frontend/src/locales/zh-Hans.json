@@ -2690,6 +2690,7 @@
     "sessions_title": "活跃会话",
     "sessions_desc": "当前已登录您账户的设备。撤销会话后，该设备将退出登录。",
     "sessions_empty": "没有其他活跃会话。",
+    "sessions_load_error": "无法加载活跃会话，请重试。",
     "sessions_unknown_device": "未知设备",
     "sessions_current": "此设备",
     "sessions_signed_in": "已登录",
@@ -2849,7 +2850,12 @@
     "general_practitioner": "全科医生",
     "metadata": "账户元数据",
     "user_id": "用户标识符",
-    "tenant_id": "租户 ID"
+    "tenant_id": "租户 ID",
+    "display_name": "显示名称",
+    "full_name": "全名",
+    "email": "电子邮箱",
+    "timezone": "时区",
+    "not_set": "未设置"
   },
   "auth": {
     "sign_in_title": "登录您的账户",

@@ -13,7 +13,12 @@ import {
   KeyRound,
   UserCircle,
 } from 'lucide-react';
-import { getCurrentUser, User } from '../../services/userService';
+import {
+  getCurrentUser,
+  getMyProfile,
+  User,
+  UserProfileEnvelope,
+} from '../../services/userService';
 import { listPatients } from '../../services/patientService';
 import { listDoctors } from '../../services/doctorService';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -25,6 +30,7 @@ function MyAccount() {
   const navigate = useNavigate();
 
   const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfileEnvelope | null>(null);
   const [linkedPatients, setLinkedPatients] = useState<any[]>([]);
   const [linkedDoctors, setLinkedDoctors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,11 +47,18 @@ function MyAccount() {
       const userData = await getCurrentUser();
       setUser(userData);
 
-      const [patientsRes, doctorsData] = await Promise.all([
+      const [profileData, patientsRes, doctorsData] = await Promise.all([
+        getMyProfile().catch(() => {
+          // The read-only identity block degrades to the auth user rather than
+          // blanking the whole account page.
+          console.warn('Failed to load profile envelope; using auth user fallback');
+          return null;
+        }),
         listPatients(undefined, 50, 0, userData.id),
         listDoctors(userData.id),
       ]);
 
+      setProfile(profileData);
       setLinkedPatients(patientsRes.items || []);
       setLinkedDoctors(doctorsData || []);
     } catch (err) {
@@ -82,6 +95,14 @@ function MyAccount() {
     user.role === 'MANAGER' ? t('common.role_manager') :
     t('common.role_user');
 
+  const notSet = t('account.not_set', 'Not set');
+  const displayName = profile?.displayName?.trim() || user.email;
+  const fullName = profile?.fullName?.trim() || notSet;
+  const email = profile?.email?.trim() || user.email;
+  const timezone = profile?.timezone?.trim() || notSet;
+  const profileHeading =
+    profile?.displayName?.trim() || profile?.fullName?.trim() || user.email;
+
   return (
     <div className="space-y-8 pb-10">
       <PageHeader
@@ -99,13 +120,50 @@ function MyAccount() {
             </div>
 
             <div className="text-center space-y-1 mb-8">
-              <h2 className="text-xl font-bold text-brand-navy dark:text-dark-text break-all">{user.email}</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-brand-navy dark:text-dark-text break-words">
+                {profileHeading}
+              </h2>
               <span className="inline-block px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-[10px] font-black uppercase tracking-widest rounded-full">
                 {roleLabel}
               </span>
             </div>
 
-            <div className="space-y-4 pt-6 border-t border-gray-50 dark:border-dark-border">
+            <dl className="space-y-4 text-left">
+              <div>
+                <dt className="text-[9px] font-black uppercase tracking-widest text-gray-400">
+                  {t('account.display_name', 'Display name')}
+                </dt>
+                <dd className="font-bold text-sm text-brand-navy dark:text-dark-text break-words">
+                  {displayName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[9px] font-black uppercase tracking-widest text-gray-400">
+                  {t('account.full_name', 'Full name')}
+                </dt>
+                <dd className="font-bold text-sm text-brand-navy dark:text-dark-text break-words">
+                  {fullName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[9px] font-black uppercase tracking-widest text-gray-400">
+                  {t('account.email', 'Email')}
+                </dt>
+                <dd className="font-bold text-sm text-brand-navy dark:text-dark-text break-words">
+                  {email}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[9px] font-black uppercase tracking-widest text-gray-400">
+                  {t('account.timezone', 'Timezone')}
+                </dt>
+                <dd className="font-bold text-sm text-brand-navy dark:text-dark-text break-words">
+                  {timezone}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-6 space-y-4 pt-6 border-t border-gray-50 dark:border-dark-border">
               <div className="flex items-center space-x-3">
                 <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
                   <ShieldCheck className="w-4 h-4 text-gray-400" />

@@ -2706,6 +2706,7 @@
     "sessions_title": "Sessions actives",
     "sessions_desc": "Appareils actuellement connectés à votre compte. Révoquer une session déconnecte l’appareil correspondant.",
     "sessions_empty": "Aucune autre session active.",
+    "sessions_load_error": "Impossible de charger les sessions actives. Veuillez réessayer.",
     "sessions_unknown_device": "Appareil inconnu",
     "sessions_current": "Cet appareil",
     "sessions_signed_in": "Connecté",
@@ -2873,7 +2874,12 @@
     "general_practitioner": "Médecin traitant",
     "metadata": "Métadonnées du compte",
     "user_id": "Identifiant utilisateur",
-    "tenant_id": "ID du tenant"
+    "tenant_id": "ID du tenant",
+    "display_name": "Nom d’affichage",
+    "full_name": "Nom complet",
+    "email": "E-mail",
+    "timezone": "Fuseau horaire",
+    "not_set": "Non défini"
   },
   "auth": {
     "sign_in_title": "Connectez-vous à votre compte",

@@ -2436,6 +2436,7 @@
     "sessions_title": "Active sessions",
     "sessions_desc": "Devices currently signed in to your account. Revoking one signs that device out.",
     "sessions_empty": "No other active sessions.",
+    "sessions_load_error": "Could not load active sessions. Please try again.",
     "sessions_unknown_device": "Unknown device",
     "sessions_current": "This device",
     "sessions_signed_in": "Signed in",
@@ -2585,7 +2586,12 @@
     "general_practitioner": "General Practitioner",
     "metadata": "Account Metadata",
     "user_id": "User Identifier",
-    "tenant_id": "Tenant ID"
+    "tenant_id": "Tenant ID",
+    "display_name": "Display name",
+    "full_name": "Full name",
+    "email": "Email",
+    "timezone": "Timezone",
+    "not_set": "Not set"
   },
   "auth": {
     "sign_in_title": "Sign in to your account",

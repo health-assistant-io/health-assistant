@@ -2724,6 +2724,7 @@
     "sessions_title": "Sesiones activas",
     "sessions_desc": "Dispositivos que tienen una sesión iniciada en su cuenta. Al revocar una sesión, se cerrará en ese dispositivo.",
     "sessions_empty": "No hay otras sesiones activas.",
+    "sessions_load_error": "No se pudieron cargar las sesiones activas. Inténtelo de nuevo.",
     "sessions_unknown_device": "Dispositivo desconocido",
     "sessions_current": "Este dispositivo",
     "sessions_signed_in": "Sesión iniciada",
@@ -2873,7 +2874,12 @@
     "general_practitioner": "Médico de cabecera",
     "metadata": "Metadatos de la cuenta",
     "user_id": "Identificador de usuario",
-    "tenant_id": "ID del tenant"
+    "tenant_id": "ID del tenant",
+    "display_name": "Nombre visible",
+    "full_name": "Nombre completo",
+    "email": "Correo electrónico",
+    "timezone": "Zona horaria",
+    "not_set": "No definido"
   },
   "auth": {
     "sign_in_title": "Inicie sesión en su cuenta",

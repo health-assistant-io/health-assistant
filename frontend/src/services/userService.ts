@@ -25,6 +25,36 @@ export async function getCurrentUser(): Promise<User> {
   return response.data;
 }
 
+export interface UserProfileLink {
+  kind: string;
+  url: string;
+  label?: string;
+}
+
+/**
+ * Read-only family profile envelope (Plan 85 / ADR-0081). Health projects the
+ * `users` row; `avatarUrl` is null and `details` carries only account context,
+ * never clinical data.
+ */
+export interface UserProfileEnvelope {
+  schemaVersion: number;
+  userId: string;
+  displayName: string;
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+  bio: string;
+  timezone: string | null;
+  links: UserProfileLink[];
+  details: Record<string, unknown>;
+  updatedAt: string;
+}
+
+export async function getMyProfile(): Promise<UserProfileEnvelope> {
+  const response = await api.get<UserProfileEnvelope>('/me/profile');
+  return response.data;
+}
+
 export async function getUser(userId: string, scope?: AdminUsersScope): Promise<User> {
   const response = await api.get<User>(`${adminUsersBase(scope)}/${userId}`);
   return response.data;
