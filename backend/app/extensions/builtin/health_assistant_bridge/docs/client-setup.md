@@ -18,7 +18,7 @@ emits `python-sdk/.../generated_models.py`, `generate_ts_models.mjs` emits
 `ts-sdk/src/generated-models.ts`; CI runs both with `--check` (drift gate)
 alongside the schema regeneration. The hand-written transports — HMAC
 signing, full-jitter retry, the SSE line readers — are the sanctioned
-hybrid (D11) and stay hand-maintained; the Kotlin models stay hand-written
+hybrid and stay hand-maintained; the Kotlin models stay hand-written
 with their own schema-conformance suite
 (`SchemaConformanceTest.kt`) consuming the same cross-SDK fixtures.
 

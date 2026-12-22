@@ -157,8 +157,8 @@ Health implements the platform-standard BYOK setup contract. One call takes a us
 
 Decision models are ordinary provider models serving the four `decision_*` task slots through the **decide funnel** (`backend/app/ai/decide/`) — never through the chat/OCR/NLP factories:
 
-- **Transport registry:** one registration per decision transport (`systemone` via `typesafe-sdk`, AI-layer confined). Resolution uses the SAME precedence chain as every other task (specialist kind primary → specialist kind fallback → the `decision` capability default → unavailable; scope cascade USER > TENANT > SYSTEM) through `providers/resolution.py`; an unassigned slot is a resolution result (`off`), never an error, and resolution never falls back to the `default` **chat** task (D4 slot separation — the `decision` default slot is a different task).
-- **D2b capability routing is enforced:** a model serves a slot only when it advertises `decision` AND its transport declares the slot's capability; `decision_open_args` is vocabulary-only and never assignable.
+- **Transport registry:** one registration per decision transport (`systemone` via `typesafe-sdk`, AI-layer confined). Resolution uses the SAME precedence chain as every other task (specialist kind primary → specialist kind fallback → the `decision` capability default → unavailable; scope cascade USER > TENANT > SYSTEM) through `providers/resolution.py`; an unassigned slot is a resolution result (`off`), never an error, and resolution never falls back to the `default` **chat** task (slot separation — the `decision` default slot is a different task).
+- **Capability routing is enforced:** a model serves a slot only when it advertises `decision` AND its transport declares the slot's capability; `decision_open_args` is vocabulary-only and never assignable.
 - **PHI scope guard (health-specific):** decision assignments are PHI-excluded by default (`ai_task_assignments.phi_allowed = false`). A decision dispatch marked `phi_adjacent` resolves only assignments carrying the explicit opt-in; otherwise the decision point does not run (fail-open). The opt-in lives on the task-assignment API + the settings checkbox — setup gap-fill and set-default never set it.
 - **Fail-open + audit:** an unassigned/failing slot means the decision point does not run (byte-identical to pre-feature behavior). Every invocation writes **one `ai_call_logs` row** (route `decision`, task id, provider/model ids, latency, token usage, status, trace id) — the structured log line stays as a live diagnostic, the table is the durable audit (see § *Per-AI-call audit*).
 - **UI:** the *Decision models* group in AI settings (task assignment) carries the verbatim cloud privacy notice at first assignment; setup's re-run review offers the `bind_decision` fill switch when the preset declares decision models.
@@ -298,7 +298,7 @@ The HITL proposal cards in §4.1 are write-action drafts. When the LLM needs **i
 
 Adding `ask_user` touched **none** of the protocol — same `__hitl__` marker, same `task` payload event, same `tasks` JSONB, same `/resolve` + `/resume`. The only new code is one tool (`backend/app/ai/tools/ask_user.py`), one frontend handler (`frontend/src/components/ai/hitl/handlers/AskUserHandler.tsx`), and the `inline` flag on the registry's `HitlTaskHandler`. No new picker component — the existing `CatalogItemPicker` and `InstancePicker` are reused so popovers portal correctly and the UX matches the rest of the app.
 
-### 4.3 Scoped personas (`persona:read` / `persona:write`, plan 87c)
+### 4.3 Scoped personas (`persona:read` / `persona:write`)
 
 A persona is an additive overlay on the code-owned base prompt, never a replacement. It is scoped `user`, `tenant` or `system`; content lives in immutable versions and the conversation pins one persona (and optional locale) for future sends.
 

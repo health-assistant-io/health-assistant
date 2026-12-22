@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CI runs the integration conformance drift gate.** The backend test
   workflow now executes `scripts/check_integration_conformance.py --check`
   beside the integration catalog drift gate.
+- **Docs: removed internal planning markers from published documentation.**
+  Rewrote internal decision, ADR, and plan references in `docs/`,
+  `SECURITY.md`, and the bundled extension docs as plain descriptive prose;
+  no technical behaviour or links changed.
 
 ### Security
 

@@ -304,7 +304,7 @@ it with a **secret slot name** — the client secret itself lives only on the
 host (OS keyring `health-assistant/tenant-sso`, or the
 `HA_SSO_CLIENT_SECRET_<SLOT>` env fallback).
 
-**The link law (D2: one identity = one tenant).** An external identity is
+**The link law (one identity = one tenant).** An external identity is
 the `(issuer, subject)` pair, stored link-only in `user_identities` —
 globally unique, bound to exactly one account in exactly one tenant.
 `email_verified` is required; accounts are **never merged**:

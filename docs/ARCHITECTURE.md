@@ -106,7 +106,7 @@ truth and every migration matches it exactly.
 - **JSONB inventory** (`contracts/data-model.jsonb-inventory.txt`): every
   JSON/JSONB column is classified `keep-open` (open payloads: LLM blocks, FHIR
   structures, layout documents) or `typed-out` (a contract that becomes typed
-  columns). Gate D5 reads the file.
+  columns). The JSONB inventory gate reads the file.
 - **Tenancy**: `TenantMixin` is `NOT NULL` with `ON DELETE CASCADE`;
   `SystemScopeTenantMixin` is the explicit, per-table exception for tables
   that mix system/global rows with tenant rows (seeded taxonomy, catalogs,
@@ -124,12 +124,13 @@ truth and every migration matches it exactly.
   `record|operational|transient` in `contracts/data-model.lifecycle.txt`
   and mirrored in
   `app/core/data_lifecycle.py`; every JSONB column is classified in
-  `contracts/data-model.jsonb-inventory.txt` (gate D5). The classes drive the
-  erasure walker (`app/services/data_lifecycle/erasure.py`) and the retention jobs
+  `contracts/data-model.jsonb-inventory.txt` (the JSONB inventory gate). The
+  classes drive the erasure walker
+  (`app/services/data_lifecycle/erasure.py`) and the retention jobs
   (`app/services/data_lifecycle/retention_service.py`).
-- **Naming gate (D7, strict)**: `scripts/check-data-model.sh --self` runs this
-  repo in **strict** mode — all seven family checks (D1–D7) are green with
-  zero findings. D7's vocabulary is the data file
+- **Naming gate (strict)**: `scripts/check-data-model.sh --self` runs this
+  repo in **strict** mode — all seven family checks are green with
+  zero findings. The naming gate's vocabulary is the data file
   `scripts/check-data-model.patterns.txt` (`legacy`, `deprecated`, `old_*`,
   `*_v2`, `TODO(ai-refactor)`), scanned over `backend/app` + `frontend/src`;
   it is data, not code, so the gate can never match its own patterns. A
@@ -141,7 +142,8 @@ truth and every migration matches it exactly.
   dropped, no `priority`/stored `is_active` on `ai_task_assignments`, no JSONB
   cursor helpers, one task registry).
 - **Repo-specific no-legacy gate**: `scripts/check-no-legacy.sh`
-  adds only what D7 cannot see — **N1** every `frontend/src/components/**` file
+  adds only what the naming gate cannot see — **N1** every
+  `frontend/src/components/**` file
   is reachable from a real entry point (zero-importer scan,
   `scripts/lib/check_frontend_importers.py`), **N2** exactly one frontend
   lockfile (`pnpm-lock.yaml`), **N3** the documented counts match the code
@@ -255,7 +257,7 @@ and the checkpoint pruner read these rows; `AI_CHECKPOINT_RETENTION_DAYS` is
 retired (the `checkpoints` policy row is the one source). Downgrade drops
 both tables; policy rows are re-seeded at boot, never resurrected by DDL.
 Lifecycle inventory becomes complete (record 49 / operational 22 /
-transient 1) and gate D6 goes green.
+transient 1) and the data-lifecycle gate goes green.
 
 **2026-10-22 — `0006_connector_framework` (typed credentials + first-class
 sync state).** Two new tables and one typed column:

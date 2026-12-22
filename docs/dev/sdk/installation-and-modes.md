@@ -49,7 +49,7 @@ import end-to-end only on a dev box for the lane's tests. Consequently:
 3. **Loads code** — imports `provider` + `config_flow`, finds the
    `BaseHealthProvider` / `BaseConfigFlow` subclasses by base class, calls
    `provider.setup(system_global_config)` once.
-4. **Runs the secret honesty gate (D19)** — every field the config flow
+4. **Runs the secret honesty gate** — every field the config flow
    declares via `get_secret_fields()` must be `x-secret`-marked in the
    manifest `configSchema`, or registration *raises*: the two declarations
    may never drift apart.
