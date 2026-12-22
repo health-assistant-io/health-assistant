@@ -108,7 +108,7 @@ Chokepoint law for authors:
 ## The chat-tools funnel
 
 Every tool contribution declares one risk class in the manifest `tools`
-list (schema-required per D20 when `chat-tools` is declared).
+list (schema-required when `chat-tools` is declared).
 `read-only` auto-runs; heavier classes ride the approval ladder (chat
 cards / enablement), and the model never authors the subsystem:
 registration, enablement and imports are admin/user acts, never chat

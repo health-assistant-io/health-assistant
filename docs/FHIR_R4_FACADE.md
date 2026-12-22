@@ -167,7 +167,7 @@ names the OAuth client, so external writes are auditable end-to-end.
 | `DocumentReference` | `documents` | Attachment is metadata-only (`urn:ha-document:<id>`); binary resolves via the existing download endpoint, not the facade. Integration-sourced documents surface their provenance via `meta.tag[]` (system `urn:health-assistant:document-provenance`, code = `source_integration_id`, display = `integration/{external_id}`) when both columns are set. |
 | `Device` | `fhir_devices` (new) | Backfilled from `user_integrations`. |
 | `Communication` | `fhir_communications` (new) | Clinical messaging — distinct from push notifications. |
-| `Organization` | `fhir_organizations` | Now mixes in `TimestampMixin` (audit D15 — gained `created_at`/`updated_at` + indexes) and `SoftDeleteMixin` (audit D6). |
+| `Organization` | `fhir_organizations` | Now mixes in `TimestampMixin` (gained `created_at`/`updated_at` + indexes) and `SoftDeleteMixin`. |
 | `Practitioner` | `doctors` (DoctorModel) | |
 | `Provenance` | `fhir_provenance` (new) | Immutable; create + read + search only (no update/delete). |
 | `CodeSystem` | `concepts` (computed) | **Computed resource** — no dedicated table. Projects disease-kind concepts (`kind=disease`, ICD-10) as a FHIR `CodeSystem` (`id=ha-diseases`). Read + search-type only; uses `read_fn`/`search_fn` hooks (`app/facade/terminology.py`) that bypass the generic table-query dispatcher. |
