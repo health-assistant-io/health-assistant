@@ -82,6 +82,8 @@ export function PersonaListPage({ scope }: PersonaListPageProps) {
   const navigate = useNavigate();
   const can = useAccessStore((state) => state.can);
   const writable = can('persona:write');
+  const roles = useAccessStore((state) => state.roles);
+  const canReadSystemPersonas = roles.includes('SYSTEM_ADMIN');
 
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [defaultRow, setDefaultRow] = useState<PersonaDefault | null>(null);
@@ -118,8 +120,10 @@ export function PersonaListPage({ scope }: PersonaListPageProps) {
       } else {
         const [rows, current, system] = await Promise.all([
           listAdminPersonas(scope),
-          getAdminDefault(scope).catch(() => null),
-          scope === 'tenant' ? getAdminDefault('system').catch(() => null) : Promise.resolve(null),
+          getAdminDefault(scope, { skipAuthzToast: true }).catch(() => null),
+          scope === 'tenant' && canReadSystemPersonas
+            ? getAdminDefault('system', { skipAuthzToast: true }).catch(() => null)
+            : Promise.resolve(null),
         ]);
         setPersonas(rows);
         setDefaultRow(current);
@@ -130,7 +134,7 @@ export function PersonaListPage({ scope }: PersonaListPageProps) {
     } finally {
       setLoading(false);
     }
-  }, [scope, t]);
+  }, [scope, t, canReadSystemPersonas]);
 
   useEffect(() => {
     void load();
@@ -470,35 +474,38 @@ export function PersonaListPage({ scope }: PersonaListPageProps) {
     <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
       <span className="text-xs text-[var(--as-muted-fg)]">
         {t('persona_editor.result_count', {
-          shown: filtered.length === 0 ? 0 : safePage * PAGE_SIZE + 1,
+          from: filtered.length === 0 ? 0 : safePage * PAGE_SIZE + 1,
+          to: filtered.length === 0 ? 0 : Math.min(filtered.length, safePage * PAGE_SIZE + PAGE_SIZE),
           total: filtered.length,
         })}
       </span>
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={safePage <= 0}
-          onClick={() => setPage((current) => Math.max(0, current - 1))}
-          className="max-sm:min-h-11"
-        >
-          {t('persona_editor.previous_page')}
-        </Button>
-        <span className="text-xs text-[var(--as-muted-fg)]">
-          {t('persona_editor.page_of', { page: safePage + 1, total: pageCount })}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={safePage >= pageCount - 1}
-          onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
-          className="max-sm:min-h-11"
-        >
-          {t('persona_editor.next_page')}
-        </Button>
-      </div>
+      {pageCount > 1 ? (
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={safePage <= 0}
+            onClick={() => setPage((current) => Math.max(0, current - 1))}
+            className="max-sm:min-h-11"
+          >
+            {t('persona_editor.previous_page')}
+          </Button>
+          <span className="text-xs text-[var(--as-muted-fg)]">
+            {t('persona_editor.page_of', { page: safePage + 1, total: pageCount })}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={safePage >= pageCount - 1}
+            onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
+            className="max-sm:min-h-11"
+          >
+            {t('persona_editor.next_page')}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 

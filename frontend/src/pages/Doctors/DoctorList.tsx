@@ -8,6 +8,9 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
 import { FormModal } from '../../components/ui/FormModal';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
+import { formatDoctorName } from '../../utils/doctorName';
 
 function DoctorList() {
   const { t } = useTranslation();
@@ -18,6 +21,8 @@ function DoctorList() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null);
   const showConfirmation = useUIStore(state => state.showConfirmation);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   
   // Form state
   const [formData, setFormData] = useState<{
@@ -160,6 +165,9 @@ function DoctorList() {
   };
 
   const handleSubmit = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
     try {
       // Practitioner.address is FHIR 0..* — send the single edited address as a list.
       const payload = { ...formData, address: [formData.address] };
@@ -171,7 +179,9 @@ function DoctorList() {
       fetchDoctors();
       handleCloseModal();
     } catch (err) {
-      console.error('Failed to save doctor:', err);
+      setSaveError(apiDetail(err) || t('common.error'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -186,8 +196,7 @@ function DoctorList() {
           await deleteDoctor(id);
           fetchDoctors();
         } catch (err) {
-          console.error('Failed to delete doctor:', err);
-          alert(t('doctors.failed_delete'));
+          toast.error(apiDetail(err) || t('doctors.failed_delete'));
         }
       }
     });
@@ -238,7 +247,7 @@ function DoctorList() {
               </div>
             </div>
             
-            <h3 className="text-xl font-bold text-brand-navy dark:text-dark-text mb-1 group-hover:text-blue-600 transition-colors">{t('doctors.dr')} {doctor.name}</h3>
+            <h3 className="text-xl font-bold text-brand-navy dark:text-dark-text mb-1 group-hover:text-blue-600 transition-colors">{formatDoctorName(doctor.name, t('doctors.dr'))}</h3>
             <p className="text-blue-600 dark:text-blue-400 font-medium text-sm mb-4">{doctor.specialty || t('doctors.general_practitioner')}</p>
             
             <div className="space-y-3 pt-4 border-t border-gray-50 dark:border-dark-border">
@@ -301,12 +310,18 @@ function DoctorList() {
         title={editingDoctor ? t('doctors.edit_doctor') : t('doctors.add_new_doctor')}
         icon={User}
         onSubmit={handleSubmit}
+        submitting={isSaving}
         submitDisabled={!formData.name.trim()}
         submitLabel={editingDoctor ? t('doctors.update_doctor') : t('doctors.save_doctor')}
         cancelLabel={t('common.cancel')}
         size="md"
         bodyClassName="p-6 space-y-8"
       >
+        {saveError && (
+          <div role="alert" className="mx-6 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+            {saveError}
+          </div>
+        )}
         {/* Basic Info */}
         <div className="space-y-4">
           <div className="flex items-center space-x-2 text-blue-600 dark:text-blue-400 font-bold text-sm uppercase tracking-wider">

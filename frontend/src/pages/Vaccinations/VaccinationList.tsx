@@ -13,6 +13,8 @@ import { Syringe, Plus, ListTree, LayoutGrid, List } from 'lucide-react';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { useUIStore } from '../../store/slices/uiSlice';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ListSurface } from '../../components/shared/ListSurface';
+import { ListRow } from '../../components/shared/ListRow';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
@@ -133,26 +135,21 @@ export function VaccinationList() {
         </h2>
         <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border" />
       </div>
-      <div
-        className={
-          viewMode === 'grid'
-            ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6'
-            : 'space-y-4'
-        }
-      >
-        {items.map((imm) => (
-          <VaccinationCard
-            key={imm.id}
-            immunization={imm}
-            onEdit={(i: PatientImmunization) => {
-              setSelected(i);
-              setIsModalOpen(true);
-            }}
-            onDelete={handleDelete}
-            compact={viewMode === 'list'}
-          />
-        ))}
-      </div>
+      {viewMode === 'grid' ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((imm) => (
+            <VaccinationCard key={imm.id} immunization={imm} onEdit={(i: PatientImmunization) => { setSelected(i); setIsModalOpen(true); }} onDelete={handleDelete} compact={false} />
+          ))}
+        </div>
+      ) : (
+        <ListSurface>
+          {items.map((imm) => (
+            <ListRow key={imm.id} bare>
+              <VaccinationCard immunization={imm} onEdit={(i: PatientImmunization) => { setSelected(i); setIsModalOpen(true); }} onDelete={handleDelete} compact={true} />
+            </ListRow>
+          ))}
+        </ListSurface>
+      )}
     </div>
   );
 

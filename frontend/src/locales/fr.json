@@ -360,7 +360,11 @@
     "live": "En direct",
     "all_day": "Toute la journée",
     "app_name": "Health Assistant",
-    "care_directory": "Annuaire de soins"
+    "care_directory": "Annuaire de soins",
+    "unit": "Unité",
+    "another_patient": "un autre patient",
+    "viewing_other_patient": "Consultation de l'enregistrement de {{name}}",
+    "switch_patient": "Basculer vers ce patient"
   },
   "ai_chat": {
     "hitl": {
@@ -713,7 +717,6 @@
     "days": "jour(s)",
     "weeks": "semaine(s)",
     "months": "mois",
-    "ongoing": "En cours",
     "freq": {
       "daily": "Quotidienne",
       "weekly": "Hebdomadaire",
@@ -885,13 +888,19 @@
     "overview": "Vue d’ensemble de l’événement",
     "no_description": "Aucun récit détaillé n’est fourni pour cet événement.",
     "recent_activity": "Activité récente",
-    "connected_visits": "Consultations associées",
+    "connected_visits": "Consultations cliniques associées",
     "select_to_preview": "Sélectionnez un événement pour en afficher un aperçu",
-    "subtitle": "Événements de santé mondiaux",
+    "subtitle": "Événements de santé",
     "intensity_low": "Léger",
     "intensity_high": "Grave",
     "add_to_event": "Ajouter à l’événement",
-    "showing_events_many": "{{count}} événements affichés"
+    "showing_events_many": "{{count}} événements affichés",
+    "put_on_hold": "Mettre en pause",
+    "mark_resolved": "Marquer comme résolu",
+    "reactivate": "Réactiver",
+    "status_updated": "Statut mis à jour.",
+    "status_update_failed": "Impossible de mettre à jour le statut.",
+    "trigger": "Déclencheur"
   },
   "export_import": {
     "errors_count_one": "{{count}} erreur",
@@ -1075,7 +1084,6 @@
     "add_card": "Ajouter une carte",
     "save_layout": "Enregistrer la disposition",
     "edit_layout": "Modifier la disposition du tableau de bord",
-    "layout_name_prompt": "Saisissez le nom de la disposition :",
     "delete_layout_confirm": "Voulez-vous vraiment supprimer cette disposition ?",
     "cards": {
       "biomarker_stats": "Statistiques des biomarqueurs",
@@ -1105,7 +1113,21 @@
       "last_exam": "Dernier examen",
       "today": "Aujourd’hui",
       "ago": "il y a"
-    }
+    },
+    "enter_new_layout_name": "Saisissez un nouveau nom de mise en page",
+    "set_as_default": "Définir par défaut",
+    "generate_smart_overview": "Générer une vue d'ensemble intelligente",
+    "generate_smart_vitals": "Générer des constantes intelligentes",
+    "generate_smart_clinical": "Générer une vue clinique intelligente",
+    "generate_smart_compact": "Générer une vue compacte intelligente",
+    "duplicate_layout": "Dupliquer la mise en page",
+    "rename_layout": "Renommer la mise en page",
+    "patient_not_found": "Patient introuvable. Vérifiez qu'il existe dans le système.",
+    "layout_not_found": "Mise en page introuvable.",
+    "layout_save_failed": "Impossible d'enregistrer la mise en page.",
+    "layout_name_label": "Nom de la mise en page",
+    "smart_overview_name": "Vue d'ensemble intelligente",
+    "toggle_sparkline": "Afficher/masquer le sparkline"
   },
   "patients": {
     "directory": "Répertoire des patients",
@@ -1193,7 +1215,8 @@
       "full_reconstruction_desc": "Lancer l’OCR et extraire tous les champs",
       "fast_extraction": "Extraction rapide",
       "fast_extraction_desc": "Extraire les champs du texte existant uniquement",
-      "retry_full_analysis": "Relancer l’analyse complète"
+      "retry_full_analysis": "Relancer l’analyse complète",
+      "failed_add_category": "Échec de la création de la catégorie"
     },
     "extraction": {
       "blocked_title": "Extraction bloquée",
@@ -1330,14 +1353,14 @@
     "title": "Allergies",
     "info_text": "Allergies, intolérances et réactions indésirables actives pour ce patient. Les entrées résolues et historiques sont répertoriées ci-dessous.",
     "active": "Actives",
-    "add_record": "Ajouter une allergie",
+    "add_record": "Enregistrer une allergie",
     "no_allergies": "Aucune allergie ou intolérance connue enregistrée.",
     "uncategorized": "Sans catégorie",
     "clinical_timeline": "Chronologie clinique",
     "started": "Début",
     "patient_allergies_for": "Allergies de {{name}}",
-    "open_catalog": "Ouvrir le catalogue",
-    "add_allergy": "Ajouter une allergie",
+    "open_catalog": "Gérer dans les catalogues",
+    "add_allergy": "Enregistrer une allergie",
     "active_allergies": "Allergies actives",
     "no_allergies_found": "Aucune allergie trouvée",
     "try_adjusting_filters": "Essayez de modifier les filtres ou d’ajouter une allergie.",
@@ -1383,7 +1406,8 @@
     "ai_reprocess": "Relancer le traitement par IA",
     "manage_in_catalog": "Gérer dans les catalogues",
     "add_reaction_placeholder": "Ajouter une réaction courante",
-    "ai_actions_title": "Assistant IA pour les allergies"
+    "ai_actions_title": "Assistant IA pour les allergies",
+    "no_typical_reactions": "Aucune réaction typique enregistrée pour cet allergène."
   },
   "examinations": {
     "add_more_documents": "Ajouter",
@@ -1475,7 +1499,8 @@
     "upload_bulk_instructions": "Instructions pour le mode groupé :",
     "upload_date": "Date de l’examen",
     "upload_documents": "Documents",
-    "upload_take_photo": "Prendre une photo"
+    "upload_take_photo": "Prendre une photo",
+    "upload_offline_draft": "Vous êtes hors ligne. Les nouveaux téléversements nécessitent une connexion ; vos notes ont été enregistrées comme brouillon."
   },
   "biomarkers": {
     "title": "Biomarqueurs",
@@ -1532,7 +1557,6 @@
     "longitudinal_trend": "Tendance longitudinale",
     "clinical_significance": "Importance clinique",
     "no_clinical_info": "Aucune information clinique disponible",
-    "add_to_catalog": "Ajouter au catalogue",
     "known_aliases": "Alias et synonymes connus",
     "patient_snapshot": "Aperçu du patient",
     "clinical_reference": "Référence clinique",
@@ -1561,15 +1585,13 @@
       "subtitle": "Saisie manuelle",
       "button": "Consigner la mesure",
       "button_mobile": "Consigner",
-      "empty_cta": "Consigner la première mesure",
       "measured_at": "Date de mesure",
       "method": "Méthode (facultatif)",
       "method_placeholder": "p. ex. prélèvement au doigt, tensiomètre à domicile, prise de sang en laboratoire",
       "saved_for": "Mesure enregistrée pour {{name}}",
       "saved_default": "Mesure enregistrée",
       "save_error": "Échec de l’enregistrement de la mesure",
-      "telemetry_disabled": "Les mesures télémétriques ne peuvent être ajoutées que par synchronisation avec un appareil",
-      "manual_entry_label": "Saisie manuelle"
+      "telemetry_disabled": "Les mesures télémétriques ne peuvent être ajoutées que par synchronisation avec un appareil"
     },
     "ref_range": "Réf.",
     "edit_reading": {
@@ -1696,7 +1718,12 @@
       "agp_bin_tooltip": "{{range}} — mesures : {{readings}}, médiane : {{median}} {{unit}}",
       "agp_chart_aria": "Graphique du profil glycémique ambulatoire sur 24 heures : bande externe p10 à p90, bande interne p25 à p75 et ligne médiane p50.",
       "disclaimer": "Statistiques récapitulatives informatives issues de mesures de glucose enregistrées, pas un diagnostic ni une recommandation de traitement."
-    }
+    },
+    "source_manual": "Manuel",
+    "add_clinical_description": "Ajouter une description clinique",
+    "add_clinical_description_hint": "Ajoutez l'importance clinique et les notes d'interprétation dans le catalogue de modèles.",
+    "high": "Élevé",
+    "low": "Faible"
   },
   "biomarker_catalog": {
     "age_max": "Âge max. (ans)",
@@ -1751,7 +1778,9 @@
     "clinical_text": "Texte clinique",
     "view_raw_ocr": "Voir les données OCR brutes",
     "repository": "Documents",
-    "link_examination": "Associer un examen…"
+    "link_examination": "Associer un examen…",
+    "demo_mock_badge": "Document de démonstration (fictif)",
+    "source_file": "Fichier source"
   },
   "medications": {
     "info_text": "Ordonnances en cours et anciens médicaments de ce patient. Passez de la liste compacte à la chronologie ou au calendrier pour consulter les posologies et l’historique.",
@@ -1781,7 +1810,7 @@
     "ai_reprocess": "Relancer le traitement par l’IA",
     "reprocessing": "Nouveau traitement en cours…",
     "back_to_catalog": "Retour au catalogue",
-    "open_catalog": "Ouvrir le catalogue",
+    "open_catalog": "Gérer dans les catalogues",
     "ai_actions_title": "Assistant IA pour les médicaments",
     "ai_actions": {
       "explain": {
@@ -1873,7 +1902,7 @@
     "daily": "Quotidien",
     "remove_record": "Supprimer la fiche du médicament",
     "remove_record_confirm": "Voulez-vous vraiment supprimer la fiche de {{name}} ?",
-    "add_drug": "Ajouter un médicament",
+    "add_drug": "Enregistrer un médicament",
     "calendar": {
       "more": "de plus",
       "schedule_for": "Programmer pour",
@@ -1911,11 +1940,16 @@
     "reminder_pick_day": "Choisissez au moins un jour.",
     "reminder_notification_title": "Rappel de médicament : {{name}}",
     "reminder_notification_body": "Il est temps de prendre {{name}}.",
-    "loading_details": "Chargement des détails du médicament..."
+    "loading_details": "Chargement des détails du médicament...",
+    "discontinue_globally_confirm_title": "Arrêter ce médicament pour tous les patients ?",
+    "discontinue_globally_confirm_message": "Marquez toutes les prescriptions actives de ce médicament du catalogue comme arrêtées.",
+    "discontinue_globally_success": "Les prescriptions actives ont été marquées comme arrêtées.",
+    "discontinue_globally_failed": "Impossible d'arrêter le médicament.",
+    "link_failed": "Impossible de lier l'examen."
   },
   "vaccinations": {
-    "open_catalog": "Ouvrir le catalogue",
-    "add_vaccine": "Ajouter un vaccin",
+    "open_catalog": "Gérer dans les catalogues",
+    "add_vaccine": "Enregistrer une vaccination",
     "open_in_catalog": "Ouvrir dans le catalogue",
     "immunization_history": "Historique vaccinal",
     "other_records": "Autres dossiers",
@@ -2081,7 +2115,6 @@
     "user_management": "Personnes et accès",
     "user_management_subtitle": "Gérez les membres de la famille, le personnel et les niveaux d’accès",
     "users": "Utilisateurs",
-    "invite_user": "Inviter une personne",
     "user": "Utilisateur",
     "role": "Rôle",
     "status": "Statut",
@@ -2296,7 +2329,22 @@
     "tenant_no_audit": "Aucune entrée d’audit",
     "tenant_filter_action_placeholder": "Filtrer par action (ex. : tenant.update)",
     "oauth_secret_once": "Le client_secret ne s’affiche qu’une seule fois, après sa création. Conservez-le en lieu sûr : vous en aurez besoin pour appeler POST /api/v1/oauth/token.",
-    "catalog_import": "Importer un catalogue"
+    "catalog_import": "Importer un catalogue",
+    "add_user": "Ajouter un utilisateur",
+    "create_user_subtitle": "Crée un compte avec un mot de passe temporaire.",
+    "email_address": "Adresse e-mail",
+    "temporary_password": "Mot de passe temporaire",
+    "role_scope_system": "Global",
+    "role_scope_tenant": "Locataire",
+    "tenant_label": "Locataire",
+    "confirm_system_admin": "Saisissez {{email}} pour confirmer l'attribution du rôle d'administrateur système.",
+    "confirm_system_admin_mismatch": "L'adresse e-mail saisie ne correspond pas à ce compte.",
+    "no_users": "Aucun utilisateur trouvé",
+    "load_users_failed": "Impossible de charger les utilisateurs.",
+    "user_created": "Compte utilisateur créé.",
+    "user_create_failed": "Impossible de créer le compte utilisateur.",
+    "delete_user_failed": "Impossible de supprimer l'utilisateur.",
+    "role_update_detail_failed": "Impossible de mettre à jour le rôle."
   },
   "access": {
     "accept": "Accepter",
@@ -2699,7 +2747,10 @@
       "task_decision_default": "Décision par défaut",
       "close": "Fermer",
       "subtitle": "Gérez les modèles d’IA, les fournisseurs et les tâches qui leur sont attribuées",
-      "tools_subtitle": "Comportement de l’agent et fonctionnalités des outils"
+      "tools_subtitle": "Comportement de l’agent et fonctionnalités des outils",
+      "inherited_org_title": "Hérité de votre organisation",
+      "inherited_org_hint": "Votre organisation fournit ces fournisseurs et modèles d'IA. Ils sont gérés par un administrateur.",
+      "personal_override_hint": "Ajoutez un fournisseur personnel pour remplacer la configuration héritée de votre compte."
     },
     "notifications_surface_moved": "Les préférences de notification se trouvent dans le Centre de notifications.",
     "notifications_surface_link": "Ouvrir les paramètres de notification",
@@ -2855,7 +2906,12 @@
     "nav_section_content_integrations": "Contenu et intégrations",
     "nav_section_instance": "Instance",
     "nav_section_content": "Contenu",
-    "nav_section_integrations": "Intégrations"
+    "nav_section_integrations": "Intégrations",
+    "cost_global_title": "Données et coûts du système",
+    "cost_scope_global": "Tous les locataires",
+    "cost_scope_tenant": "Locataire actuel",
+    "cost_global_notice": "Vue en lecture seule à l'échelle de l'instance. Les remplacements de prix restent limités au locataire et se gèrent depuis la page Données et coûts de chaque locataire.",
+    "nav_notifications": "Notifications"
   },
   "account": {
     "title": "Mon compte",
@@ -3059,7 +3115,11 @@
     "editor_size": "Taille",
     "example_left_ventricle": "Ventricule gauche",
     "crop_upload_first": "Importez d’abord une image source pour la recadrer.",
-    "current_image_saved": "Image actuelle (recadrage enregistré)"
+    "current_image_saved": "Image actuelle (recadrage enregistré)",
+    "atlas_empty_title": "Aucune figure corporelle pour l'instant",
+    "atlas_empty_description": "Ajoutez votre première figure pour commencer à placer des marqueurs anatomiques.",
+    "atlas_add_first": "Ajouter une première figure",
+    "atlas_delete_failed": "Impossible de supprimer la figure."
   },
   "notifications": {
     "center": "Centre de notifications",
@@ -3071,7 +3131,6 @@
     "debug_body": "Les notifications sont diffusées en temps réel via une connexion WebSocket dédiée à chaque utilisateur. L’envoi vers vos appareils utilise Web Push (VAPID) — activez cette option ci-dessus.",
     "rules_tab": "Règles des biomarqueurs",
     "admin_tab": "Administration",
-    "settings_tab": "Paramètres",
     "sources_label": "Sources",
     "channels_label": "Canaux",
     "per_integration_label": "Par intégration",
@@ -3168,7 +3227,15 @@
     "unknown_error": "Erreur inconnue",
     "push_active": "Notifications push activées",
     "enable_push": "Activer les notifications push",
-    "settings_subtitle": "Choisissez comment et quand Health Assistant vous notifie."
+    "settings_subtitle": "Choisissez comment et quand Health Assistant vous notifie.",
+    "push_status": {
+      "checking": "Vérification…",
+      "not_supported": "Non pris en charge",
+      "not_registered": "Non enregistré",
+      "subscribed": "Abonné",
+      "not_subscribed": "Non abonné",
+      "error": "Erreur"
+    }
   },
   "catalogs": {
     "scope_all": "Tout",
@@ -3372,7 +3439,8 @@
     "import_from_url": "Importer depuis une URL",
     "upload_ontology_hint": "Importez directement un fichier JSON compilé d’ontologie personnalisée.",
     "drop_file": "Cliquez ou faites glisser un fichier pour l’importer",
-    "json_only": "Format JSON uniquement"
+    "json_only": "Format JSON uniquement",
+    "relations_count": "{{count}} relations"
   },
   "setup": {
     "patient": {
@@ -4000,7 +4068,13 @@
     "stale": "Inconnue (absente du système de fichiers)",
     "capabilities": "Fonctionnalités déclarées",
     "toggleSuccess": "Intégration {{domain}} mise à jour.",
-    "toggleAria": "Disponibilité globale"
+    "toggleAria": "Disponibilité globale",
+    "enabled_status": "Activé",
+    "disabled_status": "Désactivé",
+    "toggle_enabled_aria": "{{domain}} est activé globalement",
+    "toggle_disabled_aria": "{{domain}} est désactivé globalement",
+    "confirm_disable_title": "Désactiver l'intégration globale ?",
+    "confirm_disable_message": "La désactivation de {{domain}} le retire pour tous les locataires."
   },
   "seed_sources": {
     "catalog": {
@@ -4515,12 +4589,13 @@
   "documents": {
     "loading_scan": "Chargement de l’examen clinique",
     "loading_document": "Chargement du document sécurisé",
-    "load_failed": "Impossible de charger le contenu du fichier.",
+    "load_failed": "Impossible de charger ce document.",
     "decrypting": "Déchiffrement du contenu…",
     "preview_unavailable": "Aperçu indisponible pour ce type de fichier.",
     "select_category": "Sélectionnez une catégorie…",
     "ocr_hint": "Résultats OCR et extraction du texte du document",
-    "no_matches": "Aucun document ne correspond aux critères."
+    "no_matches": "Aucun document ne correspond aux critères.",
+    "delete_confirm": "Supprimer ce document ? Cette action est irréversible."
   },
   "notice": {
     "zh_hant": {
@@ -4576,7 +4651,7 @@
     "delete_failed": "Impossible de supprimer la persona.",
     "confirm_name": "Saisissez « {{name}} » pour confirmer.",
     "confirm_mismatch": "Le nom ne correspond pas.",
-    "result_count": "{{shown}} sur {{total}} affichées",
+    "result_count": "{{from}}–{{to}} sur {{total}} affichées",
     "previous_page": "Page précédente",
     "next_page": "Page suivante",
     "page_of": "Page {{page}} sur {{total}}",

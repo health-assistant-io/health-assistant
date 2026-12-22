@@ -5,11 +5,12 @@ import { ChevronRight, Info, Edit2, ExternalLink, Calendar } from 'lucide-react'
 import { ClinicalEvent } from '../../services/clinicalEventService';
 import { getEventIcon, getEventStatusBadge } from '../../utils/clinicalEventUtils';
 import { CardStyles } from '../../utils/cardStyles';
+import { ListRow } from '../shared/ListRow';
 
 import { uiLocale } from '../../lib/dateFormats';
 interface Props {
   event: ClinicalEvent;
-  variant?: 'default' | 'compact' | 'badge';
+  variant?: 'default' | 'compact' | 'badge' | 'row';
   isSelected?: boolean;
   onClick?: () => void;
   readOnly?: boolean;
@@ -111,6 +112,50 @@ export const ClinicalEventCard: React.FC<Props> = ({
       >
         {content}
       </Link>
+    );
+  }
+
+  if (variant === 'row') {
+    return (
+      <ListRow onClick={onClick} isSelected={isSelected} className={className}>
+        <div className="flex min-w-0 items-center gap-3">
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: (event.type_details?.color || '#64748b') + '18', color: event.type_details?.color || '#64748b' }}
+          >
+            {getEventIcon(event.type_details?.slug || '', 'h-5 w-5')}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-dark-muted">
+                {event.type_details?.name}
+              </span>
+              <span className="text-[11px] text-gray-400 dark:text-dark-muted">
+                {event.onset_date ? new Date(event.onset_date).toLocaleDateString(uiLocale()) : t('common.unknown_start')}
+              </span>
+              {getEventStatusBadge(event.status, t, true)}
+            </div>
+            <h4 className={`${CardStyles.title(isSelected)} truncate`}>{event.title}</h4>
+            {event.description && (
+              <p className="truncate text-xs text-gray-500 dark:text-dark-muted">{event.description}</p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); navigate(`/events/${event.id}`); }}
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-500 hover:text-blue-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted"
+                title={t('common.details')}
+                aria-label={t('common.details')}
+              >
+                <ExternalLink className="h-4 w-4" />
+              </button>
+            )}
+            <ChevronRight className="h-4 w-4 text-gray-300 dark:text-dark-border" aria-hidden="true" />
+          </div>
+        </div>
+      </ListRow>
     );
   }
 

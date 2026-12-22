@@ -19,6 +19,7 @@ import { useUIStore } from '../../store/slices/uiSlice';
 import { useAuthStore } from '../../store/slices/authSlice';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
+import { apiDetail } from '../../api/axios';
 
 const ROLE_OPTIONS: { value: UserRole; label: string; color: string }[] = [
   { value: 'SYSTEM_ADMIN', label: 'common.role_system_admin', color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
@@ -33,6 +34,9 @@ function UserManagement() {
   const [users, setUsers] = useState<UserType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
 
   const [createFormData, setCreateFormData] = useState({
     email: '',
@@ -45,10 +49,11 @@ function UserManagement() {
 
   const fetchUsers = async () => {
     try {
+      setLoadError(null);
       const data = await listUsers();
       setUsers(data);
     } catch (err) {
-      console.error('Failed to fetch users:', err);
+      setLoadError(apiDetail(err) || t('admin.load_users_failed'));
     }
   };
 
@@ -63,6 +68,9 @@ function UserManagement() {
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    setCreateError(null);
     try {
       const payload: any = { ...createFormData };
       if (currentUser?.tenant_id) {
@@ -73,15 +81,19 @@ function UserManagement() {
       await fetchUsers();
       setIsCreateModalOpen(false);
       setCreateFormData({ email: '', password: '', role: 'USER' });
+      toast.success(t('admin.user_created'));
     } catch (err) {
-      console.error('Failed to create user:', err);
-      alert('Failed to create user. Email might already be taken.');
+      const detail = apiDetail(err) || t('admin.user_create_failed');
+      setCreateError(detail);
+      toast.error(detail);
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleDeleteUser = (user: UserType) => {
     if (user.id === currentUser?.id) {
-      alert(t('admin.cannot_delete_self'));
+      toast.error(t('admin.cannot_delete_self'));
       return;
     }
 
@@ -95,7 +107,7 @@ function UserManagement() {
           await deleteUser(user.id);
           fetchUsers();
         } catch (err) {
-          console.error('Failed to delete user:', err);
+          toast.error(apiDetail(err) || t('admin.delete_user_failed'));
         }
       }
     });
@@ -155,7 +167,7 @@ function UserManagement() {
             className="flex items-center space-x-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none font-bold active:scale-95"
           >
             <UserPlus className="w-4 h-4" />
-            <span>{t('admin.invite_user')}</span>
+            <span>{t('admin.add_user')}</span>
           </button>
         }
       />
@@ -173,6 +185,27 @@ function UserManagement() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
+              {loadError && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-10 text-center">
+                    <p role="alert" className="mb-3 text-sm font-semibold text-red-600">{loadError}</p>
+                    <button
+                      type="button"
+                      onClick={() => { setIsLoading(true); void fetchUsers().finally(() => setIsLoading(false)); }}
+                      className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      {t('common.retry', { defaultValue: 'Retry' })}
+                    </button>
+                  </td>
+                </tr>
+              )}
+              {!loadError && users.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-10 text-center text-sm text-gray-500">
+                    {t('admin.no_users')}
+                  </td>
+                </tr>
+              )}
               {users.map((user) => (
                 <tr key={user.id} className="hover:bg-gray-50/30 dark:hover:bg-dark-bg/30 transition-colors group">
                   <td className="px-6 py-4">
@@ -263,7 +296,10 @@ function UserManagement() {
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-modal p-4 animate-in fade-in duration-200">
           <div className="bg-white dark:bg-dark-surface rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="px-8 py-6 border-b border-gray-100 dark:border-dark-border flex justify-between items-center bg-gray-50/50 dark:bg-dark-bg/50">
-              <h2 className="text-xl font-bold text-brand-navy dark:text-dark-text">{t('admin.invite_user')}</h2>
+              <div>
+                <h2 className="text-xl font-bold text-brand-navy dark:text-dark-text">{t('admin.add_user')}</h2>
+                <p className="mt-1 text-xs text-gray-500">{t('admin.create_user_subtitle')}</p>
+              </div>
               <button onClick={() => setIsCreateModalOpen(false)} className="p-2 hover:bg-gray-100 dark:hover:bg-dark-border rounded-full transition-colors text-gray-400">
                 <X className="w-5 h-5" />
               </button>
@@ -271,7 +307,7 @@ function UserManagement() {
 
             <form onSubmit={handleCreateUser} className="p-8 space-y-4">
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Email Address</label>
+                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.email_address')}</label>
                 <input
                   type="email"
                   required
@@ -283,7 +319,7 @@ function UserManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Temporary Password</label>
+                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.temporary_password')}</label>
                 <input
                   type="password"
                   required
@@ -295,7 +331,7 @@ function UserManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Role</label>
+                <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.role')}</label>
                 <select
                   className="w-full px-5 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-2xl outline-hidden focus:ring-2 focus:ring-blue-500/20 dark:text-dark-text"
                   value={createFormData.role}
@@ -307,6 +343,12 @@ function UserManagement() {
                 </select>
               </div>
 
+              {createError && (
+                <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+                  {createError}
+                </p>
+              )}
+
               <div className="pt-6 flex space-x-3">
                 <button
                   type="button"
@@ -317,10 +359,11 @@ function UserManagement() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-3 bg-brand-cyan text-white rounded-xl hover:bg-brand-cyan-hover transition-all font-bold flex items-center justify-center space-x-2 shadow-lg shadow-blue-200 dark:shadow-none"
+                  disabled={creating}
+                  className="flex-1 px-4 py-3 bg-brand-cyan text-white rounded-xl hover:bg-brand-cyan-hover transition-all font-bold flex items-center justify-center space-x-2 shadow-lg shadow-blue-200 dark:shadow-none disabled:opacity-60"
                 >
                   <Save className="w-4 h-4" />
-                  <span>{t('common.save')}</span>
+                  <span>{creating ? t('common.saving') : t('common.save')}</span>
                 </button>
               </div>
             </form>

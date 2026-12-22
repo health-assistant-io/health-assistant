@@ -53,7 +53,6 @@ export const allergyScopeFacet: FacetDefinition<CatalogItem> = {
 
 export const catalogAllergyFacets: FacetDefinition<CatalogItem>[] = [
   allergyCategoryFacet,
-  allergyScopeFacet,
 ];
 
 // ── Vaccine ──────────────────────────────────────────────────────────────
@@ -91,9 +90,7 @@ export const medicationScopeFacet: FacetDefinition<CatalogItem> = {
   },
 };
 
-export const catalogMedicationFacets: FacetDefinition<CatalogItem>[] = [
-  medicationScopeFacet,
-];
+export const catalogMedicationFacets: FacetDefinition<CatalogItem>[] = [];
 
 // ── Concept ──────────────────────────────────────────────────────────────
 

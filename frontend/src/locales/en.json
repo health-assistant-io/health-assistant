@@ -217,7 +217,11 @@
     "remove_named": "Remove {{name}}",
     "all_day": "All day",
     "app_name": "Health Assistant",
-    "care_directory": "Care Directory"
+    "care_directory": "Care Directory",
+    "unit": "Unit",
+    "another_patient": "another patient",
+    "viewing_other_patient": "Viewing record for {{name}}",
+    "switch_patient": "Switch to this patient"
   },
   "nav": {
     "close_sidebar": "Close sidebar",
@@ -255,7 +259,6 @@
     "add_card": "Add Card",
     "save_layout": "Save Layout",
     "edit_layout": "Edit Dashboard Layout",
-    "layout_name_prompt": "Enter layout name:",
     "delete_layout_confirm": "Are you sure you want to delete this layout?",
     "cards": {
       "biomarker_stats": "Biomarker Stats",
@@ -309,7 +312,21 @@
       "no_anomalies": "No anomalies detected",
       "no_anomalies_desc": "All biomarkers within expected patterns"
     },
-    "create_from_template": "Create from Template"
+    "create_from_template": "Create from Template",
+    "enter_new_layout_name": "Enter a new layout name",
+    "set_as_default": "Set as default",
+    "generate_smart_overview": "Generate Smart Overview",
+    "generate_smart_vitals": "Generate Smart Vitals",
+    "generate_smart_clinical": "Generate Smart Clinical",
+    "generate_smart_compact": "Generate Smart Compact",
+    "duplicate_layout": "Duplicate Layout",
+    "rename_layout": "Rename Layout",
+    "patient_not_found": "Patient not found. Please ensure the patient exists in the system.",
+    "layout_not_found": "Layout not found.",
+    "layout_save_failed": "Could not save the layout.",
+    "layout_name_label": "Layout name",
+    "smart_overview_name": "Smart Overview",
+    "toggle_sparkline": "Toggle Sparkline"
   },
   "patients": {
     "directory": "Patients Directory",
@@ -402,7 +419,8 @@
       "take_photo": "Take Photo",
       "take_photo_desc": "Capture a photo with the camera",
       "edit_details_desc": "Edit date, category, doctors and notes",
-      "category": "Category"
+      "category": "Category",
+      "failed_add_category": "Failed to create category"
     },
     "extraction": {
       "blocked_title": "Extraction blocked",
@@ -504,7 +522,7 @@
     "title": "Allergies",
     "info_text": "Active allergies, intolerances, and adverse reactions for this patient. Resolved and historical entries are listed below.",
     "active": "Active",
-    "add_record": "Add Allergy",
+    "add_record": "Record Allergy",
     "no_allergies": "No known allergies or intolerances recorded.",
     "uncategorized": "Uncategorized",
     "clinical_timeline": "Clinical Timeline",
@@ -540,8 +558,8 @@
       "editing_record_for": "Editing record for"
     },
     "patient_allergies_for": "Allergies for {{name}}",
-    "open_catalog": "Open Catalog",
-    "add_allergy": "Add Allergy",
+    "open_catalog": "Manage in Catalogs",
+    "add_allergy": "Record Allergy",
     "active_allergies": "Active allergies",
     "no_allergies_found": "No allergies found",
     "try_adjusting_filters": "Try adjusting filters or add a new allergy.",
@@ -587,7 +605,8 @@
         "prompt": "How is the severity of a \"{{name}}\" allergy typically assessed, and what monitoring or management plan would you recommend?"
       }
     },
-    "high_criticality": "high"
+    "high_criticality": "high",
+    "no_typical_reactions": "No typical reactions recorded for this allergen."
   },
   "examinations": {
     "title": "Examinations",
@@ -679,7 +698,8 @@
     "upload_no_patient": "Please select a patient from the top navigation bar before saving an examination.",
     "upload_failed": "Upload failed. Please try again.",
     "upload_doctor_add_failed": "Failed to add doctor to system.",
-    "upload_category_failed": "Failed to create category"
+    "upload_category_failed": "Failed to create category",
+    "upload_offline_draft": "You are offline. New uploads need a connection; your notes were saved as a draft."
   },
   "biomarkers": {
     "title": "Biomarkers",
@@ -736,7 +756,6 @@
     "longitudinal_trend": "Longitudinal Trend",
     "clinical_significance": "Clinical Significance",
     "no_clinical_info": "No clinical information available",
-    "add_to_catalog": "Add to Catalog Now",
     "known_aliases": "Known Aliases & Synonyms",
     "patient_snapshot": "Patient Snapshot",
     "clinical_reference": "Clinical Reference",
@@ -783,15 +802,13 @@
       "subtitle": "Manual Entry",
       "button": "Log Reading",
       "button_mobile": "Log",
-      "empty_cta": "Log the first reading",
       "measured_at": "Measurement Date",
       "method": "Method (optional)",
       "method_placeholder": "e.g. Fingerstick, Home BP cuff, Lab draw",
       "saved_for": "Reading saved for {{name}}",
       "saved_default": "Reading saved",
       "save_error": "Failed to save reading",
-      "telemetry_disabled": "Telemetry metrics can only be populated by device sync",
-      "manual_entry_label": "Manual Entry"
+      "telemetry_disabled": "Telemetry metrics can only be populated by device sync"
     },
     "ref_range": "Ref",
     "edit_reading": {
@@ -900,7 +917,12 @@
       "agp_bin_tooltip": "{{range}} — readings: {{readings}}, median: {{median}} {{unit}}",
       "agp_chart_aria": "Ambulatory Glucose Profile chart across 24 hours: p10 to p90 outer band, p25 to p75 inner band and median p50 line.",
       "disclaimer": "Informational summary statistics from stored glucose readings, not a diagnosis or treatment recommendation."
-    }
+    },
+    "source_manual": "Manual",
+    "add_clinical_description": "Add clinical description",
+    "add_clinical_description_hint": "Add clinical significance and interpretation notes in the template catalog.",
+    "high": "High",
+    "low": "Low"
   },
   "biomarker_catalog": {
     "title": "Biomarker Catalog",
@@ -955,7 +977,9 @@
     "clinical_text": "Clinical Text",
     "view_raw_ocr": "View OCR Raw Data",
     "repository": "Documents",
-    "link_examination": "Link an examination…"
+    "link_examination": "Link an examination…",
+    "demo_mock_badge": "Demo mock document",
+    "source_file": "Source file"
   },
   "medications": {
     "info_text": "Active prescriptions and past medications for this patient. Switch between compact list, timeline, and calendar views to see dosing schedules and history.",
@@ -985,7 +1009,7 @@
     "ai_reprocess": "AI Reprocess",
     "reprocessing": "Reprocessing...",
     "back_to_catalog": "Back to Catalog",
-    "open_catalog": "Open Catalog",
+    "open_catalog": "Manage in Catalogs",
     "ai_actions_title": "Medication AI Assistant",
     "ai_actions": {
       "explain": {
@@ -1030,7 +1054,7 @@
     "daily": "Daily",
     "remove_record": "Remove Medication Record",
     "remove_record_confirm": "Are you sure you want to remove the record for {{name}}?",
-    "add_drug": "Add Drug",
+    "add_drug": "Record Medication",
     "modal": {
       "update_title": "Update Medication",
       "new_title": "Record New Medication",
@@ -1115,12 +1139,17 @@
     "reminder_pick_day": "Choose at least one day.",
     "reminder_notification_title": "Medication reminder: {{name}}",
     "reminder_notification_body": "It is time to take {{name}}.",
-    "loading_details": "Loading medication details..."
+    "loading_details": "Loading medication details...",
+    "discontinue_globally_confirm_title": "Discontinue this medication for all patients?",
+    "discontinue_globally_confirm_message": "Mark every active prescription for this catalog medication as discontinued.",
+    "discontinue_globally_success": "Active prescriptions were marked as discontinued.",
+    "discontinue_globally_failed": "Could not discontinue the medication.",
+    "link_failed": "Could not link the examination."
   },
   "vaccinations": {
     "patient_vaccinations_for": "Immunization records for {{name}}",
-    "open_catalog": "Open Catalog",
-    "add_vaccine": "Add Vaccine",
+    "open_catalog": "Manage in Catalogs",
+    "add_vaccine": "Record Vaccination",
     "open_in_catalog": "Open in Catalog",
     "immunization_history": "Immunization History",
     "other_records": "Other Records",
@@ -1570,7 +1599,6 @@
     "days": "day(s)",
     "weeks": "week(s)",
     "months": "month(s)",
-    "ongoing": "Ongoing",
     "freq": {
       "daily": "Daily",
       "weekly": "Weekly",
@@ -1744,12 +1772,18 @@
     "overview": "Event Overview",
     "no_description": "No detailed narrative provided for this event.",
     "recent_activity": "Recent Activity",
-    "connected_visits": "Connected Visits",
+    "connected_visits": "Related Clinical Visits",
     "select_to_preview": "Select an event to preview",
-    "subtitle": "Global Health Events",
+    "subtitle": "Health Events",
     "intensity_low": "Mild",
     "intensity_high": "Severe",
-    "add_to_event": "Add to event"
+    "add_to_event": "Add to event",
+    "put_on_hold": "Put on hold",
+    "mark_resolved": "Mark resolved",
+    "reactivate": "Reactivate",
+    "status_updated": "Status updated.",
+    "status_update_failed": "Could not update the status.",
+    "trigger": "Trigger"
   },
   "organizations": {
     "title": "Medical Facilities",
@@ -1793,7 +1827,6 @@
     "user_management": "People & Access",
     "user_management_subtitle": "Manage family members, staff, and access levels",
     "users": "Users",
-    "invite_user": "Invite Person",
     "user": "User",
     "role": "Role",
     "status": "Status",
@@ -2008,7 +2041,22 @@
     "tenant_no_audit": "No audit entries",
     "tenant_filter_action_placeholder": "Filter by action (e.g. tenant.update)",
     "oauth_secret_once": "The client_secret is shown only once after creation. Store it securely — you will need it to call POST /api/v1/oauth/token.",
-    "catalog_import": "Catalog import"
+    "catalog_import": "Catalog import",
+    "add_user": "Add user",
+    "create_user_subtitle": "Creates an account with a temporary password.",
+    "email_address": "Email address",
+    "temporary_password": "Temporary password",
+    "role_scope_system": "Global",
+    "role_scope_tenant": "Tenant",
+    "tenant_label": "Tenant",
+    "confirm_system_admin": "Type {{email}} to confirm granting System Administrator.",
+    "confirm_system_admin_mismatch": "The typed email does not match this account.",
+    "no_users": "No users found",
+    "load_users_failed": "Could not load users.",
+    "user_created": "User account created.",
+    "user_create_failed": "Could not create the user account.",
+    "delete_user_failed": "Could not delete the user.",
+    "role_update_detail_failed": "Could not update the role."
   },
   "access": {
     "accept": "Accept",
@@ -2411,7 +2459,10 @@
       "task_decision_default": "Default decision",
       "close": "Close",
       "subtitle": "Manage AI models, providers and task assignments",
-      "tools_subtitle": "Agent behavior and tool capabilities"
+      "tools_subtitle": "Agent behavior and tool capabilities",
+      "inherited_org_title": "Inherited from your organization",
+      "inherited_org_hint": "Your organization provides these AI providers and models. They are managed by an administrator.",
+      "personal_override_hint": "Add a personal provider to override the inherited configuration for your account."
     },
     "notifications_source_system": "System notifications",
     "notifications_source_system_desc": "Notifications generated by the platform itself (sync results, backups, account events).",
@@ -2567,7 +2618,12 @@
     "nav_section_content_integrations": "Content & Integrations",
     "nav_section_instance": "Instance",
     "nav_section_content": "Content",
-    "nav_section_integrations": "Integrations"
+    "nav_section_integrations": "Integrations",
+    "cost_global_title": "System Data & Cost",
+    "cost_scope_global": "All tenants",
+    "cost_scope_tenant": "Current tenant",
+    "cost_global_notice": "Instance-wide read-only view. Price overrides remain tenant-scoped and are managed from each tenant's Data & cost page.",
+    "nav_notifications": "Notifications"
   },
   "account": {
     "title": "My Account",
@@ -2771,7 +2827,11 @@
     "editor_size": "Size",
     "example_left_ventricle": "Left ventricle",
     "crop_upload_first": "Upload a source image first to crop it.",
-    "current_image_saved": "Current image (saved crop)"
+    "current_image_saved": "Current image (saved crop)",
+    "atlas_empty_title": "No body figures yet",
+    "atlas_empty_description": "Add your first figure to begin placing anatomy markers.",
+    "atlas_add_first": "Add first figure",
+    "atlas_delete_failed": "Could not delete the figure."
   },
   "notifications": {
     "center": "Notification Center",
@@ -2783,7 +2843,6 @@
     "debug_body": "Notifications stream over a live per-user WebSocket. Push delivery to your devices uses Web Push (VAPID) — enable it above.",
     "rules_tab": "Biomarker Rules",
     "admin_tab": "Admin",
-    "settings_tab": "Settings",
     "sources_label": "Sources",
     "channels_label": "Channels",
     "per_integration_label": "Per integration",
@@ -2880,7 +2939,15 @@
     "unknown_error": "Unknown error",
     "push_active": "Push Active",
     "enable_push": "Enable Push",
-    "settings_subtitle": "Choose how and when Health Assistant notifies you."
+    "settings_subtitle": "Choose how and when Health Assistant notifies you.",
+    "push_status": {
+      "checking": "Checking…",
+      "not_supported": "Not supported",
+      "not_registered": "Not registered",
+      "subscribed": "Subscribed",
+      "not_subscribed": "Not subscribed",
+      "error": "Error"
+    }
   },
   "catalogs": {
     "scope_all": "All",
@@ -3084,7 +3151,8 @@
     "import_from_url": "Import from URL",
     "upload_ontology_hint": "Upload a custom compiled JSON ontology file directly.",
     "drop_file": "Click or drag file to upload",
-    "json_only": "JSON format only"
+    "json_only": "JSON format only",
+    "relations_count": "{{count}} relations"
   },
   "setup": {
     "patient": {
@@ -3840,7 +3908,13 @@
     "stale": "Unknown (not on filesystem)",
     "capabilities": "Declared capabilities",
     "toggleSuccess": "Integration {{domain}} updated.",
-    "toggleAria": "Global availability"
+    "toggleAria": "Global availability",
+    "enabled_status": "Enabled",
+    "disabled_status": "Disabled",
+    "toggle_enabled_aria": "{{domain}} is enabled globally",
+    "toggle_disabled_aria": "{{domain}} is disabled globally",
+    "confirm_disable_title": "Disable global integration?",
+    "confirm_disable_message": "Disabling {{domain}} removes it for every tenant."
   },
   "seed_sources": {
     "catalog": {
@@ -4503,12 +4577,13 @@
   "documents": {
     "loading_scan": "Loading clinical scan",
     "loading_document": "Loading secure document",
-    "load_failed": "Failed to load file content.",
+    "load_failed": "Could not load this document.",
     "decrypting": "Decrypting content...",
     "preview_unavailable": "Preview not available for this file type.",
     "select_category": "Select category...",
     "ocr_hint": "OCR results and text extraction from document",
-    "no_matches": "No documents found matching the criteria."
+    "no_matches": "No documents found matching the criteria.",
+    "delete_confirm": "Delete this document? This action cannot be undone."
   },
   "notice": {
     "zh_hant": {
@@ -4564,7 +4639,7 @@
     "delete_failed": "Could not delete the persona.",
     "confirm_name": "Type “{{name}}” to confirm.",
     "confirm_mismatch": "The name does not match.",
-    "result_count": "Showing {{shown}} of {{total}}",
+    "result_count": "Showing {{from}}–{{to}} of {{total}}",
     "previous_page": "Previous page",
     "next_page": "Next page",
     "page_of": "Page {{page}} of {{total}}",

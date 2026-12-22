@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../../utils/auth', () => ({
   validateSession: vi.fn(),
   clearAuthData: vi.fn(async () => undefined),
+  clearSessionState: vi.fn(async () => undefined),
 }));
 
 // The access mirror (ADR 0054) — observe hydrate/clear wiring, not HTTP.

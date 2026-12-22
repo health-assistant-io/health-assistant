@@ -10,7 +10,7 @@ import remarkGfm from 'remark-gfm';
 
 import LineChart from '../charts/LineChart';
 import { BiomarkerObservation } from '../../types/biomarker';
-import { getStatusColorClass, isAbnormal, formatUnit, formatBiomarkerValue } from '../../utils/biomarkerUtils';
+import { getStatusColorClass, isAbnormal, formatUnit, formatBiomarkerValue, computeStatus } from '../../utils/biomarkerUtils';
 import { Perspective } from '../../hooks/useBiomarkers';
 import { useBiomarkerPrecisionProfile } from '../../hooks/useBiomarkerPrecision';
 import { UnmappedBiomarkerMenu } from './UnmappedBiomarkerMenu';
@@ -94,19 +94,24 @@ export const BiomarkerList = React.memo(({
 
   // Helper to resolve active data based on mode
   const getActiveData = (marker: BiomarkerObservation) => {
-    if (activeDataMode === 'raw') {
-      return {
-        value: marker.value.raw,
-        unit: marker.unit.rawSymbol,
-        referenceRange: marker.referenceRange.raw || marker.referenceRange,
-        isNormalized: false
-      };
-    }
+    const range = activeDataMode === 'raw'
+      ? (marker.referenceRange.raw || marker.referenceRange)
+      : (marker.referenceRange.standard || marker.referenceRange);
+    const value = activeDataMode === 'raw'
+      ? marker.value.raw
+      : (marker.value.normalized ?? marker.value.raw);
+    const unit = activeDataMode === 'raw'
+      ? marker.unit.rawSymbol
+      : (marker.unit.normalizedSymbol || marker.unit.rawSymbol);
+    const status = marker.valueType === 'state'
+      ? marker.interpretation
+      : computeStatus(value, range?.min, range?.max, marker.interpretation);
     return {
-      value: marker.value.normalized ?? marker.value.raw,
-      unit: marker.unit.normalizedSymbol || marker.unit.rawSymbol,
-      referenceRange: marker.referenceRange.standard || marker.referenceRange,
-      isNormalized: true
+      value,
+      unit,
+      status,
+      referenceRange: range,
+      isNormalized: activeDataMode !== 'raw',
     };
   };
 
@@ -124,8 +129,8 @@ export const BiomarkerList = React.memo(({
 
         // Specialized sorting for different keys
         if (sortConfig.key === 'status') {
-          aValue = isAbnormal(a.interpretation) ? 1 : 0;
-          bValue = isAbnormal(b.interpretation) ? 1 : 0;
+          aValue = isAbnormal(aData.status) ? 1 : 0;
+          bValue = isAbnormal(bData.status) ? 1 : 0;
         } else if (sortConfig.key === 'displayName') {
           aValue = a.displayName.toLowerCase();
           bValue = b.displayName.toLowerCase();
@@ -225,7 +230,7 @@ export const BiomarkerList = React.memo(({
     const changeColor = change > 0 ? 'text-red-500' : (change < 0 ? 'text-green-500' : 'text-gray-500');
     
     // UI Logic for icons and value colors
-    const status = marker.interpretation.toLowerCase();
+    const status = active.status.toLowerCase();
     const isHigh = status.includes('high') || status === 'h';
     const isLow = status.includes('low') || status === 'l';
     const isNormal = !isHigh && !isLow;
@@ -308,7 +313,7 @@ export const BiomarkerList = React.memo(({
               </div>
             )}
             <span className={`mt-1 text-[8px] font-black uppercase tracking-tighter ${isHigh ? 'text-red-500' : isLow ? 'text-blue-500' : 'text-gray-300'}`}>
-              {marker.interpretation}
+              {active.status}
             </span>
           </div>
         </div>
@@ -389,7 +394,7 @@ export const BiomarkerList = React.memo(({
     const changeStr = change > 0 ? `+${change.toFixed(1)}%` : `${change.toFixed(1)}%`;
     
     // UI Logic for icons and value colors
-    const status = marker.interpretation.toLowerCase();
+    const status = active.status.toLowerCase();
     const isHigh = status.includes('high') || status === 'h';
     const isLow = status.includes('low') || status === 'l';
 
@@ -451,7 +456,7 @@ export const BiomarkerList = React.memo(({
               <CheckCircle2 className="w-5 h-5 text-green-200 dark:text-green-800/30 mr-2" />
             )}
            <span className={`text-[10px] font-bold uppercase tracking-wider ${isHigh ? 'text-red-600' : isLow ? 'text-blue-600' : 'text-gray-400'}`}>
-              {marker.interpretation}
+              {active.status}
            </span>
         </div>
 
@@ -478,7 +483,7 @@ export const BiomarkerList = React.memo(({
             <LineChart 
               data={dataPts} 
               height="100%" 
-              color={!isAbnormal(marker.interpretation) ? '#3b82f6' : '#ef4444'} 
+              color={!isAbnormal(active.status) ? '#3b82f6' : '#ef4444'} 
               referenceRange={{
                 min: active.referenceRange.min,
                 max: active.referenceRange.max
@@ -595,21 +600,21 @@ export const BiomarkerList = React.memo(({
                      </td>
                     <td className="px-8 py-5 whitespace-nowrap">
                        <div className="flex items-center space-x-1">
-                          <span className={`text-lg font-black ${isAbnormal(m.interpretation) ? 'text-red-600' : 'text-blue-600 dark:text-blue-400'}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
+                          <span className={`text-lg font-black ${isAbnormal(active.status) ? 'text-red-600' : 'text-blue-600 dark:text-blue-400'}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
                            <span className="text-[10px] font-bold text-gray-400 lowercase">{formatUnit(active.unit)}</span>
                        </div>
                     </td>
                     <td className="px-8 py-5 whitespace-nowrap">
                       <div className="flex items-center">
-                        {m.interpretation.toLowerCase().includes('high') || m.interpretation.toLowerCase() === 'h' ? (
+                        {active.status.toLowerCase().includes('high') || active.status.toLowerCase() === 'h' ? (
                           <ArrowUpCircle className="w-4 h-4 text-red-500 mr-2" />
-                        ) : m.interpretation.toLowerCase().includes('low') || m.interpretation.toLowerCase() === 'l' ? (
+                        ) : active.status.toLowerCase().includes('low') || active.status.toLowerCase() === 'l' ? (
                           <ArrowDownCircle className="w-4 h-4 text-blue-500 mr-2" />
                         ) : (
                           <CheckCircle2 className="w-4 h-4 text-green-200 dark:text-green-800/30 mr-2" />
                         )}
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(m.interpretation) ? (m.interpretation.toLowerCase().includes('high') ? 'text-red-600' : 'text-blue-600') : 'text-gray-400'}`}>
-                          {m.interpretation}
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(active.status) ? (active.status.toLowerCase().includes('high') ? 'text-red-600' : 'text-blue-600') : 'text-gray-400'}`}>
+                          {active.status}
                         </span>
                       </div>
                     </td>
@@ -623,7 +628,7 @@ export const BiomarkerList = React.memo(({
                                 value: activeDataMode === 'raw' ? (d.raw_value || d.value) : d.value 
                               })) || []}
                               height="100%"
-                              color={!isAbnormal(m.interpretation) ? '#3b82f6' : '#ef4444'}
+                              color={!isAbnormal(active.status) ? '#3b82f6' : '#ef4444'}
                               hideAxes={true}
                               hideTooltip={false}
                               unit={formatUnit(active.unit)}

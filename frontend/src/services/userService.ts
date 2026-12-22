@@ -99,6 +99,7 @@ export interface User {
   email: string;
   role: UserRole;
   tenant_id: string;
+  is_active?: boolean;
   mfa_enabled?: boolean;
   mfa_enforced?: boolean;
   settings: {

@@ -40,11 +40,16 @@ export const BiomarkerInfoTab: React.FC<BiomarkerInfoTabProps> = ({ biomarker })
           <p className="text-gray-400 font-bold uppercase tracking-widest text-xs">
             {t('biomarkers.no_clinical_info')}
           </p>
+          <p className="mt-2 max-w-md text-xs text-gray-500 dark:text-dark-muted">
+            {t('biomarkers.add_clinical_description_hint', {
+              defaultValue: 'Add clinical significance and interpretation notes in the template catalog.',
+            })}
+          </p>
           <Link
             to={`/catalogs?type=biomarker&item=${biomarker.id}`}
             className="mt-4 text-blue-600 font-bold hover:underline text-sm uppercase tracking-tighter"
           >
-            {t('biomarkers.add_to_catalog')}
+            {t('biomarkers.add_clinical_description', { defaultValue: 'Add clinical description' })}
           </Link>
         </div>
       )}

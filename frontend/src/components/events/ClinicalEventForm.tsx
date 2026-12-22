@@ -151,6 +151,7 @@ import {
   defaultStatusForKind,
 } from '../../utils/clinicalEventForm';
 import { ScheduleKind } from '../../services/clinicalEventService';
+import { apiDetail } from '../../api/axios';
 
 const buildInitialFormData = () => ({
   title: '',
@@ -185,6 +186,7 @@ export const ClinicalEventForm = forwardRef<ClinicalEventFormHandle, ClinicalEve
     ref
   ) {
     const { t, i18n } = useTranslation();
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [types, setTypes] = useState<ClinicalEventType[]>([]);
     const [categories, setCategories] = useState<ClinicalEventCategory[]>([]);
@@ -399,6 +401,7 @@ export const ClinicalEventForm = forwardRef<ClinicalEventFormHandle, ClinicalEve
       if (e) e.preventDefault();
       if (loading || !formData.title || !selectedTypeId) return;
       setLoading(true);
+      setSaveError(null);
       try {
         // Flatten the recurrence sub-object to the top-level keys the adapter
         // reads (`event_metadata.frequency` / `interval` / `days_of_week` /
@@ -425,7 +428,7 @@ export const ClinicalEventForm = forwardRef<ClinicalEventFormHandle, ClinicalEve
         };
         await onSubmit(payload);
       } catch (err) {
-        console.error('ClinicalEventForm submit failed', err);
+        setSaveError(apiDetail(err) || t('common.error'));
       } finally {
         setLoading(false);
       }
@@ -503,6 +506,11 @@ export const ClinicalEventForm = forwardRef<ClinicalEventFormHandle, ClinicalEve
 
     return (
       <form id={formId} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        {saveError && (
+          <div role="alert" className="mx-8 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+            {saveError}
+          </div>
+        )}
 
         {/* Phase 8f: 2-step flow. Step 1 = type picker (categories grid).
             Step 2 = the actual form. Mutually exclusive — picker replaces

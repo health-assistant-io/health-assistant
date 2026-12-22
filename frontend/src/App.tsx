@@ -264,7 +264,7 @@ function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/setup/wizard" element={<RoleSetupWizard />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/calendar" element={<CalendarPage />} />

@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 import { 
   Pill, 
   ChevronLeft, 
@@ -63,6 +65,7 @@ function MedicationDetail() {
   const navigate = useNavigate();
   const { currentPatient } = usePatientStore();
   const setCurrentMedicationId = useUIStore(state => state.setCurrentMedicationId);
+  const showConfirmation = useUIStore(state => state.showConfirmation);
   
   const [medication, setMedication] = useState<MedicationCatalogEntry | null>(null);
   const [usage, setUsage] = useState<MedicationUsage[]>([]);
@@ -93,6 +96,7 @@ function MedicationDetail() {
   // Edit state
   const [isEditing, setIsEditing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [discontinuing, setDiscontinuing] = useState(false);
   const [reprocessing, setReprocessing] = useState(false);
   const [formData, setFormData] = useState<Partial<MedicationCatalogEntry>>({});
   const [newSideEffect, setNewSideEffect] = useState('');
@@ -147,6 +151,32 @@ function MedicationDetail() {
     }
   };
 
+  const handleDiscontinueGlobally = () => {
+    if (!medicationId) return;
+    showConfirmation({
+      title: t('medications.discontinue_globally_confirm_title'),
+      message: t('medications.discontinue_globally_confirm_message'),
+      confirmLabel: t('medications.discontinue_globally'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        setDiscontinuing(true);
+        try {
+          const active = usage.filter((u) => {
+            const status = String(u.medication.status || '').toLowerCase();
+            return status === 'active' || status === 'on-hold' || status === 'intended' || status === 'draft';
+          });
+          await Promise.all(active.map((u) => updatePatientMedication(u.medication.id, { status: 'inactive' as any })));
+          toast.success(t('medications.discontinue_globally_success'));
+          await loadData();
+        } catch (err) {
+          toast.error(apiDetail(err) || t('medications.discontinue_globally_failed'));
+        } finally {
+          setDiscontinuing(false);
+        }
+      },
+    });
+  };
+
   const handleToggleEdit = () => {
     if (isEditing) {
       setFormData(medication || {});
@@ -174,7 +204,7 @@ function MedicationDetail() {
       }
     } catch (error) {
       console.error('Failed to link examination:', error);
-      alert('Failed to link examination');
+      toast.error(apiDetail(error) || t('medications.link_failed'));
     }
   };
 
@@ -187,7 +217,7 @@ function MedicationDetail() {
       setIsEditing(false);
     } catch (error) {
       console.error('Failed to update medication:', error);
-      alert(t('medications.failed_save'));
+      toast.error(apiDetail(error) || t('medications.failed_save'));
     } finally {
       setSubmitting(false);
     }
@@ -202,7 +232,7 @@ function MedicationDetail() {
       setFormData(updated);
     } catch (error) {
       console.error('Failed to reprocess medication:', error);
-      alert(t('common.error'));
+      toast.error(apiDetail(error) || t('common.error'));
     } finally {
       setReprocessing(false);
     }
@@ -571,7 +601,7 @@ function MedicationDetail() {
                                   </span>
                                </td>
                                <td className="px-6 py-5 text-xs text-gray-500 dark:text-dark-muted font-medium italic">
-                                 {record.reason || 'No indication recorded'}
+                                 {record.reason || t('medications.no_indications')}
                                </td>
                             </tr>
                           ))}
@@ -652,8 +682,13 @@ function MedicationDetail() {
                   <p className="text-xs text-rose-700 dark:text-rose-300 font-medium mb-6 leading-relaxed">
                     {t('medications.management_actions_desc')}
                   </p>
-                  <button className="w-full py-3 bg-white dark:bg-dark-surface border border-rose-200 dark:border-rose-800 text-rose-600 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all shadow-xs">
-                    {t('medications.discontinue_globally')}
+                  <button
+                    type="button"
+                    onClick={handleDiscontinueGlobally}
+                    disabled={discontinuing}
+                    className="w-full py-3 bg-white dark:bg-dark-surface border border-rose-200 dark:border-rose-800 text-rose-600 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-rose-600 hover:text-white transition-all shadow-xs disabled:opacity-60"
+                  >
+                    {discontinuing ? t('common.saving') : t('medications.discontinue_globally')}
                   </button>
                </div>
             </div>

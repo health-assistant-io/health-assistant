@@ -20,6 +20,8 @@ import { DatePicker } from '../../components/ui/DatePicker';
 import { FormModal } from '../../components/ui/FormModal';
 import { SetupChecklistCard } from '../../components/setup/SetupChecklistCard';
 import { PatientAccessPanel } from '../../components/patients/PatientAccessPanel';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 type PatientDetailTab = 'overview' | 'access';
 
@@ -84,7 +86,7 @@ function PatientDetail() {
           navigate('/patients');
         } catch (err) {
           console.error('Failed to delete patient:', err);
-          alert(t('patients.failed_delete'));
+          toast.error(apiDetail(err) || t('patients.failed_delete'));
         }
       }
     });

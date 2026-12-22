@@ -42,7 +42,7 @@ export const RangeGaugeCard = React.forwardRef((props: any, ref: any) => {
   const value = latestPoint?.value;
 
   const interpretation = React.useMemo(() => {
-    if (!latestPoint) return 'Normal';
+    if (!latestPoint) return 'Empty';
     const mockObs: any = {
       value: { raw: latestPoint.value },
       interpretation: latestPoint.status || 'Normal',
@@ -164,13 +164,30 @@ export const RangeGaugeCard = React.forwardRef((props: any, ref: any) => {
 
           <div className="flex items-center justify-between w-full mt-1 text-[9px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
             <span>{min != null ? formatBiomarkerValue(min, precisionProfile) : '--'}</span>
-            <span className="text-green-500">{t('biomarkers.normal', { defaultValue: 'Normal' })}</span>
+            <span className={interpretation === 'High' ? 'text-red-500' : interpretation === 'Low' ? 'text-blue-500' : 'text-gray-500 dark:text-dark-muted'}>{interpretation === 'High' ? t('biomarkers.high', { defaultValue: 'High' }) : interpretation === 'Low' ? t('biomarkers.low', { defaultValue: 'Low' }) : interpretation === 'Normal' ? t('biomarkers.normal', { defaultValue: 'Normal' }) : t('common.no_data')}</span>
             <span>{max != null ? formatBiomarkerValue(max, precisionProfile) : '--'}</span>
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center text-gray-400 text-sm">
-          {selectedBiomarker ? t('common.loading', { defaultValue: 'Loading...' }) : t('dashboard.config.select_biomarker')}
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-gray-500 dark:text-dark-muted">
+          <span className="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-gray-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+            {t('common.no_data')}
+          </span>
+          {selectedBiomarker && !isEditMode && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/biomarkers/details/${selectedBiomarker}`);
+              }}
+              className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+            >
+              {t('biomarkers.log_reading.button')}
+            </button>
+          )}
+          {isEditMode && (
+            <span>{t('dashboard.config.select_biomarker')}</span>
+          )}
         </div>
       )}
 

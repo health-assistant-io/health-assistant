@@ -172,6 +172,12 @@ pnpm run build
 
 # Lint check
 pnpm run lint
+
+# UX viewport/a11y matrix (0020 W1; advisory CI job until HITL-UX-08)
+# Requires the demo API/app running with HA_DEMO_EMAIL / HA_DEMO_PASSWORD set.
+pnpm run test:ux -- --grep "@baseline"
+pnpm run test:ux:negative
+pnpm run test:ux:mutate
 ```
 
 ### Brand assets

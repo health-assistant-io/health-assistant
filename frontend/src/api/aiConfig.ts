@@ -229,6 +229,8 @@ export const isDecisionSlot = (taskType: string): boolean => isDecisionTask(task
 export interface AIConfigSummary {
   providers: AIProvider[];
   models: AIModel[];
+  inherited_providers?: AIProvider[];
+  inherited_models?: AIModel[];
   task_assignments: AITaskAssignment[];
   /** Registry-keyed: one entry per resolved task (plan 4 W1 — no per-task
    *  fields to drift when a task is added). */
@@ -482,7 +484,9 @@ export interface EffectiveAIPrice {
 }
 
 export interface AIPricesResponse {
-  tenant_id: string;
+  tenant_id: string | null;
+  scope?: 'tenant' | 'global';
+  overrides_omitted?: boolean;
   overrides: AIPriceOverride[];
   effective: EffectiveAIPrice[];
 }
@@ -515,9 +519,15 @@ export interface AIPriceOverrideInput {
   metering?: 'tokens' | 'input_only' | 'output_only';
 }
 
-export async function getAIPrices(tenantId?: string): Promise<AIPricesResponse> {
+export async function getAIPrices(
+  tenantId?: string,
+  scope?: 'tenant' | 'global',
+): Promise<AIPricesResponse> {
+  const params: Record<string, string> = {};
+  if (scope) params.scope = scope;
+  if (tenantId && scope !== 'global') params.tenant_id = tenantId;
   const response = await api.get<AIPricesResponse>('/ai/prices', {
-    params: tenantId ? { tenant_id: tenantId } : undefined,
+    params: Object.keys(params).length ? params : undefined,
   });
   return response.data;
 }
@@ -534,9 +544,11 @@ export async function deleteAIPrice(id: string): Promise<void> {
 export async function getAICosts(
   windowDays = 30,
   tenantId?: string,
+  scope?: 'tenant' | 'global',
 ): Promise<AICostsResponse> {
-  const response = await api.get<AICostsResponse>('/ai/usage/costs', {
-    params: { window_days: windowDays, ...(tenantId ? { tenant_id: tenantId } : {}) },
-  });
+  const params: Record<string, string | number> = { window_days: windowDays };
+  if (scope) params.scope = scope;
+  if (tenantId && scope !== 'global') params.tenant_id = tenantId;
+  const response = await api.get<AICostsResponse>('/ai/usage/costs', { params });
   return response.data;
 }

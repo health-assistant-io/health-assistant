@@ -6,6 +6,7 @@ import {
   type Tenant,
 } from '../../services/tenantService';
 import { useAccessStore } from './accessSlice';
+import { clearSessionState } from '../../utils/auth';
 
 /**
  * Tenant-switch state for SYSTEM_ADMIN.
@@ -74,7 +75,9 @@ export const useTenantSwitchStore = create<TenantSwitchState>()(
         } finally {
           set({ switched: false, originalTenantId: null, scopedTenant: null, pendingRestore: false });
         }
-        // Back on the admin's own session — re-mirror its permission set.
+        // Back on the admin's own session — wipe tenant-bound patient/offline state.
+        await clearSessionState();
+        useTenantSwitchStore.getState().clear();
         useAccessStore.getState().hydrate();
       },
 
@@ -125,6 +128,8 @@ export const useTenantSwitchStore = create<TenantSwitchState>()(
  */
 export async function performTenantSwitch(tenantId: string): Promise<Tenant> {
   const result = await apiSwitchIntoTenant(tenantId);
+  // Session boundary: wipe old patient context, offline queue/drafts and caches.
+  await clearSessionState();
   // Record the switch state for the banner / exit button.
   useTenantSwitchStore.getState().enterTenant(result.tenant, result.original_tenant_id);
   // The scoped session can carry a different role + tenant — re-mirror the

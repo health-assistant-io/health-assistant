@@ -12,6 +12,8 @@ import { useUIStore } from '../../store/slices/uiSlice';
 import AllergyCard from '../../components/allergies/AllergyCard';
 import { AllergyModal } from '../../components/patients/AllergyModal';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ListSurface } from '../../components/shared/ListSurface';
+import { ListRow } from '../../components/shared/ListRow';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
@@ -190,20 +192,21 @@ function AllergyList() {
                 </h2>
                 <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border"></div>
               </div>
-              <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6' : 'space-y-4'}>
-                {activeAllergies.map(a => (
-                  <AllergyCard
-                    key={a.id}
-                    allergy={a}
-                    onEdit={() => {
-                      setSelectedAllergy(a);
-                      setIsModalOpen(true);
-                    }}
-                    onDelete={() => handleDelete(a)}
-                    compact={viewMode === 'list'}
-                  />
-                ))}
-              </div>
+              {viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {activeAllergies.map(a => (
+                    <AllergyCard key={a.id} allergy={a} onEdit={() => { setSelectedAllergy(a); setIsModalOpen(true); }} onDelete={() => handleDelete(a)} compact={false} />
+                  ))}
+                </div>
+              ) : (
+                <ListSurface>
+                  {activeAllergies.map(a => (
+                    <ListRow key={a.id} bare>
+                      <AllergyCard allergy={a} onEdit={() => { setSelectedAllergy(a); setIsModalOpen(true); }} onDelete={() => handleDelete(a)} compact={true} />
+                    </ListRow>
+                  ))}
+                </ListSurface>
+              )}
             </div>
           )}
 
@@ -216,20 +219,21 @@ function AllergyList() {
                 </h2>
                 <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border"></div>
               </div>
-              <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6' : 'space-y-4'}>
-                {otherAllergies.map(a => (
-                  <AllergyCard
-                    key={a.id}
-                    allergy={a}
-                    onEdit={() => {
-                      setSelectedAllergy(a);
-                      setIsModalOpen(true);
-                    }}
-                    onDelete={() => handleDelete(a)}
-                    compact={viewMode === 'list'}
-                  />
-                ))}
-              </div>
+              {viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {otherAllergies.map(a => (
+                    <AllergyCard key={a.id} allergy={a} onEdit={() => { setSelectedAllergy(a); setIsModalOpen(true); }} onDelete={() => handleDelete(a)} compact={false} />
+                  ))}
+                </div>
+              ) : (
+                <ListSurface>
+                  {otherAllergies.map(a => (
+                    <ListRow key={a.id} bare>
+                      <AllergyCard allergy={a} onEdit={() => { setSelectedAllergy(a); setIsModalOpen(true); }} onDelete={() => handleDelete(a)} compact={true} />
+                    </ListRow>
+                  ))}
+                </ListSurface>
+              )}
             </div>
           )}
         </div>

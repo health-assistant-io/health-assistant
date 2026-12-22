@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, Activity, ExternalLink, Pill, FileText, FlaskConical } from 'lucide-react';
+import { Check, Activity, ExternalLink, Pill, FileText, FlaskConical, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { DynamicIcon } from '../ui/DynamicIcon';
 import { ActiveTaskBadge } from '../ui/ActiveTaskBadge';
@@ -8,8 +8,11 @@ import { getExamCategory, getCategoryStyles, stripHtml } from '../../utils/exami
 import { AssociatedEvents } from '../events/AssociatedEvents';
 import { TaskProgressIndicator } from '../ui/TaskProgressIndicator';
 import { CardStyles } from '../../utils/cardStyles';
+import { ListRow } from '../shared/ListRow';
 
 import { uiLocale } from '../../lib/dateFormats';
+import { diagnosisChipClass } from '../../utils/diagnosisChips';
+import { formatDoctorName } from '../../utils/doctorName';
 interface Doctor {
   id: string;
   name: string;
@@ -51,7 +54,7 @@ interface Props {
   showTechnicalDetails?: boolean;
   showExternalLink?: boolean;
   showOpenButton?: boolean;
-  variant?: 'default' | 'compact';
+  variant?: 'default' | 'compact' | 'row';
   categoryIconOnly?: boolean;
   allowEventInteraction?: boolean;
 }
@@ -82,7 +85,7 @@ export const ExaminationCard: React.FC<Props> = ({
       return examination.organization.name;
     }
     if (examination.doctors?.length! > 0) {
-      return `${t('doctors.dr')} ${examination.doctors![0].name}${examination.doctors!.length > 1 ? ' +' : ''}`;
+      return `${formatDoctorName(examination.doctors![0].name, t('doctors.dr'))}${examination.doctors!.length > 1 ? ' +' : ''}`;
     }
     return t('examinations.clinical_examination');
   };
@@ -92,7 +95,7 @@ export const ExaminationCard: React.FC<Props> = ({
       return examination.organization.name;
     }
     if (examination.doctors?.length! > 0) {
-      return `${t('doctors.dr')} ${examination.doctors![0].name}`;
+      return formatDoctorName(examination.doctors![0].name, t('doctors.dr'));
     }
     return t('examinations.clinical_examination');
   };
@@ -165,6 +168,100 @@ export const ExaminationCard: React.FC<Props> = ({
     );
   }
 
+  if (variant === 'row') {
+    const rowTitle = getTitle();
+    return (
+      <ListRow onClick={onClick} isSelected={isSelected} className={className}>
+        <div className="flex min-w-0 items-start gap-3">
+          {(isEditMode || isSelectable) && (
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 shrink-0 rounded-sm border-gray-300 text-blue-600"
+              checked={isSelected}
+              readOnly
+              onClick={(e) => { e.stopPropagation(); onSelectToggle?.(examination.id); }}
+            />
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className={CardStyles.date(isSelected)}>
+                {examination.examination_date ? new Date(examination.examination_date).toLocaleDateString(uiLocale()) : t('common.unknown_date')}
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: styles.style?.color }} title={category}>
+                {examination.category_concept?.icon && <DynamicIcon icon={examination.category_concept.icon as any} className="h-3.5 w-3.5" />}
+                {!categoryIconOnly ? category : null}
+              </span>
+              <ActiveTaskBadge />
+            </div>
+            <h4 className={`${CardStyles.title(isSelected)} mt-0.5 truncate`}>{rowTitle}</h4>
+            {examination.diagnoses && examination.diagnoses.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {examination.diagnoses.slice(0, 2).map((diagnosis, idx) => (
+                  <span key={idx} className={`inline-block rounded-md border px-2 py-0.5 text-[10px] font-bold ${diagnosisChipClass(diagnosis)}`}>
+                    {diagnosis}
+                  </span>
+                ))}
+                {examination.diagnoses.length > 2 && (
+                  <span className="inline-block rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    +{examination.diagnoses.length - 2}
+                  </span>
+                )}
+              </div>
+            )}
+            {(examination.notes || !hasData) && (
+              <p className={CardStyles.description}>{examination.notes ? stripHtml(examination.notes) : t('examinations.no_notes')}</p>
+            )}
+            {hasData && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                {examination.observations && examination.observations.length > 0 && (
+                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    <FlaskConical className="mr-1 h-3 w-3 text-blue-500" />{examination.observations.length}
+                  </span>
+                )}
+                {examination.medications && examination.medications.length > 0 && (
+                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    <Pill className="mr-1 h-3 w-3 text-purple-500" />{examination.medications.length}
+                  </span>
+                )}
+                {examination.document_statuses && examination.document_statuses.length > 0 && (
+                  <span className="flex items-center rounded-md border border-gray-100 bg-gray-50 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
+                    <FileText className="mr-1 h-3 w-3 text-orange-500" />{examination.document_statuses.length}
+                  </span>
+                )}
+              </div>
+            )}
+            {showTechnicalDetails && (
+              <div className="mt-1.5">
+                <TaskProgressIndicator
+                  examinationId={examination.id}
+                  examinationStatus={examination.extraction_status}
+                  examinationProgress={examination.extraction_progress}
+                  errorMessage={examination.error_message}
+                  documents={examination.document_statuses}
+                  compact={true}
+                />
+              </div>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {showOpenButton && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); navigate(`/examinations/${examination.id}`); }}
+                className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-gray-100 bg-white text-gray-500 hover:text-blue-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted"
+                title={t('common.details')}
+                aria-label={t('common.details')}
+              >
+                <ExternalLink className="h-4 w-4" />
+              </button>
+            )}
+            <ChevronRight className="h-4 w-4 text-gray-300 dark:text-dark-border" aria-hidden="true" />
+          </div>
+        </div>
+      </ListRow>
+    );
+  }
+
   return (
     <div 
       className={`${CardStyles.container(isSelected, isEditMode || isSelectable)} shrink-0 ${className}`} 
@@ -232,7 +329,7 @@ export const ExaminationCard: React.FC<Props> = ({
           {examination.diagnoses && examination.diagnoses.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1 mb-2">
               {examination.diagnoses.slice(0, 2).map((diagnosis, idx) => (
-                <span key={idx} className="inline-block px-2 py-0.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-[10px] font-bold rounded-md border border-red-100 dark:border-red-800">
+                <span key={idx} className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-md border ${diagnosisChipClass(diagnosis)}`}>
                   {diagnosis}
                 </span>
               ))}

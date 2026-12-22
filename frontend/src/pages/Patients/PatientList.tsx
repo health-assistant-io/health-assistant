@@ -11,6 +11,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
 import { PatientFormWizard } from '../../components/patients/PatientFormWizard';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 function Patients() {
   const { t } = useTranslation();
@@ -82,7 +84,7 @@ function Patients() {
       navigate(`/patients/${patientId}`);
     } catch (err) {
       console.error('Failed to link patient:', err);
-      alert(t('patients.failed_link'));
+      toast.error(apiDetail(err) || t('patients.failed_link'));
     } finally {
       setLinkingId(null);
     }
@@ -105,7 +107,7 @@ function Patients() {
           await fetchPatients();
         } catch (err) {
           console.error('Failed to delete patient:', err);
-          alert(t('patients.failed_delete'));
+          toast.error(apiDetail(err) || t('patients.failed_delete'));
         }
       }
     });
@@ -264,10 +266,6 @@ function Patients() {
                     <ChevronRight className="w-3 h-3 ml-1" />
                   </button>
                 )}
-                <div className="flex -space-x-2">
-                  <div className="w-6 h-6 rounded-full bg-blue-500 border-2 border-white dark:border-dark-surface flex items-center justify-center text-[10px] text-white font-bold">DR</div>
-                  <div className="w-6 h-6 rounded-full bg-green-500 border-2 border-white dark:border-dark-surface flex items-center justify-center text-[10px] text-white font-bold">NS</div>
-                </div>
               </div>
             </div>
           ))}

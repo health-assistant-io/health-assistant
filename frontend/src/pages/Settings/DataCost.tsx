@@ -14,17 +14,18 @@ export const DataCost: React.FC<DataCostProps> = ({ scope = 'tenant' }) => {
   const { t } = useTranslation();
   const { user } = useAuthStore();
   const tenantId = user?.tenant_id;
+  const isGlobal = scope === 'global';
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={scope === 'global' ? 'System Data & Cost' : 'Data & Cost'}
-        subtitle="AI call spend, unpriced calls and the prices used at call time"
+        title={isGlobal ? t('settings.cost_global_title') : t('settings.cost_title')}
+        subtitle={t('settings.cost_intro')}
         icon={<Coins className="w-8 h-8" />}
       />
-      {tenantId ? (
+      {isGlobal || tenantId ? (
         <div className="bg-white dark:bg-dark-surface rounded-lg shadow-sm p-6 mb-20">
-          <DataCostTab tenantId={tenantId} />
+          <DataCostTab tenantId={isGlobal ? undefined : tenantId} scope={scope} />
         </div>
       ) : (
         <p className="text-sm text-gray-500">{t('settings.cost_select_tenant')}</p>

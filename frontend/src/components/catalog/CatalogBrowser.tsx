@@ -379,12 +379,13 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                     </span>
                   ) : null}
                   {(updated || relCount !== null) && (
-                    <span className="block text-[11px] text-gray-400 mt-1.5">
-                      {updated && <>{t('catalogs.updated_ago', 'Updated')} {updated}</>}
-                      {updated && relCount ? ' · ' : ''}
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-400">
+                      {updated && <span className="whitespace-nowrap">{t('catalogs.updated_ago', 'Updated')} {updated}</span>}
+                      {updated && relCount !== null && <span aria-hidden="true">·</span>}
                       {relCount !== null && (
-                        <span className="inline-flex items-center gap-0.5">
-                          <GitBranch className="w-3 h-3" /> {relCount}
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <GitBranch className="w-3 h-3" aria-hidden="true" />
+                          {t('catalogs.relations_count', { count: relCount, defaultValue: '{{count}} relations' })}
                         </span>
                       )}
                     </span>
@@ -480,10 +481,12 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                 </div>
                 <div className="flex items-end justify-between gap-2 pt-2 mt-1 border-t border-gray-100 dark:border-gray-700/60">
                   <div className="flex items-center gap-2 text-[11px] text-gray-400 min-w-0">
-                    {updated && <span className="truncate">{t('catalogs.updated_ago', 'Updated')} {updated}</span>}
+                    {updated && <span className="truncate whitespace-nowrap">{t('catalogs.updated_ago', 'Updated')} {updated}</span>}
+                    {updated && relCount !== null && <span aria-hidden="true">·</span>}
                     {relCount !== null && (
-                      <span className="inline-flex items-center gap-0.5 shrink-0">
-                        <GitBranch className="w-3 h-3" /> {relCount}
+                      <span className="inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                        <GitBranch className="w-3 h-3" aria-hidden="true" />
+                        {t('catalogs.relations_count', { count: relCount, defaultValue: '{{count}} relations' })}
                       </span>
                     )}
                   </div>

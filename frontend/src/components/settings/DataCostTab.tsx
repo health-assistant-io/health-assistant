@@ -23,7 +23,7 @@ function perMillion(micros: number): string {
 
 const WINDOWS = [7, 30, 90] as const;
 
-export function DataCostTab({ tenantId }: { tenantId?: string }) {
+export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string; scope?: 'tenant' | 'global' }) {
   const { t } = useTranslation();
   const [costs, setCosts] = useState<AICostsResponse | null>(null);
   const [prices, setPrices] = useState<AIPricesResponse | null>(null);
@@ -31,6 +31,7 @@ export function DataCostTab({ tenantId }: { tenantId?: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
+  const isGlobal = scope === 'global';
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     model: '',
@@ -45,8 +46,8 @@ export function DataCostTab({ tenantId }: { tenantId?: string }) {
     setError('');
     try {
       const [costData, priceData] = await Promise.all([
-        getAICosts(windowDays, tenantId),
-        getAIPrices(tenantId),
+        getAICosts(windowDays, tenantId, scope),
+        getAIPrices(tenantId, scope),
       ]);
       setCosts(costData);
       setPrices(priceData);
@@ -55,7 +56,7 @@ export function DataCostTab({ tenantId }: { tenantId?: string }) {
     } finally {
       setLoading(false);
     }
-  }, [tenantId, windowDays, t]);
+  }, [tenantId, scope, windowDays, t]);
 
   useEffect(() => {
     void load();
@@ -112,8 +113,12 @@ export function DataCostTab({ tenantId }: { tenantId?: string }) {
     <div className="space-y-6" data-testid="ai-data-cost">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
-            <Coins className="h-5 w-5" />{t('settings.cost_title')}</h2>
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+            <Coins className="h-5 w-5" />{t('settings.cost_title')}
+            <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+              {isGlobal ? t('settings.cost_scope_global') : t('settings.cost_scope_tenant')}
+            </span>
+          </h2>
           <p className="mt-1 max-w-2xl text-sm text-gray-500">
             {t('settings.cost_intro')}
           </p>
@@ -190,6 +195,11 @@ export function DataCostTab({ tenantId }: { tenantId?: string }) {
         </table>
       </div>
 
+      {isGlobal ? (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+          {t('settings.cost_global_notice')}
+        </div>
+      ) : (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('settings.cost_overrides')}</h3>
@@ -294,6 +304,7 @@ export function DataCostTab({ tenantId }: { tenantId?: string }) {
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }

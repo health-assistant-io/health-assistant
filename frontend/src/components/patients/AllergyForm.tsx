@@ -1,3 +1,4 @@
+import { apiDetail } from '../../api/axios';
 import React, { useState, useEffect, forwardRef, useImperativeHandle, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -117,6 +118,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
   ) {
     const { t } = useTranslation();
     const [selection, setSelection] = useState<CatalogSelection[]>([]);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [links, setLinks] = useState<CatalogSelection[]>([]);
 
@@ -233,6 +235,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
       if (e) e.preventDefault();
       if (loading || (!allergy && selection.length === 0)) return;
       setLoading(true);
+      setSaveError(null);
 
       try {
         const payload: AllergyFormPayload = {
@@ -261,7 +264,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
 
         await onSubmit(payload);
       } catch (err) {
-        console.error('Failed to save allergy form', err);
+        setSaveError(apiDetail(err) || t('common.error'));
       } finally {
         setLoading(false);
       }
@@ -290,6 +293,11 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
     return (
       <form id={formId} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+          {saveError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+              {saveError}
+            </div>
+          )}
           {/* Substance selection */}
           {!allergy && (
             <div className="space-y-4">

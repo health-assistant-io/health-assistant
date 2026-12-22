@@ -13,7 +13,7 @@ describe('catalogFacetRegistry', () => {
   });
 
   it('returns allergy facets for "allergy"', () => {
-    expect(getFacetsForType('allergy').map((f) => f.id)).toEqual(['category', 'scope']);
+    expect(getFacetsForType('allergy').map((f) => f.id)).toEqual(['category']);
   });
 
   it('returns vaccine facets for "vaccine"', () => {
@@ -21,7 +21,7 @@ describe('catalogFacetRegistry', () => {
   });
 
   it('returns medication facets for "medication"', () => {
-    expect(getFacetsForType('medication').map((f) => f.id)).toEqual(['scope']);
+    expect(getFacetsForType('medication').map((f) => f.id)).toEqual([]);
   });
 
   it('returns concept facets for "concept"', () => {

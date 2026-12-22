@@ -17,7 +17,10 @@
     "capture:ui": "node ../scripts/ui-capture/capture.mjs",
     "capture:ui:gallery": "node ../scripts/ui-capture/capture.mjs --gallery-only",
     "capture:ui:headed": "node ../scripts/ui-capture/capture.mjs --headed",
-    "build:image": "tsc -p tsconfig.build.json && vite build"
+    "build:image": "tsc -p tsconfig.build.json && vite build",
+    "test:ux": "playwright test --config playwright.ux.config.ts",
+    "test:ux:negative": "playwright test --config playwright.ux.config.ts --grep @negative",
+    "test:ux:mutate": "node e2e/run-mutate.mjs"
   },
   "engines": {
     "node": ">=26"
@@ -66,6 +69,8 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/jest-dom": "^8.0.0",

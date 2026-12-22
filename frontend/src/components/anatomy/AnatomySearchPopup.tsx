@@ -3,6 +3,7 @@ import { Search, ChevronDown, Activity, Heart, Brain, Layers, Box, Zap } from 'l
 import { useTranslation } from 'react-i18next';
 import { anatomyService } from '../../services/anatomyService';
 import type { AnatomyStructure, AnatomyCategory } from '../../types/anatomy';
+import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 interface Props {
   selectedId?: string;
@@ -150,7 +151,7 @@ export const AnatomySearchPopup: React.FC<Props> = ({
               {CATEGORY_ICONS[selected.category]}
               <span className="font-bold">{selected.name}</span>
               <span className="text-[9px] bg-gray-100 dark:bg-dark-bg px-1.5 py-0.5 rounded-sm text-gray-400 font-medium">
-                {t(`anatomy.categories.${selected.category}`)}
+                {anatomyCategoryLabel(t, selected)}
               </span>
             </>
           ) : (
@@ -214,7 +215,7 @@ export const AnatomySearchPopup: React.FC<Props> = ({
                     )}
                   </div>
                   <span className="text-[9px] text-gray-400 uppercase tracking-tighter">
-                    {t(`anatomy.categories.${s.category}`)}
+                    {anatomyCategoryLabel(t, s)}
                   </span>
                 </div>
               ))

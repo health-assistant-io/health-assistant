@@ -22,8 +22,11 @@ import { listPatients, updatePatient } from '../../services/patientService';
 import { listDoctors, updateDoctor } from '../../services/doctorService';
 import { getTenant, Tenant } from '../../services/tenantService';
 import { useUIStore } from '../../store/slices/uiSlice';
+import { useAccessStore } from '../../store/slices/accessSlice';
+import { apiDetail } from '../../api/axios';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { formatDoctorName } from '../../utils/doctorName';
 
 const ROLE_OPTIONS: { value: UserRole; label: string; color: string }[] = [
   { value: 'SYSTEM_ADMIN', label: 'common.role_system_admin', color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
@@ -37,6 +40,8 @@ function UserDetail() {
   const { userId } = useParams<{ userId: string }>();
   const navigate = useNavigate();
   const showConfirmation = useUIStore(state => state.showConfirmation);
+  const callerRoles = useAccessStore(state => state.roles);
+  const callerIsSystemAdmin = callerRoles.includes('SYSTEM_ADMIN');
 
   const [user, setUser] = useState<User | null>(null);
   const [tenant, setTenant] = useState<Tenant | null>(null);
@@ -49,6 +54,8 @@ function UserDetail() {
   const [targetRole, setTargetRole] = useState<UserRole>('USER');
   const [isEditingRole, setIsEditingRole] = useState(false);
   const [savingRole, setSavingRole] = useState(false);
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [confirmElevation, setConfirmElevation] = useState('');
 
   // Linking modal
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
@@ -95,17 +102,29 @@ function UserDetail() {
     }
   };
 
+  const needsSystemAdminConfirmation =
+    !!user && targetRole === 'SYSTEM_ADMIN' && user.role !== 'SYSTEM_ADMIN';
+  const confirmationMatches =
+    !needsSystemAdminConfirmation || confirmElevation.trim().toLowerCase() === user?.email.toLowerCase();
+
   const handleSaveRole = async () => {
     if (!user) return;
+    if (needsSystemAdminConfirmation && !confirmationMatches) {
+      setRoleError(t('admin.confirm_system_admin_mismatch'));
+      return;
+    }
     setSavingRole(true);
+    setRoleError(null);
     try {
       const updated = await updateUser(user.id, { role: targetRole });
       setUser(updated);
       setIsEditingRole(false);
+      setConfirmElevation('');
       toast.success(t('admin.role_updated'));
     } catch (err) {
-      console.error('Failed to update access level:', err);
-      toast.error(t('admin.role_update_failed'));
+      const detail = apiDetail(err);
+      setRoleError(detail || t('admin.role_update_detail_failed'));
+      toast.error(detail || t('admin.role_update_failed'));
     } finally {
       setSavingRole(false);
     }
@@ -114,8 +133,14 @@ function UserDetail() {
   const handleCancelEditRole = () => {
     if (!user) return;
     setTargetRole(user.role);
+    setRoleError(null);
+    setConfirmElevation('');
     setIsEditingRole(false);
   };
+
+  const availableRoleOptions = ROLE_OPTIONS.filter(
+    (option) => option.value !== 'SYSTEM_ADMIN' || callerIsSystemAdmin,
+  );
 
   const handleUnlink = async (type: 'patient' | 'doctor', recordId: string) => {
     showConfirmation({
@@ -231,8 +256,8 @@ function UserDetail() {
                   <Database className="w-4 h-4 text-gray-400" />
                 </div>
                 <div>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">Installation</p>
-                  <p className="font-bold text-sm text-gray-700 dark:text-dark-text">{tenant?.name || 'Unknown'}</p>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{t('admin.tenant_label')}</p>
+                  <p className="font-bold text-sm text-gray-700 dark:text-dark-text">{tenant?.name || t('common.unknown')}</p>
                 </div>
               </div>
 
@@ -241,8 +266,10 @@ function UserDetail() {
                   <ShieldCheck className="w-4 h-4 text-gray-400" />
                 </div>
                 <div>
-                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">Status</p>
-                  <p className="font-bold text-sm text-green-600 uppercase">Active</p>
+                  <p className="text-[9px] font-black uppercase tracking-widest text-gray-400">{t('admin.status')}</p>
+                  <p className={`font-bold text-sm uppercase ${user.is_active === false ? 'text-red-600' : 'text-green-600'}`}>
+                    {user.is_active === false ? t('common.inactive') : t('common.active')}
+                  </p>
                 </div>
               </div>
             </div>
@@ -274,7 +301,7 @@ function UserDetail() {
             ) : (
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-2">
-                  {ROLE_OPTIONS.map((option) => (
+                  {availableRoleOptions.map((option) => (
                     <button
                       key={option.value}
                       type="button"
@@ -291,7 +318,7 @@ function UserDetail() {
                         </div>
                         <div>
                           <p className="font-bold text-sm text-brand-navy dark:text-dark-text">{t(option.label)}</p>
-                          <p className="text-[9px] text-gray-500 uppercase tracking-widest font-black">Scope: {option.value.includes('SYSTEM') ? 'Global' : 'Tenant'}</p>
+                          <p className="text-[9px] text-gray-500 uppercase tracking-widest font-black">{option.value === 'SYSTEM_ADMIN' ? t('admin.role_scope_system') : t('admin.role_scope_tenant')}</p>
                         </div>
                       </div>
                       {targetRole === option.value && (
@@ -302,6 +329,31 @@ function UserDetail() {
                     </button>
                   ))}
                 </div>
+
+                {needsSystemAdminConfirmation && (
+                  <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+                    <label className="block text-xs font-bold text-amber-900 dark:text-amber-200" htmlFor="confirm-system-admin">
+                      {t('admin.confirm_system_admin', { email: user.email })}
+                    </label>
+                    <input
+                      id="confirm-system-admin"
+                      type="text"
+                      autoComplete="off"
+                      value={confirmElevation}
+                      onChange={(e) => { setConfirmElevation(e.target.value); setRoleError(null); }}
+                      className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-amber-700 dark:bg-dark-bg dark:text-dark-text"
+                    />
+                    {confirmElevation.length > 0 && !confirmationMatches && (
+                      <p className="text-xs font-semibold text-red-600">{t('admin.confirm_system_admin_mismatch')}</p>
+                    )}
+                  </div>
+                )}
+
+                {roleError && (
+                  <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+                    {roleError}
+                  </p>
+                )}
 
                 <div className="flex space-x-2 pt-2">
                   <button
@@ -315,7 +367,7 @@ function UserDetail() {
                   <button
                     type="button"
                     onClick={handleSaveRole}
-                    disabled={savingRole}
+                    disabled={savingRole || (needsSystemAdminConfirmation && !confirmationMatches)}
                     className="flex-1 px-3 py-2 bg-brand-cyan text-white rounded-xl hover:bg-brand-cyan-hover transition-all font-bold flex items-center justify-center space-x-2 text-sm"
                   >
                     <Save className="w-4 h-4" />
@@ -410,7 +462,7 @@ function UserDetail() {
                              <Stethoscope className="w-6 h-6" />
                           </div>
                           <div>
-                            <p className="font-bold text-brand-navy dark:text-dark-text">Dr. {doctor.name}</p>
+                            <p className="font-bold text-brand-navy dark:text-dark-text">{formatDoctorName(doctor.name, t('doctors.dr'))}</p>
                             <p className="text-[10px] text-gray-500 uppercase font-black tracking-widest">{doctor.specialty || 'General Practitioner'}</p>
                           </div>
                         </div>
@@ -523,7 +575,7 @@ function UserDetail() {
                         <Stethoscope className="w-6 h-6" />
                       </div>
                       <div>
-                        <p className="font-bold text-brand-navy dark:text-dark-text">Dr. {d.name}</p>
+                        <p className="font-bold text-brand-navy dark:text-dark-text">{formatDoctorName(d.name, t('doctors.dr'))}</p>
                         <p className="text-xs text-gray-400">{d.specialty}</p>
                       </div>
                     </div>

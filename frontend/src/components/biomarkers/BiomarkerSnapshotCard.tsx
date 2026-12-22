@@ -15,6 +15,8 @@ import {
   getStatusColorClass,
   getStatusTextColor,
   formatBiomarkerValue,
+  formatReferenceRangeText,
+  formatRangeBound,
   type BiomarkerPrecisionProfile,
 } from '../../utils/biomarkerUtils';
 import type { AllowedState, Biomarker } from '../../types/biomarker';
@@ -127,13 +129,9 @@ export const BiomarkerSnapshotCard: React.FC<BiomarkerSnapshotCardProps> = ({
                     : 'text-sm font-medium text-gray-300 dark:text-dark-muted/30 italic'
                 }`}
               >
-                {biomarker.reference_range_min != null && biomarker.reference_range_max != null
-                  ? `${biomarker.reference_range_min} - ${biomarker.reference_range_max}`
-                  : biomarker.reference_range_min != null
-                    ? `> ${biomarker.reference_range_min}`
-                    : biomarker.reference_range_max != null
-                      ? `< ${biomarker.reference_range_max}`
-                      : 'undefined'}
+                {biomarker.reference_range_min != null || biomarker.reference_range_max != null
+                  ? formatReferenceRangeText(biomarker.reference_range_min, biomarker.reference_range_max)
+                  : t('common.no_data')}
               </span>
               {(biomarker.reference_range_min != null || biomarker.reference_range_max != null) && (
                 <span className="text-xs font-bold text-gray-400 dark:text-dark-muted">

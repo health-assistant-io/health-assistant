@@ -11,6 +11,84 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **UX viewport/accessibility matrix harness (advisory CI).** Added the
+  Playwright + axe route/tag inventory (`frontend/e2e/routes.ts`,
+  `ux-matrix.spec.ts`, `playwright.ux.config.ts`), `test:ux`,
+  `test:ux:negative` and `test:ux:mutate` scripts, a non-blocking CI matrix job
+  with demo-database seeding, pinned services, browser cache and scrubbed
+  JSON report upload, and shared app primitives for full-width list surfaces,
+  workspace split panes, stable sticky action bars and layout-stable async
+  states.
+- **Safer offline queue and session-boundary wipe.** Offline queueing is
+  restricted to idempotent patient-scoped clinical create/update requests
+  (bounded and expiring, no headers/CSRF stored, no payload logging); logout,
+  refresh failure, dead boot, resetSession and tenant switch/exit share one
+  session wipe (localStorage, IndexedDB, caches, in-memory stores).
+- **Recoverable render errors.** Added top-level and route-level error
+  boundaries keeping shell/navigation intact with retry/back.
+- **Correctness, clinical truth and admin hardening (0021).** Reference ranges
+  are formatted (no raw float artifacts) across exam cards/tables, trends and
+  snapshot chrome; exam observations carry the resolved server range so a value
+  printed inside its range is never flagged HIGH; empty vitals show a neutral
+  "No data" state with a Log Reading CTA; anatomy categories fall back safely;
+  detail pages warn and offer a switch when a deep link belongs to another
+  patient; diagnosis chips use semantic healthy/resolved/warning/danger tones;
+  Biomarkers export produces CSV and print is clearly labelled; demo document
+  provenance is labelled; biomarkers detail uses accessible scrollable tabs,
+  a single Log Reading CTA and a neutral Manual source badge; catalog metadata
+  and persona counts/pagination are corrected; notification preferences are
+  labelled distinctly from Settings.
+- **Admin truth and scope boundaries (0021 W2).** System Data & Cost supports a
+  read-only `scope=global` view for unscoped human SYSTEM_ADMIN sessions only
+  (tenant ADMIN, scoped PAT/integration principals and switched sessions are
+  refused; conflicting/unknown scope returns 422; overrides remain tenant-scoped
+  and reads/writes write audit rows); user-scope AI config shows inherited
+  organization providers read-only; user detail filters SYSTEM_ADMIN assignment
+  by caller role with step-up + typed email confirmation and shows real account
+  status; persona default probes are gated/quiet (missing admin default returns
+  an empty 200); import job history loads and refreshes with translated statuses;
+  user management, system integrations and the anatomy atlas use inline
+  errors/busy states, accessible switches and library confirmation/empty states.
+- **Form, delete and offline reliability (0021 W3).** Save failures surface
+  inline/toast without closing forms; confirmation dialogs hold a busy state and
+  surface errors; document polling cleans up its timer and shows a retryable
+  load error; page-level alerts are replaced with toasts; offline queueing is
+  allowlisted/bounded/expiring with a shared async session wipe.
+- **Copy and navigation truth (0021 W4).** Shared doctor-name formatting removes
+  "Dr. Dr." duplicates; setup breadcrumbs stop duplicating the terminal label;
+  fake collaborator avatars are removed; the task-monitor stalled callout only
+  renders when jobs are stalled; `/` redirects to `/dashboard`; dashboard layout
+  actions are localized with a modal name dialog and confirmation; catalog and
+  record action vocabulary is aligned; allergy typical reactions, medication
+  Discontinue globally and clinical-event status actions are wired; document/
+  print labels are corrected. Six-locale dictionaries updated.
+
+### Changed
+
+- **Shared UI library enterprise kit verified against a local tarball
+  (HITL-UX-04 E; publish held by HITL-UX-11 B).** Built/verified DataTable,
+  ScrollRegion, Pagination, Select, Checkbox, RadioGroup, Tabs, canonical dark
+  tokens and AA contrast pairs, async CommandPalette states, modal wrapping,
+  ChatDrawer description, FilterBar intent/range facets and focusable table
+  scroll regions on the assistant-ui branch; Toast/settings-kit/PageHeader and
+  global typography/target floor remain held per signed HITL decisions.
+
+### Changed
+
+- **List pages use integrated full-width rows instead of floating card
+  stacks.** `/examinations`, `/documents`, `/events`, `/medications`,
+  `/allergies` and `/vaccinations` default list views now use one
+  divider-separated list surface with card-system tokens only at the
+  container level; explicit grid views remain card grids. Master-detail
+  workspaces use CSS-grid panes with `minmax(0, 1fr)` and no fixed pane
+  heights.
+- **Scoped machine credentials are capped at their tenant in AI pricing
+  endpoints; 422 validation responses no longer echo submitted input.**
+  Tenant ADMIN remains tenant-scoped; unscoped human SYSTEM_ADMIN sessions
+  retain cross-tenant price administration.
+
 ## [v0.18.2] - 2026-12-22
 
 ### Changed

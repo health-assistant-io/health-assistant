@@ -14,6 +14,7 @@ import { InstanceField } from '../instances/InstanceField';
 import '../../features/instances/adapters'; // registers the instance adapters
 import { LinksSection } from '../ai/hitl/LinksSection';
 import { RecordFormFooter } from '../records/RecordFormFooter';
+import { apiDetail } from '../../api/axios';
 
 export interface MedicationFormPrefill {
   name?: string;
@@ -107,6 +108,7 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
   ) {
     const { t } = useTranslation();
     const [selection, setSelection] = useState<CatalogSelection[]>([]);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [links, setLinks] = useState<CatalogSelection[]>([]);
 
@@ -222,6 +224,7 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
       if (e) e.preventDefault();
       if (loading || (!medication && selection.length === 0)) return;
       setLoading(true);
+      setSaveError(null);
 
       try {
         const payload: MedicationFormPayload = {
@@ -242,7 +245,7 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
 
         await onSubmit(payload);
       } catch (err) {
-        console.error("Failed to save medication form", err);
+        setSaveError(apiDetail(err) || t('common.error'));
       } finally {
         setLoading(false);
       }
@@ -277,6 +280,11 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
     return (
       <form id={formId} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+          {saveError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+              {saveError}
+            </div>
+          )}
           {/* Substance Selection */}
           {!medication && (
             <div className="space-y-4">

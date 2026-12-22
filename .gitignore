@@ -141,3 +141,7 @@ secrets.json
 
 # Local agent worktrees (never committed)
 worktrees/
+
+# Playwright/UX matrix raw artifacts (scrubbed JSON is uploaded by CI)
+frontend/test-results/
+frontend/playwright-report/

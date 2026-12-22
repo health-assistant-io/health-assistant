@@ -52,7 +52,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
 
   // Calculate status using the central utility and reference ranges from the data point
   const status = React.useMemo(() => {
-    if (!latestPoint) return 'Normal';
+    if (!latestPoint) return 'Empty';
     
     // Construct a partial BiomarkerObservation for the utility
     const mockObs: any = {
@@ -84,6 +84,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
     if (s.includes('high') || s === 'h' || s === 'abnormal') return 'text-red-500';
     if (s.includes('low') || s === 'l') return 'text-blue-500';
     if (s.includes('warning')) return 'text-yellow-500';
+    if (s === 'empty' || s === 'no data' || s === 'unknown') return 'text-gray-400';
     return 'text-green-500';
   };
 
@@ -99,7 +100,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
           <button 
             onClick={(e) => { e.stopPropagation(); onUpdateConfig(props.id, { ...config, showSparkline: !config.showSparkline }); }}
             className={`p-1.5 rounded-lg transition-all ${config.showSparkline !== false ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-400'}`}
-            title="Toggle Sparkline"
+            title={t('dashboard.toggle_sparkline')}
           >
             <TrendingUp className="w-3 h-3" />
           </button>
@@ -210,7 +211,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
         <div className="flex-1 min-w-0">
           <div className="flex items-baseline space-x-1.5">
             <span className={`text-4xl font-black tracking-tighter ${status.toLowerCase().includes('high') ? 'text-red-600' : (status.toLowerCase().includes('low') ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text')}`}>
-              {formatBiomarkerValue(latestValue, precisionProfile)}
+              {latestPoint ? formatBiomarkerValue(latestValue, precisionProfile) : '--'}
             </span>
             {isNumericValue && (
               <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
@@ -218,6 +219,18 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
               </span>
             )}
           </div>
+          {!latestPoint && !isEditMode && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/biomarkers/details/${targetId || config.biomarker}`);
+              }}
+              className="mt-2 inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
+            >
+              {t('biomarkers.log_reading.button')}
+            </button>
+          )}
         </div>
 
         {showSparkline && isNumericValue && (

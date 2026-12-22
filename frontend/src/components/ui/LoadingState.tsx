@@ -1,5 +1,6 @@
 import React from 'react';
 import { Activity } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface LoadingStateProps {
   message?: string;
@@ -13,11 +14,12 @@ interface LoadingStateProps {
  * Features a modern, text-less option and focused partial loading.
  */
 export const LoadingState: React.FC<LoadingStateProps> = ({ 
-  message = 'Retrieving medical records...', 
+  message = '',
   className = '',
   variant = 'section',
   showText = true
 }) => {
+  const { t } = useTranslation();
   const isMini = variant === 'mini';
   const isInline = variant === 'inline';
 
@@ -31,7 +33,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
   const iconSize = isMini || isInline ? 'w-5 h-5' : 'w-10 h-10';
 
   return (
-    <div className={`${containerClasses} ${className} animate-in fade-in duration-300`}>
+    <div data-loading-state="true" role="status" aria-busy="true" aria-label={message || t('common.loading', 'Loading...')} className={`${containerClasses} ${className} animate-in fade-in duration-300`}>
       <div className="relative flex items-center justify-center">
         {/* Subtle Background Glow */}
         <div className={`absolute ${iconSize} bg-blue-500/10 rounded-full blur-xl animate-pulse`} />
@@ -55,7 +57,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
       
       {showText && message && !isMini && (
         <div className="flex flex-col items-center mt-4 space-y-1">
-          <p className={`text-gray-400 dark:text-dark-muted font-medium tracking-widest uppercase text-center ${isInline ? 'text-[7px]' : 'text-[9px]'}`}>
+          <p className={`text-gray-500 dark:text-dark-muted font-medium tracking-wide text-center text-xs`}>
             {message}
           </p>
           {/* Discrete Dot Animation for status */}

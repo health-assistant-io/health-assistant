@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { getExaminations, getExaminationDocuments, getExaminationStatus, getExamination, getExaminationCategories, bulkDeleteExaminations, getCachedExaminations } from '../../services/examinationService';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ListSurface } from '../../components/shared/ListSurface';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { usePatientStore } from '../../store/slices/patientSlice';
 import { useUIStore } from '../../store/slices/uiSlice';
@@ -121,7 +122,7 @@ function ExaminationList() {
     });
   };
 
-  const fetchExams = async (isInitial = true) => {
+  const fetchExams = async (isInitial = true, explicitOffset?: number) => {
     if (isInitial) {
       setOffset(0);
       
@@ -146,7 +147,7 @@ function ExaminationList() {
     }
 
     try {
-      const currentOffset = isInitial ? 0 : offset;
+      const currentOffset = isInitial ? 0 : (explicitOffset ?? offset);
       const [data, cats] = await Promise.all([
         getExaminations(currentPatient?.id, LIMIT, currentOffset),
         getExaminationCategories() 
@@ -201,7 +202,7 @@ function ExaminationList() {
       }
 
       setHasMore(data.length === LIMIT);
-      if (!isInitial) setOffset((prev: number) => prev + LIMIT);
+      setOffset(isInitial ? LIMIT : currentOffset + LIMIT);
 
       if (isInitial && data.length > 0 && currentPatient?.id) {
          setTimeout(() => {
@@ -219,9 +220,7 @@ function ExaminationList() {
 
   const handleLoadMore = () => {
     if (!loadingMore && hasMore) {
-      const nextOffset = offset + LIMIT;
-      setOffset(nextOffset);
-      fetchExams(false);
+      fetchExams(false, offset);
     }
   };
 
@@ -529,53 +528,56 @@ function ExaminationList() {
     </div>
   );
 
-  const List = (
-        <div className="relative space-y-4">
-          {loading ? (
-             <LoadingState variant="mini" showText={true} message={t('examinations.syncing')} />
-          ) : filteredExaminations.length === 0 ? (
-             <p className="text-gray-500 dark:text-dark-muted text-sm">{t('examinations.no_exams')}</p>
-          ) : filteredExaminations.map((exam) => (
-            <ExaminationCard
-              key={exam.id}
-              examination={exam}
-              isSelected={selectedExam?.id === exam.id}
-              isEditMode={isEditMode}
-              onSelectToggle={toggleSelectOne}
-              categoryIconOnly={true}
-              allowEventInteraction={false}
-              onClick={() => {
-                if (isEditMode) {
-                  toggleSelectOne(exam.id);
-                  return;
-                }
-                handleItemClick(exam.id, exam);
-              }}
-            />
-          ))}
+  const List = loading ? (
+    <LoadingState variant="mini" showText={true} message={t('examinations.syncing')} />
+  ) : filteredExaminations.length === 0 ? (
+    <p className="text-gray-500 dark:text-dark-muted text-sm">{t('examinations.no_exams')}</p>
+  ) : (
+    <div className="relative w-full min-w-0">
+      <ListSurface>
+        {filteredExaminations.map((exam) => (
+          <ExaminationCard
+            key={exam.id}
+            examination={exam}
+            variant="row"
+            isSelected={selectedExam?.id === exam.id}
+            isEditMode={isEditMode}
+            onSelectToggle={toggleSelectOne}
+            categoryIconOnly={true}
+            allowEventInteraction={false}
+            onClick={() => {
+              if (isEditMode) {
+                toggleSelectOne(exam.id);
+                return;
+              }
+              handleItemClick(exam.id, exam);
+            }}
+          />
+        ))}
+      </ListSurface>
 
-          {hasMore && (
-            <div className="pt-4 pb-10 flex justify-center">
-              <button 
-                onClick={handleLoadMore}
-                disabled={loadingMore}
-                className="flex items-center space-x-2 px-6 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl text-xs font-bold text-gray-500 hover:bg-gray-50 dark:hover:bg-dark-bg transition-all active:scale-95 disabled:opacity-50"
-              >
-                {loadingMore ? (
+      {hasMore && (
+        <div className="flex justify-center pt-4 pb-10">
+          <button
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            className="flex items-center space-x-2 rounded-xl border border-gray-200 bg-white px-6 py-2 text-xs font-bold text-gray-500 transition-all hover:bg-gray-50 active:scale-95 disabled:opacity-50 dark:border-dark-border dark:bg-dark-surface dark:hover:bg-dark-bg"
+          >
+            {loadingMore ? (
               <div className="flex items-center space-x-2">
-                <div className="w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <div className="h-3 w-3 animate-spin rounded-full border-2 border-blue-600 border-t-transparent"></div>
                 <span>{t('common.loading', 'Loading...')}</span>
               </div>
             ) : (
               <div className="flex items-center space-x-2">
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown className="h-3 w-3" />
                 <span>{t('examinations.load_more', 'Load more history')}</span>
               </div>
-                )}
-              </button>
-            </div>
-          )}
+            )}
+          </button>
         </div>
+      )}
+    </div>
   );
 
   const Preview = (

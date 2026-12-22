@@ -34,5 +34,20 @@ export const CardStyles = {
   title: (isSelected: boolean) => `font-bold text-sm ${isSelected ? 'text-gray-900 dark:text-dark-text' : 'text-gray-700 dark:text-gray-200'}`,
   
   // Subtitle/Description text style
-  description: "text-[11px] text-gray-400 italic mt-1"
+  description: "text-[11px] text-gray-400 italic mt-1",
+
+  // Full-width list surface (uses the card-system container tokens once, not
+  // once per row). Rows are separated by a divider and span 100% of the list.
+  listSurface: "w-full overflow-hidden rounded-2xl border border-gray-100 bg-white dark:border-dark-border dark:bg-dark-surface divide-y divide-gray-100 dark:divide-dark-border",
+
+  // A single list row: full-width, integrated, no per-row rounded card /
+  // shadow / lift animation. Keeps the card-system palette and border tokens.
+  listRow: (isSelected: boolean = false) => `
+    relative group grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors sm:px-5
+    ${isSelected
+      ? 'bg-blue-50/60 dark:bg-blue-900/15'
+      : 'bg-transparent hover:bg-gray-50/80 dark:hover:bg-dark-bg/50'
+    }
+    focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset
+  `,
 };

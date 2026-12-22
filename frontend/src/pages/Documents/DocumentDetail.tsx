@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
+import { useUIStore } from '../../store/slices/uiSlice';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getDocument, downloadDocument, getExtractionStatus, triggerExtraction, deleteDocument, updateDocument, triggerDocumentDownload } from '../../services/documentService';
@@ -22,10 +25,15 @@ import { AuthenticatedTextViewer } from '../../components/ui/AuthenticatedTextVi
 import { User, Clock, FileText, Database, Shield, Download, Trash2, RotateCw, Maximize2, MoreVertical, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
+import { PatientContextBanner } from '../../components/shared/PatientContextBanner';
 
 import { formatTimestamp } from '../../lib/dateFormats';
 export default function DocumentDetail() {
   const { t } = useTranslation();
+  const showConfirmation = useUIStore((state) => state.showConfirmation);
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const [loadNonce, setLoadNonce] = React.useState(0);
   const precisionProfile = useBiomarkerPrecisionProfile();
   const { documentId } = useParams();
   const navigate = useNavigate();
@@ -46,8 +54,17 @@ export default function DocumentDetail() {
 
   const { biomarkers } = useBiomarkers({ documents: docData ? [docData] : [] });
 
+  const clearPollTimer = useCallback(() => {
+    if (pollTimerRef.current) {
+      clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  }, []);
+
   React.useEffect(() => {
     const fetchData = async () => {
+      setLoadError(null);
+      clearPollTimer();
       if (!documentId) return;
 
       try {
@@ -95,7 +112,8 @@ export default function DocumentDetail() {
           console.error("Failed to load file preview", previewErr);
         }
 
-        // Poll for extraction status
+        // Poll for extraction status (single tracked timer, cleared on
+        // unmount/reprocess so stale pollers never overlap).
         const pollStatus = async () => {
           try {
             const docStatus = await getExtractionStatus(documentId);
@@ -103,7 +121,8 @@ export default function DocumentDetail() {
             setDocData(prev => prev ? { ...prev, progress: docStatus.progress, error_message: docStatus.error_message, status: docStatus.status } : null);
 
             if (docStatus.status !== 'completed' && docStatus.status !== 'failed') {
-              setTimeout(pollStatus, 2000);
+              clearPollTimer();
+              pollTimerRef.current = setTimeout(pollStatus, 2000);
             }
           } catch (err) {
             console.error('Error polling status:', err);
@@ -112,13 +131,13 @@ export default function DocumentDetail() {
 
         pollStatus();
       } catch (error) {
-        console.error('Failed to fetch document:', error);
-        navigate('/documents');
+        setLoadError(apiDetail(error) || t('documents.load_failed', { defaultValue: 'Could not load this document.' }));
       }
     };
 
     fetchData();
-  }, [documentId, navigate]);
+    return () => clearPollTimer();
+  }, [documentId, navigate, loadNonce, clearPollTimer, t]);
 
   // Cleanup object URL to prevent memory leaks
   React.useEffect(() => {
@@ -136,7 +155,7 @@ export default function DocumentDetail() {
       await triggerDocumentDownload(documentId, docData.filename || 'document.pdf');
     } catch (error) {
       console.error('Download failed:', error);
-      alert("Failed to download file. Please try again.");
+      toast.error(apiDetail(error) || t('common.error'));
     }
   };
 
@@ -147,7 +166,8 @@ export default function DocumentDetail() {
       await triggerExtraction(documentId);
       setStatus('processing');
       
-      // Start polling again
+      // Start polling again (replace any prior timer)
+      clearPollTimer();
       const pollStatus = async () => {
         try {
           const docStatus = await getExtractionStatus(documentId);
@@ -155,9 +175,9 @@ export default function DocumentDetail() {
           setDocData(prev => prev ? { ...prev, progress: docStatus.progress, error_message: docStatus.error_message, status: docStatus.status } : null);
 
           if (docStatus.status !== 'completed' && docStatus.status !== 'failed') {
-            setTimeout(pollStatus, 2000);
+            clearPollTimer();
+            pollTimerRef.current = setTimeout(pollStatus, 2000);
           } else {
-            // Once completed, refresh the document data to get the new entities
             const freshDoc = await getDocument(documentId);
             setDocData(freshDoc);
             if (freshDoc?.entities?.document_category) {
@@ -170,7 +190,7 @@ export default function DocumentDetail() {
           setIsReprocessing(false);
         }
       };
-      
+
       pollStatus();
     } catch (error) {
       console.error('Reprocess failed:', error);
@@ -191,17 +211,22 @@ export default function DocumentDetail() {
     }
   };
 
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!documentId) return;
-    if (window.confirm('Are you sure you want to delete this document? This action cannot be undone.')) {
-      try {
-        await deleteDocument(documentId);
-        navigate('/documents');
-      } catch (error) {
-        console.error('Delete failed:', error);
-        alert('Failed to delete document');
-      }
-    }
+    showConfirmation({
+      title: t('common.delete'),
+      message: t('documents.delete_confirm', { defaultValue: 'Delete this document? This action cannot be undone.' }),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        try {
+          await deleteDocument(documentId);
+          navigate('/documents');
+        } catch (error) {
+          toast.error(apiDetail(error) || t('common.error'));
+        }
+      },
+    });
   };
 
   const saveCategory = async () => {
@@ -220,7 +245,7 @@ export default function DocumentDetail() {
       setIsEditingCategory(false);
     } catch (error) {
       console.error('Failed to update category:', error);
-      alert('Failed to update category');
+      toast.error(apiDetail(error) || t('common.error'));
     }
   };
 
@@ -238,11 +263,35 @@ export default function DocumentDetail() {
       setLinkedExamLabel(selection[0]?.label ?? null);
     } catch (error) {
       console.error('Failed to link examination:', error);
-      alert('Failed to link examination');
+      toast.error(apiDetail(error) || t('common.error'));
     } finally {
       setLinkingExam(false);
     }
   };
+
+  if (loadError && !docData) {
+    return (
+      <div role="alert" className="mx-auto max-w-lg space-y-4 py-20 text-center">
+        <p className="text-sm font-semibold text-red-600 dark:text-red-400">{loadError}</p>
+        <div className="flex justify-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLoadNonce((n) => n + 1)}
+            className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white"
+          >
+            {t('common.retry')}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/documents')}
+            className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-600 dark:border-dark-border dark:text-dark-muted"
+          >
+            {t('common.back')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (status === 'loading' && !docData) {
     return <div className="flex items-center justify-center h-screen">Loading...</div>;
@@ -271,6 +320,28 @@ export default function DocumentDetail() {
         ]}
         showBackButton={true}
       />
+
+      <PatientContextBanner
+        recordPatientId={docData?.patient_id}
+        patientName={patientData ? `${(patientData.name?.given || []).join(' ')} ${patientData.name?.family || ''}`.trim() : undefined}
+      />
+
+      {docData?.entities?.provenance?.is_mock && (
+        <div
+          role="note"
+          className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+        >
+          <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+            {t('documents_explorer.demo_mock_badge', { defaultValue: 'Demo mock document' })}
+          </span>
+          {docData?.entities?.provenance?.source_filename && (
+            <span className="font-semibold">
+              {t('documents_explorer.source_file', { defaultValue: 'Source file' })}:{' '}
+              {docData.entities.provenance.source_filename}
+            </span>
+          )}
+        </div>
+      )}
 
       <StickyToolbar
         actions={

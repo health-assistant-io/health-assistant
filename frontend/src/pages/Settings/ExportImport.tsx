@@ -28,6 +28,7 @@ import {
   downloadExportFile,
   importBackupFile,
   getImportJob,
+  listImportJobs,
 } from '../../services/backupService';
 import { listPatients } from '../../services/patientService';
 import type {
@@ -104,6 +105,38 @@ const ExportImport: React.FC = () => {
       if (showSpinner) setIsRefreshing(false);
     }
   }, [t]);
+
+  const fetchImportJobs = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setIsRefreshing(true);
+    try {
+      const res = await listImportJobs(50);
+      setImportJobs(res.items || []);
+      return res.items || [];
+    } catch (err: any) {
+      toast.error(err.response?.data?.detail || t('export_import.toast_load_failed'));
+      return [];
+    } finally {
+      if (showSpinner) setIsRefreshing(false);
+    }
+  }, [t]);
+
+  const refreshAll = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const [exportsRes, importsRes] = await Promise.all([
+        listExportJobs(50).catch(() => ({ items: [] })),
+        listImportJobs(50).catch(() => ({ items: [] })),
+      ]);
+      setExportJobs(exportsRes.items || []);
+      setImportJobs(importsRes.items || []);
+      if (scope === 'patient' || scope === 'group') {
+        const patientsRes = await listPatients(undefined, 200).catch(() => ({ items: [] }));
+        setAvailablePatients(patientsRes.items || []);
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [scope]);
 
   const pollExportJob = useCallback((jobId: string) => {
     if (pollTimers.current[jobId]) return;
@@ -189,12 +222,18 @@ const ExportImport: React.FC = () => {
   }, [t]);
 
   useEffect(() => {
-    fetchExportJobs(false);
+    void fetchExportJobs(false);
+    void fetchImportJobs(false).then((jobs) => {
+      jobs.forEach((job) => {
+        if (!TERMINAL_STATUSES.includes(job.status)) pollImportJob(job.id);
+      });
+    });
     return () => {
       Object.values(pollTimers.current).forEach((id) => clearInterval(id));
       pollTimers.current = {};
     };
-  }, [fetchExportJobs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchExportJobs, fetchImportJobs]);
 
   useEffect(() => {
     if (scope !== 'patient' && scope !== 'group') return;
@@ -387,7 +426,7 @@ const ExportImport: React.FC = () => {
       <StickyToolbar
         actions={
           <button
-            onClick={() => fetchExportJobs(true)}
+            onClick={() => void refreshAll()}
             disabled={isRefreshing}
             className="flex items-center space-x-2 px-4 py-2 bg-white dark:bg-dark-border text-gray-700 dark:text-dark-text rounded-lg border border-gray-200 dark:border-dark-border text-sm font-medium hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-all disabled:opacity-50"
           >
@@ -936,7 +975,7 @@ const ExportImport: React.FC = () => {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-gray-500 dark:text-dark-muted block">{t('export_import.col_status')}</span>
-                <span className="font-medium">{selectedExportJob.status}</span>
+                <span className="font-medium">{t(JOB_STATUS_LABEL_KEYS[selectedExportJob.status])}</span>
               </div>
               <div>
                 <span className="text-gray-500 dark:text-dark-muted block">{t('export_import.col_type')}</span>
@@ -989,7 +1028,7 @@ const ExportImport: React.FC = () => {
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-gray-500 dark:text-dark-muted block">{t('export_import.col_status')}</span>
-                <span className="font-medium">{selectedImportJob.status}</span>
+                <span className="font-medium">{t(JOB_STATUS_LABEL_KEYS[selectedImportJob.status])}</span>
               </div>
               <div>
                 <span className="text-gray-500 dark:text-dark-muted block">{t('export_import.source_file')}</span>

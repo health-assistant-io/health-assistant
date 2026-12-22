@@ -4,6 +4,7 @@ import { ImageIcon, FileText, File } from 'lucide-react';
 import { DynamicIcon } from '../ui/DynamicIcon';
 import { AuthenticatedImage } from '../ui/AuthenticatedImage';
 import { CardStyles } from '../../utils/cardStyles';
+import { ListRow } from '../shared/ListRow';
 
 import { uiLocale } from '../../lib/dateFormats';
 interface Props {
@@ -80,13 +81,10 @@ export const DocumentCard: React.FC<Props> = ({
     );
   }
 
-  // List View
+  // List View — integrated full-width row (no per-row floating card chrome)
   return (
-    <div 
-      onClick={onClick}
-      className={`${CardStyles.container(isSelected)} shrink-0 ${className}`}
-    >
-      <div className={`${CardStyles.inner} flex items-center space-x-4`}>
+    <ListRow onClick={onClick} isSelected={isSelected} className={className}>
+      <div className="flex min-w-0 items-center gap-4">
         <div className={`w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shrink-0 transition-colors
           ${doc.status === 'failed' ? 'bg-red-50 dark:bg-red-900/20 text-red-500' : 
             isSelected ? 'bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400' : 'bg-gray-100 dark:bg-dark-bg text-gray-400 dark:text-dark-muted group-hover:bg-gray-200 dark:group-hover:bg-dark-border'}
@@ -128,6 +126,6 @@ export const DocumentCard: React.FC<Props> = ({
           </div>
         </div>
       </div>
-    </div>
+    </ListRow>
   );
 };

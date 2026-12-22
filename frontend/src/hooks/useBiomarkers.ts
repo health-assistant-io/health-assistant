@@ -1,7 +1,11 @@
 import { useMemo, useCallback, useState, useEffect } from 'react';
 import { BiomarkerObservation, Biomarker } from '../types/biomarker';
 import { getDocumentCategoryLabel } from '../services/conceptService';
-import { getFinalStatus, isAbnormal } from '../utils/biomarkerUtils';
+import {
+  getFinalStatus,
+  isAbnormal,
+  formatRangeBound,
+} from '../utils/biomarkerUtils';
 import { codeableText } from '../utils/textFormat';
 import { matchBiomarker } from '../utils/searchUtils';
 import biomarkerService from '../services/biomarkerService';
@@ -175,9 +179,11 @@ export function useBiomarkers({ documents = [], trendsData, observations = [] }:
   };
 
   const getRangeText = (min: number | null, max: number | null) => {
-    if (min !== null && max !== null && !isNaN(min) && !isNaN(max)) return `${min} - ${max}`;
-    if (min !== null && !isNaN(min)) return `> ${min}`;
-    if (max !== null && !isNaN(max)) return `< ${max}`;
+    const low = min !== null && !isNaN(min) ? formatRangeBound(min) : null;
+    const high = max !== null && !isNaN(max) ? formatRangeBound(max) : null;
+    if (low !== null && high !== null) return `${low} - ${high}`;
+    if (low !== null) return `> ${low}`;
+    if (high !== null) return `< ${high}`;
     return '--';
   };
 
@@ -293,6 +299,8 @@ export function useBiomarkers({ documents = [], trendsData, observations = [] }:
             };
         const valueType: BiomarkerObservation['valueType'] = isState ? 'state' : 'quantity';
 
+        const hasStandardRange = stdRef.min != null || stdRef.max != null;
+        const activeRef = obs.normalized_value && hasStandardRange ? stdRef : rawRef;
         const observation: BiomarkerObservation = {
           id: obs.id || `obs-${index}`,
           displayName: name,
@@ -309,7 +317,7 @@ export function useBiomarkers({ documents = [], trendsData, observations = [] }:
               // normal set lives on the definition (allowed_states.is_normal).
               { min: null, max: null, displayText: stateValue.stateDisplay || '--' }
             : {
-                ...(obs.normalized_value ? stdRef : rawRef),
+                ...activeRef,
                 raw: rawRef,
                 standard: stdRef
               },
@@ -378,7 +386,7 @@ export function useBiomarkers({ documents = [], trendsData, observations = [] }:
               normalizedSymbol: b.normalized_unit || b.unit_symbol || ''
             },
             referenceRange: {
-              ...(b.normalized_value ? stdRef : rawRef),
+              ...(b.normalized_value && (stdRef.min != null || stdRef.max != null) ? stdRef : rawRef),
               raw: rawRef,
               standard: stdRef
             },

@@ -759,9 +759,7 @@ async def update_task_assignment(
     return AITaskAssignmentResponse.model_validate(updated)
 
 
-@assignments_router.delete(
-    "/tasks/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT
-)
+@assignments_router.delete("/tasks/{assignment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def revoke_task_assignment(
     assignment_id: UUID,
     db: AsyncSession = Depends(get_db),
@@ -787,9 +785,7 @@ async def revoke_task_assignment(
     return None
 
 
-@assignments_router.get(
-    "/tasks/active/{task_type}", response_model=AITaskAssignmentResponse
-)
+@assignments_router.get("/tasks/active/{task_type}", response_model=AITaskAssignmentResponse)
 async def get_active_task_assignment(
     task_type: str,
     tenant_id: UUID | None = None,
@@ -884,10 +880,14 @@ async def get_config_summary(
     if not scope:
         if current_user.role == Role.USER.value:
             search_user_id = current_user.user_id
-            search_tenant_id = None
+            search_tenant_id = current_user.tenant_id
         elif current_user.role == Role.ADMIN.value:
             search_tenant_id = current_user.tenant_id
             search_user_id = current_user.user_id
+    elif str(scope).lower() == "user" and search_tenant_id is None:
+        # Tenant context is needed to resolve inherited defaults, never to
+        # widen the returned USER-scope rows (the service filters by scope).
+        search_tenant_id = current_user.tenant_id
 
     return await service.get_config_summary(
         tenant_id=search_tenant_id, user_id=search_user_id, scope=scope

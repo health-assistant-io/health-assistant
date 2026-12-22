@@ -14,18 +14,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.model_pricing import resolve_price
 from app.ai.model_pricing_data import MODEL_PRICING_COMPILED, MODEL_PRICING_ROWS
+from app.core.authz.roles import is_scoped_principal, is_unscoped_system_admin
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.ai_provider_model import AIModel, AIProviderModel
 from app.models.ai_task_model import AICallLog, AIPriceOverride
 from app.models.enums import Role
 from app.schemas.user import TokenData
+from app.services.audit.audit_service import log_audit_action
 
 router = APIRouter(prefix="/ai", tags=["AI Pricing"])
 
 
 class PriceOverrideIn(BaseModel):
     tenant_id: UUID | None = None
+    scope: str | None = None
     provider_key: str | None = Field(default=None, max_length=40)
     provider_ref: UUID | None = None
     model: str = Field(min_length=1, max_length=200)
@@ -53,7 +56,9 @@ class EffectivePriceOut(BaseModel):
 
 
 class PricesOut(BaseModel):
-    tenant_id: str
+    tenant_id: str | None = None
+    scope: str = "tenant"
+    overrides_omitted: bool = False
     overrides: list[PriceOverrideOut]
     effective: list[EffectivePriceOut]
 
@@ -90,9 +95,53 @@ def _target_tenant(user: TokenData, requested: UUID | None) -> UUID:
     target = requested or user.tenant_id
     if target is None:
         raise HTTPException(status_code=422, detail="tenant_id is required")
-    if user.role != Role.SYSTEM_ADMIN.value and str(target) != str(user.tenant_id):
+    # Scoped machine credentials (PAT / integration principal) are capped at
+    # the owner's tenant even when the owner's role name is SYSTEM_ADMIN.
+    # Only an unscoped human SYSTEM_ADMIN session may target another tenant.
+    if is_scoped_principal(user):
+        if user.tenant_id is None or str(target) != str(user.tenant_id):
+            raise HTTPException(
+                status_code=403, detail="Scoped credentials cannot access another tenant"
+            )
+        return target
+    if getattr(user, "switched", False) and str(target) != str(user.tenant_id):
+        raise HTTPException(
+            status_code=403, detail="Switched sessions are confined to the active tenant"
+        )
+    if not is_unscoped_system_admin(user) and str(target) != str(user.tenant_id):
         raise HTTPException(status_code=403, detail="Cannot manage another tenant's prices")
     return target
+
+
+def _resolve_scope(
+    user: TokenData, scope: str | None, tenant_id: UUID | None
+) -> tuple[str, UUID | None]:
+    """Resolve the endpoint scope, enforcing the global-read boundary.
+
+    ``scope=global`` is read/aggregation only and is reserved for an
+    unscoped human SYSTEM_ADMIN session — tenant ADMINs, SYSTEM_ADMIN PATs,
+    integration principals and switched admins are refused. Conflicting
+    ``scope=global`` + ``tenant_id`` or an unknown scope is a 422.
+    """
+    selected = scope or "tenant"
+    if selected not in {"tenant", "global"}:
+        raise HTTPException(status_code=422, detail="Unknown scope")
+    if selected == "global" and tenant_id is not None:
+        raise HTTPException(
+            status_code=422, detail="tenant_id cannot be combined with scope=global"
+        )
+    if selected == "global":
+        if (
+            user.role != Role.SYSTEM_ADMIN.value
+            or not is_unscoped_system_admin(user)
+            or getattr(user, "switched", False)
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Global scope requires an unscoped human SYSTEM_ADMIN session",
+            )
+        return "global", None
+    return "tenant", _target_tenant(user, tenant_id)
 
 
 def _override_out(row: AIPriceOverride) -> PriceOverrideOut:
@@ -130,16 +179,29 @@ def _override_dicts(rows: list[AIPriceOverride]) -> list[dict[str, Any]]:
 @router.get("/prices", response_model=PricesOut)
 async def list_prices(
     tenant_id: UUID | None = None,
+    scope: str | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
 ) -> PricesOut:
-    target = _target_tenant(current_user, tenant_id)
-    override_rows = list(
-        (
-            await db.execute(select(AIPriceOverride).where(AIPriceOverride.tenant_id == target))
-        ).scalars()
-    )
-    override_dicts = _override_dicts(override_rows)
+    resolved_scope, target = _resolve_scope(current_user, scope, tenant_id)
+    if resolved_scope == "global":
+        override_rows: list[AIPriceOverride] = []
+        override_dicts: list[dict[str, Any]] = []
+        await log_audit_action(
+            required=True,
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.user_id,
+            action="ai.prices.global_read",
+            resource_type="ai_price_override",
+            new_value={"scope": "global"},
+        )
+    else:
+        override_rows = list(
+            (
+                await db.execute(select(AIPriceOverride).where(AIPriceOverride.tenant_id == target))
+            ).scalars()
+        )
+        override_dicts = _override_dicts(override_rows)
     effective: list[EffectivePriceOut] = []
     rows = (
         await db.execute(
@@ -179,7 +241,9 @@ async def list_prices(
             )
         )
     return PricesOut(
-        tenant_id=str(target),
+        tenant_id=str(target) if target is not None else None,
+        scope=resolved_scope,
+        overrides_omitted=resolved_scope == "global",
         overrides=[_override_out(row) for row in override_rows],
         effective=effective,
     )
@@ -191,6 +255,18 @@ async def put_price(
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
 ) -> PriceOverrideOut:
+    selected_scope = body.scope or "tenant"
+    if selected_scope not in {"tenant", "global"}:
+        raise HTTPException(status_code=422, detail="Unknown scope")
+    if selected_scope == "global":
+        if body.tenant_id is not None:
+            raise HTTPException(
+                status_code=422, detail="tenant_id cannot be combined with scope=global"
+            )
+        raise HTTPException(
+            status_code=403,
+            detail="Price overrides are tenant-scoped; global writes are not allowed",
+        )
     target = _target_tenant(current_user, body.tenant_id)
     if body.provider_key and body.provider_ref:
         raise HTTPException(status_code=422, detail="bind provider_key or provider_ref, not both")
@@ -231,6 +307,23 @@ async def put_price(
         row.output_micros_per_million = body.output_micros_per_million
         row.metering = body.metering
         row.updated_at = datetime.now(UTC)
+    await db.flush()
+    await log_audit_action(
+        required=True,
+        session=db,
+        tenant_id=target,
+        user_id=current_user.user_id,
+        action="ai.price_override.upsert",
+        resource_type="ai_price_override",
+        resource_id=row.id,
+        new_value={
+            "model": row.model,
+            "provider_key": row.provider_key,
+            "match": row.match,
+            "input_micros_per_million": int(row.input_micros_per_million),
+            "output_micros_per_million": int(row.output_micros_per_million),
+        },
+    )
     await db.commit()
     await db.refresh(row)
     return _override_out(row)
@@ -246,7 +339,23 @@ async def delete_price(
     row = await db.get(AIPriceOverride, override_id)
     if row is None or row.tenant_id != target:
         raise HTTPException(status_code=404, detail="price override not found")
+    snapshot = {
+        "model": row.model,
+        "provider_key": row.provider_key,
+        "input_micros_per_million": int(row.input_micros_per_million),
+        "output_micros_per_million": int(row.output_micros_per_million),
+    }
     await db.delete(row)
+    await log_audit_action(
+        required=True,
+        session=db,
+        tenant_id=target,
+        user_id=current_user.user_id,
+        action="ai.price_override.delete",
+        resource_type="ai_price_override",
+        resource_id=override_id,
+        old_value=snapshot,
+    )
     await db.commit()
 
 
@@ -254,10 +363,20 @@ async def delete_price(
 async def usage_costs(
     window_days: int = 30,
     tenant_id: UUID | None = None,
+    scope: str | None = None,
     db: AsyncSession = Depends(get_db),
     current_user: TokenData = Depends(get_current_user),
 ) -> CostsOut:
-    target = _target_tenant(current_user, tenant_id)
+    resolved_scope, target = _resolve_scope(current_user, scope, tenant_id)
+    if resolved_scope == "global":
+        await log_audit_action(
+            required=True,
+            tenant_id=current_user.tenant_id,
+            user_id=current_user.user_id,
+            action="ai.costs.global_read",
+            resource_type="ai_call_log",
+            new_value={"scope": "global", "window_days": window_days},
+        )
     window_days = max(1, min(window_days, 365))
     since = datetime.now(UTC) - timedelta(days=window_days)
     calls = func.count(AICallLog.id)
@@ -277,7 +396,13 @@ async def usage_costs(
             )
             .outerjoin(AIProviderModel, AIProviderModel.id == AICallLog.provider_id)
             .outerjoin(AIModel, AIModel.id == AICallLog.model_id)
-            .where(AICallLog.tenant_id == target, AICallLog.started_at >= since)
+            .where(
+                *(
+                    [AICallLog.started_at >= since]
+                    if resolved_scope == "global"
+                    else [AICallLog.tenant_id == target, AICallLog.started_at >= since]
+                )
+            )
             .group_by(
                 AIProviderModel.name,
                 AIModel.model_name,

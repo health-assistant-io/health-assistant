@@ -345,9 +345,7 @@ async def _model_name_conflict(
     """Return the conflict error when the provider already holds the model."""
     checks = []
     if model_name is not None:
-        checks.append(
-            func.lower(func.trim(AIModel.model_name)) == model_name.strip().lower()
-        )
+        checks.append(func.lower(func.trim(AIModel.model_name)) == model_name.strip().lower())
     if name is not None:
         checks.append(func.lower(func.trim(AIModel.name)) == name.strip().lower())
     if not checks:
@@ -359,7 +357,9 @@ async def _model_name_conflict(
     if existing is None:
         return None
     if model_name is not None and existing.model_name.strip().lower() == model_name.strip().lower():
-        return ConflictError(f"A model with id '{model_name.strip()}' already exists on this provider.")
+        return ConflictError(
+            f"A model with id '{model_name.strip()}' already exists on this provider."
+        )
     return ConflictError(f"A model named '{(name or '').strip()}' already exists on this provider.")
 
 
@@ -968,6 +968,24 @@ class AIProviderService:
         )
         visible_models = models_res.scalars().all()
 
+        # At USER scope surface inherited (tenant/system) providers read-only so
+        # the UI can show what is effectively configured instead of claiming
+        # none exist (UX-SET-06).
+        inherited_providers: list[AIProviderModel] = []
+        inherited_models: list[AIModel] = []
+        if scope == AIScope.USER:
+            inherited_providers = [
+                p
+                for p in await self.get_providers(tenant_id=tenant_id, user_id=user_id, scope=None)
+                if p.scope != AIScope.USER
+            ]
+            inherited_ids = {p.id for p in inherited_providers}
+            if inherited_ids:
+                inherited_res = await self.db.execute(
+                    select(AIModel).where(AIModel.provider_id.in_(list(inherited_ids)))
+                )
+                inherited_models = list(inherited_res.scalars().all())
+
         assignments = await self.get_task_assignments(
             tenant_id=tenant_id, user_id=user_id, scope=scope
         )
@@ -1022,6 +1040,8 @@ class AIProviderService:
         return AIConfigSummary(
             providers=[AIProviderResponse.model_validate(p) for p in providers],
             models=[AIModelResponse.model_validate(m) for m in visible_models],
+            inherited_providers=[AIProviderResponse.model_validate(p) for p in inherited_providers],
+            inherited_models=[AIModelResponse.model_validate(m) for m in inherited_models],
             task_assignments=[AITaskAssignmentResponse.model_validate(a) for a in assignments],
             tasks=task_assignments,
             workflows=workflows,

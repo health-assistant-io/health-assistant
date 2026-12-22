@@ -90,6 +90,7 @@ export const StickyToolbar: React.FC<StickyToolbarProps> = ({
   return (
     <div
       ref={toolbarRef}
+      data-sticky-toolbar="true"
       style={{
         // Slide up out of view when hidden. -100% of own height fully clears
         // the toolbar (its `top: -6px…-18px` is already above the viewport),

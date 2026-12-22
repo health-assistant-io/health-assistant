@@ -9,6 +9,10 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { Modal } from '../../components/ui/Modal';
 import { useAnatomyAtlas } from '../../components/anatomy/atlas';
 import { ImageCropEditor } from '../../components/anatomy/ImageCropEditor';
+import { EmptyState } from '@neuronection/assistant-ui';
+import { toast } from 'react-toastify';
+import { useUIStore } from '../../store/slices/uiSlice';
+import { apiDetail } from '../../api/axios';
 
 const EMPTY_FORM = {
   slug: '',
@@ -26,6 +30,7 @@ export const AtlasManager: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<AnatomyFigure | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const showConfirmation = useUIStore((s) => s.showConfirmation);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -40,14 +45,21 @@ export const AtlasManager: React.FC = () => {
     refresh();
   }, [refresh]);
 
-  const handleDelete = async (slug: string) => {
-    if (!confirm(t('anatomy.atlas_confirm_delete', { slug }))) return;
-    try {
-      await anatomyService.deleteFigure(slug);
-      await refresh();
-    } catch (e) {
-      console.error(e);
-    }
+  const handleDelete = (slug: string) => {
+    showConfirmation({
+      title: t('anatomy.atlas_manager', { defaultValue: 'Anatomy Atlas' }),
+      message: t('anatomy.atlas_confirm_delete', { slug }),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        try {
+          await anatomyService.deleteFigure(slug);
+          await refresh();
+        } catch (e) {
+          toast.error(apiDetail(e) || t('anatomy.atlas_delete_failed'));
+        }
+      },
+    });
   };
 
   const sorted = Object.values(figures).sort(
@@ -77,6 +89,21 @@ export const AtlasManager: React.FC = () => {
 
         {loading ? (
           <LoadingState variant="section" />
+        ) : sorted.length === 0 ? (
+          <EmptyState
+            title={t('anatomy.atlas_empty_title')}
+            description={t('anatomy.atlas_empty_description')}
+            action={(
+              <button
+                type="button"
+                onClick={() => { setEditing(null); setIsFormOpen(true); }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-500 px-4 py-2 text-xs font-black uppercase tracking-widest text-white hover:bg-blue-600"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                {t('anatomy.atlas_add_first')}
+              </button>
+            )}
+          />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {sorted.map((f) => (

@@ -29,6 +29,10 @@ import {
 import { getBestIcon } from '../../components/dashboard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
+import { Modal } from '../../components/ui/Modal';
+import { useUIStore } from '../../store/slices/uiSlice';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -255,6 +259,9 @@ function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isLayoutMenuOpen, setIsLayoutMenuOpen] = useState(false);
   const [isAddCardMenuOpen, setIsAddCardMenuOpen] = useState(false);
+  const [layoutNameDialog, setLayoutNameDialog] = useState<{ mode: 'create' | 'duplicate' | 'rename'; value: string } | null>(null);
+  const [layoutDialogBusy, setLayoutDialogBusy] = useState(false);
+  const showConfirmation = useUIStore((state) => state.showConfirmation);
   const layoutMenuRef = useRef<HTMLDivElement>(null);
   const addCardMenuRef = useRef<HTMLDivElement>(null);
 
@@ -523,91 +530,85 @@ function Dashboard() {
     setIsLayoutMenuOpen(false);
   };
 
-  const createLayoutFromTemplate = async () => {
-    if (!currentPatient?.id) return;
+  const openLayoutNameDialog = (mode: 'create' | 'duplicate' | 'rename') => {
+    const value =
+      mode === 'create'
+        ? `${t('dashboard.create_from_template')} ${layoutsList.length + 1}`
+        : mode === 'duplicate'
+          ? `${activeLayout?.name || t('dashboard.your_layouts')} (Copy)`
+          : activeLayout?.name || '';
+    setLayoutNameDialog({ mode, value });
+    setIsLayoutMenuOpen(false);
+  };
+
+  const submitLayoutNameDialog = async () => {
+    if (!layoutNameDialog || !currentPatient?.id) return;
+    const name = layoutNameDialog.value.trim();
+    if (!name) return;
+    setLayoutDialogBusy(true);
     try {
-      const name = prompt(t('dashboard.layout_name_prompt'), `Template Layout ${layoutsList.length + 1}`);
-      if (!name) return;
-      
-      const newLayout = await createPatientLayout(currentPatient.id, {
-        name,
-        is_default: false,
-        layout_config: DEFAULT_LAYOUT_CONFIG,
-        cards_config: DEFAULT_CARDS
-      });
-      
-      const updatedList = await getPatientLayouts(currentPatient.id);
-      setLayoutsList(updatedList);
-      switchLayout(newLayout);
+      if (layoutNameDialog.mode === 'create') {
+        const newLayout = await createPatientLayout(currentPatient.id, {
+          name,
+          is_default: false,
+          layout_config: DEFAULT_LAYOUT_CONFIG,
+          cards_config: DEFAULT_CARDS,
+        });
+        const updatedList = await getPatientLayouts(currentPatient.id);
+        setLayoutsList(updatedList);
+        switchLayout(newLayout);
+      } else if (layoutNameDialog.mode === 'duplicate') {
+        const newLayout = await createPatientLayout(currentPatient.id, {
+          name,
+          is_default: false,
+          layout_config: layouts,
+          cards_config: cards,
+        });
+        const updatedList = await getPatientLayouts(currentPatient.id);
+        setLayoutsList(updatedList);
+        switchLayout(newLayout);
+      } else if (activeLayout) {
+        const updatedLayout = await updatePatientLayout(currentPatient.id, activeLayout.id, {
+          name,
+          layout_config: layouts,
+          cards_config: cards,
+        });
+        const updatedList = await getPatientLayouts(currentPatient.id);
+        setLayoutsList(updatedList);
+        setActiveLayout(updatedLayout);
+      }
+      setLayoutNameDialog(null);
     } catch (err: any) {
       if (err?.response?.status === 404) {
-        alert(`Patient not found. Please ensure the patient exists in the system.`);
+        toast.error(t('dashboard.patient_not_found'));
       } else {
-        console.error('Failed to create layout:', err);
+        toast.error(apiDetail(err) || t('dashboard.layout_save_failed'));
       }
+    } finally {
+      setLayoutDialogBusy(false);
     }
   };
 
-  const duplicateCurrentLayout = async () => {
-    if (!currentPatient?.id) return;
-    try {
-      const name = prompt(t('dashboard.layout_name_prompt'), `${activeLayout?.name || 'Layout'} (Copy)`);
-      if (!name) return;
-      
-      const newLayout = await createPatientLayout(currentPatient.id, {
-        name,
-        is_default: false,
-        layout_config: layouts,
-        cards_config: cards
-      });
-      
-      const updatedList = await getPatientLayouts(currentPatient.id);
-      setLayoutsList(updatedList);
-      switchLayout(newLayout);
-    } catch (err: any) {
-      if (err?.response?.status === 404) {
-        alert(`Patient not found. Please ensure the patient exists in the system.`);
-      } else {
-        console.error('Failed to create layout:', err);
-      }
-    }
-  };
-
-  const renameLayout = async () => {
-    if (!currentPatient?.id || !activeLayout) return;
-    try {
-      const name = prompt('Enter new layout name:', activeLayout.name);
-      if (!name || name === activeLayout.name) return;
-      
-      const updatedLayout = await updatePatientLayout(currentPatient.id, activeLayout.id, {
-        name,
-        layout_config: layouts,
-        cards_config: cards
-      });
-      
-      const updatedList = await getPatientLayouts(currentPatient.id);
-      setLayoutsList(updatedList);
-      setActiveLayout(updatedLayout);
-      setIsLayoutMenuOpen(false);
-    } catch (err: any) {
-      console.error('Failed to rename layout:', err);
-    }
-  };
-
-  const deleteCurrentLayout = async () => {
+  const deleteCurrentLayout = () => {
     if (!currentPatient?.id || !activeLayout || layoutsList.length <= 1) return;
-    if (!confirm(t('dashboard.delete_layout_confirm'))) return;
-    
-    try {
-      await deletePatientLayout(currentPatient.id, activeLayout.id);
-      loadLayout();
-    } catch (err: any) {
-      if (err?.response?.status === 404) {
-        alert('Layout not found.');
-      } else {
-        console.error('Failed to delete layout:', err);
-      }
-    }
+    showConfirmation({
+      title: t('dashboard.delete_current'),
+      message: t('dashboard.delete_layout_confirm'),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        try {
+          await deletePatientLayout(currentPatient.id, activeLayout.id);
+          loadLayout();
+        } catch (err: any) {
+          if (err?.response?.status === 404) {
+            toast.error(t('dashboard.layout_not_found'));
+          } else {
+            toast.error(apiDetail(err) || t('dashboard.layout_save_failed'));
+          }
+        }
+      },
+    });
   };
 
   const onLayoutChange = (_layout: any, allLayouts: any) => {
@@ -631,8 +632,7 @@ function Dashboard() {
   const generateAndSaveSmartLayout = async (type: string) => {
     if (!currentPatient?.id) return;
     try {
-      const typeName = type.charAt(0).toUpperCase() + type.slice(1);
-      
+
       // Calculate layout based on current data
       const { cards: newCards, layout: newLayout } = generateSmartLayout(type, {
         availableBiomarkers,
@@ -647,7 +647,7 @@ function Dashboard() {
 
       // Save to backend as a NORMAL editable layout
       const savedLayout = await createPatientLayout(currentPatient.id, {
-        name: `Smart Overview (${typeName})`,
+        name: `${t('dashboard.smart_overview_name', { defaultValue: 'Smart Overview' })} (${type})`,
         is_default: false,
         layout_config: newLayout,
         cards_config: newCards
@@ -657,7 +657,7 @@ function Dashboard() {
       setLayoutsList(updatedList);
       switchLayout(savedLayout);
     } catch (err: any) {
-      console.error('Failed to create smart layout:', err);
+      toast.error(apiDetail(err) || t('dashboard.layout_save_failed'));
     }
   };
 
@@ -671,9 +671,9 @@ function Dashboard() {
       setIsEditMode(false);
     } catch (err: any) {
       if (err?.response?.status === 404) {
-        alert('Patient or layout not found.');
+        toast.error(t('dashboard.patient_not_found'));
       } else {
-        console.error('Failed to save layout:', err);
+        toast.error(apiDetail(err) || t('dashboard.layout_save_failed'));
       }
     }
   };
@@ -833,7 +833,7 @@ function Dashboard() {
                     <button 
                       onClick={(e) => { e.stopPropagation(); setDefaultLayout(l.id); }}
                       className={`ml-2 p-1 rounded-md transition-colors ${l.is_default ? 'text-yellow-400 hover:text-yellow-500' : 'text-gray-300 hover:text-gray-500 dark:text-dark-muted dark:hover:text-gray-300'}`}
-                      title={l.is_default ? t('dashboard.default_label') : 'Set as default'}
+                      title={l.is_default ? t('dashboard.default_label') : t('dashboard.set_as_default')}
                     >
                       <Star className={`w-4 h-4 ${l.is_default ? 'fill-current' : ''}`} />
                     </button>
@@ -845,49 +845,49 @@ function Dashboard() {
                     className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
-                    <span>Generate Smart Overview</span>
+                    <span>{t('dashboard.generate_smart_overview')}</span>
                   </button>
                   <button 
                     onClick={() => generateAndSaveSmartLayout('vitals')}
                     className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
-                    <span>Generate Smart Vitals</span>
+                    <span>{t('dashboard.generate_smart_vitals')}</span>
                   </button>
                   <button 
                     onClick={() => generateAndSaveSmartLayout('clinical')}
                     className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
-                    <span>Generate Smart Clinical</span>
+                    <span>{t('dashboard.generate_smart_clinical')}</span>
                   </button>
                   <button 
                     onClick={() => generateAndSaveSmartLayout('compact')}
                     className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
-                    <span>Generate Smart Compact</span>
+                    <span>{t('dashboard.generate_smart_compact')}</span>
                   </button>
                   <button 
-                    onClick={createLayoutFromTemplate}
+                    onClick={() => openLayoutNameDialog('create')}
                     className="w-full text-left px-4 py-2 text-sm text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors flex items-center space-x-2"
                   >
                     <LayoutTemplate className="w-4 h-4" />
                     <span>{t('dashboard.create_from_template')}</span>
                   </button>
                   <button 
-                    onClick={duplicateCurrentLayout}
+                    onClick={() => openLayoutNameDialog('duplicate')}
                     className="w-full text-left px-4 py-2 text-sm text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Copy className="w-4 h-4" />
-                    <span>Duplicate Layout</span>
+                    <span>{t('dashboard.duplicate_layout')}</span>
                   </button>
                   <button 
-                    onClick={renameLayout}
+                    onClick={() => openLayoutNameDialog('rename')}
                     className="w-full text-left px-4 py-2 text-sm text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Edit2 className="w-4 h-4" />
-                    <span>Rename Layout</span>
+                    <span>{t('dashboard.rename_layout')}</span>
                   </button>
                   {layoutsList.length > 1 && (
                     <button 
@@ -964,6 +964,54 @@ function Dashboard() {
       >
         {cards.map(renderCard)}
       </ResponsiveGridLayout>
+      {layoutNameDialog && (
+        <Modal
+          open={!!layoutNameDialog}
+          onOpenChange={(open) => !open && !layoutDialogBusy && setLayoutNameDialog(null)}
+          title={
+            layoutNameDialog.mode === 'rename'
+              ? t('dashboard.rename_layout')
+              : layoutNameDialog.mode === 'duplicate'
+                ? t('dashboard.duplicate_layout')
+                : t('dashboard.enter_new_layout_name')
+          }
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitLayoutNameDialog();
+            }}
+            className="space-y-4"
+          >
+            <label className="block space-y-1 text-sm font-semibold text-gray-700 dark:text-dark-text">
+              <span>{t('dashboard.layout_name_label')}</span>
+              <input
+                autoFocus
+                value={layoutNameDialog.value}
+                onChange={(e) => setLayoutNameDialog({ ...layoutNameDialog, value: e.target.value })}
+                className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-dark-border dark:bg-dark-bg dark:text-dark-text"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={layoutDialogBusy}
+                onClick={() => setLayoutNameDialog(null)}
+                className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-600 dark:border-dark-border dark:text-dark-muted"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={layoutDialogBusy || !layoutNameDialog.value.trim()}
+                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+              >
+                {t('common.save')}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

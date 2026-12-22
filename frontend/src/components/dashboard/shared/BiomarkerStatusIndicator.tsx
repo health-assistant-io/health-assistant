@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowUpCircle, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
 
 interface BiomarkerStatusIndicatorProps {
@@ -12,10 +13,21 @@ export const BiomarkerStatusIndicator: React.FC<BiomarkerStatusIndicatorProps> =
   compact = false,
   className = ''
 }) => {
-  const status = interpretation.toLowerCase();
+  const { t } = useTranslation();
+  const status = (interpretation || '').toLowerCase().trim();
   const isHigh = status.includes('high') || status === 'h';
   const isLow = status.includes('low') || status === 'l';
-  const isNormal = !isHigh && !isLow;
+  const isEmpty = !status || status === 'empty' || status === 'no data' || status === 'unknown' || status === '--';
+
+  if (isEmpty) {
+    return (
+      <div className={`flex flex-col items-end shrink-0 ${className}`}>
+        <span className={`rounded-full border border-gray-200 bg-gray-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-gray-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted ${compact ? '' : 'px-2.5 py-1'}`}>
+          {t('common.no_data')}
+        </span>
+      </div>
+    );
+  }
 
   if (isHigh) {
     return (

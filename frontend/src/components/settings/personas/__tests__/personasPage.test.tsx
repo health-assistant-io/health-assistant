@@ -250,7 +250,7 @@ describe('Personas settings list', () => {
     renderPage();
 
     expect(await screen.findByText('Persona 0')).toBeInTheDocument();
-    expect(screen.getByText('Showing 1 of 26')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–25 of 26')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     expect(await screen.findByText('Persona 25')).toBeInTheDocument();
     expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();

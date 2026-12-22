@@ -17,6 +17,7 @@ import { BiomarkerList } from '../../components/biomarkers/BiomarkerList';
 import { VisualizationSettings } from '../../components/biomarkers/VisualizationSettings';
 import { LogBiomarkerReadingModal } from '../../components/biomarkers/LogBiomarkerReadingModal';
 import { isAbnormal } from '../../utils/biomarkerUtils';
+import { downloadCsv } from '../../utils/exportCsv';
 import { FilterBar, useFilterState } from '../../components/ui/filters';
 import { trendsBiomarkerFacets } from '../../features/biomarkers/facets';
 import type { BiomarkerObservation } from '../../types/biomarker';
@@ -275,6 +276,35 @@ function BiomarkerTrends() {
     }
   }, [tabs, activeTab]);
 
+  const handleExportCsv = () => {
+    const rows: unknown[][] = [[
+      t('common.date'),
+      t('biomarkers.title'),
+      t('examination_detail.biomarkers.table.measured_result'),
+      t('common.unit'),
+      t('examination_detail.biomarkers.table.ref_range'),
+      t('examination_detail.biomarkers.table.status'),
+    ]];
+    groupedMarkers.forEach(([, markers]) => {
+      markers.forEach((marker) => {
+        const value = marker.valueType === 'state'
+          ? (marker.value.stateDisplay ?? marker.value.state ?? '')
+          : (marker.value.normalized ?? marker.value.raw ?? '');
+        rows.push([
+          marker.source?.date ? new Date(marker.source.date).toISOString().slice(0, 10) : '',
+          marker.displayName,
+          value,
+          marker.valueType === 'state'
+            ? ''
+            : (marker.unit.normalizedSymbol || marker.unit.rawSymbol || ''),
+          marker.referenceRange.displayText,
+          marker.interpretation,
+        ]);
+      });
+    });
+    downloadCsv(`biomarkers-${currentPatient?.id ?? 'patient'}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+  };
+
   const stats = useMemo(() => {
     const visibleTotal = groupedMarkers.reduce((acc, [_, markers]) => acc + markers.length, 0);
     const visibleAlerts = groupedMarkers.reduce((acc, [_, markers]) => {
@@ -364,9 +394,12 @@ function BiomarkerTrends() {
                setShowReferenceRanges={setShowReferenceRanges}
             />
 
-            <button 
+            <button
+              type="button"
+              onClick={handleExportCsv}
               className="p-2.5 bg-gray-900 text-white rounded-xl font-bold text-sm hover:bg-black transition-all shadow-lg active:scale-95"
               title={t('biomarkers.export')}
+              aria-label={t('biomarkers.export')}
             >
               <Download className="w-5 h-5" />
             </button>
