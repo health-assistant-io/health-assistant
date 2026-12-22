@@ -48,10 +48,10 @@ function MyAccount() {
       setUser(userData);
 
       const [profileData, patientsRes, doctorsData] = await Promise.all([
-        getMyProfile().catch((profileErr) => {
+        getMyProfile().catch(() => {
           // The read-only identity block degrades to the auth user rather than
           // blanking the whole account page.
-          console.warn('Failed to load profile envelope:', profileErr);
+          console.warn('Failed to load profile envelope; using auth user fallback');
           return null;
         }),
         listPatients(undefined, 50, 0, userData.id),
