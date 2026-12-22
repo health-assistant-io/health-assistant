@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.18.2] - 2026-12-22
+
 ### Changed
 
 - **Integration catalog service split into internal modules; no behavior
@@ -134,6 +136,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Catalog install API test audits are scoped per test user/resource.** The
   `_audits()` helper filters by the test's user/integration so repeated
   full-suite runs on the same database no longer collide with stale audit rows.
+
+### Operational notes for deploy
+
+- **No new database migrations.** Standard backup-first upgrade applies.
+- **Runtime consent for official integrations.** Bundled official integrations now verify current-digest consent before sync, OAuth/config-flow/resume, custom/notification actions, webhooks, signed bridge API routes, proposal approvals and chat tool exposure. Existing instances keep their baseline grants for unchanged capabilities; if a bundled manifest adds a capability, re-grant it via Settings › Integrations before that capability runs (typed `409 consent_required` with `missingCapabilities`).
+- **Official credential binding backfill runs automatically at boot.** Readable pre-H2 credential slots without the catalog binding are restamped once; revoked/unreadable slots are skipped. Baseline-reconciled pre-ledger slots remain usable until their next rotation/reauthorization; OAuth reconnect works from a stale slot and rewrites the current binding.
+- **Hardened input handling:** Withings malformed measure exponents are skipped without aborting a pull; CGM analytics caps readings at `2000 mg/dL` and rejects non-finite/oversized integers as skipped readings; NULL-timestamp rows are aggregate-counted outside the window fetch.
+- **Internal layout changes only:** bridge route metadata/descriptor table, report registry/type generator, and the catalog-service module split preserve APIs, schemas, routes and serialization.
 
 ## [v0.18.1] - 2026-12-21
 

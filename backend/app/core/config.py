@@ -113,7 +113,7 @@ def is_loopback_host(host: str) -> bool:
 class Settings(BaseSettings):
     # Application
     APP_NAME: str = "Health Assistant"
-    VERSION: str = "0.18.1"
+    VERSION: str = "0.18.2"
     HA_APP_ENV: str = "development"
     DEBUG: bool = False
 
