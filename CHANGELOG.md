@@ -61,6 +61,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **My Account now renders the read-only profile identity envelope.** The
+  profile card shows Display name, Full name, Email and Timezone from
+  `GET /api/v1/me/profile` (with `Not set` for empty optional fields), uses the
+  display name as the heading so mobile no longer wraps the long email
+  mid-word, and localizes the labels in all six locales. A new Vitest +
+  jest-axe smoke test covers the fields, the envelope-failure fallback and
+  accessibility.
+- **Security page distinguishes session-list load failures from an empty
+  list.** When `GET /api/v1/me/sessions` fails, the active-sessions card now
+  shows an accessible generic alert (`role="alert"`) with a Retry button
+  instead of “No other active sessions.”; a failed reload keeps the existing
+  rows, disables “Sign out others” and still offers Retry. The error copy is
+  localized in all six locales and covered by regression tests.
 - **Unified consent carry-over semantics across official and imported lanes.**
   One canonical effective-decision/carry-over helper in
   `extension_consent_service` now backs the official catalog and imported
