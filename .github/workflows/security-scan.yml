@@ -55,13 +55,18 @@ jobs:
           # unless an operator sets its environment. There is no fixed
           # release: 3.13.0, the newest on PyPI, is itself listed as
           # last_affected, so an upgrade cannot clear this.
-          # Re-review as soon as upstream ships a fix and drop these lines
-          # then - the exception must not outlive the advisory.
+          # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, published 2026-12-22):
+          # Pillow ImageMath INTEGER division/modulo overflow on a crafted
+          # mode-I image (DoS). No app code uses ImageMath and Pillow's newest
+          # release (13.0.0) is listed as last_affected, so an upgrade cannot
+          # clear this. Re-review as soon as upstream ships a fix and drop
+          # these lines then - exceptions must not outlive their advisories.
           pip-audit -r /tmp/reqs-pypl.txt --no-deps --strict \
             --ignore-vuln PYSEC-2026-4403 \
             --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 \
-            --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
 
   frontend-dependency-scan:
     name: pnpm audit (frontend)
