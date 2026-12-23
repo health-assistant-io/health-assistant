@@ -217,7 +217,9 @@
     "remove_named": "移除 {{name}}",
     "all_day": "全天",
     "app_name": "Health Assistant",
-    "care_directory": "护理目录"
+    "care_directory": "护理目录",
+    "age_years_other": "{{count}} 岁",
+    "age_months_other": "{{count}} 个月"
   },
   "ai_chat": {
     "hitl": {
@@ -1672,6 +1674,16 @@
       "agp_bin_tooltip": "{{range}} — 读数：{{readings}}，中位数：{{median}} {{unit}}",
       "agp_chart_aria": "24 小时动态血糖图谱：p10 至 p90 外带、p25 至 p75 内带以及 p50 中位线。",
       "disclaimer": "来自已存储血糖读数的信息性汇总统计，不构成诊断或治疗建议。"
+    },
+    "status_label": {
+      "normal": "正常",
+      "high": "偏高",
+      "low": "偏低",
+      "critical_high": "危急偏高",
+      "critical_low": "危急偏低",
+      "abnormal": "异常",
+      "unknown": "未知",
+      "warning": "警告"
     }
   },
   "biomarker_catalog": {

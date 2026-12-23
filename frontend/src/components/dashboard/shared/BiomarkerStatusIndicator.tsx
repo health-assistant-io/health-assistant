@@ -1,5 +1,8 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowUpCircle, ArrowDownCircle, CheckCircle2 } from 'lucide-react';
+
+import { formatStatusLabel } from '../../../utils/biomarkerUtils';
 
 interface BiomarkerStatusIndicatorProps {
   interpretation: string;
@@ -12,6 +15,8 @@ export const BiomarkerStatusIndicator: React.FC<BiomarkerStatusIndicatorProps> =
   compact = false,
   className = ''
 }) => {
+  const { t } = useTranslation();
+  const label = formatStatusLabel(t, interpretation);
   const status = interpretation.toLowerCase();
   const isHigh = status.includes('high') || status === 'h';
   const isLow = status.includes('low') || status === 'l';
@@ -24,7 +29,7 @@ export const BiomarkerStatusIndicator: React.FC<BiomarkerStatusIndicatorProps> =
           <ArrowUpCircle className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-red-500 shadow-[0_0_12px_rgba(239,68,68,0.3)]`} />
         </div>
         <span className="mt-1 text-[8px] font-black uppercase tracking-tighter text-red-500">
-          {interpretation}
+          {label}
         </span>
       </div>
     );
@@ -37,7 +42,7 @@ export const BiomarkerStatusIndicator: React.FC<BiomarkerStatusIndicatorProps> =
           <ArrowDownCircle className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.3)]`} />
         </div>
         <span className="mt-1 text-[8px] font-black uppercase tracking-tighter text-blue-500">
-          {interpretation}
+          {label}
         </span>
       </div>
     );
@@ -49,7 +54,7 @@ export const BiomarkerStatusIndicator: React.FC<BiomarkerStatusIndicatorProps> =
         <CheckCircle2 className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-green-300 dark:text-green-800/40`} />
       </div>
       <span className="mt-1 text-[8px] font-black uppercase tracking-tighter text-gray-300">
-        {interpretation}
+        {label}
       </span>
     </div>
   );

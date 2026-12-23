@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Patient age and biomarker status labels follow the UI language.** The age
+  shown in the patient picker, list and detail header ("33 years", "5 months")
+  now uses the `common.age_years` / `common.age_months` plural keys, and the
+  status badges on biomarker cards, the biomarker list, the dashboard health
+  summary and the examination preview translate the backend statuses and FHIR
+  interpretation codes (`High`/`H`, `Low`/`L`, `Normal`/`N`, `HH`, `LL`,
+  `Abnormal`, `Unknown`, `Warning`) through `biomarkers.status_label.*` via
+  the new `formatStatusLabel` helper. Free-text interpretations are still shown
+  verbatim.
+
 ## [v0.18.2] - 2026-12-22
 
 ### Changed

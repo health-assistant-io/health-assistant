@@ -217,7 +217,11 @@
     "remove_named": "Remove {{name}}",
     "all_day": "All day",
     "app_name": "Health Assistant",
-    "care_directory": "Care Directory"
+    "care_directory": "Care Directory",
+    "age_years_one": "{{count}} year",
+    "age_years_other": "{{count}} years",
+    "age_months_one": "{{count}} month",
+    "age_months_other": "{{count}} months"
   },
   "nav": {
     "close_sidebar": "Close sidebar",
@@ -900,6 +904,16 @@
       "agp_bin_tooltip": "{{range}} — readings: {{readings}}, median: {{median}} {{unit}}",
       "agp_chart_aria": "Ambulatory Glucose Profile chart across 24 hours: p10 to p90 outer band, p25 to p75 inner band and median p50 line.",
       "disclaimer": "Informational summary statistics from stored glucose readings, not a diagnosis or treatment recommendation."
+    },
+    "status_label": {
+      "normal": "Normal",
+      "high": "High",
+      "low": "Low",
+      "critical_high": "Critical high",
+      "critical_low": "Critical low",
+      "abnormal": "Abnormal",
+      "unknown": "Unknown",
+      "warning": "Warning"
     }
   },
   "biomarker_catalog": {

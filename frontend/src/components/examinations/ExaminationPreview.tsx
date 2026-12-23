@@ -13,7 +13,7 @@ import { ExaminationAIActions } from '../ui/ExaminationAIActions';
 import { MedicationAIActions } from '../ui/MedicationAIActions';
 import { AuthenticatedThumbnail } from '../ui/AuthenticatedThumbnail';
 import { ActiveTaskBadge } from '../ui/ActiveTaskBadge';
-import { isAbnormal, formatBiomarkerValue } from '../../utils/biomarkerUtils';
+import { isAbnormal, formatBiomarkerValue, formatStatusLabel } from '../../utils/biomarkerUtils';
 import { useBiomarkerPrecisionProfile } from '../../hooks/useBiomarkerPrecision';
 import { stripHtml } from '../../utils/examinationUtils';
 import { useBiomarkers } from '../../hooks/useBiomarkers';
@@ -307,7 +307,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                         <span className="font-bold text-blue-600 dark:text-blue-400">{formatBiomarkerValue(b.value.raw, precisionProfile)}</span>
                         <span className="ml-1 text-xs text-gray-400 dark:text-dark-muted">{b.unit.rawSymbol}</span>
                         {isAbnormal(b.interpretation) && (
-                          <span className="ml-2 text-[10px] font-bold text-red-500 uppercase">({b.interpretation})</span>
+                          <span className="ml-2 text-[10px] font-bold text-red-500 uppercase">({formatStatusLabel(t, b.interpretation)})</span>
                         )}
                       </td>
                       <td className="px-6 py-4 text-xs text-gray-400 dark:text-dark-muted font-medium">{b.referenceRange.displayText}</td>

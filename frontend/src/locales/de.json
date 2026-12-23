@@ -217,7 +217,11 @@
     "remove_named": "{{name}} entfernen",
     "all_day": "Ganztägig",
     "app_name": "Health Assistant",
-    "care_directory": "Behandlungsverzeichnis"
+    "care_directory": "Behandlungsverzeichnis",
+    "age_years_one": "{{count}} Jahr",
+    "age_years_other": "{{count}} Jahre",
+    "age_months_one": "{{count}} Monat",
+    "age_months_other": "{{count}} Monate"
   },
   "ai_chat": {
     "hitl": {
@@ -1684,6 +1688,16 @@
       "agp_bin_tooltip": "{{range}} — Messwerte: {{readings}}, Median: {{median}} {{unit}}",
       "agp_chart_aria": "Ambulantes Glukoseprofil über 24 Stunden: äußeres Band p10 bis p90, inneres Band p25 bis p75 und Medianlinie p50.",
       "disclaimer": "Informative zusammenfassende Statistiken aus gespeicherten Glukosemesswerten, keine Diagnose oder Behandlungsempfehlung."
+    },
+    "status_label": {
+      "normal": "Normal",
+      "high": "Hoch",
+      "low": "Niedrig",
+      "critical_high": "Kritisch hoch",
+      "critical_low": "Kritisch niedrig",
+      "abnormal": "Auffällig",
+      "unknown": "Unbekannt",
+      "warning": "Warnung"
     }
   },
   "biomarker_catalog": {

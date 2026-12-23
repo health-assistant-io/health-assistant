@@ -1,6 +1,7 @@
 import { BiomarkerObservation } from '../types/biomarker';
 import type { Observation } from '../types/observation';
 import { codeableText } from './textFormat';
+import type { TFunction } from 'i18next';
 
 /**
  * The single biomarker-status algorithm. Range-based check first (most
@@ -210,4 +211,40 @@ export const formatObservationDisplay = (
     value: formatBiomarkerValue(raw, precision),
     unit: obs.unit.rawSymbol || '',
   };
+};
+
+/**
+ * Status values the backend and FHIR interpretation codes use, mapped to the
+ * `biomarkers.status_label.*` translation keys. Exact matches only: free-text
+ * interpretations from a lab report ("slightly elevated") are shown verbatim.
+ */
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  normal: 'normal',
+  n: 'normal',
+  'within range': 'normal',
+  high: 'high',
+  h: 'high',
+  low: 'low',
+  l: 'low',
+  'critical high': 'critical_high',
+  hh: 'critical_high',
+  'critical low': 'critical_low',
+  ll: 'critical_low',
+  abnormal: 'abnormal',
+  a: 'abnormal',
+  unknown: 'unknown',
+  warning: 'warning',
+};
+
+/**
+ * The display label for a biomarker status ("High", "Normal", "H" ...) in the
+ * active language. Unrecognised values come back unchanged.
+ */
+export const formatStatusLabel = (
+  t: TFunction,
+  status: string | null | undefined,
+): string => {
+  if (!status) return '';
+  const key = STATUS_LABEL_KEYS[status.toLowerCase().trim()];
+  return key ? t(`biomarkers.status_label.${key}`, { defaultValue: status }) : status;
 };

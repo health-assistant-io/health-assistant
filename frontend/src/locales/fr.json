@@ -360,7 +360,13 @@
     "live": "En direct",
     "all_day": "Toute la journée",
     "app_name": "Health Assistant",
-    "care_directory": "Annuaire de soins"
+    "care_directory": "Annuaire de soins",
+    "age_years_one": "{{count}} an",
+    "age_years_other": "{{count}} ans",
+    "age_years_many": "{{count}} ans",
+    "age_months_one": "{{count}} mois",
+    "age_months_other": "{{count}} mois",
+    "age_months_many": "{{count}} mois"
   },
   "ai_chat": {
     "hitl": {
@@ -1696,6 +1702,16 @@
       "agp_bin_tooltip": "{{range}} — mesures : {{readings}}, médiane : {{median}} {{unit}}",
       "agp_chart_aria": "Graphique du profil glycémique ambulatoire sur 24 heures : bande externe p10 à p90, bande interne p25 à p75 et ligne médiane p50.",
       "disclaimer": "Statistiques récapitulatives informatives issues de mesures de glucose enregistrées, pas un diagnostic ni une recommandation de traitement."
+    },
+    "status_label": {
+      "normal": "Normal",
+      "high": "Élevé",
+      "low": "Bas",
+      "critical_high": "Critique élevé",
+      "critical_low": "Critique bas",
+      "abnormal": "Anormal",
+      "unknown": "Inconnu",
+      "warning": "Avertissement"
     }
   },
   "biomarker_catalog": {
