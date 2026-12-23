@@ -390,6 +390,7 @@ jobs:
       POSTGRES_DB: neuronection_health_demo
       REDIS_URL: redis://localhost:6379
       HA_DEMO_DATABASE_URL: postgresql+asyncpg://neuronection_health_owner:password@localhost:5432/neuronection_health_demo
+      HA_UPLOAD_DIR: ${{ github.workspace }}/.ci-uploads
       HA_DEMO_INIT: 'true'
       HA_DEMO_EMAIL: demo@healthassistant.local
       HA_DEMO_PASSWORD: Demo1234!
