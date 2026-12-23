@@ -457,7 +457,7 @@ jobs:
           nohup uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/ha-backend.log 2>&1 &
           cd ../frontend
           nohup pnpm dev --host 127.0.0.1 --port 5173 > /tmp/ha-frontend.log 2>&1 &
-          for url in http://127.0.0.1:8000/api/v1/health http://127.0.0.1:5173; do
+          for url in http://127.0.0.1:8000/health http://127.0.0.1:5173; do
             ok=0
             for i in $(seq 1 45); do
               if curl -fsS "$url" >/dev/null 2>&1; then ok=1; break; fi
