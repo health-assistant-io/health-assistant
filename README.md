@@ -139,7 +139,7 @@ The API at `/api/v1/fhir/R4/` exposes **20 resources** (Patient, Observation, Co
 <!-- NEURONECTION:LANGUAGES:START -->
 ## Languages
 
-English · Ελληνικά · español · Deutsch · français · 简体中文
+English · Ελληνικά · español · Deutsch · français · 简体中文 · magyar · română
 <!-- NEURONECTION:LANGUAGES:END -->
 
 <!-- NEURONECTION:DOCUMENTATION:START -->

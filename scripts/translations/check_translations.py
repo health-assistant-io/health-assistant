@@ -182,6 +182,8 @@ PLURAL_CATEGORIES: dict[str, tuple[str, ...]] = {
     "pt-BR": ("one", "many", "other"),
     "pl": ("one", "few", "many", "other"),
     "tr": ("one", "other"),
+    "hu": ("one", "other"),
+    "ro": ("one", "few", "other"),
     "zh-Hans": ("other",),
     "ja": ("other",),
     "ko": ("other",),
@@ -200,6 +202,8 @@ PLURAL_EXAMPLES: dict[str, dict[str, int | float]] = {
     "pt-BR": {"one": 1, "many": 1000000, "other": 2},
     "pl": {"one": 1, "few": 2, "many": 5, "other": 1.5},
     "tr": {"one": 1, "other": 2},
+    "hu": {"one": 1, "other": 2},
+    "ro": {"one": 1, "few": 2, "other": 20},
     "zh-Hans": {"other": 1},
     "ja": {"other": 1},
     "ko": {"other": 1},
@@ -226,6 +230,8 @@ PLURAL_SELECT_MATRIX: dict[str, tuple[str, ...]] = {
     "pt-BR": ("one", "one", "other", "other", "other", "other", "other", "one", "many"),
     "pl": ("many", "one", "few", "few", "many", "many", "many", "other", "many"),
     "tr": ("other", "one", "other", "other", "other", "other", "other", "other", "other"),
+    "hu": ("other", "one", "other", "other", "other", "other", "other", "other", "other"),
+    "ro": ("few", "one", "few", "few", "few", "few", "other", "few", "other"),
     "zh-Hans": ("other",) * 9,
     "ja": ("other",) * 9,
     "ko": ("other",) * 9,
@@ -2844,7 +2850,7 @@ export const el: Dictionary = {
                 matrix_ok = False
                 break
     check("plural select matrix (0/1/2/3/5/11/100/1.5/1e6) resolves in the locale",
-          matrix_ok and len(PLURAL_SELECT_MATRIX) == 13
+          matrix_ok and len(PLURAL_SELECT_MATRIX) == 15
           and all(len(v) == len(PLURAL_COUNTS) for v in PLURAL_SELECT_MATRIX.values()))
     check("example counts select their documented category",
           PLURAL_EXAMPLES["pl"]["other"] == 1.5

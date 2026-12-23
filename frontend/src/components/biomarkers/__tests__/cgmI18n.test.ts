@@ -4,6 +4,8 @@ import el from '../../../locales/el.json';
 import es from '../../../locales/es.json';
 import de from '../../../locales/de.json';
 import fr from '../../../locales/fr.json';
+import hu from '../../../locales/hu.json';
+import ro from '../../../locales/ro.json';
 import zhHans from '../../../locales/zh-Hans.json';
 
 type Node = Record<string, unknown>;
@@ -35,6 +37,8 @@ describe('CGM analytics i18n catalogue', () => {
     ['es', es],
     ['de', de],
     ['fr', fr],
+    ['hu', hu],
+    ['ro', ro],
     ['zh-Hans', zhHans],
   ] as const)('%s mirrors every CGM key with a non-empty string', (_locale, catalogue) => {
     const flat = flatten((catalogue as Node).biomarkers);

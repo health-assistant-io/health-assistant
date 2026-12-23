@@ -1,4 +1,4 @@
-"""Small server-side catalog for the six shipped locales.
+"""Small server-side catalog for the eight shipped locales.
 
 The catalog is JSON under :mod:`app.core.locales` with one file per locale,
 keyed by the canonical locale tag (``zh-Hans`` included).  ``en`` is the source
@@ -15,7 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-SHIPPED_LOCALES: tuple[str, ...] = ("en", "el", "es", "de", "fr", "zh-Hans")
+SHIPPED_LOCALES: tuple[str, ...] = ("en", "el", "es", "de", "fr", "hu", "ro", "zh-Hans")
 
 _LOCALES_DIR = Path(__file__).with_name("locales")
 _LOCALE_TAG_RE = re.compile(r"^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$")

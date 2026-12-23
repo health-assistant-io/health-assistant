@@ -196,6 +196,8 @@ def test_accept_language_falls_back_and_falls_back_to_english_for_missing_keys()
         ("es", "10 de diciembre de 2026"),
         ("de", "10. Dezember 2026"),
         ("fr", "10 décembre 2026"),
+        ("hu", "2026. december 10."),
+        ("ro", "10 decembrie 2026"),
         ("zh-Hans", "2026年12月10日"),
     ],
 )

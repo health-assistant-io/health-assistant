@@ -54,6 +54,24 @@ describe('dateFormats', () => {
     expect(formatDate(DATE, WEEKDAY_LONG)).toBe('jeudi');
   });
 
+  it('renders Hungarian month and weekday names in Hungarian', async () => {
+    await i18n.changeLanguage('hu');
+    expect(uiLocale()).toBe('hu');
+    expect(formatDate(DATE, DATE_SHORT)).toBe('jan. 15.');
+    expect(formatDate(DATE, DATE_LONG)).toBe('2026. január 15.');
+    expect(formatDate(DATE, WEEKDAY_SHORT)).toBe('Cs');
+    expect(formatDate(DATE, WEEKDAY_LONG)).toBe('csütörtök');
+  });
+
+  it('renders Romanian month and weekday names in Romanian', async () => {
+    await i18n.changeLanguage('ro');
+    expect(uiLocale()).toBe('ro');
+    expect(formatDate(DATE, DATE_SHORT)).toBe('15 ian');
+    expect(formatDate(DATE, DATE_LONG)).toBe('15 ianuarie 2026');
+    expect(formatDate(DATE, WEEKDAY_SHORT)).toBe('joi');
+    expect(formatDate(DATE, WEEKDAY_LONG)).toBe('joi');
+  });
+
   it('renders Simplified Chinese month and weekday names', async () => {
     await i18n.changeLanguage('zh-Hans');
     expect(uiLocale()).toBe('zh-Hans');
