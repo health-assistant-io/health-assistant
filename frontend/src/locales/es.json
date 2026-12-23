@@ -360,7 +360,13 @@
     "no_options": "No hay opciones",
     "all_day": "Todo el día",
     "app_name": "Health Assistant",
-    "care_directory": "Directorio asistencial"
+    "care_directory": "Directorio asistencial",
+    "age_years_one": "{{count}} año",
+    "age_years_other": "{{count}} años",
+    "age_years_many": "{{count}} años",
+    "age_months_one": "{{count}} mes",
+    "age_months_other": "{{count}} meses",
+    "age_months_many": "{{count}} meses"
   },
   "ai_chat": {
     "hitl": {
@@ -1696,6 +1702,16 @@
       "agp_bin_tooltip": "{{range}} — lecturas: {{readings}}, mediana: {{median}} {{unit}}",
       "agp_chart_aria": "Gráfico del perfil ambulatorio de glucosa en 24 horas: banda exterior p10 a p90, banda interior p25 a p75 y línea de mediana p50.",
       "disclaimer": "Estadísticas resumidas informativas de lecturas de glucosa almacenadas, no un diagnóstico ni una recomendación de tratamiento."
+    },
+    "status_label": {
+      "normal": "Normal",
+      "high": "Alto",
+      "low": "Bajo",
+      "critical_high": "Críticamente alto",
+      "critical_low": "Críticamente bajo",
+      "abnormal": "Anormal",
+      "unknown": "Desconocido",
+      "warning": "Advertencia"
     }
   },
   "biomarker_catalog": {

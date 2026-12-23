@@ -2,7 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { X, HeartPulse, TrendingUp, TrendingDown, Minus, CalendarClock, ChevronDown, AlertTriangle } from 'lucide-react';
-import { getFinalStatus, formatBiomarkerValue, formatUnit, getStatusColorClass } from '../../../utils/biomarkerUtils';
+import { getFinalStatus, formatBiomarkerValue, formatUnit, getStatusColorClass, formatStatusLabel } from '../../../utils/biomarkerUtils';
 import { useBiomarkerPrecisionProfile } from '../../../hooks/useBiomarkerPrecision';
 import { BiomarkerObservation } from '../../../types/biomarker';
 import { DashboardCardTitle } from '../shared/DashboardCardTitle';
@@ -217,7 +217,7 @@ export const HealthSummaryCard = React.forwardRef((props: any, ref: any) => {
                 </div>
                 <div className="flex items-center space-x-2 shrink-0">
                   <span className="text-xs font-black">{formatBiomarkerValue(item.value, precisionProfile)} {formatUnit(item.unit)}</span>
-                  <span className="text-[9px] font-black uppercase">{item.status}</span>
+                  <span className="text-[9px] font-black uppercase">{formatStatusLabel(t, item.status)}</span>
                 </div>
               </button>
             ))}

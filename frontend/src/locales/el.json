@@ -217,7 +217,11 @@
     "remove_named": "Αφαίρεση: {{name}}",
     "all_day": "Όλη την ημέρα",
     "app_name": "Health Assistant",
-    "care_directory": "Κατάλογος φροντίδας"
+    "care_directory": "Κατάλογος φροντίδας",
+    "age_years_one": "{{count}} έτος",
+    "age_years_other": "{{count}} έτη",
+    "age_months_one": "{{count}} μήνας",
+    "age_months_other": "{{count}} μήνες"
   },
   "nav": {
     "close_sidebar": "Κλείσιμο πλευρικής στήλης",
@@ -900,6 +904,16 @@
       "agp_bin_tooltip": "{{range}} — μετρήσεις: {{readings}}, διάμεσος: {{median}} {{unit}}",
       "agp_chart_aria": "Γράφημα προφίλ γλυκόζης 24ώρου: εξωτερική ζώνη p10 έως p90, εσωτερική ζώνη p25 έως p75 και γραμμή διάμεσου p50.",
       "disclaimer": "Ενημερωτικά συνοπτικά στατιστικά από αποθηκευμένες μετρήσεις γλυκόζης, όχι διάγνωση ή σύσταση θεραπείας."
+    },
+    "status_label": {
+      "normal": "Φυσιολογικό",
+      "high": "Υψηλό",
+      "low": "Χαμηλό",
+      "critical_high": "Κρίσιμα υψηλό",
+      "critical_low": "Κρίσιμα χαμηλό",
+      "abnormal": "Μη φυσιολογικό",
+      "unknown": "Άγνωστο",
+      "warning": "Προειδοποίηση"
     }
   },
   "biomarker_catalog": {

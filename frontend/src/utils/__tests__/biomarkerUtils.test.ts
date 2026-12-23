@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
+
+import i18n from '../../i18n';
 import {
   formatBiomarkerValue,
   getPrecisionForValue,
@@ -8,6 +10,7 @@ import {
   isAbnormal,
   getStatusColorClass,
   getStatusTextColor,
+  formatStatusLabel,
   type BiomarkerPrecisionProfile,
 } from '../biomarkerUtils';
 import type { Observation } from '../../types/observation';
@@ -231,5 +234,29 @@ describe('getStatusTextColor', () => {
     const cls = getStatusTextColor('Normal');
     expect(cls).not.toContain('green');
     expect(cls).toContain('text-gray-900');
+  });
+});
+
+describe('formatStatusLabel', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  it('maps backend statuses and FHIR codes to translated labels', async () => {
+    await i18n.changeLanguage('de');
+    const t = i18n.t.bind(i18n);
+    expect(formatStatusLabel(t, 'High')).toBe('Hoch');
+    expect(formatStatusLabel(t, 'h')).toBe('Hoch');
+    expect(formatStatusLabel(t, 'Low')).toBe('Niedrig');
+    expect(formatStatusLabel(t, 'Normal')).toBe('Normal');
+    expect(formatStatusLabel(t, 'HH')).toBe('Kritisch hoch');
+    expect(formatStatusLabel(t, 'Abnormal')).toBe('Auffällig');
+  });
+
+  it('keeps free-text interpretations verbatim', () => {
+    const t = i18n.t.bind(i18n);
+    expect(formatStatusLabel(t, 'slightly elevated')).toBe('slightly elevated');
+    expect(formatStatusLabel(t, '')).toBe('');
+    expect(formatStatusLabel(t, undefined)).toBe('');
   });
 });
