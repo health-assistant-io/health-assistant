@@ -35,6 +35,8 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: 'd MMM',
     de: 'd. MMM',
     fr: 'd MMM',
+    hu: 'MMM d.',
+    ro: 'd MMM',
     'zh-Hans': 'M月d日',
   },
   medium: {
@@ -43,6 +45,8 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: 'd MMM yyyy',
     de: 'd. MMM yyyy',
     fr: 'd MMM yyyy',
+    hu: 'yyyy. MMM d.',
+    ro: 'd MMM yyyy',
     'zh-Hans': 'yyyy年M月d日',
   },
   dateTime: {
@@ -51,6 +55,8 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: 'd MMM yyyy HH:mm',
     de: 'd. MMM yyyy HH:mm',
     fr: 'd MMM yyyy HH:mm',
+    hu: 'yyyy. MMM d. HH:mm',
+    ro: 'd MMM yyyy HH:mm',
     'zh-Hans': 'yyyy年M月d日 HH:mm',
   },
   shortDateTime: {
@@ -59,6 +65,8 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: 'd MMM HH:mm',
     de: 'd. MMM HH:mm',
     fr: 'd MMM HH:mm',
+    hu: 'MMM d. HH:mm',
+    ro: 'd MMM HH:mm',
     'zh-Hans': 'M月d日 HH:mm',
   },
   long: {
@@ -67,6 +75,8 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: "d 'de' MMMM 'de' yyyy",
     de: 'd. MMMM yyyy',
     fr: 'd MMMM yyyy',
+    hu: 'yyyy. MMMM d.',
+    ro: 'd MMMM yyyy',
     'zh-Hans': 'yyyy年M月d日',
   },
   full: {
@@ -75,6 +85,8 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: "EEEE, d 'de' MMMM 'de' yyyy",
     de: 'EEEE, d. MMMM yyyy',
     fr: 'EEEE d MMMM yyyy',
+    hu: 'yyyy. MMMM d., EEEE',
+    ro: 'EEEE, d MMMM yyyy',
     'zh-Hans': 'yyyy年M月d日 EEEE',
   },
   monthYear: {
@@ -83,11 +95,40 @@ const DISPLAY_PATTERNS: Record<DateStyle, Record<DateLocaleKey, string>> = {
     es: "MMMM 'de' yyyy",
     de: 'MMMM yyyy',
     fr: 'MMMM yyyy',
+    hu: 'yyyy. MMMM',
+    ro: 'MMMM yyyy',
     'zh-Hans': 'yyyy年M月',
   },
-  weekdayShort: { en: 'eee', el: 'eee', es: 'eee', de: 'eee', fr: 'eee', 'zh-Hans': 'eee' },
-  weekdayLong: { en: 'EEEE', el: 'EEEE', es: 'EEEE', de: 'EEEE', fr: 'EEEE', 'zh-Hans': 'EEEE' },
-  time: { en: 'HH:mm', el: 'HH:mm', es: 'HH:mm', de: 'HH:mm', fr: 'HH:mm', 'zh-Hans': 'HH:mm' },
+  weekdayShort: {
+    en: 'eee',
+    el: 'eee',
+    es: 'eee',
+    de: 'eee',
+    fr: 'eee',
+    hu: 'eee',
+    ro: 'eee',
+    'zh-Hans': 'eee',
+  },
+  weekdayLong: {
+    en: 'EEEE',
+    el: 'EEEE',
+    es: 'EEEE',
+    de: 'EEEE',
+    fr: 'EEEE',
+    hu: 'EEEE',
+    ro: 'EEEE',
+    'zh-Hans': 'EEEE',
+  },
+  time: {
+    en: 'HH:mm',
+    el: 'HH:mm',
+    es: 'HH:mm',
+    de: 'HH:mm',
+    fr: 'HH:mm',
+    hu: 'HH:mm',
+    ro: 'HH:mm',
+    'zh-Hans': 'HH:mm',
+  },
 };
 
 export const DATE_SHORT: DateStyle = 'short';

@@ -65,8 +65,8 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
   repo documents the contribution flow.
 - **Translations ship complete, in the same change**: `frontend/src/locales/en.json`
   is the source of truth and every shipped locale (`el`, `es`, `de`, `fr`,
-  `zh-Hans`) must match it CLDR-complete — `es`/`fr` add `_many`, `zh-Hans`
-  carries `_other` only
+  `hu`, `ro`, `zh-Hans`) must match it CLDR-complete — `es`/`fr` add `_many`,
+  `ro` adds `_few`, `zh-Hans` carries `_other` only
   (`python3 scripts/translations/check_translations.py` — the family manager,
   CI-gated). Four walls guard it: that gate (dictionary ↔ dictionary),
   `frontend/src/tests/i18n.audit.test.ts` (static `t()` keys + dynamic

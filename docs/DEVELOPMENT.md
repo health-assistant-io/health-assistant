@@ -206,7 +206,7 @@ assets in the frontend Vitest suite.
 
 ### Internationalization (i18n)
 
-The UI ships `en` (source of truth), `el`, `es`, `de`, `fr` and `zh-Hans`,
+The UI ships `en` (source of truth), `el`, `es`, `de`, `fr`, `hu`, `ro` and `zh-Hans`,
 catalogued as one nested-namespace JSON file per locale under
 `frontend/src/locales/` (`en.json`, `el.json`, …). The manager is the family
 tool, kept byte-identical to the family translation template by the wiring
@@ -228,7 +228,7 @@ Rules that keep the catalogue honest:
 
 - Every `t('key')` must exist in `en.json`; `frontend/src/tests/i18n.audit.test.ts`
   enforces that plus CLDR-complete key parity for every shipped locale
-  (`es`/`fr` add `_many`, `zh-Hans` carries `_other` only), identical
+  (`es`/`fr` add `_many`, `ro` adds `_few`, `zh-Hans` carries `_other` only), identical
   interpolation placeholders, and a **floor for every dynamic family** (a
   ``t(`prefix.${value}`)`` shape must match catalogue keys or be listed as
   deliberately value-driven).

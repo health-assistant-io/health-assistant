@@ -109,7 +109,7 @@ def test_medication_reminder_catalog_placeholders_match():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("locale", ["el", "es", "de", "fr", "zh-Hans"])
+@pytest.mark.parametrize("locale", ["el", "es", "de", "fr", "hu", "ro", "zh-Hans"])
 def test_medication_reminder_renders_in_every_shipped_locale(locale):
     notif = _notification(
         payload={

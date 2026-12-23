@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Hungarian (`hu`) and Romanian (`ro`) UI locales.** Both ship complete
+  against `en.json` (Romanian carries the CLDR `_few` plural form), with the
+  server-side catalog (`backend/app/core/locales/`), date-fns locales and
+  date patterns, the `localization.language` setting options and persona
+  localization targets. The family translation manager learns the `hu` and
+  `ro` CLDR plural tables.
+
 ## [v0.18.2] - 2026-12-22
 
 ### Changed

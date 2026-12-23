@@ -24,7 +24,7 @@ const LANGUAGE_DEFINITION: SettingDefinition = {
   allowed_levels: ['system', 'tenant', 'user'],
   label_key: 'settings.language',
   description_key: 'settings.language_desc',
-  options: ['en', 'el', 'es', 'de', 'fr', 'zh-Hans'].map((value) => ({ value })),
+  options: ['en', 'el', 'es', 'de', 'fr', 'hu', 'ro', 'zh-Hans'].map((value) => ({ value })),
   order: 10,
 };
 

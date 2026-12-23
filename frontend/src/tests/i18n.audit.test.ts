@@ -10,7 +10,7 @@
  *   2. a key that resolves to an object (a mis-nested catalogue entry) fails —
  *      i18next renders the key, not the object, so it is a user-visible bug;
  *   3. every shipped locale declares the source key set, CLDR-aware: `es`/`fr`
- *      add `_many`, `zh-Hans` has `_other` only (no `_one`);
+ *      add `_many`, `ro` adds `_few`, `zh-Hans` has `_other` only (no `_one`);
  *   4. interpolation placeholders match between every locale and the source;
  *   5. no locale has an empty value.
  */
@@ -134,6 +134,8 @@ const PLURAL_CATEGORIES: Record<string, readonly string[]> = {
   de: ['one', 'other'],
   es: ['one', 'many', 'other'],
   fr: ['one', 'many', 'other'],
+  hu: ['one', 'other'],
+  ro: ['one', 'few', 'other'],
   'zh-Hans': ['other'],
 };
 const PLURAL_SUFFIXES = ['zero', 'one', 'two', 'few', 'many', 'other'] as const;
