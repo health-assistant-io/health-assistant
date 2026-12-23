@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Dependency security overrides refreshed.** Updated transitive
+  `es-toolkit` (1.53.1) and `postcss-selector-parser` (7.1.8) overrides so the
+  production pnpm audit gate is clean.
+
 - **Remaining 0021 interaction surfaces closed.** Replaced every native
   `alert()`/`window.confirm()` with toast/ConfirmationModal; localized the
   upload, Magic Fill, file-preview, reminder, calendar-cloud, notification-rule,

@@ -124,7 +124,7 @@ export const offlineService = {
             method: item.method,
             url: item.url,
             data: item.data,
-            // Never replay persisted legacy headers (CSRF is re-added by backgroundApi).
+            // Never replay persisted headers from older queue rows (CSRF is re-added by backgroundApi).
             headers: {},
           });
           

@@ -354,7 +354,7 @@ async def delete_price(
         action="ai.price_override.delete",
         resource_type="ai_price_override",
         resource_id=override_id,
-        old_value=snapshot,
+        old_value=snapshot,  # gate-allow: *, audit diff
     )
     await db.commit()
 
