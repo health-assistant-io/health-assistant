@@ -67,6 +67,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Shared UI library bumped to `@neuronection/assistant-ui@0.102.1`.** Picks up
+  the enterprise kit (DataTable, ScrollRegion, Pagination, labelled Select/
+  Checkbox/RadioGroup, Tabs, canonical dark tokens, async CommandPalette,
+  modal size alignment, FilterBar intent/range and FilterRail `onClose`) and
+  the declaration shard fix for `./user-menu`. The Health filter adapter now
+  handles the library's range filter value variant.
+
 - **Dependency security overrides refreshed.** Updated transitive
   `es-toolkit` (1.53.1) and `postcss-selector-parser` (7.1.8) overrides so the
   production pnpm audit gate is clean.

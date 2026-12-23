@@ -80,6 +80,9 @@ export function fromLibraryValue(value: LibraryFilterValue): FilterValue {
       values: value.include.filter((option): option is string => option !== null && !value.exclude.includes(option)),
     };
   }
+  if (value.kind === 'range') {
+    return { kind: 'range', min: value.min, max: value.max };
+  }
   return { kind: 'single', value: value.value === '' ? null : value.value };
 }
 
