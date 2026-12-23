@@ -49,7 +49,12 @@ import { useTranslation } from 'react-i18next';
 import { isMobileDevice } from '../../utils/deviceUtils';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
+import { PatientContextBanner } from '../../components/shared/PatientContextBanner';
 import { sanitizeHtml } from '../../utils/sanitize';
+import { diagnosisChipClass } from '../../utils/diagnosisChips';
+import { formatDoctorName } from '../../utils/doctorName';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 const ExaminationDetail = () => {
   const { t } = useTranslation();
@@ -496,7 +501,7 @@ const ExaminationDetail = () => {
           await deleteObservation(observationId);
           fetchData(false);
         } catch (error) {
-          console.error("Failed to delete biomarker", error);
+          toast.error(apiDetail(error) || t('biomarkers.delete_failed'));
         }
       }
     });
@@ -509,7 +514,7 @@ const ExaminationDetail = () => {
       setSelectedDoctorIds(prev => [...new Set([...prev, newDoc.id])]);
     } catch (err) {
       console.error("Failed to create doctor", err);
-      alert(t('examination_detail.header.failed_add_doctor'));
+      toast.error(apiDetail(err) || t('examination_detail.header.failed_add_doctor'));
     }
   };
 
@@ -520,7 +525,7 @@ const ExaminationDetail = () => {
       setSelectedOrganizationId(newOrg.id);
     } catch (err) {
       console.error("Failed to create organization", err);
-      alert(t('organizations.failed_save'));
+      toast.error(apiDetail(err) || t('organizations.failed_save'));
     }
   };
 
@@ -531,7 +536,7 @@ const ExaminationDetail = () => {
       setTempCategory(newCat.name);
     } catch (err) {
       console.error("Failed to create category", err);
-      alert("Failed to create category");
+      toast.error(apiDetail(err) || t('examination_detail.header.failed_add_category', { defaultValue: 'Failed to create category' }));
     }
   };
 
@@ -547,7 +552,7 @@ const ExaminationDetail = () => {
           await deleteExamination(examinationId!);
           navigate('/examinations');
         } catch (error) {
-          console.error("Failed to delete examination", error);
+          toast.error(apiDetail(error) || t('examinations.delete_failed'));
         }
       }
     });
@@ -657,6 +662,8 @@ const ExaminationDetail = () => {
 
   return (
     <div className="max-w-7xl mx-auto pb-20">
+      <PatientContextBanner recordPatientId={examination?.patient_id} />
+
       {/* Offline Data Banner */}
       {isFromCache && (
         <div className="mb-6 flex items-center justify-between px-6 py-3 bg-amber-50 border border-amber-200 rounded-2xl animate-in slide-in-from-top-4 duration-500">
@@ -682,13 +689,13 @@ const ExaminationDetail = () => {
             <div className="flex items-center space-x-2">
               <div className="flex -space-x-1.5 mr-1">
                 {examination?.doctors?.map((d: any) => (
-                  <div key={d.id} className="w-6 h-6 rounded-full border border-white dark:border-dark-bg bg-blue-100 flex items-center justify-center text-[8px] font-black text-blue-600 uppercase" title={`${t('doctors.dr')} ${d.name}`}>
+                  <div key={d.id} className="w-6 h-6 rounded-full border border-white dark:border-dark-bg bg-blue-100 flex items-center justify-center text-[8px] font-black text-blue-600 uppercase" title={formatDoctorName(d.name, t('doctors.dr'))}>
                     {d.name.substring(0, 2)}
                   </div>
                 ))}
               </div>
               <p className="text-xs font-medium text-gray-500 dark:text-dark-muted">
-                {examination?.doctors?.length > 0 ? `${t('doctors.dr')} ${examination.doctors.map((d: any) => d.name).join(', ')}` : t('examinations.no_doctor_assigned')}
+                {examination?.doctors?.length > 0 ? examination.doctors.map((d: any) => formatDoctorName(d.name, t('doctors.dr'))).join(', ') : t('examinations.no_doctor_assigned')}
               </p>
             </div>
             {examination?.organization && (
@@ -966,7 +973,7 @@ const ExaminationDetail = () => {
                                        <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[8px] font-black text-blue-600 shadow-xs group-hover:bg-blue-600 group-hover:text-white transition-all">
                                           {d.name.substring(0, 2).toUpperCase()}
                                        </div>
-                                       <span className="text-sm font-bold text-gray-700 dark:text-dark-text group-hover:text-blue-600 transition-colors">{t('doctors.dr')} {d.name}</span>
+                                       <span className="text-sm font-bold text-gray-700 dark:text-dark-text group-hover:text-blue-600 transition-colors">{formatDoctorName(d.name, t('doctors.dr'))}</span>
                                     </Link>
                                  ))
                               ) : (
@@ -1171,7 +1178,7 @@ const ExaminationDetail = () => {
                            </div>
                            <div className="flex flex-wrap gap-2">
                              {examination.diagnoses.map((d: string) => (
-                               <span key={d} className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-bold border border-blue-100 dark:border-blue-800/30 shadow-xs">{d}</span>
+                               <span key={d} className={`px-4 py-2 rounded-xl text-xs font-bold border shadow-xs ${diagnosisChipClass(d)}`}>{d}</span>
                              ))}
                            </div>
                          </div>

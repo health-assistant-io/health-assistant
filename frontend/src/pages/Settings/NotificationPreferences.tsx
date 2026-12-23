@@ -12,7 +12,7 @@ export default function NotificationPreferences() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('notifications.settings_tab', 'Notification settings')}
+        title={t('settings.nav_notifications')}
         subtitle={t('notifications.settings_subtitle', 'Choose how and when Health Assistant notifies you.')}
         icon={<Bell className="h-8 w-8" />}
       />

@@ -1,3 +1,4 @@
+import { formatDoctorName } from '../../utils/doctorName';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import type { Doctor } from '../../services/doctorService';
@@ -18,7 +19,7 @@ interface Props {
 }
 
 const doctorName = (d: Doctor) =>
-  d.name.toLowerCase().startsWith('dr') ? d.name : `Dr. ${d.name}`;
+  formatDoctorName(d.name);
 
 /** Multi-doctor picker over the library `ComboboxMulti` (create stays app-side). */
 export const DoctorSelector: React.FC<Props> = ({

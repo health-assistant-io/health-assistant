@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 import {
   ShieldAlert,
   ChevronLeft,
@@ -103,7 +105,7 @@ function AllergyDetail() {
       setIsEditing(false);
     } catch (error) {
       console.error('Failed to update allergy:', error);
-      alert(t('common.error'));
+      toast.error(apiDetail(error) || t('common.error'));
     } finally {
       setSubmitting(false);
     }
@@ -118,7 +120,7 @@ function AllergyDetail() {
       setFormData(updated);
     } catch (error) {
       console.error('Failed to reprocess allergy:', error);
-      alert(t('common.error'));
+      toast.error(apiDetail(error) || t('common.error'));
     } finally {
       setReprocessing(false);
     }
@@ -331,6 +333,11 @@ function AllergyDetail() {
                       </span>
                     ))}
                   </div>
+                  {!isEditing && (allergy.typical_reactions?.length ?? 0) === 0 && (
+                    <p className="text-xs text-gray-500 dark:text-dark-muted italic">
+                      {t('allergies.no_typical_reactions')}
+                    </p>
+                  )}
                   {isEditing && (
                     <form onSubmit={handleAddReaction} className="flex items-center space-x-2 mt-4">
                       <input

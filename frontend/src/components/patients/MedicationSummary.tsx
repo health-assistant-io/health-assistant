@@ -7,6 +7,8 @@ import { MedicationModal } from './MedicationModal';
 import { UniversalCalendar } from '../ui/UniversalCalendar';
 import MedicationCard from '../medications/MedicationCard';
 import SummaryCardHeader, { TAG_NEUTRAL } from '../ui/SummaryCardHeader';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 interface Props {
   patientId: string;
@@ -49,7 +51,7 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
           await deletePatientMedication(med.id);
           fetchMedications();
         } catch (err) {
-          console.error("Failed to delete medication", err);
+          toast.error(apiDetail(err) || t('medications.remove_failed'));
         }
       }
     });

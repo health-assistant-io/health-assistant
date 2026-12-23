@@ -11,6 +11,7 @@ import { CategorySelector } from '../ui/CategorySelector';
 import { RecordFormFooter } from '../records/RecordFormFooter';
 import { isMobileDevice } from '../../utils/deviceUtils';
 import { useExaminationReferences } from '../../hooks/useExaminationReferences';
+import { apiDetail } from '../../api/axios';
 
 export interface ExaminationFormFile {
   file: File;
@@ -79,6 +80,7 @@ export const ExaminationForm: React.FC<ExaminationFormProps> = ({
   const [doctorIds, setDoctorIds] = useState<string[]>([]);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [files, setFiles] = useState<ExaminationFormFile[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const canSubmit = !loading && Boolean(date);
@@ -106,6 +108,7 @@ export const ExaminationForm: React.FC<ExaminationFormProps> = ({
     if (event) event.preventDefault();
     if (!canSubmit) return;
     setLoading(true);
+    setSaveError(null);
     try {
       await onSubmit({
         date,
@@ -117,7 +120,7 @@ export const ExaminationForm: React.FC<ExaminationFormProps> = ({
         files,
       });
     } catch (err) {
-      console.error('Failed to save examination form', err);
+      setSaveError(apiDetail(err) || t('common.error'));
     } finally {
       setLoading(false);
     }
@@ -145,6 +148,11 @@ export const ExaminationForm: React.FC<ExaminationFormProps> = ({
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex-1 min-h-0 overflow-y-auto space-y-6 p-6">
+        {saveError && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+            {saveError}
+          </div>
+        )}
         <div className="space-y-2">
           <label className={fieldLabel}>{t('examinations.examination_date', 'Examination Date')}</label>
           <DatePicker

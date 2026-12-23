@@ -316,7 +316,7 @@ export function PatientAccessPanel({ patient }: PatientAccessPanelProps) {
               <span>{t('access.audit_link', 'Audit log')}</span>
             </Link>
           )}
-          {!loadError && canCreate && (
+          {!loadError && canCreate && (live.length > 0 || settled.length > 0) && (
             <button
               onClick={openCreate}
               className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all font-bold text-sm active:scale-95"

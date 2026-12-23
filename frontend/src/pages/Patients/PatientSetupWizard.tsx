@@ -138,7 +138,6 @@ function PatientSetupWizard() {
       breadcrumbs={[
         { label: t('common.patients'), href: '/patients' },
         { label: patient.name?.family ?? patient.name?.text ?? patientId, href: `/patients/${patientId}` },
-        { label: t('setup.patient.title') },
       ]}
       steps={stepperSteps}
       activeStepId={activeStepId}

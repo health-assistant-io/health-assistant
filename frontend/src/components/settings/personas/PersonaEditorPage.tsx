@@ -285,6 +285,8 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
   const personaId = params.personaId && params.personaId !== 'new' ? params.personaId : null;
   const can = useAccessStore((state) => state.can);
   const writable = can('persona:write');
+  const roles = useAccessStore((state) => state.roles);
+  const canReadSystemPersonas = roles.includes('SYSTEM_ADMIN');
 
   const [persona, setPersona] = useState<Persona | null>(null);
   const [draft, setDraft] = useState<PersonaDraft>(() => emptyDraft());
@@ -486,9 +488,9 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
         setInheritedSystemDefault(null);
       } else {
         const [current, system] = await Promise.all([
-          getAdminDefault(scope).catch(() => null),
-          scope === 'tenant'
-            ? getAdminDefault('system').catch(() => null)
+          getAdminDefault(scope, { skipAuthzToast: true }).catch(() => null),
+          scope === 'tenant' && canReadSystemPersonas
+            ? getAdminDefault('system', { skipAuthzToast: true }).catch(() => null)
             : Promise.resolve(null),
         ]);
         setDefaultRow(current);
@@ -499,7 +501,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
     } finally {
       setLoading(false);
     }
-  }, [personaId, scope, t]);
+  }, [personaId, scope, t, canReadSystemPersonas]);
 
   useEffect(() => {
     void load();
@@ -1670,7 +1672,7 @@ export function PersonaEditorPage({ scope }: PersonaEditorPageProps) {
                 {t('persona_editor.duplicate')}
               </Button>
             )}
-            {writable && scope !== 'user' && editable && persona?.status !== 'archived' && (
+            {writable && scope !== 'user' && !isNew && editable && persona && persona.status !== 'archived' && (
               <Button
                 type="button"
                 variant="outline"

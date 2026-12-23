@@ -84,7 +84,7 @@ export const userSettingsNav: SettingsNavItem[] = [
   { to: '/profile', icon: UserCircle, labelKey: 'settings.nav_profile', labelFallback: 'Profile', end: true },
   { to: '/settings/security', icon: Shield, labelKey: 'settings.nav_security', labelFallback: 'Security' },
   { to: SETTINGS_APPEARANCE_PATH, icon: Palette, labelKey: 'settings.appearance_short', labelFallback: 'Appearance & Visualization' },
-  { to: SETTINGS_NOTIFICATIONS_PATH, icon: Bell, labelKey: 'notifications.settings_tab', labelFallback: 'Notifications' },
+  { to: SETTINGS_NOTIFICATIONS_PATH, icon: Bell, labelKey: 'settings.nav_notifications', labelFallback: 'Notifications' },
   { to: '/settings/ai-config', icon: Cpu, labelKey: 'settings.nav_ai', labelFallback: 'AI Configuration' },
   { to: SETTINGS_PERSONAS_PATH, icon: Sparkles, labelKey: 'persona_editor.nav', labelFallback: 'Personas', permissions: ['persona:read'] },
   { to: '/settings/integrations', icon: Plug, labelKey: 'common.integrations', labelFallback: 'Integrations' },

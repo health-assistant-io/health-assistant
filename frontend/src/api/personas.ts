@@ -769,8 +769,11 @@ export async function restorePersonaVersion(
 
 export async function getAdminDefault(
   scope: 'tenant' | 'system',
+  options?: { skipAuthzToast?: boolean },
 ): Promise<PersonaDefault> {
-  const response = await api.get<PersonaDefault>(`${baseFor(scope)}/default`);
+  const response = await api.get<PersonaDefault>(`${baseFor(scope)}/default`, {
+    skipAuthzToast: options?.skipAuthzToast,
+  } as never);
   return response.data;
 }
 

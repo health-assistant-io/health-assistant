@@ -22,7 +22,7 @@ import {
   ArrowRight,
   Zap,
   TrendingUp,
-  Download,
+  Printer,
   Trash2,
   RefreshCcw,
   Sparkles,
@@ -496,7 +496,7 @@ const CorrelativeAnalytics: React.FC = () => {
                   className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-dark-bg rounded-2xl transition-all border border-gray-100 dark:border-dark-border group"
                   title={t('analytics.print')}
                  >
-                    <Download className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                    <Printer className="w-5 h-5" />
                  </button>
                  <button 
                   onClick={loadData}

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -31,6 +32,7 @@ import { NotificationItem } from '../../components/notifications/NotificationIte
 import { NotificationDetailModal } from '../../components/notifications/NotificationDetailModal';
 import { BulkActionBar } from '../../components/notifications/BulkActionBar';
 import { useAuthStore } from '../../store/slices/authSlice';
+import { useUIStore } from '../../store/slices/uiSlice';
 
 type Tab = 'inbox' | 'all' | 'rules' | 'triggers' | 'admin';
 
@@ -38,6 +40,7 @@ const VALID_TABS: Tab[] = ['inbox', 'all', 'rules', 'triggers', 'admin'];
 
 export default function NotificationManagement() {
   const { t, i18n } = useTranslation();
+  const showConfirmation = useUIStore((s) => s.showConfirmation);
   const dateLocale = dateLocaleFor(i18n.language);
   const navigate = useNavigate();
   const { tab: tabParam } = useParams<{ tab?: string }>();
@@ -95,11 +98,14 @@ export default function NotificationManagement() {
   }, [activeTab, statusFilter, categoryFilter, sourceFilter]);
 
   const loadTriggers = useCallback(async () => {
+    setLoading(true);
     try {
       const fetched = await notificationService.getTriggers().catch(() => []);
       setTriggers(Array.isArray(fetched) ? fetched : []);
     } catch {
       setTriggers([]);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -210,15 +216,15 @@ export default function NotificationManagement() {
     try {
       const { nativeNotificationService } = await import('../../services/nativeNotificationService');
       if (window.Notification && window.Notification.permission === 'denied') {
-        alert(t('notifications.permission_denied'));
+        toast.error(t('notifications.permission_denied'));
         return;
       }
       const sub = await nativeNotificationService.subscribeToPush();
       if (sub) setPushStatus('Subscribed');
       else
-        alert(t('notifications.push_enable_failed'));
+        toast.error(t('notifications.push_enable_failed'));
     } catch (error: any) {
-      alert(
+      toast.error(
         t('notifications.push_init_failed', {
           error: error.message || t('notifications.unknown_error'),
         })
@@ -230,17 +236,24 @@ export default function NotificationManagement() {
     try {
       await notificationService.testTrigger(id);
     } catch {
-      alert(t('notifications.toast_test_failed'));
+      toast.error(t('notifications.toast_test_failed'));
     }
   };
   const handleDeleteTrigger = async (id: string) => {
-    if (!confirm(t('notifications.triggers_delete_confirm'))) return;
-    try {
-      await notificationService.deleteTrigger(id);
-      setTriggers((prev) => prev.filter((t) => t.id !== id));
-    } catch {
-      alert(t('notifications.toast_delete_failed'));
-    }
+    showConfirmation({
+      title: t('common.delete'),
+      message: t('notifications.triggers_delete_confirm'),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        try {
+          await notificationService.deleteTrigger(id);
+          setTriggers((prev) => prev.filter((item) => item.id !== id));
+        } catch {
+          toast.error(t('notifications.toast_delete_failed'));
+        }
+      },
+    });
   };
 
   const user = useAuthStore((s) => s.user);
@@ -277,7 +290,18 @@ export default function NotificationManagement() {
               }`}
             >
               <Smartphone className="w-3 h-3 mr-1" />
-              {t('notifications.push_label')} {pushStatus}
+              {t('notifications.push_label')}{' '}
+              {pushStatus === 'Not Supported'
+                ? t('notifications.push_status.not_supported')
+                : pushStatus === 'Not Registered'
+                  ? t('notifications.push_status.not_registered')
+                  : pushStatus === 'Subscribed'
+                    ? t('notifications.push_status.subscribed')
+                    : pushStatus === 'Not Subscribed'
+                      ? t('notifications.push_status.not_subscribed')
+                      : pushStatus === 'Error'
+                        ? t('notifications.push_status.error')
+                        : t('notifications.push_status.checking')}
             </span>
           </div>
         }

@@ -6,6 +6,8 @@ import { FlowStatusCard, type FlowStep } from '@neuronection/assistant-ui';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StickyToolbar } from '../components/ui/StickyToolbar';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../api/axios';
 
 interface ProcessingDocument {
   id: string;
@@ -108,7 +110,7 @@ function TaskManager() {
       await fetchTaskData();
     } catch (error) {
       console.error('Failed to retry document', error);
-      alert(t('task_monitor.toast_retry_document_failed'));
+      toast.error(apiDetail(error) || t('task_monitor.toast_retry_document_failed'));
     }
   };
 
@@ -118,7 +120,7 @@ function TaskManager() {
       await fetchTaskData();
     } catch (error) {
       console.error('Failed to retry examination', error);
-      alert(t('task_monitor.toast_retry_examination_failed'));
+      toast.error(apiDetail(error) || t('task_monitor.toast_retry_examination_failed'));
     }
   };
 
@@ -262,21 +264,23 @@ function TaskManager() {
               <span className="text-sm font-bold">{stats.documents.stalled} stalled</span>
             </div>
           )}
-          <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 rounded-lg p-4 mt-4">
-            <div className="flex items-start space-x-3">
-              <AlertCircle className="w-5 h-5 text-amber-600" />
-              <div className="text-xs text-amber-800 dark:text-amber-200">
-                <p className="font-bold mb-2">{t('task_monitor.stalled_title')}</p>
-                <ul className="list-disc list-inside space-y-1">
-                  <li>{t('task_monitor.stalled_reason_api')}</li>
-                  <li>{t('task_monitor.stalled_reason_path')}</li>
-                  <li>{t('task_monitor.stalled_reason_worker')}</li>
-                  <li>{t('task_monitor.stalled_reason_network')}</li>
-                </ul>
-                <p className="mt-2 font-bold">{t('task_monitor.stalled_action')}</p>
+          {stats && stats.documents.stalled > 0 && (
+            <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 rounded-lg p-4 mt-4">
+              <div className="flex items-start space-x-3">
+                <AlertCircle className="w-5 h-5 text-amber-600" />
+                <div className="text-xs text-amber-800 dark:text-amber-200">
+                  <p className="font-bold mb-2">{t('task_monitor.stalled_title')}</p>
+                  <ul className="list-disc list-inside space-y-1">
+                    <li>{t('task_monitor.stalled_reason_api')}</li>
+                    <li>{t('task_monitor.stalled_reason_path')}</li>
+                    <li>{t('task_monitor.stalled_reason_worker')}</li>
+                    <li>{t('task_monitor.stalled_reason_network')}</li>
+                  </ul>
+                  <p className="mt-2 font-bold">{t('task_monitor.stalled_action')}</p>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full">

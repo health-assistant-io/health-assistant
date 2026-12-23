@@ -584,7 +584,11 @@ async def seed_clinical_data(session, tenant_id: UUID, patient_id: UUID, user_id
                         "Cholesterol, Total",
                         "Vitamin D",
                         "TSH",
-                    ]
+                    ],
+                    "provenance": {
+                        "is_mock": True,
+                        "source_filename": "blood-results-1.md",
+                    },
                 },
             ),
             DocumentModel(

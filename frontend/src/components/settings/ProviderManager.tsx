@@ -49,6 +49,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
   const {
     providers,
     models,
+    configSummary,
     updateProvider,
     deleteProvider,
     fetchExternalModels,
@@ -89,6 +90,9 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
       },
     });
   };
+
+  const inheritedProviders = scope === 'user' ? (configSummary?.inherited_providers ?? []) : [];
+  const inheritedModels = scope === 'user' ? (configSummary?.inherited_models ?? []) : [];
 
   return (
     <div className="space-y-4">
@@ -223,13 +227,43 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
         );
       })}
 
-      {providers.length === 0 ? (
+      {providers.length === 0 && scope === 'user' && (inheritedProviders.length > 0 || inheritedModels.length > 0) ? (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-900/10">
+          <p className="text-sm font-bold text-blue-900 dark:text-blue-200">
+            {t('settings.ai.inherited_org_title')}
+          </p>
+          <p className="mt-1 text-xs text-blue-800/80 dark:text-blue-300/80">
+            {t('settings.ai.inherited_org_hint')}
+          </p>
+          <ul className="mt-3 space-y-2">
+            {inheritedProviders.map((provider) => (
+              <li
+                key={provider.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-white px-3 py-2 text-sm dark:border-blue-900/40 dark:bg-dark-surface"
+              >
+                <span className="font-semibold text-gray-900 dark:text-dark-text">{provider.name}</span>
+                <span className="text-xs text-gray-500 dark:text-dark-muted">
+                  {inheritedModels.filter((m) => m.provider_id === provider.id).map((m) => m.model_name).join(', ') || provider.provider_type}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {providers.length === 0 && inheritedProviders.length === 0 ? (
         <SetupFirstRunCard
           title={t('settings.ai.first_run_title')}
           body={t('settings.ai.no_providers')}
           setupLabel={t('settings.ai.add_provider')}
           onSetup={() => setSetupOpen(true)}
         />
+      ) : null}
+
+      {providers.length === 0 && scope === 'user' && inheritedProviders.length > 0 ? (
+        <p className="text-xs text-gray-500 dark:text-dark-muted">
+          {t('settings.ai.personal_override_hint')}
+        </p>
       ) : null}
 
       {error ? (

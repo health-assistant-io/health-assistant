@@ -24,6 +24,7 @@ import { listDoctors } from '../../services/doctorService';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { AccessRequestsCard } from '../../components/account/AccessRequestsCard';
+import { formatDoctorName } from '../../utils/doctorName';
 
 function MyAccount() {
   const { t } = useTranslation();
@@ -300,7 +301,7 @@ function MyAccount() {
                             <Stethoscope className="w-6 h-6" />
                           </div>
                           <div>
-                            <p className="font-bold text-brand-navy dark:text-dark-text">Dr. {doctor.name}</p>
+                            <p className="font-bold text-brand-navy dark:text-dark-text">{formatDoctorName(doctor.name, t('doctors.dr'))}</p>
                             <p className="text-[10px] text-gray-500 uppercase font-black tracking-widest">
                               {doctor.specialty || t('account.general_practitioner', 'General Practitioner')}
                             </p>

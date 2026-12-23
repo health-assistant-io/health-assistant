@@ -17,6 +17,7 @@ import type { AnatomyStructure, AnatomyRelatedResponse } from '../../types/anato
 import { CATEGORY_COLORS } from '../../types/anatomy';
 import { OrganPreview } from './OrganPreview';
 import { markerForStructure, useAnatomyAtlas } from './atlas';
+import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 interface Props {
   structure: AnatomyStructure;
@@ -112,7 +113,7 @@ export const AnatomyDetail: React.FC<Props> = ({
                 className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full text-white"
                 style={{ background: categoryColor }}
               >
-                {t(`anatomy.categories.${structure.category}`)}
+                {anatomyCategoryLabel(t, structure)}
               </span>
               {structure.standard_code && (
                 <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted uppercase">

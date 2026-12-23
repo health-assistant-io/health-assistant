@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { Link as LinkIcon } from 'lucide-react';
 import { EmptyState } from '@neuronection/assistant-ui';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useUIStore } from '../../store/slices/uiSlice';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { IntegrationCard } from '../../components/ui/integrations';
 import { adminExtension } from '../../components/integrations/integrationViews';
@@ -17,6 +18,7 @@ const SystemIntegrations = () => {
   const [rows, setRows] = useState<SystemIntegrationRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyDomain, setBusyDomain] = useState<string | null>(null);
+  const showConfirmation = useUIStore((s) => s.showConfirmation);
 
   const load = useCallback(async () => {
     try {
@@ -93,15 +95,50 @@ const SystemIntegrations = () => {
         />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {rows.map((row) => (
+          {rows.map((row) => {
+            const busy = busyDomain === row.domain;
+            const requestToggle = (next: boolean) => {
+              if (next) {
+                void handleToggle(row.domain, true);
+                return;
+              }
+              showConfirmation({
+                title: t('system_integrations.confirm_disable_title'),
+                message: t('system_integrations.confirm_disable_message', { domain: row.domain }),
+                confirmLabel: t('system_integrations.disable'),
+                confirmVariant: 'danger',
+                onConfirm: () => handleToggle(row.domain, false),
+              });
+            };
+            return (
             <IntegrationCard
               key={row.domain}
               extension={adminExtension(row)}
               instanceCount={null}
-              enabled={row.is_enabled}
-              busy={busyDomain === row.domain}
+              busy={busy}
               labels={cardLabels}
-              onEnable={(extension, enabled) => handleToggle(extension.id, enabled)}
+              renderActions={() => (
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-bold text-gray-600 dark:text-dark-muted">
+                    {row.is_enabled ? t('system_integrations.enabled_status') : t('system_integrations.disabled_status')}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={row.is_enabled}
+                    aria-label={row.is_enabled
+                      ? t('system_integrations.toggle_enabled_aria', { domain: row.domain })
+                      : t('system_integrations.toggle_disabled_aria', { domain: row.domain })}
+                    disabled={busy}
+                    onClick={() => requestToggle(!row.is_enabled)}
+                    className={`relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg ${busy ? 'opacity-60' : ''}`}
+                  >
+                    <span className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-colors ${row.is_enabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'}`}>
+                      <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${row.is_enabled ? 'translate-x-5' : 'translate-x-0'}`} />
+                    </span>
+                  </button>
+                </div>
+              )}
             >
               <div className="text-xs text-gray-500 dark:text-dark-muted space-y-1">
                 <p>
@@ -115,7 +152,8 @@ const SystemIntegrations = () => {
                 )}
               </div>
             </IntegrationCard>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

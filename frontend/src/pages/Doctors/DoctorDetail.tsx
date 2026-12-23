@@ -14,6 +14,9 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 
 import { uiLocale } from '../../lib/dateFormats';
+import { formatDoctorName } from '../../utils/doctorName';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 function DoctorDetail() {
   const { t } = useTranslation();
   const { doctorId } = useParams<{ doctorId: string }>();
@@ -67,7 +70,7 @@ function DoctorDetail() {
           navigate('/doctors');
         } catch (err) {
           console.error('Failed to delete doctor:', err);
-          alert(t('doctors.failed_delete'));
+          toast.error(apiDetail(err) || t('doctors.failed_delete'));
         }
       }
     });
@@ -94,7 +97,7 @@ function DoctorDetail() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-10">
       <PageHeader
-        title={`${t('doctors.dr')} ${doctor.name}`}
+        title={formatDoctorName(doctor.name, t('doctors.dr'))}
         subtitle={doctor.specialty || t('doctors.general_practitioner')}
         icon={<User className="w-8 h-8" />}
         breadcrumbs={[
@@ -137,7 +140,7 @@ function DoctorDetail() {
           <div className="flex-1 text-center md:text-left space-y-6">
             <div>
               <h1 className="text-4xl font-black text-brand-navy dark:text-dark-text tracking-tight mb-2">
-                {t('doctors.dr')} {doctor.name}
+                {formatDoctorName(doctor.name, t('doctors.dr'))}
               </h1>
               <p className="text-xl font-bold text-blue-600 dark:text-blue-400">
                 {doctor.specialty || t('doctors.general_practitioner')}

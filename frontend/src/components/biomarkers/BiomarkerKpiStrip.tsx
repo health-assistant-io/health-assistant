@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import {
   formatBiomarkerValue,
   formatUnit,
+  formatReferenceRangeText,
   type BiomarkerPrecisionProfile,
 } from '../../utils/biomarkerUtils';
 import type { Biomarker } from '../../types/biomarker';
@@ -56,8 +57,8 @@ export const BiomarkerKpiStrip: React.FC<BiomarkerKpiStripProps> = ({
         <div className="flex items-baseline">
           <span className="text-sm font-bold text-blue-600 dark:text-blue-400 font-mono leading-none">
             {biomarker.reference_range_min != null || biomarker.reference_range_max != null
-              ? `${biomarker.reference_range_min ?? '0'} - ${biomarker.reference_range_max ?? '∞'}`
-              : 'undefined'}
+              ? formatReferenceRangeText(biomarker.reference_range_min, biomarker.reference_range_max)
+              : '--'}
           </span>
         </div>
       </div>

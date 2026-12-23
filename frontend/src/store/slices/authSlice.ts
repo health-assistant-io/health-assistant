@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import api from '../../api/axios';
-import { clearAuthData, validateSession, type SessionClaims } from '../../utils/auth';
+import { clearSessionState, validateSession, type SessionClaims } from '../../utils/auth';
 import { useAccessStore } from './accessSlice';
 
 export type UserRole = 'SYSTEM_ADMIN' | 'ADMIN' | 'MANAGER' | 'USER';
@@ -46,7 +46,7 @@ interface AuthState {
   setDemoMode: (demo: boolean) => void;
   /** Local-only state reset (no server call, no redirect) — for a session
    * discovered dead during boot checks. */
-  resetSession: () => void;
+  resetSession: () => Promise<void>;
   logout: () => Promise<void>;
   updateUser: (user: User) => void;
   initialize: () => Promise<void>;
@@ -69,6 +69,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     const claims = await validateSession();
     if (!claims) {
       useAccessStore.getState().clear();
+      await clearSessionState();
       set({ claims: null, isAuthenticated: false, isDemoMode: false, isLoading: false });
       return;
     }
@@ -103,11 +104,12 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   setDemoMode: (demo: boolean) => set({ isDemoMode: demo }),
 
-  resetSession: () => {
+  resetSession: async () => {
     // Local-only reset (§10): for boot checks that find the cookie session
     // dead — no server call, no redirect (calling `logout` here would
     // bounce to /login, remount, re-check and redirect forever).
     useAccessStore.getState().clear();
+    await clearSessionState();
     set({
       user: null,
       claims: null,
@@ -126,7 +128,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     } catch {
       // Session already gone / network down — local cleanup still runs.
     }
-    await clearAuthData();
+    await clearSessionState();
     // Use dynamic import to avoid circular dependency
     const { usePatientStore } = await import('./patientSlice');
     usePatientStore.getState().clearPatientContext();

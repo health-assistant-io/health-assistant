@@ -171,7 +171,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     setBiomarker(GLUCOSE);
     renderAt('/biomarkers/details/bio-1/trend');
     expect(
-      await screen.findByRole('button', { name: 'CGM Analytics' }),
+      await screen.findByRole('tab', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
   });
 
@@ -179,25 +179,25 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     setBiomarker(GLUCOSE_FASTING);
     renderAt('/biomarkers/details/bio-2/trend');
     expect(
-      await screen.findByRole('button', { name: 'CGM Analytics' }),
+      await screen.findByRole('tab', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
   });
 
   it('shows no report tab when an old server omits available_reports', async () => {
     setBiomarker(GLUCOSE_WITHOUT_REPORTS_FIELD);
     renderAt('/biomarkers/details/bio-1/trend');
-    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trend' })).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'CGM Analytics' }),
+      screen.queryByRole('tab', { name: 'CGM Analytics' }),
     ).not.toBeInTheDocument();
   });
 
   it('hides the report tab when the server reports an empty list', async () => {
     setBiomarker(GLUCOSE_NO_REPORTS);
     renderAt('/biomarkers/details/bio-1/trend');
-    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trend' })).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'CGM Analytics' }),
+      screen.queryByRole('tab', { name: 'CGM Analytics' }),
     ).not.toBeInTheDocument();
   });
 
@@ -205,19 +205,19 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     setBiomarker(GLUCOSE_HOSTILE_REPORTS);
     renderAt('/biomarkers/details/bio-1/trend');
     expect(
-      await screen.findByRole('button', { name: 'CGM Analytics' }),
+      await screen.findByRole('tab', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'future-report' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '__proto__' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'constructor' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'future-report' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: '__proto__' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'constructor' })).not.toBeInTheDocument();
   });
 
   it('hides the CGM Analytics tab for non-glucose biomarkers with []', async () => {
     setBiomarker(HBA1C);
     renderAt('/biomarkers/details/bio-3/trend');
-    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trend' })).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'CGM Analytics' }),
+      screen.queryByRole('tab', { name: 'CGM Analytics' }),
     ).not.toBeInTheDocument();
   });
 
@@ -225,7 +225,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     setBiomarker(HBA1C_WITH_CGM);
     renderAt('/biomarkers/details/bio-4/trend');
     expect(
-      await screen.findByRole('button', { name: 'CGM Analytics' }),
+      await screen.findByRole('tab', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
   });
 
@@ -235,7 +235,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     expect(panel).toHaveAttribute('data-code', '2339-0');
     expect(panel).toHaveAttribute('data-patient', 'p1');
     expect(
-      screen.getByRole('button', { name: 'CGM Analytics' }),
+      screen.getByRole('tab', { name: 'CGM Analytics' }),
     ).toBeInTheDocument();
   });
 
@@ -248,7 +248,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     expect(await screen.findByTestId('trend-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('cgm-tab')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'CGM Analytics' }),
+      screen.queryByRole('tab', { name: 'CGM Analytics' }),
     ).not.toBeInTheDocument();
   });
 
@@ -259,7 +259,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     expect(await screen.findByTestId('trend-tab')).toBeInTheDocument();
     expect(screen.queryByTestId('cgm-tab')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'CGM Analytics' }),
+      screen.queryByRole('tab', { name: 'CGM Analytics' }),
     ).not.toBeInTheDocument();
   });
 
@@ -268,7 +268,7 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     renderAt('/biomarkers/details/bio-1/trend');
     expect(await screen.findByTestId('trend-tab')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'CGM Analytics' }));
+    await user.click(screen.getByRole('tab', { name: 'CGM Analytics' }));
     expect(await screen.findByTestId('cgm-tab')).toBeInTheDocument();
   });
 
@@ -277,9 +277,9 @@ describe('BiomarkerDetail CGM Analytics tab', () => {
     renderAt('/biomarkers/details/bio-1/trend');
 
     for (const name of ['Trend', 'Clinical', 'History', 'Relations', 'Technical']) {
-      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+      expect(await screen.findByRole('tab', { name })).toBeInTheDocument();
     }
-    await user.click(screen.getByRole('button', { name: 'Clinical' }));
+    await user.click(screen.getByRole('tab', { name: 'Clinical' }));
     expect(await screen.findByTestId('info-tab')).toBeInTheDocument();
   });
 });

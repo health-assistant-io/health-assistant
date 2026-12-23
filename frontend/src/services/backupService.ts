@@ -56,3 +56,10 @@ export async function getImportJob(jobId: string): Promise<ImportJob> {
   const response = await api.get<ImportJob>(`/import/jobs/${jobId}`);
   return response.data;
 }
+
+export async function listImportJobs(limit = 50): Promise<{ items: ImportJob[]; total: number }> {
+  const response = await api.get<{ items: ImportJob[]; total: number }>('/import/jobs', {
+    params: { limit },
+  });
+  return response.data;
+}

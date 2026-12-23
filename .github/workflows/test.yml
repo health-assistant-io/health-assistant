@@ -201,7 +201,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "25"
@@ -248,7 +248,7 @@ jobs:
           cache: 'npm'
           cache-dependency-path: integrations/health-assistant-bridge/ts-sdk/package-lock.json
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "25"
@@ -353,3 +353,135 @@ jobs:
         run: |
           cd frontend
           pnpm exec vitest run
+
+  test-ux-matrix-advisory:
+    name: UX Matrix Advisory (non-blocking)
+    # 0020 W1: advisory until HITL-UX-08 approves required-check promotion.
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb:2.32.0-pg16@sha256:2f87efeaec6fbdd3ba4a6993b921c05d069cd8e980792cb23c7c5f32a6fe68a7
+        env:
+          POSTGRES_DB: neuronection_health_demo
+          POSTGRES_USER: neuronection_health_owner
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neuronection_health_owner -d neuronection_health_demo"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      POSTGRES_USER: neuronection_health_owner
+      POSTGRES_PASSWORD: password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: neuronection_health_demo
+      REDIS_URL: redis://localhost:6379
+      HA_DEMO_DATABASE_URL: postgresql+asyncpg://neuronection_health_owner:password@localhost:5432/neuronection_health_demo
+      HA_UPLOAD_DIR: ${{ github.workspace }}/.ci-uploads
+      HA_DEMO_INIT: 'true'
+      HA_DEMO_EMAIL: demo@healthassistant.local
+      HA_DEMO_PASSWORD: Demo1234!
+      HA_FRONTEND_URL: http://127.0.0.1:5173
+      HA_API_URL: http://127.0.0.1:8000/api/v1
+      VITE_API_URL: http://127.0.0.1:8000/api/v1
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: 'pnpm'
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install Backend Dependencies
+        run: |
+          cd backend
+          uv sync --frozen
+
+      - name: Migrate and Seed Demo Database
+        run: |
+          cd backend
+          export PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          uv run alembic upgrade head
+          uv run python scripts/seed_demo.py --database-url "$HA_DEMO_DATABASE_URL" --init-demo
+
+      - name: Install Frontend Dependencies
+        run: |
+          cd frontend
+          pnpm install --frozen-lockfile </dev/null
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        run: |
+          cd frontend
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Start Backend and Frontend
+        run: |
+          cd backend
+          export PYTHONPATH="$(cd .. && pwd):$(pwd)"
+          nohup uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/ha-backend.log 2>&1 &
+          cd ../frontend
+          nohup pnpm dev --host 127.0.0.1 --port 5173 > /tmp/ha-frontend.log 2>&1 &
+          for url in http://127.0.0.1:8000/health http://127.0.0.1:5173; do
+            ok=0
+            for i in $(seq 1 45); do
+              if curl -fsS "$url" >/dev/null 2>&1; then ok=1; break; fi
+              sleep 2
+            done
+            if [ "$ok" != "1" ]; then echo "Not ready: $url"; cat /tmp/ha-backend.log /tmp/ha-frontend.log; exit 1; fi
+          done
+
+      - name: Run UX Baseline Matrix (advisory)
+        env:
+          UX_MATRIX_MODE: smoke
+        run: |
+          cd frontend
+          pnpm run test:ux -- --grep "@baseline"
+
+      - name: Scrub UX Matrix Artifacts
+        if: always()
+        run: node frontend/e2e/scrub-artifacts.mjs
+
+      - name: Upload Scrubbed Matrix Report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ux-matrix-advisory-report
+          path: frontend/test-results/scrubbed/ux-matrix.json
+          if-no-files-found: ignore
+          retention-days: 7

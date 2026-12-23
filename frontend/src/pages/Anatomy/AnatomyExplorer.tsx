@@ -21,6 +21,7 @@ import { AnatomyGraphModal } from '../../components/anatomy/AnatomyGraphModal';
 import { AnatomyStructureForm } from '../../components/anatomy/AnatomyStructureForm';
 import { PositionEditor } from '../../components/anatomy/PositionEditor';
 import { getMarker, figuresByGroup, useAnatomyAtlas } from '../../components/anatomy/atlas';
+import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 const CATEGORY_FILTERS: AnatomyCategory[] = [
   'SYSTEM',
@@ -272,7 +273,7 @@ export const AnatomyExplorer: React.FC = () => {
                 }`}
                 style={isActive ? { background: CATEGORY_COLORS[cat] } : {}}
               >
-                {t(`anatomy.categories.${cat}`)}
+                {anatomyCategoryLabel(t, { category: cat, name: cat })}
               </button>
             );
           })}

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 import anyio
 from fastapi import Depends, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
@@ -332,6 +333,32 @@ async def metrics_endpoint(request: Request):
             headers={"WWW-Authenticate": "Bearer"},
         )
     return Response(content=render_metrics(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_exception_handler(request: Request, exc: RequestValidationError):
+    """Return validation errors without echoing submitted input/PHI/secrets."""
+    errors = []
+    for err in exc.errors():
+        raw_msg = str(err.get("msg", "Invalid value"))
+        raw_input = err.get("input")
+        candidates = []
+        if raw_input is not None:
+            candidates.append(str(raw_input))
+            candidates.append(repr(raw_input))
+        if any(len(c) > 1 and c in raw_msg for c in candidates):
+            raw_msg = "Invalid value"
+        errors.append(
+            {
+                "loc": list(err.get("loc", [])),
+                "msg": raw_msg,
+                "type": err.get("type", "value_error"),
+            }
+        )
+    return JSONResponse(
+        status_code=422,
+        content={"detail": errors},
+    )
 
 
 @app.exception_handler(Exception)

@@ -300,7 +300,7 @@ def build_admin_router(*, prefix: str, scope: str) -> APIRouter:
         )
         resolved = default_read(row)
         if resolved is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No default persona")
+            return PersonaDefaultRead(scope=scope, persona_id=None, locked=False)
         return resolved
 
     @router.put("/default", response_model=PersonaDefaultRead)

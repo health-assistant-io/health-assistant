@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Bell, Plus, Trash2, Clock, Calendar, ShieldCheck } from 'lucide-react';
 import { notificationService, NotificationTrigger } from '../../services/notificationService';
 import { usePatientStore } from '../../store/slices/patientSlice';
+import { useUIStore } from '../../store/slices/uiSlice';
 
 interface Props {
   medicationId: string;
@@ -24,6 +25,7 @@ const DAY_LABEL_KEYS: Record<string, string> = {
 export function MedicationReminders({ medicationId, medicationName }: Props) {
   const { t } = useTranslation();
   const { currentPatient } = usePatientStore();
+  const showConfirmation = useUIStore((state) => state.showConfirmation);
   const [triggers, setTriggers] = useState<NotificationTrigger[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -105,19 +107,26 @@ export function MedicationReminders({ medicationId, medicationName }: Props) {
     }
   };
 
-  const handleDeleteTrigger = async (trigger: NotificationTrigger) => {
-    if (!window.confirm(t('medications.reminder_delete_confirm'))) return;
-    setDeletingId(trigger.id);
-    setError(null);
-    try {
-      await notificationService.deleteTrigger(trigger.id);
-      setTriggers((prev) => prev.filter((item) => item.id !== trigger.id));
-    } catch (err) {
-      console.error('Failed to delete reminder:', err);
-      setError(t('medications.reminder_delete_failed'));
-    } finally {
-      setDeletingId(null);
-    }
+  const handleDeleteTrigger = (trigger: NotificationTrigger) => {
+    showConfirmation({
+      title: t('common.delete'),
+      message: t('medications.reminder_delete_confirm'),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        setDeletingId(trigger.id);
+        setError(null);
+        try {
+          await notificationService.deleteTrigger(trigger.id);
+          setTriggers((prev) => prev.filter((item) => item.id !== trigger.id));
+        } catch (err) {
+          console.error('Failed to delete reminder:', err);
+          setError(t('medications.reminder_delete_failed'));
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
   };
 
   return (

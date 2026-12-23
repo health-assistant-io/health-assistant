@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Activity, Calendar, TrendingUp, Box, Share2, Database, Tag, Info, Plus, LayoutDashboard } from 'lucide-react';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { NoPatientState } from '../../components/ui/NoPatientState';
-import { getFinalStatus, getStatusColorClass } from '../../utils/biomarkerUtils';
+import { getFinalStatus, getStatusColorClass, formatReferenceRangeText } from '../../utils/biomarkerUtils';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { TabInfoButton } from '../../components/ui/TabInfoButton';
@@ -228,7 +228,7 @@ const BiomarkerDetail: React.FC = () => {
   const headerIcon = React.useMemo(() => <Activity className="w-8 h-8" />, []);
 
   const interpretation = React.useMemo(() => {
-    if (!trends || trends.length === 0 || !biomarker) return 'Normal';
+    if (!trends || trends.length === 0 || !biomarker) return 'Empty';
     const latest = trends[trends.length - 1];
     const mockObs: any = {
       value: { raw: latest.value },
@@ -236,9 +236,7 @@ const BiomarkerDetail: React.FC = () => {
       referenceRange: {
         min: biomarker.reference_range_min,
         max: biomarker.reference_range_max,
-        displayText: biomarker.reference_range_min != null || biomarker.reference_range_max != null
-          ? `${biomarker.reference_range_min ?? '0'} - ${biomarker.reference_range_max ?? '∞'}`
-          : '--'
+        displayText: formatReferenceRangeText(biomarker.reference_range_min, biomarker.reference_range_max)
       }
     };
     return getFinalStatus(mockObs);
@@ -475,11 +473,12 @@ const BiomarkerDetail: React.FC = () => {
             </button>
             <a
               href={`/catalogs?type=biomarker&item=${biomarker.id}`}
-              className="flex items-center space-x-2 px-6 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-700 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-bg"
+              className="flex items-center space-x-2 px-4 sm:px-6 py-2.5 rounded-xl font-bold text-sm transition-all active:scale-95 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-gray-700 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-bg"
               title={t('biomarkers.manage_in_catalog', 'Manage in Catalog')}
+              aria-label={t('biomarkers.manage_in_catalog', 'Manage in Catalog')}
             >
               <Database className="w-4 h-4" />
-              <span className="hidden md:inline">{t('biomarkers.manage_in_catalog', 'Manage in Catalog')}</span>
+              <span className="hidden sm:inline">{t('biomarkers.manage_in_catalog', 'Manage in Catalog')}</span>
             </a>
           </div>
         }
@@ -490,17 +489,26 @@ const BiomarkerDetail: React.FC = () => {
         <div className="xl:col-span-2 space-y-6">
 
           {/* Details Section (Tabs) */}
-          <div ref={tabsRef} className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs min-h-[550px] flex flex-col scroll-mt-32">
-            <div className="px-8 pt-8 pb-4 border-b border-gray-50 dark:border-dark-border">
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex flex-wrap items-center gap-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl w-fit max-w-full">
+          <div ref={tabsRef} className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs flex flex-col scroll-mt-32">
+            <div className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-gray-50 dark:border-dark-border">
+              <div className="flex items-center gap-2">
+                <div
+                  role="tablist"
+                  aria-label={t('biomarkers.title', 'Biomarkers')}
+                  className="flex flex-nowrap items-center gap-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl min-w-0 max-w-full overflow-x-auto no-scrollbar"
+                >
                   {TABS.map(tabItem => {
                     const Icon = tabItem.icon;
+                    const selected = activeTab === tabItem.id;
                     return (
                       <button
                         key={tabItem.id}
+                        id={`biomarker-tab-${tabItem.id}`}
+                        role="tab"
+                        aria-selected={selected}
+                        aria-controls="biomarker-tabpanel"
                         onClick={() => handleTabChange(tabItem.id)}
-                        className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeTab === tabItem.id ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                        className={`flex shrink-0 items-center space-x-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${selected ? 'bg-white dark:bg-dark-surface text-blue-700 dark:text-blue-300 shadow-xs' : 'text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text'}`}
                       >
                         <Icon className="w-3.5 h-3.5" />
                         <span>{tabItem.label}</span>
@@ -516,7 +524,12 @@ const BiomarkerDetail: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex-1 overflow-hidden">
+            <div
+              id="biomarker-tabpanel"
+              role="tabpanel"
+              aria-labelledby={`biomarker-tab-${activeTab}`}
+              className="flex-1 overflow-hidden"
+            >
               {activeTab === 'snapshot' && (
                 <BiomarkerSnapshotTab
                   biomarker={biomarker}

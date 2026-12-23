@@ -7,6 +7,7 @@ import {
   ClinicalEventCategory
 } from '../../services/clinicalEventService';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ListSurface } from '../../components/shared/ListSurface';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { 
   Plus, Search, Activity, LayoutGrid, List as ListIcon,
@@ -173,19 +174,33 @@ export const ClinicalEventList = () => {
     </>
   );
 
-  const List = (
-      <div className={`
-        ${viewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 gap-4' : 'flex flex-col space-y-4'} 
-      `}>
-          {filteredEvents.map((event) => (
-            <ClinicalEventCard 
-              key={event.id}
-              event={event}
-              isSelected={selectedEvent?.id === event.id}
-              onClick={() => handleItemClick(event.id, event)}
-            />
-          ))}
-      </div>
+  const List = viewMode === 'grid' ? (
+    <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
+      {filteredEvents.map((event) => (
+        <ClinicalEventCard
+          key={event.id}
+          event={event}
+          isSelected={selectedEvent?.id === event.id}
+          onClick={() => handleItemClick(event.id, event)}
+        />
+      ))}
+    </div>
+  ) : filteredEvents.length === 0 ? (
+    <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500 dark:border-dark-border dark:text-dark-muted">
+      {t('events.no_events')}
+    </p>
+  ) : (
+    <ListSurface>
+      {filteredEvents.map((event) => (
+        <ClinicalEventCard
+          key={event.id}
+          event={event}
+          variant="row"
+          isSelected={selectedEvent?.id === event.id}
+          onClick={() => handleItemClick(event.id, event)}
+        />
+      ))}
+    </ListSurface>
   );
 
   const Preview = selectedEvent ? (
@@ -244,7 +259,7 @@ export const ClinicalEventList = () => {
                          <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{new Date(occ.date).toLocaleDateString(uiLocale())}</span>
                          {occ.location && <span className="px-2 py-0.5 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg text-[10px] text-gray-500 font-bold uppercase">{occ.location}</span>}
                       </div>
-                      <span className="text-[10px] font-black text-gray-400">Lv. {occ.intensity}</span>
+                      <span className="text-[10px] font-black text-gray-400">{t('events.intensity')}: {occ.intensity}</span>
                    </div>
                  ))}
               </div>

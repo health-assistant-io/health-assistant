@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../../utils/auth', () => ({
   validateSession: vi.fn(),
   clearAuthData: vi.fn(async () => undefined),
+  clearSessionState: vi.fn(async () => undefined),
 }));
 
 // The login node probes /auth/setup-status and demo-login through the

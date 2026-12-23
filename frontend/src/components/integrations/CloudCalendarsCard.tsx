@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { CalendarDays, Loader2, Plus, RefreshCw, Trash2, Unplug } from 'lucide-react';
 
-import api from '../../api/axios';
+import api, { apiDetail } from '../../api/axios';
+import { useUIStore } from '../../store/slices/uiSlice';
 import { usePatientStore } from '../../store/slices/patientSlice';
 
 import { formatTimestamp } from '../../lib/dateFormats';
@@ -131,6 +132,7 @@ function bindingNeedsSecret(binding: CalendarBinding): boolean {
 
 export const CloudCalendarsCard: React.FC = () => {
   const { t } = useTranslation();
+  const showConfirmation = useUIStore((state) => state.showConfirmation);
   const { currentPatient } = usePatientStore();
   const [catalog, setCatalog] = useState<CalendarCatalog | null>(null);
   const [bindings, setBindings] = useState<CalendarBinding[]>([]);
@@ -250,11 +252,11 @@ export const CloudCalendarsCard: React.FC = () => {
           : { token: fieldValues.secret ?? '' };
         await api.post(`/calendar/bindings/${binding.id}/secret`, { value });
       }
-      toast.success('Calendar bound');
+      toast.success(t('calendar.cloud.bound'));
       resetForm();
       await load();
     } catch (error: any) {
-      toast.error(error?.response?.data?.detail || 'Failed to bind this calendar');
+      toast.error(apiDetail(error) || t('calendar.cloud.bind_failed'));
     }
   };
 
@@ -263,29 +265,34 @@ export const CloudCalendarsCard: React.FC = () => {
     try {
       const response = await api.post(`/calendar/bindings/${binding.id}/${action}`);
       const status = response.data?.status ?? 'ok';
-      toast.success(action === 'test' ? `Connection: ${status}` : `Sync: ${status}`);
+      toast.success(t(action === 'test' ? 'calendar.cloud.connection_status' : 'calendar.cloud.sync_status', { status }));
       await load();
     } catch (error: any) {
-      toast.error(error?.response?.data?.detail || `Calendar ${action} failed`);
+      toast.error(apiDetail(error) || t('calendar.cloud.action_failed', { action }));
     } finally {
       setBusyId(null);
     }
   };
 
-  const remove = async (binding: CalendarBinding) => {
-    if (!window.confirm(`Disconnect “${binding.label}”? Credentials are removed; clinical records stay.`)) {
-      return;
-    }
-    setBusyId(binding.id);
-    try {
-      await api.delete(`/calendar/bindings/${binding.id}`);
-      toast.success('Calendar disconnected');
-      await load();
-    } catch (error: any) {
-      toast.error(error?.response?.data?.detail || 'Failed to disconnect');
-    } finally {
-      setBusyId(null);
-    }
+  const remove = (binding: CalendarBinding) => {
+    showConfirmation({
+      title: t('common.delete'),
+      message: t('calendar.cloud.disconnect_confirm', { label: binding.label }),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        setBusyId(binding.id);
+        try {
+          await api.delete(`/calendar/bindings/${binding.id}`);
+          toast.success(t('calendar.cloud.disconnected'));
+          await load();
+        } catch (error: any) {
+          toast.error(apiDetail(error) || t('calendar.cloud.disconnect_failed'));
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
   if (!currentPatient) return null;

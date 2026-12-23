@@ -217,7 +217,11 @@
     "remove_named": "移除 {{name}}",
     "all_day": "全天",
     "app_name": "Health Assistant",
-    "care_directory": "护理目录"
+    "care_directory": "护理目录",
+    "unit": "单位",
+    "another_patient": "另一位患者",
+    "viewing_other_patient": "正在查看 {{name}} 的记录",
+    "switch_patient": "切换到此患者"
   },
   "ai_chat": {
     "hitl": {
@@ -541,7 +545,6 @@
     "update_title": "更新临床事件",
     "clinical_records": "临床病历",
     "months": "月",
-    "ongoing": "进行中",
     "freq": {
       "daily": "每天",
       "weekly": "每周",
@@ -733,12 +736,21 @@
     "overview": "事件概览",
     "no_description": "此事件暂无详细描述。",
     "recent_activity": "近期动态",
-    "connected_visits": "关联就诊",
+    "connected_visits": "相关临床就诊",
     "select_to_preview": "选择事件进行预览",
-    "subtitle": "全球健康事件",
+    "subtitle": "健康事件",
     "intensity_low": "轻度",
     "intensity_high": "重度",
-    "add_to_event": "添加到事件"
+    "add_to_event": "添加到事件",
+    "put_on_hold": "暂停",
+    "mark_resolved": "标记为已解决",
+    "reactivate": "重新启用",
+    "status_updated": "状态已更新。",
+    "status_update_failed": "无法更新状态。",
+    "trigger": "诱因",
+    "occurrence_notes": "发作备注",
+    "occurrence_added": "已添加发作。",
+    "occurrence_add_failed": "无法添加发作。"
   },
   "export_import": {
     "errors_count_other": "{{count}} 个错误",
@@ -1019,7 +1031,6 @@
     "add_card": "添加卡片",
     "save_layout": "保存布局",
     "edit_layout": "编辑仪表盘布局",
-    "layout_name_prompt": "输入布局名称：",
     "delete_layout_confirm": "确定要删除此布局吗？",
     "cards": {
       "biomarker_stats": "生物标志物统计",
@@ -1073,7 +1084,21 @@
       "no_anomalies": "未检测到异常",
       "no_anomalies_desc": "所有生物标志物均符合预期模式"
     },
-    "create_from_template": "从模板创建"
+    "create_from_template": "从模板创建",
+    "enter_new_layout_name": "输入新的布局名称",
+    "set_as_default": "设为默认",
+    "generate_smart_overview": "生成智能概览",
+    "generate_smart_vitals": "生成智能生命体征",
+    "generate_smart_clinical": "生成智能临床视图",
+    "generate_smart_compact": "生成智能紧凑视图",
+    "duplicate_layout": "复制布局",
+    "rename_layout": "重命名布局",
+    "patient_not_found": "未找到患者。请确认该患者存在于系统中。",
+    "layout_not_found": "未找到布局。",
+    "layout_save_failed": "无法保存布局。",
+    "layout_name_label": "布局名称",
+    "smart_overview_name": "智能概览",
+    "toggle_sparkline": "切换走势线"
   },
   "nav": {
     "close_sidebar": "关闭侧边栏",
@@ -1174,7 +1199,8 @@
       "take_photo": "拍照",
       "take_photo_desc": "使用相机拍摄照片",
       "edit_details_desc": "编辑日期、类别、医生和笔记",
-      "category": "类别"
+      "category": "类别",
+      "failed_add_category": "创建分类失败"
     },
     "extraction": {
       "blocked_title": "提取已阻止",
@@ -1293,13 +1319,13 @@
       "update_title": "更新过敏记录"
     },
     "patient_allergies_for": "{{name}}的过敏信息",
-    "open_catalog": "打开目录",
-    "add_allergy": "添加过敏信息",
+    "open_catalog": "在目录中管理",
+    "add_allergy": "记录过敏",
     "active_allergies": "当前过敏",
     "title": "过敏",
     "info_text": "此患者当前存在的过敏、不耐受和不良反应。已缓解及既往记录列于下方。",
     "active": "当前",
-    "add_record": "添加过敏记录",
+    "add_record": "记录过敏",
     "no_allergies": "未记录已知过敏或不耐受情况。",
     "uncategorized": "未分类",
     "clinical_timeline": "临床时间线",
@@ -1359,7 +1385,9 @@
         "prompt": "通常如何评估“{{name}}”过敏的严重程度？您会建议采用什么监测或管理方案？"
       }
     },
-    "high_criticality": "高"
+    "high_criticality": "高",
+    "no_typical_reactions": "该过敏原未记录典型反应。",
+    "remove_failed": "无法移除过敏记录。"
   },
   "examinations": {
     "delete_confirm": "确定要永久删除 {{count}} 条检查记录吗？相关文档和提取的生物标志物也会被永久删除。此操作无法撤销。",
@@ -1451,7 +1479,16 @@
     "upload_no_patient": "保存检查前，请先从顶部导航栏选择一位患者。",
     "upload_failed": "上传失败，请重试。",
     "upload_doctor_add_failed": "未能将医生添加到系统。",
-    "upload_category_failed": "创建类别失败"
+    "upload_category_failed": "创建类别失败",
+    "upload_offline_draft": "您处于离线状态。新上传需要网络连接；您的笔记已保存为草稿。",
+    "unassigned_documents_title": "未分配文档",
+    "unassigned_documents_message": "您有 {{count}} 份文档未分配到任何检查组，将不会上传。是否继续？",
+    "upload_anyway": "仍然上传",
+    "go_back": "返回",
+    "add_more": "添加更多",
+    "add_suggested_doctor": "添加建议：{{name}}",
+    "delete_failed": "无法删除检查。",
+    "bulk_delete_failed": "无法删除所选检查。"
   },
   "biomarkers": {
     "title": "生物标志物",
@@ -1526,7 +1563,6 @@
     "longitudinal_trend": "长期趋势",
     "clinical_significance": "临床意义",
     "no_clinical_info": "暂无临床信息",
-    "add_to_catalog": "立即添加到目录",
     "known_aliases": "已知别名和同义词",
     "patient_snapshot": "患者概况",
     "clinical_reference": "临床参考",
@@ -1555,15 +1591,13 @@
       "subtitle": "手动录入",
       "button": "记录读数",
       "button_mobile": "记录",
-      "empty_cta": "记录首次读数",
       "measured_at": "测量日期",
       "method": "方法（可选）",
       "method_placeholder": "例如：指尖采血、家用血压计、实验室抽血",
       "saved_for": "已保存 {{name}} 的读数",
       "saved_default": "读数已保存",
       "save_error": "保存读数失败",
-      "telemetry_disabled": "遥测指标只能通过设备同步生成",
-      "manual_entry_label": "手动输入"
+      "telemetry_disabled": "遥测指标只能通过设备同步生成"
     },
     "ref_range": "参考范围",
     "edit_reading": {
@@ -1672,7 +1706,13 @@
       "agp_bin_tooltip": "{{range}} — 读数：{{readings}}，中位数：{{median}} {{unit}}",
       "agp_chart_aria": "24 小时动态血糖图谱：p10 至 p90 外带、p25 至 p75 内带以及 p50 中位线。",
       "disclaimer": "来自已存储血糖读数的信息性汇总统计，不构成诊断或治疗建议。"
-    }
+    },
+    "source_manual": "手动",
+    "add_clinical_description": "添加临床描述",
+    "add_clinical_description_hint": "在模板目录中添加临床意义和解读说明。",
+    "high": "偏高",
+    "low": "偏低",
+    "delete_failed": "无法删除生物标志物结果。"
   },
   "biomarker_catalog": {
     "allowed_state_remove": "移除",
@@ -1727,7 +1767,9 @@
     "clinical_text": "临床文本",
     "view_raw_ocr": "查看 OCR 原始数据",
     "repository": "文档",
-    "link_examination": "关联检查……"
+    "link_examination": "关联检查……",
+    "demo_mock_badge": "演示模拟文档",
+    "source_file": "源文件"
   },
   "medications": {
     "info_text": "该患者当前的处方药和既往用药。可切换紧凑列表、时间线和日历视图，查看用药安排和历史记录。",
@@ -1757,7 +1799,7 @@
     "ai_reprocess": "AI 重新处理",
     "reprocessing": "正在重新处理……",
     "back_to_catalog": "返回药品目录",
-    "open_catalog": "打开药品目录",
+    "open_catalog": "在目录中管理",
     "ai_actions_title": "药物 AI 助手",
     "ai_actions": {
       "explain": {
@@ -1783,7 +1825,7 @@
     },
     "remove_record": "删除用药记录",
     "remove_record_confirm": "确定要删除 {{name}} 的用药记录吗？",
-    "add_drug": "添加药物",
+    "add_drug": "记录药物",
     "modal": {
       "update_title": "更新用药信息",
       "new_title": "记录新用药",
@@ -1887,12 +1929,18 @@
     "route": "给药途径",
     "status": "状态",
     "failed_save": "无法保存药品信息。",
-    "frequency": "用药频率"
+    "frequency": "用药频率",
+    "discontinue_globally_confirm_title": "为所有患者停用此药物？",
+    "discontinue_globally_confirm_message": "将此目录药物的所有有效处方标记为已停用。",
+    "discontinue_globally_success": "有效处方已标记为已停用。",
+    "discontinue_globally_failed": "无法停用该药物。",
+    "link_failed": "无法关联检查。",
+    "remove_failed": "无法移除用药记录。"
   },
   "vaccinations": {
     "patient_vaccinations_for": "{{name}} 的免疫接种记录",
-    "open_catalog": "打开目录",
-    "add_vaccine": "添加疫苗",
+    "open_catalog": "在目录中管理",
+    "add_vaccine": "记录疫苗接种",
     "open_in_catalog": "在目录中打开",
     "immunization_history": "免疫接种史",
     "other_records": "其他记录",
@@ -1936,7 +1984,8 @@
       "save": "保存接种记录",
       "update_record": "更新记录"
     },
-    "side_effects_placeholder": "发热、手臂酸痛"
+    "side_effects_placeholder": "发热、手臂酸痛",
+    "delete_failed": "无法删除疫苗接种记录。"
   },
   "ai_labels": {
     "ai_analysis": "AI 分析",
@@ -2002,7 +2051,7 @@
     "postal_code": "邮政编码",
     "country": "国家/地区",
     "office_number": "办公室电话",
-    "office_details": "诊所详情",
+    "office_details": "诊所信息",
     "office_details_placeholder": "例如：3 楼 302 室，左侧区域",
     "save_doctor": "保存医生档案",
     "update_doctor": "更新资料",
@@ -2013,7 +2062,11 @@
     "title": "医生",
     "no_examinations": "暂无就诊记录",
     "no_examinations_desc": "这位医生尚未关联任何临床就诊记录。",
-    "no_contact_methods": "尚未添加其他联系方式。"
+    "no_contact_methods": "尚未添加其他联系方式。",
+    "primary_label": "{{email}}（主要）",
+    "name_placeholder": "例如：王医生",
+    "specialty_placeholder": "例如：心内科",
+    "license_placeholder": "执业医师编号"
   },
   "organizations": {
     "title": "医疗机构",
@@ -2051,13 +2104,14 @@
     "diagnostic_center": "诊断中心",
     "insurance": "保险公司",
     "other": "其他机构",
-    "email": "电子邮箱"
+    "email": "电子邮箱",
+    "name_placeholder": "例如：市中心医院",
+    "view_details": "查看详情"
   },
   "admin": {
     "user_management": "人员与访问权限",
     "user_management_subtitle": "管理家庭成员、员工和访问级别",
     "users": "用户",
-    "invite_user": "邀请人员",
     "user": "用户",
     "role": "角色",
     "status": "状态",
@@ -2272,7 +2326,60 @@
     "tenant_no_audit": "没有审计记录",
     "tenant_filter_action_placeholder": "按操作筛选（例如 tenant.update）",
     "oauth_secret_once": "client_secret 仅在创建后显示一次。请妥善保存，以便调用 POST /api/v1/oauth/token。",
-    "catalog_import": "目录导入"
+    "catalog_import": "目录导入",
+    "add_user": "添加用户",
+    "create_user_subtitle": "使用临时密码创建账户。",
+    "email_address": "电子邮箱地址",
+    "temporary_password": "临时密码",
+    "role_scope_system": "全局",
+    "role_scope_tenant": "租户",
+    "tenant_label": "租户",
+    "confirm_system_admin": "输入 {{email}} 以确认授予系统管理员角色。",
+    "confirm_system_admin_mismatch": "输入的邮箱与此账户不匹配。",
+    "no_users": "未找到用户",
+    "load_users_failed": "无法加载用户。",
+    "user_created": "用户账户已创建。",
+    "user_create_failed": "无法创建用户账户。",
+    "delete_user_failed": "无法删除用户。",
+    "role_update_detail_failed": "无法更新角色。",
+    "back_to_people": "返回人员列表",
+    "account_id": "账户 ID：{{id}}",
+    "linked_clinical_profiles": "关联的临床档案",
+    "account_metadata": "账户元数据",
+    "user_identifier": "用户标识符",
+    "tenant_id": "租户 ID",
+    "oauth_title": "API 客户端",
+    "oauth_subtitle": "供外部系统访问 FHIR R4 门面的 OAuth2 客户端",
+    "oauth_new_client": "新建客户端",
+    "oauth_loading_clients": "正在加载 API 客户端…",
+    "oauth_empty": "尚未注册 OAuth 客户端。创建一个以允许外部系统读写 FHIR 资源。",
+    "oauth_bound_patient": "绑定患者：",
+    "oauth_enable": "启用",
+    "oauth_disable": "禁用",
+    "oauth_edit_client": "编辑 API 客户端",
+    "oauth_new_client_title": "新建 API 客户端",
+    "oauth_create": "创建",
+    "oauth_display_name": "显示名称",
+    "oauth_display_placeholder": "例如：医院实验室同步",
+    "oauth_scopes_label": "SMART 作用域",
+    "oauth_scopes_hint": "以空格分隔。语法：context/Resource.permission — 例如 system/Observation.read、system/*.write、patient/Condition.read",
+    "oauth_bound_patient_label": "绑定患者 ID",
+    "oauth_bound_patient_hint": "patient/ 作用域必填——该客户端仅限此患者。",
+    "oauth_bound_patient_placeholder": "患者 UUID",
+    "oauth_active": "启用",
+    "oauth_disabled": "已禁用",
+    "oauth_client_deleted": "客户端已删除。",
+    "oauth_delete_failed": "删除客户端失败。",
+    "tools_reasoning_loop": "推理循环配置",
+    "unlink_failed": "无法解除记录关联。",
+    "agent_updated": "AI 代理设置已成功更新。",
+    "agent_update_failed": "更新 AI 代理设置失败。",
+    "agent_help": "最大迭代次数设置决定 AI 在推理复杂请求时最多可执行的连续步骤数。较高的值可进行更深入的分析，但可能增加延迟和 API 费用。",
+    "agent_max_iterations": "最大推理迭代次数",
+    "agent_recommended": "建议值：15–25（用于复杂医疗推理）。",
+    "agent_save": "保存设置",
+    "load_user_failed": "无法加载用户详情。",
+    "user_not_found": "未找到用户"
   },
   "access": {
     "accept": "接受",
@@ -2655,7 +2762,10 @@
       "task_decision_default": "默认决策",
       "close": "关闭",
       "subtitle": "管理 AI 模型、提供商和任务分配",
-      "tools_subtitle": "智能体行为和工具能力"
+      "tools_subtitle": "智能体行为和工具能力",
+      "inherited_org_title": "继承自您的组织",
+      "inherited_org_hint": "您的组织提供这些 AI 提供商和模型，由管理员管理。",
+      "personal_override_hint": "添加个人提供商以覆盖您账户继承的配置。"
     },
     "theme_light": "浅色",
     "theme_dark": "深色",
@@ -2831,7 +2941,12 @@
     "nav_section_content_integrations": "内容与集成",
     "nav_section_instance": "实例",
     "nav_section_content": "内容",
-    "nav_section_integrations": "集成"
+    "nav_section_integrations": "集成",
+    "cost_global_title": "系统数据与费用",
+    "cost_scope_global": "所有租户",
+    "cost_scope_tenant": "当前租户",
+    "cost_global_notice": "实例级只读视图。价格覆盖仍按租户隔离，并在各租户的数据与费用页面管理。",
+    "nav_notifications": "通知"
   },
   "account": {
     "title": "我的账户",
@@ -3035,7 +3150,11 @@
     "editor_size": "尺寸",
     "example_left_ventricle": "左心室",
     "crop_upload_first": "请先上传源图像，再进行裁剪。",
-    "current_image_saved": "当前图像（已保存的裁剪）"
+    "current_image_saved": "当前图像（已保存的裁剪）",
+    "atlas_empty_title": "暂无人体图",
+    "atlas_empty_description": "添加第一张图以开始放置解剖标记。",
+    "atlas_add_first": "添加第一张图",
+    "atlas_delete_failed": "无法删除该图。"
   },
   "notifications": {
     "center": "通知中心",
@@ -3047,7 +3166,6 @@
     "debug_body": "通知会通过实时 WebSocket 持续推送给每位用户。要向您的设备推送通知，请在上方启用 Web Push (VAPID)。",
     "rules_tab": "生物标志物规则",
     "admin_tab": "管理",
-    "settings_tab": "设置",
     "sources_label": "来源",
     "channels_label": "渠道",
     "per_integration_label": "按集成分别设置",
@@ -3084,7 +3202,10 @@
       "no_doctors": "未选择医生。",
       "severity": "严重程度",
       "cooldown": "冷却时间（分钟）",
-      "title_override": "自定义标题（可选）"
+      "title_override": "自定义标题（可选）",
+      "delete_failed": "无法删除规则。",
+      "toggle_failed": "无法更新规则。",
+      "test_failed": "无法测试规则。"
     },
     "admin": {
       "title_required": "必须填写标题。",
@@ -3144,7 +3265,15 @@
     "unknown_error": "未知错误",
     "push_active": "推送已启用",
     "enable_push": "启用推送",
-    "settings_subtitle": "选择 Health Assistant 通知您的方式和时间。"
+    "settings_subtitle": "选择 Health Assistant 通知您的方式和时间。",
+    "push_status": {
+      "checking": "正在检查…",
+      "not_supported": "不支持",
+      "not_registered": "未注册",
+      "subscribed": "已订阅",
+      "not_subscribed": "未订阅",
+      "error": "错误"
+    }
   },
   "catalogs": {
     "scope_tenant": "租户",
@@ -3348,7 +3477,8 @@
     "import_from_url": "从 URL 导入",
     "upload_ontology_hint": "直接上传自定义的已编译 JSON 本体文件。",
     "drop_file": "点击或拖动文件以上传",
-    "json_only": "仅支持 JSON 格式"
+    "json_only": "仅支持 JSON 格式",
+    "relations_count": "{{count}} 条关系"
   },
   "setup": {
     "patient": {
@@ -3976,7 +4106,13 @@
     "stale": "未知（文件系统中不存在）",
     "capabilities": "声明的功能",
     "toggleSuccess": "已更新集成 {{domain}}。",
-    "toggleAria": "全局可用性"
+    "toggleAria": "全局可用性",
+    "enabled_status": "已启用",
+    "disabled_status": "已禁用",
+    "toggle_enabled_aria": "{{domain}} 已全局启用",
+    "toggle_disabled_aria": "{{domain}} 已全局禁用",
+    "confirm_disable_title": "禁用全局集成？",
+    "confirm_disable_message": "禁用 {{domain}} 会将其从所有租户中移除。"
   },
   "seed_sources": {
     "catalog": {
@@ -4383,7 +4519,15 @@
     "full_schedule_for": "{{name}} 的完整日程",
     "cloud": {
       "title": "云端日历",
-      "subtitle": "将检查和临床事件发布到您自己的日历。默认隐藏详细信息。"
+      "subtitle": "将检查和临床事件发布到您自己的日历。默认隐藏详细信息。",
+      "bound": "日历已绑定",
+      "bind_failed": "绑定此日历失败",
+      "connection_status": "连接：{{status}}",
+      "sync_status": "同步：{{status}}",
+      "action_failed": "日历操作失败：{{action}}",
+      "disconnect_confirm": "断开“{{label}}”？凭据将被移除，临床记录保留。",
+      "disconnected": "日历已断开",
+      "disconnect_failed": "断开失败"
     },
     "cloud_detail_published": "已发布详细信息",
     "cloud_bind": "绑定日历",
@@ -4456,12 +4600,16 @@
   "documents": {
     "loading_scan": "正在加载临床扫描件",
     "loading_document": "正在加载安全文档",
-    "load_failed": "无法加载文件内容。",
+    "load_failed": "无法加载此文档。",
     "decrypting": "正在解密内容……",
     "preview_unavailable": "无法预览此文件类型。",
     "select_category": "选择类别……",
     "ocr_hint": "文档的 OCR 结果和提取文本",
-    "no_matches": "未找到符合条件的文档。"
+    "no_matches": "未找到符合条件的文档。",
+    "delete_confirm": "删除此文档？此操作无法撤销。",
+    "no_preview_title": "无法预览",
+    "no_preview_detail": "尚无法预览此文件类型（{{type}}），但您仍可上传。",
+    "edit_failed": "保存编辑失败，请重试。"
   },
   "analytics": {
     "title": "相关性分析",
@@ -4552,7 +4700,7 @@
     "delete_failed": "无法删除人格。",
     "confirm_name": "输入“{{name}}”以确认。",
     "confirm_mismatch": "名称不匹配。",
-    "result_count": "显示 {{shown}} / {{total}}",
+    "result_count": "显示第 {{from}}–{{to}} 项，共 {{total}} 项",
     "previous_page": "上一页",
     "next_page": "下一页",
     "page_of": "第 {{page}} / {{total}} 页",
@@ -4924,5 +5072,21 @@
     "publish_machine_ack": "我了解这些机器生成的本地化内容尚未审阅，并承担发布责任。",
     "publish_machine_ack_required": "发布前请确认未审阅的机器生成本地化内容。",
     "locale_machine_review_badge": "AI 生成 — 请审阅：{{locales}}"
+  },
+  "units": {
+    "placeholder": "选择单位…",
+    "no_match": "没有匹配的单位",
+    "create_failed": "创建单位失败，该单位可能已存在。",
+    "create_action": "创建“{{symbol}}”"
+  },
+  "magic_fill": {
+    "title": "智能填充",
+    "subtitle": "AI 驱动的数据提取",
+    "description": "用自然语言描述详细信息，AI 将提取相关信息并填入表单字段。",
+    "placeholder": "例如：在此描述就诊或数据…",
+    "unavailable": "助手当前不可用。",
+    "processing": "处理中…",
+    "apply": "应用{{title}}",
+    "failed": "AI 无法处理您的请求。"
   }
 }

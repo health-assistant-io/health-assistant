@@ -163,9 +163,9 @@ export const VaccinationCard: React.FC<VaccinationCardProps> = ({
 
   return (
     <div
-      className={`relative flex flex-col ${
-        compact ? 'p-3 sm:p-4 max-w-sm min-h-[110px]' : 'p-4 sm:p-6 w-full min-h-[140px]'
-      } bg-white dark:bg-dark-bg/60 border border-gray-100 dark:border-dark-border rounded-2xl group hover:border-indigo-300 transition-all shadow-xs`}
+      className={`relative flex min-w-0 w-full flex-col group ${
+        compact ? 'px-4 py-4 sm:px-5' : 'p-4 sm:p-6 min-h-[140px] bg-white dark:bg-dark-bg/60 border border-gray-100 dark:border-dark-border rounded-2xl hover:border-indigo-300 transition-all shadow-xs'
+      }`}
     >
       <div className="absolute top-3 right-3">
         <button

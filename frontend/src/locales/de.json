@@ -217,7 +217,11 @@
     "remove_named": "{{name}} entfernen",
     "all_day": "Ganztägig",
     "app_name": "Health Assistant",
-    "care_directory": "Behandlungsverzeichnis"
+    "care_directory": "Behandlungsverzeichnis",
+    "unit": "Einheit",
+    "another_patient": "ein anderer Patient",
+    "viewing_other_patient": "Datensatz wird für {{name}} angezeigt",
+    "switch_patient": "Zu diesem Patienten wechseln"
   },
   "ai_chat": {
     "hitl": {
@@ -566,7 +570,6 @@
     "days": "Tag(e)",
     "weeks": "Woche(n)",
     "months": "Monat(e)",
-    "ongoing": "Laufend",
     "freq": {
       "daily": "Täglich",
       "weekly": "Wöchentlich",
@@ -738,12 +741,21 @@
     "overview": "Ereignisübersicht",
     "no_description": "Für dieses Ereignis liegt keine ausführliche Beschreibung vor.",
     "recent_activity": "Letzte Aktivitäten",
-    "connected_visits": "Zugehörige Besuche",
+    "connected_visits": "Zugehörige Arztbesuche",
     "select_to_preview": "Wählen Sie ein Ereignis aus, um eine Vorschau anzuzeigen",
-    "subtitle": "Globale Gesundheitsereignisse",
+    "subtitle": "Gesundheitsereignisse",
     "intensity_low": "Leicht",
     "intensity_high": "Schwer",
-    "add_to_event": "Zum Ereignis hinzufügen"
+    "add_to_event": "Zum Ereignis hinzufügen",
+    "put_on_hold": "Anhalten",
+    "mark_resolved": "Als gelöst markieren",
+    "reactivate": "Reaktivieren",
+    "status_updated": "Status aktualisiert.",
+    "status_update_failed": "Der Status konnte nicht aktualisiert werden.",
+    "trigger": "Auslöser",
+    "occurrence_notes": "Episodennotizen",
+    "occurrence_added": "Episode hinzugefügt.",
+    "occurrence_add_failed": "Die Episode konnte nicht hinzugefügt werden."
   },
   "export_import": {
     "errors_count_one": "{{count}} Fehler",
@@ -1039,7 +1051,6 @@
     "add_card": "Karte hinzufügen",
     "save_layout": "Layout speichern",
     "edit_layout": "Dashboard-Layout bearbeiten",
-    "layout_name_prompt": "Layoutnamen eingeben:",
     "delete_layout_confirm": "Möchtest du dieses Layout wirklich löschen?",
     "cards": {
       "biomarker_stats": "Biomarker-Statistiken",
@@ -1093,7 +1104,21 @@
       "last_exam": "Letzte Untersuchung",
       "today": "Heute",
       "ago": "her"
-    }
+    },
+    "enter_new_layout_name": "Neuen Layoutnamen eingeben",
+    "set_as_default": "Als Standard festlegen",
+    "generate_smart_overview": "Intelligente Übersicht erstellen",
+    "generate_smart_vitals": "Intelligente Vitalwerte erstellen",
+    "generate_smart_clinical": "Intelligente klinische Ansicht erstellen",
+    "generate_smart_compact": "Intelligente kompakte Ansicht erstellen",
+    "duplicate_layout": "Layout duplizieren",
+    "rename_layout": "Layout umbenennen",
+    "patient_not_found": "Patient nicht gefunden. Bitte prüfen Sie, ob der Patient im System existiert.",
+    "layout_not_found": "Layout nicht gefunden.",
+    "layout_save_failed": "Layout konnte nicht gespeichert werden.",
+    "layout_name_label": "Layoutname",
+    "smart_overview_name": "Intelligente Übersicht",
+    "toggle_sparkline": "Sparkline umschalten"
   },
   "patients": {
     "directory": "Patientenverzeichnis",
@@ -1186,7 +1211,8 @@
       "take_photo": "Foto aufnehmen",
       "take_photo_desc": "Mit der Kamera ein Foto aufnehmen",
       "edit_details_desc": "Datum, Kategorie, Ärzte und Notizen bearbeiten",
-      "category": "Kategorie"
+      "category": "Kategorie",
+      "failed_add_category": "Kategorie konnte nicht erstellt werden"
     },
     "extraction": {
       "blocked_title": "Extraktion blockiert",
@@ -1288,7 +1314,7 @@
     "title": "Allergien",
     "info_text": "Aktuelle Allergien, Unverträglichkeiten und Nebenwirkungen bei diesem Patienten. Abgeklungene und frühere Einträge sind unten aufgeführt.",
     "active": "Aktuell",
-    "add_record": "Allergie hinzufügen",
+    "add_record": "Allergie erfassen",
     "no_allergies": "Keine Allergien oder Unverträglichkeiten bekannt.",
     "uncategorized": "Nicht kategorisiert",
     "clinical_timeline": "Klinischer Zeitverlauf",
@@ -1360,8 +1386,8 @@
       }
     },
     "patient_allergies_for": "Allergien von {{name}}",
-    "open_catalog": "Katalog öffnen",
-    "add_allergy": "Allergie hinzufügen",
+    "open_catalog": "In Katalogen verwalten",
+    "add_allergy": "Allergie erfassen",
     "active_allergies": "Aktive Allergien",
     "no_allergies_found": "Keine Allergien gefunden",
     "try_adjusting_filters": "Passe die Filter an oder füge eine neue Allergie hinzu.",
@@ -1371,7 +1397,9 @@
     "description_placeholder": "Allergen beschreiben …",
     "typical_reactions": "Typische Reaktionen",
     "category_info": "Kategorie",
-    "high_criticality": "hoch"
+    "high_criticality": "hoch",
+    "no_typical_reactions": "Für dieses Allergen wurden keine typischen Reaktionen erfasst.",
+    "remove_failed": "Der Allergienachweis konnte nicht entfernt werden."
   },
   "examinations": {
     "add_more_documents": "Weitere hinzufügen",
@@ -1463,7 +1491,16 @@
     "upload_bulk_instructions": "Anleitung für den Mehrfachmodus:",
     "upload_date": "Untersuchungsdatum",
     "upload_documents": "Dokumente",
-    "upload_take_photo": "Foto aufnehmen"
+    "upload_take_photo": "Foto aufnehmen",
+    "upload_offline_draft": "Sie sind offline. Neue Uploads benötigen eine Verbindung; Ihre Notizen wurden als Entwurf gespeichert.",
+    "unassigned_documents_title": "Nicht zugeordnete Dokumente",
+    "unassigned_documents_message": "Sie haben {{count}} Dokument(e), die keiner Untersuchungsgruppe zugeordnet sind. Sie werden nicht hochgeladen. Möchten Sie fortfahren?",
+    "upload_anyway": "Trotzdem hochladen",
+    "go_back": "Zurück",
+    "add_more": "Mehr hinzufügen",
+    "add_suggested_doctor": "Vorschlag hinzufügen: {{name}}",
+    "delete_failed": "Die Untersuchung konnte nicht gelöscht werden.",
+    "bulk_delete_failed": "Die ausgewählten Untersuchungen konnten nicht gelöscht werden."
   },
   "biomarkers": {
     "out_of_range": "Außerhalb des Normbereichs",
@@ -1501,7 +1538,6 @@
     "catalog_button": "Biomarker-Katalog",
     "catalog_button_mobile": "Katalog",
     "tracked_markers": "Beobachtete Marker",
-    "add_to_catalog": "Jetzt zum Katalog hinzufügen",
     "known_aliases": "Bekannte Aliasnamen und Synonyme",
     "patient_snapshot": "Patientenübersicht",
     "clinical_reference": "Klinischer Referenzbereich",
@@ -1572,15 +1608,13 @@
       "subtitle": "Manuelle Eingabe",
       "button": "Messwert erfassen",
       "button_mobile": "Erfassen",
-      "empty_cta": "Ersten Messwert erfassen",
       "measured_at": "Messdatum",
       "method": "Methode (optional)",
       "method_placeholder": "z. B. Fingerstich, Blutdruckmessung zu Hause, Blutabnahme im Labor",
       "saved_for": "Messwert für {{name}} gespeichert",
       "saved_default": "Messwert gespeichert",
       "save_error": "Messwert konnte nicht gespeichert werden",
-      "telemetry_disabled": "Telemetrie-Messwerte können nur durch Gerätesynchronisierung erfasst werden",
-      "manual_entry_label": "Manuelle Eingabe"
+      "telemetry_disabled": "Telemetrie-Messwerte können nur durch Gerätesynchronisierung erfasst werden"
     },
     "ref_range": "Referenz",
     "tab_technical": "Technische Angaben",
@@ -1684,7 +1718,13 @@
       "agp_bin_tooltip": "{{range}} — Messwerte: {{readings}}, Median: {{median}} {{unit}}",
       "agp_chart_aria": "Ambulantes Glukoseprofil über 24 Stunden: äußeres Band p10 bis p90, inneres Band p25 bis p75 und Medianlinie p50.",
       "disclaimer": "Informative zusammenfassende Statistiken aus gespeicherten Glukosemesswerten, keine Diagnose oder Behandlungsempfehlung."
-    }
+    },
+    "source_manual": "Manuell",
+    "add_clinical_description": "Klinische Beschreibung hinzufügen",
+    "add_clinical_description_hint": "Klinische Bedeutung und Interpretationshinweise im Vorlagenkatalog ergänzen.",
+    "high": "Hoch",
+    "low": "Niedrig",
+    "delete_failed": "Das Biomarker-Ergebnis konnte nicht gelöscht werden."
   },
   "biomarker_catalog": {
     "age_max": "Höchstalter (Jahre)",
@@ -1739,7 +1779,9 @@
     "clinical_text": "Klinischer Text",
     "view_raw_ocr": "OCR-Rohdaten anzeigen",
     "repository": "Dokumente",
-    "link_examination": "Untersuchung verknüpfen…"
+    "link_examination": "Untersuchung verknüpfen…",
+    "demo_mock_badge": "Demo-Mock-Dokument",
+    "source_file": "Quelldatei"
   },
   "medications": {
     "info_text": "Aktuelle Verschreibungen und frühere Medikamente für diesen Patienten. Wechsle zwischen kompakter Liste, Zeitachse und Kalender, um Dosierungspläne und den Verlauf anzusehen.",
@@ -1764,7 +1806,7 @@
     "daily": "Täglich",
     "remove_record": "Medikamenteneintrag entfernen",
     "remove_record_confirm": "Möchtest du den Eintrag für {{name}} wirklich entfernen?",
-    "add_drug": "Arzneimittel hinzufügen",
+    "add_drug": "Medikament erfassen",
     "modal": {
       "update_title": "Medikament aktualisieren",
       "new_title": "Neues Medikament erfassen",
@@ -1831,7 +1873,7 @@
     "ai_reprocess": "Mit KI erneut verarbeiten",
     "reprocessing": "Wird erneut verarbeitet …",
     "back_to_catalog": "Zurück zum Katalog",
-    "open_catalog": "Katalog öffnen",
+    "open_catalog": "In Katalogen verwalten",
     "ai_actions_title": "KI-Assistent für Medikamente",
     "ai_actions": {
       "explain": {
@@ -1899,7 +1941,13 @@
     "reminder_pick_day": "Wählen Sie mindestens einen Tag.",
     "reminder_notification_title": "Medikamentenerinnerung: {{name}}",
     "reminder_notification_body": "Es ist Zeit, {{name}} einzunehmen.",
-    "loading_details": "Medikamentendetails werden geladen..."
+    "loading_details": "Medikamentendetails werden geladen...",
+    "discontinue_globally_confirm_title": "Dieses Medikament für alle Patienten absetzen?",
+    "discontinue_globally_confirm_message": "Alle aktiven Verordnungen dieses Katalogmedikaments als abgesetzt markieren.",
+    "discontinue_globally_success": "Aktive Verordnungen wurden als abgesetzt markiert.",
+    "discontinue_globally_failed": "Das Medikament konnte nicht abgesetzt werden.",
+    "link_failed": "Die Untersuchung konnte nicht verknüpft werden.",
+    "remove_failed": "Der Medikamenteneintrag konnte nicht entfernt werden."
   },
   "vaccinations": {
     "patient_vaccinations_for": "Impfnachweise für {{name}}",
@@ -1933,8 +1981,8 @@
       "search_placeholder": "Impfstoffe suchen...",
       "update_record": "Eintrag aktualisieren"
     },
-    "open_catalog": "Katalog öffnen",
-    "add_vaccine": "Impfung hinzufügen",
+    "open_catalog": "In Katalogen verwalten",
+    "add_vaccine": "Impfung erfassen",
     "open_in_catalog": "Im Katalog öffnen",
     "immunization_history": "Impfverlauf",
     "other_records": "Weitere Einträge",
@@ -1948,7 +1996,8 @@
     "filter_completed": "Abgeschlossen",
     "filter_not_done": "Nicht durchgeführt",
     "filter_entered_in_error": "Fälschlich eingetragen",
-    "side_effects_placeholder": "Fieber, Armschmerzen"
+    "side_effects_placeholder": "Fieber, Armschmerzen",
+    "delete_failed": "Der Impfnachweis konnte nicht gelöscht werden."
   },
   "ai_labels": {
     "tools_search": "Tools durchsuchen …",
@@ -1997,7 +2046,7 @@
     "postal_code": "Postleitzahl",
     "country": "Land",
     "office_number": "Praxisnummer",
-    "office_details": "Details zur Praxis",
+    "office_details": "Praxisangaben",
     "office_details_placeholder": "z. B. 3. Stock, Raum 302, linker Flügel",
     "save_doctor": "Arztprofil speichern",
     "update_doctor": "Profil aktualisieren",
@@ -2025,7 +2074,11 @@
     "license_number": "Zulassungsnummer",
     "no_examinations": "Keine Untersuchungen erfasst",
     "no_examinations_desc": "Diesem Arzt wurden noch keine Arztbesuche zugeordnet.",
-    "no_contact_methods": "Keine weiteren Kontaktmöglichkeiten hinzugefügt."
+    "no_contact_methods": "Keine weiteren Kontaktmöglichkeiten hinzugefügt.",
+    "primary_label": "{{email}} (Primär)",
+    "name_placeholder": "z. B. Anna Müller",
+    "specialty_placeholder": "z. B. Kardiologie",
+    "license_placeholder": "Approbationsnummer"
   },
   "organizations": {
     "title": "Medizinische Einrichtungen",
@@ -2063,13 +2116,14 @@
     "state": "Bundesland / Kanton",
     "save_organization": "Einrichtungsprofil speichern",
     "update_organization": "Profil aktualisieren",
-    "doctors_in_facility": "Medizinisches Personal"
+    "doctors_in_facility": "Medizinisches Personal",
+    "name_placeholder": "z. B. Zentralklinikum",
+    "view_details": "Details ansehen"
   },
   "admin": {
     "user_management": "Personen & Zugriffsrechte",
     "user_management_subtitle": "Familienmitglieder, Mitarbeitende und Zugriffsrechte verwalten",
     "users": "Benutzer",
-    "invite_user": "Person einladen",
     "user": "Benutzer",
     "role": "Rolle",
     "status": "Status",
@@ -2284,7 +2338,60 @@
     "tenant_no_audit": "Keine Audit-Einträge",
     "tenant_filter_action_placeholder": "Nach Aktion filtern (z. B. tenant.update)",
     "oauth_secret_once": "Das client_secret wird nach der Erstellung nur einmal angezeigt. Bewahren Sie es sicher auf – Sie benötigen es für den Aufruf von POST /api/v1/oauth/token.",
-    "catalog_import": "Katalogimport"
+    "catalog_import": "Katalogimport",
+    "add_user": "Benutzer hinzufügen",
+    "create_user_subtitle": "Erstellt ein Konto mit einem temporären Passwort.",
+    "email_address": "E-Mail-Adresse",
+    "temporary_password": "Temporäres Passwort",
+    "role_scope_system": "Global",
+    "role_scope_tenant": "Mandant",
+    "tenant_label": "Mandant",
+    "confirm_system_admin": "Geben Sie {{email}} ein, um die Vergabe der Systemadministrator-Rolle zu bestätigen.",
+    "confirm_system_admin_mismatch": "Die eingegebene E-Mail-Adresse stimmt nicht mit diesem Konto überein.",
+    "no_users": "Keine Benutzer gefunden",
+    "load_users_failed": "Benutzer konnten nicht geladen werden.",
+    "user_created": "Benutzerkonto erstellt.",
+    "user_create_failed": "Das Benutzerkonto konnte nicht erstellt werden.",
+    "delete_user_failed": "Der Benutzer konnte nicht gelöscht werden.",
+    "role_update_detail_failed": "Die Rolle konnte nicht aktualisiert werden.",
+    "back_to_people": "Zurück zu Personen",
+    "account_id": "Konto-ID: {{id}}",
+    "linked_clinical_profiles": "Verknüpfte klinische Profile",
+    "account_metadata": "Kontometadaten",
+    "user_identifier": "Benutzerkennung",
+    "tenant_id": "Mandanten-ID",
+    "oauth_title": "API-Clients",
+    "oauth_subtitle": "OAuth2-Clients für den Zugriff externer Systeme auf die FHIR-R4-Fassade",
+    "oauth_new_client": "Neuer Client",
+    "oauth_loading_clients": "API-Clients werden geladen…",
+    "oauth_empty": "Noch keine OAuth-Clients registriert. Erstellen Sie einen, damit ein externes System FHIR-Ressourcen lesen oder schreiben kann.",
+    "oauth_bound_patient": "Gebundener Patient:",
+    "oauth_enable": "Aktivieren",
+    "oauth_disable": "Deaktivieren",
+    "oauth_edit_client": "API-Client bearbeiten",
+    "oauth_new_client_title": "Neuer API-Client",
+    "oauth_create": "Erstellen",
+    "oauth_display_name": "Anzeigename",
+    "oauth_display_placeholder": "z. B. Labor-Synchronisierung",
+    "oauth_scopes_label": "SMART-Bereiche",
+    "oauth_scopes_hint": "Durch Leerzeichen getrennt. Syntax: context/Resource.permission — z. B. system/Observation.read, system/*.write, patient/Condition.read",
+    "oauth_bound_patient_label": "ID des gebundenen Patienten",
+    "oauth_bound_patient_hint": "Erforderlich für patient/-Bereiche — der Client ist auf diesen Patienten beschränkt.",
+    "oauth_bound_patient_placeholder": "Patienten-UUID",
+    "oauth_active": "Aktiv",
+    "oauth_disabled": "Deaktiviert",
+    "oauth_client_deleted": "Client gelöscht.",
+    "oauth_delete_failed": "Client konnte nicht gelöscht werden.",
+    "tools_reasoning_loop": "Konfiguration der Denkschleife",
+    "unlink_failed": "Der Datensatz konnte nicht entsperrt werden.",
+    "agent_updated": "KI-Agent-Einstellungen erfolgreich aktualisiert.",
+    "agent_update_failed": "KI-Agent-Einstellungen konnten nicht aktualisiert werden.",
+    "agent_help": "Die Einstellung für maximale Iterationen steuert, wie viele sequenzielle Schritte die KI bei der Analyse einer komplexen Anfrage ausführen kann. Höhere Werte ermöglichen tiefere Analysen, können aber Latenz und API-Kosten erhöhen.",
+    "agent_max_iterations": "Maximale Denkschleifen-Durchläufe",
+    "agent_recommended": "Empfohlen: 15–25 für komplexes medizinisches Denken.",
+    "agent_save": "Einstellungen speichern",
+    "load_user_failed": "Benutzerdetails konnten nicht geladen werden.",
+    "user_not_found": "Benutzer nicht gefunden"
   },
   "access": {
     "accept": "Akzeptieren",
@@ -2651,7 +2758,10 @@
       "task_decision_default": "Standardentscheidung",
       "close": "Schließen",
       "subtitle": "KI-Modelle, Anbieter und Aufgabenzuweisungen verwalten",
-      "tools_subtitle": "Verhalten des Assistenten und verfügbare Tools"
+      "tools_subtitle": "Verhalten des Assistenten und verfügbare Tools",
+      "inherited_org_title": "Von Ihrer Organisation geerbt",
+      "inherited_org_hint": "Ihre Organisation stellt diese KI-Anbieter und Modelle bereit. Sie werden von einem Administrator verwaltet.",
+      "personal_override_hint": "Fügen Sie einen persönlichen Anbieter hinzu, um die geerbte Konfiguration für Ihr Konto zu überschreiben."
     },
     "mobile_client_base_url": "Client-Verbindungs-URL",
     "mobile_client_base_url_desc": "Die Basis-URL, über die die mobile App diesen Server erreicht (z. B. https://health.example.com). Leer lassen, um zuerst die APP_URL des Servers und anschließend die URL der aktuellen Seite zu verwenden. Eine instanzspezifische „Verbindungs-URL“ hat Vorrang.",
@@ -2843,7 +2953,12 @@
     "nav_section_content_integrations": "Inhalte & Integrationen",
     "nav_section_instance": "Instanz",
     "nav_section_content": "Inhalte",
-    "nav_section_integrations": "Integrationen"
+    "nav_section_integrations": "Integrationen",
+    "cost_global_title": "Systemdaten & -kosten",
+    "cost_scope_global": "Alle Mandanten",
+    "cost_scope_tenant": "Aktueller Mandant",
+    "cost_global_notice": "Instanzweite schreibgeschützte Ansicht. Preisüberschreibungen bleiben mandantenspezifisch und werden auf der Seite „Daten & Kosten“ jedes Mandanten verwaltet.",
+    "nav_notifications": "Benachrichtigungen"
   },
   "account": {
     "mrn": "MRN",
@@ -3047,7 +3162,11 @@
     },
     "editor_title": "Positionseditor",
     "editor_button": "Positionen",
-    "editor_hint": "Klicke auf eine Struktur und ziehe dann ihren Punkt auf dem Körper. Änderungen werden automatisch gespeichert."
+    "editor_hint": "Klicke auf eine Struktur und ziehe dann ihren Punkt auf dem Körper. Änderungen werden automatisch gespeichert.",
+    "atlas_empty_title": "Noch keine Körperabbildungen",
+    "atlas_empty_description": "Fügen Sie Ihre erste Abbildung hinzu, um Anatomiemarker zu platzieren.",
+    "atlas_add_first": "Erste Abbildung hinzufügen",
+    "atlas_delete_failed": "Die Abbildung konnte nicht gelöscht werden."
   },
   "notifications": {
     "center": "Mitteilungszentrale",
@@ -3059,7 +3178,6 @@
     "debug_body": "Benachrichtigungen werden live über eine WebSocket-Verbindung pro Nutzer übertragen. Für Push-Benachrichtigungen auf deinen Geräten wird Web Push (VAPID) verwendet – aktiviere die Funktion oben.",
     "rules_tab": "Biomarker-Regeln",
     "admin_tab": "Administration",
-    "settings_tab": "Einstellungen",
     "sources_label": "Quellen",
     "channels_label": "Kanäle",
     "per_integration_label": "Pro Integration",
@@ -3096,7 +3214,10 @@
       "no_doctors": "Keine Ärzte ausgewählt.",
       "severity": "Schweregrad",
       "cooldown": "Wartezeit (Min.)",
-      "title_override": "Benutzerdefinierter Titel (optional)"
+      "title_override": "Benutzerdefinierter Titel (optional)",
+      "delete_failed": "Die Regel konnte nicht gelöscht werden.",
+      "toggle_failed": "Die Regel konnte nicht aktualisiert werden.",
+      "test_failed": "Die Regel konnte nicht getestet werden."
     },
     "admin": {
       "sources": "Quellen",
@@ -3156,7 +3277,15 @@
     "triggers_create_hint": "Erinnerungen sind mit einem Medikament verknüpft. Öffnen Sie ein Medikament, um eine hinzuzufügen, ohne die Verordnung zu bearbeiten.",
     "triggers_delete_confirm": "Diese Erinnerung löschen?",
     "next_run": "Nächster Lauf",
-    "settings_subtitle": "Wählen Sie, wie und wann Health Assistant Sie benachrichtigt."
+    "settings_subtitle": "Wählen Sie, wie und wann Health Assistant Sie benachrichtigt.",
+    "push_status": {
+      "checking": "Wird geprüft…",
+      "not_supported": "Nicht unterstützt",
+      "not_registered": "Nicht registriert",
+      "subscribed": "Abonniert",
+      "not_subscribed": "Nicht abonniert",
+      "error": "Fehler"
+    }
   },
   "catalogs": {
     "scope_all": "Alle",
@@ -3360,7 +3489,8 @@
     "graph_filters": "Diagrammfilter",
     "filters": "Filter",
     "graph_isolated_short": "Isoliert",
-    "loading_graph": "Diagramm wird geladen…"
+    "loading_graph": "Diagramm wird geladen…",
+    "relations_count": "{{count}} Beziehungen"
   },
   "setup": {
     "patient": {
@@ -3988,7 +4118,13 @@
     "stale": "Unbekannt (nicht im Dateisystem)",
     "capabilities": "Angegebene Funktionen",
     "toggleSuccess": "Integration {{domain}} aktualisiert.",
-    "toggleAria": "Globale Verfügbarkeit"
+    "toggleAria": "Globale Verfügbarkeit",
+    "enabled_status": "Aktiviert",
+    "disabled_status": "Deaktiviert",
+    "toggle_enabled_aria": "{{domain}} ist global aktiviert",
+    "toggle_disabled_aria": "{{domain}} ist global deaktiviert",
+    "confirm_disable_title": "Globale Integration deaktivieren?",
+    "confirm_disable_message": "Das Deaktivieren von {{domain}} entfernt es für alle Mandanten."
   },
   "seed_sources": {
     "catalog": {
@@ -4395,7 +4531,15 @@
     "full_schedule_for": "Vollständiger Zeitplan für {{name}}",
     "cloud": {
       "title": "Cloud-Kalender",
-      "subtitle": "Veröffentlichen Sie Prüfungen und klinische Ereignisse in Ihrem eigenen Kalender. Details werden standardmäßig ausgeblendet."
+      "subtitle": "Veröffentlichen Sie Prüfungen und klinische Ereignisse in Ihrem eigenen Kalender. Details werden standardmäßig ausgeblendet.",
+      "bound": "Kalender verbunden",
+      "bind_failed": "Kalender konnte nicht gebunden werden",
+      "connection_status": "Verbindung: {{status}}",
+      "sync_status": "Synchronisierung: {{status}}",
+      "action_failed": "Kalenderaktion fehlgeschlagen: {{action}}",
+      "disconnect_confirm": "„{{label}}“ trennen? Zugangsdaten werden entfernt; klinische Daten bleiben erhalten.",
+      "disconnected": "Kalender getrennt",
+      "disconnect_failed": "Trennen fehlgeschlagen"
     },
     "cloud_detail_published": "Details veröffentlicht",
     "cloud_bind": "Kalender verknüpfen",
@@ -4503,12 +4647,16 @@
   "documents": {
     "loading_scan": "Klinischen Scan wird geladen",
     "loading_document": "Sicheres Dokument wird geladen",
-    "load_failed": "Dateiinhalt konnte nicht geladen werden.",
+    "load_failed": "Dieses Dokument konnte nicht geladen werden.",
     "decrypting": "Inhalt wird entschlüsselt...",
     "preview_unavailable": "Für diesen Dateityp ist keine Vorschau verfügbar.",
     "select_category": "Kategorie auswählen...",
     "ocr_hint": "OCR-Ergebnisse und Textextraktion aus dem Dokument",
-    "no_matches": "Keine Dokumente gefunden, die den Kriterien entsprechen."
+    "no_matches": "Keine Dokumente gefunden, die den Kriterien entsprechen.",
+    "delete_confirm": "Dieses Dokument löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+    "no_preview_title": "Vorschau nicht verfügbar",
+    "no_preview_detail": "Dieser Dateityp ({{type}}) kann noch nicht angezeigt werden, Sie können ihn aber hochladen.",
+    "edit_failed": "Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen."
   },
   "notice": {
     "zh_hant": {
@@ -4564,7 +4712,7 @@
     "delete_failed": "Die Persona konnte nicht gelöscht werden.",
     "confirm_name": "Geben Sie „{{name}}“ zur Bestätigung ein.",
     "confirm_mismatch": "Der Name stimmt nicht überein.",
-    "result_count": "{{shown}} von {{total}} angezeigt",
+    "result_count": "{{from}}–{{to}} von {{total}} angezeigt",
     "previous_page": "Vorherige Seite",
     "next_page": "Nächste Seite",
     "page_of": "Seite {{page}} von {{total}}",
@@ -4936,5 +5084,21 @@
     "publish_machine_ack": "Mir ist bewusst, dass diese maschinell generierten Lokalisierungen ungeprüft sind, und ich übernehme die Verantwortung für die Veröffentlichung.",
     "publish_machine_ack_required": "Bestätigen Sie die ungeprüften maschinellen Lokalisierungen vor der Veröffentlichung.",
     "locale_machine_review_badge": "KI-generiert — prüfen: {{locales}}"
+  },
+  "units": {
+    "placeholder": "Einheit auswählen…",
+    "no_match": "Keine passenden Einheiten",
+    "create_failed": "Einheit konnte nicht erstellt werden. Sie existiert möglicherweise bereits.",
+    "create_action": "„{{symbol}}“ erstellen"
+  },
+  "magic_fill": {
+    "title": "Magisches Ausfüllen",
+    "subtitle": "KI-gestützte Datenextraktion",
+    "description": "Beschreiben Sie die Angaben in natürlicher Sprache. Die KI extrahiert relevante Informationen und füllt die Felder aus.",
+    "placeholder": "z. B. Beschreiben Sie hier den Besuch oder die Daten…",
+    "unavailable": "Der Assistent ist derzeit nicht verfügbar.",
+    "processing": "Verarbeitung…",
+    "apply": "{{title}} anwenden",
+    "failed": "Die KI konnte Ihre Anfrage nicht verarbeiten."
   }
 }

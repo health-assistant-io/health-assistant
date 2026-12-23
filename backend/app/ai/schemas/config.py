@@ -349,6 +349,8 @@ class AIConfigSummary(BaseModel):
 
     providers: list[AIProviderResponse]
     models: list[AIModelResponse]
+    inherited_providers: list[AIProviderResponse] = Field(default_factory=list)
+    inherited_models: list[AIModelResponse] = Field(default_factory=list)
     task_assignments: list[AITaskAssignmentResponse]
     tasks: dict[str, TaskTypeAssignment] = Field(default_factory=dict)
     workflows: dict[str, list[TaskTypeAssignment]] | None = None

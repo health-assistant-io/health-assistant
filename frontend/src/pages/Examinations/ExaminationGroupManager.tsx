@@ -15,6 +15,7 @@ import { DynamicIcon } from '../../components/ui/DynamicIcon';
 import { isMobileDevice } from '../../utils/deviceUtils';
 import { DatePicker } from '../../components/ui/DatePicker';
 import { ActiveTaskBadge } from '../../components/ui/ActiveTaskBadge';
+import { localToday } from '../../utils/localToday';
 
 export interface ExamGroup {
   id: string;
@@ -69,7 +70,7 @@ export const ExaminationGroupManager: React.FC<BulkUploadManagerProps> = ({
     const newGroup: ExamGroup = {
       id: Math.random().toString(36).substr(2, 9),
       name: `Examination ${groups.length + 1}`,
-      date: new Date().toISOString().split('T')[0],
+      date: localToday(),
       category: 'Clinical',
       doctorIds: [],
       notes: '',

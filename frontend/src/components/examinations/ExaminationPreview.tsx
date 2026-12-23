@@ -22,6 +22,8 @@ import biomarkerService from '../../services/biomarkerService';
 import { sanitizeHtml } from '../../utils/sanitize';
 
 import { formatTimestamp, uiLocale } from '../../lib/dateFormats';
+import { diagnosisChipClass } from '../../utils/diagnosisChips';
+import { formatDoctorName } from '../../utils/doctorName';
 interface ExaminationPreviewProps {
   selectedExam: any;
   examDocuments: any[];
@@ -99,7 +101,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                   {selectedExam.organization?.name 
                     ? selectedExam.organization.name
                     : selectedExam.doctors?.length > 0 
-                      ? `${t('doctors.dr')} ${selectedExam.doctors[0].name}${selectedExam.doctors.length > 1 ? ' +' : ''}` 
+                      ? `${formatDoctorName(selectedExam.doctors[0].name, t('doctors.dr'))}${selectedExam.doctors.length > 1 ? ' +' : ''}` 
                       : t('examinations.clinical_examination')
                   }
                   <span className="absolute -bottom-0.5 left-0 w-0 h-0.5 bg-blue-600 transition-all duration-300 group-hover:w-full opacity-50"></span>
@@ -209,7 +211,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {selectedExam.diagnoses.map((d: string) => (
-                      <span key={d} className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-bold border border-blue-100 dark:border-blue-800/30 shadow-xs">{d}</span>
+                      <span key={d} className={`px-3 py-1.5 rounded-xl text-xs font-bold border shadow-xs ${diagnosisChipClass(d)}`}>{d}</span>
                     ))}
                   </div>
                 </div>

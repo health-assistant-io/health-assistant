@@ -14,11 +14,14 @@ import './features/instances/views';
 // preview, e.g. ExaminationPreview) for the InstanceCard "open" overlay.
 import './features/instances/details';
 import Layout from './components/layout/Layout';
-const RouteFallback = () => (
-  <div className="flex h-[50vh] items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-    Loading...
-  </div>
-);
+const RouteFallback = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-[50vh] items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+      {t('common.loading')}
+    </div>
+  );
+};
 
 /** Legacy admin URL redirect that preserves query + hash (e.g. audit filters). */
 function RedirectWithSearch({ to }: { to: string }) {
@@ -264,7 +267,7 @@ function App() {
       <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/setup/wizard" element={<RoleSetupWizard />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/calendar" element={<CalendarPage />} />

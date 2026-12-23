@@ -3,6 +3,7 @@ import { Calendar, ExternalLink, Activity, Pill, ClipboardList, Info } from 'luc
 import { useNavigate } from 'react-router-dom';
 import { formatDate, DATE_MEDIUM, DATE_TIME_MEDIUM } from '../../lib/dateFormats';
 import { useTranslation } from 'react-i18next';
+import { formatDoctorName } from '../../utils/doctorName';
 
 interface DataMiniPageProps {
   data: any;
@@ -233,7 +234,7 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                 )}
                 {item.doctor_name && (
                   <div className="pt-1 sm:pt-1.5 border-t border-gray-50 dark:border-white/5">
-                     <span className="text-[8px] sm:text-[9px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-tighter">Dr. {item.doctor_name}</span>
+                     <span className="text-[8px] sm:text-[9px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-tighter">{formatDoctorName(item.doctor_name)}</span>
                   </div>
                 )}
               </div>

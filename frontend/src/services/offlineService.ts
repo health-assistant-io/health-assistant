@@ -1,5 +1,6 @@
 import { db, PendingSync } from './db';
 import axios from 'axios';
+import { isQueueableOfflineRequest, OfflineUnsupportedError, OFFLINE_QUEUE_MAX_ENTRIES, OFFLINE_QUEUE_TTL_MS } from './offlineQueuePolicy';
 
 let isSyncingQueue = false;
 
@@ -62,29 +63,31 @@ export const offlineService = {
    * Add a request to the pending sync queue
    */
   addToQueue: async (config: any) => {
-    // Check if we already have this request to avoid duplicates
-    // We only sync data-modifying requests
-    if (['post', 'put', 'patch', 'delete'].includes(config.method?.toLowerCase() || '')) {
-      // Don't queue auth requests
-      if (config.url?.includes('auth/')) return;
-
-      const pending: PendingSync = {
-        method: config.method || 'POST',
-        url: config.url || '',
-        data: typeof config.data === 'string' ? JSON.parse(config.data) : config.data,
-        headers: { 
-          ...config.headers,
-          // Remove transient headers
-          'Authorization': undefined 
-        },
-        timestamp: Date.now(),
-        retries: 0,
-        status: 'pending'
-      };
-      
-      await db.pendingSync.add(pending);
-      console.log('Request queued for background sync:', pending.url);
+    if (!isQueueableOfflineRequest(config)) {
+      throw new OfflineUnsupportedError();
     }
+    const now = Date.now();
+    // Expire old queued PHI and keep a bounded queue.
+    await db.pendingSync.where('timestamp').below(now - OFFLINE_QUEUE_TTL_MS).delete();
+    const count = await db.pendingSync.count();
+    if (count >= OFFLINE_QUEUE_MAX_ENTRIES) {
+      throw new OfflineUnsupportedError('Offline queue is full; reconnect to sync first');
+    }
+    let data = config.data;
+    if (typeof data === 'string') {
+      try { data = JSON.parse(data); } catch { data = undefined; }
+    }
+    const pending: PendingSync = {
+      method: (config.method || 'POST').toUpperCase(),
+      url: config.url || '',
+      data,
+      // Never persist CSRF/Authorization headers; backgroundApi re-adds CSRF.
+      headers: {},
+      timestamp: now,
+      retries: 0,
+      status: 'pending'
+    };
+    await db.pendingSync.add(pending);
   },
 
   /**
@@ -98,6 +101,10 @@ export const offlineService = {
     isSyncingQueue = true;
 
     try {
+      const now = Date.now();
+      await db.pendingSync.where('timestamp').below(now - OFFLINE_QUEUE_TTL_MS).delete();
+      // Recover rows interrupted while syncing before the browser closed.
+      await db.pendingSync.where('status').equals('syncing').modify({ status: 'pending' });
       const pending = await db.pendingSync
         .where('status')
         .equals('pending')
@@ -108,7 +115,6 @@ export const offlineService = {
         return;
       }
 
-      console.log(`Syncing ${pending.length} pending requests...`);
 
       for (const item of pending) {
         try {
@@ -118,22 +124,24 @@ export const offlineService = {
             method: item.method,
             url: item.url,
             data: item.data,
-            headers: item.headers
+            // Never replay persisted headers from older queue rows (CSRF is re-added by backgroundApi).
+            headers: {},
           });
           
           await db.pendingSync.delete(item.id!);
-          console.log(`Synced successfully: ${item.url}`);
         } catch (error) {
-          console.error(`Sync failed for ${item.url}:`, error);
+          console.warn('Offline sync request failed');
           
           const status = (axios.isAxiosError(error) && error.response && error.response.status < 500) 
             ? 'failed' 
             : 'pending';
             
-          await db.pendingSync.update(item.id!, { 
-            status, 
-            retries: item.retries + 1 
-          });
+          const nextRetries = (item.retries || 0) + 1;
+          if (status === 'failed' || nextRetries >= 3) {
+            await db.pendingSync.update(item.id!, { status: 'failed', retries: nextRetries, data: null });
+          } else {
+            await db.pendingSync.update(item.id!, { status, retries: nextRetries });
+          }
           
           // If it failed because of server error, stop replaying the queue to preserve order
           if (status === 'pending') break;

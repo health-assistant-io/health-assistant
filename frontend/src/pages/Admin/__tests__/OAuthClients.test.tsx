@@ -2,6 +2,33 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+vi.mock('react-i18next', async () => {
+  const en = (await import('../../../locales/en.json')).default as Record<string, unknown>;
+  const resolve = (key: string): string => {
+    let cur: unknown = en;
+    for (const part of key.split('.')) {
+      if (typeof cur !== 'object' || cur === null) break;
+      cur = (cur as Record<string, unknown>)[part];
+    }
+    return typeof cur === 'string' ? cur : key;
+  };
+  return {
+    useTranslation: () => ({
+      t: (key: string, options?: unknown) => {
+        let out = resolve(key);
+        if (options && typeof options === 'object') {
+          for (const [name, value] of Object.entries(options as Record<string, unknown>)) {
+            out = out.split(`{{${name}}}`).join(String(value));
+          }
+        }
+        return out;
+      },
+      i18n: { language: 'en' },
+    }),
+    initReactI18next: { type: '3rdParty', init: () => {} },
+  };
+});
+
 vi.mock('react-toastify', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));

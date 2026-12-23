@@ -19,6 +19,7 @@ import type {
   AnatomyCategory,
 } from '../../types/anatomy';
 import { CATEGORY_COLORS, CATEGORY_LABELS } from '../../types/anatomy';
+import { anatomyCategoryLabel } from '../../utils/anatomyCategory';
 
 const MAX_DEPTH = 3;
 
@@ -260,7 +261,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
               <button
                 key={cat}
                 onClick={() => toggleCategory(cat)}
-                title={t(`anatomy.categories.${cat}`)}
+                title={anatomyCategoryLabel(t, { category: cat, name: cat })}
                 className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold transition-all ${
                   hidden
                     ? 'bg-gray-100 dark:bg-dark-bg text-gray-300 dark:text-dark-border line-through'

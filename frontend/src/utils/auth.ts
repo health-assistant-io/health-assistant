@@ -6,7 +6,7 @@
  * credentials: 'include') and, on a 401, tries one cookie-based refresh
  * before giving up. Body tokens from /auth/* are ignored on purpose.
  */
-import { OFFLINE_DB_NAME } from '../services/db';
+import { db, OFFLINE_DB_NAME } from '../services/db';
 
 const API_BASE_URL = () => import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -94,6 +94,8 @@ export async function clearAuthData(): Promise<void> {
     // Persisted AI/tenant configs may carry key-shaped fields (FE-L4).
     'ai-config-storage',
     'settings-storage',
+    'patient-storage',
+    'tenant-switch-storage',
   ];
 
   keysToRemove.forEach(key => {
@@ -139,30 +141,37 @@ export async function clearAuthData(): Promise<void> {
     }
   }
 
-  // 5. Clear IndexedDB
+  // 5. Clear IndexedDB (await deletion so navigation cannot outrun the wipe)
   if (window.indexedDB) {
-    // Explicitly delete our known DBs. The offline cache name is imported
-    // from db.ts so a rename can't silently resurrect a stale copy (audit D1:
-    // the hardcoded list used an underscore where the DB opens a hyphen).
-    const dbNames = [OFFLINE_DB_NAME, 'health-assistant-cache', 'workbox-precache-v2'];
-    dbNames.forEach(dbName => {
+    const deleteIndexedDb = (name: string) => new Promise<void>((resolve) => {
       try {
-        window.indexedDB.deleteDatabase(dbName);
-      } catch (e) {
-        console.error(`Failed to delete IndexedDB ${dbName}:`, e);
+        const request = window.indexedDB.deleteDatabase(name);
+        request.onsuccess = () => resolve();
+        request.onerror = () => resolve();
+        request.onblocked = () => resolve();
+      } catch {
+        resolve();
       }
     });
-
-    // Attempt to delete all databases if supported
+    try {
+      db.close();
+      await db.delete();
+    } catch {
+      // Fall through to explicit deletes.
+    }
+    const dbNames = [OFFLINE_DB_NAME, 'health-assistant-cache', 'workbox-precache-v2'];
+    await Promise.all(dbNames.map(deleteIndexedDb));
     if (window.indexedDB.databases) {
       try {
         const dbs = await window.indexedDB.databases();
-        await Promise.all(dbs.map(db => {
-          if (db.name) return window.indexedDB.deleteDatabase(db.name);
-          return Promise.resolve();
-        }));
-      } catch (e) {
-        console.error("Failed to clear all IndexedDBs:", e);
+        await Promise.all(
+          dbs
+            .map((entry) => entry.name)
+            .filter((name): name is string => Boolean(name))
+            .map(deleteIndexedDb),
+        );
+      } catch {
+        // Best-effort enumeration fallback; known DBs were already awaited.
       }
     }
   }
@@ -175,5 +184,50 @@ export async function clearAuthData(): Promise<void> {
     } catch (e) {
       console.error("Failed to unregister Service Worker:", e);
     }
+  }
+}
+
+/**
+ * One session-boundary wipe for logout, refresh failure, dead boot, resetSession
+ * and tenant switch enter/exit: local auth/caches/PHI plus in-memory stores.
+ */
+export async function clearSessionState(): Promise<void> {
+  await clearAuthData();
+  try {
+    const [
+      { usePatientStore },
+      { useAccessStore },
+      { useTenantSwitchStore },
+      { useSettingsStore },
+      { useAIConfigStore },
+    ] = await Promise.all([
+      import('../store/slices/patientSlice'),
+      import('../store/slices/accessSlice'),
+      import('../store/slices/tenantSwitchSlice'),
+      import('../store/slices/settingsSlice'),
+      import('../store/slices/aiConfigSlice'),
+    ]);
+    usePatientStore.getState().clearPatientContext?.();
+    useAccessStore.getState().clear();
+    useTenantSwitchStore.getState().clear();
+    useSettingsStore.setState({
+      effectiveSettings: {},
+      settingsSources: {},
+      ocrApiKey: '',
+      nlpApiKey: '',
+      definitions: [],
+      categories: [],
+      settingsLoaded: false,
+    });
+    useAIConfigStore.setState({
+      providers: [],
+      models: [],
+      taskAssignments: [],
+      configSummary: null,
+      error: null,
+      isLoading: false,
+    });
+  } catch {
+    // Store modules are optional during early boot/tests; storage wipe already ran.
   }
 }

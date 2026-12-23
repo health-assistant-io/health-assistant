@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Sparkles, Wand2, Loader2 } from 'lucide-react';
 import { getAIAssistance } from '../../services/aiAssistanceService';
 import { ActiveTaskBadge } from './ActiveTaskBadge';
@@ -22,11 +23,16 @@ export const AIMagicFillModal: React.FC<Props> = ({
   onSuggestedData,
   taskType,
   context = {},
-  title = "Magic Fill",
-  subtitle = "AI-Powered Data Extraction",
-  description = "Describe the details in natural language. Our AI will automatically extract the relevant information to populate the form fields for you.",
-  placeholder = "e.g. Describe the visit or data here..."
+  title,
+  subtitle,
+  description,
+  placeholder
 }) => {
+  const { t } = useTranslation();
+  const resolvedTitle = title ?? t('magic_fill.title');
+  const resolvedSubtitle = subtitle ?? t('magic_fill.subtitle');
+  const resolvedDescription = description ?? t('magic_fill.description');
+  const resolvedPlaceholder = placeholder ?? t('magic_fill.placeholder');
   const [userInput, setUserInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +58,11 @@ export const AIMagicFillModal: React.FC<Props> = ({
         onClose();
         setUserInput('');
       } else {
-        setError(response.error || "AI could not process your request.");
+        setError(response.error || t('magic_fill.failed'));
       }
     } catch (err: any) {
       console.error("AI Magic Fill Error:", err);
-      setError(err.response?.data?.detail || "Assistant is currently unavailable.");
+      setError(err.response?.data?.detail || t('magic_fill.unavailable'));
     } finally {
       setLoading(false);
     }
@@ -73,10 +79,10 @@ export const AIMagicFillModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-2xl font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{title}</h2>
+                <h2 className="text-2xl font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{resolvedTitle}</h2>
                 <ActiveTaskBadge taskType={taskType} />
               </div>
-              <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-black uppercase tracking-[0.2em] mt-1">{subtitle}</p>
+              <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-black uppercase tracking-[0.2em] mt-1">{resolvedSubtitle}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors">
@@ -92,7 +98,7 @@ export const AIMagicFillModal: React.FC<Props> = ({
               rows={6}
               value={userInput}
               onChange={(e) => setUserInput(e.target.value)}
-              placeholder={placeholder}
+              placeholder={resolvedPlaceholder}
               className="w-full px-8 py-6 bg-gray-50 dark:bg-dark-bg border-none rounded-4xl text-sm text-gray-900 dark:text-dark-text placeholder-gray-400 focus:ring-2 focus:ring-indigo-500/20 transition-all shadow-inner outline-hidden resize-none leading-relaxed"
             />
           </div>
@@ -102,7 +108,7 @@ export const AIMagicFillModal: React.FC<Props> = ({
               <Wand2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </div>
             <p className="text-xs text-blue-700 dark:text-blue-300 font-medium leading-relaxed">
-              {description}
+              {resolvedDescription}
             </p>
           </div>
 
@@ -132,7 +138,7 @@ export const AIMagicFillModal: React.FC<Props> = ({
             ) : (
               <Sparkles className="w-4 h-4" />
             )}
-            <span>{loading ? 'Processing...' : `Apply ${title}`}</span>
+            <span>{loading ? t('magic_fill.processing') : t('magic_fill.apply', { title: resolvedTitle })}</span>
           </button>
         </div>
       </div>

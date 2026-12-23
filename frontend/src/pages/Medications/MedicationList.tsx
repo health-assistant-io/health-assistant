@@ -8,10 +8,14 @@ import { useUIStore } from '../../store/slices/uiSlice';
 import MedicationCard from '../../components/medications/MedicationCard';
 import { MedicationModal } from '../../components/patients/MedicationModal';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ListSurface } from '../../components/shared/ListSurface';
+import { ListRow } from '../../components/shared/ListRow';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 function MedicationList() {
   const { t } = useTranslation();
@@ -70,7 +74,7 @@ function MedicationList() {
           await deletePatientMedication(med.id);
           fetchMedications();
         } catch (err) {
-          console.error("Failed to delete medication", err);
+          toast.error(apiDetail(err) || t('medications.remove_failed'));
         }
       }
     });
@@ -164,17 +168,21 @@ function MedicationList() {
                 </h2>
                 <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border"></div>
               </div>
-              <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6' : 'space-y-4'}>
-                {activeMeds.map(med => (
-                  <MedicationCard 
-                    key={med.id} 
-                    medication={med}
-                    onEdit={() => { setSelectedMedication(med); setIsModalOpen(true); }}
-                    onDelete={() => handleDelete(med)}
-                    compact={viewMode === 'list'}
-                  />
-                ))}
-              </div>
+              {viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {activeMeds.map(med => (
+                    <MedicationCard key={med.id} medication={med} onEdit={() => { setSelectedMedication(med); setIsModalOpen(true); }} onDelete={() => handleDelete(med)} compact={false} />
+                  ))}
+                </div>
+              ) : (
+                <ListSurface>
+                  {activeMeds.map(med => (
+                    <ListRow key={med.id} bare>
+                      <MedicationCard medication={med} onEdit={() => { setSelectedMedication(med); setIsModalOpen(true); }} onDelete={() => handleDelete(med)} compact={true} />
+                    </ListRow>
+                  ))}
+                </ListSurface>
+              )}
             </div>
           )}
 
@@ -187,17 +195,21 @@ function MedicationList() {
                 </h2>
                 <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border"></div>
               </div>
-              <div className={viewMode === 'grid' ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6' : 'space-y-4'}>
-                {otherMeds.map(med => (
-                  <MedicationCard 
-                    key={med.id} 
-                    medication={med}
-                    onEdit={() => { setSelectedMedication(med); setIsModalOpen(true); }}
-                    onDelete={() => handleDelete(med)}
-                    compact={viewMode === 'list'}
-                  />
-                ))}
-              </div>
+              {viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+                  {otherMeds.map(med => (
+                    <MedicationCard key={med.id} medication={med} onEdit={() => { setSelectedMedication(med); setIsModalOpen(true); }} onDelete={() => handleDelete(med)} compact={false} />
+                  ))}
+                </div>
+              ) : (
+                <ListSurface>
+                  {otherMeds.map(med => (
+                    <ListRow key={med.id} bare>
+                      <MedicationCard medication={med} onEdit={() => { setSelectedMedication(med); setIsModalOpen(true); }} onDelete={() => handleDelete(med)} compact={true} />
+                    </ListRow>
+                  ))}
+                </ListSurface>
+              )}
             </div>
           )}
         </div>

@@ -87,6 +87,7 @@ export const getObservationStatus = (o: Observation | null | undefined): string 
 export const isAbnormal = (status: string): boolean => {
   if (!status) return false;
   const s = status.toLowerCase().trim();
+  if (s === 'empty' || s === 'no data' || s === 'unknown') return false;
   if (['high', 'low', 'h', 'l', 'abnormal', 'warning'].includes(s) ||
       s.includes('abnormal') || s.includes('warn')) return true;
   if (['normal', 'n', 'stable', 'within range'].includes(s) || s.includes('normal')) return false;
@@ -98,6 +99,7 @@ export const isAbnormal = (status: string): boolean => {
  */
 export const getStatusColorClass = (status: string): string => {
   const s = status.toLowerCase().trim();
+  if (s === 'empty' || s === 'no data' || s === 'unknown') return 'bg-gray-100 text-gray-600 border-gray-200 dark:bg-dark-bg dark:text-dark-muted dark:border-dark-border';
   if (s.includes('high') || s === 'h' || s === 'abnormal') return 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30';
   if (s.includes('low') || s === 'l') return 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-900/30';
   if (s.includes('warning')) return 'bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-900/30';
@@ -184,6 +186,35 @@ export const formatBiomarkerValue = (
   if (!isFinite(num)) return String(value);
   const p = getPrecisionForValue(num, precision);
   return num.toFixed(p);
+};
+
+/**
+ * Format a numeric reference-range bound with at most two decimal places,
+ * trimming noisy trailing zeros (`3.8849607` → `3.88`, `5.0` → `5`).
+ */
+export const formatRangeBound = (value: unknown): string => {
+  if (value === null || value === undefined || value === '') return '';
+  const num = typeof value === 'number' ? value : parseFloat(String(value));
+  if (!isFinite(num)) return String(value);
+  return num.toFixed(2).replace(/\.?0+$/, '');
+};
+
+/**
+ * Canonical reference-range text shared by exam cards, tables, trends and
+ * snapshot chrome. Prevents raw float artifacts like `3.8849607618960635`
+ * from leaking into clinical surfaces; the raw values remain available for
+ * the explicit Raw data mode.
+ */
+export const formatReferenceRangeText = (
+  min: number | null | undefined,
+  max: number | null | undefined,
+): string => {
+  const low = min === null || min === undefined || !isFinite(Number(min)) ? null : formatRangeBound(min);
+  const high = max === null || max === undefined || !isFinite(Number(max)) ? null : formatRangeBound(max);
+  if (low !== null && high !== null) return `${low} - ${high}`;
+  if (low !== null) return `> ${low}`;
+  if (high !== null) return `< ${high}`;
+  return '--';
 };
 
 /**

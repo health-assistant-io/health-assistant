@@ -3,6 +3,7 @@ import { Search, Maximize2, ChevronLeft, ChevronRight, ChevronDown, FileText, Fi
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { ListSurface } from '../../components/shared/ListSurface';
 import { NoPatientState } from '../../components/ui/NoPatientState';
 import { getDocuments, triggerDocumentDownload } from '../../services/documentService';
 import { getExaminations, getExaminationCategories } from '../../services/examinationService';
@@ -286,36 +287,40 @@ function DocumentList() {
     </>
   );
 
-  const List = (
-      <div className={`
-        ${viewMode === 'grid' ? 'grid grid-cols-2 sm:grid-cols-3 gap-4' : 'flex flex-col space-y-4'} 
-      `}>
-        {filteredDocuments.map((doc) => {
-          const category = getDocCategory(doc);
-          const catObj = dbCategories.find(c => c.name === category);
-          
-          return (
-            <DocumentCard
-              key={doc.id}
-              doc={doc}
-              isSelected={selectedDoc?.id === doc.id}
-              onClick={() => handleItemClick(doc.id, doc)}
-              viewMode={isLargeScreen ? 'list' : viewMode}
-              category={category}
-              categoryDetails={catObj}
-            />
-          );
-        })}
-        
-        {filteredDocuments.length === 0 && (
-          <p className="text-sm text-gray-400 dark:text-dark-muted col-span-full">{t('documents.no_matches')}</p>
-        )}
-      </div>
+  const renderDocumentCard = (doc: any, mode: 'grid' | 'list') => {
+    const category = getDocCategory(doc);
+    const catObj = dbCategories.find(c => c.name === category);
+    return (
+      <DocumentCard
+        key={doc.id}
+        doc={doc}
+        isSelected={selectedDoc?.id === doc.id}
+        onClick={() => handleItemClick(doc.id, doc)}
+        viewMode={mode}
+        category={category}
+        categoryDetails={catObj}
+      />
+    );
+  };
+
+  const List = viewMode === 'grid' ? (
+    <div className="grid w-full grid-cols-2 gap-4 sm:grid-cols-3">
+      {filteredDocuments.map((doc) => renderDocumentCard(doc, 'grid'))}
+      {filteredDocuments.length === 0 && (
+        <p className="col-span-full text-sm text-gray-400 dark:text-dark-muted">{t('documents.no_matches')}</p>
+      )}
+    </div>
+  ) : filteredDocuments.length === 0 ? (
+    <p className="text-sm text-gray-400 dark:text-dark-muted">{t('documents.no_matches')}</p>
+  ) : (
+    <ListSurface>
+      {filteredDocuments.map((doc) => renderDocumentCard(doc, 'list'))}
+    </ListSurface>
   );
 
   const Preview = selectedDoc ? (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className={`group bg-[#1a1c23] dark:bg-black overflow-hidden relative shadow-lg ${selectedDoc.filename.match(/\.(pdf|txt|md)$/i) ? 'flex flex-col h-[700px]' : 'min-h-[500px] flex items-center justify-center'}`}>
+      <div className={`group bg-[#1a1c23] dark:bg-black overflow-hidden relative shadow-lg ${selectedDoc.filename.match(/\.(pdf|txt|md)$/i) ? 'flex flex-col h-[min(70dvh,700px)] min-h-[320px]' : 'min-h-[240px] flex items-center justify-center'}`}>
         {selectedDoc.filename.toLowerCase().endsWith('.dcm') ? (
           <AuthenticatedDicomPreview
             documentId={selectedDoc.id}

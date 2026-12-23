@@ -15,6 +15,9 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 
 import { uiLocale } from '../../lib/dateFormats';
+import { formatDoctorName } from '../../utils/doctorName';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 function OrganizationDetail() {
   const { t } = useTranslation();
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -68,7 +71,7 @@ function OrganizationDetail() {
           navigate('/organizations');
         } catch (err) {
           console.error('Failed to delete organization:', err);
-          alert(t('organizations.failed_delete'));
+          toast.error(apiDetail(err) || t('organizations.failed_delete'));
         }
       }
     });
@@ -214,7 +217,7 @@ function OrganizationDetail() {
                       <Users className="w-5 h-5" />
                     </div>
                     <div className="flex-1 truncate">
-                      <p className="text-sm font-bold group-hover:text-blue-600 transition-colors">Dr. {doctor.name}</p>
+                      <p className="text-sm font-bold group-hover:text-blue-600 transition-colors">{formatDoctorName(doctor.name, t('doctors.dr'))}</p>
                       <p className="text-[10px] text-gray-500 uppercase font-black tracking-widest">{doctor.specialty}</p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-gray-300 group-hover:text-blue-500 transition-colors" />

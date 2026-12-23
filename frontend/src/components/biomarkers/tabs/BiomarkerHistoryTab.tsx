@@ -12,7 +12,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Layers, Plus, Activity, Pencil, Trash2 } from 'lucide-react';
+import { ChevronRight, Layers, Activity, Pencil, Trash2 } from 'lucide-react';
 import { formatUnit, formatBiomarkerValue } from '../../../utils/biomarkerUtils';
 import type { BiomarkerPrecisionProfile } from '../../../utils/biomarkerUtils';
 import type { Biomarker } from '../../../types/biomarker';
@@ -38,7 +38,6 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
   onDeleteRecord,
 }) => {
   const { t } = useTranslation();
-  const canLogReading = !!onLogReading && !biomarker.is_telemetry;
   const isState = biomarker.value_type === 'state';
   // State observations are unitless — collapse the unit column for STATE rows.
   const showUnitColumn = !isState;
@@ -82,17 +81,6 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
 
   return (
     <div className="animate-in fade-in duration-300 h-full flex flex-col">
-      {canLogReading && (
-        <div className="flex justify-end px-8 pt-6 pb-2">
-          <button
-            onClick={onLogReading}
-            className="flex items-center space-x-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-widest bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-all active:scale-95 border border-blue-100 dark:border-blue-900/40"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('biomarkers.log_reading.button', 'Log Reading')}</span>
-          </button>
-        </div>
-      )}
       <div className="flex-1 overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
           <thead className="bg-gray-50/50 dark:bg-dark-bg/50">
@@ -136,11 +124,15 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
                       trendRow.source_type === 'integration' ? 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400' :
                       trendRow.source_type === 'examination' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' :
                       trendRow.source_type === 'document' ? 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400' :
-                      'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400'
+                      'bg-gray-100 text-gray-600 dark:bg-dark-bg dark:text-dark-muted'
                     }`}>
-                      {trendRow.source_type || 'manual'}
+                      {trendRow.source_type && !['manual', 'unknown'].includes(trendRow.source_type)
+                        ? trendRow.source_type
+                        : t('biomarkers.source_manual', { defaultValue: 'Manual' })}
                     </span>
-                    <span>{trendRow.source_name || trendRow.examination_name || t('biomarkers.log_reading.manual_entry_label', 'Manual Entry')}</span>
+                    {trendRow.source_name && !['manual', 'Manual', 'Manual Entry'].includes(trendRow.source_name) && (
+                      <span>{trendRow.source_name || trendRow.examination_name}</span>
+                    )}
                   </div>
                 </td>
                 <td className="px-8 py-5 whitespace-nowrap text-right text-sm font-medium">
@@ -197,15 +189,6 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
                     <p className="text-xs font-black uppercase tracking-widest text-gray-400 dark:text-dark-muted">
                       {t('biomarkers.no_results')}
                     </p>
-                    {canLogReading && (
-                      <button
-                        onClick={onLogReading}
-                        className="flex items-center space-x-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200/50 dark:shadow-none transition-all active:scale-95"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>{t('biomarkers.log_reading.empty_cta', 'Log the first reading')}</span>
-                      </button>
-                    )}
                   </div>
                 </td>
               </tr>

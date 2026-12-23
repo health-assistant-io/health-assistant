@@ -89,7 +89,7 @@ describe('FacetChip', () => {
         />,
       );
       const btn = screen.getByText('Telemetry only').closest('button')!;
-      expect(btn.className).toMatch(/border-\[var\(--as-primary\)\]/);
+      expect(btn.className).toMatch(/border-\[var\(--as-primary(-on-tint)?\)\]/);
     });
 
     it('calls onValueChange with flipped boolean when clicked', () => {

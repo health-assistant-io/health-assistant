@@ -81,15 +81,15 @@ describe('BiomarkerDetail tab strip (BUG-002)', () => {
   it('does not offer an AI Insights tab', async () => {
     renderAt('/biomarkers/details/bio-1/trend');
 
-    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trend' })).toBeInTheDocument();
     // The tab strip renders (Trend is the default), but no insights entry exists.
-    expect(screen.queryByRole('button', { name: 'Insights' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Insights' })).not.toBeInTheDocument();
   });
 
   it('falls back to Trend when an /insights URL is opened', async () => {
     renderAt('/biomarkers/details/bio-1/insights');
 
-    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trend' })).toBeInTheDocument();
     expect(screen.getByTestId('trend-tab')).toBeInTheDocument();
     expect(screen.queryByText(/AI Insights/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/trend appears to be stable/i)).not.toBeInTheDocument();
@@ -102,10 +102,10 @@ describe('BiomarkerDetail tab strip (BUG-002)', () => {
     });
     renderAt('/biomarkers/details/bio-1/__proto__');
 
-    expect(await screen.findByRole('button', { name: 'Trend' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Trend' })).toBeInTheDocument();
     expect(screen.getByTestId('trend-tab')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Insights' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '__proto__' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'future-report' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Insights' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: '__proto__' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'future-report' })).not.toBeInTheDocument();
   });
 });

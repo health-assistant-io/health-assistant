@@ -122,7 +122,7 @@ function RoleSetupWizard() {
   return (
     <SetupLayout
       title={t('setup.role.title')}
-      breadcrumbs={[{ label: t('common.dashboard'), href: '/dashboard' }, { label: t('setup.role.title') }]}
+      breadcrumbs={[{ label: t('common.dashboard'), href: '/dashboard' }]}
       steps={stepperSteps}
       activeStepId={activeStepId}
       onSelectStep={setActiveStepId}

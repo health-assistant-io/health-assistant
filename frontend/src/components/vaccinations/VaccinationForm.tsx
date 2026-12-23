@@ -33,6 +33,7 @@ import { DatePicker } from '../ui/DatePicker';
 import { LinksSection } from '../ai/hitl/LinksSection';
 import { RecordFormFooter } from '../records/RecordFormFooter';
 import { IMMUNIZATION_STATUSES } from './vaccinationStatus';
+import { apiDetail } from '../../api/axios';
 
 /** AI/HITL prefill shape (ready for a future `propose_vaccine` tool). */
 export interface VaccinationFormPrefill {
@@ -106,6 +107,7 @@ export const VaccinationForm: React.FC<VaccinationFormProps> = ({
   const { t } = useTranslation();
   const [selection, setSelection] = useState<CatalogSelection[]>([]);
   const [links, setLinks] = useState<CatalogSelection[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ ...EMPTY });
 
@@ -168,6 +170,7 @@ export const VaccinationForm: React.FC<VaccinationFormProps> = ({
     if (e) e.preventDefault();
     if (!canSubmit) return;
     setLoading(true);
+    setSaveError(null);
     try {
       const payload: VaccinationFormPayload = {
         status: form.status,
@@ -190,7 +193,7 @@ export const VaccinationForm: React.FC<VaccinationFormProps> = ({
       };
       await onSubmit(payload);
     } catch (err) {
-      console.error('Failed to save vaccination form', err);
+      setSaveError(apiDetail(err) || t('common.error'));
     } finally {
       setLoading(false);
     }
@@ -203,6 +206,11 @@ export const VaccinationForm: React.FC<VaccinationFormProps> = ({
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex-1 min-h-0 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+        {saveError && (
+          <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+            {saveError}
+          </div>
+        )}
         {/* Vaccine selection — only when creating */}
         {!immunization && (
           <div className="space-y-4">

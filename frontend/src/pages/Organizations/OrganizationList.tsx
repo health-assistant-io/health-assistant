@@ -10,6 +10,9 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
 import { FormModal } from '../../components/ui/FormModal';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
+import { formatDoctorName } from '../../utils/doctorName';
 
 const ORGANIZATION_TYPES = [
   { value: 'prov', label: 'organizations.hospital' },
@@ -29,6 +32,8 @@ function OrganizationList() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingOrganization, setEditingOrganization] = useState<Organization | null>(null);
   const showConfirmation = useUIStore(state => state.showConfirmation);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -118,6 +123,9 @@ function OrganizationList() {
   };
 
   const handleSubmit = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
     // Construct FHIR-like objects for the API
     const payload = {
       name: formData.name,
@@ -152,7 +160,9 @@ function OrganizationList() {
       fetchOrganizations();
       handleCloseModal();
     } catch (err) {
-      console.error('Failed to save organization:', err);
+      setSaveError(apiDetail(err) || t('common.error'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -167,8 +177,7 @@ function OrganizationList() {
           await deleteOrganization(id);
           fetchOrganizations();
         } catch (err) {
-          console.error('Failed to delete organization:', err);
-          alert(t('organizations.failed_delete'));
+          toast.error(apiDetail(err) || t('organizations.failed_delete'));
         }
       }
     });
@@ -257,7 +266,7 @@ function OrganizationList() {
             </div>
 
             <div className="mt-6 pt-4 border-t border-gray-50 dark:border-dark-border flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity">
-               <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">View Details</span>
+               <span className="text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400">{t('organizations.view_details')}</span>
                <div className="w-6 h-6 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
                   <Plus className="w-3 h-3 text-blue-600 transform rotate-45" />
                </div>
@@ -289,12 +298,18 @@ function OrganizationList() {
         title={editingOrganization ? t('organizations.edit_organization') : t('organizations.add_new_organization')}
         icon={Building2}
         onSubmit={handleSubmit}
+        submitting={isSaving}
         submitDisabled={!formData.name.trim()}
         submitLabel={editingOrganization ? t('organizations.update_organization') : t('organizations.save_organization')}
         cancelLabel={t('common.cancel')}
         size="md"
         bodyClassName="p-6 space-y-6"
       >
+        {saveError && (
+          <div role="alert" className="mx-6 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">
+            {saveError}
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="md:col-span-2">
             <label className="block text-sm font-semibold text-gray-700 dark:text-dark-muted mb-1">{t('organizations.name')} *</label>
@@ -304,7 +319,7 @@ function OrganizationList() {
               className="w-full px-4 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl focus:ring-2 focus:ring-blue-500 outline-hidden transition-shadow dark:text-dark-text"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="e.g. Central City Hospital"
+              placeholder={t('organizations.name_placeholder')}
             />
           </div>
 
@@ -396,7 +411,7 @@ function OrganizationList() {
                   {formData.doctor_ids.includes(doctor.id) && <Plus className="w-3 h-3 text-white" />}
                 </div>
                 <div className="truncate">
-                  <p className="text-sm font-bold truncate">Dr. {doctor.name}</p>
+                  <p className="text-sm font-bold truncate">{formatDoctorName(doctor.name, t('doctors.dr'))}</p>
                   <p className="text-[10px] text-gray-500 truncate">{doctor.specialty}</p>
                 </div>
               </div>
