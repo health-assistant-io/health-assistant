@@ -501,7 +501,7 @@ const ExaminationDetail = () => {
           await deleteObservation(observationId);
           fetchData(false);
         } catch (error) {
-          console.error("Failed to delete biomarker", error);
+          toast.error(apiDetail(error) || t('biomarkers.delete_failed'));
         }
       }
     });
@@ -552,7 +552,7 @@ const ExaminationDetail = () => {
           await deleteExamination(examinationId!);
           navigate('/examinations');
         } catch (error) {
-          console.error("Failed to delete examination", error);
+          toast.error(apiDetail(error) || t('examinations.delete_failed'));
         }
       }
     });

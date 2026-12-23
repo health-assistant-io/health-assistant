@@ -67,6 +67,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Remaining 0021 interaction surfaces closed.** Replaced every native
+  `alert()`/`window.confirm()` with toast/ConfirmationModal; localized the
+  upload, Magic Fill, file-preview, reminder, calendar-cloud, notification-rule,
+  doctor/organization, patient, admin users/OAuth/agent-settings and lazy-route
+  copy in six locales; added error toasts to every delete/unlink confirmation
+  path; added add-occurrence, resolve, hold and reactivate actions on the
+  clinical-event detail; added shared class facets (and category) for the
+  medication, vaccine and allergy catalogs; default dates use the local
+  calendar date.
+
 - **Shared UI library enterprise kit verified against a local tarball
   (HITL-UX-04 E; publish held by HITL-UX-11 B).** Built/verified DataTable,
   ScrollRegion, Pagination, Select, Checkbox, RadioGroup, Tabs, canonical dark

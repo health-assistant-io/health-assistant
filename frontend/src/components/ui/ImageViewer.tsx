@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 import ReactCrop, { type Crop, type PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { AuthenticatedThumbnail } from './AuthenticatedThumbnail';
@@ -30,6 +33,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   url, filename, onClose, category, date, relatedImages, currentId,
   parentId, isEdited, onSelectImage, onRefresh, editable = true
 }) => {
+  const { t } = useTranslation();
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -216,7 +220,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
       }
     } catch (err) {
       console.error("Failed to save edits:", err);
-      alert("Failed to save edits. Please try again.");
+      toast.error(apiDetail(err) || t('documents.edit_failed'));
     } finally {
       setIsSaving(false);
     }

@@ -33,6 +33,8 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { PatientContextBanner } from '../../components/shared/PatientContextBanner';
+import { Modal } from '../../components/ui/Modal';
+import { localToday } from '../../utils/localToday';
 
 import { useUIStore } from '../../store/slices/uiSlice';
 import { ClinicalEventModal } from '../../components/events/ClinicalEventModal';
@@ -50,6 +52,11 @@ const ClinicalEventDetail: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const showConfirmation = useUIStore(state => state.showConfirmation);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [occurrenceOpen, setOccurrenceOpen] = useState(false);
+  const [occurrenceBusy, setOccurrenceBusy] = useState(false);
+  const [occDate, setOccDate] = useState(localToday());
+  const [occIntensity, setOccIntensity] = useState('5');
+  const [occNotes, setOccNotes] = useState('');
   const figureOrder = useAnatomyAtlas((s) => s.figureOrder);
   const ensureLoaded = useAnatomyAtlas((s) => s.ensureLoaded);
 
@@ -134,6 +141,34 @@ const ClinicalEventDetail: React.FC = () => {
     });
   };
 
+  const addOccurrence = async () => {
+    if (!event || occurrenceBusy) return;
+    setOccurrenceBusy(true);
+    try {
+      const nextOccurrences = [
+        ...(event.occurrences || []),
+        {
+          date: occDate,
+          time: new Date().toTimeString().slice(0, 5),
+          intensity: Math.max(0, Math.min(10, Number(occIntensity) || 0)),
+          location: (event.event_metadata?.body_location as any)?.label
+            || (event.event_metadata?.body_location as any)?.id
+            || undefined,
+          notes: occNotes.trim() || undefined,
+        },
+      ];
+      const updated = await updateEvent(event.id, { occurrences: nextOccurrences });
+      setEvent(updated);
+      setOccurrenceOpen(false);
+      setOccNotes('');
+      toast.success(t('events.occurrence_added'));
+    } catch (err) {
+      toast.error(apiDetail(err) || t('events.occurrence_add_failed'));
+    } finally {
+      setOccurrenceBusy(false);
+    }
+  };
+
   const changeStatus = async (next: ClinicalEventStatus) => {
     if (!event || statusBusy) return;
     setStatusBusy(true);
@@ -178,6 +213,14 @@ const ClinicalEventDetail: React.FC = () => {
       <StickyToolbar
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={statusBusy}
+              onClick={() => setOccurrenceOpen(true)}
+              className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text disabled:opacity-60"
+            >
+              {t('events.add_occurrence')}
+            </button>
             {event.status !== ClinicalEventStatus.RESOLVED && (
               <button
                 type="button"
@@ -686,6 +729,68 @@ const ClinicalEventDetail: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <Modal
+        open={occurrenceOpen}
+        onOpenChange={(open) => !open && !occurrenceBusy && setOccurrenceOpen(false)}
+        title={t('events.add_occurrence')}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addOccurrence();
+          }}
+          className="space-y-4"
+        >
+          <label className="block space-y-1 text-sm">
+            <span className="font-semibold text-gray-700 dark:text-dark-text">{t('common.date')}</span>
+            <input
+              type="date"
+              value={occDate}
+              onChange={(e) => setOccDate(e.target.value)}
+              required
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-dark-border dark:bg-dark-bg dark:text-dark-text"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-semibold text-gray-700 dark:text-dark-text">{t('events.intensity')} (0–10)</span>
+            <input
+              type="number"
+              min={0}
+              max={10}
+              value={occIntensity}
+              onChange={(e) => setOccIntensity(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-dark-border dark:bg-dark-bg dark:text-dark-text"
+            />
+          </label>
+          <label className="block space-y-1 text-sm">
+            <span className="font-semibold text-gray-700 dark:text-dark-text">{t('events.occurrence_notes')}</span>
+            <textarea
+              rows={3}
+              value={occNotes}
+              onChange={(e) => setOccNotes(e.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 dark:border-dark-border dark:bg-dark-bg dark:text-dark-text"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={occurrenceBusy}
+              onClick={() => setOccurrenceOpen(false)}
+              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-600 dark:border-dark-border dark:text-dark-muted"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={occurrenceBusy || !occDate}
+              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+            >
+              {t('common.save')}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <ClinicalEventModal 
         isOpen={isEditModalOpen}

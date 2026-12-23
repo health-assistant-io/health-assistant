@@ -25,6 +25,15 @@ const { getTriggersMock, createTriggerMock, deleteTriggerMock } = vi.hoisted(() 
   deleteTriggerMock: vi.fn(),
 }));
 
+vi.mock('../../../store/slices/uiSlice', () => {
+  const state = {
+    showConfirmation: (options: { onConfirm: () => void }) => options.onConfirm(),
+  };
+  const useUIStore = (selector?: (value: typeof state) => unknown) =>
+    selector ? selector(state) : state;
+  return { useUIStore };
+});
+
 vi.mock('../../../services/notificationService', () => ({
   notificationService: {
     getTriggers: (...args: unknown[]) => getTriggersMock(...args),

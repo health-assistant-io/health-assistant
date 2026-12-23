@@ -606,7 +606,8 @@
       }
     },
     "high_criticality": "high",
-    "no_typical_reactions": "No typical reactions recorded for this allergen."
+    "no_typical_reactions": "No typical reactions recorded for this allergen.",
+    "remove_failed": "Could not remove the allergy record."
   },
   "examinations": {
     "title": "Examinations",
@@ -621,7 +622,7 @@
     "attending_physician": "Attending Physician",
     "examination_date": "Examination Date",
     "documents": "Documents",
-    "select_documents": "Select Documents",
+    "select_documents": "Select documents",
     "add_more_documents": "Add More",
     "take_photo": "Take Photo",
     "clinical_notes": "Clinical Notes",
@@ -699,7 +700,15 @@
     "upload_failed": "Upload failed. Please try again.",
     "upload_doctor_add_failed": "Failed to add doctor to system.",
     "upload_category_failed": "Failed to create category",
-    "upload_offline_draft": "You are offline. New uploads need a connection; your notes were saved as a draft."
+    "upload_offline_draft": "You are offline. New uploads need a connection; your notes were saved as a draft.",
+    "unassigned_documents_title": "Unassigned documents",
+    "unassigned_documents_message": "You have {{count}} document(s) not assigned to any examination group. They will not be uploaded. Do you want to continue?",
+    "upload_anyway": "Upload anyway",
+    "go_back": "Go back",
+    "add_more": "Add more",
+    "add_suggested_doctor": "Add suggested: {{name}}",
+    "delete_failed": "Could not delete the examination.",
+    "bulk_delete_failed": "Could not delete the selected examinations."
   },
   "biomarkers": {
     "title": "Biomarkers",
@@ -922,7 +931,8 @@
     "add_clinical_description": "Add clinical description",
     "add_clinical_description_hint": "Add clinical significance and interpretation notes in the template catalog.",
     "high": "High",
-    "low": "Low"
+    "low": "Low",
+    "delete_failed": "Could not delete the biomarker result."
   },
   "biomarker_catalog": {
     "title": "Biomarker Catalog",
@@ -1144,7 +1154,8 @@
     "discontinue_globally_confirm_message": "Mark every active prescription for this catalog medication as discontinued.",
     "discontinue_globally_success": "Active prescriptions were marked as discontinued.",
     "discontinue_globally_failed": "Could not discontinue the medication.",
-    "link_failed": "Could not link the examination."
+    "link_failed": "Could not link the examination.",
+    "remove_failed": "Could not remove the medication record."
   },
   "vaccinations": {
     "patient_vaccinations_for": "Immunization records for {{name}}",
@@ -1193,7 +1204,8 @@
       "save": "Save Vaccination",
       "update_record": "Update Record"
     },
-    "side_effects_placeholder": "Fever, Sore arm"
+    "side_effects_placeholder": "Fever, Sore arm",
+    "delete_failed": "Could not delete the vaccination record."
   },
   "ai_labels": {
     "ai_analysis": "AI Analysis",
@@ -1555,7 +1567,7 @@
     "postal_code": "Postal Code",
     "country": "Country",
     "office_number": "Office Number",
-    "office_details": "Office Details",
+    "office_details": "Office details",
     "office_details_placeholder": "e.g. 3rd Floor, Room 302, Left Wing",
     "save_doctor": "Save Doctor Profile",
     "update_doctor": "Update Profile",
@@ -1566,7 +1578,11 @@
     "title": "Doctors",
     "no_examinations": "No examinations recorded",
     "no_examinations_desc": "This doctor hasn't been linked to any clinical visits yet.",
-    "no_contact_methods": "No additional contact methods added."
+    "no_contact_methods": "No additional contact methods added.",
+    "primary_label": "{{email}} (Primary)",
+    "name_placeholder": "e.g. Sarah Wilson",
+    "specialty_placeholder": "e.g. Cardiology",
+    "license_placeholder": "Medical License ID"
   },
   "events": {
     "title": "Clinical Events",
@@ -1783,7 +1799,10 @@
     "reactivate": "Reactivate",
     "status_updated": "Status updated.",
     "status_update_failed": "Could not update the status.",
-    "trigger": "Trigger"
+    "trigger": "Trigger",
+    "occurrence_notes": "Episode notes",
+    "occurrence_added": "Episode added.",
+    "occurrence_add_failed": "Could not add the episode."
   },
   "organizations": {
     "title": "Medical Facilities",
@@ -1821,7 +1840,9 @@
     "clinical_visits": "Clinical Visits at this Facility",
     "failed_save": "Could not create the organization.",
     "no_visits": "No visits recorded",
-    "no_departments": "No departments or units have been defined for this facility."
+    "no_departments": "No departments or units have been defined for this facility.",
+    "name_placeholder": "e.g. Central City Hospital",
+    "view_details": "View details"
   },
   "admin": {
     "user_management": "People & Access",
@@ -2056,7 +2077,45 @@
     "user_created": "User account created.",
     "user_create_failed": "Could not create the user account.",
     "delete_user_failed": "Could not delete the user.",
-    "role_update_detail_failed": "Could not update the role."
+    "role_update_detail_failed": "Could not update the role.",
+    "back_to_people": "Back to people",
+    "account_id": "Account ID: {{id}}",
+    "linked_clinical_profiles": "Linked clinical profiles",
+    "account_metadata": "Account metadata",
+    "user_identifier": "User identifier",
+    "tenant_id": "Tenant ID",
+    "oauth_title": "API Clients",
+    "oauth_subtitle": "OAuth2 clients for external systems to access the FHIR R4 facade",
+    "oauth_new_client": "New Client",
+    "oauth_loading_clients": "Loading API clients…",
+    "oauth_empty": "No OAuth clients registered yet. Create one to let an external system read or write FHIR resources.",
+    "oauth_bound_patient": "Bound patient:",
+    "oauth_enable": "Enable",
+    "oauth_disable": "Disable",
+    "oauth_edit_client": "Edit API client",
+    "oauth_new_client_title": "New API client",
+    "oauth_create": "Create",
+    "oauth_display_name": "Display name",
+    "oauth_display_placeholder": "e.g. Hospital Lab Sync",
+    "oauth_scopes_label": "SMART scopes",
+    "oauth_scopes_hint": "Space-separated. Syntax: context/Resource.permission — e.g. system/Observation.read, system/*.write, patient/Condition.read",
+    "oauth_bound_patient_label": "Bound patient id",
+    "oauth_bound_patient_hint": "Required for patient/ scopes — the client is restricted to this one patient.",
+    "oauth_bound_patient_placeholder": "Patient UUID",
+    "oauth_active": "Active",
+    "oauth_disabled": "Disabled",
+    "oauth_client_deleted": "Client deleted.",
+    "oauth_delete_failed": "Failed to delete client.",
+    "tools_reasoning_loop": "Reasoning Loop Configuration",
+    "unlink_failed": "Could not unlink the record.",
+    "agent_updated": "AI Agent settings updated successfully.",
+    "agent_update_failed": "Failed to update AI Agent settings.",
+    "agent_help": "The maximum iterations setting controls how many sequential steps the AI can take when reasoning about a complex request. Higher values allow for deeper analysis but may increase latency and API costs.",
+    "agent_max_iterations": "Max Reasoning Iterations",
+    "agent_recommended": "Recommended: 15-25 for complex medical reasoning.",
+    "agent_save": "Save settings",
+    "load_user_failed": "Failed to load user details.",
+    "user_not_found": "User not found"
   },
   "access": {
     "accept": "Accept",
@@ -2879,7 +2938,10 @@
       "no_doctors": "No doctors selected.",
       "severity": "Severity",
       "cooldown": "Cooldown (min)",
-      "title_override": "Custom title (optional)"
+      "title_override": "Custom title (optional)",
+      "delete_failed": "Could not delete the rule.",
+      "toggle_failed": "Could not update the rule.",
+      "test_failed": "Could not test the rule."
     },
     "admin": {
       "title_required": "A title is required.",
@@ -4353,7 +4415,15 @@
     "full_schedule_for": "Full schedule for {{name}}",
     "cloud": {
       "title": "Cloud calendars",
-      "subtitle": "Publish examinations and clinical events to your own calendar. Detail is redacted by default."
+      "subtitle": "Publish examinations and clinical events to your own calendar. Detail is redacted by default.",
+      "bound": "Calendar bound",
+      "bind_failed": "Failed to bind this calendar",
+      "connection_status": "Connection: {{status}}",
+      "sync_status": "Sync: {{status}}",
+      "action_failed": "Calendar {{action}} failed",
+      "disconnect_confirm": "Disconnect “{{label}}”? Credentials are removed; clinical records stay.",
+      "disconnected": "Calendar disconnected",
+      "disconnect_failed": "Failed to disconnect"
     },
     "cloud_detail_published": "Detail published",
     "cloud_bind": "Bind a calendar",
@@ -4583,7 +4653,10 @@
     "select_category": "Select category...",
     "ocr_hint": "OCR results and text extraction from document",
     "no_matches": "No documents found matching the criteria.",
-    "delete_confirm": "Delete this document? This action cannot be undone."
+    "delete_confirm": "Delete this document? This action cannot be undone.",
+    "no_preview_title": "Preview not available",
+    "no_preview_detail": "We can't preview this file type ({{type}}) yet, but you can still upload it.",
+    "edit_failed": "Failed to save edits. Please try again."
   },
   "notice": {
     "zh_hant": {
@@ -5011,5 +5084,21 @@
     "publish_machine_ack": "I understand these machine-generated localizations are unreviewed and take responsibility for publishing them.",
     "publish_machine_ack_required": "Confirm the unreviewed machine localizations before publishing.",
     "locale_machine_review_badge": "AI-generated — review: {{locales}}"
+  },
+  "units": {
+    "placeholder": "Select unit…",
+    "no_match": "No units match",
+    "create_failed": "Failed to create unit. It might already exist.",
+    "create_action": "Create “{{symbol}}”"
+  },
+  "magic_fill": {
+    "title": "Magic Fill",
+    "subtitle": "AI-powered data extraction",
+    "description": "Describe the details in natural language. The AI will extract relevant information to populate the form fields for you.",
+    "placeholder": "e.g. Describe the visit or data here…",
+    "unavailable": "Assistant is currently unavailable.",
+    "processing": "Processing…",
+    "apply": "Apply {{title}}",
+    "failed": "AI could not process your request."
   }
 }

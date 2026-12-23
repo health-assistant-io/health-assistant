@@ -8,6 +8,8 @@ import { AllergyModal } from './AllergyModal';
 import SummaryCardHeader, { TAG_NEUTRAL } from '../ui/SummaryCardHeader';
 
 import { uiLocale } from '../../lib/dateFormats';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 interface Props {
   patientId: string;
 }
@@ -52,7 +54,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
           await deletePatientAllergy(allergy.id);
           fetchAllergies();
         } catch (err) {
-          console.error("Failed to delete allergy", err);
+          toast.error(apiDetail(err) || t('allergies.remove_failed'));
         }
       }
     });

@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { useUIStore } from '../../store/slices/uiSlice';
+import { apiDetail } from '../../api/axios';
 import {
   ShieldAlert,
   Plus,
@@ -69,6 +72,7 @@ const EMPTY_FORM: RuleFormState = {
 
 export function NotificationRules({ patientId }: { patientId?: string }) {
   const { t, i18n } = useTranslation();
+  const showConfirmation = useUIStore((state) => state.showConfirmation);
   const dateLocale = dateLocaleFor(i18n.language);
   const user = useAuthStore((s) => s.user);
 
@@ -207,28 +211,34 @@ export function NotificationRules({ patientId }: { patientId?: string }) {
       setRules((prev) =>
         prev.map((r) => (r.id === rule.id ? { ...r, enabled: !r.enabled } : r))
       );
-    } catch {
-      // ignore
+    } catch (error) {
+      toast.error(apiDetail(error) || t('notifications.rules.toggle_failed'));
     }
   };
 
   const handleTest = async (rule: NotificationRule) => {
     try {
       await notificationService.testRule(rule.id);
-    } catch {
-      // ignore
+    } catch (error) {
+      toast.error(apiDetail(error) || t('notifications.rules.test_failed'));
     }
   };
 
-  const handleDelete = async (rule: NotificationRule) => {
-    if (!confirm(t('notifications.rules.confirm_delete', { defaultValue: 'Delete this rule?' })))
-      return;
-    try {
-      await notificationService.deleteRule(rule.id);
-      setRules((prev) => prev.filter((r) => r.id !== rule.id));
-    } catch {
-      // ignore
-    }
+  const handleDelete = (rule: NotificationRule) => {
+    showConfirmation({
+      title: t('common.delete'),
+      message: t('notifications.rules.confirm_delete', { defaultValue: 'Delete this rule?' }),
+      confirmLabel: t('common.delete'),
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        try {
+          await notificationService.deleteRule(rule.id);
+          setRules((prev) => prev.filter((r) => r.id !== rule.id));
+        } catch (error) {
+          toast.error(apiDetail(error) || t('notifications.rules.delete_failed'));
+        }
+      },
+    });
   };
 
   const toggleInList = (list: string[], id: string) =>
@@ -402,6 +412,7 @@ function RuleForm({
   toggleInList,
 }: RuleFormProps) {
   const { t } = useTranslation();
+  const showConfirmation = useUIStore((state) => state.showConfirmation);
   const [biomarkerQuery, setBiomarkerQuery] = useState('');
   const [showPatients, setShowPatients] = useState(false);
   const [showDoctors, setShowDoctors] = useState(false);

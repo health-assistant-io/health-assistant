@@ -3,6 +3,8 @@ import { formatDoctorName } from '../../utils/doctorName';
 import { classifyDiagnosis, diagnosisChipClass } from '../../utils/diagnosisChips';
 import { userSettingsNav } from '../../config/settingsNav';
 import en from '../../locales/en.json';
+import { localToday } from '../../utils/localToday';
+import { catalogAllergyFacets, catalogMedicationFacets, catalogVaccineFacets } from '../../components/catalog/catalogFacets';
 
 describe('copy and navigation truth', () => {
   it('never duplicates a doctor title', () => {
@@ -34,5 +36,25 @@ describe('copy and navigation truth', () => {
     expect(dict.medications.open_catalog).toBe('Manage in Catalogs');
     expect(dict.vaccinations.open_catalog).toBe('Manage in Catalogs');
     expect(dict.events.connected_visits).toBe(dict.events.related_visits);
+  });
+});
+
+
+describe('interaction copy and catalog domain facets', () => {
+  it('uses the local calendar date for default form dates', () => {
+    expect(localToday(new Date(2026, 11, 23, 23, 59))).toBe('2026-12-23');
+    expect(localToday(new Date(2026, 0, 1, 0, 1))).toBe('2026-01-01');
+  });
+
+  it('adds a class facet for medications, vaccines and allergies', () => {
+    for (const facets of [catalogAllergyFacets, catalogVaccineFacets, catalogMedicationFacets]) {
+      const classFacet = facets.find((facet) => facet.id === 'class');
+      expect(classFacet).toBeDefined();
+      expect(classFacet!.kind).toBe('multi');
+      const item = { class_concept_name: 'Beta blocker', name: 'Bisoprolol' };
+      expect(classFacet!.predicate!(item, { kind: 'multi', values: ['Beta blocker'] })).toBe(true);
+      expect(classFacet!.predicate!(item, { kind: 'multi', values: ['Statin'] })).toBe(false);
+      expect(classFacet!.predicate!({ class_concept_slug: 'statin' }, { kind: 'multi', values: ['statin'] })).toBe(true);
+    }
   });
 });

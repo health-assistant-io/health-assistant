@@ -34,3 +34,31 @@ describe('offline queue allowlist and session safety', () => {
     expect(err.name).toBe('OfflineUnsupportedError');
   });
 });
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+function sourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (!['tests', '__tests__', 'node_modules'].includes(name)) out.push(...sourceFiles(full));
+    } else if (/\.(ts|tsx)$/.test(name) && !/\.test\./.test(name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+describe('native browser dialogs and interaction error surfaces', () => {
+  it('never falls back to alert() or window.confirm() in application source', () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles(join(__dirname, '../..'))) {
+      const source = readFileSync(file, 'utf8');
+      if (/\balert\s*\(/.test(source) || /window\.confirm\s*\(/.test(source)) {
+        offenders.push(file);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

@@ -26,6 +26,8 @@ import {
 import type { PatientImmunization } from '../../types/vaccine';
 import { VaccinationCard } from '../../components/vaccinations/VaccinationCard';
 import { VaccinationModal } from '../../components/vaccinations/VaccinationModal';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 const STATUS_FILTERS = ['all', 'completed', 'not-done', 'entered-in-error'];
 
@@ -95,7 +97,7 @@ export function VaccinationList() {
           await deletePatientImmunization(imm.id);
           fetchImmunizations();
         } catch (err) {
-          console.error('Failed to delete immunization', err);
+          toast.error(apiDetail(err) || t('vaccinations.delete_failed'));
         }
       },
     });

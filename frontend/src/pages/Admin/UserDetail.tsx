@@ -96,7 +96,7 @@ function UserDetail() {
       setTenant(tenantData);
     } catch (err) {
       console.error('Failed to load user details:', err);
-      setError('Failed to load user details.');
+      setError(apiDetail(err) || t('admin.load_user_failed'));
     } finally {
       setLoading(false);
     }
@@ -157,7 +157,7 @@ function UserDetail() {
           }
           await loadData();
         } catch (err) {
-          console.error(`Failed to unlink ${type}:`, err);
+          toast.error(apiDetail(err) || t('admin.unlink_failed'));
         }
       }
     });
@@ -209,13 +209,13 @@ function UserDetail() {
     return (
       <div className="flex flex-col items-center justify-center py-20">
         <UserIcon className="w-16 h-16 text-gray-300 mb-4" />
-        <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">{error || 'User not found'}</h2>
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">{error || t('admin.user_not_found')}</h2>
         <button
           onClick={() => navigate(basePath)}
           className="mt-6 flex items-center space-x-2 px-6 py-2 bg-blue-600 text-white rounded-xl font-bold"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Back to People</span>
+          <span>{t('admin.back_to_people')}</span>
         </button>
       </div>
     );
@@ -225,7 +225,7 @@ function UserDetail() {
     <div className="max-w-6xl mx-auto space-y-8 pb-10">
       <PageHeader
         title={user.email}
-        subtitle={`Account ID: ${user.id.substring(0, 8)}...`}
+        subtitle={t('admin.account_id', { id: user.id.substring(0, 8) })}
         icon={<UserIcon className="w-8 h-8" />}
         breadcrumbs={[
           { label: t('admin.user_management'), href: basePath }
@@ -388,7 +388,7 @@ function UserDetail() {
                   <div className="p-2 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl">
                     <LinkIcon className="w-5 h-5 text-indigo-600" />
                   </div>
-                  <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">Linked Clinical Profiles</h3>
+                  <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">{t('admin.linked_clinical_profiles')}</h3>
                </div>
                <button
                  onClick={openLinkModal}
@@ -488,15 +488,15 @@ function UserDetail() {
           <div className="bg-white dark:bg-dark-surface rounded-3xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
              <div className="flex items-center space-x-3 mb-6">
                 <Database className="w-5 h-5 text-indigo-500" />
-                <h3 className="font-bold text-gray-900 dark:text-dark-text">Account Metadata</h3>
+                <h3 className="font-bold text-gray-900 dark:text-dark-text">{t('admin.account_metadata')}</h3>
              </div>
              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="p-4 bg-gray-50/50 dark:bg-dark-bg/30 rounded-2xl">
-                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">User Identifier</p>
+                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{t('admin.user_identifier')}</p>
                    <p className="font-mono text-xs break-all">{user.id}</p>
                 </div>
                 <div className="p-4 bg-gray-50/50 dark:bg-dark-bg/30 rounded-2xl">
-                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">Tenant ID</p>
+                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{t('admin.tenant_id')}</p>
                    <p className="font-mono text-xs break-all">{user.tenant_id}</p>
                 </div>
              </div>
@@ -541,7 +541,7 @@ function UserDetail() {
 
             <div className="flex-1 overflow-y-auto p-8 space-y-3 no-scrollbar">
               {linkLoading ? (
-                <div className="text-center py-10 text-gray-400">Loading...</div>
+                <div className="text-center py-10 text-gray-400">{t('common.loading')}</div>
               ) : linkType === 'patient' ? (
                 linkablePatients.length > 0 ? linkablePatients.map(p => (
                   <button

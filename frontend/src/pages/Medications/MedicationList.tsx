@@ -14,6 +14,8 @@ import { NoPatientState } from '../../components/ui/NoPatientState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 function MedicationList() {
   const { t } = useTranslation();
@@ -72,7 +74,7 @@ function MedicationList() {
           await deletePatientMedication(med.id);
           fetchMedications();
         } catch (err) {
-          console.error("Failed to delete medication", err);
+          toast.error(apiDetail(err) || t('medications.remove_failed'));
         }
       }
     });

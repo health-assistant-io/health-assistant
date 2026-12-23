@@ -152,6 +152,7 @@ import {
 } from '../../utils/clinicalEventForm';
 import { ScheduleKind } from '../../services/clinicalEventService';
 import { apiDetail } from '../../api/axios';
+import { localToday } from '../../utils/localToday';
 
 const buildInitialFormData = () => ({
   title: '',
@@ -793,7 +794,7 @@ export const ClinicalEventForm = forwardRef<ClinicalEventFormHandle, ClinicalEve
                       // the End Date to today (user can edit). Leaving
                       // RESOLVED clears it so stale data never persists.
                       const isOngoingKind = scheduleKind === ScheduleKind.STATE || scheduleKind === ScheduleKind.RECURRING;
-                      const todayIso = new Date().toISOString().split('T')[0];
+                      const todayIso = localToday();
                       setFormData(prev => {
                         let nextResolved = prev.resolved_date;
                         if (isOngoingKind) {

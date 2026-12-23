@@ -15,6 +15,7 @@ import '../../features/instances/adapters'; // registers the instance adapters
 import { LinksSection } from '../ai/hitl/LinksSection';
 import { RecordFormFooter } from '../records/RecordFormFooter';
 import { apiDetail } from '../../api/axios';
+import { localToday } from '../../utils/localToday';
 
 export interface MedicationFormPrefill {
   name?: string;
@@ -115,7 +116,7 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
     const [formData, setFormData] = useState({
       status: 'active' as MedicationStatus,
       dosage: '',
-      start_date: new Date().toISOString().split('T')[0],
+      start_date: localToday(),
       end_date: '',
       reason: '',
       note: '',
@@ -153,7 +154,7 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
           ...prev,
           status: prefill.status ? normalizeMedicationStatus(prefill.status) : 'active',
           dosage: prefill.dosage || '',
-          start_date: prefill.start_date ? prefill.start_date.split('T')[0] : new Date().toISOString().split('T')[0],
+          start_date: prefill.start_date ? prefill.start_date.split('T')[0] : localToday(),
           end_date: prefill.end_date ? prefill.end_date.split('T')[0] : '',
           reason: prefill.reason || '',
           note: prefill.note || ''
@@ -186,7 +187,7 @@ export const MedicationForm = forwardRef<MedicationFormHandle, MedicationFormPro
         setFormData({
           status: 'active',
           dosage: '',
-          start_date: new Date().toISOString().split('T')[0],
+          start_date: localToday(),
           end_date: '',
           reason: '',
           note: '',

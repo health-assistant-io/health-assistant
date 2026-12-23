@@ -13,15 +13,15 @@ describe('catalogFacetRegistry', () => {
   });
 
   it('returns allergy facets for "allergy"', () => {
-    expect(getFacetsForType('allergy').map((f) => f.id)).toEqual(['category']);
+    expect(getFacetsForType('allergy').map((f) => f.id)).toEqual(['category', 'class']);
   });
 
   it('returns vaccine facets for "vaccine"', () => {
-    expect(getFacetsForType('vaccine').map((f) => f.id)).toEqual(['coding_system']);
+    expect(getFacetsForType('vaccine').map((f) => f.id)).toEqual(['coding_system', 'class']);
   });
 
   it('returns medication facets for "medication"', () => {
-    expect(getFacetsForType('medication').map((f) => f.id)).toEqual([]);
+    expect(getFacetsForType('medication').map((f) => f.id)).toEqual(['class']);
   });
 
   it('returns concept facets for "concept"', () => {

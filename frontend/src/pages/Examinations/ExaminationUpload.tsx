@@ -20,6 +20,7 @@ import { listOrganizations, createOrganization, Organization } from '../../servi
 import { DynamicIcon } from '../../components/ui/DynamicIcon';
 import { ExaminationGroupManager, type ExamGroup, type FileWithGroup } from './ExaminationGroupManager';
 import { isMobileDevice } from '../../utils/deviceUtils';
+import { localToday } from '../../utils/localToday';
 import { getTempPreviewUrl } from '../../services/documentService';
 import { FilePreviewManager } from '../../components/ui/FilePreviewManager';
 import { DocumentCard } from '../../components/ui/DocumentCard';
@@ -39,7 +40,7 @@ function ExaminationUpload() {
   const [activePreview, setActivePreview] = useState<{ url: string; name: string; type: string; isBackendProcessed?: boolean; localFile?: File } | null>(null);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [patientId, setPatientId] = useState('');
-  const [examinationDate, setExaminationDate] = useState<string | undefined>(new Date().toISOString().split('T')[0]);
+  const [examinationDate, setExaminationDate] = useState<string | undefined>(localToday());
   const [notes, setNotes] = useState('');
   const [patientNotes, setPatientNotes] = useState('');
   const [category, setCategory] = useState('');
@@ -69,7 +70,7 @@ function ExaminationUpload() {
       setBulkGroups([{
         id: Math.random().toString(36).substr(2, 9),
         name: 'Examination 1',
-        date: new Date().toISOString().split('T')[0],
+        date: localToday(),
         category: 'Clinical',
         doctorIds: [],
         notes: '',
@@ -246,10 +247,10 @@ function ExaminationUpload() {
       const unassignedCount = bulkFiles.filter(f => f.groupId === null).length;
       if (unassignedCount > 0) {
         showConfirmation({
-          title: 'Unassigned Documents',
-          message: `You have ${unassignedCount} document(s) that are not assigned to any examination group. These will NOT be uploaded. Do you want to continue?`,
-          confirmLabel: 'Upload Anyway',
-          cancelLabel: 'Go Back',
+          title: t('examinations.unassigned_documents_title'),
+          message: t('examinations.unassigned_documents_message', { count: unassignedCount }),
+          confirmLabel: t('examinations.upload_anyway'),
+          cancelLabel: t('examinations.go_back'),
           confirmVariant: 'danger',
           onConfirm: () => executeSubmit()
         });
@@ -557,7 +558,7 @@ function ExaminationUpload() {
                     className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 dark:border-dark-border rounded-xl hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/10 transition-all cursor-pointer text-blue-600 dark:text-blue-400 font-bold text-sm"
                   >
                     <Plus className="h-5 w-5 mr-2" />
-                    {files.length === 0 ? 'Select Documents' : 'Add More'}
+                    {files.length === 0 ? t('examinations.select_documents') : t('examinations.add_more')}
                   </label>
                 </div>
                 
@@ -645,7 +646,7 @@ function ExaminationUpload() {
                           className="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10px] font-black uppercase tracking-widest border border-indigo-100 dark:border-indigo-900/30 hover:bg-indigo-100 transition-all shadow-xs"
                         >
                           <Sparkles className="w-3 h-3" />
-                          <span>Add suggested: {formatDoctorName(name)}</span>
+                          <span>{t('examinations.add_suggested_doctor', { name: formatDoctorName(name) })}</span>
                         </button>
                       ))}
                     </div>

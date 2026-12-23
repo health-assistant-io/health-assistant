@@ -752,7 +752,10 @@
     "reactivate": "Reaktivieren",
     "status_updated": "Status aktualisiert.",
     "status_update_failed": "Der Status konnte nicht aktualisiert werden.",
-    "trigger": "Auslöser"
+    "trigger": "Auslöser",
+    "occurrence_notes": "Episodennotizen",
+    "occurrence_added": "Episode hinzugefügt.",
+    "occurrence_add_failed": "Die Episode konnte nicht hinzugefügt werden."
   },
   "export_import": {
     "errors_count_one": "{{count}} Fehler",
@@ -1395,7 +1398,8 @@
     "typical_reactions": "Typische Reaktionen",
     "category_info": "Kategorie",
     "high_criticality": "hoch",
-    "no_typical_reactions": "Für dieses Allergen wurden keine typischen Reaktionen erfasst."
+    "no_typical_reactions": "Für dieses Allergen wurden keine typischen Reaktionen erfasst.",
+    "remove_failed": "Der Allergienachweis konnte nicht entfernt werden."
   },
   "examinations": {
     "add_more_documents": "Weitere hinzufügen",
@@ -1488,7 +1492,15 @@
     "upload_date": "Untersuchungsdatum",
     "upload_documents": "Dokumente",
     "upload_take_photo": "Foto aufnehmen",
-    "upload_offline_draft": "Sie sind offline. Neue Uploads benötigen eine Verbindung; Ihre Notizen wurden als Entwurf gespeichert."
+    "upload_offline_draft": "Sie sind offline. Neue Uploads benötigen eine Verbindung; Ihre Notizen wurden als Entwurf gespeichert.",
+    "unassigned_documents_title": "Nicht zugeordnete Dokumente",
+    "unassigned_documents_message": "Sie haben {{count}} Dokument(e), die keiner Untersuchungsgruppe zugeordnet sind. Sie werden nicht hochgeladen. Möchten Sie fortfahren?",
+    "upload_anyway": "Trotzdem hochladen",
+    "go_back": "Zurück",
+    "add_more": "Mehr hinzufügen",
+    "add_suggested_doctor": "Vorschlag hinzufügen: {{name}}",
+    "delete_failed": "Die Untersuchung konnte nicht gelöscht werden.",
+    "bulk_delete_failed": "Die ausgewählten Untersuchungen konnten nicht gelöscht werden."
   },
   "biomarkers": {
     "out_of_range": "Außerhalb des Normbereichs",
@@ -1711,7 +1723,8 @@
     "add_clinical_description": "Klinische Beschreibung hinzufügen",
     "add_clinical_description_hint": "Klinische Bedeutung und Interpretationshinweise im Vorlagenkatalog ergänzen.",
     "high": "Hoch",
-    "low": "Niedrig"
+    "low": "Niedrig",
+    "delete_failed": "Das Biomarker-Ergebnis konnte nicht gelöscht werden."
   },
   "biomarker_catalog": {
     "age_max": "Höchstalter (Jahre)",
@@ -1933,7 +1946,8 @@
     "discontinue_globally_confirm_message": "Alle aktiven Verordnungen dieses Katalogmedikaments als abgesetzt markieren.",
     "discontinue_globally_success": "Aktive Verordnungen wurden als abgesetzt markiert.",
     "discontinue_globally_failed": "Das Medikament konnte nicht abgesetzt werden.",
-    "link_failed": "Die Untersuchung konnte nicht verknüpft werden."
+    "link_failed": "Die Untersuchung konnte nicht verknüpft werden.",
+    "remove_failed": "Der Medikamenteneintrag konnte nicht entfernt werden."
   },
   "vaccinations": {
     "patient_vaccinations_for": "Impfnachweise für {{name}}",
@@ -1982,7 +1996,8 @@
     "filter_completed": "Abgeschlossen",
     "filter_not_done": "Nicht durchgeführt",
     "filter_entered_in_error": "Fälschlich eingetragen",
-    "side_effects_placeholder": "Fieber, Armschmerzen"
+    "side_effects_placeholder": "Fieber, Armschmerzen",
+    "delete_failed": "Der Impfnachweis konnte nicht gelöscht werden."
   },
   "ai_labels": {
     "tools_search": "Tools durchsuchen …",
@@ -2031,7 +2046,7 @@
     "postal_code": "Postleitzahl",
     "country": "Land",
     "office_number": "Praxisnummer",
-    "office_details": "Details zur Praxis",
+    "office_details": "Praxisangaben",
     "office_details_placeholder": "z. B. 3. Stock, Raum 302, linker Flügel",
     "save_doctor": "Arztprofil speichern",
     "update_doctor": "Profil aktualisieren",
@@ -2059,7 +2074,11 @@
     "license_number": "Zulassungsnummer",
     "no_examinations": "Keine Untersuchungen erfasst",
     "no_examinations_desc": "Diesem Arzt wurden noch keine Arztbesuche zugeordnet.",
-    "no_contact_methods": "Keine weiteren Kontaktmöglichkeiten hinzugefügt."
+    "no_contact_methods": "Keine weiteren Kontaktmöglichkeiten hinzugefügt.",
+    "primary_label": "{{email}} (Primär)",
+    "name_placeholder": "z. B. Anna Müller",
+    "specialty_placeholder": "z. B. Kardiologie",
+    "license_placeholder": "Approbationsnummer"
   },
   "organizations": {
     "title": "Medizinische Einrichtungen",
@@ -2097,7 +2116,9 @@
     "state": "Bundesland / Kanton",
     "save_organization": "Einrichtungsprofil speichern",
     "update_organization": "Profil aktualisieren",
-    "doctors_in_facility": "Medizinisches Personal"
+    "doctors_in_facility": "Medizinisches Personal",
+    "name_placeholder": "z. B. Zentralklinikum",
+    "view_details": "Details ansehen"
   },
   "admin": {
     "user_management": "Personen & Zugriffsrechte",
@@ -2332,7 +2353,45 @@
     "user_created": "Benutzerkonto erstellt.",
     "user_create_failed": "Das Benutzerkonto konnte nicht erstellt werden.",
     "delete_user_failed": "Der Benutzer konnte nicht gelöscht werden.",
-    "role_update_detail_failed": "Die Rolle konnte nicht aktualisiert werden."
+    "role_update_detail_failed": "Die Rolle konnte nicht aktualisiert werden.",
+    "back_to_people": "Zurück zu Personen",
+    "account_id": "Konto-ID: {{id}}",
+    "linked_clinical_profiles": "Verknüpfte klinische Profile",
+    "account_metadata": "Kontometadaten",
+    "user_identifier": "Benutzerkennung",
+    "tenant_id": "Mandanten-ID",
+    "oauth_title": "API-Clients",
+    "oauth_subtitle": "OAuth2-Clients für den Zugriff externer Systeme auf die FHIR-R4-Fassade",
+    "oauth_new_client": "Neuer Client",
+    "oauth_loading_clients": "API-Clients werden geladen…",
+    "oauth_empty": "Noch keine OAuth-Clients registriert. Erstellen Sie einen, damit ein externes System FHIR-Ressourcen lesen oder schreiben kann.",
+    "oauth_bound_patient": "Gebundener Patient:",
+    "oauth_enable": "Aktivieren",
+    "oauth_disable": "Deaktivieren",
+    "oauth_edit_client": "API-Client bearbeiten",
+    "oauth_new_client_title": "Neuer API-Client",
+    "oauth_create": "Erstellen",
+    "oauth_display_name": "Anzeigename",
+    "oauth_display_placeholder": "z. B. Labor-Synchronisierung",
+    "oauth_scopes_label": "SMART-Bereiche",
+    "oauth_scopes_hint": "Durch Leerzeichen getrennt. Syntax: context/Resource.permission — z. B. system/Observation.read, system/*.write, patient/Condition.read",
+    "oauth_bound_patient_label": "ID des gebundenen Patienten",
+    "oauth_bound_patient_hint": "Erforderlich für patient/-Bereiche — der Client ist auf diesen Patienten beschränkt.",
+    "oauth_bound_patient_placeholder": "Patienten-UUID",
+    "oauth_active": "Aktiv",
+    "oauth_disabled": "Deaktiviert",
+    "oauth_client_deleted": "Client gelöscht.",
+    "oauth_delete_failed": "Client konnte nicht gelöscht werden.",
+    "tools_reasoning_loop": "Konfiguration der Denkschleife",
+    "unlink_failed": "Der Datensatz konnte nicht entsperrt werden.",
+    "agent_updated": "KI-Agent-Einstellungen erfolgreich aktualisiert.",
+    "agent_update_failed": "KI-Agent-Einstellungen konnten nicht aktualisiert werden.",
+    "agent_help": "Die Einstellung für maximale Iterationen steuert, wie viele sequenzielle Schritte die KI bei der Analyse einer komplexen Anfrage ausführen kann. Höhere Werte ermöglichen tiefere Analysen, können aber Latenz und API-Kosten erhöhen.",
+    "agent_max_iterations": "Maximale Denkschleifen-Durchläufe",
+    "agent_recommended": "Empfohlen: 15–25 für komplexes medizinisches Denken.",
+    "agent_save": "Einstellungen speichern",
+    "load_user_failed": "Benutzerdetails konnten nicht geladen werden.",
+    "user_not_found": "Benutzer nicht gefunden"
   },
   "access": {
     "accept": "Akzeptieren",
@@ -3155,7 +3214,10 @@
       "no_doctors": "Keine Ärzte ausgewählt.",
       "severity": "Schweregrad",
       "cooldown": "Wartezeit (Min.)",
-      "title_override": "Benutzerdefinierter Titel (optional)"
+      "title_override": "Benutzerdefinierter Titel (optional)",
+      "delete_failed": "Die Regel konnte nicht gelöscht werden.",
+      "toggle_failed": "Die Regel konnte nicht aktualisiert werden.",
+      "test_failed": "Die Regel konnte nicht getestet werden."
     },
     "admin": {
       "sources": "Quellen",
@@ -4469,7 +4531,15 @@
     "full_schedule_for": "Vollständiger Zeitplan für {{name}}",
     "cloud": {
       "title": "Cloud-Kalender",
-      "subtitle": "Veröffentlichen Sie Prüfungen und klinische Ereignisse in Ihrem eigenen Kalender. Details werden standardmäßig ausgeblendet."
+      "subtitle": "Veröffentlichen Sie Prüfungen und klinische Ereignisse in Ihrem eigenen Kalender. Details werden standardmäßig ausgeblendet.",
+      "bound": "Kalender verbunden",
+      "bind_failed": "Kalender konnte nicht gebunden werden",
+      "connection_status": "Verbindung: {{status}}",
+      "sync_status": "Synchronisierung: {{status}}",
+      "action_failed": "Kalenderaktion fehlgeschlagen: {{action}}",
+      "disconnect_confirm": "„{{label}}“ trennen? Zugangsdaten werden entfernt; klinische Daten bleiben erhalten.",
+      "disconnected": "Kalender getrennt",
+      "disconnect_failed": "Trennen fehlgeschlagen"
     },
     "cloud_detail_published": "Details veröffentlicht",
     "cloud_bind": "Kalender verknüpfen",
@@ -4583,7 +4653,10 @@
     "select_category": "Kategorie auswählen...",
     "ocr_hint": "OCR-Ergebnisse und Textextraktion aus dem Dokument",
     "no_matches": "Keine Dokumente gefunden, die den Kriterien entsprechen.",
-    "delete_confirm": "Dieses Dokument löschen? Diese Aktion kann nicht rückgängig gemacht werden."
+    "delete_confirm": "Dieses Dokument löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+    "no_preview_title": "Vorschau nicht verfügbar",
+    "no_preview_detail": "Dieser Dateityp ({{type}}) kann noch nicht angezeigt werden, Sie können ihn aber hochladen.",
+    "edit_failed": "Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen."
   },
   "notice": {
     "zh_hant": {
@@ -5011,5 +5084,21 @@
     "publish_machine_ack": "Mir ist bewusst, dass diese maschinell generierten Lokalisierungen ungeprüft sind, und ich übernehme die Verantwortung für die Veröffentlichung.",
     "publish_machine_ack_required": "Bestätigen Sie die ungeprüften maschinellen Lokalisierungen vor der Veröffentlichung.",
     "locale_machine_review_badge": "KI-generiert — prüfen: {{locales}}"
+  },
+  "units": {
+    "placeholder": "Einheit auswählen…",
+    "no_match": "Keine passenden Einheiten",
+    "create_failed": "Einheit konnte nicht erstellt werden. Sie existiert möglicherweise bereits.",
+    "create_action": "„{{symbol}}“ erstellen"
+  },
+  "magic_fill": {
+    "title": "Magisches Ausfüllen",
+    "subtitle": "KI-gestützte Datenextraktion",
+    "description": "Beschreiben Sie die Angaben in natürlicher Sprache. Die KI extrahiert relevante Informationen und füllt die Felder aus.",
+    "placeholder": "z. B. Beschreiben Sie hier den Besuch oder die Daten…",
+    "unavailable": "Der Assistent ist derzeit nicht verfügbar.",
+    "processing": "Verarbeitung…",
+    "apply": "{{title}} anwenden",
+    "failed": "Die KI konnte Ihre Anfrage nicht verarbeiten."
   }
 }

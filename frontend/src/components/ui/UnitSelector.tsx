@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 import { Plus } from 'lucide-react';
 import biomarkerService from '../../services/biomarkerService';
 import type { Unit } from '../../types/biomarker';
@@ -22,9 +25,11 @@ export const UnitSelector: React.FC<Props> = ({
   selectedSymbol,
   onSelect,
   onUnitsUpdated,
-  placeholder = 'Select unit…',
+  placeholder,
   className = '',
 }) => {
+  const { t } = useTranslation();
+  const effectivePlaceholder = placeholder ?? t('units.placeholder');
   const [term, setTerm] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -57,7 +62,7 @@ export const UnitSelector: React.FC<Props> = ({
       setTerm('');
     } catch (err) {
       console.error('Failed to create unit', err);
-      alert('Failed to create unit. It might already exist.');
+      toast.error(apiDetail(err) || t('units.create_failed'));
     } finally {
       setCreating(false);
     }
@@ -74,9 +79,9 @@ export const UnitSelector: React.FC<Props> = ({
         }}
         onSearchChange={setTerm}
         clearable={Boolean(selectedUnit)}
-        placeholder={placeholder}
-        searchPlaceholder={placeholder}
-        emptyLabel="No units match"
+        placeholder={effectivePlaceholder}
+        searchPlaceholder={effectivePlaceholder}
+        emptyLabel={t('units.no_match')}
       />
       {canCreate && (
         <button
@@ -85,7 +90,7 @@ export const UnitSelector: React.FC<Props> = ({
           className="self-start text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
         >
           <Plus className="mr-1 inline size-3" aria-hidden />
-          Create “{term.trim()}”
+          {t('units.create_action', { symbol: term.trim() })}
         </button>
       )}
     </div>

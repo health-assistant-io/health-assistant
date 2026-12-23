@@ -18,6 +18,8 @@ import { NoPatientState } from '../../components/ui/NoPatientState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 /**
  * Patient-scoped allergy list page. Mirrors `MedicationList`: status filter,
@@ -84,7 +86,7 @@ function AllergyList() {
           await deletePatientAllergy(a.id);
           fetchAllergies();
         } catch (err) {
-          console.error('Failed to delete allergy', err);
+          toast.error(apiDetail(err) || t('allergies.remove_failed'));
         }
       },
     });

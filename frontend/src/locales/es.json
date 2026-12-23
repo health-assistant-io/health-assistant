@@ -900,7 +900,10 @@
     "reactivate": "Reactivar",
     "status_updated": "Estado actualizado.",
     "status_update_failed": "No se pudo actualizar el estado.",
-    "trigger": "Desencadenante"
+    "trigger": "Desencadenante",
+    "occurrence_notes": "Notas del episodio",
+    "occurrence_added": "Episodio añadido.",
+    "occurrence_add_failed": "No se pudo añadir el episodio."
   },
   "export_import": {
     "errors_count_one": "{{count}} error",
@@ -1407,7 +1410,8 @@
     "typical_reactions": "Reacciones habituales",
     "category_info": "Categoría",
     "high_criticality": "alta",
-    "no_typical_reactions": "No se han registrado reacciones típicas para este alérgeno."
+    "no_typical_reactions": "No se han registrado reacciones típicas para este alérgeno.",
+    "remove_failed": "No se pudo eliminar el registro de alergia."
   },
   "examinations": {
     "title": "Exámenes",
@@ -1500,7 +1504,15 @@
     "upload_date": "Fecha del examen",
     "upload_documents": "Documentos",
     "upload_take_photo": "Hacer una foto",
-    "upload_offline_draft": "Está sin conexión. Las nuevas cargas necesitan conexión; sus notas se guardaron como borrador."
+    "upload_offline_draft": "Está sin conexión. Las nuevas cargas necesitan conexión; sus notas se guardaron como borrador.",
+    "unassigned_documents_title": "Documentos sin asignar",
+    "unassigned_documents_message": "Tiene {{count}} documento(s) sin asignar a ningún grupo de exploraciones. No se subirán. ¿Desea continuar?",
+    "upload_anyway": "Subir de todos modos",
+    "go_back": "Volver",
+    "add_more": "Añadir más",
+    "add_suggested_doctor": "Añadir sugerido: {{name}}",
+    "delete_failed": "No se pudo eliminar la exploración.",
+    "bulk_delete_failed": "No se pudieron eliminar las exploraciones seleccionadas."
   },
   "biomarkers": {
     "title": "Biomarcadores",
@@ -1723,7 +1735,8 @@
     "add_clinical_description": "Añadir descripción clínica",
     "add_clinical_description_hint": "Añade la relevancia clínica y notas de interpretación en el catálogo de plantillas.",
     "high": "Alto",
-    "low": "Bajo"
+    "low": "Bajo",
+    "delete_failed": "No se pudo eliminar el resultado del biomarcador."
   },
   "biomarker_catalog": {
     "age_max": "Edad máxima (años)",
@@ -1945,7 +1958,8 @@
     "discontinue_globally_confirm_message": "Marca todas las prescripciones activas de este medicamento del catálogo como suspendidas.",
     "discontinue_globally_success": "Las prescripciones activas se marcaron como suspendidas.",
     "discontinue_globally_failed": "No se pudo suspender el medicamento.",
-    "link_failed": "No se pudo vincular la exploración."
+    "link_failed": "No se pudo vincular la exploración.",
+    "remove_failed": "No se pudo eliminar el registro de medicación."
   },
   "vaccinations": {
     "patient_vaccinations_for": "Registro de vacunación de {{name}}",
@@ -1994,7 +2008,8 @@
     "filter_completed": "Completadas",
     "filter_not_done": "No realizadas",
     "filter_entered_in_error": "Registradas por error",
-    "side_effects_placeholder": "Fiebre, dolor en el brazo"
+    "side_effects_placeholder": "Fiebre, dolor en el brazo",
+    "delete_failed": "No se pudo eliminar el registro de vacunación."
   },
   "ai_labels": {
     "ai_analysis": "Análisis de IA",
@@ -2043,7 +2058,7 @@
     "postal_code": "Código postal",
     "country": "País",
     "office_number": "Número de consulta",
-    "office_details": "Detalles de la consulta",
+    "office_details": "Datos del consultorio",
     "office_details_placeholder": "p. ej., 3.ª planta, sala 302, ala izquierda",
     "save_doctor": "Guardar perfil del médico",
     "update_doctor": "Actualizar perfil",
@@ -2071,7 +2086,11 @@
     "full_name": "Nombre completo",
     "specialty": "Especialidad",
     "general_practitioner": "Médico de atención primaria",
-    "license_number": "Número de licencia"
+    "license_number": "Número de licencia",
+    "primary_label": "{{email}} (Principal)",
+    "name_placeholder": "p. ej. Ana García",
+    "specialty_placeholder": "p. ej. Cardiología",
+    "license_placeholder": "Número de colegiado"
   },
   "organizations": {
     "title": "Centros médicos",
@@ -2109,7 +2128,9 @@
     "clinical_visits": "Visitas clínicas en este centro",
     "failed_save": "No se pudo crear la organización.",
     "no_visits": "No hay visitas registradas",
-    "no_departments": "No se han definido departamentos ni unidades para este centro."
+    "no_departments": "No se han definido departamentos ni unidades para este centro.",
+    "name_placeholder": "p. ej. Hospital Central",
+    "view_details": "Ver detalles"
   },
   "admin": {
     "user_management": "Personas y acceso",
@@ -2344,7 +2365,45 @@
     "user_created": "Cuenta de usuario creada.",
     "user_create_failed": "No se pudo crear la cuenta de usuario.",
     "delete_user_failed": "No se pudo eliminar el usuario.",
-    "role_update_detail_failed": "No se pudo actualizar el rol."
+    "role_update_detail_failed": "No se pudo actualizar el rol.",
+    "back_to_people": "Volver a personas",
+    "account_id": "ID de cuenta: {{id}}",
+    "linked_clinical_profiles": "Perfiles clínicos vinculados",
+    "account_metadata": "Metadatos de la cuenta",
+    "user_identifier": "Identificador de usuario",
+    "tenant_id": "ID de inquilino",
+    "oauth_title": "Clientes API",
+    "oauth_subtitle": "Clientes OAuth2 para que sistemas externos accedan a FHIR R4",
+    "oauth_new_client": "Nuevo cliente",
+    "oauth_loading_clients": "Cargando clientes API…",
+    "oauth_empty": "Aún no hay clientes OAuth registrados. Cree uno para permitir que un sistema externo lea o escriba recursos FHIR.",
+    "oauth_bound_patient": "Paciente vinculado:",
+    "oauth_enable": "Activar",
+    "oauth_disable": "Desactivar",
+    "oauth_edit_client": "Editar cliente API",
+    "oauth_new_client_title": "Nuevo cliente API",
+    "oauth_create": "Crear",
+    "oauth_display_name": "Nombre visible",
+    "oauth_display_placeholder": "p. ej. Sincronización de laboratorio",
+    "oauth_scopes_label": "Ámbitos SMART",
+    "oauth_scopes_hint": "Separados por espacios. Sintaxis: context/Resource.permission — p. ej. system/Observation.read, system/*.write, patient/Condition.read",
+    "oauth_bound_patient_label": "ID de paciente vinculado",
+    "oauth_bound_patient_hint": "Obligatorio para ámbitos patient/: el cliente se restringe a este paciente.",
+    "oauth_bound_patient_placeholder": "UUID del paciente",
+    "oauth_active": "Activo",
+    "oauth_disabled": "Desactivado",
+    "oauth_client_deleted": "Cliente eliminado.",
+    "oauth_delete_failed": "No se pudo eliminar el cliente.",
+    "tools_reasoning_loop": "Configuración del bucle de razonamiento",
+    "unlink_failed": "No se pudo desvincular el registro.",
+    "agent_updated": "Configuración del agente de IA actualizada correctamente.",
+    "agent_update_failed": "No se pudo actualizar la configuración del agente de IA.",
+    "agent_help": "El ajuste de iteraciones máximas controla cuántos pasos secuenciales puede dar la IA al razonar sobre una solicitud compleja. Valores más altos permiten un análisis más profundo pero pueden aumentar la latencia y el coste de la API.",
+    "agent_max_iterations": "Iteraciones máximas de razonamiento",
+    "agent_recommended": "Recomendado: 15-25 para razonamiento médico complejo.",
+    "agent_save": "Guardar configuración",
+    "load_user_failed": "No se pudieron cargar los datos del usuario.",
+    "user_not_found": "Usuario no encontrado"
   },
   "access": {
     "accept": "Aceptar",
@@ -3158,7 +3217,10 @@
       "no_doctors": "No hay médicos seleccionados.",
       "severity": "Gravedad",
       "cooldown": "Intervalo de espera (min)",
-      "title_override": "Título personalizado (opcional)"
+      "title_override": "Título personalizado (opcional)",
+      "delete_failed": "No se pudo eliminar la regla.",
+      "toggle_failed": "No se pudo actualizar la regla.",
+      "test_failed": "No se pudo probar la regla."
     },
     "center": "Centro de notificaciones",
     "subtitle": "Sus notificaciones y recordatorios",
@@ -4481,7 +4543,15 @@
     "full_schedule_for": "Agenda completa de {{name}}",
     "cloud": {
       "title": "Calendarios en la nube",
-      "subtitle": "Publique exámenes y eventos clínicos en su propio calendario. Los detalles no se muestran de forma predeterminada."
+      "subtitle": "Publique exámenes y eventos clínicos en su propio calendario. Los detalles no se muestran de forma predeterminada.",
+      "bound": "Calendario vinculado",
+      "bind_failed": "No se pudo vincular el calendario",
+      "connection_status": "Conexión: {{status}}",
+      "sync_status": "Sincronización: {{status}}",
+      "action_failed": "Falló la acción del calendario: {{action}}",
+      "disconnect_confirm": "¿Desconectar «{{label}}»? Se eliminan las credenciales; los registros clínicos se conservan.",
+      "disconnected": "Calendario desconectado",
+      "disconnect_failed": "No se pudo desconectar"
     },
     "cloud_detail_published": "Detalles publicados",
     "cloud_bind": "Vincular un calendario",
@@ -4595,7 +4665,10 @@
     "select_category": "Seleccione una categoría...",
     "ocr_hint": "Resultados de OCR y extracción de texto del documento",
     "no_matches": "No se encontraron documentos que coincidan con los criterios.",
-    "delete_confirm": "¿Eliminar este documento? Esta acción no se puede deshacer."
+    "delete_confirm": "¿Eliminar este documento? Esta acción no se puede deshacer.",
+    "no_preview_title": "Vista previa no disponible",
+    "no_preview_detail": "Aún no podemos previsualizar este tipo de archivo ({{type}}), pero puede subirlo.",
+    "edit_failed": "No se pudieron guardar los cambios. Inténtelo de nuevo."
   },
   "notice": {
     "zh_hant": {
@@ -5023,5 +5096,21 @@
     "publish_machine_ack": "Entiendo que estas localizaciones generadas por máquina no están revisadas y asumo la responsabilidad de publicarlas.",
     "publish_machine_ack_required": "Confirma las localizaciones automáticas no revisadas antes de publicar.",
     "locale_machine_review_badge": "Generado por IA — revisar: {{locales}}"
+  },
+  "units": {
+    "placeholder": "Seleccione unidad…",
+    "no_match": "No hay unidades coincidentes",
+    "create_failed": "No se pudo crear la unidad. Puede que ya exista.",
+    "create_action": "Crear «{{symbol}}»"
+  },
+  "magic_fill": {
+    "title": "Rellenado mágico",
+    "subtitle": "Extracción de datos con IA",
+    "description": "Describa los detalles en lenguaje natural. La IA extraerá la información relevante para completar los campos.",
+    "placeholder": "p. ej. Describa aquí la visita o los datos…",
+    "unavailable": "El asistente no está disponible en este momento.",
+    "processing": "Procesando…",
+    "apply": "Aplicar {{title}}",
+    "failed": "La IA no pudo procesar su solicitud."
   }
 }

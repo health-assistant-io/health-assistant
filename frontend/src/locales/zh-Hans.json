@@ -747,7 +747,10 @@
     "reactivate": "重新启用",
     "status_updated": "状态已更新。",
     "status_update_failed": "无法更新状态。",
-    "trigger": "诱因"
+    "trigger": "诱因",
+    "occurrence_notes": "发作备注",
+    "occurrence_added": "已添加发作。",
+    "occurrence_add_failed": "无法添加发作。"
   },
   "export_import": {
     "errors_count_other": "{{count}} 个错误",
@@ -1383,7 +1386,8 @@
       }
     },
     "high_criticality": "高",
-    "no_typical_reactions": "该过敏原未记录典型反应。"
+    "no_typical_reactions": "该过敏原未记录典型反应。",
+    "remove_failed": "无法移除过敏记录。"
   },
   "examinations": {
     "delete_confirm": "确定要永久删除 {{count}} 条检查记录吗？相关文档和提取的生物标志物也会被永久删除。此操作无法撤销。",
@@ -1476,7 +1480,15 @@
     "upload_failed": "上传失败，请重试。",
     "upload_doctor_add_failed": "未能将医生添加到系统。",
     "upload_category_failed": "创建类别失败",
-    "upload_offline_draft": "您处于离线状态。新上传需要网络连接；您的笔记已保存为草稿。"
+    "upload_offline_draft": "您处于离线状态。新上传需要网络连接；您的笔记已保存为草稿。",
+    "unassigned_documents_title": "未分配文档",
+    "unassigned_documents_message": "您有 {{count}} 份文档未分配到任何检查组，将不会上传。是否继续？",
+    "upload_anyway": "仍然上传",
+    "go_back": "返回",
+    "add_more": "添加更多",
+    "add_suggested_doctor": "添加建议：{{name}}",
+    "delete_failed": "无法删除检查。",
+    "bulk_delete_failed": "无法删除所选检查。"
   },
   "biomarkers": {
     "title": "生物标志物",
@@ -1699,7 +1711,8 @@
     "add_clinical_description": "添加临床描述",
     "add_clinical_description_hint": "在模板目录中添加临床意义和解读说明。",
     "high": "偏高",
-    "low": "偏低"
+    "low": "偏低",
+    "delete_failed": "无法删除生物标志物结果。"
   },
   "biomarker_catalog": {
     "allowed_state_remove": "移除",
@@ -1921,7 +1934,8 @@
     "discontinue_globally_confirm_message": "将此目录药物的所有有效处方标记为已停用。",
     "discontinue_globally_success": "有效处方已标记为已停用。",
     "discontinue_globally_failed": "无法停用该药物。",
-    "link_failed": "无法关联检查。"
+    "link_failed": "无法关联检查。",
+    "remove_failed": "无法移除用药记录。"
   },
   "vaccinations": {
     "patient_vaccinations_for": "{{name}} 的免疫接种记录",
@@ -1970,7 +1984,8 @@
       "save": "保存接种记录",
       "update_record": "更新记录"
     },
-    "side_effects_placeholder": "发热、手臂酸痛"
+    "side_effects_placeholder": "发热、手臂酸痛",
+    "delete_failed": "无法删除疫苗接种记录。"
   },
   "ai_labels": {
     "ai_analysis": "AI 分析",
@@ -2036,7 +2051,7 @@
     "postal_code": "邮政编码",
     "country": "国家/地区",
     "office_number": "办公室电话",
-    "office_details": "诊所详情",
+    "office_details": "诊所信息",
     "office_details_placeholder": "例如：3 楼 302 室，左侧区域",
     "save_doctor": "保存医生档案",
     "update_doctor": "更新资料",
@@ -2047,7 +2062,11 @@
     "title": "医生",
     "no_examinations": "暂无就诊记录",
     "no_examinations_desc": "这位医生尚未关联任何临床就诊记录。",
-    "no_contact_methods": "尚未添加其他联系方式。"
+    "no_contact_methods": "尚未添加其他联系方式。",
+    "primary_label": "{{email}}（主要）",
+    "name_placeholder": "例如：王医生",
+    "specialty_placeholder": "例如：心内科",
+    "license_placeholder": "执业医师编号"
   },
   "organizations": {
     "title": "医疗机构",
@@ -2085,7 +2104,9 @@
     "diagnostic_center": "诊断中心",
     "insurance": "保险公司",
     "other": "其他机构",
-    "email": "电子邮箱"
+    "email": "电子邮箱",
+    "name_placeholder": "例如：市中心医院",
+    "view_details": "查看详情"
   },
   "admin": {
     "user_management": "人员与访问权限",
@@ -2320,7 +2341,45 @@
     "user_created": "用户账户已创建。",
     "user_create_failed": "无法创建用户账户。",
     "delete_user_failed": "无法删除用户。",
-    "role_update_detail_failed": "无法更新角色。"
+    "role_update_detail_failed": "无法更新角色。",
+    "back_to_people": "返回人员列表",
+    "account_id": "账户 ID：{{id}}",
+    "linked_clinical_profiles": "关联的临床档案",
+    "account_metadata": "账户元数据",
+    "user_identifier": "用户标识符",
+    "tenant_id": "租户 ID",
+    "oauth_title": "API 客户端",
+    "oauth_subtitle": "供外部系统访问 FHIR R4 门面的 OAuth2 客户端",
+    "oauth_new_client": "新建客户端",
+    "oauth_loading_clients": "正在加载 API 客户端…",
+    "oauth_empty": "尚未注册 OAuth 客户端。创建一个以允许外部系统读写 FHIR 资源。",
+    "oauth_bound_patient": "绑定患者：",
+    "oauth_enable": "启用",
+    "oauth_disable": "禁用",
+    "oauth_edit_client": "编辑 API 客户端",
+    "oauth_new_client_title": "新建 API 客户端",
+    "oauth_create": "创建",
+    "oauth_display_name": "显示名称",
+    "oauth_display_placeholder": "例如：医院实验室同步",
+    "oauth_scopes_label": "SMART 作用域",
+    "oauth_scopes_hint": "以空格分隔。语法：context/Resource.permission — 例如 system/Observation.read、system/*.write、patient/Condition.read",
+    "oauth_bound_patient_label": "绑定患者 ID",
+    "oauth_bound_patient_hint": "patient/ 作用域必填——该客户端仅限此患者。",
+    "oauth_bound_patient_placeholder": "患者 UUID",
+    "oauth_active": "启用",
+    "oauth_disabled": "已禁用",
+    "oauth_client_deleted": "客户端已删除。",
+    "oauth_delete_failed": "删除客户端失败。",
+    "tools_reasoning_loop": "推理循环配置",
+    "unlink_failed": "无法解除记录关联。",
+    "agent_updated": "AI 代理设置已成功更新。",
+    "agent_update_failed": "更新 AI 代理设置失败。",
+    "agent_help": "最大迭代次数设置决定 AI 在推理复杂请求时最多可执行的连续步骤数。较高的值可进行更深入的分析，但可能增加延迟和 API 费用。",
+    "agent_max_iterations": "最大推理迭代次数",
+    "agent_recommended": "建议值：15–25（用于复杂医疗推理）。",
+    "agent_save": "保存设置",
+    "load_user_failed": "无法加载用户详情。",
+    "user_not_found": "未找到用户"
   },
   "access": {
     "accept": "接受",
@@ -3143,7 +3202,10 @@
       "no_doctors": "未选择医生。",
       "severity": "严重程度",
       "cooldown": "冷却时间（分钟）",
-      "title_override": "自定义标题（可选）"
+      "title_override": "自定义标题（可选）",
+      "delete_failed": "无法删除规则。",
+      "toggle_failed": "无法更新规则。",
+      "test_failed": "无法测试规则。"
     },
     "admin": {
       "title_required": "必须填写标题。",
@@ -4457,7 +4519,15 @@
     "full_schedule_for": "{{name}} 的完整日程",
     "cloud": {
       "title": "云端日历",
-      "subtitle": "将检查和临床事件发布到您自己的日历。默认隐藏详细信息。"
+      "subtitle": "将检查和临床事件发布到您自己的日历。默认隐藏详细信息。",
+      "bound": "日历已绑定",
+      "bind_failed": "绑定此日历失败",
+      "connection_status": "连接：{{status}}",
+      "sync_status": "同步：{{status}}",
+      "action_failed": "日历操作失败：{{action}}",
+      "disconnect_confirm": "断开“{{label}}”？凭据将被移除，临床记录保留。",
+      "disconnected": "日历已断开",
+      "disconnect_failed": "断开失败"
     },
     "cloud_detail_published": "已发布详细信息",
     "cloud_bind": "绑定日历",
@@ -4536,7 +4606,10 @@
     "select_category": "选择类别……",
     "ocr_hint": "文档的 OCR 结果和提取文本",
     "no_matches": "未找到符合条件的文档。",
-    "delete_confirm": "删除此文档？此操作无法撤销。"
+    "delete_confirm": "删除此文档？此操作无法撤销。",
+    "no_preview_title": "无法预览",
+    "no_preview_detail": "尚无法预览此文件类型（{{type}}），但您仍可上传。",
+    "edit_failed": "保存编辑失败，请重试。"
   },
   "analytics": {
     "title": "相关性分析",
@@ -4999,5 +5072,21 @@
     "publish_machine_ack": "我了解这些机器生成的本地化内容尚未审阅，并承担发布责任。",
     "publish_machine_ack_required": "发布前请确认未审阅的机器生成本地化内容。",
     "locale_machine_review_badge": "AI 生成 — 请审阅：{{locales}}"
+  },
+  "units": {
+    "placeholder": "选择单位…",
+    "no_match": "没有匹配的单位",
+    "create_failed": "创建单位失败，该单位可能已存在。",
+    "create_action": "创建“{{symbol}}”"
+  },
+  "magic_fill": {
+    "title": "智能填充",
+    "subtitle": "AI 驱动的数据提取",
+    "description": "用自然语言描述详细信息，AI 将提取相关信息并填入表单字段。",
+    "placeholder": "例如：在此描述就诊或数据…",
+    "unavailable": "助手当前不可用。",
+    "processing": "处理中…",
+    "apply": "应用{{title}}",
+    "failed": "AI 无法处理您的请求。"
   }
 }

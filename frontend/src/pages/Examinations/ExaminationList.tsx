@@ -33,6 +33,8 @@ import { DatePicker } from '../../components/ui/DatePicker';
 import { sanitizeHtml } from '../../utils/sanitize';
 import { useCreateIntent } from '../../hooks/useCreateIntent';
 import { ExaminationModal } from '../../components/examinations/ExaminationModal';
+import { toast } from 'react-toastify';
+import { apiDetail } from '../../api/axios';
 
 function ExaminationList() {
   const { t } = useTranslation();
@@ -114,7 +116,7 @@ function ExaminationList() {
           setSelectedIds([]);
           setIsEditMode(false);
         } catch (error) {
-          console.error("Failed to delete examinations", error);
+          toast.error(apiDetail(error) || t('examinations.bulk_delete_failed'));
         } finally {
           setIsDeleting(false);
         }

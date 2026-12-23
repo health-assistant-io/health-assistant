@@ -1,5 +1,6 @@
 import React from 'react';
 import { FileText } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { DicomViewer } from './DicomViewer';
 import { ImageViewer } from './ImageViewer';
 import { PdfViewer } from './PdfViewer';
@@ -17,6 +18,7 @@ interface FilePreviewManagerProps {
 export const FilePreviewManager: React.FC<FilePreviewManagerProps> = ({ 
   url, filename, type, onClose, isBackendProcessed = false, localFile 
 }) => {
+  const { t } = useTranslation();
   if (filename.toLowerCase().endsWith('.dcm')) {
     return <DicomViewer url={url} filename={filename} onClose={onClose} isLocal={!isBackendProcessed} localFile={localFile} />;
   }
@@ -36,16 +38,16 @@ export const FilePreviewManager: React.FC<FilePreviewManagerProps> = ({
           <div className="w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-full flex items-center justify-center mx-auto mb-4">
              <FileText className="w-8 h-8 text-blue-500" />
           </div>
-          <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text mb-2">Preview Not Available</h3>
+          <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text mb-2">{t('documents.no_preview_title')}</h3>
           <p className="text-sm text-gray-500 dark:text-dark-muted mb-6">
-            We can't preview this file type ({type}) yet, but you can still upload it.
+            {t('documents.no_preview_detail', { type })}
           </p>
           <button 
             type="button"
             onClick={onClose}
             className="w-full py-2 bg-blue-600 text-white rounded-xl font-bold transition-all hover:bg-blue-700"
           >
-            Close
+            {t('common.close')}
           </button>
        </div>
     </div>

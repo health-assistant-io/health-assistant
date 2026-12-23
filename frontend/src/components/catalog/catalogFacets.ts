@@ -20,6 +20,30 @@ function strField(field: string): (item: CatalogItem) => string | undefined {
   };
 }
 
+/** Shared taxonomy-class facet for scope-tiered catalogs whose rows carry a
+ * class concept (medication class, vaccine class, allergy class). Falls back
+ * to the slug when a display name is hidden by visibility projection. */
+function classValue(item: CatalogItem): string | undefined {
+  const name = item.class_concept_name;
+  if (typeof name === 'string' && name.trim()) return name.trim();
+  const slug = item.class_concept_slug;
+  return typeof slug === 'string' && slug.trim() ? slug.trim() : undefined;
+}
+
+export const catalogClassFacet: FacetDefinition<CatalogItem> = {
+  id: 'class',
+  label: 'Class',
+  kind: 'multi',
+  mode: 'client',
+  icon: 'Layers',
+  getOptions: (items) => deriveCountedOptions(items, classValue),
+  predicate: (item, value) => {
+    if (value.kind !== 'multi' || value.values.length === 0) return true;
+    const cls = classValue(item);
+    return cls !== undefined && value.values.includes(cls);
+  },
+};
+
 // ── Allergy ──────────────────────────────────────────────────────────────
 
 export const allergyCategoryFacet: FacetDefinition<CatalogItem> = {
@@ -53,6 +77,7 @@ export const allergyScopeFacet: FacetDefinition<CatalogItem> = {
 
 export const catalogAllergyFacets: FacetDefinition<CatalogItem>[] = [
   allergyCategoryFacet,
+  catalogClassFacet,
 ];
 
 // ── Vaccine ──────────────────────────────────────────────────────────────
@@ -73,6 +98,7 @@ export const vaccineCodingSystemFacet: FacetDefinition<CatalogItem> = {
 
 export const catalogVaccineFacets: FacetDefinition<CatalogItem>[] = [
   vaccineCodingSystemFacet,
+  catalogClassFacet,
 ];
 
 // ── Medication ───────────────────────────────────────────────────────────
@@ -90,7 +116,9 @@ export const medicationScopeFacet: FacetDefinition<CatalogItem> = {
   },
 };
 
-export const catalogMedicationFacets: FacetDefinition<CatalogItem>[] = [];
+export const catalogMedicationFacets: FacetDefinition<CatalogItem>[] = [
+  catalogClassFacet,
+];
 
 // ── Concept ──────────────────────────────────────────────────────────────
 

@@ -94,13 +94,13 @@ describe('conceptStatusFacet', () => {
 
 describe('facet arrays', () => {
   it('allergy has category without duplicate custom-only scope facet', () => {
-    expect(catalogAllergyFacets.map((f) => f.id)).toEqual(['category']);
+    expect(catalogAllergyFacets.map((f) => f.id)).toEqual(['category', 'class']);
   });
   it('vaccine has coding_system', () => {
-    expect(catalogVaccineFacets.map((f) => f.id)).toEqual(['coding_system']);
+    expect(catalogVaccineFacets.map((f) => f.id)).toEqual(['coding_system', 'class']);
   });
   it('medication has no duplicate custom-only scope facet', () => {
-    expect(catalogMedicationFacets.map((f) => f.id)).toEqual([]);
+    expect(catalogMedicationFacets.map((f) => f.id)).toEqual(['class']);
   });
   it('concept has kind + status', () => {
     expect(catalogConceptFacets.map((f) => f.id)).toEqual(['kind', 'status']);

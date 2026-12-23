@@ -900,7 +900,10 @@
     "reactivate": "Réactiver",
     "status_updated": "Statut mis à jour.",
     "status_update_failed": "Impossible de mettre à jour le statut.",
-    "trigger": "Déclencheur"
+    "trigger": "Déclencheur",
+    "occurrence_notes": "Notes de l'épisode",
+    "occurrence_added": "Épisode ajouté.",
+    "occurrence_add_failed": "Impossible d'ajouter l'épisode."
   },
   "export_import": {
     "errors_count_one": "{{count}} erreur",
@@ -1407,7 +1410,8 @@
     "manage_in_catalog": "Gérer dans les catalogues",
     "add_reaction_placeholder": "Ajouter une réaction courante",
     "ai_actions_title": "Assistant IA pour les allergies",
-    "no_typical_reactions": "Aucune réaction typique enregistrée pour cet allergène."
+    "no_typical_reactions": "Aucune réaction typique enregistrée pour cet allergène.",
+    "remove_failed": "Impossible de supprimer le dossier d'allergie."
   },
   "examinations": {
     "add_more_documents": "Ajouter",
@@ -1500,7 +1504,15 @@
     "upload_date": "Date de l’examen",
     "upload_documents": "Documents",
     "upload_take_photo": "Prendre une photo",
-    "upload_offline_draft": "Vous êtes hors ligne. Les nouveaux téléversements nécessitent une connexion ; vos notes ont été enregistrées comme brouillon."
+    "upload_offline_draft": "Vous êtes hors ligne. Les nouveaux téléversements nécessitent une connexion ; vos notes ont été enregistrées comme brouillon.",
+    "unassigned_documents_title": "Documents non attribués",
+    "unassigned_documents_message": "Vous avez {{count}} document(s) non attribué(s) à un groupe d'examens. Ils ne seront pas téléversés. Voulez-vous continuer ?",
+    "upload_anyway": "Téléverser quand même",
+    "go_back": "Retour",
+    "add_more": "Ajouter",
+    "add_suggested_doctor": "Ajouter le suggestion : {{name}}",
+    "delete_failed": "Impossible de supprimer l'examen.",
+    "bulk_delete_failed": "Impossible de supprimer les examens sélectionnés."
   },
   "biomarkers": {
     "title": "Biomarqueurs",
@@ -1723,7 +1735,8 @@
     "add_clinical_description": "Ajouter une description clinique",
     "add_clinical_description_hint": "Ajoutez l'importance clinique et les notes d'interprétation dans le catalogue de modèles.",
     "high": "Élevé",
-    "low": "Faible"
+    "low": "Faible",
+    "delete_failed": "Impossible de supprimer le résultat du biomarqueur."
   },
   "biomarker_catalog": {
     "age_max": "Âge max. (ans)",
@@ -1945,7 +1958,8 @@
     "discontinue_globally_confirm_message": "Marquez toutes les prescriptions actives de ce médicament du catalogue comme arrêtées.",
     "discontinue_globally_success": "Les prescriptions actives ont été marquées comme arrêtées.",
     "discontinue_globally_failed": "Impossible d'arrêter le médicament.",
-    "link_failed": "Impossible de lier l'examen."
+    "link_failed": "Impossible de lier l'examen.",
+    "remove_failed": "Impossible de supprimer le dossier de médicament."
   },
   "vaccinations": {
     "open_catalog": "Gérer dans les catalogues",
@@ -1994,7 +2008,8 @@
       "save": "Enregistrer la vaccination"
     },
     "patient_vaccinations_for": "Carnet de vaccination de {{name}}",
-    "side_effects_placeholder": "Fièvre, bras douloureux"
+    "side_effects_placeholder": "Fièvre, bras douloureux",
+    "delete_failed": "Impossible de supprimer le dossier de vaccination."
   },
   "ai_labels": {
     "ai_analysis": "Analyse par l’IA",
@@ -2063,7 +2078,7 @@
     "postal_code": "Code postal",
     "country": "Pays",
     "office_number": "Numéro du cabinet",
-    "office_details": "Détails du cabinet",
+    "office_details": "Coordonnées du cabinet",
     "office_details_placeholder": "p. ex. 3e étage, salle 302, aile gauche",
     "save_doctor": "Enregistrer le profil du médecin",
     "update_doctor": "Mettre à jour le profil",
@@ -2071,7 +2086,11 @@
     "mobile": "Mobile",
     "home": "Domicile",
     "other": "Autre",
-    "title": "Médecins"
+    "title": "Médecins",
+    "primary_label": "{{email}} (Principal)",
+    "name_placeholder": "p. ex. Camille Martin",
+    "specialty_placeholder": "p. ex. Cardiologie",
+    "license_placeholder": "Numéro d'ordre des médecins"
   },
   "organizations": {
     "title": "Établissements médicaux",
@@ -2109,7 +2128,9 @@
     "clinical_visits": "Consultations dans cet établissement",
     "failed_save": "Impossible de créer l’organisation.",
     "no_visits": "Aucune consultation enregistrée",
-    "no_departments": "Aucun service ni unité n’a été défini pour cet établissement."
+    "no_departments": "Aucun service ni unité n’a été défini pour cet établissement.",
+    "name_placeholder": "p. ex. Hôpital central",
+    "view_details": "Voir les détails"
   },
   "admin": {
     "user_management": "Personnes et accès",
@@ -2344,7 +2365,45 @@
     "user_created": "Compte utilisateur créé.",
     "user_create_failed": "Impossible de créer le compte utilisateur.",
     "delete_user_failed": "Impossible de supprimer l'utilisateur.",
-    "role_update_detail_failed": "Impossible de mettre à jour le rôle."
+    "role_update_detail_failed": "Impossible de mettre à jour le rôle.",
+    "back_to_people": "Retour aux personnes",
+    "account_id": "ID du compte : {{id}}",
+    "linked_clinical_profiles": "Profils cliniques associés",
+    "account_metadata": "Métadonnées du compte",
+    "user_identifier": "Identifiant utilisateur",
+    "tenant_id": "ID du locataire",
+    "oauth_title": "Clients API",
+    "oauth_subtitle": "Clients OAuth2 permettant aux systèmes externes d'accéder à la façade FHIR R4",
+    "oauth_new_client": "Nouveau client",
+    "oauth_loading_clients": "Chargement des clients API…",
+    "oauth_empty": "Aucun client OAuth enregistré. Créez-en un pour permettre à un système externe de lire ou écrire des ressources FHIR.",
+    "oauth_bound_patient": "Patient associé :",
+    "oauth_enable": "Activer",
+    "oauth_disable": "Désactiver",
+    "oauth_edit_client": "Modifier le client API",
+    "oauth_new_client_title": "Nouveau client API",
+    "oauth_create": "Créer",
+    "oauth_display_name": "Nom affiché",
+    "oauth_display_placeholder": "p. ex. Synchronisation du laboratoire",
+    "oauth_scopes_label": "Portées SMART",
+    "oauth_scopes_hint": "Séparés par des espaces. Syntaxe : context/Resource.permission — p. ex. system/Observation.read, system/*.write, patient/Condition.read",
+    "oauth_bound_patient_label": "ID du patient associé",
+    "oauth_bound_patient_hint": "Requis pour les portées patient/ — le client est limité à ce patient.",
+    "oauth_bound_patient_placeholder": "UUID du patient",
+    "oauth_active": "Actif",
+    "oauth_disabled": "Désactivé",
+    "oauth_client_deleted": "Client supprimé.",
+    "oauth_delete_failed": "Impossible de supprimer le client.",
+    "tools_reasoning_loop": "Configuration de la boucle de raisonnement",
+    "unlink_failed": "Impossible de dissocier l'enregistrement.",
+    "agent_updated": "Paramètres de l'agent IA mis à jour avec succès.",
+    "agent_update_failed": "Impossible de mettre à jour les paramètres de l'agent IA.",
+    "agent_help": "Le paramètre d'itérations maximales contrôle combien d'étapes séquentielles l'IA peut effectuer pour raisonner sur une demande complexe. Des valeurs plus élevées permettent une analyse plus approfondie mais peuvent augmenter la latence et les coûts d'API.",
+    "agent_max_iterations": "Itérations de raisonnement maximales",
+    "agent_recommended": "Recommandé : 15-25 pour un raisonnement médical complexe.",
+    "agent_save": "Enregistrer les paramètres",
+    "load_user_failed": "Impossible de charger les détails de l'utilisateur.",
+    "user_not_found": "Utilisateur introuvable"
   },
   "access": {
     "accept": "Accepter",
@@ -3167,7 +3226,10 @@
       "no_doctors": "Aucun médecin sélectionné.",
       "severity": "Gravité",
       "cooldown": "Délai d’attente (min)",
-      "title_override": "Titre personnalisé (facultatif)"
+      "title_override": "Titre personnalisé (facultatif)",
+      "delete_failed": "Impossible de supprimer la règle.",
+      "toggle_failed": "Impossible de mettre à jour la règle.",
+      "test_failed": "Impossible de tester la règle."
     },
     "admin": {
       "sources": "Sources",
@@ -4481,7 +4543,15 @@
     "full_schedule_for": "Programme complet de {{name}}",
     "cloud": {
       "title": "Calendriers cloud",
-      "subtitle": "Publiez les examens et événements cliniques dans votre propre calendrier. Les détails sont masqués par défaut."
+      "subtitle": "Publiez les examens et événements cliniques dans votre propre calendrier. Les détails sont masqués par défaut.",
+      "bound": "Calendrier associé",
+      "bind_failed": "Impossible d'associer ce calendrier",
+      "connection_status": "Connexion : {{status}}",
+      "sync_status": "Synchronisation : {{status}}",
+      "action_failed": "Échec de l'action du calendrier : {{action}}",
+      "disconnect_confirm": "Déconnecter « {{label}} » ? Les identifiants sont supprimés ; les dossiers cliniques restent.",
+      "disconnected": "Calendrier déconnecté",
+      "disconnect_failed": "Échec de la déconnexion"
     },
     "cloud_detail_published": "Détails publiés",
     "cloud_bind": "Associer un calendrier",
@@ -4595,7 +4665,10 @@
     "select_category": "Sélectionnez une catégorie…",
     "ocr_hint": "Résultats OCR et extraction du texte du document",
     "no_matches": "Aucun document ne correspond aux critères.",
-    "delete_confirm": "Supprimer ce document ? Cette action est irréversible."
+    "delete_confirm": "Supprimer ce document ? Cette action est irréversible.",
+    "no_preview_title": "Aperçu indisponible",
+    "no_preview_detail": "Nous ne pouvons pas encore prévisualiser ce type de fichier ({{type}}), mais vous pouvez le téléverser.",
+    "edit_failed": "Impossible d'enregistrer les modifications. Réessayez."
   },
   "notice": {
     "zh_hant": {
@@ -5023,5 +5096,21 @@
     "publish_machine_ack": "Je comprends que ces localisations générées par machine ne sont pas relues et j’assume la responsabilité de leur publication.",
     "publish_machine_ack_required": "Confirmez les localisations automatiques non relues avant de publier.",
     "locale_machine_review_badge": "Généré par IA — à relire : {{locales}}"
+  },
+  "units": {
+    "placeholder": "Sélectionner une unité…",
+    "no_match": "Aucune unité correspondante",
+    "create_failed": "Impossible de créer l'unité. Elle existe peut-être déjà.",
+    "create_action": "Créer « {{symbol}} »"
+  },
+  "magic_fill": {
+    "title": "Remplissage magique",
+    "subtitle": "Extraction de données par IA",
+    "description": "Décrivez les détails en langage naturel. L'IA extraira les informations pertinentes pour remplir les champs.",
+    "placeholder": "p. ex. Décrivez ici la visite ou les données…",
+    "unavailable": "L'assistant est actuellement indisponible.",
+    "processing": "Traitement…",
+    "apply": "Appliquer {{title}}",
+    "failed": "L'IA n'a pas pu traiter votre demande."
   }
 }

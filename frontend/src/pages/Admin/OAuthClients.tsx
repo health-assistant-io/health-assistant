@@ -188,10 +188,10 @@ const OAuthClients: React.FC = () => {
       onConfirm: async () => {
         try {
           await oauthService.remove(c.id);
-          toast.success('Client deleted.');
+          toast.success(t('admin.oauth_client_deleted'));
           fetchClients();
         } catch {
-          toast.error('Failed to delete client.');
+          toast.error(t('admin.oauth_delete_failed'));
         }
       },
     });
@@ -203,8 +203,8 @@ const OAuthClients: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="API Clients"
-        subtitle="OAuth2 clients for external systems to access the FHIR R4 facade"
+        title={t('admin.oauth_title')}
+        subtitle={t('admin.oauth_subtitle')}
         icon={<KeyRound className="size-5" />}
         actions={
           <button
@@ -212,18 +212,18 @@ const OAuthClients: React.FC = () => {
             className="inline-flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-xl shadow-xs hover:bg-blue-700 transition-colors"
           >
             <Plus className="w-4 h-4 mr-2" />
-            New Client
+            {t('admin.oauth_new_client')}
           </button>
         }
       />
 
       <div className="bg-white dark:bg-dark-surface shadow-sm rounded-2xl overflow-hidden border border-gray-100 dark:border-dark-border">
         {loading ? (
-          <LoadingState variant="section" message="Loading API clients…" />
+          <LoadingState variant="section" message={t('admin.oauth_loading_clients')} />
         ) : clients.length === 0 ? (
           <div className="p-10 text-center text-gray-500 dark:text-dark-muted">
             <KeyRound className="w-10 h-10 mx-auto mb-3 opacity-40" />
-            No OAuth clients registered yet. Create one to let an external system read or write FHIR resources.
+            {t('admin.oauth_empty')}
           </div>
         ) : (
           <ul className="divide-y divide-gray-200 dark:divide-dark-border">
@@ -242,7 +242,7 @@ const OAuthClients: React.FC = () => {
                             : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
                         }`}
                       >
-                        {c.is_active ? 'Active' : 'Disabled'}
+                        {c.is_active ? t('admin.oauth_active') : t('admin.oauth_disabled')}
                       </span>
                     </div>
                     <div className="mt-2">
@@ -264,20 +264,20 @@ const OAuthClients: React.FC = () => {
                     </div>
                     {c.bound_patient_id && (
                       <p className="mt-2 text-xs text-gray-500 dark:text-dark-muted">
-                        Bound patient: <code>{c.bound_patient_id}</code>
+                        {t('admin.oauth_bound_patient')} <code>{c.bound_patient_id}</code>
                       </p>
                     )}
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <IconAction title="Edit" onClick={() => openEdit(c)} icon={<ShieldAlert className="size-4" />} />
+                    <IconAction title={t('common.edit')} onClick={() => openEdit(c)} icon={<ShieldAlert className="size-4" />} />
                     <IconAction title={t('admin.oauth_rotate_secret')} onClick={() => handleRotate(c)} icon={<RefreshCw className="size-4" />} />
                     <IconAction
-                      title={c.is_active ? 'Disable' : 'Enable'}
+                      title={c.is_active ? t('admin.oauth_disable') : t('admin.oauth_enable')}
                       onClick={() => handleToggle(c)}
                       icon={c.is_active ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
                     />
-                    <IconAction title="Delete" onClick={() => handleDelete(c)} danger icon={<Trash2 className="size-4" />} />
+                    <IconAction title={t('common.delete')} onClick={() => handleDelete(c)} danger icon={<Trash2 className="size-4" />} />
                   </div>
                 </div>
               </li>
@@ -290,25 +290,25 @@ const OAuthClients: React.FC = () => {
       <FormModal
         open={formOpen}
         onOpenChange={(o) => !o && closeForm()}
-        title={editing ? 'Edit API Client' : 'New API Client'}
+        title={editing ? t('admin.oauth_edit_client') : t('admin.oauth_new_client_title')}
         icon={KeyRound}
         onSubmit={submitForm}
         submitting={busy}
-        submitLabel={editing ? 'Save' : 'Create'}
+        submitLabel={editing ? t('common.save') : t('admin.oauth_create')}
       >
         <div className="space-y-4">
-          <Field label="Display name">
+          <Field label={t('admin.oauth_display_name')}>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Hospital Lab Sync"
+              placeholder={t('admin.oauth_display_placeholder')}
               className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-bg text-sm"
             />
           </Field>
 
           <Field
-            label="SMART scopes"
-            hint="Space-separated. Syntax: context/Resource.permission — e.g. system/Observation.read, system/*.write, patient/Condition.read"
+            label={t('admin.oauth_scopes_label')}
+            hint={t('admin.oauth_scopes_hint')}
           >
             <textarea
               value={scopesRaw}
@@ -335,13 +335,13 @@ const OAuthClients: React.FC = () => {
 
           {showBoundPatient && (
             <Field
-              label="Bound patient id"
-              hint="Required for patient/ scopes — the client is restricted to this one patient."
+              label={t('admin.oauth_bound_patient_label')}
+              hint={t('admin.oauth_bound_patient_hint')}
             >
               <input
                 value={boundPatient}
                 onChange={(e) => setBoundPatient(e.target.value)}
-                placeholder="Patient UUID"
+                placeholder={t('admin.oauth_bound_patient_placeholder')}
                 className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-bg text-sm font-mono"
               />
             </Field>

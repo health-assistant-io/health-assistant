@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAIConfigStore } from '../../store/slices/aiConfigSlice';
 import { Save, Info } from 'lucide-react';
 import { toast } from 'react-toastify';
+import { useTranslation } from 'react-i18next';
 
 interface AgentSettingsProps {
   scope: 'global' | 'tenant' | 'user';
@@ -10,6 +11,7 @@ interface AgentSettingsProps {
 }
 
 export const AgentSettings: React.FC<AgentSettingsProps> = ({ scope, tenantId, userId }) => {
+  const { t } = useTranslation();
   const { configSummary, updateAISettings, isLoading } = useAIConfigStore();
   const [maxIterations, setMaxIterations] = useState(20);
 
@@ -23,10 +25,10 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({ scope, tenantId, u
     try {
       const apiScope = scope === 'global' ? 'SYSTEM' : scope === 'tenant' ? 'TENANT' : 'USER';
       await updateAISettings({ ai_agent_max_iterations: maxIterations }, tenantId, userId, apiScope);
-      toast.success('AI Agent settings updated successfully');
+      toast.success(t('admin.agent_updated'));
     } catch (error) {
       console.error('Failed to update settings:', error);
-      toast.error('Failed to update AI Agent settings');
+      toast.error(t('admin.agent_update_failed'));
     }
   };
 
@@ -35,18 +37,15 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({ scope, tenantId, u
       <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg flex items-start space-x-3">
         <Info className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
         <div className="text-sm text-blue-700 dark:text-blue-300">
-          <p className="font-semibold mb-1">Reasoning Loop Configuration</p>
-          <p>
-            The maximum iterations setting controls how many sequential steps the AI can take when reasoning about a complex request. 
-            Higher values allow for deeper analysis but may increase latency and API costs.
-          </p>
+          <p className="font-semibold mb-1">{t('admin.tools_reasoning_loop')}</p>
+          <p>{t('admin.agent_help')}</p>
         </div>
       </div>
 
       <div className="space-y-4">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-dark-text mb-1">
-            Max Reasoning Iterations
+            {t('admin.agent_max_iterations')}
           </label>
           <div className="flex items-center space-x-4">
             <input
@@ -67,7 +66,7 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({ scope, tenantId, u
             />
           </div>
           <p className="mt-1 text-xs text-gray-500">
-            Recommended: 15-25 for complex medical reasoning.
+            {t('admin.agent_recommended')}
           </p>
         </div>
 
@@ -78,7 +77,7 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({ scope, tenantId, u
             className="flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 transition-colors"
           >
             <Save className="w-4 h-4" />
-            <span>{isLoading ? 'Saving...' : 'Save Settings'}</span>
+            <span>{isLoading ? t('common.saving') : t('admin.agent_save')}</span>
           </button>
         </div>
       </div>
