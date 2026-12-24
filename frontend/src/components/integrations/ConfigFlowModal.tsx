@@ -25,6 +25,8 @@ interface Props {
   embedded?: boolean;
   /** Back navigation for the embedded install flow's cancel action. */
   onBack?: () => void;
+  /** Label for the embedded cancel/back action (defaults to Cancel). */
+  cancelLabel?: string;
   /** Typed 409 consent_required from config-flow routes back to permissions. */
   onConsentRequired?: (missingCapabilities: string[]) => void;
 }
@@ -100,6 +102,7 @@ const ConfigFlowModal: React.FC<Props> = ({
   initialData,
   embedded = false,
   onBack,
+  cancelLabel,
   onConsentRequired,
 }) => {
   const { t: rawT } = useTranslation();
@@ -463,7 +466,7 @@ const ConfigFlowModal: React.FC<Props> = ({
           submitLabel: submitting
             ? t('integrations.config.saving', 'Saving...')
             : t('integrations.config.save', 'Save Configuration'),
-          cancelLabel: t('integrations.config.cancel', 'Cancel'),
+          cancelLabel: cancelLabel ?? t('integrations.config.cancel', 'Cancel'),
           secretSetLabel: t('integrations.config.secretSet', 'set — leave empty to keep'),
           secretHintLabel: t('integrations.config.secretNotSet', 'not set'),
         }}
