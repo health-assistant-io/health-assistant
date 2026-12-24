@@ -107,7 +107,7 @@ export const VaccinationCard: React.FC<VaccinationCardProps> = ({
           top: `${coords.top + 8}px`,
           left: `${coords.left - 224 + coords.width}px`,
         }}
-        className="fixed w-56 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl z-9999 py-2 animate-in zoom-in-95 duration-200"
+        className="fixed w-56 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl z-popover py-2 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-2 border-b border-gray-50 dark:border-dark-border mb-1">

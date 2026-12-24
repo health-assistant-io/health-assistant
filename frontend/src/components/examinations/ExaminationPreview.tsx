@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, Link } from 'react-router-dom';
-import ReactMarkdown from 'react-markdown';
 import { 
   FileText, ArrowRight, ExternalLink, ClipboardList, User, 
   Activity, Bookmark, Pill, Stethoscope, BriefcaseMedical, 
@@ -20,6 +19,7 @@ import { useBiomarkers } from '../../hooks/useBiomarkers';
 import { Biomarker, BiomarkerObservation } from '../../types/biomarker';
 import biomarkerService from '../../services/biomarkerService';
 import { sanitizeHtml } from '../../utils/sanitize';
+import { FormattedText } from '../ui/FormattedText';
 
 import { formatTimestamp, uiLocale } from '../../lib/dateFormats';
 import { diagnosisChipClass } from '../../utils/diagnosisChips';
@@ -194,8 +194,8 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                     </div>
                     <ActiveTaskBadge />
                   </div>
-                  <div className="prose prose-sm dark:prose-invert max-w-none text-gray-700 dark:text-dark-text leading-relaxed">
-                      <ReactMarkdown>{selectedExam.impressions}</ReactMarkdown>
+                  <div className="text-gray-700 dark:text-dark-text leading-relaxed">
+                    <FormattedText value={selectedExam.impressions} />
                   </div>
                 </div>
               )}

@@ -1,22 +1,23 @@
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Activity } from 'lucide-react';
 import { SummaryModal } from './SummaryModal';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
-function renderModal(description: string) {
-  return render(
+function renderModal(description: string, onClose = vi.fn()) {
+  render(
     <SummaryModal
       isOpen
-      onClose={vi.fn()}
+      onClose={onClose}
       title="Clinical event"
       type="event"
       icon={Activity}
       description={description}
     />,
   );
+  return onClose;
 }
 
 describe('SummaryModal rich description', () => {
@@ -32,5 +33,20 @@ describe('SummaryModal rich description', () => {
     renderModal('**Mild** findings');
     expect(document.body.querySelector('strong')).toHaveTextContent('Mild');
     expect(screen.queryByText(/\*\*Mild\*\*/)).not.toBeInTheDocument();
+  });
+
+  it('uses the top modal layer with accessible dialog semantics and Escape handling', () => {
+    const onClose = renderModal('Plain description');
+    const dialog = screen.getByRole('dialog', { name: 'Clinical event' });
+    expect(dialog).toHaveAttribute('aria-modal', 'true');
+    expect(dialog).toHaveAttribute('data-layer', 'modal');
+
+    const overlay = screen.getByTestId('summary-modal-overlay');
+    expect(overlay).toHaveClass('z-modal');
+    expect(overlay).toHaveAttribute('data-layer', 'modal');
+    expect(overlay).toHaveClass('fixed', 'inset-0');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
