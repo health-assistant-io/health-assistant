@@ -853,7 +853,11 @@ export const CatalogWorkspace: React.FC = () => {
   /** Mobile full-screen preview popup (Portal overlay). */
   const renderMobilePopup = () => (
     <Portal>
-      <div className="fixed inset-0 z-modal flex flex-col bg-white dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-200">
+      <div
+        role="region"
+        aria-label={t('a11y.catalog_preview_region')}
+        className="fixed inset-0 z-modal flex flex-col bg-white dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-200"
+      >
         <div className="shrink-0 flex items-center gap-2 px-3 py-3 border-b border-gray-200 dark:border-gray-700">
           <button
             onClick={() => selectItem('')}

@@ -741,10 +741,7 @@ export default function DocumentDetail() {
 
       {/* Raw Extracted Text Modal */}
       {showRawText && docData?.extracted_text && (
-        <ScrollRegion
-          label={t('a11y.document_ocr_modal')}
-          className="fixed inset-0 z-modal flex items-center justify-center overflow-x-hidden bg-black/50"
-        >
+        <div className="fixed inset-0 z-modal flex items-center justify-center overflow-x-hidden bg-black/50">
           <div className="relative w-full max-w-5xl p-4 mx-auto max-h-[90vh]">
             <div className="relative bg-white rounded-2xl shadow-sm dark:bg-dark-surface flex flex-col max-h-[90vh]">
               <div className="flex items-center justify-between p-6 border-b rounded-t dark:border-dark-border shrink-0 bg-gray-50 dark:bg-dark-bg">
@@ -819,7 +816,7 @@ export default function DocumentDetail() {
               </div>
             </div>
           </div>
-        </ScrollRegion>
+        </div>
       )}
     </div>
   );

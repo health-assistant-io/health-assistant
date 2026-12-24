@@ -129,8 +129,47 @@ vi.mock('../../api/personas', async (importOriginal) => {
       tool_catalog: [],
       unavailable_tools: [],
     })),
+    listPersonas: vi.fn(async () => []),
+    listAdminPersonas: vi.fn(async () => []),
+    getAdminDefault: vi.fn(async () => null),
+    setAdminDefault: vi.fn(async () => null),
+    setAdminDefaultLock: vi.fn(async () => null),
+    setPersonaDefault: vi.fn(async () => null),
+    duplicatePersona: vi.fn(async () => ({ id: 'copy-1' })),
+    duplicatePersonaForScope: vi.fn(async () => ({ id: 'copy-1' })),
+    archivePersona: vi.fn(async () => undefined),
+    deletePersonaForScope: vi.fn(async () => undefined),
+    personaErrorDetail: vi.fn(() => null),
+    getToolPolicy: vi.fn(async () => ({ scope: 'tenant', allowlist_mode: 'open', rules: [] })),
+    listPersonaTools: vi.fn(async () => ({ tools: [], rules: [], unavailable_tools: [] })),
   };
 });
+
+vi.mock('react-grid-layout/legacy', () => ({
+  Responsive: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
+  WidthProvider: (Component: React.ComponentType<any>) => Component,
+}));
+
+vi.mock('../../services/dashboardLayoutService', () => ({
+  createPatientLayout: vi.fn(async () => ({
+    id: 'layout-default',
+    name: 'Default',
+    is_default: true,
+    layout_config: { lg: [], md: [], sm: [], xs: [], xxs: [] },
+    cards_config: [],
+  })),
+  updatePatientLayout: vi.fn(async () => ({})),
+  getPatientLayouts: vi.fn(async () => [
+    {
+      id: 'layout-default',
+      name: 'Default',
+      is_default: true,
+      layout_config: { lg: [], md: [], sm: [], xs: [], xxs: [] },
+      cards_config: [],
+    },
+  ]),
+  deletePatientLayout: vi.fn(async () => undefined),
+}));
 
 vi.mock('../../services/notificationService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/notificationService')>();
@@ -308,6 +347,15 @@ vi.mock('../../services/analyticsService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/analyticsService')>();
   return {
     ...actual,
+    getDashboardData: vi.fn(async () => ({
+      summary: { total_documents: 0, total_observations: 0, last_upload: '' },
+      recent_documents: [],
+      alerts: [],
+      latest_examination: null,
+      latest_imaging: [],
+      latest_labs: [],
+    })),
+    getCachedDashboardData: vi.fn(async () => null),
     getBiomarkerTrends: vi.fn(async () => ({ biomarkers: {} })),
     getCachedBiomarkerTrends: vi.fn(async () => null),
     getCgmAnalytics: vi.fn(async () => ({})),
@@ -645,6 +693,9 @@ import Header from '../../components/layout/Header';
 import Sidebar from '../../components/layout/Sidebar';
 import DoctorDetail from '../../pages/Doctors/DoctorDetail';
 import AboutPage from '../../pages/About/AboutPage';
+import Dashboard from '../../pages/Dashboard/Dashboard';
+import { DataCost } from '../../pages/Settings/DataCost';
+import { PersonaListPage } from '../../components/settings/personas/PersonaListPage';
 import { SetupLayout } from '../../components/setup/SetupLayout';
 import PatientDetail from '../../pages/Patients/PatientDetail';
 import ExaminationDetail from '../../pages/Examinations/ExaminationDetail';
@@ -712,37 +763,49 @@ function headingOutlineIssues(root: ParentNode): string[] {
   return issues;
 }
 
+function parseOpeningTagAt(
+  source: string,
+  start: number,
+): { text: string; name: string } | null {
+  if (source[start] !== '<') return null;
+  const nameMatch = /^<([A-Za-z][\w.]*)/.exec(source.slice(start));
+  if (!nameMatch) return null;
+  const afterName = source[start + 1 + nameMatch[1].length];
+  if (!afterName || !/[\s/>]/.test(afterName)) return null;
+  let brace = 0;
+  let quote: string | null = null;
+  let j = start + 1;
+  for (; j < source.length; j++) {
+    const ch = source[j];
+    if (quote) {
+      if (ch === '\\') {
+        j++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') brace++;
+    else if (ch === '}') brace = Math.max(0, brace - 1);
+    else if (ch === '>' && brace === 0) break;
+  }
+  return {
+    text: source.slice(start, Math.min(j + 1, source.length)),
+    name: nameMatch[1],
+  };
+}
+
 function findJsxTags(source: string): Array<{ text: string; name: string }> {
   const tags: Array<{ text: string; name: string }> = [];
-  for (let i = 0; i < source.length; i++) {
-    if (source[i] !== '<') continue;
-    const next = source[i + 1];
-    if (!next || !/[A-Za-z]/.test(next)) continue;
-    const nameMatch = /^<([A-Za-z][\w.]*)/.exec(source.slice(i));
-    if (!nameMatch) continue;
-    let brace = 0;
-    let quote: string | null = null;
-    let j = i + 1;
-    for (; j < source.length; j++) {
-      const ch = source[j];
-      if (quote) {
-        if (ch === '\\') {
-          j++;
-          continue;
-        }
-        if (ch === quote) quote = null;
-        continue;
-      }
-      if (ch === '"' || ch === "'" || ch === '`') {
-        quote = ch;
-        continue;
-      }
-      if (ch === '{') brace++;
-      else if (ch === '}') brace = Math.max(0, brace - 1);
-      else if (ch === '>' && brace === 0) break;
-    }
-    tags.push({ text: source.slice(i, Math.min(j + 1, source.length)), name: nameMatch[1] });
-    i = j;
+  const startRe = /<([A-Za-z][\w.]*)\b/g;
+  let match: RegExpExecArray | null;
+  while ((match = startRe.exec(source))) {
+    const tag = parseOpeningTagAt(source, match.index);
+    if (tag) tags.push(tag);
   }
   return tags;
 }
@@ -760,24 +823,29 @@ function classNameOfTag(tag: string): string {
  * library ScrollRegion (or data-as=scroll-region) or carry
  * role="region" + tabIndex={0} + a static non-empty aria-label.
  */
-function overflowScannerIssues(source: string): string[] {
-  const issues: string[] = [];
+function overflowScannerReport(source: string): { violations: string[]; accepted: number } {
+  const violations: string[] = [];
+  let accepted = 0;
   for (const tag of findJsxTags(source)) {
     const classes = classNameOfTag(tag.text);
-    if (!/(?:^|\s)overflow-(?:x-auto|y-auto|auto)(?:\s|$)/.test(classes)) continue;
-    const accepted =
-      tag.name === 'ScrollRegion' ||
+    const hasOverflowAuto = /(?:^|\s)overflow-(?:x-auto|y-auto|auto)(?:\s|$)/.test(classes);
+    const isScrollRegion = tag.name === 'ScrollRegion';
+    if (!isScrollRegion && !hasOverflowAuto) continue;
+    const acceptedSemantics =
+      isScrollRegion ||
       tag.text.includes('data-as="scroll-region"') ||
       (/role\s*=\s*["']region["']/.test(tag.text) &&
         /tabIndex\s*=\s*\{\s*0\s*\}/.test(tag.text) &&
         /aria-label\s*=\s*(?:"[^"]+"|'[^']+'|\{\s*t\(\s*['"][^'"]+['"]\s*\)\s*\})/.test(
           tag.text,
         ));
-    if (!accepted) {
-      issues.push(`bare overflow wrapper: ${tag.text.replace(/\s+/g, ' ').slice(0, 140)}`);
+    if (acceptedSemantics) {
+      accepted++;
+    } else {
+      violations.push(`bare overflow wrapper: ${tag.text.replace(/\s+/g, ' ').slice(0, 140)}`);
     }
   }
-  return issues;
+  return { violations, accepted };
 }
 
 function citationTriggerViolations(el: Element | null): string[] {
@@ -785,8 +853,14 @@ function citationTriggerViolations(el: Element | null): string[] {
   const issues: string[] = [];
   if (el.tagName !== 'BUTTON') issues.push('trigger must be a native button');
   if (el.getAttribute('aria-haspopup') !== 'dialog') issues.push('missing aria-haspopup="dialog"');
-  if (!el.hasAttribute('aria-expanded')) issues.push('missing aria-expanded');
-  if (!el.getAttribute('aria-controls')) issues.push('missing aria-controls');
+  const expanded = el.getAttribute('aria-expanded');
+  if (expanded === null) issues.push('missing aria-expanded');
+  if (expanded === 'true' && !el.getAttribute('aria-controls')) {
+    issues.push('missing aria-controls while expanded');
+  }
+  if (expanded === 'false' && el.getAttribute('aria-controls')) {
+    issues.push('aria-controls must not reference an unmounted dialog while closed');
+  }
   return issues;
 }
 
@@ -991,6 +1065,35 @@ describe('W2 headings and landmarks', () => {
     expect(container.querySelectorAll('h1')).toHaveLength(1);
   });
 
+  it('Dashboard, settings, CatalogWorkspace and persona pages each expose exactly one h1 with a valid outline', async () => {
+    renderWithProviders(<Dashboard />);
+    await waitFor(() => {
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+      expect(headingOutlineIssues(document.body)).toEqual([]);
+    });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(en.dashboard.title);
+    cleanup();
+
+    renderWithProviders(<DataCost scope="tenant" />);
+    expect(
+      await screen.findByRole('heading', { level: 1 }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(headingOutlineIssues(document.body)).toEqual([]);
+    cleanup();
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/settings/personas" element={<PersonaListPage scope="user" />} />
+      </Routes>,
+      '/settings/personas',
+    );
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(headingOutlineIssues(document.body)).toEqual([]);
+    cleanup();
+  });
+
   it('treatment/event/notification pages normalize heading levels (empty and populated)', async () => {
     renderWithProviders(<MedicationList />);
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
@@ -1140,6 +1243,26 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     await user.keyboard('{ArrowLeft}');
     await waitFor(() => expect(overview).toHaveAttribute('aria-selected', 'true'));
     expect(overview).toHaveFocus();
+
+    overview.focus();
+    await user.keyboard('{End}');
+    await waitFor(() => expect(access).toHaveAttribute('aria-selected', 'true'));
+    expect(access).toHaveFocus();
+    await user.keyboard('{Home}');
+    await waitFor(() => expect(overview).toHaveAttribute('aria-selected', 'true'));
+    expect(overview).toHaveFocus();
+
+    // Enter/Space explicitly activate the focused tab via native button semantics.
+    access.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(access).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', access.id);
+    expect(screen.getByTestId('patient-access-panel')).toBeInTheDocument();
+    overview.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(overview).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', overview.id);
+    expect(within(screen.getByRole('tabpanel')).getByTestId('allergy-summary')).toBeInTheDocument();
     await expectNoAxeViolations();
   });
 
@@ -1187,6 +1310,30 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     const repository = screen.getByRole('tab', { name: en.examination_detail.tabs.repository });
     expect(repository).toHaveFocus();
     expect(repository).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{Home}');
+    const overviewAgain = screen.getByRole('tab', { name: en.examination_detail.tabs.overview });
+    expect(overviewAgain).toHaveFocus();
+    expect(overviewAgain).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() =>
+      expect(screen.getByTestId('location-probe')).toHaveTextContent(
+        '/examinations/exam-1/overview?highlight=obs-9',
+      ),
+    );
+
+    // Native Enter/Space activation on non-selected tabs preserves query/highlight.
+    const biomarkersAgain = screen.getByRole('tab', { name: en.examination_detail.tabs.biomarkers });
+    biomarkersAgain.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(biomarkersAgain).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', biomarkersAgain.id);
+    expect(screen.getByTestId('location-probe')).toHaveTextContent(
+      '/examinations/exam-1/biomarkers?highlight=obs-9',
+    );
+    overviewAgain.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(overviewAgain).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', overviewAgain.id);
     expect(headingOutlineIssues(document.body)).toEqual([]);
     await expectNoAxeViolations();
   });
@@ -1229,6 +1376,28 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', info.id);
     expect(screen.getByTestId('biomarker-info-tab')).toBeInTheDocument();
 
+    await user.keyboard('{End}');
+    const technical = screen.getByRole('tab', { name: en.biomarkers.tab_technical });
+    expect(technical).toHaveFocus();
+    expect(technical).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', technical.id);
+    await user.keyboard('{Home}');
+    const trendAgain = screen.getByRole('tab', { name: 'Trend' });
+    expect(trendAgain).toHaveFocus();
+    expect(trendAgain).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', trendAgain.id);
+
+    info.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(info).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByTestId('biomarker-info-tab')).toBeInTheDocument();
+    const history = screen.getByRole('tab', { name: en.biomarkers.tab_history });
+    history.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(history).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', history.id);
+    expect(screen.getByTestId('biomarker-history-tab')).toBeInTheDocument();
+
     const infoButton = screen.getByRole('button', { name: /^About / });
     expect(infoButton).toBeInTheDocument();
     expect(tablist.contains(infoButton)).toBe(false);
@@ -1263,6 +1432,8 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     renderWithProviders(<CatalogWorkspace />, '/?type=medication&item=med-1');
 
     const infoTab = await screen.findByRole('tab', { name: en.catalogs.tab_info });
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(headingOutlineIssues(document.body)).toEqual([]);
     const relationsTab = screen.getByRole('tab', { name: en.catalogs.tab_relations });
     const tablist = screen.getByRole('tablist', { name: en.a11y.catalog_tabs });
     expect(tablist).toContainElement(infoTab);
@@ -1343,6 +1514,23 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
       await waitFor(() => expect(relationsTab).toHaveAttribute('aria-selected', 'true'));
       expect(relationsTab).toHaveFocus();
       expect(document.getElementById(panel.id)).toHaveAttribute('aria-labelledby', relationsTab.id);
+
+      await user.keyboard('{Home}');
+      await waitFor(() => expect(infoTab).toHaveAttribute('aria-selected', 'true'));
+      expect(infoTab).toHaveFocus();
+      await user.keyboard('{End}');
+      await waitFor(() => expect(relationsTab).toHaveAttribute('aria-selected', 'true'));
+      expect(relationsTab).toHaveFocus();
+
+      infoTab.focus();
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(infoTab).toHaveAttribute('aria-selected', 'true'));
+      expect(document.getElementById(panel.id)).toHaveAttribute('aria-labelledby', infoTab.id);
+      relationsTab.focus();
+      await user.keyboard(' ');
+      await waitFor(() => expect(relationsTab).toHaveAttribute('aria-selected', 'true'));
+      expect(document.getElementById(panel.id)).toHaveAttribute('aria-labelledby', relationsTab.id);
+      await expectNoAxeViolations();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
     }
@@ -1387,8 +1575,24 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     expect(screen.getByRole('tabpanel', { name: en.ai_chat.tabs.insights })).toBeInTheDocument();
 
     await user.keyboard('{End}');
-    expect(screen.getByRole('tab', { name: en.ai_chat.tabs.actions })).toHaveFocus();
+    const actions = screen.getByRole('tab', { name: en.ai_chat.tabs.actions });
+    expect(actions).toHaveFocus();
+    expect(actions).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: en.ai_chat.tabs.actions })).toBeInTheDocument();
+
+    await user.keyboard('{Home}');
+    expect(chat).toHaveFocus();
+    expect(chat).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: en.ai_chat.tabs.chat })).toBeInTheDocument();
+    insights.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(insights).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel', { name: en.ai_chat.tabs.insights })).toBeInTheDocument();
+    actions.focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(actions).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('tabpanel', { name: en.ai_chat.tabs.actions })).toBeInTheDocument();
+    await expectNoAxeViolations();
   });
 
   it('AIChatInterface mobile header row uses tab semantics with roving keyboard', async () => {
@@ -1422,6 +1626,27 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     await waitFor(() => expect(mobileInsights).toHaveAttribute('aria-selected', 'true'));
     expect(mobileInsights).toHaveFocus();
     expect(screen.getAllByRole('tabpanel', { name: en.ai_chat.tabs.insights })).toHaveLength(1);
+
+    const mobileTab = (name: string) =>
+      screen
+        .getAllByRole('tab', { name })
+        .find((tab) => tab.id.includes('-mobile-'))!;
+    await user.keyboard('{End}');
+    const mobileActions = mobileTab(en.ai_chat.tabs.actions);
+    expect(mobileActions).toHaveFocus();
+    expect(mobileActions).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Home}');
+    expect(mobileTab(en.ai_chat.tabs.chat)).toHaveFocus();
+    expect(mobileTab(en.ai_chat.tabs.chat)).toHaveAttribute('aria-selected', 'true');
+
+    mobileTab(en.ai_chat.tabs.insights).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(mobileTab(en.ai_chat.tabs.insights)).toHaveAttribute('aria-selected', 'true'));
+    mobileTab(en.ai_chat.tabs.actions).focus();
+    await user.keyboard(' ');
+    await waitFor(() => expect(mobileTab(en.ai_chat.tabs.actions)).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getAllByRole('tabpanel', { name: en.ai_chat.tabs.actions })).toHaveLength(1);
+    await expectNoAxeViolations();
   });
 
   it('CatalogBrowser list/card rows are real buttons with sibling controls and scoped keys', async () => {
@@ -1597,33 +1822,47 @@ describe('W2 citation popover (UX-CAT-14)', () => {
     return { getObservation: vi.mocked(getObservation) };
   }
 
-  it('focus opens a preview without stealing focus or fetching; hover also keeps focus', async () => {
+  it('focus and hover open previews without stealing focus, fetching, or referencing a closed dialog', async () => {
+    const user = userEvent.setup();
     const { getObservation } = await renderCitation();
     const trigger = screen.getByRole('button', { name: 'observation' });
     expect(citationTriggerViolations(trigger)).toEqual([]);
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).not.toHaveAttribute('aria-controls');
 
     trigger.focus();
     const dialog = await screen.findByRole('dialog', { name: en.a11y.citation_preview });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('aria-controls', dialog.id);
+    expect(citationTriggerViolations(trigger)).toEqual([]);
     expect(trigger).toHaveFocus();
     expect(getObservation).not.toHaveBeenCalled();
     expect(focusFetchViolations(getObservation.mock.calls.length)).toEqual([]);
 
-    // Hover on a fresh trigger opens the preview without moving focus.
+    // Hover on a fresh trigger opens the preview without moving focus or fetching.
     cleanup();
-    const second = await renderCitation();
+    const second = await renderCitation(<button type="button">Outside</button>);
     const hoverTrigger = screen.getByRole('button', { name: 'observation' });
+    const outside = screen.getByRole('button', { name: 'Outside' });
+    expect(hoverTrigger).not.toHaveAttribute('aria-controls');
+    outside.focus();
     act(() => {
       fireEvent.mouseEnter(hoverTrigger);
     });
-    await screen.findByRole('dialog', { name: en.a11y.citation_preview });
-    expect(hoverTrigger).not.toBe(document.activeElement);
-    expect(document.activeElement).not.toBe(hoverTrigger);
-    // Hover is explicit pointer intent and may prefetch.
-    await waitFor(() => expect(second.getObservation).toHaveBeenCalled());
+    const hoverDialog = await screen.findByRole('dialog', { name: en.a11y.citation_preview });
+    expect(outside).toHaveFocus();
+    expect(hoverTrigger).not.toHaveFocus();
+    expect(hoverTrigger).toHaveAttribute('aria-controls', hoverDialog.id);
+    expect(second.getObservation).not.toHaveBeenCalled();
+    expect(focusFetchViolations(second.getObservation.mock.calls.length)).toEqual([]);
+
+    // Only the explicit click fetches, once, and moves focus into the dialog.
+    await user.click(hoverTrigger);
+    await waitFor(() => expect(second.getObservation).toHaveBeenCalledTimes(1));
+    const openDialog = await screen.findByRole('dialog', { name: en.a11y.citation_preview });
+    expect(hoverTrigger).toHaveAttribute('aria-controls', openDialog.id);
+    await waitFor(() => expect(openDialog.contains(document.activeElement)).toBe(true));
   });
 
   it.each([
@@ -1675,6 +1914,32 @@ describe('W2 citation popover (UX-CAT-14)', () => {
     );
     await waitFor(() => expect(trigger).toHaveFocus());
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('a stale focus-restore timer cannot steal focus after a later citation opens', async () => {
+    await renderCitation(
+      <>
+        <CitationButton reference="medication=22222222-2222-2222-2222-222222222222" toolCalls={[]} />
+        <button type="button">Outside</button>
+      </>,
+    );
+    const first = screen.getByRole('button', { name: 'observation' });
+    const second = screen.getByRole('button', { name: 'medication' });
+
+    fireEvent.click(first);
+    expect(screen.getByRole('dialog', { name: en.a11y.citation_preview })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(first).toHaveFocus();
+
+    await act(async () => {
+      fireEvent.click(second);
+    });
+    const dialog = await screen.findByRole('dialog', { name: en.a11y.citation_preview });
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(second).toHaveAttribute('aria-controls', dialog.id);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(first).not.toHaveFocus();
   });
 
   it('keeps the medication instance→catalog fallback and Origin navigation', async () => {
@@ -1764,9 +2029,15 @@ describe('W2 citation popover (UX-CAT-14)', () => {
         'trigger must be a native button',
         'missing aria-haspopup="dialog"',
         'missing aria-expanded',
-        'missing aria-controls',
       ]),
     );
+    const closedWithControls = document.createElement('button');
+    closedWithControls.setAttribute('aria-haspopup', 'dialog');
+    closedWithControls.setAttribute('aria-expanded', 'false');
+    closedWithControls.setAttribute('aria-controls', 'citation-popup-missing');
+    expect(citationTriggerViolations(closedWithControls)).toEqual([
+      'aria-controls must not reference an unmounted dialog while closed',
+    ]);
 
     const spy = vi.fn();
     const Legacy = () => (
@@ -1783,37 +2054,43 @@ describe('W2 citation popover (UX-CAT-14)', () => {
 });
 
 describe('W2 scrollable regions and admin component coverage (UX-XC-10 / UX-ADM-S-09)', () => {
-  it('overflow source scanner passes all enumerated W2 files and fails bare/unlabelled fixtures', () => {
-    const violations: string[] = [];
+  it('overflow source scanner passes all enumerated W2 files with expected accepted-scroller totals and fails fixtures', () => {
+    let totalAccepted = 0;
+    const counts: Record<string, number> = {};
     for (const file of ENUMERATED_W2_SCROLLER_FILES) {
       const source = readFileSync(join(SRC_ROOT, file), 'utf8');
-      for (const issue of overflowScannerIssues(source)) {
-        violations.push(`${file}: ${issue}`);
-      }
+      const report = overflowScannerReport(source);
+      expect(report.violations, `${file} violations`).toEqual([]);
+      expect(report.accepted, `${file} accepted semantic scrollers`).toBeGreaterThanOrEqual(1);
+      counts[file] = report.accepted;
+      totalAccepted += report.accepted;
     }
-    expect(violations).toEqual([]);
+    expect(totalAccepted).toBe(25);
 
-    expect(
-      overflowScannerIssues(
-        '<div className="overflow-x-auto rounded"><table /></div>',
-      ),
-    ).toHaveLength(1);
-    expect(
-      overflowScannerIssues(
-        `<div className="overflow-y-auto" role="region" tabIndex={0} aria-label={t('a11y.catalog_items')} />`,
-      ),
-    ).toEqual([]);
-    expect(
-      overflowScannerIssues(
-        '<ScrollRegion label="x" className="overflow-auto" />',
-      ),
-    ).toEqual([]);
-    expect(
-      overflowScannerIssues(
-        '<div className="overflow-auto" role="region" tabIndex={0} aria-label={dynamicLabel} />',
-      ),
-    ).toHaveLength(1);
-    expect(overflowScannerIssues('<div className="overflow-hidden" />')).toEqual([]);
+    const bare = overflowScannerReport(
+      '<div className="overflow-x-auto rounded"><table /></div>',
+    );
+    expect(bare.violations).toHaveLength(1);
+    expect(bare.accepted).toBe(0);
+    const explicit = overflowScannerReport(
+      `<div className="overflow-y-auto" role="region" tabIndex={0} aria-label={t('a11y.catalog_items')} />`,
+    );
+    expect(explicit.violations).toEqual([]);
+    expect(explicit.accepted).toBe(1);
+    const scrollRegion = overflowScannerReport(
+      '<ScrollRegion label="x" className="overflow-auto" />',
+    );
+    expect(scrollRegion.violations).toEqual([]);
+    expect(scrollRegion.accepted).toBe(1);
+    const dynamicLabel = overflowScannerReport(
+      '<div className="overflow-auto" role="region" tabIndex={0} aria-label={dynamicLabel} />',
+    );
+    expect(dynamicLabel.violations).toHaveLength(1);
+    expect(dynamicLabel.accepted).toBe(0);
+    expect(overflowScannerReport('<div className="overflow-hidden" />')).toEqual({
+      violations: [],
+      accepted: 0,
+    });
   });
 
   it('DataCostTab renders focusable named scroll regions and preserves service scope/actions', async () => {
@@ -1856,40 +2133,134 @@ describe('W2 scrollable regions and admin component coverage (UX-XC-10 / UX-ADM-
     expect(fx.saveAIPrice).not.toHaveBeenCalled();
   });
 
+  it('DataCostTab scope=global uses global signatures and hides override edit/delete UI', async () => {
+    fx.priceOverrides = [
+      {
+        id: 'p1',
+        model: 'gpt-4o',
+        provider_key: null,
+        provider_ref: null,
+        input_micros_per_million: 1000000,
+        output_micros_per_million: 2000000,
+      },
+    ];
+    const { getAICosts, getAIPrices } = await import('../../api/aiConfig');
+    renderWithProviders(<DataCostTab scope="global" />);
+
+    await screen.findByRole('region', { name: en.a11y.cost_breakdown });
+    expect(getAICosts).toHaveBeenCalledWith(30, undefined, 'global');
+    expect(getAIPrices).toHaveBeenCalledWith(undefined, 'global');
+    expect(screen.getByText(en.settings.cost_global_notice)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: en.a11y.cost_overrides })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Delete price override/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: en.settings.cost_add_override }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: en.settings.cost_overrides })).not.toBeInTheDocument();
+  });
+
   it('SeedSources renders named table regions with permission-mocked actions and no HA_SYSTEM_*', async () => {
     delete process.env.HA_SYSTEM_EMAIL;
     delete process.env.HA_SYSTEM_PASSWORD;
+    const baseSource = {
+      tenant_id: null,
+      uri: 'https://github.com/org/catalog-packs.git',
+      ref_spec: 'v1.0.0',
+      subpath: null,
+      priority: 100,
+      scope: 'system',
+      enabled: true,
+      retired: false,
+      operator_import: false,
+      auth_secret_ref: 'ref',
+      current_version_id: 'ver-1',
+      last_check_at: '2026-01-01T00:00:00Z',
+      last_error: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      versions: [],
+    };
     fx.seedSources = [
+      { ...baseSource, id: 'src-1', kind: 'git' },
       {
-        id: 'src-1',
-        tenant_id: null,
-        kind: 'git',
-        uri: 'https://github.com/org/catalog-packs.git',
-        ref_spec: 'v1.0.0',
-        subpath: null,
-        priority: 100,
-        scope: 'system',
-        enabled: true,
-        retired: false,
-        operator_import: false,
-        auth_secret_ref: 'ref',
-        current_version_id: 'ver-1',
-        last_check_at: '2026-01-01T00:00:00Z',
-        last_error: null,
-        created_at: '2026-01-01T00:00:00Z',
-        updated_at: '2026-01-01T00:00:00Z',
-        versions: [],
+        ...baseSource,
+        id: 'src-default',
+        kind: 'default',
+        uri: 'app://default/seed-bundle',
+        update_available: { from: '1.0.0', to: '2.0.0' },
       },
     ];
     renderWithProviders(<SeedSources scope="system" />);
     const region = await screen.findByRole('region', { name: en.a11y.seed_sources });
     expect(region).toHaveAttribute('tabindex', '0');
     expect(within(region).getByRole('table')).toBeInTheDocument();
-    // Permission-gated action remains present for the permitted SYSTEM_ADMIN.
+    // Positive permission path: manage actions stay present and work.
     expect(screen.getByRole('button', { name: /Add source/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Update$/ })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /History/i }).length).toBeGreaterThan(0);
+    const syncButtons = screen.getAllByRole('button', { name: /Sync now/i });
+    expect(syncButtons.length).toBeGreaterThan(0);
+    const seedService = await import('../../services/seedSourcesService');
+    await userEvent.setup().click(syncButtons[0]);
+    await waitFor(() =>
+      expect(vi.mocked(seedService.syncSeedSource)).toHaveBeenCalledWith('src-1'),
+    );
+    expect(screen.getAllByRole('button', { name: /^Retire$/ }).length).toBeGreaterThan(0);
   });
 
-  it('AuditViewer renders a key-focusable table region with permission-gated export actions', async () => {
+  it('SeedSources hides manage actions without seed_source:manage while keeping read history', async () => {
+    delete process.env.HA_SYSTEM_EMAIL;
+    delete process.env.HA_SYSTEM_PASSWORD;
+    useAccessStore.setState({
+      permissions: new Set(['seed_source:read']),
+      roles: ['ADMIN'],
+      tenant: { id: 't1', name: 'Clinic' },
+      patientGrants: [],
+      pendingGrants: [],
+      isHydrated: true,
+      hasError: false,
+    } as never);
+    const baseSource = {
+      tenant_id: null,
+      uri: 'https://github.com/org/catalog-packs.git',
+      ref_spec: 'v1.0.0',
+      subpath: null,
+      priority: 100,
+      scope: 'system',
+      enabled: true,
+      retired: false,
+      operator_import: false,
+      auth_secret_ref: 'ref',
+      current_version_id: 'ver-1',
+      last_check_at: '2026-01-01T00:00:00Z',
+      last_error: null,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+      versions: [],
+    };
+    fx.seedSources = [
+      { ...baseSource, id: 'src-1', kind: 'git' },
+      {
+        ...baseSource,
+        id: 'src-default',
+        kind: 'default',
+        uri: 'app://default/seed-bundle',
+        update_available: { from: '1.0.0', to: '2.0.0' },
+      },
+    ];
+    renderWithProviders(<SeedSources scope="system" />);
+    await screen.findByRole('region', { name: en.a11y.seed_sources });
+    expect(screen.queryByRole('button', { name: /Add source/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Update$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Sync now/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Retire$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Disable$/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /History/i }).length).toBeGreaterThan(0);
+  });
+
+  it('AuditViewer SYSTEM_ADMIN exposes tenant/all/verify/retention controls and a key-focusable table region', async () => {
     fx.auditEvents = [
       {
         id: 'e1',
@@ -1920,5 +2291,58 @@ describe('W2 scrollable regions and admin component coverage (UX-XC-10 / UX-ADM-
     expect(screen.getByTestId('audit-export-csv')).toBeInTheDocument();
     expect(screen.getByTestId('audit-export-json')).toBeInTheDocument();
     expect(screen.getByTestId('audit-row')).toBeInTheDocument();
+    expect(await screen.findByTestId('audit-tenant-picker')).toBeInTheDocument();
+    expect(screen.getByTestId('audit-all-toggle')).toBeInTheDocument();
+    expect(screen.getByTestId('audit-verify')).toBeInTheDocument();
+    expect(await screen.findByTestId('audit-retention-card')).toBeInTheDocument();
+  });
+
+  it('AuditViewer non-SYSTEM_ADMIN hides tenant/all/verify/retention and uses tenant-scoped filters', async () => {
+    useAccessStore.setState({
+      permissions: new Set(['audit:read']),
+      roles: ['ADMIN'],
+      tenant: { id: 't1', name: 'Clinic' },
+      patientGrants: [],
+      pendingGrants: [],
+      isHydrated: true,
+      hasError: false,
+    } as never);
+    fx.auditEvents = [
+      {
+        id: 'e1',
+        tenant_id: 't1',
+        user_id: 'u1',
+        action: 'auth.login',
+        resource_type: 'session',
+        resource_id: null,
+        outcome: 'denied',
+        old_value: null,
+        new_value: { detail: '[redacted]' },
+        created_at: '2026-01-01T00:00:00Z',
+        chain_key: 'tenant:t1',
+        seq: 1,
+        prev_hash: 'a'.repeat(20),
+        entry_hash: 'b'.repeat(20),
+      },
+    ];
+    const { listAuditEvents } = await import('../../services/adminAuditService');
+    const { listTenants } = await import('../../services/tenantService');
+    renderWithProviders(
+      <Routes>
+        <Route path="/admin/audit" element={<AuditViewer />} />
+      </Routes>,
+      '/admin/audit',
+    );
+    const region = await screen.findByRole('region', { name: en.a11y.audit_table });
+    expect(within(region).getByRole('table')).toBeInTheDocument();
+    expect(screen.queryByTestId('audit-tenant-picker')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-all-toggle')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-verify')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('audit-retention-card')).not.toBeInTheDocument();
+    expect(listTenants).not.toHaveBeenCalled();
+    const calls = vi.mocked(listAuditEvents).mock.calls;
+    const lastFilters = calls[calls.length - 1]![0]!;
+    expect(lastFilters.tenant_id).toBeNull();
+    expect(lastFilters.all).toBeUndefined();
   });
 });

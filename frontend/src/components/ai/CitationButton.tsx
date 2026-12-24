@@ -31,6 +31,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restoreFocusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingFocusRef = useRef(false);
   const suppressFocusOpenRef = useRef(false);
   const popupId = `citation-popup-${useId()}`;
@@ -64,10 +65,23 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
     suppressFocusOpenRef.current = false;
   }, []);
 
+  const clearRestoreFocusTimer = useCallback(() => {
+    if (restoreFocusTimerRef.current) {
+      clearTimeout(restoreFocusTimerRef.current);
+      restoreFocusTimerRef.current = null;
+    }
+  }, []);
+
   const restoreFocusToTrigger = useCallback(() => {
+    clearRestoreFocusTimer();
     focusTrigger();
-    window.setTimeout(focusTrigger, 0);
-  }, [focusTrigger]);
+    restoreFocusTimerRef.current = setTimeout(() => {
+      restoreFocusTimerRef.current = null;
+      const active = document.activeElement;
+      if (active instanceof Element && active.closest('[role="dialog"]')) return;
+      focusTrigger();
+    }, 0);
+  }, [clearRestoreFocusTimer, focusTrigger]);
 
   const closePopup = useCallback(
     (restoreFocus: boolean) => {
@@ -83,7 +97,6 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
   const handleMouseEnter = () => {
     clearCloseTimeout();
     setShowPopup(true);
-    fetchData();
   };
 
   const handleFocus = () => {
@@ -112,6 +125,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
 
   const handleExplicitOpen = () => {
     clearCloseTimeout();
+    clearRestoreFocusTimer();
     setShowPopup(true);
     pendingFocusRef.current = true;
     setFocusRequest((count) => count + 1);
@@ -125,8 +139,9 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
   useEffect(() => {
     return () => {
       clearCloseTimeout();
+      clearRestoreFocusTimer();
     };
-  }, [clearCloseTimeout]);
+  }, [clearCloseTimeout, clearRestoreFocusTimer]);
 
   useEffect(() => {
     if (!showPopup) return;
@@ -449,7 +464,7 @@ export const CitationButton: React.FC<CitationButtonProps> = ({ reference, toolC
         type="button"
         aria-haspopup="dialog"
         aria-expanded={showPopup}
-        aria-controls={popupId}
+        aria-controls={showPopup ? popupId : undefined}
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         onFocus={handleFocus}

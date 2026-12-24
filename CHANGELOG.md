@@ -152,21 +152,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `CatalogBrowser` list/card row bodies are real focusable buttons with sibling
   badge/link controls and scoped container arrow/Escape handling (no nested
   interactive controls). `CitationButton` is a real button with
-  `aria-haspopup="dialog"`/`expanded`/`controls`; hover/focus preview without
-  stealing focus or fetching on focus-only, explicit click/Enter/Space fetches
-  once and moves focus into the labelled popover, Escape/outside click closes
-  and restores focus, mouseleave keeps focus-contained popovers open, and
-  `DataMiniPage` headings are no longer invalid under the popover. Enumerated
+  `aria-haspopup="dialog"`/`expanded` and `controls` only while the dialog is
+  mounted; hover/focus previews without stealing focus or fetching data,
+  explicit click/Enter/Space fetches once and moves focus into the labelled
+  popover, Escape/outside click closes and restores focus (stale restore timers
+  cancelled on reopen/unmount), mouseleave keeps focus-contained popovers open,
+  and `DataMiniPage` headings are no longer invalid under the popover. Enumerated
   scrollable tables/text regions across biomarkers, examinations, documents,
   cost/seed/audit admin tabs, medication/allergy detail and catalog/AI previews
   are keyboard-focusable named regions (library `ScrollRegion` where layout is
-  preserved, explicit `role=region`/`tabIndex=0`/static `aria-label` otherwise).
-  New `a11y.*` copy ships in all six locales; the W2 semantics suite
-  (`frontend/src/tests/ux/semantics.test.tsx`) covers axe with `heading-order`
-  enabled (including open-popover `document.body` scans), heading-outline and
-  overflow-scanner negative fixtures, permission-mocked admin component tests
-  without `HA_SYSTEM_*`, and tab/listbox keyboard/row-action regressions. No
-  handler, API/payload, scope or library-token changes.
+  preserved, explicit `role=region`/`tabIndex=0`/static `aria-label` otherwise;
+  the OCR backdrop remains non-focusable). New `a11y.*` copy ships in all six
+  locales; the W2 semantics suite (`frontend/src/tests/ux/semantics.test.tsx`)
+  covers axe with `heading-order` enabled (including open-popover and mobile
+  preview scans), heading-outline and overflow-scanner presence/negative
+  fixtures, permission-mocked positive/negative admin component tests without
+  `HA_SYSTEM_*`, and tab/listbox keyboard/row-action regressions. No handler,
+  API/payload, scope or library-token changes.
 
 ## [v0.18.2] - 2026-12-22
 
