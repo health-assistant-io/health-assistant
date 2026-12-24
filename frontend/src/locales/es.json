@@ -1591,7 +1591,6 @@
     "info_text": "Resumen de los biomarcadores del paciente con valores más fuera de rango (se destacan primero), con tendencias en minigráficos de los últimos 30 días. Seleccione una tarjeta para abrir el gráfico longitudinal completo.",
     "no_trends_yet": "Aún no hay datos de biomarcadores",
     "single_reading": "Una sola medición",
-    "trend_for": "Tendencia de {{name}}",
     "tab_relations": "Relaciones",
     "tab_trend": "Tendencia",
     "tab_clinical": "Clínica",

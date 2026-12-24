@@ -145,7 +145,7 @@ function TaskManager() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto pb-10">
+    <div className="w-full max-w-7xl mx-auto pb-10">
       <PageHeader
         title={t('task_monitor.title')}
         subtitle={t('task_monitor.subtitle')}
@@ -284,7 +284,7 @@ function TaskManager() {
             </div>
           )}
         </div>
-        <div className="overflow-x-auto">
+        <div role="region" tabIndex={0} aria-label={t('task_monitor.documents')} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]">
           <table className="min-w-full">
             <thead className="bg-gray-50 dark:bg-dark-bg">
               <tr>
@@ -403,7 +403,7 @@ function TaskManager() {
             </div>
           )}
         </div>
-        <div className="overflow-x-auto">
+        <div role="region" tabIndex={0} aria-label={t('common.examinations')} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]">
           <table className="min-w-full">
             <thead className="bg-gray-50 dark:bg-dark-bg">
               <tr>

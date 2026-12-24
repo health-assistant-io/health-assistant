@@ -114,19 +114,19 @@ export function NotificationBell() {
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2 text-gray-400 hover:text-gray-500 dark:text-dark-muted dark:hover:text-dark-text transition-colors rounded-full hover:bg-gray-100 dark:hover:bg-dark-border"
         title={connected ? t('common.notifications') : t('common.reconnecting')}
-        aria-label={t('common.notifications')}
+        aria-label={unreadCount > 0 ? `${t('common.notifications')} ${unreadCount > 9 ? '9+' : unreadCount}` : t('common.notifications')}
         aria-expanded={isOpen}
         aria-controls="notification-bell-panel"
         aria-haspopup="dialog"
       >
         <Bell className="h-5 w-5" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white dark:ring-dark-surface">
+          <span aria-hidden="true" className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-white dark:ring-dark-surface">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
         {!connected && (
-          <span className="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-amber-400 ring-1 ring-white dark:ring-dark-surface" />
+          <span aria-hidden="true" className="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-amber-400 ring-1 ring-white dark:ring-dark-surface" />
         )}
       </button>
 

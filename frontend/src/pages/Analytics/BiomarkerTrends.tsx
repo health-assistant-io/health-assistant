@@ -27,10 +27,21 @@ import type { BiomarkerObservation } from '../../types/biomarker';
 const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspective, setActiveTab, t }: any) => {
   const [isOpen, setIsOpen] = useState(false);
   
+  const perspectiveLabel =
+    activePerspective === 'clinical'
+      ? t('biomarkers.perspectives.clinical')
+      : activePerspective === 'technical'
+        ? t('biomarkers.perspectives.technical')
+        : t('biomarkers.perspectives.examination');
+
   return (
     <div className="relative shrink-0">
       <button 
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={`${perspectiveLabel} ${activeTab}`}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
         className="flex items-center space-x-3 px-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xs text-sm font-bold text-gray-700 dark:text-dark-text active:scale-[0.98] transition-all hover:border-blue-300 dark:hover:border-blue-700/50"
       >
         <div className="p-1.5 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
@@ -43,7 +54,7 @@ const CategoryDropdown = ({ activePerspective, activeTab, tabs, setActivePerspec
             {activePerspective === 'clinical' ? t('biomarkers.perspectives.clinical') : 
              activePerspective === 'technical' ? t('biomarkers.perspectives.technical') : 
              t('biomarkers.perspectives.examination')}
-          </p>
+          </p>{' '}
           <p className="leading-none text-xs sm:text-sm">{activeTab}</p>
         </div>
         <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
@@ -323,7 +334,7 @@ function BiomarkerTrends() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto pb-10 sm:pb-20">
+    <div className="w-full max-w-7xl mx-auto pb-10 sm:pb-20">
       <PageHeader
         title={t('biomarkers.title')}
         subtitle={t('biomarkers.subtitle')}
@@ -356,7 +367,7 @@ function BiomarkerTrends() {
 
         }
         actions={
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setIsLogReadingOpen(true)}
               className="flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"

@@ -85,7 +85,6 @@ export function SidebarFooter({
         href={NEURONECTION_URL}
         target="_blank"
         rel="noreferrer"
-        aria-label={t('footer.part_of_family', 'Part of Neuronection')}
         className="flex min-w-0 max-w-full flex-wrap self-start items-center gap-x-1 gap-y-0.5 text-[11px] text-gray-500 transition-colors hover:text-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-gray-400 dark:hover:text-blue-400"
       >
         <span>{t('footer.part_of', 'Part of')}</span>

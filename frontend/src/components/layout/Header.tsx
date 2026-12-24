@@ -185,7 +185,7 @@ function Header({ focused = false }: HeaderProps) {
           <UserMenu
             user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
             roleBadge={roleBadgeLabel}
-            labels={{ openMenu: t('common.account'), account: t('common.account') }}
+            labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
             switcher={
               <div className="flex flex-col gap-2">
                 <TenantSwitcher className="w-full" />
@@ -367,7 +367,7 @@ function Header({ focused = false }: HeaderProps) {
           <UserMenu
             user={isDesktop ? { email: user?.email, role: user?.role } : { role: user?.role }}
             roleBadge={roleBadgeLabel}
-            labels={{ openMenu: t('common.account'), account: t('common.account') }}
+            labels={{ openMenu: isDesktop && user?.email ? `${t('common.account')} ${user.email}` : t('common.account'), account: t('common.account') }}
             switcher={
               <div className="flex flex-col gap-2">
                 {/* Tenant Switcher — always in the user menu */}
