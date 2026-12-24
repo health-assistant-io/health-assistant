@@ -258,7 +258,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
     <>
       {/* Types + include-isolated + depth */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-gray-500 dark:text-gray-400 mr-1">
+        <span className="text-xs font-medium text-muted-fg mr-1">
           {t('catalogs.graph_types', 'Types')}:
         </span>
         <div className="flex flex-wrap gap-1">
@@ -275,7 +275,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
                 className={`flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full border transition-all ${
                   active
                     ? 'text-white border-transparent'
-                    : 'border-gray-200 dark:border-gray-600 text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 opacity-40'
+                    : 'border-gray-200 dark:border-gray-600 text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700 opacity-40'
                 }`}
                 style={active ? { backgroundColor: CATALOG_TYPE_COLORS[type] || '#6b7280' } : undefined}
               >
@@ -299,7 +299,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
           className={`px-2 py-0.5 text-[11px] font-medium rounded-md border transition-colors ml-1 ${
             includeIsolated
               ? 'bg-indigo-600 text-white border-transparent'
-              : 'border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+              : 'border-gray-300 dark:border-gray-600 text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700'
           }`}
           title={t('catalogs.graph_isolated_hint', 'Show items with no relations')}
         >
@@ -308,7 +308,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
 
         {selectedNode && (
           <div className="flex items-center gap-1 ml-2">
-            <span className="text-[10px] text-gray-400">
+            <span className="text-[10px] text-muted-fg">
               {t('catalogs.graph_depth', 'Depth')}:
             </span>
             {[0, 1, 2, 3, 4].map((d) => (
@@ -318,7 +318,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
                 className={`w-6 h-6 text-[11px] rounded-md font-medium ${
                   depth === d
                     ? 'bg-blue-600 text-white'
-                    : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    : 'text-muted-fg hover:bg-gray-100 dark:hover:bg-gray-700'
                 }`}
               >
                 {d === 0 ? '∞' : d}
@@ -331,7 +331,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
       {/* Kinds (concepts only) */}
       {conceptActive && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+          <span className="text-xs font-medium text-muted-fg">
             {t('catalogs.graph_kinds', 'Kinds')}:
           </span>
           <div className="flex flex-wrap gap-1">
@@ -344,7 +344,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
                   className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full border transition-all ${
                     active
                       ? 'text-white border-transparent'
-                      : 'border-gray-200 dark:border-gray-600 text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                      : 'border-gray-200 dark:border-gray-600 text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700'
                   }`}
                   style={active ? { backgroundColor: KIND_COLORS[kind] } : undefined}
                 >
@@ -365,7 +365,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
 
       {/* Dim (client-side hidden-kind dimming) */}
       <div className="flex flex-wrap items-center gap-1">
-        <span className="text-[10px] text-gray-400 mr-1">
+        <span className="text-[10px] text-muted-fg mr-1">
           {t('catalogs.graph_dim', 'Dim')}:
         </span>
         {allKinds.map((kind) => (
@@ -375,7 +375,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
             className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full border transition-all ${
               hiddenKinds.includes(kind)
                 ? 'bg-gray-500 text-white border-transparent'
-                : 'border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'border-gray-200 dark:border-gray-600 text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
           >
             {CONCEPT_KIND_LABELS[kind]}
@@ -386,11 +386,11 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
       {/* Status: truncation warning + node/edge counts */}
       <div className="flex flex-wrap items-center gap-2 pt-2 mt-1 border-t border-gray-100 dark:border-gray-700">
         {truncated && (
-          <span className="text-[10px] text-amber-500">
+          <span className="text-[10px] text-amber-700 dark:text-amber-400">
             {t('catalogs.graph_truncated', 'Capped — narrow with filters')}
           </span>
         )}
-        <span className="text-[10px] text-gray-400 ml-auto">
+        <span className="text-[10px] text-muted-fg ml-auto">
           {displayedGraph.nodes.length} {t('catalogs.graph_nodes', 'nodes')} ·{' '}
           {displayedGraph.edges.length} {t('catalogs.graph_edges', 'edges')}
         </span>
@@ -417,7 +417,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
                 {t('catalogs.graph_filters', { defaultValue: 'Graph Filters' })}
               </h3>
               {activeFilterCount > 0 && (
-                <span className="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-bold text-white bg-blue-500 rounded-full shrink-0">
+                <span className="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-bold text-white bg-blue-600 rounded-full shrink-0">
                   {activeFilterCount}
                 </span>
               )}
@@ -425,7 +425,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
             <button
               type="button"
               onClick={() => onFiltersOpenChange(false)}
-              className="p-1.5 -mr-1 text-gray-400 hover:text-gray-600 dark:hover:text-dark-text shrink-0"
+              className="p-1.5 -mr-1 text-muted-fg hover:text-gray-600 dark:hover:text-dark-text shrink-0"
               aria-label={t('common.close', { defaultValue: 'Close' })}
             >
               <X className="w-5 h-5" />
@@ -443,7 +443,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
               type="button"
               onClick={resetFilters}
               disabled={activeFilterCount === 0}
-              className="text-xs font-bold text-gray-500 dark:text-dark-muted hover:text-red-500 disabled:opacity-40 disabled:hover:text-gray-500 transition-colors"
+              className="text-xs font-bold text-muted-fg dark:text-dark-muted hover:text-red-500 disabled:opacity-40 transition-colors"
             >
               {t('filters.clear_all', { defaultValue: 'Clear all' })}
             </button>
@@ -474,7 +474,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
                   {t('catalogs.graph_filters', { defaultValue: 'Graph Filters' })}
                 </h3>
                 {activeFilterCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-bold text-white bg-blue-500 rounded-full shrink-0">
+                  <span className="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-bold text-white bg-blue-600 rounded-full shrink-0">
                     {activeFilterCount}
                   </span>
                 )}
@@ -482,7 +482,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
               <button
                 type="button"
                 onClick={() => onFiltersOpenChange(false)}
-                className="p-1.5 -mr-1 text-gray-400 hover:text-gray-600 dark:hover:text-dark-text shrink-0"
+                className="p-1.5 -mr-1 text-muted-fg hover:text-gray-600 dark:hover:text-dark-text shrink-0"
                 aria-label={t('common.close', { defaultValue: 'Close' })}
               >
                 <X className="w-5 h-5" />
@@ -500,7 +500,7 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
                 type="button"
                 onClick={resetFilters}
                 disabled={activeFilterCount === 0}
-                className="text-xs font-bold text-gray-500 dark:text-dark-muted hover:text-red-500 disabled:opacity-40 disabled:hover:text-gray-500 transition-colors"
+                className="text-xs font-bold text-muted-fg dark:text-dark-muted hover:text-red-500 disabled:opacity-40 transition-colors"
               >
                 {t('filters.clear_all', { defaultValue: 'Clear all' })}
               </button>
@@ -519,11 +519,11 @@ export const CatalogOntologyGraph: React.FC<CatalogOntologyGraphProps> = ({
       {/* Graph canvas (shared) */}
       <div className="flex-1 min-h-0 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden bg-gray-50 dark:bg-gray-900">
         {loading ? (
-          <div className="flex items-center justify-center h-full text-sm text-gray-400">
+          <div className="flex items-center justify-center h-full text-sm text-muted-fg">
             {t('common.loading', 'Loading…')}
           </div>
         ) : displayedGraph.nodes.length === 0 ? (
-          <div className="flex items-center justify-center h-full text-sm text-gray-400">
+          <div className="flex items-center justify-center h-full text-sm text-muted-fg">
             {t('catalogs.graph_empty', 'No graph data. Add relations between catalog items to see them here.')}
           </div>
         ) : (

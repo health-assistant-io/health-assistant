@@ -138,14 +138,14 @@ export const CatalogRelationsEditor: React.FC<CatalogRelationsEditorProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-fg">
         <Link2 className="w-3.5 h-3.5" />
         {t('catalogs.relations_editor_title', 'Relations')}
-        {busy && <span className="font-normal text-gray-400">…</span>}
+        {busy && <span className="font-normal text-muted-fg">…</span>}
       </div>
 
       {loading ? (
-        <p className="text-xs text-gray-400">{t('common.loading', 'Loading…')}</p>
+        <p className="text-xs text-muted-fg">{t('common.loading', 'Loading…')}</p>
       ) : (
         <CatalogItemPicker
           mode="multi"
@@ -157,7 +157,7 @@ export const CatalogRelationsEditor: React.FC<CatalogRelationsEditorProps> = ({
         />
       )}
 
-      {error && <p className="text-xs text-red-500">{error}</p>}
+      {error && <p className="text-xs text-red-700 dark:text-red-400">{error}</p>}
     </div>
   );
 };

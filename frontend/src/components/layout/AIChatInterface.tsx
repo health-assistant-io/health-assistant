@@ -156,7 +156,7 @@ function BranchTreeButton({ isFullScreen }: { isFullScreen: boolean }) {
           }}
         />
       ) : (
-        <p className={`px-3 py-2 text-xs ${isFullScreen ? 'text-gray-400 dark:text-dark-muted' : 'text-slate-400'}`}>
+        <p className={`px-3 py-2 text-xs ${isFullScreen ? 'text-muted-fg dark:text-dark-muted' : 'text-slate-600'}`}>
           {t('ai_chat.branches.loading')}
         </p>
       )}
@@ -660,8 +660,8 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                 <h2 className="text-xs md:text-sm font-black uppercase tracking-[0.2em]">
                   {t('ai_chat.header.title')}
                 </h2>
-                {!isFullScreen && <p className="text-[8px] md:text-[10px] opacity-70 font-bold uppercase tracking-widest">{t('ai_chat.header.subtitle')}</p>}
-                {isFullScreen && <p className="text-[8px] md:text-[10px] text-gray-500 dark:text-dark-muted font-bold uppercase tracking-widest">{t('ai_chat.header.subtitle')}</p>}
+                {!isFullScreen && <p className="text-[8px] md:text-[10px] font-bold uppercase tracking-widest">{t('ai_chat.header.subtitle')}</p>}
+                {isFullScreen && <p className="text-[8px] md:text-[10px] text-muted-fg dark:text-dark-muted font-bold uppercase tracking-widest">{t('ai_chat.header.subtitle')}</p>}
               </div>
               <div className={`min-w-0 ${isFullScreen ? 'hidden md:block' : ''}`}>
                 <HealthPersonaSwitcher
@@ -692,7 +692,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                     className={`flex items-center gap-1.5 md:gap-2 px-3 md:px-6 py-1.5 md:py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest transition-all ${
                       activeTab === tab.id
                         ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none'
-                        : 'text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text hover:bg-white/50 dark:hover:bg-dark-surface'
+                        : 'text-muted-fg dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text hover:bg-white/50 dark:hover:bg-dark-surface'
                     }`}
                   >
                     <tab.icon className="w-3 h-3 md:w-3.5 md:h-3.5" aria-hidden="true" />
@@ -713,7 +713,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                   className={`lg:hidden p-1.5 md:p-2 rounded-lg md:rounded-xl transition-all ${
                     chat.isHistoryOpen
                       ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                      : 'text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
+                      : 'text-muted-fg hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
                   }`}
                   title={t('ai_chat.tooltips.history')}
                   aria-label={t('ai_chat.tooltips.history')}
@@ -733,7 +733,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                 }}
                 className={`p-1.5 md:p-2 rounded-lg md:rounded-xl transition-all ${
                   isFullScreen
-                    ? 'text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
+                    ? 'text-muted-fg hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
                     : 'text-white/70 hover:text-white hover:bg-white/10'
                 }`}
                 title={t('ai_chat.tooltips.new_chat')}
@@ -746,7 +746,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                 onClick={() => setIsToolsModalOpen(true)}
                 className={`p-1.5 md:p-2 rounded-lg md:rounded-xl transition-all ${
                   isFullScreen
-                    ? 'text-gray-500 hover:text-blue-600 hover:bg-blue-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
+                    ? 'text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
                     : 'text-white/70 hover:text-white hover:bg-white/10'
                 }`}
                 title={t('ai_chat.tooltips.agent_capabilities')}
@@ -756,7 +756,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
               </button>
 
               {activeTab === 'chat' && (
-                <div className={`p-1.5 md:p-2 ${isFullScreen ? 'text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg' : 'text-white/70 hover:text-white hover:bg-white/10'} rounded-lg md:rounded-xl transition-all [&_button]:flex`} title={t('ai_chat.branches.label')}>
+                <div className={`p-1.5 md:p-2 ${isFullScreen ? 'text-muted-fg hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg' : 'text-white/70 hover:text-white hover:bg-white/10'} rounded-lg md:rounded-xl transition-all [&_button]:flex`} title={t('ai_chat.branches.label')}>
                   <BranchTreeButton isFullScreen={isFullScreen} />
                 </div>
               )}
@@ -768,7 +768,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                   isLedgerOpen
                     ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                     : isFullScreen
-                      ? 'text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
+                      ? 'text-muted-fg hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg'
                       : 'text-white/70 hover:text-white hover:bg-white/10'
                 }`}
                 title={t('ai_chat.tooltips.ledger')}
@@ -779,7 +779,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                 {uniqueSourcesCount > 0 && (
                   <div className={`absolute top-0.5 md:top-1 right-0.5 md:right-1 w-3 h-3 md:w-4 md:h-4 text-[6px] md:text-[8px] font-black flex items-center justify-center rounded-full border-2 ${
                     isFullScreen
-                      ? 'bg-amber-500 text-white border-white dark:border-dark-surface'
+                      ? 'bg-amber-700 text-white border-white dark:border-dark-surface'
                       : 'bg-white text-indigo-600 border-indigo-600'
                   }`} aria-hidden="true">
                     {uniqueSourcesCount}
@@ -811,7 +811,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                     setAIDrawerOpen(true);
                     navigate(lastNonAiPath || '/');
                   }}
-                  className="p-1.5 md:p-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg rounded-lg md:rounded-xl transition-all"
+                  className="p-1.5 md:p-2 text-muted-fg hover:text-indigo-600 hover:bg-indigo-50 dark:text-dark-muted dark:hover:text-dark-text dark:hover:bg-dark-bg rounded-lg md:rounded-xl transition-all"
                   title={t('ai_chat.tooltips.minimize')}
                   aria-label={t('ai_chat.tooltips.minimize')}
                 >
@@ -826,7 +826,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                   aria-label={t('ai_chat.tooltips.close')}
                   className={`p-1.5 md:p-2 rounded-full transition-colors ${
                     isFullScreen
-                      ? 'text-gray-400 hover:text-gray-600 dark:text-dark-muted dark:hover:text-white hover:bg-gray-100 dark:hover:bg-dark-bg'
+                      ? 'text-muted-fg hover:text-gray-600 dark:text-dark-muted dark:hover:text-white hover:bg-gray-100 dark:hover:bg-dark-bg'
                       : 'text-white/70 hover:text-white hover:bg-white/10'
                   }`}
                 >
@@ -857,7 +857,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                   className={`flex-1 py-3 md:py-4 flex flex-col items-center justify-center space-y-1 relative transition-all ${
                     activeTab === tab.id
                       ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-gray-400 hover:text-gray-600 dark:text-dark-muted'
+                      : 'text-muted-fg hover:text-gray-600 dark:text-dark-muted'
                   }`}
                 >
                   <tab.icon className="w-3.5 h-3.5 md:w-4 md:h-4" aria-hidden="true" />
@@ -898,7 +898,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                   type="button"
                   onClick={() => chat.setIsHistoryOpen(false)}
                   aria-label={t('common.close')}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text hover:bg-gray-100 dark:hover:bg-dark-border transition-colors"
+                  className="p-1.5 rounded-lg text-muted-fg hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text hover:bg-gray-100 dark:hover:bg-dark-border transition-colors"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -952,12 +952,12 @@ const AIChatInterfaceInner: React.FC<Props> = ({
               <div className="max-w-4xl mx-auto w-full p-4 md:p-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="p-6 md:p-8 rounded-2xl md:rounded-4xl border shadow-2xl bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 text-amber-900 dark:text-amber-200">
                   <div className="flex items-center gap-3 md:gap-4 mb-4">
-                    <div className="p-2 md:p-2.5 bg-amber-500 text-white rounded-xl shadow-lg shadow-amber-500/20">
+                    <div className="p-2 md:p-2.5 bg-amber-700 text-white rounded-xl shadow-lg shadow-amber-500/20">
                       <BarChart2 className="w-5 h-5 md:w-5.5 md:h-5.5" />
                     </div>
                     <h2 className="text-lg md:text-xl font-black uppercase tracking-[0.2em]">{t('ai_chat.insights.title')}</h2>
                   </div>
-                  <p className="text-base md:text-lg font-medium leading-relaxed opacity-80">
+                  <p className="text-base md:text-lg font-medium leading-relaxed">
                     {currentPatient
                       ? t('ai_chat.insights.select_document', {
                           name: `${currentPatient.name?.given?.join(' ')} ${currentPatient.name?.family}`,
@@ -977,7 +977,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
               className="flex-1 overflow-y-auto custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
             >
               <div className="max-w-4xl mx-auto w-full p-4 md:p-6 space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <h2 className="text-[10px] md:text-xs font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.4em] mb-4 md:mb-6 px-4 text-center">{t('ai_chat.actions.title')}</h2>
+                <h2 className="text-[10px] md:text-xs font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.4em] mb-4 md:mb-6 px-4 text-center">{t('ai_chat.actions.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                   {CLINICAL_WORKFLOWS.map((action) => (
                     <button
@@ -992,7 +992,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                         <p className="text-base md:text-lg font-black uppercase tracking-tight text-gray-900 dark:text-white">
                           {t(`ai_chat.actions.workflows.${action.id.replace(/-/g, '_')}.label`, { defaultValue: action.label })}
                         </p>
-                        <p className="text-xs md:text-sm font-medium text-gray-500 dark:text-dark-muted opacity-50">
+                        <p className="text-xs md:text-sm font-medium text-muted-fg dark:text-dark-muted">
                           {t(`ai_chat.actions.workflows.${action.id.replace(/-/g, '_')}.description`, { defaultValue: action.description })}
                         </p>
                       </div>

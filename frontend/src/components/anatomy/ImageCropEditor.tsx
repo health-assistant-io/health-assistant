@@ -66,7 +66,7 @@ export const ImageCropEditor: React.FC<Props> = ({ sourceUrl, onCropChange, clas
 
   if (!sourceUrl) {
     return (
-      <div className={`flex items-center justify-center text-xs text-gray-400 bg-gray-50 dark:bg-dark-bg rounded-xl py-12 ${className}`}>{t('anatomy.crop_upload_first')}</div>
+      <div className={`flex items-center justify-center text-xs text-muted-fg bg-gray-50 dark:bg-dark-bg rounded-xl py-12 ${className}`}>{t('anatomy.crop_upload_first')}</div>
     );
   }
 

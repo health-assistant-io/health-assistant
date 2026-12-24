@@ -22,11 +22,11 @@ interface CatalogAuditHistoryModalProps {
 }
 
 const OPERATION_CLASSES: Record<string, string> = {
-  create: 'text-emerald-600 dark:text-emerald-400',
+  create: 'text-emerald-700 dark:text-emerald-400',
   update: 'text-blue-600 dark:text-blue-400',
-  delete: 'text-red-600 dark:text-red-400',
+  delete: 'text-red-700 dark:text-red-400',
   promote: 'text-violet-600 dark:text-violet-400',
-  demote: 'text-amber-600 dark:text-amber-400',
+  demote: 'text-amber-700 dark:text-amber-400',
 };
 
 export const CatalogAuditHistoryModal: React.FC<
@@ -68,16 +68,16 @@ export const CatalogAuditHistoryModal: React.FC<
       className="max-w-xl"
     >
       {itemName && (
-        <p className="text-sm text-gray-500 dark:text-gray-400 -mt-2 mb-4">
+        <p className="text-sm text-muted-fg -mt-2 mb-4">
           {itemName}
         </p>
       )}
       {loading ? (
         <LoadingState variant="section" message="Loading…" />
       ) : error ? (
-        <p className="text-sm text-red-500">{error}</p>
+        <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
       ) : entries.length === 0 ? (
-        <p className="text-sm text-gray-500 dark:text-gray-400 py-6 text-center">
+        <p className="text-sm text-muted-fg py-6 text-center">
           {t('catalogs.no_audit_entries')}
         </p>
       ) : (
@@ -87,18 +87,18 @@ export const CatalogAuditHistoryModal: React.FC<
               key={entry.id}
               className="flex items-start gap-3 rounded-lg border border-gray-100 dark:border-gray-700 px-3 py-2"
             >
-              <History className="w-4 h-4 mt-0.5 text-gray-400 shrink-0" />
+              <History className="w-4 h-4 mt-0.5 text-muted-fg shrink-0" />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className={`text-xs font-bold uppercase tracking-wide ${
-                      OPERATION_CLASSES[entry.operation] ?? 'text-gray-500'
+                      OPERATION_CLASSES[entry.operation] ?? 'text-muted-fg'
                     }`}
                   >
                     {t(`catalogs.op_${entry.operation}`, entry.operation)}
                   </span>
                   {entry.from_scope && entry.to_scope && (
-                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                    <span className="text-xs text-muted-fg">
                       {entry.from_scope} → {entry.to_scope}
                     </span>
                   )}
@@ -106,7 +106,7 @@ export const CatalogAuditHistoryModal: React.FC<
                 <p className="text-sm text-gray-700 dark:text-gray-200 truncate">
                   {entry.item_name || t('catalogs.audit_deleted_item')}
                 </p>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-muted-fg mt-0.5">
                   {entry.user_email || t('catalogs.audit_unknown_user')}
                   {' · '}
                   {entry.created_at

@@ -107,7 +107,7 @@ export const RangeGaugeCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -116,12 +116,12 @@ export const RangeGaugeCard = React.forwardRef((props: any, ref: any) => {
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center space-x-2 min-w-0">
           <div className="p-1.5 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg shrink-0">
-            <Gauge className="w-4 h-4 text-indigo-500" />
+            <Gauge className="w-4 h-4 text-indigo-600" />
           </div>
           <h3 className="text-sm font-black text-gray-900 dark:text-dark-text tracking-tight leading-tight wrap-break-word">{displayBiomarkerName}</h3>
         </div>
         {latestPoint?.info && (
-          <button onClick={(e) => { e.stopPropagation(); setSelectedInfo({ info: latestPoint.info, name: displayBiomarkerName }); }} className="p-1.5 text-blue-400 hover:text-blue-600 transition-colors shrink-0">
+          <button onClick={(e) => { e.stopPropagation(); setSelectedInfo({ info: latestPoint.info, name: displayBiomarkerName }); }} className="p-1.5 text-blue-600 hover:text-blue-600 transition-colors shrink-0">
             <Info className="w-3.5 h-3.5" />
           </button>
         )}
@@ -150,26 +150,26 @@ export const RangeGaugeCard = React.forwardRef((props: any, ref: any) => {
               <circle cx={gauge.cx} cy={gauge.cy} r="4" fill="#1f2937" className="dark:text-white" />
             </svg>
           ) : (
-            <div className="flex items-center justify-center h-[110px] text-gray-400 text-xs">
+            <div className="flex items-center justify-center h-[110px] text-muted-fg text-xs">
               {t('biomarkers.no_reference_range', { defaultValue: 'No reference range' })}
             </div>
           )}
 
           <div className="flex items-baseline space-x-1 -mt-2">
-            <span className={`text-3xl font-black tracking-tight ${interpretation === 'High' ? 'text-red-600' : interpretation === 'Low' ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text'}`}>
+            <span className={`text-3xl font-black tracking-tight ${interpretation === 'High' ? 'text-red-700 dark:text-red-400' : interpretation === 'Low' ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text'}`}>
               {formatBiomarkerValue(value, precisionProfile)}
             </span>
-            <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase">{formatUnit(latestPoint.unit)}</span>
+            <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase">{formatUnit(latestPoint.unit)}</span>
           </div>
 
-          <div className="flex items-center justify-between w-full mt-1 text-[9px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
+          <div className="flex items-center justify-between w-full mt-1 text-[9px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider">
             <span>{min != null ? formatBiomarkerValue(min, precisionProfile) : '--'}</span>
-            <span className={interpretation === 'High' ? 'text-red-500' : interpretation === 'Low' ? 'text-blue-500' : 'text-gray-500 dark:text-dark-muted'}>{interpretation === 'High' ? t('biomarkers.high', { defaultValue: 'High' }) : interpretation === 'Low' ? t('biomarkers.low', { defaultValue: 'Low' }) : interpretation === 'Normal' ? t('biomarkers.normal', { defaultValue: 'Normal' }) : t('common.no_data')}</span>
+            <span className={interpretation === 'High' ? 'text-red-700 dark:text-red-400' : interpretation === 'Low' ? 'text-blue-600' : 'text-muted-fg dark:text-dark-muted'}>{interpretation === 'High' ? t('biomarkers.high', { defaultValue: 'High' }) : interpretation === 'Low' ? t('biomarkers.low', { defaultValue: 'Low' }) : interpretation === 'Normal' ? t('biomarkers.normal', { defaultValue: 'Normal' }) : t('common.no_data')}</span>
             <span>{max != null ? formatBiomarkerValue(max, precisionProfile) : '--'}</span>
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-gray-500 dark:text-dark-muted">
+        <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-muted-fg dark:text-dark-muted">
           <span className="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-gray-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
             {t('common.no_data')}
           </span>

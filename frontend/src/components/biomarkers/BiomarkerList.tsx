@@ -170,7 +170,7 @@ export const BiomarkerList = React.memo(({
     return (
       <div className="flex flex-col items-center justify-center py-40">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-        <p className="text-gray-500 animate-pulse font-medium">{t('biomarkers.loading_trends')}</p>
+        <p className="text-muted-fg animate-pulse font-medium">{t('biomarkers.loading_trends')}</p>
       </div>
     );
   }
@@ -179,12 +179,12 @@ export const BiomarkerList = React.memo(({
     return (
       <div className="col-span-full bg-white dark:bg-dark-surface rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border py-20 flex flex-col items-center justify-center text-center p-6 animate-in fade-in duration-500">
         <div className="w-20 h-20 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mb-6">
-          <Search className="w-10 h-10 text-gray-300" />
+          <Search className="w-10 h-10 text-muted-fg" />
         </div>
         <h3 className="text-xl font-bold text-gray-900 dark:text-dark-text">
           {emptyMessage || t('biomarkers.no_results')}
         </h3>
-        <p className="text-gray-500 dark:text-dark-muted mt-2 max-w-sm">
+        <p className="text-muted-fg dark:text-dark-muted mt-2 max-w-sm">
           {emptySubtitle || t('biomarkers.no_results_subtitle')}
         </p>
         {(searchTerm || showAlertsOnly) && (
@@ -227,7 +227,7 @@ export const BiomarkerList = React.memo(({
       }
     }
     const changeStr = change > 0 ? `+${change.toFixed(1)}%` : `${change.toFixed(1)}%`;
-    const changeColor = change > 0 ? 'text-red-500' : (change < 0 ? 'text-green-500' : 'text-gray-500');
+    const changeColor = change > 0 ? 'text-red-700 dark:text-red-400' : (change < 0 ? 'text-green-700 dark:text-green-400' : 'text-muted-fg');
     
     // UI Logic for icons and value colors
     const status = active.status.toLowerCase();
@@ -235,7 +235,7 @@ export const BiomarkerList = React.memo(({
     const isLow = status.includes('low') || status === 'l';
     const isNormal = !isHigh && !isLow;
 
-    const valueColorClass = isHigh ? 'text-red-600' : (isLow ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text');
+    const valueColorClass = isHigh ? 'text-red-700 dark:text-red-400' : (isLow ? 'text-blue-600 dark:text-blue-400' : 'text-gray-900 dark:text-dark-text');
     const targetId = marker.definitionId;
     const isNavigable = !!targetId;
 
@@ -253,7 +253,7 @@ export const BiomarkerList = React.memo(({
             <div className="flex items-center">
               <h3 className={`${compact ? 'text-base' : 'text-lg sm:text-xl'} font-black text-brand-navy dark:text-dark-text ${isNavigable ? 'group-hover:text-blue-600' : ''} transition-colors leading-tight mr-2`}>{marker.displayName}</h3>
               {marker.isTelemetry && (
-                <div className="flex items-center justify-center p-1 mr-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-500 rounded-md" title="Telemetry/IoT Data">
+                <div className="flex items-center justify-center p-1 mr-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-md" title="Telemetry/IoT Data">
                   <Activity className="w-3.5 h-3.5" />
                 </div>
               )}
@@ -268,7 +268,7 @@ export const BiomarkerList = React.memo(({
                     e.stopPropagation(); 
                     setSelectedInfo(marker); 
                   }}
-                  className="p-1 text-blue-400 transition-colors hover:text-blue-600 relative z-30"
+                  className="p-1 text-blue-600 dark:text-blue-400 transition-colors hover:text-blue-600 relative z-30"
                 >
                   <Info className="w-4 h-4" />
                 </button>
@@ -281,38 +281,38 @@ export const BiomarkerList = React.memo(({
                     e.stopPropagation(); 
                     onDelete(marker.id); 
                   }}
-                  className="p-1 text-gray-300 transition-colors hover:text-red-500 relative z-30 ml-1"
+                  className="p-1 text-muted-fg transition-colors hover:text-red-500 relative z-30 ml-1"
                   title={t('common.delete')}
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
             </div>
-            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-1 flex items-center flex-wrap gap-y-1">
+            <p className="text-[10px] text-muted-fg font-bold uppercase tracking-widest mt-1 flex items-center flex-wrap gap-y-1">
               {showReferenceRanges && (
-                <span className={`mr-2 font-mono font-black text-blue-600/80 dark:text-blue-400/80 ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+                <span className={`mr-2 font-mono font-black text-blue-700 dark:text-blue-400 ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
                   {active.referenceRange.displayText}
                 </span>
               )}
-              <span className="opacity-80">{formatUnit(active.unit)}</span>
+              <span>{formatUnit(active.unit)}</span>
             </p>
           </div>
           
           <div className="flex flex-col items-end shrink-0 ml-4">
             {isHigh ? (
               <div className={`${compact ? 'p-1.5' : 'p-2'} bg-red-50 dark:bg-red-900/20 rounded-2xl shadow-inner animate-pulse`}>
-                <ArrowUpCircle className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-red-500 shadow-[0_0_12px_rgba(239,68,68,0.3)]`} />
+                <ArrowUpCircle className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-red-700 dark:text-red-400 shadow-[0_0_12px_rgba(239,68,68,0.3)]`} />
               </div>
             ) : isLow ? (
               <div className={`${compact ? 'p-1.5' : 'p-2'} bg-blue-50 dark:bg-blue-900/20 rounded-2xl shadow-inner animate-pulse`}>
-                <ArrowDownCircle className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.3)]`} />
+                <ArrowDownCircle className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-blue-600 dark:text-blue-400 shadow-[0_0_12px_rgba(59,130,246,0.3)]`} />
               </div>
             ) : (
               <div className={`${compact ? 'p-1.5' : 'p-2'} bg-green-50/30 dark:bg-green-900/10 rounded-2xl`}>
                 <CheckCircle2 className={`${compact ? 'w-5 h-5' : 'w-6 h-6'} text-green-300 dark:text-green-800/40`} />
               </div>
             )}
-            <span className={`mt-1 text-[8px] font-black uppercase tracking-tighter ${isHigh ? 'text-red-500' : isLow ? 'text-blue-500' : 'text-gray-300'}`}>
+            <span className={`mt-1 text-[8px] font-black uppercase tracking-tighter ${isHigh ? 'text-red-700 dark:text-red-400' : isLow ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg'}`}>
               {active.status}
             </span>
           </div>
@@ -323,7 +323,7 @@ export const BiomarkerList = React.memo(({
             {formatBiomarkerValue(active.value, precisionProfile)}
           </span>
           {showCharts && history.length > 1 && (
-            <div className={`flex items-center text-[10px] font-bold ${change > 0 ? 'text-red-500' : 'text-green-500'} opacity-80`}>
+            <div className={`flex items-center text-[10px] font-bold ${change > 0 ? 'text-red-700 dark:text-red-400' : 'text-green-700 dark:text-green-400'}`}>
               {change > 0 ? <ArrowUp className="w-2.5 h-2.5 mr-0.5" /> : <ArrowDown className="w-2.5 h-2.5 mr-0.5" />}
               {changeStr}
             </div>
@@ -352,13 +352,13 @@ export const BiomarkerList = React.memo(({
             <div className={`mt-auto pt-4 border-t border-gray-50 dark:border-dark-border flex items-center ${(showDate && showSource && marker.source.filename) ? 'justify-between' : 'justify-end'}`}>
               {showDate && (
                 <div className="flex flex-col">
-                  <span className="text-[9px] font-black text-gray-300 uppercase tracking-widest">{t('common.date')}</span>
+                  <span className="text-[9px] font-black text-muted-fg uppercase tracking-widest">{t('common.date')}</span>
                   <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{new Date(marker.source.date).toLocaleDateString(uiLocale())}</span>
                 </div>
               )}
               {showSource && marker.source.filename && (
                 <div className="flex flex-col text-right">
-                  <span className="text-[9px] font-black text-gray-300 uppercase tracking-widest">{t('common.source')}</span>
+                  <span className="text-[9px] font-black text-muted-fg uppercase tracking-widest">{t('common.source')}</span>
                   <span className="text-xs font-bold text-gray-700 dark:text-dark-text truncate max-w-[120px]">{marker.source.filename}</span>
                 </div>
               )}
@@ -398,7 +398,7 @@ export const BiomarkerList = React.memo(({
     const isHigh = status.includes('high') || status === 'h';
     const isLow = status.includes('low') || status === 'l';
 
-    const valueColorClass = isHigh ? 'text-red-600' : (isLow ? 'text-blue-600' : 'text-gray-900 dark:text-dark-text');
+    const valueColorClass = isHigh ? 'text-red-700 dark:text-red-400' : (isLow ? 'text-blue-600 dark:text-blue-400' : 'text-gray-900 dark:text-dark-text');
     const targetId = marker.definitionId;
     const isNavigable = !!targetId;
 
@@ -409,7 +409,7 @@ export const BiomarkerList = React.memo(({
             <div className="flex items-center">
               <h3 className={`font-bold text-gray-900 dark:text-dark-text truncate ${isNavigable ? 'hover:text-blue-600' : ''} leading-tight mr-2`}>{marker.displayName}</h3>
               {marker.isTelemetry && (
-                <div className="flex items-center justify-center p-1 mr-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-500 rounded-md" title="Telemetry/IoT Data">
+                <div className="flex items-center justify-center p-1 mr-1 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-md" title="Telemetry/IoT Data">
                   <Activity className="w-3.5 h-3.5" />
                 </div>
               )}
@@ -424,7 +424,7 @@ export const BiomarkerList = React.memo(({
                     e.stopPropagation(); 
                     setSelectedInfo(marker); 
                   }}
-                  className="p-1 text-blue-400 transition-colors hover:text-blue-600 shrink-0"
+                  className="p-1 text-blue-600 dark:text-blue-400 transition-colors hover:text-blue-600 shrink-0"
                 >
                   <Info className="w-4 h-4" />
                 </button>
@@ -437,7 +437,7 @@ export const BiomarkerList = React.memo(({
                     e.stopPropagation(); 
                     onDelete(marker.id); 
                   }}
-                  className="p-1 text-gray-300 transition-colors hover:text-red-500 shrink-0 ml-1"
+                  className="p-1 text-muted-fg transition-colors hover:text-red-500 shrink-0 ml-1"
                   title={t('common.delete')}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -449,13 +449,13 @@ export const BiomarkerList = React.memo(({
         
         <div className="w-full sm:w-24 shrink-0 flex items-center">
            {isHigh ? (
-              <ArrowUpCircle className="w-5 h-5 text-red-500 mr-2" />
+              <ArrowUpCircle className="w-5 h-5 text-red-700 dark:text-red-400 mr-2" />
             ) : isLow ? (
-              <ArrowDownCircle className="w-5 h-5 text-blue-500 mr-2" />
+              <ArrowDownCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
             ) : (
               <CheckCircle2 className="w-5 h-5 text-green-200 dark:text-green-800/30 mr-2" />
             )}
-           <span className={`text-[10px] font-bold uppercase tracking-wider ${isHigh ? 'text-red-600' : isLow ? 'text-blue-600' : 'text-gray-400'}`}>
+           <span className={`text-[10px] font-bold uppercase tracking-wider ${isHigh ? 'text-red-700 dark:text-red-400' : isLow ? 'text-blue-600 dark:text-blue-400' : 'text-muted-fg'}`}>
               {active.status}
            </span>
         </div>
@@ -463,15 +463,15 @@ export const BiomarkerList = React.memo(({
         <div className="w-full sm:w-32 shrink-0">
           <div className="flex items-baseline space-x-1">
              <span className={`text-xl font-black ${valueColorClass}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
-              <span className="text-[10px] font-bold text-gray-400">{formatUnit(active.unit)}</span>
+              <span className="text-[10px] font-bold text-muted-fg">{formatUnit(active.unit)}</span>
           </div>
         </div>
 
         <div className="w-full sm:w-40 shrink-0">
           {showReferenceRanges && (
             <div className="flex flex-col">
-              <span className="text-[9px] font-black text-gray-300 uppercase tracking-widest">{t('examination_detail.biomarkers.table.ref_range')}</span>
-              <span className="text-[10px] font-mono font-bold text-blue-500/70 dark:text-blue-400/60 leading-tight truncate">
+              <span className="text-[9px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.biomarkers.table.ref_range')}</span>
+              <span className="text-[10px] font-mono font-bold text-blue-700 dark:text-blue-400 leading-tight truncate">
                 {active.referenceRange.displayText}
               </span>
             </div>
@@ -499,8 +499,8 @@ export const BiomarkerList = React.memo(({
         ) : (
           showDate && (
             <div className="w-full sm:w-32 sm:ml-auto flex flex-col items-end shrink-0 sm:pr-4">
-               <span className="text-[9px] font-black text-gray-400 uppercase tracking-widest leading-none mb-1">{t('common.date')}</span>
-               <span className="text-xs font-bold text-gray-500 font-mono tracking-tight">{new Date(marker.source.date).toLocaleDateString(uiLocale())}</span>
+               <span className="text-[9px] font-black text-muted-fg uppercase tracking-widest leading-none mb-1">{t('common.date')}</span>
+               <span className="text-xs font-bold text-muted-fg font-mono tracking-tight">{new Date(marker.source.date).toLocaleDateString(uiLocale())}</span>
             </div>
           )
         )}
@@ -517,7 +517,7 @@ export const BiomarkerList = React.memo(({
       {groupName && (
         <div className="flex items-center space-x-4">
           <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
-          <h2 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.3em] whitespace-nowrap">
+          <h2 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.3em] whitespace-nowrap">
             {groupName}
           </h2>
           <div className="h-px flex-1 bg-gray-100 dark:bg-dark-border opacity-50"></div>
@@ -535,7 +535,7 @@ export const BiomarkerList = React.memo(({
               <tr>
                 <th 
                   onClick={() => requestSort('displayName')}
-                  className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
+                  className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
                 >
                   <div className="flex items-center">
                     {t('examination_detail.biomarkers.table.biomarker')}
@@ -544,7 +544,7 @@ export const BiomarkerList = React.memo(({
                 </th>
                 <th 
                   onClick={() => requestSort('value')}
-                  className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
+                  className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
                 >
                   <div className="flex items-center">
                     {t('examination_detail.biomarkers.table.measured_result')}
@@ -553,21 +553,21 @@ export const BiomarkerList = React.memo(({
                 </th>
                 <th 
                   onClick={() => requestSort('status')}
-                  className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
+                  className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
                 >
                   <div className="flex items-center">
                     {t('examination_detail.biomarkers.table.status')}
                     {renderSortIcon('status')}
                   </div>
                 </th>
-                <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.biomarkers.table.ref_range')}</th>
+                <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.biomarkers.table.ref_range')}</th>
                 {showCharts ? (
-                  <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest text-center">{t('examination_detail.biomarkers.table.trend')}</th>
+                  <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest text-center">{t('examination_detail.biomarkers.table.trend')}</th>
                 ) : (
                   showDate && (
                     <th 
                       onClick={() => requestSort('date')}
-                      className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
+                      className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest cursor-pointer hover:text-blue-600 transition-colors"
                     >
                       <div className="flex items-center">
                         {t('common.date')}
@@ -576,7 +576,7 @@ export const BiomarkerList = React.memo(({
                     </th>
                   )
                 )}
-                <th className="px-8 py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.biomarkers.table.details')}</th>
+                <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.biomarkers.table.details')}</th>
               </tr>
             </thead>
              <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
@@ -593,7 +593,7 @@ export const BiomarkerList = React.memo(({
                         <div className="flex items-center gap-2">
                             <span className={`text-sm font-bold text-gray-900 dark:text-dark-text ${mNavigable ? 'group-hover:text-blue-600' : ''} transition-colors whitespace-normal wrap-break-word leading-snug min-w-0 flex-1`}>{m.displayName}</span>
                             {m.isTelemetry && (
-                              <div className="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-500 rounded-sm p-0.5 shrink-0" title="Telemetry/IoT Data">
+                              <div className="bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-sm p-0.5 shrink-0" title="Telemetry/IoT Data">
                                 <Activity className="w-3 h-3" />
                               </div>
                             )}
@@ -602,30 +602,30 @@ export const BiomarkerList = React.memo(({
                                 <UnmappedBiomarkerMenu rawName={m.displayName} onRemapped={onRemapped} />
                               </div>
                             )}
-                            {m.info && <Info className="w-3.5 h-3.5 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }} />}
+                            {m.info && <Info className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" onClick={(e) => { e.stopPropagation(); setSelectedInfo(m); }} />}
                         </div>
                      </td>
                     <td className="px-8 py-5 whitespace-nowrap">
                        <div className="flex items-center space-x-1">
-                          <span className={`text-lg font-black ${isAbnormal(active.status) ? 'text-red-600' : 'text-blue-600 dark:text-blue-400'}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
-                           <span className="text-[10px] font-bold text-gray-400 lowercase">{formatUnit(active.unit)}</span>
+                          <span className={`text-lg font-black ${isAbnormal(active.status) ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>{formatBiomarkerValue(active.value, precisionProfile)}</span>
+                           <span className="text-[10px] font-bold text-muted-fg lowercase">{formatUnit(active.unit)}</span>
                        </div>
                     </td>
                     <td className="px-8 py-5 whitespace-nowrap">
                       <div className="flex items-center">
                         {active.status.toLowerCase().includes('high') || active.status.toLowerCase() === 'h' ? (
-                          <ArrowUpCircle className="w-4 h-4 text-red-500 mr-2" />
+                          <ArrowUpCircle className="w-4 h-4 text-red-700 dark:text-red-400 mr-2" />
                         ) : active.status.toLowerCase().includes('low') || active.status.toLowerCase() === 'l' ? (
-                          <ArrowDownCircle className="w-4 h-4 text-blue-500 mr-2" />
+                          <ArrowDownCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 mr-2" />
                         ) : (
                           <CheckCircle2 className="w-4 h-4 text-green-200 dark:text-green-800/30 mr-2" />
                         )}
-                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(active.status) ? (active.status.toLowerCase().includes('high') ? 'text-red-600' : 'text-blue-600') : 'text-gray-400'}`}>
+                        <span className={`text-[10px] font-bold uppercase tracking-wider ${isAbnormal(active.status) ? (active.status.toLowerCase().includes('high') ? 'text-red-700 dark:text-red-400' : 'text-blue-600 dark:text-blue-400') : 'text-muted-fg'}`}>
                           {active.status}
                         </span>
                       </div>
                     </td>
-                    <td className="px-8 py-5 whitespace-nowrap text-xs text-gray-400 font-bold font-mono tracking-tight">{active.referenceRange.displayText}</td>
+                    <td className="px-8 py-5 whitespace-nowrap text-xs text-muted-fg font-bold font-mono tracking-tight">{active.referenceRange.displayText}</td>
                     {showCharts ? (
                       <td className="px-8 py-5 whitespace-nowrap text-center">
                          <div className="h-10 w-24 mx-auto">
@@ -643,7 +643,7 @@ export const BiomarkerList = React.memo(({
                          </div>
                       </td>
                     ) : (
-                      showDate && <td className="px-8 py-5 whitespace-nowrap text-xs text-gray-400 font-bold font-mono">{new Date(m.source.date).toLocaleDateString(uiLocale())}</td>
+                      showDate && <td className="px-8 py-5 whitespace-nowrap text-xs text-muted-fg font-bold font-mono">{new Date(m.source.date).toLocaleDateString(uiLocale())}</td>
                     )}
                     <td className="px-8 py-5 whitespace-nowrap text-right">
                        <div className="flex items-center justify-end space-x-2">
@@ -655,7 +655,7 @@ export const BiomarkerList = React.memo(({
                                 e.stopPropagation(); 
                                 onDelete(m.id); 
                               }}
-                              className="p-1 text-gray-300 transition-colors hover:text-red-500 opacity-0 group-hover:opacity-100"
+                              className="p-1 text-muted-fg transition-colors hover:text-red-500 opacity-0 group-hover:opacity-100"
                               title={t('common.delete')}
                             >
                               <Trash2 className="w-4 h-4" />
@@ -681,13 +681,13 @@ export const BiomarkerList = React.memo(({
            <div className="flex bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border">
               <button 
                  onClick={() => handleDataModeChange('normalized')}
-                 className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeDataMode === 'normalized' ? 'bg-white dark:bg-dark-surface text-indigo-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                 className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeDataMode === 'normalized' ? 'bg-white dark:bg-dark-surface text-indigo-600 dark:text-indigo-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
               >
                  {t('biomarkers.data_modes.normalized')}
               </button>
               <button 
                  onClick={() => handleDataModeChange('raw')}
-                 className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeDataMode === 'raw' ? 'bg-white dark:bg-dark-surface text-amber-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                 className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${activeDataMode === 'raw' ? 'bg-white dark:bg-dark-surface text-amber-700 dark:text-amber-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
               >
                  {t('biomarkers.data_modes.raw')}
               </button>
@@ -703,7 +703,7 @@ export const BiomarkerList = React.memo(({
             {groupName && (
               <div className="flex items-center space-x-4">
                 <div className="h-px flex-1 bg-gray-200 dark:bg-dark-border"></div>
-                <h2 className="text-[10px] sm:text-sm font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.2em] whitespace-nowrap">
+                <h2 className="text-[10px] sm:text-sm font-black text-muted-fg dark:text-dark-muted uppercase tracking-[0.2em] whitespace-nowrap">
                   {groupName}
                 </h2>
                 <div className="h-px flex-1 bg-gray-200 dark:bg-dark-border"></div>
@@ -722,13 +722,13 @@ export const BiomarkerList = React.memo(({
           <div className="bg-white dark:bg-dark-surface w-full max-w-lg rounded-[2.5rem] shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300" onClick={e => e.stopPropagation()}>
             <div className="p-8 border-b border-gray-100 dark:border-dark-border flex items-center justify-between">
               <div className="flex items-center space-x-4">
-                <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl shadow-inner"><Info className="w-6 h-6 text-blue-600" /></div>
+                <div className="p-3 bg-blue-50 dark:bg-blue-900/30 rounded-2xl shadow-inner"><Info className="w-6 h-6 text-blue-600 dark:text-blue-400" /></div>
                 <div>
                   <h3 className="text-xl font-black text-brand-navy dark:text-dark-text tracking-tight">{selectedInfo.displayName}</h3>
-                  <p className="text-[10px] text-gray-400 font-mono font-black uppercase tracking-widest">{selectedInfo.slug || 'Clinical Parameter'}</p>
+                  <p className="text-[10px] text-muted-fg font-mono font-black uppercase tracking-widest">{selectedInfo.slug || 'Clinical Parameter'}</p>
                 </div>
               </div>
-              <button onClick={() => setSelectedInfo(null)} className="p-2 hover:bg-gray-100 rounded-full transition-colors"><X className="w-6 h-6 text-gray-300" /></button>
+              <button onClick={() => setSelectedInfo(null)} className="p-2 hover:bg-gray-100 rounded-full transition-colors"><X className="w-6 h-6 text-muted-fg" /></button>
             </div>
             <div
               role="region"
@@ -751,7 +751,7 @@ export const BiomarkerList = React.memo(({
               {!selectedInfo.info && (
                 <div className="text-center py-10">
                    <AlertCircle className="w-12 h-12 text-gray-200 mx-auto mb-4" />
-                   <p className="text-gray-400 font-bold uppercase tracking-widest text-xs">{t('biomarkers.no_clinical_info')}</p>
+                   <p className="text-muted-fg font-bold uppercase tracking-widest text-xs">{t('biomarkers.no_clinical_info')}</p>
                 </div>
               )}
             </div>

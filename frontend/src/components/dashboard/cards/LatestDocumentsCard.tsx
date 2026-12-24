@@ -36,7 +36,7 @@ export const LatestDocumentsCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button 
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -47,12 +47,12 @@ export const LatestDocumentsCard = React.forwardRef((props: any, ref: any) => {
           to="/documents"
           title={t('dashboard.cards.latest_documents')}
           titleClassName="text-lg font-bold text-gray-900 dark:text-dark-text"
-          icon={<FileText className="w-5 h-5 text-indigo-500" />}
+          icon={<FileText className="w-5 h-5 text-indigo-600" />}
         />
         <div className="flex items-center space-x-2">
           <button 
             onClick={toggleViewMode}
-            className="p-1.5 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg transition-colors text-gray-400 hover:text-blue-500"
+            className="p-1.5 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg transition-colors text-muted-fg hover:text-blue-500"
             title={viewMode === 'list' ? 'Switch to Grid' : 'Switch to List'}
           >
             {viewMode === 'list' ? <Grid className="w-4 h-4" /> : <List className="w-4 h-4" />}
@@ -72,17 +72,17 @@ export const LatestDocumentsCard = React.forwardRef((props: any, ref: any) => {
                 >
                   <div className="w-10 h-10 rounded-lg bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border flex items-center justify-center mr-3 shadow-xs group-hover/item:border-blue-200">
                     {doc.filename.match(/\.(png|jpe?g|webp|gif|bmp)$/i) ? (
-                      <ImageIcon className="w-5 h-5 text-blue-500" />
+                      <ImageIcon className="w-5 h-5 text-blue-600" />
                     ) : (
-                      <FileText className="w-5 h-5 text-gray-400" />
+                      <FileText className="w-5 h-5 text-muted-fg" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{doc.filename}</p>
-                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-tight">{doc.entities?.document_category || 'Document'}</p>
+                    <p className="text-[10px] text-muted-fg uppercase font-bold tracking-tight">{doc.entities?.document_category || 'Document'}</p>
                   </div>
                   <div className="ml-3 text-right">
-                    <p className="text-[10px] text-gray-400 font-bold">{new Date(doc.created_at).toLocaleDateString(uiLocale())}</p>
+                    <p className="text-[10px] text-muted-fg font-bold">{new Date(doc.created_at).toLocaleDateString(uiLocale())}</p>
                   </div>
                 </div>
               ))}
@@ -103,15 +103,15 @@ export const LatestDocumentsCard = React.forwardRef((props: any, ref: any) => {
                      )}
                    </div>
                    <p className="text-[11px] font-bold text-gray-900 dark:text-dark-text truncate">{doc.filename}</p>
-                   <p className="text-[9px] text-gray-400 font-bold uppercase truncate">{doc.entities?.document_category || 'Document'}</p>
+                   <p className="text-[9px] text-muted-fg font-bold uppercase truncate">{doc.entities?.document_category || 'Document'}</p>
                 </div>
               ))}
             </div>
           )
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center opacity-40 py-8">
-            <FileText className="w-12 h-12 text-gray-300 dark:text-dark-muted mb-2" />
-            <p className="text-sm font-bold text-gray-500 dark:text-dark-muted">{t('dashboard.status.no_documents')}</p>
+          <div className="flex-1 flex flex-col items-center justify-center py-8">
+            <FileText className="w-12 h-12 text-muted-fg dark:text-dark-muted mb-2" />
+            <p className="text-sm font-bold text-muted-fg dark:text-dark-muted">{t('dashboard.status.no_documents')}</p>
           </div>
         )}
       </div>

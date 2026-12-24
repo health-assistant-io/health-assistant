@@ -360,7 +360,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           'seed_sources.subtitle',
           'Import curated health content from files, Git repositories or registries. Every pack is verified and approved before it changes the catalog.',
         )}
-        icon={<DatabaseZap className="w-8 h-8 text-blue-500" />}
+        icon={<DatabaseZap className="w-8 h-8 text-blue-600" />}
       />
 
       {(canManage || isSystemAdmin) && (
@@ -455,7 +455,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         >
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+              <tr className="text-left text-xs uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                 <th className="px-4 py-3">{t('seed_sources.col_kind', 'Kind')}</th>
                 <th className="px-4 py-3">{t('seed_sources.col_source', 'Source')}</th>
                 <th className="px-4 py-3">{t('seed_sources.col_version', 'Version')}</th>
@@ -493,7 +493,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                   >
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1.5 capitalize">
-                        <Icon className="h-4 w-4 text-gray-400" aria-hidden />
+                        <Icon className="h-4 w-4 text-muted-fg" aria-hidden />
                         {source.kind}
                       </span>
                     </td>
@@ -501,7 +501,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                       <code className="block font-mono text-xs break-all text-gray-800 dark:text-dark-text">
                         {source.uri ?? '—'}
                       </code>
-                      <span className="text-xs text-gray-500 dark:text-dark-muted">
+                      <span className="text-xs text-muted-fg dark:text-dark-muted">
                         {[source.ref_spec, source.subpath].filter(Boolean).join(' · ') || '—'}
                       </span>
                       {source.operator_import && (
@@ -509,14 +509,14 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                           <Badge variant="warning">
                             {t('seed_sources.operator_import_badge', 'Operator import')}
                           </Badge>
-                          <span className="text-xs text-gray-500 dark:text-dark-muted">
+                          <span className="text-xs text-muted-fg dark:text-dark-muted">
                             {t('seed_sources.operator_license', 'Licence')}:{' '}
                             {version?.pack_license ?? '—'}
                           </span>
                         </span>
                       )}
                       {source.last_error && (
-                        <span className="mt-1 flex items-start gap-1 text-xs text-red-600 dark:text-red-400">
+                        <span className="mt-1 flex items-start gap-1 text-xs text-red-700 dark:text-red-400">
                           <Ban className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
                           {source.last_error}
                         </span>
@@ -531,7 +531,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                             </span>
                           )}
                           {notices.length > 0 && (
-                            <ul className="list-disc pl-4 text-xs text-gray-500 dark:text-dark-muted">
+                            <ul className="list-disc pl-4 text-xs text-muted-fg dark:text-dark-muted">
                               {notices.slice(0, 5).map((notice, index) => (
                                 <li key={index}>{noticeLabel(notice)}</li>
                               ))}
@@ -556,11 +556,11 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                           )}
                         </div>
                       ) : (
-                        <span className="text-xs text-gray-400">—</span>
+                        <span className="text-xs text-muted-fg">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <code className="font-mono text-xs text-gray-500 dark:text-dark-muted">
+                      <code className="font-mono text-xs text-muted-fg dark:text-dark-muted">
                         {shortDigest(digest)}
                       </code>
                     </td>
@@ -605,7 +605,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                             </Badge>
                           )}
                           {source.last_check_at && (
-                            <span className="mt-1 block text-xs text-gray-400">
+                            <span className="mt-1 block text-xs text-muted-fg">
                               {t('seed_sources.last_check', 'checked')}{' '}
                               {formatTimestamp(new Date(source.last_check_at))}
                             </span>
@@ -629,7 +629,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                               </Button>
                             )
                           ) : (
-                            <span className="inline-block max-w-60 text-right text-xs text-gray-500 dark:text-dark-muted">
+                            <span className="inline-block max-w-60 text-right text-xs text-muted-fg dark:text-dark-muted">
                               {t(
                                 'seed_sources.snapshot_discovery_only',
                                 'Discovery only — not installable in this build.',
@@ -806,7 +806,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           }
         }}
         title={t('seed_sources.check_updates_title', 'Check for updates')}
-        headerIcon={<Search className="h-5 w-5 text-blue-500" />}
+        headerIcon={<Search className="h-5 w-5 text-blue-600" />}
       >
         <ScrollRegion
           label={t('a11y.seed_update_dialog')}
@@ -854,7 +854,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
             >
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+                  <tr className="text-left text-xs uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                     <th className="px-3 py-2">{t('seed_sources.col_version', 'Version')}</th>
                     <th className="px-3 py-2">{t('seed_sources.col_digest', 'Digest')}</th>
                     <th className="px-3 py-2">{t('seed_sources.col_status', 'Status')}</th>
@@ -871,7 +871,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
                     >
                       <td className="px-3 py-2">
                         <span className="block font-medium">{candidate.tag}</span>
-                        <span className="text-xs text-gray-500 dark:text-dark-muted">
+                        <span className="text-xs text-muted-fg dark:text-dark-muted">
                           {candidate.pack_id ?? '—'} v{candidate.version ?? '—'}
                         </span>
                       </td>
@@ -929,7 +929,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
             </ul>
           )}
           {updateCheck?.truncated && (
-            <p className="text-xs text-gray-500 dark:text-dark-muted">
+            <p className="text-xs text-muted-fg dark:text-dark-muted">
               {t(
                 'seed_sources.truncated',
                 'Only the newest candidates are shown; re-check after pinning.',

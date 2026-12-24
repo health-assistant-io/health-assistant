@@ -186,18 +186,18 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
               <div className="flex flex-wrap items-center gap-8">
                 {formattedDate && (
                   <div className="flex items-center space-x-3">
-                    <div className="p-2.5 bg-gray-50 dark:bg-dark-bg rounded-xl text-gray-400"><Calendar className="w-5 h-5" /></div>
+                    <div className="p-2.5 bg-gray-50 dark:bg-dark-bg rounded-xl text-muted-fg"><Calendar className="w-5 h-5" /></div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest leading-none mb-1">{t('common.date')}</span>
+                      <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest leading-none mb-1">{t('common.date')}</span>
                       <span className="text-base font-black text-gray-900 dark:text-dark-text leading-none">{formattedDate}</span>
                     </div>
                   </div>
                 )}
                 {time && (
                   <div className="flex items-center space-x-3">
-                    <div className="p-2.5 bg-gray-50 dark:bg-dark-bg rounded-xl text-gray-400"><Clock className="w-5 h-5" /></div>
+                    <div className="p-2.5 bg-gray-50 dark:bg-dark-bg rounded-xl text-muted-fg"><Clock className="w-5 h-5" /></div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest leading-none mb-1">{t('common.time')}</span>
+                      <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest leading-none mb-1">{t('common.time')}</span>
                       <span className="text-base font-black text-gray-900 dark:text-dark-text leading-none">{time}</span>
                     </div>
                   </div>
@@ -208,7 +208,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
                       {status.icon ? <status.icon className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest leading-none mb-1">{t('common.status')}</span>
+                      <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest leading-none mb-1">{t('common.status')}</span>
                       <span className="text-base font-black text-gray-900 dark:text-dark-text leading-none uppercase tracking-tight">{status.label}</span>
                     </div>
                   </div>
@@ -222,8 +222,8 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
                 {fields.map((field, idx) => (
                   <div key={idx} className={`${field.fullWidth ? 'col-span-1 sm:col-span-2' : 'col-span-1'} group`}>
                     <div className="flex items-center space-x-2 mb-2 px-1">
-                      {field.icon && <field.icon className={`w-3.5 h-3.5 ${field.color || 'text-gray-400'}`} />}
-                      <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">
+                      {field.icon && <field.icon className={`w-3.5 h-3.5 ${field.color || 'text-muted-fg'}`} />}
+                      <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">
                         {field.label}
                       </span>
                     </div>
@@ -238,8 +238,8 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
             {/* Description Section */}
             {description && (
               <div className="space-y-4">
-                <h4 className="flex items-center space-x-2 text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest px-1">
-                  <Info className="w-4 h-4 text-blue-500" />
+                <h4 className="flex items-center space-x-2 text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest px-1">
+                  <Info className="w-4 h-4 text-blue-600" />
                   <span>{descriptionLabel || t('common.info')}</span>
                 </h4>
                 <div className="p-8 bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs">
@@ -254,7 +254,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-2">
                 {tags.map((tag, idx) => (
-                  <span key={idx} className="flex items-center space-x-1.5 px-3 py-1.5 bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted rounded-xl text-[10px] font-black uppercase tracking-widest border border-gray-200 dark:border-dark-border">
+                  <span key={idx} className="flex items-center space-x-1.5 px-3 py-1.5 bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted rounded-xl text-[10px] font-black uppercase tracking-widest border border-gray-200 dark:border-dark-border">
                     <Tag className="w-3 h-3" />
                     <span>{tag}</span>
                   </span>

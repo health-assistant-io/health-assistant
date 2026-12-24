@@ -52,7 +52,7 @@ export const ObservationView: React.FC<InstanceViewProps<Observation>> = ({
 
   if (loading && biomarkers.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full text-gray-400">
+      <div className="flex items-center justify-center h-full text-muted-fg">
         {t('common.loading', 'Loading…')}
       </div>
     );
@@ -61,8 +61,8 @@ export const ObservationView: React.FC<InstanceViewProps<Observation>> = ({
   if (biomarkers.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center">
-        <Activity className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
-        <p className="text-sm text-gray-400">
+        <Activity className="w-8 h-8 text-muted-fg mb-2" />
+        <p className="text-sm text-muted-fg">
           {t('instances.no_matches', 'No matches')}
         </p>
       </div>
@@ -82,8 +82,8 @@ export const ObservationView: React.FC<InstanceViewProps<Observation>> = ({
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center">
-            <Activity className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
-            <p className="text-sm text-gray-400">
+            <Activity className="w-8 h-8 text-muted-fg mb-2" />
+            <p className="text-sm text-muted-fg">
               {t('instances.no_matches', 'No matches')}
             </p>
           </div>

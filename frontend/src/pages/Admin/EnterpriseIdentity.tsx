@@ -26,7 +26,7 @@ function EnterpriseIdentity() {
       />
 
       {!tenant ? (
-        <p className="text-sm text-gray-500 dark:text-dark-muted">
+        <p className="text-sm text-muted-fg dark:text-dark-muted">
           {t('enterprise.no_tenant', 'No tenant context is available.')}
         </p>
       ) : (

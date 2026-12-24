@@ -257,7 +257,7 @@ export const AnatomyExplorer: React.FC = () => {
 
         {/* Category filters */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest mr-1">
+          <span className="text-[10px] font-black uppercase text-muted-fg tracking-widest mr-1">
             {t('anatomy.filters')}:
           </span>
           {CATEGORY_FILTERS.map((cat) => {
@@ -271,7 +271,7 @@ export const AnatomyExplorer: React.FC = () => {
                 className={`px-2.5 py-1 text-[10px] font-bold rounded-full transition-all ${
                   isActive
                     ? 'text-white'
-                    : 'bg-gray-100 dark:bg-dark-bg text-gray-400 hover:bg-gray-200 dark:hover:bg-dark-border'
+                    : 'bg-gray-100 dark:bg-dark-bg text-muted-fg hover:bg-gray-200 dark:hover:bg-dark-border'
                 }`}
                 style={isActive ? { background: CATEGORY_COLORS[cat] } : {}}
               >
@@ -283,7 +283,7 @@ export const AnatomyExplorer: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveCategories(new Set())}
-              className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-red-500 ml-1"
+              className="flex items-center gap-1 text-[10px] text-muted-fg hover:text-red-500 ml-1"
             >
               <X className="w-3 h-3" />
               {t('anatomy.clear')}
@@ -296,7 +296,7 @@ export const AnatomyExplorer: React.FC = () => {
           {/* Left: body map */}
           <div className="w-[240px] shrink-0 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl p-4 flex flex-col items-center">
             <div className="flex items-center justify-between w-full mb-3 gap-2">
-              <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest">
+              <p className="text-[10px] font-black uppercase text-muted-fg tracking-widest">
                 {t('anatomy.body_map')}
               </p>
               <select
@@ -337,10 +337,10 @@ export const AnatomyExplorer: React.FC = () => {
             ) : notFoundSlug ? (
               <div className="h-full flex flex-col items-center justify-center text-center">
                 <Activity className="w-16 h-16 text-gray-200 dark:text-dark-border mb-4" />
-                <p className="text-lg font-bold text-gray-400">
+                <p className="text-lg font-bold text-muted-fg">
                   {t('anatomy.no_selection_title')}
                 </p>
-                <p className="text-sm text-gray-300 mt-1">“{notFoundSlug}”</p>
+                <p className="text-sm text-muted-fg mt-1">“{notFoundSlug}”</p>
               </div>
             ) : (
               <LandingOverview
@@ -423,7 +423,7 @@ const LandingOverview: React.FC<LandingOverviewProps> = ({
       </div>
 
       <div>
-        <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest mb-3">
+        <p className="text-[10px] font-black uppercase text-muted-fg tracking-widest mb-3">
           {t('anatomy.systems')}
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -442,7 +442,7 @@ const LandingOverview: React.FC<LandingOverviewProps> = ({
                   {sys.name}
                 </span>
               </div>
-              <span className="text-[9px] text-gray-400 uppercase tracking-tight shrink-0">
+              <span className="text-[9px] text-muted-fg uppercase tracking-tight shrink-0">
                 {sys.class_concept_name ?? sys.category}
               </span>
             </button>

@@ -36,12 +36,12 @@ function TenantSwitchBanner() {
   };
 
   return (
-    <div className="bg-amber-500 text-white shadow-xs print:hidden shrink-0">
+    <div className="bg-amber-700 text-white shadow-xs print:hidden shrink-0">
       <div className="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span className="text-sm font-semibold truncate">{t('common.viewing_tenant')}<strong>{scopedTenant?.name ?? 'unknown'}</strong>
-            <span className="hidden sm:inline opacity-80"> — exit to return to system admin view.</span>
+            <span className="hidden sm:inline"> — exit to return to system admin view.</span>
           </span>
         </div>
         <button

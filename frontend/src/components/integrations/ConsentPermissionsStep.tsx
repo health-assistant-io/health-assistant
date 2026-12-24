@@ -176,7 +176,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
 
   if (loading) {
     return (
-      <div data-testid="consent-permissions-step" role="status" aria-live="polite" className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+      <div data-testid="consent-permissions-step" role="status" aria-live="polite" className="py-8 text-center text-sm text-muted-fg">
         {t('integrationCatalog.flow.permissionsLoading', 'Loading permissions…')}
       </div>
     );
@@ -209,13 +209,13 @@ const ConsentPermissionsStep: React.FC<Props> = ({
         <h3 id="consent-permissions-heading" className="text-base font-semibold text-gray-900 dark:text-white">
           {t('integrationCatalog.flow.permissionsTitle', 'Permissions')}
         </h3>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <p className="mt-1 text-sm text-muted-fg">
           {t(
             'integrationCatalog.flow.permissionsIntro',
             'Permissions come from the bundled integration definition, never from catalog display text.',
           )}
         </p>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400" data-testid="consent-version-line">
+        <p className="mt-1 text-xs text-muted-fg" data-testid="consent-version-line">
           {payload?.version
             ? t('integrationCatalog.flow.versionLine', 'Version {{version}}', { version: payload.version })
             : null}
@@ -258,7 +258,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
           </h4>
         </div>
         {capabilities.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-gray-500 dark:text-gray-400">
+          <p className="px-4 py-4 text-sm text-muted-fg">
             {t('integrationCatalog.flow.noCapabilities', 'This integration declares no extra access.')}
           </p>
         ) : (
@@ -281,7 +281,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white">{label}</p>
-                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{description}</p>
+                    <p className="mt-0.5 text-xs text-muted-fg">{description}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
                       <span
                         data-testid={`permission-decision-${capability}`}
@@ -296,7 +296,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
                           : t('integrationCatalog.flow.permissionDenied', 'Denied')}
                       </span>
                       {kept && (
-                        <span className="text-gray-500 dark:text-gray-400">
+                        <span className="text-muted-fg">
                           {t(
                             'integrationCatalog.flow.permissionKept',
                             'Carried over from a previous grant',
@@ -304,7 +304,7 @@ const ConsentPermissionsStep: React.FC<Props> = ({
                         </span>
                       )}
                       {deniedBefore && (
-                        <span className="text-red-600 dark:text-red-400">
+                        <span className="text-red-700 dark:text-red-400">
                           {t('integrationCatalog.flow.permissionPreviouslyDenied', 'Previously denied')}
                         </span>
                       )}

@@ -814,13 +814,13 @@ function Dashboard() {
               className="w-full sm:w-auto flex items-center justify-between sm:justify-start space-x-2 px-4 py-2.5 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xs hover:bg-gray-50 dark:hover:bg-dark-bg transition-all active:scale-95"
             >
               <span className="text-sm font-bold text-gray-700 dark:text-dark-text truncate">{activeLayout?.name || t('dashboard.loading_layout')} </span>
-              <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isLayoutMenuOpen ? 'rotate-180' : ''}`} />
+              <ChevronDown className={`w-4 h-4 text-muted-fg transition-transform ${isLayoutMenuOpen ? 'rotate-180' : ''}`} />
             </button>
             
             {isLayoutMenuOpen && (
               <div className="absolute left-0 mt-2 w-56 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-xl z-50 py-2">
                 <div className="px-4 py-2 border-b border-gray-50 dark:border-dark-border">
-                  <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">{t('dashboard.your_layouts')}</p>
+                  <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-wider">{t('dashboard.your_layouts')}</p>
                 </div>
                 {layoutsList.map((l) => (
                   <div key={l.id} className={`flex items-center justify-between w-full px-4 py-2 text-sm transition-colors ${activeLayout?.id === l.id ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 font-semibold' : 'text-gray-700 dark:text-dark-text hover:bg-gray-50 dark:hover:bg-dark-border'}`}>
@@ -832,7 +832,7 @@ function Dashboard() {
                     </button>
                     <button 
                       onClick={(e) => { e.stopPropagation(); setDefaultLayout(l.id); }}
-                      className={`ml-2 p-1 rounded-md transition-colors ${l.is_default ? 'text-yellow-400 hover:text-yellow-500' : 'text-gray-300 hover:text-gray-500 dark:text-dark-muted dark:hover:text-gray-300'}`}
+                      className={`ml-2 p-1 rounded-md transition-colors ${l.is_default ? 'text-yellow-700 dark:text-yellow-400 hover:text-yellow-500' : 'text-muted-fg hover:text-fg dark:text-dark-muted dark:hover:text-gray-300'}`}
                       title={l.is_default ? t('dashboard.default_label') : t('dashboard.set_as_default')}
                     >
                       <Star className={`w-4 h-4 ${l.is_default ? 'fill-current' : ''}`} />
@@ -842,28 +842,28 @@ function Dashboard() {
                 <div className="border-t border-gray-50 dark:border-dark-border mt-2 pt-2">
                   <button 
                     onClick={() => generateAndSaveSmartLayout('overview')}
-                    className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
+                    className="w-full text-left px-4 py-2 text-sm text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
                     <span>{t('dashboard.generate_smart_overview')}</span>
                   </button>
                   <button 
                     onClick={() => generateAndSaveSmartLayout('vitals')}
-                    className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
+                    className="w-full text-left px-4 py-2 text-sm text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
                     <span>{t('dashboard.generate_smart_vitals')}</span>
                   </button>
                   <button 
                     onClick={() => generateAndSaveSmartLayout('clinical')}
-                    className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
+                    className="w-full text-left px-4 py-2 text-sm text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
                     <span>{t('dashboard.generate_smart_clinical')}</span>
                   </button>
                   <button 
                     onClick={() => generateAndSaveSmartLayout('compact')}
-                    className="w-full text-left px-4 py-2 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
+                    className="w-full text-left px-4 py-2 text-sm text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors flex items-center space-x-2"
                   >
                     <Zap className="w-4 h-4" />
                     <span>{t('dashboard.generate_smart_compact')}</span>
@@ -892,7 +892,7 @@ function Dashboard() {
                   {layoutsList.length > 1 && (
                     <button 
                       onClick={deleteCurrentLayout}
-                      className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors flex items-center space-x-2"
+                      className="w-full text-left px-4 py-2 text-sm text-red-700 dark:text-red-400 hover:bg-red-50 transition-colors flex items-center space-x-2"
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>{t('dashboard.delete_current')}</span>
@@ -931,7 +931,7 @@ function Dashboard() {
                 </div>
                 <button 
                   onClick={saveCurrentLayout}
-                  className="shrink-0 flex items-center space-x-2 px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-200/50 dark:shadow-none active:scale-95"
+                  className="shrink-0 flex items-center space-x-2 px-6 py-2.5 bg-emerald-700 text-white rounded-xl font-bold text-sm hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-200/50 dark:shadow-none active:scale-95"
                 >
                   <Save className="w-4 h-4" />
                   <span className="hidden xs:inline">{t('dashboard.save_layout')}</span>
@@ -940,7 +940,7 @@ function Dashboard() {
             )}
             <button 
               onClick={() => setIsEditMode(!isEditMode)}
-              className={`shrink-0 p-2.5 rounded-xl transition-all shadow-xs border ${isEditMode ? 'bg-orange-600 text-white border-orange-700' : 'bg-white dark:bg-dark-surface hover:bg-gray-50 dark:hover:bg-dark-border text-gray-500 dark:text-dark-muted border-gray-200 dark:border-dark-border'}`}
+              className={`shrink-0 p-2.5 rounded-xl transition-all shadow-xs border ${isEditMode ? 'bg-orange-700 text-white border-orange-700' : 'bg-white dark:bg-dark-surface hover:bg-gray-50 dark:hover:bg-dark-border text-muted-fg dark:text-dark-muted border-gray-200 dark:border-dark-border'}`}
               title={t('dashboard.edit_layout')}
             >
               <Settings className="w-5 h-5" />

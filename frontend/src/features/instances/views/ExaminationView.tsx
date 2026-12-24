@@ -108,7 +108,7 @@ export const ExaminationView: React.FC<InstanceViewProps<Examination>> = ({
 
   if (loading && items.length === 0) {
     return (
-      <div className="flex items-center justify-center h-full text-gray-400">
+      <div className="flex items-center justify-center h-full text-muted-fg">
         {t('common.loading', 'Loading…')}
       </div>
     );
@@ -193,7 +193,7 @@ export const ExaminationView: React.FC<InstanceViewProps<Examination>> = ({
           <div className="flex flex-col h-full min-h-0">
             {/* Preview toolbar: the explicit select→add affordance */}
             <div className="shrink-0 flex items-center justify-between gap-2 px-6 py-3 border-b border-gray-100 dark:border-dark-border">
-              <span className="text-xs font-bold uppercase tracking-widest text-gray-400">
+              <span className="text-xs font-bold uppercase tracking-widest text-muted-fg">
                 {t('instances.preview', 'Preview')}
               </span>
               <button
@@ -228,8 +228,8 @@ export const ExaminationView: React.FC<InstanceViewProps<Examination>> = ({
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-center">
-            <Inbox className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
-            <p className="text-sm text-gray-400">
+            <Inbox className="w-8 h-8 text-muted-fg mb-2" />
+            <p className="text-sm text-muted-fg">
               {t('instances.preview_empty', 'Select a record to preview')}
             </p>
           </div>

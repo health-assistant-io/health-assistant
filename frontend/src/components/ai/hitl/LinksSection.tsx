@@ -136,22 +136,22 @@ export const LinksSection: React.FC<LinksSectionProps> = ({
 
   return (
     <div className={`space-y-2 ${className}`}>
-      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500">
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-fg">
         <Link2 className="w-3.5 h-3.5" />
         {labelText}
       </div>
 
       {loading ? (
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-muted-fg">
           {t('common.loading', 'Loading…')}
         </p>
       ) : error ? (
-        <p className="text-xs text-red-500">
+        <p className="text-xs text-red-700 dark:text-red-400">
           {t('ai_chat.hitl.links.error', 'Could not load link schema.') }
         </p>
       ) : isReadOnly ? (
         value.length === 0 ? (
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-muted-fg">
             {t('ai_chat.hitl.links.none', 'No related items.')}
           </p>
         ) : (
@@ -161,13 +161,13 @@ export const LinksSection: React.FC<LinksSectionProps> = ({
                 key={`${sel.type}:${sel.id}:${sel.relation ?? ''}:${idx}`}
                 className="flex items-center gap-1.5 rounded-full border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 pl-2.5 pr-2 py-1 text-xs"
               >
-                <span className="text-[10px] font-bold uppercase tracking-wide text-blue-500 shrink-0">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-blue-600 shrink-0">
                   {sel.relation ?? ''}
                 </span>
                 <span className="text-gray-700 dark:text-gray-200 truncate max-w-56">
                   {sel.label}
                 </span>
-                <span className="text-[10px] text-gray-400 uppercase">
+                <span className="text-[10px] text-muted-fg uppercase">
                   {sel.type}
                 </span>
               </li>
@@ -175,7 +175,7 @@ export const LinksSection: React.FC<LinksSectionProps> = ({
           </ul>
         )
       ) : allowedTypes.length === 0 ? (
-        <p className="text-xs text-gray-400">
+        <p className="text-xs text-muted-fg">
           {t('ai_chat.hitl.links.no_destinations', 'No link destinations available.') }
         </p>
       ) : (

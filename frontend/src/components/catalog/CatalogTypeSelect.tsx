@@ -78,14 +78,14 @@ export const CatalogTypeSelect: React.FC<CatalogTypeSelectProps> = ({
         {active && <DynamicIcon icon={active.ui.icon} className="w-4 h-4 shrink-0" />}
         <span className="flex-1 truncate text-left font-medium capitalize">{label}</span>
         <ChevronDown
-          className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-muted-fg shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
       {open && (
         <div className="absolute z-dropdown mt-1 w-60 max-w-[80vw] rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg">
           <div className="relative p-2 border-b border-gray-100 dark:border-gray-700">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-fg" />
             <input
               autoFocus
               value={q}
@@ -96,7 +96,7 @@ export const CatalogTypeSelect: React.FC<CatalogTypeSelectProps> = ({
           </div>
           <div className="max-h-72 overflow-auto">
             {filtered.length === 0 && !(allowAll && !q.trim()) ? (
-              <p className="px-3 py-2 text-xs text-gray-400">
+              <p className="px-3 py-2 text-xs text-muted-fg">
                 {t('catalogs.no_items', 'No items found.')}
               </p>
             ) : (

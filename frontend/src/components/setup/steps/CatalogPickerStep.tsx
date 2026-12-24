@@ -163,7 +163,7 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
 
   if (loading) {
     return (
-      <div className="py-8 text-center text-sm text-gray-500 dark:text-dark-muted">
+      <div className="py-8 text-center text-sm text-muted-fg dark:text-dark-muted">
         {t('common.loading', 'Loading…')}
       </div>
     );
@@ -173,9 +173,9 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
     <div className="space-y-4">
       <div className="flex items-start gap-3">
         {step.completed ? (
-          <CheckCircle2 className="w-6 h-6 text-green-500 shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-6 h-6 text-green-700 dark:text-green-400 shrink-0 mt-0.5" />
         ) : (
-          <PackageCheck className="w-6 h-6 text-blue-500 shrink-0 mt-0.5" />
+          <PackageCheck className="w-6 h-6 text-blue-600 shrink-0 mt-0.5" />
         )}
         <div className="flex-1">
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text">{title}</h3>
@@ -317,7 +317,7 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
       {ROLE_ORDER.map((role) =>
         grouped[role].length === 0 ? null : (
           <div key={role} className="space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-dark-muted">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
               {t(`seed_sources.catalog.role_${role}`, role)}
             </div>
             {grouped[role].map((source) => {
@@ -331,7 +331,7 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
                     <div className="font-medium truncate text-brand-navy dark:text-dark-text">
                       {current?.pack_id ?? source.uri ?? source.kind}
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-dark-muted">
+                    <div className="text-xs text-muted-fg dark:text-dark-muted">
                       {current?.pack_version ?? '—'}
                       {current?.digest ? ` · ${current.digest.slice(0, 12)}…` : ''}
                     </div>
@@ -339,8 +339,8 @@ export const CatalogPickerStep: React.FC<CatalogPickerStepProps> = ({
                   <span
                     className={`text-xs font-medium ${
                       source.current_version_id
-                        ? 'text-green-600 dark:text-green-400'
-                        : 'text-gray-400 dark:text-dark-muted'
+                        ? 'text-green-700 dark:text-green-400'
+                        : 'text-muted-fg dark:text-dark-muted'
                     }`}
                   >
                     {source.current_version_id

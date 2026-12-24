@@ -86,7 +86,7 @@ export const AgentSettings: React.FC<AgentSettingsProps> = ({ scope, tenantId, u
               className="w-16 px-2 py-1 text-center border border-gray-300 dark:border-dark-border rounded-md bg-white dark:bg-dark-surface dark:text-white"
             />
           </div>
-          <p id={hintId} className="mt-1 text-xs text-gray-500">
+          <p id={hintId} className="mt-1 text-xs text-muted-fg">
             {t('admin.agent_recommended')}
           </p>
         </div>

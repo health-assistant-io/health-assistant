@@ -150,7 +150,7 @@ export const AnatomyGraphView: React.FC<Props> = ({
   if (nodes.length === 0) {
     return (
       <div className={`w-full h-full flex items-center justify-center ${className}`}>
-        <p className="text-sm text-gray-300">{t('anatomy.graph_empty')}</p>
+        <p className="text-sm text-muted-fg">{t('anatomy.graph_empty')}</p>
       </div>
     );
   }

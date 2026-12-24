@@ -107,7 +107,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
   };
 
   if (loading) {
-    return <div className="py-10 text-center text-sm text-gray-500">{t('settings.cost_loading')}</div>;
+    return <div className="py-10 text-center text-sm text-muted-fg">{t('settings.cost_loading')}</div>;
   }
 
   return (
@@ -120,7 +120,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
               {isGlobal ? t('settings.cost_scope_global') : t('settings.cost_scope_tenant')}
             </span>
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-gray-500">
+          <p className="mt-1 max-w-2xl text-sm text-muted-fg">
             {t('settings.cost_intro')}
           </p>
         </div>
@@ -128,13 +128,13 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
           <div className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">
             {usd(totals.cost)}
           </div>
-          <div className="text-xs text-gray-500">
+          <div className="text-xs text-muted-fg">
             {totals.priced} priced · {totals.unpriced} unpriced
           </div>
         </div>
       </div>
 
-      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
 
       <div className="flex items-center gap-2">
         {WINDOWS.map((days) => (
@@ -158,7 +158,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
         className="rounded-lg border border-gray-200 dark:border-gray-700"
       >
         <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500 dark:bg-gray-800">
+          <thead className="bg-gray-50 text-left text-xs uppercase text-muted-fg dark:bg-gray-800">
             <tr>
               <th className="px-3 py-2">{t('settings.cost_provider')}</th>
               <th className="px-3 py-2">{t('settings.cost_model')}</th>
@@ -170,7 +170,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
           <tbody>
             {(costs?.rows ?? []).length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-gray-500">{t('settings.cost_empty')}</td>
+                <td colSpan={5} className="px-3 py-6 text-center text-muted-fg">{t('settings.cost_empty')}</td>
               </tr>
             ) : (
               costs!.rows.map((row) => (
@@ -182,7 +182,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
                   <td className="px-3 py-2 text-gray-900 dark:text-white">
                     {row.model}
                     {row.unpriced_calls > 0 && (
-                      <span className="ml-2 text-xs text-amber-600">
+                      <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
                         {row.unpriced_calls} unpriced
                       </span>
                     )}
@@ -264,7 +264,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
           className="rounded-lg border border-gray-200 dark:border-gray-700"
         >
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500 dark:bg-gray-800">
+            <thead className="bg-gray-50 text-left text-xs uppercase text-muted-fg dark:bg-gray-800">
               <tr>
                 <th className="px-3 py-2">{t('settings.cost_model')}</th>
                 <th className="px-3 py-2">{t('settings.cost_binding')}</th>
@@ -276,7 +276,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
             <tbody>
               {(prices?.overrides ?? []).length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-gray-500">{t('settings.cost_no_overrides')}</td>
+                  <td colSpan={5} className="px-3 py-6 text-center text-muted-fg">{t('settings.cost_no_overrides')}</td>
                 </tr>
               ) : (
                 prices!.overrides.map((row) => (
@@ -285,7 +285,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
                     className="border-t border-gray-100 dark:border-gray-800"
                   >
                     <td className="px-3 py-2 text-gray-900 dark:text-white">{row.model}</td>
-                    <td className="px-3 py-2 text-gray-500">
+                    <td className="px-3 py-2 text-muted-fg">
                       {row.provider_key ?? row.provider_ref ?? 'tenant default'}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">
@@ -299,7 +299,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
                         type="button"
                         aria-label={`Delete price override for ${row.model}`}
                         onClick={() => void remove(row.id)}
-                        className="text-gray-400 hover:text-rose-600"
+                        className="text-muted-fg hover:text-rose-600"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

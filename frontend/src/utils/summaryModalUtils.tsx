@@ -63,7 +63,7 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
       fields.push(
         { label: t('medications.dosage'), value: originalData?.dosage || subtitle, icon: Pill },
         { label: t('medications.route'), value: originalData?.route || 'Oral', icon: Activity },
-        { label: t('medications.status'), value: originalData?.status || 'Active', color: 'text-green-500' }
+        { label: t('medications.status'), value: originalData?.status || 'Active', color: 'text-green-700 dark:text-green-400' }
       );
       description = originalData?.reason;
       tags = [originalData?.category].filter(Boolean);
@@ -71,7 +71,7 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
 
     case 'allergy':
       fields.push(
-        { label: t('allergies.modal.criticality'), value: originalData?.criticality, color: originalData?.criticality === 'high' ? 'text-red-500' : 'text-blue-500' },
+        { label: t('allergies.modal.criticality'), value: originalData?.criticality, color: originalData?.criticality === 'high' ? 'text-red-700 dark:text-red-400' : 'text-blue-600' },
         { label: t('allergies.modal.clinical_status'), value: originalData?.clinical_status }
       );
       if (originalData?.criticality === 'high') {

@@ -429,7 +429,7 @@ function ExaminationUpload() {
             {hasDraft && (
               <button 
                 onClick={restoreDraft}
-                className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400 rounded-xl text-sm font-bold border border-amber-100 dark:border-amber-800 transition-all hover:bg-amber-100"
+                className="flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400 rounded-xl text-sm font-bold border border-amber-100 dark:border-amber-800 transition-all hover:bg-amber-100"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>{t('examinations.upload_restore_draft')}</span>
@@ -453,11 +453,11 @@ function ExaminationUpload() {
           <div className="flex-1 flex items-center justify-between">
             <div className="flex flex-col">
               <span id={smartModeLabelId} className="text-sm font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-blue-500" aria-hidden="true" />
+                <Sparkles className="w-4 h-4 text-blue-600" aria-hidden="true" />
                 {t('ai_labels.smart_extraction_ai', 'Smart Extraction AI')}
                 <ActiveTaskBadge taskType="ocr" className="ml-2" />
               </span>
-              <span className="text-[10px] text-gray-500 dark:text-dark-muted">{t('ai_labels.smart_extraction_hint', 'AI will auto-fill date, doctors, and notes from documents')}</span>
+              <span className="text-[10px] text-muted-fg dark:text-dark-muted">{t('ai_labels.smart_extraction_hint', 'AI will auto-fill date, doctors, and notes from documents')}</span>
             </div>
             <button
               type="button"
@@ -474,8 +474,8 @@ function ExaminationUpload() {
           <div className="flex-1 flex items-center justify-between">
             <div className="flex flex-col">
               <span id={bulkModeLabelId} className="text-sm font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
-                <FileText className="w-4 h-4 text-indigo-500" aria-hidden="true" />{t('examinations.upload_bulk_create')}</span>
-              <span className="text-[10px] text-gray-500 dark:text-dark-muted">{t('examinations.upload_bulk_desc')}</span>
+                <FileText className="w-4 h-4 text-indigo-600" aria-hidden="true" />{t('examinations.upload_bulk_create')}</span>
+              <span className="text-[10px] text-muted-fg dark:text-dark-muted">{t('examinations.upload_bulk_desc')}</span>
             </div>
             <button
               type="button"
@@ -496,7 +496,7 @@ function ExaminationUpload() {
 
         {isBulkMode && (
           <div className="flex items-center gap-2 p-3 bg-indigo-50/50 dark:bg-indigo-900/10 border border-indigo-100 dark:border-indigo-900/20 rounded-xl">
-            <Info className="w-4 h-4 text-indigo-500 shrink-0" />
+            <Info className="w-4 h-4 text-indigo-600 shrink-0" />
             <p className="text-[10px] text-indigo-700 dark:text-indigo-400 font-medium">
               <strong>{t('examinations.upload_bulk_instructions')}</strong> Add documents to the top area, then drag them into examination bubbles below. You can create as many examination bubbles as needed. Each bubble represents a separate clinical visit.
             </p>
@@ -608,7 +608,7 @@ function ExaminationUpload() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between mb-2 px-1">
-                      <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">{t('examinations.upload_category')}</label>
+                      <label className="text-xs font-black text-muted-fg uppercase tracking-widest ml-1">{t('examinations.upload_category')}</label>
                       <AIAssistButton 
                         taskType="magic_fill_examination"
                         context={{ patientId }}
@@ -631,7 +631,7 @@ function ExaminationUpload() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">{t('organizations.title')}</label>
+                    <label className="text-xs font-black text-muted-fg uppercase tracking-widest ml-1">{t('organizations.title')}</label>
                     <OrganizationSelector
                       organizations={availableOrganizations}
                       selectedId={selectedOrganizationId}
@@ -642,7 +642,7 @@ function ExaminationUpload() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">{t('examinations.upload_doctors_optional')}</label>
+                  <label className="text-xs font-black text-muted-fg uppercase tracking-widest ml-1">{t('examinations.upload_doctors_optional')}</label>
                   
                   {discoveredDoctors.length > 0 && (
                     <div className="mb-3 flex flex-wrap gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
@@ -694,8 +694,8 @@ function ExaminationUpload() {
           <div className="animate-in fade-in slide-in-from-top-4 duration-500 space-y-6">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-black text-gray-400 uppercase tracking-widest">
-                  {t('examination_detail.header.category', 'Category')} <span className="text-gray-300 normal-case font-medium tracking-normal">(Optional — AI will auto-extract if not set)</span>
+                <label className="text-xs font-black text-muted-fg uppercase tracking-widest">
+                  {t('examination_detail.header.category', 'Category')} <span className="text-muted-fg normal-case font-medium tracking-normal">(Optional — AI will auto-extract if not set)</span>
                 </label>
                 <AIAssistButton
                   taskType="magic_fill_examination"

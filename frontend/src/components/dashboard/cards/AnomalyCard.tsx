@@ -66,7 +66,7 @@ export const AnomalyCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -79,12 +79,12 @@ export const AnomalyCard = React.forwardRef((props: any, ref: any) => {
           titleClassName="text-lg font-bold text-gray-900 dark:text-dark-text tracking-tight"
           icon={
             <div className={`p-2 rounded-xl ${counts.critical > 0 ? 'bg-red-50 dark:bg-red-900/30' : 'bg-amber-50 dark:bg-amber-900/30'}`}>
-              <Siren className={`w-5 h-5 ${counts.critical > 0 ? 'text-red-500' : 'text-amber-500'}`} />
+              <Siren className={`w-5 h-5 ${counts.critical > 0 ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`} />
             </div>
           }
         />
         {anomalies.length > 0 && (
-          <span className={`text-[10px] font-black border px-3 py-1 rounded-lg uppercase tracking-wider ${counts.critical > 0 ? 'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 border-red-100 dark:border-red-900/30' : 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border-amber-100 dark:border-amber-900/30'}`}>
+          <span className={`text-[10px] font-black border px-3 py-1 rounded-lg uppercase tracking-wider ${counts.critical > 0 ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-100 dark:border-red-900/30' : 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border-amber-100 dark:border-amber-900/30'}`}>
             {anomalies.length} {t('dashboard.status.detected', { defaultValue: 'detected' })}
           </span>
         )}
@@ -92,7 +92,7 @@ export const AnomalyCard = React.forwardRef((props: any, ref: any) => {
 
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar space-y-2 pr-1">
         {isLoading ? (
-          <div className="flex items-center justify-center h-full text-gray-400 text-sm">
+          <div className="flex items-center justify-center h-full text-muted-fg text-sm">
             {t('common.loading', { defaultValue: 'Loading...' })}
           </div>
         ) : sorted.length > 0 ? sorted.map((anomaly, i) => {
@@ -114,18 +114,18 @@ export const AnomalyCard = React.forwardRef((props: any, ref: any) => {
                         )}
                       </p>
                     )}
-                    <p className="text-[11px] mt-0.5 opacity-80 leading-tight">{anomaly.message}</p>
+                    <p className="text-[11px] mt-0.5 leading-tight">{anomaly.message}</p>
                   </div>
                 </div>
-                <span className="text-[8px] font-black uppercase tracking-tighter opacity-70 shrink-0">{anomaly.severity}</span>
+                <span className="text-[8px] font-black uppercase tracking-tighter shrink-0">{anomaly.severity}</span>
               </div>
             </div>
           );
         }) : (
-          <div className="flex flex-col items-center justify-center h-full opacity-40 py-8">
-            <Check className="w-12 h-12 text-green-500 mb-2" />
-            <p className="text-sm font-bold text-gray-500">{t('dashboard.status.no_anomalies', { defaultValue: 'No anomalies detected' })}</p>
-            <p className="text-[10px] text-gray-400 mt-1">{t('dashboard.status.no_anomalies_desc', { defaultValue: 'All biomarkers within expected patterns' })}</p>
+          <div className="flex flex-col items-center justify-center h-full py-8">
+            <Check className="w-12 h-12 text-green-700 dark:text-green-400 mb-2" />
+            <p className="text-sm font-bold text-muted-fg">{t('dashboard.status.no_anomalies', { defaultValue: 'No anomalies detected' })}</p>
+            <p className="text-[10px] text-muted-fg mt-1">{t('dashboard.status.no_anomalies_desc', { defaultValue: 'All biomarkers within expected patterns' })}</p>
           </div>
         )}
       </div>

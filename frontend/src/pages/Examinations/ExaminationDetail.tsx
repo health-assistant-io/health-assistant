@@ -695,12 +695,12 @@ const ExaminationDetail = () => {
       {isFromCache && (
         <div className="mb-6 flex items-center justify-between px-6 py-3 bg-amber-50 border border-amber-200 rounded-2xl animate-in slide-in-from-top-4 duration-500">
            <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-100 rounded-xl text-amber-600">
+              <div className="p-2 bg-amber-100 rounded-xl text-amber-700">
                  <CloudLightning className="w-5 h-5" />
               </div>
               <div>
                  <p className="text-sm font-bold text-amber-900">{t('examination_detail.offline_banner.title')}</p>
-                 <p className="text-xs text-amber-700">{t('examination_detail.offline_banner.subtitle')}</p>
+                 <p className="text-xs text-amber-700 dark:text-amber-700">{t('examination_detail.offline_banner.subtitle')}</p>
               </div>
            </div>
         </div>
@@ -721,7 +721,7 @@ const ExaminationDetail = () => {
                   </div>
                 ))}
               </div>
-              <p className="text-xs font-medium text-gray-500 dark:text-dark-muted">
+              <p className="text-xs font-medium text-muted-fg dark:text-dark-muted">
                 {examination?.doctors?.length > 0 ? examination.doctors.map((d: any) => formatDoctorName(d.name, t('doctors.dr'))).join(', ') : t('examinations.no_doctor_assigned')}
               </p>
             </div>
@@ -772,10 +772,10 @@ const ExaminationDetail = () => {
                             disabled={uploading}
                             className="w-full flex items-center space-x-3 p-3 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-colors text-left group"
                           >
-                            <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors"><Plus className="w-4 h-4" /></div>
+                            <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg text-blue-600 dark:text-blue-400 group-hover:bg-blue-700 group-hover:text-white transition-colors"><Plus className="w-4 h-4" /></div>
                             <div>
                               <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase">{t('examination_detail.header.upload_results')}</p>
-                              <p className="text-[10px] text-gray-400 font-medium">{uploading ? t('examination_detail.header.processing') : t('examination_detail.header.upload_results_desc', 'Upload documents for this examination')}</p>
+                              <p className="text-[10px] text-muted-fg font-medium">{uploading ? t('examination_detail.header.processing') : t('examination_detail.header.upload_results_desc', 'Upload documents for this examination')}</p>
                             </div>
                           </button>
                           {isMobileDevice() && (
@@ -784,10 +784,10 @@ const ExaminationDetail = () => {
                               disabled={uploading}
                               className="w-full flex items-center space-x-3 p-3 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-colors text-left group"
                             >
-                              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors"><Camera className="w-4 h-4" /></div>
+                              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg text-indigo-600 dark:text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-colors"><Camera className="w-4 h-4" /></div>
                               <div>
                                 <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase">{t('examination_detail.header.take_photo', 'Take Photo')}</p>
-                                <p className="text-[10px] text-gray-400 font-medium">{t('examination_detail.header.take_photo_desc', 'Capture a photo with the camera')}</p>
+                                <p className="text-[10px] text-muted-fg font-medium">{t('examination_detail.header.take_photo_desc', 'Capture a photo with the camera')}</p>
                               </div>
                             </button>
                           )}
@@ -796,33 +796,33 @@ const ExaminationDetail = () => {
                         {/* AI Analysis Section */}
                         <div className="border-t border-gray-50 dark:border-dark-border">
                           <div className="px-4 pt-3 pb-1">
-                            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.header.select_extraction_mode')}</p>
+                            <p className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.header.select_extraction_mode')}</p>
                           </div>
                           <div className="p-2">
                             <button
                               onClick={() => handleRunAnalysis('full')}
                               className="w-full flex items-center space-x-3 p-3 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-xl transition-colors text-left group"
                             >
-                              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors"><Cpu className="w-4 h-4" /></div>
+                              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/40 rounded-lg text-indigo-600 dark:text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-colors"><Cpu className="w-4 h-4" /></div>
                               <div className="flex-1">
                                 <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase flex items-center gap-2">
                                   {t('examination_detail.header.full_reconstruction')}
                                   <ActiveTaskBadge workflow="full_reconstruction" className="ml-1" />
                                 </p>
-                                <p className="text-[10px] text-gray-400 font-medium">{t('examination_detail.header.full_reconstruction_desc')}</p>
+                                <p className="text-[10px] text-muted-fg font-medium">{t('examination_detail.header.full_reconstruction_desc')}</p>
                               </div>
                             </button>
                             <button
                               onClick={() => handleRunAnalysis('extract_only')}
                               className="w-full flex items-center space-x-3 p-3 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-colors text-left group"
                             >
-                              <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors"><FlaskConical className="w-4 h-4" /></div>
+                              <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-lg text-blue-600 dark:text-blue-400 group-hover:bg-blue-700 group-hover:text-white transition-colors"><FlaskConical className="w-4 h-4" /></div>
                               <div className="flex-1">
                                 <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase flex items-center gap-2">
                                   {t('examination_detail.header.fast_extraction')}
                                   <ActiveTaskBadge workflow="fast_extraction" className="ml-1" />
                                 </p>
-                                <p className="text-[10px] text-gray-400 font-medium">{t('examination_detail.header.fast_extraction_desc')}</p>
+                                <p className="text-[10px] text-muted-fg font-medium">{t('examination_detail.header.fast_extraction_desc')}</p>
                               </div>
                             </button>
                           </div>
@@ -837,17 +837,17 @@ const ExaminationDetail = () => {
                             <div className="p-2 bg-gray-100 dark:bg-dark-bg rounded-lg text-gray-600 dark:text-dark-muted group-hover:bg-gray-900 group-hover:text-white transition-colors"><Edit2 className="w-4 h-4" /></div>
                             <div>
                               <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase">{t('common.edit')}</p>
-                              <p className="text-[10px] text-gray-400 font-medium">{t('examination_detail.header.edit_details_desc', 'Edit date, category, doctors and notes')}</p>
+                              <p className="text-[10px] text-muted-fg font-medium">{t('examination_detail.header.edit_details_desc', 'Edit date, category, doctors and notes')}</p>
                             </div>
                           </button>
                           <button
                             onClick={() => { setIsActionsDropdownOpen(false); handleDeleteExamination(); }}
                             className="w-full flex items-center space-x-3 p-3 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors text-left group"
                           >
-                            <div className="p-2 bg-red-100 dark:bg-red-900/40 rounded-lg text-red-600 group-hover:bg-red-600 group-hover:text-white transition-colors"><Trash2 className="w-4 h-4" /></div>
+                            <div className="p-2 bg-red-100 dark:bg-red-900/40 rounded-lg text-red-700 dark:text-red-400 group-hover:bg-red-600 group-hover:text-white transition-colors"><Trash2 className="w-4 h-4" /></div>
                             <div>
-                              <p className="text-xs font-black text-red-600 dark:text-red-400 uppercase">{t('examination_detail.header.discard_record')}</p>
-                              <p className="text-[10px] text-gray-400 font-medium">{t('examination_detail.header.delete_message')}</p>
+                              <p className="text-xs font-black text-red-700 dark:text-red-400 uppercase">{t('examination_detail.header.discard_record')}</p>
+                              <p className="text-[10px] text-muted-fg font-medium">{t('examination_detail.header.delete_message')}</p>
                             </div>
                           </button>
                         </div>
@@ -865,7 +865,7 @@ const ExaminationDetail = () => {
                     <X className="w-4 h-4" />
                     <span>{t('common.cancel')}</span>
                   </button>
-                  <button onClick={handleSaveAll} className="flex items-center justify-center space-x-2 px-6 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-200/50 dark:shadow-none font-bold text-sm active:scale-95">
+                  <button onClick={handleSaveAll} className="flex items-center justify-center space-x-2 px-6 py-2 bg-emerald-700 text-white rounded-xl hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-200/50 dark:shadow-none font-bold text-sm active:scale-95">
                     <Check className="w-4 h-4" />
                     <span>{t('common.save')}</span>
                   </button>
@@ -921,7 +921,7 @@ const ExaminationDetail = () => {
             <div className="xl:col-span-1 bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
                <div className="flex items-center space-x-3 mb-8">
                   <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
-                     <ClipboardList className="w-5 h-5 text-blue-500" />
+                     <ClipboardList className="w-5 h-5 text-blue-600" />
                   </div>
                   <h2 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('common.info')}</h2>
                </div>
@@ -929,10 +929,10 @@ const ExaminationDetail = () => {
                <div className="space-y-6">
                   <div className="flex items-start space-x-4">
                      <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                        <Calendar className="w-4 h-4 text-gray-400" />
+                        <Calendar className="w-4 h-4 text-muted-fg" />
                      </div>
                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{t('common.date')}</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">{t('common.date')}</p>
                         {isGlobalEditing ? (
                            <DatePicker
                              placeholder={t('common.select_date', 'Select date')} 
@@ -951,10 +951,10 @@ const ExaminationDetail = () => {
  
                   <div className="flex items-start space-x-4">
                      <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                        <Building2 className="w-4 h-4 text-gray-400" />
+                        <Building2 className="w-4 h-4 text-muted-fg" />
                      </div>
                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{t('organizations.hospital')}</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">{t('organizations.hospital')}</p>
                         {isGlobalEditing ? (
                            <OrganizationSelector
                              organizations={availableOrganizations}
@@ -970,7 +970,7 @@ const ExaminationDetail = () => {
                                  {examination.organization.name}
                               </Link>
                            ) : (
-                              <p className="font-bold text-gray-400 italic text-sm">{t('common.unknown')}</p>
+                              <p className="font-bold text-muted-fg italic text-sm">{t('common.unknown')}</p>
                            )
                         )}
                      </div>
@@ -978,10 +978,10 @@ const ExaminationDetail = () => {
  
                   <div className="flex items-start space-x-4">
                      <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                        <Stethoscope className="w-4 h-4 text-gray-400" />
+                        <Stethoscope className="w-4 h-4 text-muted-fg" />
                      </div>
                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">{t('common.doctors')}</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-2">{t('common.doctors')}</p>
                         {isGlobalEditing ? (
                            <DoctorSelector
                              doctors={availableDoctors}
@@ -997,14 +997,14 @@ const ExaminationDetail = () => {
                               {examination?.doctors?.length > 0 ? (
                                  examination.doctors.map((d: any) => (
                                     <Link key={d.id} to={`/doctors/${d.id}`} className="flex items-center space-x-2 group">
-                                       <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[8px] font-black text-blue-600 shadow-xs group-hover:bg-blue-600 group-hover:text-white transition-all">
+                                       <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center text-[8px] font-black text-blue-600 shadow-xs group-hover:bg-blue-700 group-hover:text-white transition-all">
                                           {d.name.substring(0, 2).toUpperCase()}
                                        </div>
                                        <span className="text-sm font-bold text-gray-700 dark:text-dark-text group-hover:text-blue-600 transition-colors">{formatDoctorName(d.name, t('doctors.dr'))}</span>
                                     </Link>
                                  ))
                               ) : (
-                                 <p className="font-bold text-gray-400 italic text-sm">{t('examinations.no_doctor_assigned')}</p>
+                                 <p className="font-bold text-muted-fg italic text-sm">{t('examinations.no_doctor_assigned')}</p>
                               )}
                            </div>
                         )}
@@ -1013,10 +1013,10 @@ const ExaminationDetail = () => {
  
                   <div className="flex items-start space-x-4">
                      <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg shrink-0">
-                        <Bookmark className="w-4 h-4 text-gray-400" />
+                        <Bookmark className="w-4 h-4 text-muted-fg" />
                      </div>
                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{t('common.category')}</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1">{t('common.category')}</p>
                         {isGlobalEditing ? (
                            <CategorySelector
                              categories={dynamicCategories}
@@ -1041,7 +1041,7 @@ const ExaminationDetail = () => {
                <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
                   <div className="flex min-w-0 items-center space-x-3">
                      <div className="p-2 bg-red-50 dark:bg-red-900/20 rounded-xl">
-                        <Activity className="w-5 h-5 text-red-500" />
+                        <Activity className="w-5 h-5 text-red-700 dark:text-red-400" />
                      </div>
                      <h2 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('examination_detail.widgets.critical_biomarkers')}</h2>
                   </div>
@@ -1050,18 +1050,18 @@ const ExaminationDetail = () => {
                     <div className="flex bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border">
                         <button 
                           onClick={() => setBiomarkerDataMode('normalized')}
-                          className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${biomarkerDataMode === 'normalized' ? 'bg-white dark:bg-dark-surface text-indigo-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                          className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${biomarkerDataMode === 'normalized' ? 'bg-white dark:bg-dark-surface text-indigo-600 dark:text-indigo-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
                         >
                           {t('biomarkers.data_modes.normalized')}
                         </button>
                         <button 
                           onClick={() => setBiomarkerDataMode('raw')}
-                          className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${biomarkerDataMode === 'raw' ? 'bg-white dark:bg-dark-surface text-amber-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                          className={`px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${biomarkerDataMode === 'raw' ? 'bg-white dark:bg-dark-surface text-amber-700 dark:text-amber-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
                         >
                           {t('biomarkers.data_modes.raw')}
                         </button>
                     </div>
-                    <button onClick={() => handleTabChange('biomarkers')} className="text-xs font-bold text-blue-600 uppercase hover:underline">{t('examination_detail.widgets.full_report')} &rarr;</button>
+                    <button onClick={() => handleTabChange('biomarkers')} className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase hover:underline">{t('examination_detail.widgets.full_report')} &rarr;</button>
                   </div>
                </div>
                
@@ -1107,11 +1107,11 @@ const ExaminationDetail = () => {
                  className={`flex items-center space-x-2 py-6 border-b-4 transition-all whitespace-nowrap ${
                    activeMainTab === tab.id 
                      ? 'border-blue-600 text-blue-600 dark:text-blue-400' 
-                     : 'border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
+                     : 'border-transparent text-muted-fg hover:text-gray-600 dark:hover:text-gray-300'
                  }`}
                >
 
-                   <tab.icon className={`w-4 h-4 ${activeMainTab === tab.id ? 'text-blue-600' : 'text-gray-300'}`} />
+                   <tab.icon className={`w-4 h-4 ${activeMainTab === tab.id ? 'text-blue-600' : 'text-muted-fg'}`} />
                    <span className="text-xs font-black uppercase tracking-widest">{tab.label}</span>
                  </button>
                ))}
@@ -1134,7 +1134,7 @@ const ExaminationDetail = () => {
                     <div className="space-y-6">
                        <div className="flex items-center justify-between">
                            <div className="flex items-center space-x-3">
-                              <h2 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">{t('examination_detail.overview.physician_notes')}</h2>
+                              <h2 className="text-[10px] font-black text-muted-fg uppercase tracking-[0.3em]">{t('examination_detail.overview.physician_notes')}</h2>
                               {hasNotesDraft && !isGlobalEditing && (
                                  <button 
                                     onClick={applyNotesDraft} 
@@ -1153,7 +1153,7 @@ const ExaminationDetail = () => {
                             </div>
                         ) : (
                            <div className={`prose dark:prose-invert max-w-none bg-gray-50/50 dark:bg-dark-bg/30 p-10 rounded-[2.5rem] ${examination?.notes ? 'min-h-[350px]' : 'min-h-[100px] flex items-center justify-center'} border border-gray-100 dark:border-dark-border shadow-inner`}>
-                              {examination?.notes ? <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(examination.notes) }} /> : <p className="text-gray-400 italic">{t('examination_detail.overview.no_notes')}</p>}
+                              {examination?.notes ? <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(examination.notes) }} /> : <p className="text-muted-fg italic">{t('examination_detail.overview.no_notes')}</p>}
                            </div>
                         )}
                     </div>
@@ -1162,7 +1162,7 @@ const ExaminationDetail = () => {
                     <div className="space-y-6">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-3">
-                               <h2 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">{t('examination_detail.overview.patient_notes_title')}</h2>
+                               <h2 className="text-[10px] font-black text-muted-fg uppercase tracking-[0.3em]">{t('examination_detail.overview.patient_notes_title')}</h2>
                                {hasPatientNotesDraft && !isGlobalEditing && (
                                   <button 
                                      onClick={applyPatientNotesDraft} 
@@ -1181,7 +1181,7 @@ const ExaminationDetail = () => {
                            </div>
                         ) : (
                           <div className={`prose dark:prose-invert max-w-none bg-blue-50/20 dark:bg-blue-900/5 p-10 rounded-[2.5rem] ${examination?.patient_notes ? 'min-h-[350px]' : 'min-h-[100px] flex items-center justify-center'} border border-blue-100/50 dark:border-blue-900/10 shadow-inner`}>
-                             {examination?.patient_notes ? <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(examination.patient_notes) }} /> : <p className="text-gray-400 italic text-sm">{t('examination_detail.overview.patient_notes_empty')}</p>}
+                             {examination?.patient_notes ? <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(examination.patient_notes) }} /> : <p className="text-muted-fg italic text-sm">{t('examination_detail.overview.patient_notes_empty')}</p>}
                           </div>
                        )}
                     </div>
@@ -1195,7 +1195,7 @@ const ExaminationDetail = () => {
                          <div className="bg-white dark:bg-dark-surface/40 p-8 rounded-4xl border border-gray-100 dark:border-dark-border shadow-xs animate-in slide-in-from-bottom-4 duration-500">
                            <div className="flex items-center justify-between mb-6">
                              <div className="flex items-center space-x-2">
-                               <BriefcaseMedical className="w-4 h-4 text-blue-500" />
+                               <BriefcaseMedical className="w-4 h-4 text-blue-600" />
                                <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('examination_detail.overview.clinical_impression')}</p>
                              </div>
                              <ActiveTaskBadge />
@@ -1210,7 +1210,7 @@ const ExaminationDetail = () => {
                          <div className="bg-white dark:bg-dark-surface/40 p-8 rounded-4xl border border-gray-100 dark:border-dark-border shadow-xs animate-in slide-in-from-bottom-4 duration-500">
                            <div className="flex items-center justify-between mb-6">
                              <div className="flex items-center space-x-2">
-                               <Bookmark className="w-4 h-4 text-blue-500" />
+                               <Bookmark className="w-4 h-4 text-blue-600" />
                                <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('examination_detail.overview.extracted_diagnoses')}</p>
                              </div>
                              <ActiveTaskBadge />
@@ -1229,7 +1229,7 @@ const ExaminationDetail = () => {
                           <div className="bg-white dark:bg-dark-surface/40 p-8 rounded-4xl border border-gray-100 dark:border-dark-border shadow-xs animate-in slide-in-from-bottom-4 duration-500 h-full">
                             <div className="flex items-center justify-between mb-6">
                               <div className="flex items-center space-x-2">
-                                <Pill className="w-4 h-4 text-indigo-500" />
+                                <Pill className="w-4 h-4 text-indigo-600" />
                                 <p className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('examination_detail.overview.identified_medications')}</p>
                               </div>
                               <ActiveTaskBadge />
@@ -1262,13 +1262,13 @@ const ExaminationDetail = () => {
                      <div className="flex items-center space-x-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-xl">
                         <button 
                            onClick={() => setBiomarkerPerspective('clinical')}
-                           className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'clinical' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-400'}`}
+                           className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'clinical' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg'}`}
                         >
                            {t('examination_detail.biomarkers.clinical')}
                         </button>
                         <button 
                            onClick={() => setBiomarkerPerspective('technical')}
-                           className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'technical' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-400'}`}
+                           className={`px-4 py-1.5 rounded-lg text-xs font-black uppercase tracking-widest transition-all ${biomarkerPerspective === 'technical' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg'}`}
                         >
                            {t('examination_detail.biomarkers.technical')}
                         </button>
@@ -1277,21 +1277,21 @@ const ExaminationDetail = () => {
                      <div className="flex items-center bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border">
                         <button 
                            onClick={() => setBiomarkerViewMode('table')} 
-                           className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'table' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                           className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'table' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
                            title={t('biomarkers.views.table')}
                         >
                            <TableIcon className="w-4 h-4" />
                         </button>
                         <button 
                            onClick={() => setBiomarkerViewMode('list')} 
-                           className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                           className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
                            title={t('biomarkers.views.list')}
                         >
                            <List className="w-4 h-4" />
                         </button>
                         <button 
                            onClick={() => setBiomarkerViewMode('grid')} 
-                           className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                           className={`p-1.5 rounded-lg transition-all ${biomarkerViewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
                            title={t('biomarkers.views.grid')}
                         >
                            <LayoutGrid className="w-4 h-4" />
@@ -1306,7 +1306,7 @@ const ExaminationDetail = () => {
                            <Plus className="w-3.5 h-3.5" />
                            <span>{t('examination_detail.biomarkers.add_result')}</span>
                         </button>
-                        <div className="flex items-center space-x-2 text-xs font-bold text-gray-400">
+                        <div className="flex items-center space-x-2 text-xs font-bold text-muted-fg">
                            <FlaskConical className="w-4 h-4" />
                            <span>{t('examination_detail.biomarkers.measured_parameters', { count: allExamBiomarkers.length })}</span>
                         </div>
@@ -1353,7 +1353,7 @@ const ExaminationDetail = () => {
                          <p className="text-xs font-black text-gray-900 dark:text-dark-text truncate mb-1">{doc.filename}</p>
                          <div className="flex items-center justify-between">
                             <span className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest">{doc.entities?.document_category || t('examination_detail.imaging.clinical_scan')}</span>
-                            <Clock className="w-3 h-3 text-gray-300" />
+                            <Clock className="w-3 h-3 text-muted-fg" />
                          </div>
                       </div>
                     </div>
@@ -1362,8 +1362,8 @@ const ExaminationDetail = () => {
                   {imagingDocs.length === 0 && (
                     <div className="col-span-full py-32 text-center bg-gray-50/30 dark:bg-dark-bg/20 rounded-[3rem] border-4 border-dashed border-gray-100 dark:border-dark-border">
                       <ImageIcon className="w-16 h-16 text-gray-200 mx-auto mb-6" />
-                      <h2 className="text-lg font-bold text-gray-500">{t('examination_detail.imaging.no_visual_diagnostics')}</h2>
-                      <p className="text-gray-400 text-sm mt-2">{t('examination_detail.imaging.no_visual_diagnostics_subtitle')}</p>
+                      <h2 className="text-lg font-bold text-muted-fg">{t('examination_detail.imaging.no_visual_diagnostics')}</h2>
+                      <p className="text-muted-fg text-sm mt-2">{t('examination_detail.imaging.no_visual_diagnostics_subtitle')}</p>
                     </div>
                   )}
                 </div>
@@ -1376,10 +1376,10 @@ const ExaminationDetail = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-6">
                    <div className="flex items-center space-x-3">
                       <div className="flex items-center bg-gray-100 dark:bg-dark-bg p-1.5 rounded-2xl border border-gray-200 dark:border-dark-border">
-                         <button type="button" aria-label={t('common.list_view')} aria-pressed={docViewMode === 'list'} onClick={() => setDocViewMode('list')} className={`p-2 rounded-xl transition-all ${docViewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}>
+                         <button type="button" aria-label={t('common.list_view')} aria-pressed={docViewMode === 'list'} onClick={() => setDocViewMode('list')} className={`p-2 rounded-xl transition-all ${docViewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-md' : 'text-muted-fg hover:text-gray-600'}`}>
                            <List className="w-5 h-5" aria-hidden="true" />
                          </button>
-                         <button type="button" aria-label={t('common.grid_view')} aria-pressed={docViewMode === 'grid'} onClick={() => setDocViewMode('grid')} className={`p-2 rounded-xl transition-all ${docViewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}>
+                         <button type="button" aria-label={t('common.grid_view')} aria-pressed={docViewMode === 'grid'} onClick={() => setDocViewMode('grid')} className={`p-2 rounded-xl transition-all ${docViewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-md' : 'text-muted-fg hover:text-gray-600'}`}>
                            <LayoutGrid className="w-5 h-5" aria-hidden="true" />
                          </button>
                       </div>
@@ -1399,11 +1399,11 @@ const ExaminationDetail = () => {
                        <table className="min-w-full divide-y divide-gray-50 dark:divide-dark-border">
                         <thead className="bg-gray-50/50 dark:bg-dark-bg/50">
                           <tr>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.repository.table.document')}</th>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.repository.table.included')}</th>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.repository.table.clinical_context')}</th>
-                            <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.repository.table.extraction')}</th>
-                            <th className="px-8 py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('examination_detail.repository.table.actions')}</th>
+                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.document')}</th>
+                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.included')}</th>
+                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.clinical_context')}</th>
+                            <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.extraction')}</th>
+                            <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('examination_detail.repository.table.actions')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
@@ -1412,7 +1412,7 @@ const ExaminationDetail = () => {
                               <td className="px-8 py-5 whitespace-nowrap">
                                  <div className="flex items-center space-x-4 cursor-pointer" onClick={() => openViewer(doc)}>
                                     <div className={`p-2.5 rounded-xl border border-gray-100 dark:border-dark-border ${doc.filename.match(/\.pdf$/i) ? 'bg-red-50 dark:bg-red-900/20' : 'bg-blue-50 dark:bg-blue-900/20'}`}>
-                                       {doc.filename.match(/\.pdf$/i) ? <FileText className="w-5 h-5 text-red-600" /> : <ImageIcon className="w-5 h-5 text-blue-600" />}
+                                       {doc.filename.match(/\.pdf$/i) ? <FileText className="w-5 h-5 text-red-700 dark:text-red-400" /> : <ImageIcon className="w-5 h-5 text-blue-600" />}
                                     </div>
                                     <span className="text-sm font-black text-gray-900 dark:text-dark-text group-hover:text-blue-600 transition-colors">{doc.filename}</span>
                                  </div>
@@ -1429,31 +1429,31 @@ const ExaminationDetail = () => {
                                           : 'bg-gray-500/5 border-transparent hover:bg-gray-500/10 hover:border-gray-300/30'
                                     }`}
                                  >
-                                    <Sparkles className={`w-3 h-3 shrink-0 transition-colors ${doc.include_in_extraction ? 'text-indigo-500' : 'text-gray-400'}`} />
+                                    <Sparkles className={`w-3 h-3 shrink-0 transition-colors ${doc.include_in_extraction ? 'text-indigo-600' : 'text-muted-fg'}`} />
                                     <span className={`text-[9px] font-black uppercase tracking-tighter transition-colors ${
                                        doc.include_in_extraction
                                           ? 'bg-linear-to-r from-indigo-600 via-purple-500 to-indigo-600 dark:from-indigo-400 dark:via-purple-400 dark:to-indigo-400 bg-clip-text text-transparent'
-                                          : 'text-gray-400'
+                                          : 'text-muted-fg'
                                     }`}>
                                        {doc.include_in_extraction ? t('examination_detail.repository.ai_extract', 'AI Extract') : t('examination_detail.repository.ai_off', 'AI Off')}
                                     </span>
                                  </button>
                               </td>
-                              <td className="px-8 py-5 whitespace-nowrap text-xs font-black text-gray-400 dark:text-dark-muted uppercase tracking-tighter">
+                              <td className="px-8 py-5 whitespace-nowrap text-xs font-black text-muted-fg dark:text-dark-muted uppercase tracking-tighter">
                                  {doc.entities?.document_category || t('examination_detail.repository.general_report')}
                               </td>
                               <td className="px-8 py-5 whitespace-nowrap">
                                 <div className="flex flex-col w-32">
                                   <div className="flex items-center space-x-2 mb-1">
                                     <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                                       doc.status === 'completed' ? 'bg-green-50 text-green-700 border border-green-100' : 
+                                       doc.status === 'completed' ? 'bg-green-50 text-green-700 border border-green-100' :
                                        doc.status === 'failed' ? 'bg-red-50 text-red-700 border border-red-100' :
                                        'bg-yellow-50 text-yellow-700 border border-yellow-100 animate-pulse'
                                     }`}>
                                        {doc.status}
                                     </span>
                                     {doc.status === 'processing' && doc.progress !== undefined && (
-                                      <span className="text-[9px] font-bold text-yellow-600 uppercase">
+                                      <span className="text-[9px] font-bold text-yellow-700 dark:text-yellow-400 uppercase">
                                         {doc.progress}%
                                       </span>
                                     )}
@@ -1470,23 +1470,23 @@ const ExaminationDetail = () => {
 
                                   {doc.error_message && (
                                     <div className="mt-1">
-                                      <span className={`text-[9px] text-red-500 font-bold leading-snug cursor-pointer whitespace-normal block ${expandedErrorId === doc.id ? '' : 'line-clamp-2 max-w-[150px]'}`}
+                                      <span className={`text-[9px] text-red-700 dark:text-red-400 font-bold leading-snug cursor-pointer whitespace-normal block ${expandedErrorId === doc.id ? '' : 'line-clamp-2 max-w-[150px]'}`}
                                             onClick={(e) => { e.stopPropagation(); setExpandedErrorId(expandedErrorId === doc.id ? null : doc.id); }}>
                                         {doc.error_message}
                                       </span>
                                       {expandedErrorId !== doc.id && doc.error_message.length > 50 && (
-                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(doc.id); }} className="text-[8px] font-black uppercase text-red-400 hover:text-red-600 mt-0.5">{t('common.show_more')}</button>
+                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(doc.id); }} className="text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_more')}</button>
                                       )}
                                       {expandedErrorId === doc.id && (
-                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(null); }} className="text-[8px] font-black uppercase text-red-400 hover:text-red-600 mt-0.5">{t('common.show_less')}</button>
+                                        <button type="button" onClick={(e) => { e.stopPropagation(); setExpandedErrorId(null); }} className="text-[8px] font-black uppercase text-red-700 dark:text-red-400 hover:text-red-600 mt-0.5">{t('common.show_less')}</button>
                                       )}
                                     </div>
                                   )}
                                 </div>
                              </td>
                               <td className="px-8 py-5 whitespace-nowrap text-right flex items-center justify-end space-x-2">
-                                 <button onClick={(e) => handleDownload(e, doc.id, doc.filename)} className="p-2 hover:bg-gray-100 rounded-xl transition-colors text-gray-400" title={t('common.download')}><Download className="w-4 h-4" /></button>
-                                 <Link to={`/documents/${doc.id}`} className="px-4 py-2 bg-gray-50 dark:bg-dark-bg text-[10px] font-black text-gray-500 uppercase rounded-xl hover:bg-gray-900 hover:text-white transition-all">{t('examination_detail.repository.analyze')}</Link>
+                                 <button onClick={(e) => handleDownload(e, doc.id, doc.filename)} className="p-2 hover:bg-gray-100 rounded-xl transition-colors text-muted-fg" title={t('common.download')}><Download className="w-4 h-4" /></button>
+                                 <Link to={`/documents/${doc.id}`} className="px-4 py-2 bg-gray-50 dark:bg-dark-bg text-[10px] font-black text-muted-fg uppercase rounded-xl hover:bg-gray-900 hover:text-white transition-all">{t('examination_detail.repository.analyze')}</Link>
                               </td>
                             </tr>
                           ))}
@@ -1511,7 +1511,7 @@ const ExaminationDetail = () => {
                           </div>
                            <div className="w-full px-1">
                               <p className="text-[10px] font-black text-gray-900 dark:text-dark-text truncate leading-tight">{doc.filename}</p>
-                              <p className="text-[8px] font-black text-gray-400 uppercase tracking-tighter mt-0.5 mb-3">{doc.entities?.document_category || t('examination_detail.repository.medical_file')}</p>
+                              <p className="text-[8px] font-black text-muted-fg uppercase tracking-tighter mt-0.5 mb-3">{doc.entities?.document_category || t('examination_detail.repository.medical_file')}</p>
                               
                               <button
                                  type="button"
@@ -1524,11 +1524,11 @@ const ExaminationDetail = () => {
                                        : 'bg-gray-500/5 border-transparent hover:bg-gray-500/10 hover:border-gray-300/30'
                                  }`}
                               >
-                                 <Sparkles className={`w-3 h-3 shrink-0 transition-colors ${doc.include_in_extraction ? 'text-indigo-500' : 'text-gray-400'}`} />
+                                 <Sparkles className={`w-3 h-3 shrink-0 transition-colors ${doc.include_in_extraction ? 'text-indigo-600' : 'text-muted-fg'}`} />
                                  <span className={`text-[9px] font-black uppercase tracking-tighter transition-colors ${
                                     doc.include_in_extraction
                                        ? 'bg-linear-to-r from-indigo-600 via-purple-500 to-indigo-600 dark:from-indigo-400 dark:via-purple-400 dark:to-indigo-400 bg-clip-text text-transparent'
-                                       : 'text-gray-400'
+                                       : 'text-muted-fg'
                                  }`}>
                                     {doc.include_in_extraction ? t('examination_detail.repository.ai_extract', 'AI Extract') : t('examination_detail.repository.ai_off', 'AI Off')}
                                  </span>

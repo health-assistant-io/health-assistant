@@ -33,14 +33,14 @@ export const BiomarkerKpiStrip: React.FC<BiomarkerKpiStripProps> = ({
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <div className="bg-white dark:bg-dark-surface p-4 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs">
-        <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+        <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
           {t('biomarkers.latest_result')}
         </p>
         <div className="flex items-baseline space-x-1">
           <span className="text-xl font-black text-gray-900 dark:text-dark-text">
             {latest ? formatBiomarkerValue(latest.value, precisionProfile) : '--'}
           </span>
-          <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase">
+          <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase">
             {latest
               ? formatUnit(latest.unit)
               : biomarker.preferred_unit_symbol
@@ -51,7 +51,7 @@ export const BiomarkerKpiStrip: React.FC<BiomarkerKpiStripProps> = ({
       </div>
 
       <div className="bg-white dark:bg-dark-surface p-4 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs">
-        <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+        <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
           {t('biomarkers.clinical_reference')}
         </p>
         <div className="flex items-baseline">
@@ -64,7 +64,7 @@ export const BiomarkerKpiStrip: React.FC<BiomarkerKpiStripProps> = ({
       </div>
 
       <div className="bg-white dark:bg-dark-surface p-4 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs">
-        <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+        <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
           {t('biomarkers.avg_overall')}
         </p>
         <div className="flex items-baseline">
@@ -75,12 +75,12 @@ export const BiomarkerKpiStrip: React.FC<BiomarkerKpiStripProps> = ({
       </div>
 
       <div className="bg-white dark:bg-dark-surface p-4 rounded-2xl border border-gray-100 dark:border-dark-border shadow-xs">
-        <p className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">
+        <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">
           {t('biomarkers.total_records')}
         </p>
         <div className="flex items-baseline">
           <span className="text-xl font-black text-gray-700 dark:text-dark-text">{trends.length}</span>
-          <span className="ml-1 text-[10px] font-bold text-gray-400 uppercase">
+          <span className="ml-1 text-[10px] font-bold text-muted-fg uppercase">
             {t('biomarkers.tests')}
           </span>
         </div>

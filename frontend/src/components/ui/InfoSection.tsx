@@ -39,7 +39,7 @@ export const InfoSection: React.FC<InfoSectionProps> = ({
 
   const header = (
     <>
-      {Icon && <Icon className="w-3.5 h-3.5 text-gray-400" aria-hidden />}
+      {Icon && <Icon className="w-3.5 h-3.5 text-muted-fg" aria-hidden />}
       <span>{title}</span>
       {collapsible && (
         <ChevronDown
@@ -58,12 +58,12 @@ export const InfoSection: React.FC<InfoSectionProps> = ({
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="flex items-center gap-1.5 w-full text-left text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm"
+          className="flex items-center gap-1.5 w-full text-left text-[10px] font-semibold uppercase tracking-wider text-muted-fg py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm"
         >
           {header}
         </button>
       ) : (
-        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 py-1 border-b border-gray-100 dark:border-gray-700/60">
+        <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-fg py-1 border-b border-gray-100 dark:border-gray-700/60">
           {header}
         </div>
       )}

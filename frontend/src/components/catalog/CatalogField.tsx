@@ -38,12 +38,12 @@ export const CatalogField: React.FC<CatalogFieldProps> = ({
 }) => {
   return (
     <div className={className}>
-      <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 ml-1 opacity-60">
-        {label} {required && <span className="text-red-500">*</span>}
+      <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5 ml-1">
+        {label} {required && <span className="text-red-700 dark:text-red-400">*</span>}
       </label>
       <CatalogItemPicker block {...pickerProps} />
       {error && (
-        <p className="mt-1 ml-1 text-[11px] text-red-500 font-medium">{error}</p>
+        <p className="mt-1 ml-1 text-[11px] text-red-700 dark:text-red-400 font-medium">{error}</p>
       )}
     </div>
   );

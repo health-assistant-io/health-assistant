@@ -16,10 +16,10 @@ interface Props {
 }
 
 const TONE_CHIP: Record<string, string> = {
-  amber: 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-300',
-  emerald: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-300',
-  rose: 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300',
-  gray: 'bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted',
+  amber: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300',
+  emerald: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300',
+  rose: 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300',
+  gray: 'bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted',
 };
 
 /**
@@ -100,7 +100,7 @@ export const HitlTaskModal: React.FC<Props> = ({ isOpen, onClose, task, sessionI
               className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors"
               aria-label={t('common.cancel', 'Close')}
             >
-              <X className="w-5 h-5 text-gray-400" />
+              <X className="w-5 h-5 text-muted-fg" />
             </button>
           </div>
         </div>

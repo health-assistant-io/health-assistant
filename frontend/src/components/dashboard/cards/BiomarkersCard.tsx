@@ -201,7 +201,7 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
                 e.stopPropagation(); 
                 setSelectedInfo({ info: lab.info, name: lab.name }); 
               }}
-              className="ml-2 p-1.5 text-blue-400 transition-colors hover:text-blue-600 relative z-30"
+              className="ml-2 p-1.5 text-blue-600 transition-colors hover:text-blue-600 relative z-30"
               title={t('common.details')}
               aria-label={t('common.details')}
             >
@@ -209,11 +209,11 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
             </button>
           )}
         </td>
-        <td className="py-3 px-4 font-bold text-gray-900 dark:text-dark-text">{lab.result} <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-tighter">{formatUnit(lab.unit)}</span></td>
+        <td className="py-3 px-4 font-bold text-gray-900 dark:text-dark-text">{lab.result} <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-tighter">{formatUnit(lab.unit)}</span></td>
         <td className="py-3 px-4">
           <BiomarkerStatusIndicator interpretation={lab.status} compact={true} className="items-start!" />
         </td>
-        <td className="py-3 px-4 text-right text-gray-400 dark:text-dark-muted font-bold text-[11px] whitespace-nowrap">{new Date(lab.date).toLocaleDateString(uiLocale())}</td>
+        <td className="py-3 px-4 text-right text-muted-fg dark:text-dark-muted font-bold text-[11px] whitespace-nowrap">{new Date(lab.date).toLocaleDateString(uiLocale())}</td>
       </tr>
     );
   };
@@ -230,7 +230,7 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
       {isEditMode && onRemove && (
         <button 
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -240,14 +240,14 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
           to="/biomarkers"
           title={t('common.biomarkers')}
           titleClassName="text-lg font-bold text-gray-900 dark:text-dark-text"
-          icon={<FlaskConical className="w-5 h-5 text-blue-500" />}
+          icon={<FlaskConical className="w-5 h-5 text-blue-600" />}
         />
         
         <div className="flex items-center space-x-2">
           {isEditMode && (
             <button 
               onClick={(e) => { e.stopPropagation(); setShowConfig(!showConfig); }}
-              className={`p-1.5 rounded-lg transition-colors ${showConfig ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 dark:hover:bg-dark-border text-gray-400'}`}
+              className={`p-1.5 rounded-lg transition-colors ${showConfig ? 'bg-blue-100 text-blue-600' : 'hover:bg-gray-100 dark:hover:bg-dark-border text-muted-fg'}`}
               title={t('common.filters')}
             >
               <Filter className="w-4 h-4" />
@@ -266,14 +266,14 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
         <div className="mb-6 p-4 bg-gray-50 dark:bg-dark-bg rounded-xl border border-gray-100 dark:border-dark-border space-y-4 animate-in slide-in-from-top-2 duration-200 nodrag relative" onMouseDown={e => e.stopPropagation()}>
           <button 
             onClick={(e) => { e.stopPropagation(); setShowConfig(false); }}
-            className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-dark-text transition-colors"
+            className="absolute top-2 right-2 p-1.5 text-muted-fg hover:text-gray-600 dark:hover:text-dark-text transition-colors"
             title={t('common.dismiss')}
             aria-label={t('common.dismiss')}
           >
             <X className="w-4 h-4" />
           </button>
           <div className="space-y-2">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t('dashboard.config.layout_display')}</p>
+            <p className="text-[10px] font-bold text-muted-fg uppercase tracking-widest">{t('dashboard.config.layout_display')}</p>
             <div className="flex flex-wrap gap-2">
               {getDocumentCategories().map(cat => (
                 <button
@@ -292,7 +292,7 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
           </div>
 
           <div className="space-y-2">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t('dashboard.config.select_biomarker')}</p>
+            <p className="text-[10px] font-bold text-muted-fg uppercase tracking-widest">{t('dashboard.config.select_biomarker')}</p>
             <SearchableBiomarkerSelect
               multiple={true}
               options={allAvailableBiomarkers}
@@ -303,13 +303,13 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-dark-border">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Max Results</p>
+            <p className="text-[10px] font-bold text-muted-fg uppercase tracking-widest">Max Results</p>
             <div className="flex bg-white dark:bg-dark-surface p-0.5 rounded-lg border border-gray-200 dark:border-dark-border">
               {[5, 10, 15, 25, 50].map(val => (
                 <button 
                   key={val}
                   onClick={() => onUpdateConfig(id, { ...config, limit: val })}
-                  className={`px-2 py-1 text-[10px] font-bold rounded-md transition-all ${limit === val ? 'bg-blue-600 text-white shadow-xs' : 'text-gray-400 hover:text-gray-600'}`}
+                  className={`px-2 py-1 text-[10px] font-bold rounded-md transition-all ${limit === val ? 'bg-blue-600 text-white shadow-xs' : 'text-muted-fg hover:text-gray-600'}`}
                 >
                   {val}
                 </button>
@@ -318,7 +318,7 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
           </div>
 
           <div className="space-y-2 pt-2 border-t border-gray-200 dark:border-dark-border">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Status Filter</p>
+            <p className="text-[10px] font-bold text-muted-fg uppercase tracking-widest">Status Filter</p>
             <div className="flex flex-wrap gap-2">
               {[
                 { id: 'low', label: 'Lowest', color: 'orange' },
@@ -341,29 +341,29 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
           </div>
 
           <div className="flex flex-col space-y-2 pt-2 border-t border-gray-200 dark:border-dark-border">
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Status Criticality Sort By</p>
+            <p className="text-[10px] font-bold text-muted-fg uppercase tracking-widest">Status Criticality Sort By</p>
             <div className="flex flex-wrap gap-1 bg-white dark:bg-dark-surface p-0.5 rounded-lg border border-gray-200 dark:border-dark-border">
               <button 
                 onClick={() => onUpdateConfig(id, { ...config, sortBy: 'date' })}
-                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'date' ? 'bg-blue-50 text-blue-600 shadow-xs border border-blue-100' : 'text-gray-400 hover:text-gray-600 border border-transparent'}`}
+                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'date' ? 'bg-blue-50 text-blue-600 shadow-xs border border-blue-100' : 'text-muted-fg hover:text-gray-600 border border-transparent'}`}
               >
                 Date
               </button>
               <button 
                 onClick={() => onUpdateConfig(id, { ...config, sortBy: 'alerts' })}
-                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'alerts' ? 'bg-red-50 text-red-600 shadow-xs border border-red-100' : 'text-gray-400 hover:text-red-600 border border-transparent'}`}
+                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'alerts' ? 'bg-red-50 text-red-700 shadow-xs border border-red-100' : 'text-muted-fg hover:text-red-600 border border-transparent'}`}
               >
                 Alerts
               </button>
               <button 
                 onClick={() => onUpdateConfig(id, { ...config, sortBy: 'lowest' })}
-                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'lowest' ? 'bg-orange-50 text-orange-600 shadow-xs border border-orange-100' : 'text-gray-400 hover:text-orange-600 border border-transparent'}`}
+                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'lowest' ? 'bg-orange-50 text-orange-700 shadow-xs border border-orange-100' : 'text-muted-fg hover:text-orange-600 border border-transparent'}`}
               >
                 Lowest
               </button>
               <button 
                 onClick={() => onUpdateConfig(id, { ...config, sortBy: 'highest' })}
-                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'highest' ? 'bg-red-50 text-red-600 shadow-xs border border-red-100' : 'text-gray-400 hover:text-red-600 border border-transparent'}`}
+                className={`flex-1 px-2 py-1 text-[10px] font-bold rounded-md transition-all ${sortBy === 'highest' ? 'bg-red-50 text-red-700 shadow-xs border border-red-100' : 'text-muted-fg hover:text-red-600 border border-transparent'}`}
               >
                 Highest
               </button>
@@ -375,7 +375,7 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
       <div className="overflow-x-auto overflow-y-auto flex-1 custom-scrollbar">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-gray-100 dark:border-dark-border text-xs text-gray-400 dark:text-dark-muted font-bold uppercase tracking-wider">
+            <tr className="border-b border-gray-100 dark:border-dark-border text-xs text-muted-fg dark:text-dark-muted font-bold uppercase tracking-wider">
               <th className="pb-3 px-4">{t('examinations.key_biomarkers')}</th>
               <th className="pb-3 px-4">Result</th>
               <th className="pb-3 px-4">Status</th>
@@ -385,7 +385,7 @@ export const BiomarkersCard = React.forwardRef((props: any, ref: any) => {
           <tbody className="text-sm">
             {labs.length > 0 ? labs.map(renderLabRow) : (
               <tr>
-                <td colSpan={4} className="py-10 text-center text-gray-400 dark:text-dark-muted">{t('dashboard.status.no_biomarkers')}</td>
+                <td colSpan={4} className="py-10 text-center text-muted-fg dark:text-dark-muted">{t('dashboard.status.no_biomarkers')}</td>
               </tr>
             )}
           </tbody>

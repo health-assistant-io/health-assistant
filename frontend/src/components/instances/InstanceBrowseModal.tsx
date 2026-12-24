@@ -245,7 +245,7 @@ export const InstanceBrowseModal: React.FC<InstanceBrowseModalProps> = ({
   // behind/over the preview pane.
   const footer = (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-xs text-gray-500 dark:text-gray-400">
+      <span className="text-xs text-muted-fg">
         {picked.length === 0
           ? t('instances.none_selected', 'No records selected')
           : t('instances.n_selected', {
@@ -311,13 +311,13 @@ export const InstanceBrowseModal: React.FC<InstanceBrowseModalProps> = ({
             </select>
           )}
           {!showTypeSelector && (
-            <span className="text-xs font-bold uppercase tracking-widest text-blue-500">
+            <span className="text-xs font-bold uppercase tracking-widest text-blue-600">
               {activeTypeLabel}
             </span>
           )}
 
           <div className="relative flex-1 min-w-48">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-fg" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -332,7 +332,7 @@ export const InstanceBrowseModal: React.FC<InstanceBrowseModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-400 hover:text-gray-600"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-muted-fg hover:text-gray-600"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -347,11 +347,11 @@ export const InstanceBrowseModal: React.FC<InstanceBrowseModalProps> = ({
         <div className="flex-1 min-h-0 flex flex-col">
           {!canFetch ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-4">
-              <Users className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+              <Users className="w-8 h-8 text-muted-fg mb-2" />
               <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                 {t('instances.select_patient_title', 'Select a patient')}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-fg mt-1">
                 {t('instances.select_patient_hint', 'Records are patient-scoped. Pick a patient to browse.')}
               </p>
             </div>
@@ -362,21 +362,21 @@ export const InstanceBrowseModal: React.FC<InstanceBrowseModalProps> = ({
             />
           ) : activeType === ALL && search.trim().length < 2 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-4">
-              <Search className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+              <Search className="w-8 h-8 text-muted-fg mb-2" />
               <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                 {t('instances.search_all_title', 'Search across all record types')}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-fg mt-1">
                 {t('instances.search_all_hint', 'Type at least 2 characters, or pick a specific type to browse it.')}
               </p>
             </div>
           ) : filteredRows.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-4">
-              <Search className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+              <Search className="w-8 h-8 text-muted-fg mb-2" />
               <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                 {t('instances.no_matches', 'No matches')}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-fg mt-1">
                 {t('instances.no_matches_hint', 'Try adjusting your search or filters.')}
               </p>
             </div>

@@ -86,7 +86,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
     <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full">
       <SummaryCardHeader
         icon={ShieldAlert}
-        iconClassName="text-red-500"
+        iconClassName="text-red-700 dark:text-red-400"
         title={t('allergies.title')}
         info={{
           title: t('allergies.title'),
@@ -110,9 +110,9 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
         {activeAllergies.length === 0 && resolvedAllergies.length === 0 ? (
           <div className="text-center py-8 flex flex-col items-center">
             <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl mb-3">
-              <ShieldAlert className="w-6 h-6 text-emerald-500" />
+              <ShieldAlert className="w-6 h-6 text-emerald-700 dark:text-emerald-400" />
             </div>
-            <p className="text-sm font-bold text-gray-500 dark:text-dark-muted">{t('allergies.no_allergies')}</p>
+            <p className="text-sm font-bold text-muted-fg dark:text-dark-muted">{t('allergies.no_allergies')}</p>
             <button
               onClick={() => { setSelectedAllergy(undefined); setIsModalOpen(true); }}
               className="mt-3 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors"
@@ -130,10 +130,10 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                   onClick={() => setExpandedId(expandedId === allergy.id ? null : allergy.id)}
                 >
                   <div className="flex items-start space-x-3 w-full pr-8">
-                    <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${(allergy.criticality ?? '').toUpperCase() === 'HIGH' ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-400'}`} />
+                    <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${(allergy.criticality ?? '').toUpperCase() === 'HIGH' ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}`} />
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-sm leading-tight dark:text-dark-text wrap-break-word">{allergy.code.text}</p>
-                      <p className="text-[10px] opacity-70 font-medium uppercase tracking-tighter dark:text-dark-muted wrap-break-word">
+                      <p className="text-[10px] font-medium uppercase tracking-tighter dark:text-dark-muted wrap-break-word">
                         {allergy.category || t('allergies.uncategorized')}
                       </p>
                     </div>
@@ -155,7 +155,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                       onClick={(e) => { e.stopPropagation(); handleDelete(allergy); }}
                       aria-label={t('common.delete')}
                       title={t('common.delete')}
-                      className="p-1.5 bg-white dark:bg-dark-surface shadow-lg border border-gray-100 dark:border-dark-border rounded-full text-red-600 dark:text-red-400 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                      className="p-1.5 bg-white dark:bg-dark-surface shadow-lg border border-gray-100 dark:border-dark-border rounded-full text-red-700 dark:text-red-400 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
                     >
                       <Trash2 className="w-3 h-3" aria-hidden="true" />
                     </button>
@@ -173,27 +173,27 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-4">
                           <div>
-                            <h4 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">{t('allergies.clinical_timeline')}</h4>
+                            <h4 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">{t('allergies.clinical_timeline')}</h4>
                             <div className="flex flex-col space-y-2 sm:flex-row sm:space-y-0 sm:items-center sm:space-x-4">
                               <div className="flex items-center text-xs sm:text-sm text-gray-700 dark:text-dark-text">
-                                <Calendar className="w-4 h-4 mr-2 text-blue-500" />
+                                <Calendar className="w-4 h-4 mr-2 text-blue-600" />
                                 <span>{t('allergies.started')}: {a.onset_date ? new Date(a.onset_date).toLocaleDateString(uiLocale()) : t('allergies.unknown')}</span>
                               </div>
                               <div className="flex items-center text-xs sm:text-sm text-gray-700 dark:text-dark-text">
-                                <History className="w-4 h-4 mr-2 text-green-500" />
+                                <History className="w-4 h-4 mr-2 text-green-700 dark:text-green-400" />
                                 <span>{t('allergies.last_event')}: {a.last_occurrence ? new Date(a.last_occurrence).toLocaleDateString(uiLocale()) : '—'}</span>
                               </div>
                             </div>
                           </div>
                           {a.note && (
                             <div>
-                              <h4 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">{t('allergies.clinical_notes')}</h4>
+                              <h4 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">{t('allergies.clinical_notes')}</h4>
                               <p className="text-sm text-gray-600 dark:text-dark-muted leading-relaxed">{a.note}</p>
                             </div>
                           )}
                         </div>
                         <div>
-                          <h4 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-2 sm:text-right">{t('allergies.reaction_episodes')}</h4>
+                          <h4 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2 sm:text-right">{t('allergies.reaction_episodes')}</h4>
                           <div className="space-y-2">
                             {a.reactions && a.reactions.length > 0 ? a.reactions.map((r, i) => (
                               <div key={i} className="bg-white dark:bg-dark-surface p-3 rounded-xl border border-gray-100 dark:border-dark-border flex justify-between items-center">
@@ -201,10 +201,10 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                                   <div className={`w-2 h-2 rounded-full ${r.severity === 'SEVERE' ? 'bg-red-500' : (r.severity === 'MODERATE' ? 'bg-yellow-500' : 'bg-blue-500')}`} />
                                   <span className="text-sm font-bold text-gray-800 dark:text-dark-text">{r.manifestation}</span>
                                 </div>
-                                <span className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-tighter">{r.severity}</span>
+                                <span className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-tighter">{r.severity}</span>
                               </div>
                             )) : (
-                              <p className="text-sm text-gray-400 text-right italic">{t('allergies.no_reactions')}</p>
+                              <p className="text-sm text-muted-fg text-right italic">{t('allergies.no_reactions')}</p>
                             )}
                           </div>
                         </div>
@@ -218,12 +218,12 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
             {resolvedAllergies.length > 0 && (
               <div className="pt-6 border-t border-gray-50 dark:border-dark-border">
                 <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('allergies.resolved_history')}</h3>
+                  <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('allergies.resolved_history')}</h3>
                   <div className="flex bg-gray-100 dark:bg-dark-bg p-0.5 rounded-lg">
                     <button
                       type="button"
                       onClick={() => setResolvedViewMode('compact')}
-                      className={`p-1.5 rounded-md transition-all ${resolvedViewMode === 'compact' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted'}`}
+                      className={`p-1.5 rounded-md transition-all ${resolvedViewMode === 'compact' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600 dark:text-blue-400' : 'text-muted-fg dark:text-dark-muted'}`}
                       title={t('allergies.compact_view')}
                       aria-label={t('allergies.compact_view')}
                       aria-pressed={resolvedViewMode === 'compact'}
@@ -233,7 +233,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                     <button
                       type="button"
                       onClick={() => setResolvedViewMode('timeline')}
-                      className={`p-1.5 rounded-md transition-all ${resolvedViewMode === 'timeline' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted'}`}
+                      className={`p-1.5 rounded-md transition-all ${resolvedViewMode === 'timeline' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600 dark:text-blue-400' : 'text-muted-fg dark:text-dark-muted'}`}
                       title={t('allergies.timeline_view')}
                       aria-label={t('allergies.timeline_view')}
                       aria-pressed={resolvedViewMode === 'timeline'}
@@ -244,7 +244,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                 </div>
 
                 {resolvedViewMode === 'compact' ? (
-                  <div className="flex flex-wrap gap-2 opacity-70 grayscale hover:grayscale-0 hover:opacity-100 transition-all">
+                  <div className="flex flex-wrap gap-2 hover:grayscale-0 transition-all">
                     {resolvedAllergies.map(allergy => (
                       <div 
                         key={allergy.id}
@@ -252,7 +252,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                         className={`px-3 py-1.5 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl text-xs font-bold text-gray-600 dark:text-dark-muted cursor-pointer hover:bg-white dark:hover:bg-dark-surface transition-colors flex items-center space-x-2 ${expandedId === allergy.id ? 'ring-2 ring-blue-500/20 border-blue-500/50' : ''}`}
                       >
                         <span>{allergy.code.text}</span>
-                        <span className="text-[10px] font-normal opacity-50">• {new Date(allergy.resolved_date!).getFullYear()}</span>
+                        <span className="text-[10px] font-normal">• {new Date(allergy.resolved_date!).getFullYear()}</span>
                       </div>
                     ))}
                   </div>
@@ -270,13 +270,13 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                             <div className="flex justify-between items-start">
                               <div>
                                 <h4 className="font-bold text-gray-900 dark:text-dark-text leading-tight">{allergy.code.text}</h4>
-                                <p className="text-[10px] text-gray-400 dark:text-dark-muted font-bold uppercase tracking-tighter mt-0.5">{allergy.category}</p>
+                                <p className="text-[10px] text-muted-fg dark:text-dark-muted font-bold uppercase tracking-tighter mt-0.5">{allergy.category}</p>
                               </div>
                               <div className="text-right">
-                                <p className="text-xs font-bold text-gray-500 dark:text-dark-muted">
+                                <p className="text-xs font-bold text-muted-fg dark:text-dark-muted">
                                   {allergy.onset_date ? new Date(allergy.onset_date).getFullYear() : '?'} — {new Date(allergy.resolved_date!).getFullYear()}
                                 </p>
-                                <p className="text-[10px] text-gray-400 dark:text-dark-muted font-medium italic mt-0.5">{t('allergies.duration')}: {
+                                <p className="text-[10px] text-muted-fg dark:text-dark-muted font-medium italic mt-0.5">{t('allergies.duration')}: {
                                   allergy.onset_date ? 
                                   `${Math.ceil((new Date(allergy.resolved_date!).getTime() - new Date(allergy.onset_date).getTime()) / (1000 * 60 * 60 * 24 * 30))} mo` 
                                   : t('allergies.unknown')
@@ -287,7 +287,7 @@ export const AllergySummary: React.FC<Props> = ({ patientId }) => {
                             {allergy.reactions && allergy.reactions.length > 0 && (
                               <div className="mt-2 flex flex-wrap gap-1">
                                 {allergy.reactions.map((r, i) => (
-                                  <span key={i} className="px-2 py-0.5 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-sm text-[9px] text-gray-500 dark:text-dark-muted font-bold uppercase tracking-tighter">
+                                  <span key={i} className="px-2 py-0.5 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-sm text-[9px] text-muted-fg dark:text-dark-muted font-bold uppercase tracking-tighter">
                                     {r.manifestation}
                                   </span>
                                 ))}

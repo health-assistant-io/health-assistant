@@ -170,7 +170,7 @@ export const BiomarkerForm: React.FC<CatalogItemFormProps> = ({
               className={`px-4 py-1.5 text-sm rounded-md transition-colors ${
                 valueType === vt
                   ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs font-medium'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                  : 'text-muted-fg hover:text-gray-700 dark:hover:text-gray-300'
               }`}
             >
               {vt === 'quantity'
@@ -304,10 +304,10 @@ export const BiomarkerForm: React.FC<CatalogItemFormProps> = ({
           />
           <div className="flex flex-col">
             <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-indigo-500" />
+              <Activity className="w-3.5 h-3.5 text-indigo-600" />
               {t('biomarkers.iot_telemetry', 'IoT Telemetry Metric')}
             </span>
-            <span className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight mt-0.5">
+            <span className="text-[11px] text-muted-fg leading-tight mt-0.5">
               {isState
                 ? t(
                     'biomarkers.state_no_telemetry',

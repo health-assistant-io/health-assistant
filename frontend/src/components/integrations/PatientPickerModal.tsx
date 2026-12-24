@@ -118,12 +118,12 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
         <div className="bg-white dark:bg-dark-surface w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh] z-10000">
           <div className="p-6 border-b border-gray-100 dark:border-dark-border flex items-center justify-between">
             <h3 className="flex items-center text-lg font-bold text-gray-900 dark:text-dark-text">
-              <User className="w-5 h-5 mr-2 text-blue-500" />
+              <User className="w-5 h-5 mr-2 text-blue-600" />
               Find Patient on FHIR Server
             </h3>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+              className="text-muted-fg hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
             >
               <X className="w-6 h-6" />
             </button>
@@ -132,7 +132,7 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
           <div className="p-6 overflow-y-auto flex-1">
             {/* Search */}
             <div className="relative mb-3">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-fg" />
               <input
                 type="text"
                 value={query}
@@ -150,23 +150,23 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
             )}
 
             {current && (
-              <p className="text-xs text-gray-500 dark:text-dark-muted mb-3">
+              <p className="text-xs text-muted-fg dark:text-dark-muted mb-3">
                 Currently linked: <span className="font-mono font-medium">{current}</span>
               </p>
             )}
 
             {error && (
               <div className="p-3 mb-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                <AlertCircle className="w-4 h-4 text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
                 <p className="text-xs text-amber-700 dark:text-amber-300">{error}</p>
               </div>
             )}
 
             {/* Results */}
             {loading ? (
-              <div className="py-10 text-center text-sm text-gray-400">Searching…</div>
+              <div className="py-10 text-center text-sm text-muted-fg">Searching…</div>
             ) : matches.length === 0 ? (
-              <div className="py-10 text-center text-sm text-gray-400">{t('integrations.picker_no_matches')}</div>
+              <div className="py-10 text-center text-sm text-muted-fg">{t('integrations.picker_no_matches')}</div>
             ) : (
               <div className="space-y-2">
                 {matches.map((m) => {
@@ -186,7 +186,7 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
                     >
                       <div
                         className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center ${
-                          isSelected ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-dark-bg text-gray-500'
+                          isSelected ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-dark-bg text-muted-fg'
                         }`}
                       >
                         {isSelected ? <Check className="w-4 h-4" /> : <User className="w-4 h-4" />}
@@ -195,14 +195,14 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
                         <div className="text-sm font-semibold text-gray-900 dark:text-dark-text truncate">
                           {m.name}
                         </div>
-                        <div className="text-xs text-gray-500 dark:text-dark-muted flex flex-wrap gap-x-3">
+                        <div className="text-xs text-muted-fg dark:text-dark-muted flex flex-wrap gap-x-3">
                           {m.mrn && <span>MRN: {m.mrn}</span>}
                           {m.birth_date && <span>DOB: {m.birth_date}</span>}
                           {m.gender && <span className="capitalize">{m.gender}</span>}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <div className="text-xs font-mono text-gray-400">{m.id}</div>
+                        <div className="text-xs font-mono text-muted-fg">{m.id}</div>
                         <div className="text-[10px] uppercase tracking-wide text-blue-600 dark:text-blue-400 mt-0.5">
                           {isSelecting ? 'Linking…' : isSelected ? 'Linked' : 'Select'}
                         </div>
@@ -215,7 +215,7 @@ const PatientPickerModal: React.FC<Props> = ({ integrationId, patientId, onClose
           </div>
 
           <div className="p-6 bg-gray-50 dark:bg-dark-border/30 flex items-center justify-between">
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-muted-fg">
               Selecting a patient links it to this integration’s sync target.
             </p>
             <button

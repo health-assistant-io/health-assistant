@@ -81,7 +81,7 @@ function DoctorDetail() {
   if (error || !doctor) {
     return (
       <div className="flex flex-col items-center justify-center py-20">
-        <Stethoscope className="w-16 h-16 text-gray-300 mb-4" />
+        <Stethoscope className="w-16 h-16 text-muted-fg mb-4" />
         <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">{error || 'Doctor not found'}</h2>
         <button 
           onClick={() => navigate('/doctors')}
@@ -121,7 +121,7 @@ function DoctorDetail() {
               onClick={handleDelete}
               aria-label={t('doctors.delete_doctor_title')}
               title={t('doctors.delete_doctor_title')}
-              className="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
+              className="p-2.5 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
             >
               <Trash2 className="w-5 h-5" aria-hidden="true" />
             </button>
@@ -132,10 +132,10 @@ function DoctorDetail() {
       {/* Profile Info Card */}
       <div className="bg-white dark:bg-dark-surface rounded-3xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden">
         <div className="p-8 sm:p-10 flex flex-col md:flex-row items-center md:items-start gap-10">
-          <div className="w-40 h-40 bg-blue-50 dark:bg-blue-900/30 rounded-[3rem] flex items-center justify-center text-blue-600 border border-blue-100 dark:border-blue-800 shadow-inner relative shrink-0">
+          <div className="w-40 h-40 bg-blue-50 dark:bg-blue-900/30 rounded-[3rem] flex items-center justify-center text-blue-600 dark:text-blue-400 border border-blue-100 dark:border-blue-800 shadow-inner relative shrink-0">
             <User className="w-20 h-20" />
             {doctor.license_number && (
-               <div className="absolute -bottom-2 -right-2 bg-green-500 text-white p-2 rounded-2xl shadow-lg border-4 border-white dark:border-dark-surface" title="Verified License">
+               <div className="absolute -bottom-2 -right-2 bg-green-700 text-white p-2 rounded-2xl shadow-lg border-4 border-white dark:border-dark-surface" title="Verified License">
                   <ShieldCheck className="w-5 h-5" />
                </div>
             )}
@@ -153,7 +153,7 @@ function DoctorDetail() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-4">
               {/* Contact Information */}
               <div className="space-y-4">
-                <h3 className="text-sm font-black uppercase tracking-widest text-gray-400 flex items-center space-x-2">
+                <h3 className="text-sm font-black uppercase tracking-widest text-muted-fg flex items-center space-x-2">
                   <Phone className="w-4 h-4" />
                   <span>Contact Information</span>
                 </h3>
@@ -164,7 +164,7 @@ function DoctorDetail() {
                         <Phone className="w-4 h-4 text-blue-600" />
                       </div>
                       <div className="text-left">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Primary Phone</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">Primary Phone</p>
                         <p className="font-bold">{doctor.phone}</p>
                       </div>
                     </div>
@@ -175,7 +175,7 @@ function DoctorDetail() {
                         <Mail className="w-4 h-4 text-blue-600" />
                       </div>
                       <div className="text-left">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Primary Email</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">Primary Email</p>
                         <p className="font-bold truncate max-w-[200px]">{doctor.email}</p>
                       </div>
                     </div>
@@ -183,10 +183,10 @@ function DoctorDetail() {
                   {doctor.telecom?.map((item, idx) => (
                     <div key={idx} className="flex items-center space-x-3 text-gray-600 dark:text-dark-muted">
                       <div className="p-2 bg-gray-50 dark:bg-dark-bg rounded-lg">
-                        {item.system === 'phone' ? <Phone className="w-4 h-4 text-gray-400" /> : <Mail className="w-4 h-4 text-gray-400" />}
+                        {item.system === 'phone' ? <Phone className="w-4 h-4 text-muted-fg" /> : <Mail className="w-4 h-4 text-muted-fg" />}
                       </div>
                       <div className="text-left">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{item.system} ({item.use || 'work'})</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">{item.system} ({item.use || 'work'})</p>
                         <p className="font-bold">{item.value}</p>
                       </div>
                     </div>
@@ -196,7 +196,7 @@ function DoctorDetail() {
 
               {/* Office Location */}
               <div className="space-y-4">
-                <h3 className="text-sm font-black uppercase tracking-widest text-gray-400 flex items-center space-x-2">
+                <h3 className="text-sm font-black uppercase tracking-widest text-muted-fg flex items-center space-x-2">
                   <Building className="w-4 h-4" />
                   <span>Office & Location</span>
                 </h3>
@@ -207,7 +207,7 @@ function DoctorDetail() {
                         <Building className="w-4 h-4 text-indigo-600" />
                       </div>
                       <div className="text-left">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Office</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">Office</p>
                         <p className="font-bold">
                           {doctor.office_number && `Room ${doctor.office_number}`}
                           {doctor.office_number && doctor.office_details && ' - '}
@@ -225,7 +225,7 @@ function DoctorDetail() {
                           <MapPin className="w-4 h-4 text-indigo-600" />
                         </div>
                         <div className="text-left">
-                          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Location</p>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">Location</p>
                           <p className="font-bold">
                             {addr.line?.[0]}
                             {addr.line?.[0] && (addr.city || addr.postalCode) && ', '}
@@ -239,10 +239,10 @@ function DoctorDetail() {
                   {doctor.license_number && (
                     <div className="flex items-center space-x-3 text-gray-600 dark:text-dark-muted">
                       <div className="p-2 bg-green-50 dark:bg-green-900/20 rounded-lg">
-                        <ShieldCheck className="w-4 h-4 text-green-600" />
+                        <ShieldCheck className="w-4 h-4 text-green-700 dark:text-green-400" />
                       </div>
                       <div className="text-left">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">License Number</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-fg">License Number</p>
                         <p className="font-bold">{doctor.license_number}</p>
                       </div>
                     </div>
@@ -264,7 +264,7 @@ function DoctorDetail() {
               </div>
               <h2 className="text-xl font-bold text-brand-navy dark:text-dark-text tracking-tight">Clinical Involvement</h2>
             </div>
-            <span className="px-4 py-1.5 bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted text-xs font-black uppercase tracking-widest rounded-full">
+            <span className="px-4 py-1.5 bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted text-xs font-black uppercase tracking-widest rounded-full">
               {examinations.length} Examinations
             </span>
           </div>
@@ -273,10 +273,10 @@ function DoctorDetail() {
             {examinations.length === 0 ? (
               <div className="p-12 text-center">
                 <div className="w-16 h-16 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mx-auto mb-4 border border-gray-100 dark:border-dark-border">
-                  <FileText className="w-8 h-8 text-gray-300" />
+                  <FileText className="w-8 h-8 text-muted-fg" />
                 </div>
                 <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">{t('doctors.no_examinations')}</h3>
-                <p className="text-gray-500 mt-1 max-w-xs mx-auto">{t('doctors.no_examinations_desc')}</p>
+                <p className="text-muted-fg mt-1 max-w-xs mx-auto">{t('doctors.no_examinations_desc')}</p>
               </div>
             ) : (
               <div
@@ -288,10 +288,10 @@ function DoctorDetail() {
                 <table className="w-full">
                   <thead>
                     <tr className="bg-gray-50/50 dark:bg-dark-bg/30">
-                      <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Date</th>
-                      <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Category</th>
-                      <th className="px-8 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Notes</th>
-                      <th className="px-8 py-4 text-right text-[10px] font-black text-gray-400 uppercase tracking-widest">Actions</th>
+                      <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">Date</th>
+                      <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">Category</th>
+                      <th className="px-8 py-4 text-left text-[10px] font-black text-muted-fg uppercase tracking-widest">Notes</th>
+                      <th className="px-8 py-4 text-right text-[10px] font-black text-muted-fg uppercase tracking-widest">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-50 dark:divide-dark-border">
@@ -299,7 +299,7 @@ function DoctorDetail() {
                       <tr key={exam.id} className="hover:bg-gray-50/50 dark:hover:bg-dark-bg/50 transition-colors group">
                         <td className="px-8 py-5">
                           <div className="flex items-center space-x-3">
-                            <Calendar className="w-4 h-4 text-gray-400" />
+                            <Calendar className="w-4 h-4 text-muted-fg" />
                             <span className="text-sm font-bold text-gray-900 dark:text-dark-text">
                               {new Date(exam.examination_date).toLocaleDateString(uiLocale())}
                             </span>
@@ -311,7 +311,7 @@ function DoctorDetail() {
                           </span>
                         </td>
                         <td className="px-8 py-5 max-w-md">
-                          <p className="text-sm text-gray-500 dark:text-dark-muted truncate">
+                          <p className="text-sm text-muted-fg dark:text-dark-muted truncate">
                             {exam.notes ? exam.notes.replace(/<[^>]*>?/gm, '') : 'No notes recorded'}
                           </p>
                         </td>

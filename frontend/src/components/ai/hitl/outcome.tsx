@@ -21,14 +21,14 @@ export const HitlOutcomeDetail: React.FC<{ chips: OutcomeChip[] }> = ({ chips })
             key={i}
             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${
               isError
-                ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400'
+                ? 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-400'
                 : 'bg-gray-50 dark:bg-dark-bg border-gray-200 dark:border-dark-border text-gray-600 dark:text-dark-text'
             }`}
           >
             {Icon && (
               <Icon
                 className={`w-2.5 h-2.5 ${
-                  isError ? 'text-rose-500' : 'text-emerald-500 dark:text-emerald-400'
+                  isError ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
                 }`}
               />
             )}
@@ -111,7 +111,7 @@ export const OutcomeDetailModal: React.FC<OutcomeDetailModalProps> = ({
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{title}</h3>
               {subtitle && (
-                <p className="text-[11px] text-gray-500 dark:text-dark-muted truncate">{subtitle}</p>
+                <p className="text-[11px] text-muted-fg dark:text-dark-muted truncate">{subtitle}</p>
               )}
             </div>
           </div>
@@ -121,7 +121,7 @@ export const OutcomeDetailModal: React.FC<OutcomeDetailModalProps> = ({
             className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-full transition-colors"
             aria-label={t('common.cancel', 'Close')}
           >
-            <X className="w-4 h-4 text-gray-400" />
+            <X className="w-4 h-4 text-muted-fg" />
           </button>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto p-4 custom-scrollbar">{children}</div>

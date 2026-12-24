@@ -14,7 +14,7 @@ interface ColorSwatchFieldProps {
 export const ColorSwatchField: React.FC<ColorSwatchFieldProps> = ({ value }) => {
   const hex = typeof value === 'string' ? value.trim() : '';
   if (!hex) {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
   return (
     <span className="inline-flex items-center gap-1.5">

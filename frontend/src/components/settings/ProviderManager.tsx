@@ -106,7 +106,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500 dark:text-dark-muted">
+        <p className="text-sm text-muted-fg dark:text-dark-muted">
           {t('settings.ai.providers_hint')}
         </p>
         <Button size="sm" onClick={() => setSetupOpen(true)}>
@@ -241,7 +241,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
           <p className="text-sm font-bold text-blue-900 dark:text-blue-200">
             {t('settings.ai.inherited_org_title')}
           </p>
-          <p className="mt-1 text-xs text-blue-800/80 dark:text-blue-300/80">
+          <p className="mt-1 text-xs text-blue-800 dark:text-blue-300">
             {t('settings.ai.inherited_org_hint')}
           </p>
           <ul className="mt-3 space-y-2">
@@ -251,7 +251,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-100 bg-white px-3 py-2 text-sm dark:border-blue-900/40 dark:bg-dark-surface"
               >
                 <span className="font-semibold text-gray-900 dark:text-dark-text">{provider.name}</span>
-                <span className="text-xs text-gray-500 dark:text-dark-muted">
+                <span className="text-xs text-muted-fg dark:text-dark-muted">
                   {inheritedModels.filter((m) => m.provider_id === provider.id).map((m) => m.model_name).join(', ') || provider.provider_type}
                 </span>
               </li>
@@ -270,7 +270,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
       ) : null}
 
       {providers.length === 0 && scope === 'user' && inheritedProviders.length > 0 ? (
-        <p className="text-xs text-gray-500 dark:text-dark-muted">
+        <p className="text-xs text-muted-fg dark:text-dark-muted">
           {t('settings.ai.personal_override_hint')}
         </p>
       ) : null}
@@ -350,7 +350,7 @@ function ComplianceFields({
   return (
     <>
       <label className="block space-y-1 text-sm">
-        <span className="text-xs font-bold uppercase tracking-widest text-gray-400">
+        <span className="text-xs font-bold uppercase tracking-widest text-muted-fg">
           {typeLabel}
         </span>
         <input
@@ -362,7 +362,7 @@ function ComplianceFields({
         />
       </label>
       <label className="block space-y-1 text-sm">
-        <span className="text-xs font-bold uppercase tracking-widest text-gray-400">
+        <span className="text-xs font-bold uppercase tracking-widest text-muted-fg">
           {t('settings.ai.company_website')}
         </span>
         <input
@@ -525,7 +525,7 @@ const ProviderFormDialog: React.FC<{
       }
       footer={
         <div className="flex items-center gap-2">
-          <label className="mr-auto flex items-center gap-2 text-xs font-bold uppercase text-gray-500 dark:text-dark-muted">
+          <label className="mr-auto flex items-center gap-2 text-xs font-bold uppercase text-muted-fg dark:text-dark-muted">
             <input
               type="checkbox"
               checked={isActive}
@@ -552,10 +552,10 @@ const ProviderFormDialog: React.FC<{
       <div className="space-y-4">
         {editing && provider ? (
           <div className="space-y-1 text-sm">
-            <span className="text-xs font-bold uppercase tracking-widest text-gray-400">
+            <span className="text-xs font-bold uppercase tracking-widest text-muted-fg">
               {t('settings.ai.provider_type')}
             </span>
-            <p className="rounded-md bg-gray-100 px-3 py-2 text-xs text-gray-500 dark:bg-dark-bg dark:text-dark-muted">
+            <p className="rounded-md bg-gray-100 px-3 py-2 text-xs text-muted-fg dark:bg-dark-bg dark:text-dark-muted">
               {provider.provider_type === 'tesseract'
                 ? t('settings.ai.type_tesseract')
                 : t('settings.ai.type_openai')}

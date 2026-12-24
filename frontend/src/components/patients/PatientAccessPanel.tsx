@@ -117,8 +117,8 @@ function StatusBadge({ status }: { status: AccessGrant['status'] }) {
     active: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
     pending: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
     revoked: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300',
-    expired: 'bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted',
-    declined: 'bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted',
+    expired: 'bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted',
+    declined: 'bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted',
   };
   return (
     <span
@@ -299,7 +299,7 @@ export function PatientAccessPanel({ patient }: PatientAccessPanelProps) {
             <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">
               {t('access.tab_title', 'Access')}
             </h3>
-            <p className="text-xs text-gray-500 dark:text-dark-muted">
+            <p className="text-xs text-muted-fg dark:text-dark-muted">
               {shareMode
                 ? t('access.owner_subtitle', 'Who can see this record — share it with your care team.')
                 : t('access.staff_subtitle', 'Care-team access to this record.')}
@@ -310,7 +310,7 @@ export function PatientAccessPanel({ patient }: PatientAccessPanelProps) {
           {can('audit:read') && user?.role === 'SYSTEM_ADMIN' && tenant && (
             <Link
               to={`/admin/system/tenants/${tenant.id}`}
-              className="flex items-center space-x-1.5 px-3 py-2 text-xs font-bold text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text rounded-xl border border-gray-200 dark:border-dark-border transition-colors"
+              className="flex items-center space-x-1.5 px-3 py-2 text-xs font-bold text-muted-fg dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text rounded-xl border border-gray-200 dark:border-dark-border transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{t('access.audit_link', 'Audit log')}</span>
@@ -340,8 +340,8 @@ export function PatientAccessPanel({ patient }: PatientAccessPanelProps) {
 
       {!loadError && live.length === 0 && settled.length === 0 && (
         <div className="p-10 bg-gray-50 dark:bg-dark-bg/50 rounded-3xl border border-dashed border-gray-200 dark:border-dark-border text-center">
-          <Stethoscope className="w-10 h-10 text-gray-300 dark:text-dark-border mx-auto mb-3" />
-          <p className="text-sm text-gray-500 dark:text-dark-muted">
+          <Stethoscope className="w-10 h-10 text-muted-fg dark:text-dark-border mx-auto mb-3" />
+          <p className="text-sm text-muted-fg dark:text-dark-muted">
             {shareMode
               ? t('access.empty_owner', 'Your record is private. Share it with your doctor to give them access.')
               : t('access.empty_staff', 'No one has been granted access to this record yet.')}
@@ -375,11 +375,11 @@ export function PatientAccessPanel({ patient }: PatientAccessPanelProps) {
 
       {settled.length > 0 && (
         <div className="pt-2">
-          <h4 className="flex items-center text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">
+          <h4 className="flex items-center text-[10px] font-black uppercase tracking-widest text-muted-fg mb-3">
             <History className="w-3 h-3 mr-2" />
             {t('access.history_title', 'History')}
           </h4>
-          <div className="space-y-2 opacity-75">
+          <div className="space-y-2">
             {settled.map((grant) => (
               <GrantRow key={grant.id} grant={grant} manageable={false} onEdit={openEdit} onRevoke={confirmRevoke} />
             ))}
@@ -425,11 +425,11 @@ function GrantRow({
           </span>
           <PermissionBadge permission={grant.permission} />
           <StatusBadge status={grant.status} />
-          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted">
+          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted">
             {t(`access.source_${grant.source}`, grant.source)}
           </span>
         </div>
-        <div className="mt-1 text-[11px] text-gray-400 dark:text-dark-muted space-x-3">
+        <div className="mt-1 text-[11px] text-muted-fg dark:text-dark-muted space-x-3">
           <span>
             {t('access.granted_at', 'Granted')} {formatDate(grant.granted_at)}
           </span>
@@ -445,7 +445,7 @@ function GrantRow({
           </span>
         </div>
         {grant.reason && (
-          <p className="mt-1 text-xs text-gray-500 dark:text-dark-muted italic truncate">{grant.reason}</p>
+          <p className="mt-1 text-xs text-muted-fg dark:text-dark-muted italic truncate">{grant.reason}</p>
         )}
       </div>
       {manageable && (
@@ -453,14 +453,14 @@ function GrantRow({
           <button
             onClick={() => onEdit(grant)}
             title={t('access.edit_grant', 'Edit access')}
-            className="p-2 rounded-xl text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+            className="p-2 rounded-xl text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
           >
             <Pencil className="w-4 h-4" />
           </button>
           <button
             onClick={() => onRevoke(grant)}
             title={t('access.revoke', 'Revoke')}
-            className="p-2 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+            className="p-2 rounded-xl text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -555,7 +555,7 @@ function GrantFormModal({
       <div className="space-y-4" data-testid={`access-form-${patientId}`}>
         {!isEdit && granteeKinds.length > 1 && (
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">
+            <label className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5">
               {t('access.grantee_kind', 'Give access to')}
             </label>
             <div className="flex gap-2">
@@ -579,7 +579,7 @@ function GrantFormModal({
 
         {!isEdit && (
           <div>
-            <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">
+            <label className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5">
               {form.granteeKind === 'guardian'
                 ? t('access.grantee_guardian_label', 'Guardian account')
                 : form.granteeKind === 'doctor'
@@ -600,7 +600,7 @@ function GrantFormModal({
               ))}
             </select>
             {form.granteeKind === 'doctor' && (
-              <p className="mt-1 text-[11px] text-gray-400">
+              <p className="mt-1 text-[11px] text-muted-fg">
                 {t('access.doctor_linked_hint', 'Only doctors with a linked account can hold access.')}
               </p>
             )}
@@ -608,7 +608,7 @@ function GrantFormModal({
         )}
 
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">
+          <label className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5">
             {t('access.permission_label', 'Permission')}
           </label>
           <div className="flex gap-2">
@@ -627,7 +627,7 @@ function GrantFormModal({
               </button>
             ))}
           </div>
-          <p className="mt-1 text-[11px] text-gray-400">
+          <p className="mt-1 text-[11px] text-muted-fg">
             {grantSatisfies(form.permission, 'write')
               ? t('access.permission_write_hint', 'Can view and update this record.')
               : t('access.permission_read_hint', 'Can view this record.')}
@@ -635,7 +635,7 @@ function GrantFormModal({
         </div>
 
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">
+          <label className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5">
             {t('access.expires_label', 'Expires (optional)')}
           </label>
           <DatePicker
@@ -649,7 +649,7 @@ function GrantFormModal({
         </div>
 
         <div>
-          <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1.5">
+          <label className="block text-[10px] font-black uppercase tracking-widest text-muted-fg mb-1.5">
             {t('access.reason_label', 'Reason (optional)')}
           </label>
           <textarea
@@ -663,7 +663,7 @@ function GrantFormModal({
         </div>
 
         {isEdit && (
-          <p className="text-[11px] text-gray-400 dark:text-dark-muted">
+          <p className="text-[11px] text-muted-fg dark:text-dark-muted">
             {t(
               'access.edit_clear_hint',
               'Saving clears the expiry or reason when those fields are empty.'

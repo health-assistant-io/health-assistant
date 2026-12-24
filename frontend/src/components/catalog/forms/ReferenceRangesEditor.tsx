@@ -29,7 +29,7 @@ const inputCls =
   'w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm focus:ring-2 focus:ring-blue-500 outline-hidden';
 
 const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span className="block text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-1">
+  <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-fg mb-1">
     {children}
   </span>
 );
@@ -83,7 +83,7 @@ export const ReferenceRangesEditor: React.FC<{
   if (ranges.length === 0) {
     return (
       <div className="space-y-2">
-        <p className="text-[11px] text-gray-400">
+        <p className="text-[11px] text-muted-fg">
           {t(
             'biomarker_catalog.ranges_empty',
             'No stratified ranges — the default range above applies to everyone. Add demographic-specific ranges (e.g. separate male/female or pediatric) below.',
@@ -161,7 +161,7 @@ export const ReferenceRangesEditor: React.FC<{
             <button
               type="button"
               onClick={() => removeRange(i)}
-              className="mt-5 flex items-center justify-center p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
+              className="mt-5 flex items-center justify-center p-1.5 text-muted-fg hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
               title={t('common.delete', 'Remove')}
               aria-label={t('common.delete', 'Remove range')}
             >
@@ -169,7 +169,7 @@ export const ReferenceRangesEditor: React.FC<{
             </button>
           </div>
           {r.text ? (
-            <p className="mt-1 text-[10px] text-gray-400">{r.text}</p>
+            <p className="mt-1 text-[10px] text-muted-fg">{r.text}</p>
           ) : null}
         </div>
       ))}

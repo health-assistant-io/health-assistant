@@ -154,7 +154,7 @@ function Patients() {
             </div>
             <button
               onClick={() => setLinkMode(false)}
-              className="text-xs font-bold text-gray-500 hover:text-gray-700 dark:text-dark-muted uppercase tracking-wide"
+              className="text-xs font-bold text-muted-fg hover:text-gray-700 dark:text-dark-muted uppercase tracking-wide"
             >
               {t('common.cancel')}
             </button>
@@ -179,7 +179,7 @@ function Patients() {
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-          <p className="text-gray-500 animate-pulse">{t('patients.loading_data')}</p>
+          <p className="text-muted-fg animate-pulse">{t('patients.loading_data')}</p>
         </div>
       ) : linkablePatients.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -191,19 +191,19 @@ function Patients() {
               <div className="p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div className="w-14 h-14 bg-gray-50 dark:bg-dark-bg rounded-xl flex items-center justify-center border border-gray-100 dark:border-dark-border">
-                    <User className="w-7 h-7 text-gray-400" />
+                    <User className="w-7 h-7 text-muted-fg" />
                   </div>
                   <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button 
                       onClick={() => handleOpenModal(patient)}
-                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all active:scale-95"
+                      className="p-2 text-muted-fg hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all active:scale-95"
                       title={t('patients.edit_patient')}
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button 
                       onClick={() => handleDelete(patient.id, `${patient.name?.given?.[0]} ${patient.name?.family}`)}
-                      className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all active:scale-95"
+                      className="p-2 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-all active:scale-95"
                       title={t('patients.delete_patient')}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -228,19 +228,19 @@ function Patients() {
                   </div>
 
                   <div className="mt-6 space-y-3">
-                    <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
-                      <Calendar className="w-4 h-4 mr-2 text-gray-400" />
+                    <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
+                      <Calendar className="w-4 h-4 mr-2 text-muted-fg" />
                       <span>
                         {t('patients.born')}: {patient.birth_date || t('common.unknown')} 
                         { patient.birth_date && (
-                          <span className="ml-1 text-gray-400 font-medium">
+                          <span className="ml-1 text-muted-fg font-medium">
                             ({formatAge(patient.birth_date)})
                           </span>
                         )}
                       </span>
                     </div>
-                    <div className="flex items-center text-sm text-gray-500 dark:text-dark-muted">
-                      <Fingerprint className="w-4 h-4 mr-2 text-gray-400" />
+                    <div className="flex items-center text-sm text-muted-fg dark:text-dark-muted">
+                      <Fingerprint className="w-4 h-4 mr-2 text-muted-fg" />
                       <span className="truncate">ID: {patient.id.substring(0, 8)}...</span>
                     </div>
                   </div>
@@ -273,12 +273,12 @@ function Patients() {
       ) : (
         <div className="flex flex-col items-center justify-center py-20 bg-gray-50 dark:bg-dark-bg/30 rounded-3xl border-2 border-dashed border-gray-200 dark:border-dark-border">
           <div className="w-16 h-16 bg-white dark:bg-dark-surface rounded-full flex items-center justify-center shadow-xs mb-4">
-            <Users className="w-8 h-8 text-gray-400" />
+            <Users className="w-8 h-8 text-muted-fg" />
           </div>
           <h3 className="text-lg font-bold text-gray-900 dark:text-dark-text">
             {linkMode && !searchTerm ? t('patients.link_empty_title') : t('patients.no_patients')}
           </h3>
-          <p className="text-gray-500 mt-1 mb-6 text-center max-w-xs">
+          <p className="text-muted-fg mt-1 mb-6 text-center max-w-xs">
             {searchTerm
               ? t('patients.no_results', { term: searchTerm })
               : linkMode
