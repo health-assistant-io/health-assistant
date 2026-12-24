@@ -117,4 +117,24 @@ describe('UniversalCalendar responsive card views', () => {
     expect(screen.getByText('Upcoming this month')).toBeInTheDocument();
     expect(screen.queryByText('Last month visit')).not.toBeInTheDocument();
   });
+
+  it('renders raw HTML/Markdown event text as plain text in compact cards', () => {
+    const events = [
+      event({
+        date: today,
+        title: '<b>Clinical</b> Examination',
+        subtitle: '<p>sdfsdfsdf</p>',
+      }),
+      event({
+        date: today,
+        title: 'Follow-up',
+        subtitle: '**Bold** details',
+      }),
+    ];
+    renderCalendar({ events, defaultView: 'timeline', timelineDays: 3, mode: 'card' });
+    expect(screen.getByText('Clinical Examination')).toBeInTheDocument();
+    expect(screen.getByText('sdfsdfsdf')).toBeInTheDocument();
+    expect(screen.getByText('Bold details')).toBeInTheDocument();
+    expect(screen.queryByText(/<\/?[a-z]/i)).not.toBeInTheDocument();
+  });
 });

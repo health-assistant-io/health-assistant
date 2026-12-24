@@ -15,6 +15,7 @@ vi.mock('../../ui/UniversalCalendar', () => ({
       data-mode={props.mode}
       data-compact={String(props.compact)}
       data-hide-header={String(props.hideHeader)}
+      data-events={JSON.stringify((props.events ?? []).map((e: any) => ({ title: e.title, subtitle: e.subtitle })))}
     />
   ),
 }));
@@ -106,5 +107,32 @@ describe('UnifiedHealthCalendarCard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: en.dashboard.calendar_settings.apply }));
     expect(screen.queryByTestId('calendar-view-timeline')).not.toBeInTheDocument();
+  });
+
+  it('passes plain-text subtitles for rich examination notes to the calendar', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <UnifiedHealthCalendarCard
+            id="calendar"
+            config={{ viewType: 'timeline', categories: ['examinations'] }}
+            isEditMode={false}
+            onUpdateConfig={vi.fn()}
+            medications={[]}
+            allergies={[]}
+            examinations={[{
+              id: 'exam-1',
+              examination_date: new Date().toISOString(),
+              category: 'Clinical Examination',
+              notes: '<p>sdfsdfsdf</p>',
+            }]}
+            clinicalEvents={[]}
+          />
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+    const events = JSON.parse(screen.getByTestId('mock-calendar').getAttribute('data-events') || '[]');
+    expect(events[0].subtitle).toBe('sdfsdfsdf');
+    expect(JSON.stringify(events)).not.toContain('<p>');
   });
 });

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { X, ExternalLink, Calendar, Clock, Info, ChevronRight, AlertTriangle, ShieldCheck, Tag, User, MapPin, Hash, Activity } from 'lucide-react';
 import { parseISO, isValid } from 'date-fns';
 import { Portal } from '../ui/Portal';
+import { FormattedText } from '../ui/FormattedText';
 import { formatDate, DATE_LONG } from '../../lib/dateFormats';
 
 export interface SummaryModalAction {
@@ -243,9 +244,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
                   <span>{descriptionLabel || t('common.info')}</span>
                 </h4>
                 <div className="p-8 bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs">
-                  <p className="text-gray-700 dark:text-dark-text leading-[1.6] font-medium text-sm sm:text-base">
-                    {description}
-                  </p>
+                  <FormattedText value={description} className="leading-[1.6] font-medium text-sm sm:text-base" />
                 </div>
               </div>
             )}

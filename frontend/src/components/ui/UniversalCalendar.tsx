@@ -42,6 +42,7 @@ import {
 import { CalendarEvent, CalendarConfig, CalendarEventType } from '../../types/calendar';
 import { useCalendarData } from '../../hooks/useCalendarData';
 import { getActiveConditions } from '../../utils/calendarUtils';
+import { toPlainText } from '../../utils/textFormat';
 import { Portal } from './Portal';
 import { useNavigate } from 'react-router-dom';
 import { formatDate, DATE_FULL, DATE_LONG, DATE_MEDIUM, DATE_MONTH_YEAR, DATE_SHORT, WEEKDAY_LONG } from '../../lib/dateFormats';
@@ -277,6 +278,15 @@ export const UniversalCalendar: React.FC<Props> = ({
 
   const displayEvents = useMemo(() => {
     let source = config?.patientId ? dynamicEvents : (staticEvents || []);
+
+    // Card/agenda/search text is always plain: strip any HTML or Markdown from
+    // titles/subtitles so compact views never show raw markup. Rich descriptions
+    // stay on `originalData` and render via FormattedText in detail surfaces.
+    source = source.map(event => ({
+      ...event,
+      title: toPlainText(event.title),
+      subtitle: event.subtitle ? (toPlainText(event.subtitle) || undefined) : undefined,
+    }));
     
     return source.filter(event => {
         const matchesSearch = searchTerm === '' || 
