@@ -50,5 +50,5 @@ machine-readable navigation source of truth is `docs-tree.json`.
 - [Route policies (internal)](dev/AUTHZ_ROUTE_POLICIES.md)
 - [Seed sources notes (internal)](dev/SEED_SOURCES_INTERNAL.md)
 
-Every page listed in `docs-tree.json` exists in this tree; internal repo-only
-pages are not part of the published navigation.
+Every page listed in `docs-tree.json` exists in this tree; repository-only
+reference pages are not part of the published navigation.
