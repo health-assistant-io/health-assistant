@@ -123,6 +123,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A scoped credential owned by a system admin creates tenant-scoped catalog rows.** A personal
+  access token carries its owner's role name but is capped at tenant reach; a SYSTEM_ADMIN
+  owner's token therefore landed catalog creates (biomarkers, medications, allergies, vaccines,
+  anatomy) in the system scope, which its tenant-bound row-level-security context refuses, so
+  `POST /api/v1/biomarkers/` answered 500. Such a create now lands tenant-scoped, like an ADMIN's.
+  A human SYSTEM_ADMIN session still creates system rows.
+
 - **Accessible names, labels, switch semantics and form associations (0022 W1).**
   Icon-only controls in the W1-enumerated shell, settings, notification, admin,
   record, treatment/event and AI files now carry static translated accessible
