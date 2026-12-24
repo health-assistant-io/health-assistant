@@ -166,11 +166,13 @@ def test_docs_tree_items_are_unique_confined_and_exist():
     entries = _tree_items(tree)
     assert entries, "docs-tree exposes no items"
     ids = [item.get("id") for _, _, item in entries]
-    assert len(ids) == len(set(ids)), f"duplicate item ids: {sorted({i for i in ids if ids.count(i) > 1})}"
+    dup_ids = sorted({i for i in ids if ids.count(i) > 1})
+    assert len(ids) == len(set(ids)), f"duplicate item ids: {dup_ids}"
     files = [item.get("file") for _, _, item in entries]
-    assert len(files) == len(set(files)), f"duplicate item files: {sorted({f for f in files if files.count(f) > 1})}"
+    dup_files = sorted({f for f in files if files.count(f) > 1})
+    assert len(files) == len(set(files)), f"duplicate item files: {dup_files}"
 
-    for audience, category, item in entries:
+    for audience, _category, item in entries:
         assert isinstance(item.get("title"), str) and item["title"].strip()
         assert isinstance(item.get("description"), str) and item["description"].strip()
         file_ref = item.get("file")
@@ -196,8 +198,7 @@ def test_every_public_page_is_listed_once_and_internal_docs_are_explicit():
     nav_set = set(nav)
 
     docs_files = {
-        path.relative_to(DOCS_DIR).as_posix(): path
-        for path in sorted(DOCS_DIR.rglob("*.md"))
+        path.relative_to(DOCS_DIR).as_posix(): path for path in sorted(DOCS_DIR.rglob("*.md"))
     }
     public_audience_files = {
         rel for rel in docs_files if rel.startswith("user/") or rel.startswith("dev/")
