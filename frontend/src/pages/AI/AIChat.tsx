@@ -92,6 +92,8 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
   ];
 
   const closeMore = () => setIsMoreOpen(false);
+  const activeTabLabel =
+    tabItems.find((item) => item.value === activeTab)?.label ?? t('ai_chat.tabs.chat');
 
   return (
     <div className="flex-1 flex flex-col bg-white dark:bg-dark-bg animate-in fade-in duration-300 overflow-hidden min-h-0">
@@ -203,7 +205,12 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
           </div>
         }
       />
-      <div className="flex-1 flex min-h-0">
+      <div
+        id="ai-chat-tabpanel"
+        role="tabpanel"
+        aria-label={activeTabLabel}
+        className="flex-1 flex min-h-0"
+      >
         <aside className="hidden lg:flex w-72 shrink-0 flex-col border-r border-gray-100 dark:border-dark-border p-2 min-h-0">
           <SessionList />
         </aside>

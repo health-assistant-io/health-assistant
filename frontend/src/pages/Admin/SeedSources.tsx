@@ -13,7 +13,7 @@ import {
   Ban,
   Search,
 } from 'lucide-react';
-import { Badge, Button, EmptyState, PanelModal } from '@neuronection/assistant-ui';
+import { Badge, Button, EmptyState, PanelModal, ScrollRegion } from '@neuronection/assistant-ui';
 import { ErrorBanner } from '@neuronection/assistant-ui';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
@@ -447,7 +447,12 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           }
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface shadow-xs">
+        <div
+          role="region"
+          tabIndex={0}
+          aria-label={t('a11y.seed_sources')}
+          className="overflow-x-auto rounded-2xl border border-gray-100 dark:border-dark-border bg-white dark:bg-dark-surface shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+        >
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-dark-muted">
@@ -802,8 +807,11 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
         }}
         title={t('seed_sources.check_updates_title', 'Check for updates')}
         headerIcon={<Search className="h-5 w-5 text-blue-500" />}
-        bodyClassName="max-h-[65vh] overflow-y-auto"
       >
+        <ScrollRegion
+          label={t('a11y.seed_update_dialog')}
+          maxHeight="65vh"
+        >
         <div className="space-y-4">
           <ErrorBanner message={error ? seedErrorText(error, t) : null} />
           <div className="text-xs text-gray-600 dark:text-dark-muted">
@@ -838,7 +846,12 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
           {updateLoading ? (
             <LoadingState variant="section" />
           ) : updateCheck && updateCheck.candidates.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-gray-100 dark:border-dark-border">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t('a11y.seed_updates')}
+              className="overflow-x-auto rounded-xl border border-gray-100 dark:border-dark-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+            >
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-gray-500 dark:text-dark-muted">
@@ -924,6 +937,7 @@ export default function SeedSources({ scope }: { scope: 'system' | 'tenant' }) {
             </p>
           )}
         </div>
+        </ScrollRegion>
       </PanelModal>
     </div>
   );

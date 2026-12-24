@@ -16,13 +16,14 @@
  * Registry-driven: the catalog types come from `GET /catalogs`. The "concept"
  * type links out to the dedicated Taxonomy Manager.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Database, ArrowLeft, Info as InfoIcon, Edit3, History as HistoryIcon, ExternalLink, Trash2, RotateCcw } from 'lucide-react';
 import PageHeader from '../../components/ui/PageHeader';
 import { PageContainer } from '../../components/ui/PageContainer';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { Portal } from '../../components/ui/Portal';
+import { ScrollRegion } from '@neuronection/assistant-ui';
 import { CatalogToolbar } from '../../components/catalog/CatalogToolbar';
 import { CatalogBrowser } from '../../components/catalog/CatalogBrowser';
 import { CatalogItemInfo } from '../../components/catalog/info/CatalogItemInfo';
@@ -74,6 +75,8 @@ export const CatalogWorkspace: React.FC = () => {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isLargeScreen } = useMasterDetail({ breakpoint: MOBILE_BREAKPOINT });
+  const desktopTabBase = useId();
+  const mobileTabBase = useId();
 
   const [types, setTypes] = useState<CatalogTypeMeta[]>([]);
   const [loading, setLoading] = useState(true);
@@ -670,24 +673,58 @@ export const CatalogWorkspace: React.FC = () => {
     return <TabComponent typeMeta={active} />;
   };
 
-  /** Tab strip for the preview pane. */
-  const renderTabs = () => (
-    <div className="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700">
-      {allTabs.map((tb) => (
-        <button
-          key={tb.id}
-          onClick={() => setTab(tb.id)}
-          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
-            tab === tb.id
-              ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          {tb.label}
-        </button>
-      ))}
-    </div>
-  );
+  /** Tab strip for the preview pane (desktop and mobile instances get unique ids). */
+  const renderTabs = (instance: 'desktop' | 'mobile') => {
+    const baseId = instance === 'desktop' ? desktopTabBase : mobileTabBase;
+    const handleTabKeyDown = (
+      event: React.KeyboardEvent<HTMLButtonElement>,
+      index: number,
+    ) => {
+      let nextIndex: number;
+      if (event.key === 'ArrowLeft') {
+        nextIndex = (index - 1 + allTabs.length) % allTabs.length;
+      } else if (event.key === 'ArrowRight') {
+        nextIndex = (index + 1) % allTabs.length;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = allTabs.length - 1;
+      } else {
+        return;
+      }
+      event.preventDefault();
+      setTab(allTabs[nextIndex].id);
+      document.getElementById(`${baseId}-tab-${nextIndex}`)?.focus();
+    };
+    return (
+      <div
+        role="tablist"
+        aria-label={t('a11y.catalog_tabs')}
+        className="flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-700"
+      >
+        {allTabs.map((tb, index) => (
+          <button
+            key={tb.id}
+            type="button"
+            id={`${baseId}-tab-${index}`}
+            role="tab"
+            aria-selected={tab === tb.id}
+            aria-controls={`${baseId}-tabpanel`}
+            tabIndex={tab === tb.id ? 0 : -1}
+            onClick={() => setTab(tb.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${
+              tab === tb.id
+                ? 'border-blue-500 text-blue-600 dark:text-blue-400'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            {tb.label}
+          </button>
+        ))}
+      </div>
+    );
+  };
 
   /** The preview pane (desktop detail column). */
   const renderPreviewPane = (extraClass = '') => (
@@ -771,9 +808,18 @@ export const CatalogWorkspace: React.FC = () => {
             </div>
           )}
         </div>
-        {renderTabs()}
+        {renderTabs('desktop')}
       </div>
-      <div className="flex-1 overflow-y-auto min-h-0 p-4 custom-scrollbar">
+      <div
+        id={`${desktopTabBase}-tabpanel`}
+        role="tabpanel"
+        aria-labelledby={`${desktopTabBase}-tab-${Math.max(0, allTabs.findIndex((tb) => tb.id === tab))}`}
+        className="flex-1 min-h-0 flex flex-col"
+      >
+      <ScrollRegion
+        label={t('a11y.catalog_preview')}
+        className="flex-1 min-h-0 p-4 custom-scrollbar"
+      >
         {activeType === 'biomarker' && selectedItem && (
           <BiomarkerMigrationWatcher
             biomarkerId={String(selectedItem.id)}
@@ -799,6 +845,7 @@ export const CatalogWorkspace: React.FC = () => {
           />
         )}
         {renderPreviewBody()}
+      </ScrollRegion>
       </div>
     </div>
   );
@@ -806,7 +853,11 @@ export const CatalogWorkspace: React.FC = () => {
   /** Mobile full-screen preview popup (Portal overlay). */
   const renderMobilePopup = () => (
     <Portal>
-      <div className="fixed inset-0 z-modal flex flex-col bg-white dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-200">
+      <div
+        role="region"
+        aria-label={t('a11y.catalog_preview_region')}
+        className="fixed inset-0 z-modal flex flex-col bg-white dark:bg-gray-900 animate-in fade-in slide-in-from-bottom-4 duration-200"
+      >
         <div className="shrink-0 flex items-center gap-2 px-3 py-3 border-b border-gray-200 dark:border-gray-700">
           <button
             onClick={() => selectItem('')}
@@ -849,8 +900,17 @@ export const CatalogWorkspace: React.FC = () => {
             </div>
           )}
         </div>
-        <div className="shrink-0 px-3 pt-2">{renderTabs()}</div>
-        <div className="flex-1 overflow-y-auto min-h-0 p-3">
+        <div className="shrink-0 px-3 pt-2">{renderTabs('mobile')}</div>
+        <div
+          id={`${mobileTabBase}-tabpanel`}
+          role="tabpanel"
+          aria-labelledby={`${mobileTabBase}-tab-${Math.max(0, allTabs.findIndex((tb) => tb.id === tab))}`}
+          className="flex-1 min-h-0 flex flex-col"
+        >
+          <ScrollRegion
+            label={t('a11y.catalog_preview')}
+            className="flex-1 min-h-0 p-3"
+          >
           {activeType === 'biomarker' && selectedItem && (
             <BiomarkerMigrationWatcher
               biomarkerId={String(selectedItem.id)}
@@ -876,6 +936,7 @@ export const CatalogWorkspace: React.FC = () => {
             />
           )}
           {renderPreviewBody()}
+          </ScrollRegion>
         </div>
       </div>
     </Portal>

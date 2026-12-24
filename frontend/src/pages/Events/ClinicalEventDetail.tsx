@@ -287,7 +287,7 @@ const ClinicalEventDetail: React.FC = () => {
                   {getEventIcon(event.type_details?.slug || '', "w-6 h-6")}
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-gray-900 dark:text-dark-text uppercase tracking-tight">{t('events.clinical_overview')}</h3>
+                  <h2 className="text-lg font-black text-gray-900 dark:text-dark-text uppercase tracking-tight">{t('events.clinical_overview')}</h2>
                   <div className="flex flex-wrap items-center gap-y-2 gap-x-4 mt-2">
                     {getEventStatusBadge(event.status, t)}
                     <div className="flex items-center space-x-2 text-xs text-gray-400 font-bold uppercase tracking-wider bg-gray-50 dark:bg-dark-bg/50 px-3 py-1 rounded-lg border border-gray-100 dark:border-dark-border">
@@ -560,7 +560,7 @@ const ClinicalEventDetail: React.FC = () => {
           <div className="space-y-6">
             <div className="flex items-center space-x-2 px-2">
               <Clock className="w-5 h-5 text-blue-500" />
-              <h3 className="text-lg font-black text-gray-900 dark:text-dark-text uppercase tracking-tight">{t('events.episode_tracking')}</h3>
+              <h2 className="text-lg font-black text-gray-900 dark:text-dark-text uppercase tracking-tight">{t('events.episode_tracking')}</h2>
               <span className="ml-2 px-2 py-0.5 bg-gray-100 dark:bg-dark-bg text-gray-500 rounded-full text-[10px] font-bold">
                 {event.occurrences?.length || 0}
               </span>
@@ -618,7 +618,7 @@ const ClinicalEventDetail: React.FC = () => {
               <div className="p-2 bg-indigo-50 dark:bg-indigo-900/20 rounded-xl">
                 <FileText className="w-5 h-5 text-indigo-500" />
               </div>
-              <h3 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('events.related_visits')}</h3>
+              <h2 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('events.related_visits')}</h2>
             </div>
 
             <div className="space-y-4">
@@ -654,7 +654,7 @@ const ClinicalEventDetail: React.FC = () => {
               <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
                 <Activity className="w-5 h-5 text-blue-500" />
               </div>
-              <h3 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('events.related_biomarkers')}</h3>
+              <h2 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('events.related_biomarkers')}</h2>
             </div>
 
             <div className="space-y-4">
@@ -669,9 +669,9 @@ const ClinicalEventDetail: React.FC = () => {
                     className="p-4 bg-gray-50 dark:bg-dark-bg/50 rounded-2xl border border-gray-100 dark:border-dark-border group hover:border-blue-200 dark:hover:border-blue-900/30 cursor-pointer hover:shadow-md hover:bg-white dark:hover:bg-dark-surface transition-all"
                   >
                     <div className="flex items-center justify-between mb-2">
-                       <h4 className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-tight">
+                       <h3 className="text-xs font-black text-gray-900 dark:text-dark-text uppercase tracking-tight">
                          {link.code?.text || link.code?.coding?.[0]?.display || link.biomarker_slug || 'Unknown'}
-                       </h4>
+                       </h3>
                        <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">
                           {link.raw_value} {link.normalized_unit}
                         </span>
@@ -703,7 +703,7 @@ const ClinicalEventDetail: React.FC = () => {
                 <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
                   <Info className="w-5 h-5 text-blue-500" />
                 </div>
-                <h3 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('events.internal_coding')}</h3>
+                <h2 className="text-sm font-black text-gray-900 dark:text-dark-text uppercase tracking-widest">{t('events.internal_coding')}</h2>
               </div>
               
               <div className="space-y-4">

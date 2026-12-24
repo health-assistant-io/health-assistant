@@ -25,6 +25,7 @@ import { AuthenticatedTextViewer } from '../../components/ui/AuthenticatedTextVi
 import { User, Clock, FileText, Database, Shield, Download, Trash2, RotateCw, Maximize2, MoreVertical, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
+import { ScrollRegion } from '@neuronection/assistant-ui';
 import { PatientContextBanner } from '../../components/shared/PatientContextBanner';
 
 import { formatTimestamp } from '../../lib/dateFormats';
@@ -591,7 +592,12 @@ export default function DocumentDetail() {
               <h2 className="text-xl font-bold text-gray-900 dark:text-dark-text tracking-tight mb-6">
                 {t('documents_explorer.extracted_biomarkers')}
               </h2>
-              <div className="overflow-x-auto">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t('a11y.document_metadata')}
+                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+              >
                 <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
                   <thead className="bg-gray-50 dark:bg-dark-bg">
                     <tr>
@@ -668,8 +674,13 @@ export default function DocumentDetail() {
               <h2 className="text-sm font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-6">
                 {t('documents_explorer.clinical_text')}
               </h2>
-              <div className="mt-4 border-l-4 border-blue-500 dark:border-blue-600 pl-4 py-2 bg-gray-50 dark:bg-dark-bg rounded-r-xl">
-                <p className="text-gray-600 dark:text-dark-muted italic whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar text-sm leading-relaxed">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t('a11y.document_extracted_text')}
+                className="mt-4 border-l-4 border-blue-500 dark:border-blue-600 pl-4 py-2 bg-gray-50 dark:bg-dark-bg rounded-r-xl max-h-96 overflow-y-auto custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+              >
+                <p className="text-gray-600 dark:text-dark-muted italic whitespace-pre-wrap text-sm leading-relaxed">
                   {docData.extracted_text || 'No text extracted yet or extraction pending.'}
                 </p>
               </div>
@@ -730,7 +741,7 @@ export default function DocumentDetail() {
 
       {/* Raw Extracted Text Modal */}
       {showRawText && docData?.extracted_text && (
-        <div className="fixed inset-0 z-modal flex items-center justify-center overflow-y-auto overflow-x-hidden bg-black/50">
+        <div className="fixed inset-0 z-modal flex items-center justify-center overflow-x-hidden bg-black/50">
           <div className="relative w-full max-w-5xl p-4 mx-auto max-h-[90vh]">
             <div className="relative bg-white rounded-2xl shadow-sm dark:bg-dark-surface flex flex-col max-h-[90vh]">
               <div className="flex items-center justify-between p-6 border-b rounded-t dark:border-dark-border shrink-0 bg-gray-50 dark:bg-dark-bg">
@@ -751,7 +762,10 @@ export default function DocumentDetail() {
                   <span className="sr-only">{t('common.close_modal')}</span>
                 </button>
               </div>
-              <div className="p-6 bg-gray-50 dark:bg-dark-bg overflow-y-auto flex-1">
+              <ScrollRegion
+                label={t('a11y.document_ocr_content')}
+                className="p-6 bg-gray-50 dark:bg-dark-bg flex-1"
+              >
                 <div className="bg-white dark:bg-dark-surface rounded-xl border border-gray-200 dark:border-dark-border p-6">
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center space-x-3">
@@ -762,9 +776,15 @@ export default function DocumentDetail() {
                       {docData.extracted_text.length} characters
                     </span>
                   </div>
-                  <pre className="text-sm text-gray-700 dark:text-dark-muted whitespace-pre-wrap font-sans leading-relaxed max-h-[60vh] overflow-y-auto custom-scrollbar">
-                    {docData.extracted_text}
-                  </pre>
+                  <ScrollRegion
+                    label={t('a11y.document_ocr_text')}
+                    maxHeight="60vh"
+                    className="custom-scrollbar"
+                  >
+                    <pre className="text-sm text-gray-700 dark:text-dark-muted whitespace-pre-wrap font-sans leading-relaxed">
+                      {docData.extracted_text}
+                    </pre>
+                  </ScrollRegion>
                 </div>
                 
                 {/* Extraction Metadata */}
@@ -784,7 +804,7 @@ export default function DocumentDetail() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </ScrollRegion>
               <div className="flex justify-end p-6 border-t dark:border-dark-border shrink-0 bg-gray-50 dark:bg-dark-bg">
                 <button 
                   type="button" 

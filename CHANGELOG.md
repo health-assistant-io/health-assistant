@@ -147,6 +147,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   renders, negative fixtures, the raw-select inventory over the enumerated W1
   files and regression assertions.
 
+- **Heading/landmark semantics, tabs/listbox, citation popover and focusable
+  scroll regions (0022 W2).** `PageHeader` now renders the route's sole
+  visually hidden `h1` (with `heading={false}` for pages that own their
+  heading); the Header visual title and Sidebar brand are demoted from `h1`;
+  `DoctorDetail`'s hero becomes `h2` and `AboutPage` delegates its single `h1`
+  to `AboutPanel`; `SetupLayout`'s right pane is a `<section>`; treatment,
+  event and notification pages normalize top-level `h2`/nested `h3` headings
+  (empty states no longer use stranded `h4`s). `UX-XC-11` DOM/heading structure
+  closes here; its visible phone title and compact focused-shell chrome remain
+  linked to 0023 W1 (`UX-XC-11` partial). Patient, examination, biomarker,
+  catalog-workspace, AI header and AI page areas use `tablist`/`tab`/`tabpanel`
+  semantics with roving tabindex and Arrow/Home/End keyboard navigation while
+  preserving routes, `?highlight=`, tab state and catalog `r`/Escape shortcuts;
+  `CatalogBrowser` list/card row bodies are real focusable buttons with sibling
+  badge/link controls and scoped container arrow/Escape handling (no nested
+  interactive controls). `CitationButton` is a real button with
+  `aria-haspopup="dialog"`/`expanded` and `controls` only while the dialog is
+  mounted; hover/focus previews without stealing focus or fetching data,
+  explicit click/Enter/Space fetches once and moves focus into the labelled
+  popover, Escape/outside click closes and restores focus (stale restore timers
+  cancelled on reopen/unmount), mouseleave keeps focus-contained popovers open,
+  and `DataMiniPage` headings are no longer invalid under the popover. Enumerated
+  scrollable tables/text regions across biomarkers, examinations, documents,
+  cost/seed/audit admin tabs, medication/allergy detail and catalog/AI previews
+  are keyboard-focusable named regions (library `ScrollRegion` where layout is
+  preserved, explicit `role=region`/`tabIndex=0`/static `aria-label` otherwise;
+  the OCR backdrop remains non-focusable). New `a11y.*` copy ships in all six
+  locales; the W2 semantics suite (`frontend/src/tests/ux/semantics.test.tsx`)
+  covers axe with `heading-order` enabled (including open-popover and mobile
+  preview scans), heading-outline and overflow-scanner presence/negative
+  fixtures, permission-mocked positive/negative admin component tests without
+  `HA_SYSTEM_*`, and tab/listbox keyboard/row-action regressions. No handler,
+  API/payload, scope or library-token changes.
+
 ## [v0.18.2] - 2026-12-22
 
 ### Changed

@@ -1,5 +1,6 @@
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, type KeyboardEvent } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { ScrollRegion } from '@neuronection/assistant-ui';
 import { getExaminationDocuments, getExamination, updateExamination, getExaminationCategories, createExaminationCategory, deleteExamination, extractExamination, getExaminationStatus } from '../../services/examinationService';
 import { TaskProgressIndicator } from '../../components/ui/TaskProgressIndicator';
 import { DynamicIcon } from '../../components/ui/DynamicIcon';
@@ -74,6 +75,13 @@ const ExaminationDetail = () => {
   const [uploading, setUploading] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState<'overview' | 'biomarkers' | 'imaging' | 'documents'>((activeTab as any) || 'overview');
   const tabsRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const mainTabs = [
+    { id: 'overview', label: t('examination_detail.tabs.overview'), icon: ClipboardList },
+    { id: 'biomarkers', label: t('examination_detail.tabs.biomarkers'), icon: FlaskConical },
+    { id: 'imaging', label: t('examination_detail.tabs.imaging'), icon: ImageIcon },
+    { id: 'documents', label: t('examination_detail.tabs.repository'), icon: FileText },
+  ] as const;
 
   // Auto-scroll when tab changes
   useTabScroll(tabsRef, activeMainTab);
@@ -90,6 +98,25 @@ const ExaminationDetail = () => {
     // Keep search params (like highlight) when switching tabs if they exist
     const search = location.search;
     navigate(`/examinations/${examinationId}/${tab}${search}`, { replace: true });
+  };
+
+  const handleMainTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number;
+    if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + mainTabs.length) % mainTabs.length;
+    } else if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % mainTabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = mainTabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = mainTabs[nextIndex].id;
+    handleTabChange(nextTab);
+    tabRefs.current[nextIndex]?.focus();
   };
   const [docViewMode, setDocViewMode] = useState<'list' | 'grid'>('list');
   const [expandedErrorId, setExpandedErrorId] = useState<string | null>(null);
@@ -721,8 +748,8 @@ const ExaminationDetail = () => {
             <div className="flex flex-wrap items-center gap-3">
               {!isGlobalEditing && (
                 <>
-                  <input type="file" multiple ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept=".pdf,.jpg,.jpeg,.png,.docx,.txt,.dcm" id="add-doc-input" />
-                  <input type="file" ref={cameraInputRef} onChange={handleFileUpload} className="hidden" accept="image/*" capture="environment" id="camera-doc-input" />
+                  <input type="file" multiple ref={fileInputRef} onChange={handleFileUpload} className="hidden" accept=".pdf,.jpg,.jpeg,.png,.docx,.txt,.dcm" id="add-doc-input" aria-label={t('examination_detail.header.upload_results')} />
+                  <input type="file" ref={cameraInputRef} onChange={handleFileUpload} className="hidden" accept="image/*" capture="environment" id="camera-doc-input" aria-label={t('examination_detail.header.take_photo')} />
 
                   <ExaminationAIActions examinationId={examinationId!} />
 
@@ -896,7 +923,7 @@ const ExaminationDetail = () => {
                   <div className="p-2 bg-blue-50 dark:bg-blue-900/20 rounded-xl">
                      <ClipboardList className="w-5 h-5 text-blue-500" />
                   </div>
-                  <h3 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('common.info')}</h3>
+                  <h2 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('common.info')}</h2>
                </div>
  
                <div className="space-y-6">
@@ -1016,7 +1043,7 @@ const ExaminationDetail = () => {
                      <div className="p-2 bg-red-50 dark:bg-red-900/20 rounded-xl">
                         <Activity className="w-5 h-5 text-red-500" />
                      </div>
-                     <h3 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('examination_detail.widgets.critical_biomarkers')}</h3>
+                     <h2 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('examination_detail.widgets.critical_biomarkers')}</h2>
                   </div>
                   
                   <div className="flex items-center space-x-6">
@@ -1061,16 +1088,22 @@ const ExaminationDetail = () => {
       {/* 3. MAIN TABBED CONTENT AREA */}
       <div ref={tabsRef} className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-2xl shadow-blue-900/5 overflow-hidden scroll-mt-32">
          <div className="px-8 border-b border-gray-50 dark:border-dark-border bg-gray-50/30 dark:bg-dark-bg/20">
-          <nav className="flex items-center space-x-10 overflow-x-auto no-scrollbar">
-             {[
-               { id: 'overview', label: t('examination_detail.tabs.overview'), icon: ClipboardList },
-               { id: 'biomarkers', label: t('examination_detail.tabs.biomarkers'), icon: FlaskConical },
-               { id: 'imaging', label: t('examination_detail.tabs.imaging'), icon: ImageIcon },
-               { id: 'documents', label: t('examination_detail.tabs.repository'), icon: FileText }
-             ].map(tab => (
-               <button 
+          <ScrollRegion label={t('a11y.exam_tabs')} className="no-scrollbar">
+            <div role="tablist" aria-label={t('a11y.exam_tabs')} className="flex items-center space-x-10">
+             {mainTabs.map((tab, index) => (
+               <button
                  key={tab.id}
-                 onClick={() => handleTabChange(tab.id as any)}
+                 ref={(el) => {
+                   tabRefs.current[index] = el;
+                 }}
+                 type="button"
+                 id={`examination-tab-${tab.id}`}
+                 role="tab"
+                 aria-selected={activeMainTab === tab.id}
+                 aria-controls="examination-tabpanel"
+                 tabIndex={activeMainTab === tab.id ? 0 : -1}
+                 onClick={() => handleTabChange(tab.id)}
+                 onKeyDown={(event) => handleMainTabKeyDown(event, index)}
                  className={`flex items-center space-x-2 py-6 border-b-4 transition-all whitespace-nowrap ${
                    activeMainTab === tab.id 
                      ? 'border-blue-600 text-blue-600 dark:text-blue-400' 
@@ -1082,10 +1115,16 @@ const ExaminationDetail = () => {
                    <span className="text-xs font-black uppercase tracking-widest">{tab.label}</span>
                  </button>
                ))}
-            </nav>
+            </div>
+          </ScrollRegion>
          </div>
 
-         <div className="p-8 lg:p-12">
+         <div
+           id="examination-tabpanel"
+           role="tabpanel"
+           aria-labelledby={`examination-tab-${activeMainTab}`}
+           className="p-8 lg:p-12"
+         >
             {/* OVERVIEW TAB */}
             {activeMainTab === 'overview' && (
               <div className="space-y-12 animate-in fade-in duration-500">
@@ -1095,7 +1134,7 @@ const ExaminationDetail = () => {
                     <div className="space-y-6">
                        <div className="flex items-center justify-between">
                            <div className="flex items-center space-x-3">
-                              <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">{t('examination_detail.overview.physician_notes')}</h3>
+                              <h2 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">{t('examination_detail.overview.physician_notes')}</h2>
                               {hasNotesDraft && !isGlobalEditing && (
                                  <button 
                                     onClick={applyNotesDraft} 
@@ -1123,7 +1162,7 @@ const ExaminationDetail = () => {
                     <div className="space-y-6">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center space-x-3">
-                               <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">{t('examination_detail.overview.patient_notes_title')}</h3>
+                               <h2 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">{t('examination_detail.overview.patient_notes_title')}</h2>
                                {hasPatientNotesDraft && !isGlobalEditing && (
                                   <button 
                                      onClick={applyPatientNotesDraft} 
@@ -1323,7 +1362,7 @@ const ExaminationDetail = () => {
                   {imagingDocs.length === 0 && (
                     <div className="col-span-full py-32 text-center bg-gray-50/30 dark:bg-dark-bg/20 rounded-[3rem] border-4 border-dashed border-gray-100 dark:border-dark-border">
                       <ImageIcon className="w-16 h-16 text-gray-200 mx-auto mb-6" />
-                      <h4 className="text-lg font-bold text-gray-500">{t('examination_detail.imaging.no_visual_diagnostics')}</h4>
+                      <h2 className="text-lg font-bold text-gray-500">{t('examination_detail.imaging.no_visual_diagnostics')}</h2>
                       <p className="text-gray-400 text-sm mt-2">{t('examination_detail.imaging.no_visual_diagnostics_subtitle')}</p>
                     </div>
                   )}
@@ -1337,20 +1376,26 @@ const ExaminationDetail = () => {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-6">
                    <div className="flex items-center space-x-3">
                       <div className="flex items-center bg-gray-100 dark:bg-dark-bg p-1.5 rounded-2xl border border-gray-200 dark:border-dark-border">
-                         <button onClick={() => setDocViewMode('list')} className={`p-2 rounded-xl transition-all ${docViewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}>
-                           <List className="w-5 h-5" />
+                         <button type="button" aria-label={t('common.list_view')} aria-pressed={docViewMode === 'list'} onClick={() => setDocViewMode('list')} className={`p-2 rounded-xl transition-all ${docViewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}>
+                           <List className="w-5 h-5" aria-hidden="true" />
                          </button>
-                         <button onClick={() => setDocViewMode('grid')} className={`p-2 rounded-xl transition-all ${docViewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}>
-                           <LayoutGrid className="w-5 h-5" />
+                         <button type="button" aria-label={t('common.grid_view')} aria-pressed={docViewMode === 'grid'} onClick={() => setDocViewMode('grid')} className={`p-2 rounded-xl transition-all ${docViewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}>
+                           <LayoutGrid className="w-5 h-5" aria-hidden="true" />
                          </button>
                       </div>
-                      <button onClick={() => fileInputRef.current?.click()} className="p-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"><Plus className="w-5 h-5" /></button>
+                      <button type="button" aria-label={t('examination_detail.header.upload_results')} onClick={() => fileInputRef.current?.click()} className="p-3 bg-blue-600 text-white rounded-2xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-600/20"><Plus className="w-5 h-5" aria-hidden="true" /></button>
                    </div>
                 </div>
 
                 {docViewMode === 'list' ? (
                   <div className="w-full max-w-full">
-                    <div className="bg-white dark:bg-dark-surface rounded-4xl border border-gray-100 dark:border-dark-border overflow-x-auto shadow-xs w-full" style={{ overflowY: 'visible' }}>
+                    <div
+                      role="region"
+                      tabIndex={0}
+                      aria-label={t('a11y.exam_documents_table')}
+                      className="bg-white dark:bg-dark-surface rounded-4xl border border-gray-100 dark:border-dark-border overflow-x-auto shadow-xs w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                      style={{ overflowY: 'visible' }}
+                    >
                        <table className="min-w-full divide-y divide-gray-50 dark:divide-dark-border">
                         <thead className="bg-gray-50/50 dark:bg-dark-bg/50">
                           <tr>

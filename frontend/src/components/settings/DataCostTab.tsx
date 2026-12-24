@@ -9,6 +9,7 @@ import {
   type AIPricesResponse,
 } from '../../api/aiConfig';
 import { Button } from '../ui/Button';
+import { ScrollRegion } from '@neuronection/assistant-ui';
 
 import { formatNumber } from '../../lib/dateFormats';
 import { useTranslation } from 'react-i18next';
@@ -152,7 +153,10 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
         ))}
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+      <ScrollRegion
+        label={t('a11y.cost_breakdown')}
+        className="rounded-lg border border-gray-200 dark:border-gray-700"
+      >
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500 dark:bg-gray-800">
             <tr>
@@ -193,7 +197,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       {isGlobal ? (
         <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
@@ -255,7 +259,10 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
           </form>
         )}
 
-        <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+        <ScrollRegion
+          label={t('a11y.cost_overrides')}
+          className="rounded-lg border border-gray-200 dark:border-gray-700"
+        >
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500 dark:bg-gray-800">
               <tr>
@@ -302,7 +309,7 @@ export function DataCostTab({ tenantId, scope = 'tenant' }: { tenantId?: string;
               )}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       </div>
       )}
     </div>
