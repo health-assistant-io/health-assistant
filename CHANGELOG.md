@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **API reference auth examples use explicit token placeholders.** The register/login response snippets in `docs/dev/api.md` now show `<single-use-invite-token>`, `<access-token>` and `<refresh-token>` instead of JWT-shaped sample strings, keeping the documentation safe for secret scanners.
+
 ### Added
 
 - **UX viewport/accessibility matrix harness (advisory CI).** Added the
