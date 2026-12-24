@@ -65,6 +65,7 @@ from app.catalogs.policy import (
     CatalogPolicyError,
     CatalogReferenceError,
     CatalogUniqueViolation,
+    acting_role,
 )
 from app.models.anatomy_model import AnatomyStructure
 from app.models.biomarker_model import (
@@ -395,7 +396,9 @@ async def create_medication(db: AsyncSession, actor: Any, data: MedicationCatalo
             class_concept_slug=data.class_concept_slug,
         ),
     )
-    DEFAULT_CATALOG_POLICY.assign_create_scope(actor.role, obj, actor.tenant_id, actor.user_id)
+    DEFAULT_CATALOG_POLICY.assign_create_scope(
+        acting_role(actor), obj, actor.tenant_id, actor.user_id
+    )
     assert_valid_fhir(obj)
     db.add(obj)
     try:
@@ -478,7 +481,9 @@ async def create_allergy(db: AsyncSession, actor: Any, data: AllergyCatalogCreat
             class_concept_slug=data.class_concept_slug,
         ),
     )
-    DEFAULT_CATALOG_POLICY.assign_create_scope(actor.role, obj, actor.tenant_id, actor.user_id)
+    DEFAULT_CATALOG_POLICY.assign_create_scope(
+        acting_role(actor), obj, actor.tenant_id, actor.user_id
+    )
     assert_valid_fhir(obj)
     db.add(obj)
     try:
@@ -570,7 +575,7 @@ def _derive_slug(name: str, prefix: str = "vaccine") -> str:
 
 
 async def create_vaccine(db: AsyncSession, actor: Any, data: VaccineCatalogCreate) -> dict:
-    scope = DEFAULT_CATALOG_POLICY.create_scope(actor.role)
+    scope = DEFAULT_CATALOG_POLICY.create_scope(acting_role(actor))
     slug = _derive_slug(data.name)
     if await _slug_taken(db, VaccineCatalog, slug, actor.tenant_id, scope):
         raise CatalogUniqueViolation(
@@ -587,7 +592,9 @@ async def create_vaccine(db: AsyncSession, actor: Any, data: VaccineCatalogCreat
             kind=ConceptKind.VACCINE_CLASS,
         ),
     )
-    DEFAULT_CATALOG_POLICY.assign_create_scope(actor.role, obj, actor.tenant_id, actor.user_id)
+    DEFAULT_CATALOG_POLICY.assign_create_scope(
+        acting_role(actor), obj, actor.tenant_id, actor.user_id
+    )
     assert_valid_fhir(obj)
     db.add(obj)
     try:
@@ -693,7 +700,7 @@ async def create_anatomy(db: AsyncSession, actor: Any, data: AnatomyStructureCre
         structure = await anatomy_service.create_anatomy_structure(
             db,
             data,
-            role=actor.role,
+            role=acting_role(actor),
             tenant_id=actor.tenant_id,
             user_id=actor.user_id,
         )
@@ -1133,7 +1140,7 @@ async def create_biomarker(db: AsyncSession, actor: Any, data: BiomarkerCreate) 
 
     unit_id = await _resolve_unit_id(db, data.preferred_unit_id, data.preferred_unit_symbol)
     class_concept_id = await _resolve_biomarker_class(db, actor, data)
-    scope = DEFAULT_CATALOG_POLICY.create_scope(actor.role)
+    scope = DEFAULT_CATALOG_POLICY.create_scope(acting_role(actor))
     slug = await _biomarker_slug(db, data, actor.tenant_id, scope)
     raise_cgm_telemetry_guard(data.code, slug, data.is_telemetry)
     bio = BiomarkerDefinition(
@@ -1152,7 +1159,9 @@ async def create_biomarker(db: AsyncSession, actor: Any, data: BiomarkerCreate) 
         value_type=data.value_type,
         supports_multi_state=bool(data.supports_multi_state),
     )
-    DEFAULT_CATALOG_POLICY.assign_create_scope(actor.role, bio, actor.tenant_id, actor.user_id)
+    DEFAULT_CATALOG_POLICY.assign_create_scope(
+        acting_role(actor), bio, actor.tenant_id, actor.user_id
+    )
     db.add(bio)
     try:
         # Flush inside the guard: a bogus preferred_unit_id / class_concept_id
