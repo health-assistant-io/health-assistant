@@ -213,7 +213,7 @@
     "loading_examination_details": "Untersuchungsdetails werden geladen …",
     "no_events": "Keine Ereignisse",
     "no_upcoming_events": "Keine bevorstehenden Ereignisse",
-    "no_past_events": "Keine vergangenen Ereignisse in diesem Monat",
+    "no_past_events": "Keine Ereignisse in diesem Monat",
     "remove_named": "{{name}} entfernen",
     "all_day": "Ganztägig",
     "app_name": "Health Assistant",
@@ -1127,7 +1127,16 @@
     "layout_name_label": "Layoutname",
     "smart_overview_name": "Intelligente Übersicht",
     "toggle_sparkline": "Sparkline umschalten",
-    "change_icon": "Kartensymbol ändern"
+    "change_icon": "Kartensymbol ändern",
+    "calendar_settings": {
+      "title": "Kalendereinstellungen",
+      "view_mode": "Standardansicht",
+      "display": "Anzeige",
+      "compact_mode": "Kompakter Kartenmodus",
+      "hide_header": "Kalenderkopf ausblenden",
+      "categories": "Enthaltene Kategorien",
+      "apply": "Übernehmen & speichern"
+    }
   },
   "patients": {
     "directory": "Patientenverzeichnis",
@@ -4588,7 +4597,10 @@
     "clinical_details": "Klinische Details",
     "no_clinical_details": "Für diesen Eintrag sind keine weiteren klinischen Details verfügbar.",
     "indication_reason": "Indikation / Grund",
-    "go_to_record": "Zum Eintrag"
+    "go_to_record": "Zum Eintrag",
+    "timeline_events": "Zeitleisten-Ereignisse",
+    "no_events_in_range": "Keine Ereignisse in diesem Zeitraum",
+    "no_events_in_range_hint": "Versuche einen anderen Zeitraum oder passe die Filter an."
   },
   "task_monitor": {
     "title": "Aufgabenüberwachung",

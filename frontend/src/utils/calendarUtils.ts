@@ -42,7 +42,7 @@ export const adaptMedicationToEvents = (
   if (intervalStart > intervalEnd) return [];
 
   const timing = med.frequency;
-  const times = timing.time_of_day || ['09:00'];
+  const times = timing.time_of_day && timing.time_of_day.length > 0 ? timing.time_of_day : ['09:00'];
 
   for (let day = startOfDay(intervalStart); day <= intervalEnd; day = addDays(day, 1)) {
     let shouldTakeToday = false;

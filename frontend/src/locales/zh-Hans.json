@@ -213,7 +213,7 @@
     "loading_examination_details": "正在加载检查详情……",
     "no_events": "暂无事件",
     "no_upcoming_events": "暂无即将到来的活动",
-    "no_past_events": "本月暂无过往活动",
+    "no_past_events": "本月暂无事件",
     "remove_named": "移除 {{name}}",
     "all_day": "全天",
     "app_name": "Health Assistant",
@@ -1106,7 +1106,16 @@
     "layout_name_label": "布局名称",
     "smart_overview_name": "智能概览",
     "toggle_sparkline": "切换走势线",
-    "change_icon": "更改卡片图标"
+    "change_icon": "更改卡片图标",
+    "calendar_settings": {
+      "title": "日历设置",
+      "view_mode": "默认视图",
+      "display": "显示",
+      "compact_mode": "紧凑卡片模式",
+      "hide_header": "隐藏日历标题",
+      "categories": "包含的类别",
+      "apply": "应用并保存"
+    }
   },
   "nav": {
     "close_sidebar": "关闭侧边栏",
@@ -4576,7 +4585,10 @@
     "clinical_details": "临床详情",
     "no_clinical_details": "此记录没有其他临床详情。",
     "indication_reason": "适应症 / 原因",
-    "go_to_record": "前往记录"
+    "go_to_record": "前往记录",
+    "timeline_events": "时间线活动",
+    "no_events_in_range": "该时间段内暂无活动",
+    "no_events_in_range_hint": "请尝试其他日期范围或调整筛选条件。"
   },
   "task_monitor": {
     "title": "任务监控",

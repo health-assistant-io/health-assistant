@@ -336,7 +336,7 @@
     "loading_examination_details": "Cargando detalles del examen...",
     "no_events": "No hay eventos",
     "no_upcoming_events": "No hay próximos eventos",
-    "no_past_events": "No hay eventos anteriores este mes",
+    "no_past_events": "No hay eventos este mes",
     "remove_named": "Quitar {{name}}",
     "reconnecting": "Reconectando",
     "unsubscribe": "Cancelar suscripción",
@@ -1139,7 +1139,16 @@
     "layout_name_label": "Nombre del diseño",
     "smart_overview_name": "Resumen inteligente",
     "toggle_sparkline": "Alternar minigráfico",
-    "change_icon": "Cambiar icono de la tarjeta"
+    "change_icon": "Cambiar icono de la tarjeta",
+    "calendar_settings": {
+      "title": "Ajustes del calendario",
+      "view_mode": "Vista predeterminada",
+      "display": "Visualización",
+      "compact_mode": "Modo compacto de tarjeta",
+      "hide_header": "Ocultar encabezado del calendario",
+      "categories": "Categorías incluidas",
+      "apply": "Aplicar y guardar"
+    }
   },
   "patients": {
     "directory": "Directorio de pacientes",
@@ -4600,7 +4609,10 @@
     "clinical_details": "Detalles clínicos",
     "no_clinical_details": "No hay detalles clínicos adicionales para este registro.",
     "indication_reason": "Indicación / Motivo",
-    "go_to_record": "Ir al registro"
+    "go_to_record": "Ir al registro",
+    "timeline_events": "Eventos de la cronología",
+    "no_events_in_range": "No hay eventos en este rango",
+    "no_events_in_range_hint": "Prueba otro rango de fechas o ajusta los filtros."
   },
   "task_monitor": {
     "title": "Monitor de tareas",

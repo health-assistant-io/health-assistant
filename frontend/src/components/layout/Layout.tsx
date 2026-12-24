@@ -95,6 +95,7 @@ function Layout() {
   }, [location.pathname, location.search]);
 
   const isAiPage = location.pathname.includes('/ai-assistant');
+  const isCalendarPage = location.pathname === '/calendar';
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-dark-bg overflow-hidden relative">
@@ -118,7 +119,7 @@ function Layout() {
         <TenantSwitchBanner />
         <TraditionalChineseNotice />
         <Header focused={focused} />
-        <main className={`flex-1 flex flex-col min-w-0 relative ${isAiPage ? 'bg-white dark:bg-dark-bg p-0 overflow-hidden' : 'overflow-y-auto overflow-x-hidden pt-1 sm:pt-2 md:pt-3 lg:pt-4 pb-4 sm:pb-6 md:pb-8 lg:pb-10 px-2 sm:px-4 md:px-6 lg:px-8 safe-bottom'}`}>
+        <main className={`flex-1 flex flex-col min-w-0 relative ${isAiPage || isCalendarPage ? 'bg-white dark:bg-dark-bg p-0 overflow-hidden' : 'overflow-y-auto overflow-x-hidden pt-1 sm:pt-2 md:pt-3 lg:pt-4 pb-4 sm:pb-6 md:pb-8 lg:pb-10 px-2 sm:px-4 md:px-6 lg:px-8 safe-bottom'}`}>
           <div className="flex-1 flex flex-col min-h-0 relative w-full">
             <ErrorBoundary key={location.pathname}>
               <Outlet />
