@@ -48,11 +48,16 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  const viewType = config.viewType || 'timeline';
-  const selectedCategories = config.categories || ['medications', 'allergies', 'examinations', 'clinical-events'];
+  const viewType = ['timeline', 'classic', 'list', 'history'].includes(config.viewType)
+    ? config.viewType
+    : 'timeline';
+  const selectedCategories = Array.isArray(config.categories)
+    ? config.categories
+    : ['medications', 'allergies', 'examinations', 'clinical-events'];
   const compactMode = config.compactMode ?? false;
   const hideHeader = config.hideHeader ?? false;
   const fitToContainer = config.fitToContainer ?? false;
+  const timelineDays = Math.max(1, Math.min(14, Math.round(Number(config.timelineDays) || 3)));
 
   const updateConfig = (newConfig: any) => {
     if (onUpdateConfig) {
@@ -83,8 +88,8 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
 
   const getEvents = React.useMemo(() => {
     const events: any[] = [];
-    const start = startOfMonth(subMonths(currentDate, 1));
-    const end = endOfMonth(addMonths(currentDate, 1));
+    const start = startOfMonth(subMonths(currentDate, 6));
+    const end = endOfMonth(addMonths(currentDate, 6));
 
     if (selectedCategories.includes('medications')) {
       const medOccs = getMedicationOccurrences(medications || [], start, end);
@@ -172,6 +177,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
     <div 
       ref={ref}
       style={{ ...style, zIndex: (isSettingsOpen ? 100 : style?.zIndex || 1) }}
+      data-testid="health-calendar-card"
       className={`${className || ''} bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border flex flex-col relative group overflow-hidden`}
       onMouseDown={onMouseDown}
       onMouseUp={onMouseUp}
@@ -180,137 +186,154 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
       {isEditMode && (
         <div className="absolute top-2 right-2 flex items-center space-x-1 z-50 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
+            type="button"
+            aria-label={t('dashboard.calendar_settings.title')}
+            aria-expanded={isSettingsOpen}
             onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(!isSettingsOpen); }}
             className={`p-1.5 rounded-lg border shadow-xs transition-all active:scale-95 ${isSettingsOpen ? 'bg-blue-600 text-white border-blue-700' : 'bg-white dark:bg-dark-surface text-muted-fg border-gray-100 dark:border-dark-border hover:bg-gray-50'}`}
           >
-            <SettingsIcon className="w-3.5 h-3.5" />
+            <SettingsIcon className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
           <button
+            type="button"
+            aria-label={t('common.remove_card')}
             onClick={(e) => { e.stopPropagation(); onRemove(id); }}
             className="p-1.5 bg-white dark:bg-dark-surface text-red-700 dark:text-red-400 rounded-lg border border-gray-100 dark:border-dark-border shadow-xs hover:bg-red-50 transition-all active:scale-95"
           >
-            <CloseIcon className="w-3.5 h-3.5" />
+            <CloseIcon className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
       )}
 
       {isSettingsOpen && (
-        <div className="absolute inset-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xs z-60 p-6 animate-in fade-in duration-200 overflow-y-auto custom-scrollbar">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-sm font-black uppercase tracking-widest text-gray-900 dark:text-dark-text flex items-center">
-              <SettingsIcon className="w-4 h-4 mr-2 text-blue-600" />
-              Calendar Settings
+        <div className="absolute inset-0 z-60 overflow-y-auto bg-white/95 p-4 backdrop-blur-xs animate-in fade-in duration-200 custom-scrollbar dark:bg-dark-surface/95 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h3 className="flex items-center text-sm font-black uppercase tracking-widest text-gray-900 dark:text-dark-text">
+              <SettingsIcon className="mr-2 h-4 w-4 text-blue-600" aria-hidden="true" />
+              {t('dashboard.calendar_settings.title')}
             </h3>
-            <button onClick={() => setIsSettingsOpen(false)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-lg transition-colors">
-              <CloseIcon className="w-4 h-4 text-muted-fg" />
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              onClick={() => setIsSettingsOpen(false)}
+              className="rounded-lg p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-bg"
+            >
+              <CloseIcon className="h-4 w-4 text-muted-fg" aria-hidden="true" />
             </button>
           </div>
 
-          <div className="space-y-6">
-            {/* View Mode */}
-            <div className="space-y-3">
-              <label className="text-[10px] font-black text-muted-fg uppercase tracking-wider">Default View Mode</label>
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-wider text-muted-fg">
+                {t('dashboard.calendar_settings.view_mode')}
+              </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  { id: 'timeline', icon: Layout, label: 'Timeline' },
-                  { id: 'classic', icon: Grid, label: 'Calendar' },
-                  { id: 'list', icon: ListIcon, label: 'Schedule' },
-                  { id: 'history', icon: TrendingUp, label: 'History' }
+                  { id: 'timeline', icon: Layout, label: t('calendar.views.timeline') },
+                  { id: 'classic', icon: Grid, label: t('calendar.views.classic') },
+                  { id: 'list', icon: ListIcon, label: t('calendar.views.list') },
+                  { id: 'history', icon: TrendingUp, label: t('calendar.views.history') }
                 ].map(mode => (
                   <button
                     key={mode.id}
+                    type="button"
+                    data-testid={`calendar-view-${mode.id}`}
+                    aria-pressed={viewType === mode.id}
                     onClick={() => updateConfig({ viewType: mode.id })}
-                    className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl border text-xs transition-all ${viewType === mode.id ? 'bg-blue-600 text-white border-blue-700 shadow-lg shadow-blue-500/20' : 'bg-gray-50 dark:bg-dark-bg text-gray-600 dark:text-muted-fg border-transparent hover:border-gray-200'}`}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs transition-all ${viewType === mode.id ? 'border-blue-700 bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'border-transparent bg-gray-50 text-gray-600 hover:border-gray-200 dark:bg-dark-bg dark:text-muted-fg'}`}
                   >
-                    <mode.icon className="w-3.5 h-3.5" />
-                    <span className="font-bold">{mode.label}</span>
+                    <mode.icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="truncate font-bold">{mode.label}</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Display Options */}
-            <div className="space-y-3">
-              <label className="text-[10px] font-black text-muted-fg uppercase tracking-wider">Display Options</label>
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-wider text-muted-fg">
+                {t('dashboard.calendar_settings.display')}
+              </label>
               <div className="space-y-2">
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={compactMode}
+                  data-testid="calendar-setting-compact"
                   onClick={() => updateConfig({ compactMode: !compactMode })}
-                  className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
+                  className="flex w-full items-center justify-between rounded-xl border border-transparent bg-gray-50 p-2.5 transition-all hover:border-gray-200 dark:bg-dark-bg"
                 >
-                  <div className="flex items-center space-x-3">
-                    {compactMode ? <Minimize2 className="w-4 h-4 text-blue-600" /> : <Maximize2 className="w-4 h-4 text-muted-fg" />}
-                    <span className="text-xs font-bold text-gray-700 dark:text-dark-text">Compact Card Mode</span>
+                  <div className="flex items-center gap-2.5">
+                    {compactMode ? <Minimize2 className="h-4 w-4 text-blue-600" aria-hidden="true" /> : <Maximize2 className="h-4 w-4 text-muted-fg" aria-hidden="true" />}
+                    <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{t('dashboard.calendar_settings.compact_mode')}</span>
                   </div>
-                  <div className={`w-8 h-4 rounded-full transition-colors relative ${compactMode ? 'bg-blue-600' : 'bg-gray-300'}`}>
-                    <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${compactMode ? 'left-4.5' : 'left-0.5'}`} />
-                  </div>
+                  <span className={`relative h-4 w-8 shrink-0 rounded-full transition-colors ${compactMode ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'}`} aria-hidden="true">
+                    <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${compactMode ? 'left-4.5' : 'left-0.5'}`} />
+                  </span>
                 </button>
 
                 <button
+                  type="button"
+                  role="switch"
+                  aria-checked={hideHeader}
+                  data-testid="calendar-setting-hide-header"
                   onClick={() => updateConfig({ hideHeader: !hideHeader })}
-                  className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
+                  className="flex w-full items-center justify-between rounded-xl border border-transparent bg-gray-50 p-2.5 transition-all hover:border-gray-200 dark:bg-dark-bg"
                 >
-                  <div className="flex items-center space-x-3">
-                    {hideHeader ? <EyeOff className="w-4 h-4 text-blue-600" /> : <Eye className="w-4 h-4 text-muted-fg" />}
-                    <span className="text-xs font-bold text-gray-700 dark:text-dark-text">Hide Calendar Header</span>
+                  <div className="flex items-center gap-2.5">
+                    {hideHeader ? <EyeOff className="h-4 w-4 text-blue-600" aria-hidden="true" /> : <Eye className="h-4 w-4 text-muted-fg" aria-hidden="true" />}
+                    <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{t('dashboard.calendar_settings.hide_header')}</span>
                   </div>
-                  <div className={`w-8 h-4 rounded-full transition-colors relative ${hideHeader ? 'bg-blue-600' : 'bg-gray-300'}`}>
-                    <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${hideHeader ? 'left-4.5' : 'left-0.5'}`} />
-                  </div>
+                  <span className={`relative h-4 w-8 shrink-0 rounded-full transition-colors ${hideHeader ? 'bg-blue-600' : 'bg-gray-300 dark:bg-gray-600'}`} aria-hidden="true">
+                    <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${hideHeader ? 'left-4.5' : 'left-0.5'}`} />
+                  </span>
                 </button>
-
-                {viewType === 'classic' && (
-                  <button
-                    onClick={() => updateConfig({ fitToContainer: !fitToContainer })}
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <Layout className={`w-4 h-4 ${fitToContainer ? 'text-blue-600' : 'text-muted-fg'}`} />
-                      <span className="text-xs font-bold text-gray-700 dark:text-dark-text">Fit Month to Container</span>
-                    </div>
-                    <div className={`w-8 h-4 rounded-full transition-colors relative ${fitToContainer ? 'bg-blue-600' : 'bg-gray-300'}`}>
-                      <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${fitToContainer ? 'left-4.5' : 'left-0.5'}`} />
-                    </div>
-                  </button>
-                )}
               </div>
             </div>
 
-            {/* Content Categories */}
-            <div className="space-y-3">
-              <label className="text-[10px] font-black text-muted-fg uppercase tracking-wider">Enabled Categories</label>
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-wider text-muted-fg">
+                {t('dashboard.calendar_settings.categories')}
+              </label>
               <div className="space-y-2">
                 {[
-                  { id: 'medications', icon: Pill, label: 'Medications', color: 'text-blue-600' },
-                  { id: 'allergies', icon: ShieldAlert, label: 'Allergies', color: 'text-red-700 dark:text-red-400' },
-                  { id: 'examinations', icon: FileText, label: 'Examinations', color: 'text-indigo-600' },
-                  { id: 'clinical-events', icon: Activity, label: 'Clinical Events', color: 'text-amber-700 dark:text-amber-400' }
-                ].map(cat => (
-                  <button
-                    key={cat.id}
-                    onClick={() => toggleCategory(cat.id)}
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
-                  >
-                    <div className="flex items-center space-x-3">
-                      <cat.icon className={`w-4 h-4 ${selectedCategories.includes(cat.id) ? cat.color : 'text-muted-fg'}`} />
-                      <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{cat.label}</span>
-                    </div>
-                    {selectedCategories.includes(cat.id) ? (
-                        <Check className="w-4 h-4 text-blue-600" />
-                    ) : (
-                        <div className="w-4 h-4 border-2 border-gray-300 rounded-sm" />
-                    )}
-                  </button>
-                ))}
+                  { id: 'medications', icon: Pill, label: t('common.medications'), color: 'text-blue-600' },
+                  { id: 'allergies', icon: ShieldAlert, label: t('common.allergies'), color: 'text-red-700 dark:text-red-400' },
+                  { id: 'examinations', icon: FileText, label: t('common.examinations'), color: 'text-indigo-600' },
+                  { id: 'clinical-events', icon: Activity, label: t('events.title'), color: 'text-amber-700 dark:text-amber-400' }
+                ].map(cat => {
+                  const active = selectedCategories.includes(cat.id);
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="switch"
+                      aria-checked={active}
+                      data-testid={`calendar-category-${cat.id}`}
+                      onClick={() => toggleCategory(cat.id)}
+                      className="flex w-full items-center justify-between rounded-xl border border-transparent bg-gray-50 p-2.5 transition-all hover:border-gray-200 dark:bg-dark-bg"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <cat.icon className={`h-4 w-4 ${active ? cat.color : 'text-muted-fg'}`} aria-hidden="true" />
+                        <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{cat.label}</span>
+                      </div>
+                      {active ? (
+                        <Check className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                      ) : (
+                        <span className="h-4 w-4 rounded-sm border-2 border-gray-300 dark:border-dark-border" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => setIsSettingsOpen(false)}
-            className="w-full mt-8 py-3 bg-blue-600 text-white font-black text-[10px] uppercase tracking-[0.2em] rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-500/20 active:scale-95"
+            className="mt-6 w-full rounded-xl bg-blue-600 py-2.5 text-[10px] font-black uppercase tracking-[0.2em] text-white shadow-lg shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-95"
           >
-            Apply & Save
+            {t('dashboard.calendar_settings.apply')}
           </button>
         </div>
       )}
@@ -326,6 +349,8 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
           defaultView={viewType as any}
           hideHeader={hideHeader}
           fitToContainer={fitToContainer}
+          timelineDays={timelineDays}
+          mode="card"
           renderModal={(event, onClose) => {
             const modalProps = getEventSummaryProps(event, t);
 

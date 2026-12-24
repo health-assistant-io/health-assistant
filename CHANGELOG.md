@@ -18,6 +18,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   users can jump back to any visited step (current step marked `aria-current`;
   unreached or blocked steps disabled), and the embedded Configure step labels
   its back action “Back” instead of “Cancel”.
+- **Responsive calendar / health timeline card and full calendar views.** Timeline
+  now honours `timelineDays` (card default 3, page default 7), uses responsive
+  full-height day lanes with wrapping event cards instead of clipped
+  horizontal columns, and shows one compact empty state when the range has no
+  events. Calendar month view fits the card/page height with a responsive grid,
+  colour-coded day dots on compact widths and a selected-day agenda panel;
+  Schedule covers the next 30 days with grouped day headers; This month shows
+  all events in the anchor month (including ongoing conditions) rather than
+  only past events. Calendar card settings are translated (six locales) with
+  switch semantics, and medication scheduling now falls back to a time when
+  `time_of_day` is empty so calendar pages no longer drop active medications.
+  The calendar page is now a full-bleed workspace (no card-in-page frame, single
+  `h1` header with the schedule title/subtitle and full-width controls).
 - **API reference auth examples use explicit token placeholders.** The register/login response snippets in `docs/dev/api.md` now show `<single-use-invite-token>`, `<access-token>` and `<refresh-token>` instead of JWT-shaped sample strings, keeping the documentation safe for secret scanners.
 
 ### Added

@@ -336,7 +336,7 @@
     "loading_examination_details": "Chargement des détails de l’examen...",
     "no_events": "Aucun événement",
     "no_upcoming_events": "Aucun événement à venir",
-    "no_past_events": "Aucun événement passé ce mois-ci",
+    "no_past_events": "Aucun événement ce mois-ci",
     "remove_named": "Supprimer {{name}}",
     "delete_failed": "Suppression impossible",
     "saving": "Enregistrement…",
@@ -1139,7 +1139,16 @@
     "layout_name_label": "Nom de la mise en page",
     "smart_overview_name": "Vue d'ensemble intelligente",
     "toggle_sparkline": "Afficher/masquer le sparkline",
-    "change_icon": "Changer l’icône de la carte"
+    "change_icon": "Changer l’icône de la carte",
+    "calendar_settings": {
+      "title": "Paramètres du calendrier",
+      "view_mode": "Vue par défaut",
+      "display": "Affichage",
+      "compact_mode": "Mode carte compacte",
+      "hide_header": "Masquer l’en-tête du calendrier",
+      "categories": "Catégories incluses",
+      "apply": "Appliquer et enregistrer"
+    }
   },
   "patients": {
     "directory": "Répertoire des patients",
@@ -4600,7 +4609,10 @@
     "clinical_details": "Détails cliniques",
     "no_clinical_details": "Aucun détail clinique supplémentaire disponible pour ce dossier.",
     "indication_reason": "Indication / Motif",
-    "go_to_record": "Aller au dossier"
+    "go_to_record": "Aller au dossier",
+    "timeline_events": "Événements de la chronologie",
+    "no_events_in_range": "Aucun événement sur cette période",
+    "no_events_in_range_hint": "Essayez une autre période ou ajustez vos filtres."
   },
   "task_monitor": {
     "title": "Moniteur des tâches",

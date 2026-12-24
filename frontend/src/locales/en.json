@@ -213,7 +213,7 @@
     "loading_examination_details": "Loading examination details...",
     "no_events": "No events",
     "no_upcoming_events": "No upcoming events",
-    "no_past_events": "No past events this month",
+    "no_past_events": "No events this month",
     "remove_named": "Remove {{name}}",
     "all_day": "All day",
     "app_name": "Health Assistant",
@@ -328,7 +328,16 @@
     "layout_name_label": "Layout name",
     "smart_overview_name": "Smart Overview",
     "toggle_sparkline": "Toggle Sparkline",
-    "change_icon": "Change card icon"
+    "change_icon": "Change card icon",
+    "calendar_settings": {
+      "title": "Calendar settings",
+      "view_mode": "Default view",
+      "display": "Display",
+      "compact_mode": "Compact card mode",
+      "hide_header": "Hide calendar header",
+      "categories": "Included categories",
+      "apply": "Apply & save"
+    }
   },
   "patients": {
     "directory": "Patients Directory",
@@ -4471,7 +4480,10 @@
     "clinical_details": "Clinical Details",
     "no_clinical_details": "No additional clinical details available for this record.",
     "indication_reason": "Indication / Reason",
-    "go_to_record": "Go to Record"
+    "go_to_record": "Go to Record",
+    "timeline_events": "Timeline events",
+    "no_events_in_range": "No events in this range",
+    "no_events_in_range_hint": "Try another date range or adjust your filters."
   },
   "export_import": {
     "title": "Export & Import (Backup)",

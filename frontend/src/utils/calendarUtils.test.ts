@@ -255,6 +255,23 @@ describe('adaptMedicationToEvents', () => {
     events.forEach(e => expect(e.kind).toBe('point'));
   });
 
+  it('falls back to a default time when time_of_day is an empty array', () => {
+    const med: MedicationRecord = {
+      id: 'med-empty-times',
+      patient_id: 'p-1',
+      tenant_id: 't-1',
+      status: 'active',
+      code: { text: 'Metformin' },
+      start_date: '2026-03-01',
+      dosage: '500mg',
+      frequency: { type: 'daily', frequency: 1, time_of_day: [] },
+      created_at: '2026-01-01',
+    } as MedicationRecord;
+    const events = adaptMedicationToEvents(med, RANGE_START, RANGE_END);
+    expect(events.length).toBeGreaterThan(0);
+    expect(events[0].time).toBe('09:00');
+  });
+
   it('non-active med emits a single point event on start_date', () => {
     const med: MedicationRecord = {
       id: 'med-2',
