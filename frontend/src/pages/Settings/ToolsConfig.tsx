@@ -28,9 +28,9 @@ export const ToolsConfig: React.FC<ToolsConfigProps> = ({
 }) => {
   const { t } = useTranslation();
   const getPageTitle = () => {
-    if (scope === 'global') return 'System Tools';
-    if (scope === 'tenant') return 'Tenant Tools';
-    return 'My Tools';
+    if (scope === 'global') return t('settings.tools_title_global');
+    if (scope === 'tenant') return t('settings.tools_title_tenant');
+    return t('settings.tools_title_user');
   };
 
   return (

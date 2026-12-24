@@ -151,27 +151,33 @@ export const ClinicalEventList = () => {
   const Sidebar = null;
 
   const ListHeader = (
-    <>
-        <h3 className="text-xs font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
+    <div className="flex flex-wrap items-center justify-between gap-2 w-full min-w-0">
+        <h3 className="min-w-0 text-xs font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
           {t('events.showing_events', { count: filteredEvents.length, defaultValue: `Showing ${filteredEvents.length} events` })}
         </h3>
-        <div className="flex items-center space-x-2">
-           <div className="flex items-center bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg p-1">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 shrink-0">
+           <div className="flex shrink-0 items-center bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg p-1">
               <button 
+                type="button"
+                aria-label={t('common.grid_view')}
+                aria-pressed={viewMode === 'grid'}
                 onClick={() => setViewMode('grid')}
                 className={`p-1.5 rounded-md transition-all ${viewMode === 'grid' ? 'bg-gray-100 dark:bg-dark-bg shadow-xs text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
               >
-                <LayoutGrid className="w-4 h-4" />
+                <LayoutGrid className="w-4 h-4" aria-hidden="true" />
               </button>
               <button 
+                type="button"
+                aria-label={t('common.list_view')}
+                aria-pressed={viewMode === 'list'}
                 onClick={() => setViewMode('list')}
                 className={`p-1.5 rounded-md transition-all ${viewMode === 'list' ? 'bg-gray-100 dark:bg-dark-bg shadow-xs text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
               >
-                <ListIcon className="w-4 h-4" />
+                <ListIcon className="w-4 h-4" aria-hidden="true" />
               </button>
            </div>
         </div>
-    </>
+    </div>
   );
 
   const List = viewMode === 'grid' ? (
@@ -228,11 +234,13 @@ export const ClinicalEventList = () => {
                   {getEventStatusBadge(selectedEvent.status, t, true)}
                   <div className="flex items-center space-x-2">
                      <button 
+                       type="button"
                        onClick={() => navigate(`/events/${selectedEvent.id}`)}
                        className="p-3 bg-gray-50 dark:bg-dark-bg text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-2xl transition-all hover:shadow-md"
                        title={t('common.details')}
+                       aria-label={t('common.details')}
                      >
-                       <ExternalLink className="w-5 h-5" />
+                       <ExternalLink className="w-5 h-5" aria-hidden="true" />
                      </button>
                   </div>
                </div>
@@ -309,24 +317,27 @@ export const ClinicalEventList = () => {
       <StickyToolbar
         className="flex-col sm:flex-row items-stretch sm:items-center"
         actions={
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0 pt-2 sm:pt-0">
+          <div className="flex flex-wrap flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto min-w-0 shrink-0 pt-2 sm:pt-0">
             <button 
+              type="button"
               onClick={handleCreateNew}
-              className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none font-bold active:scale-95 whitespace-nowrap"
+              className="w-full sm:w-auto shrink-0 flex items-center justify-center space-x-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none font-bold active:scale-95 whitespace-nowrap"
             >
-              <Plus className="w-5 h-5" />
-              <span className="hidden sm:inline">{t('events.record_new_event')}</span>
+              <Plus className="w-5 h-5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('events.record_new_event')}</span>
             </button>
           </div>
         }
       >
-          <FacetChip
-             facet={categoryFacets[0]}
-             value={categoryFilter.state.category}
-             options={categoryOptions}
-             onValueChange={(v) => categoryFilter.set('category', v)}
-             onToggleOption={(opt) => categoryFilter.toggle('category', opt)}
-          />
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+            <FacetChip
+               facet={categoryFacets[0]}
+               value={categoryFilter.state.category}
+               options={categoryOptions}
+               onValueChange={(v) => categoryFilter.set('category', v)}
+               onToggleOption={(opt) => categoryFilter.toggle('category', opt)}
+            />
+          </div>
       </StickyToolbar>
 
       <MasterDetailLayout 

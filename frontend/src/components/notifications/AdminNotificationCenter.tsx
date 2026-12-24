@@ -186,12 +186,14 @@ export function AdminNotificationCenter() {
           placeholder={t('notifications.admin.title_placeholder', {
             defaultValue: 'Notice title (e.g. Scheduled maintenance)',
           })}
+          aria-label={t('notifications.admin.notice_title')}
           className="w-full text-sm border border-gray-200 dark:border-dark-border rounded-lg px-3 py-2 bg-white dark:bg-dark-surface dark:text-dark-text"
         />
         <textarea
           value={bcBody}
           onChange={(e) => setBcBody(e.target.value)}
           placeholder={t('notifications.admin.body_placeholder', { defaultValue: 'Optional message…' })}
+          aria-label={t('notifications.admin.notice_body')}
           rows={2}
           className="w-full text-sm border border-gray-200 dark:border-dark-border rounded-lg px-3 py-2 bg-white dark:bg-dark-surface dark:text-dark-text"
         />
@@ -199,6 +201,7 @@ export function AdminNotificationCenter() {
           <select
             value={bcSeverity}
             onChange={(e) => setBcSeverity(e.target.value)}
+            aria-label={t('notifications.admin.severity')}
             className="text-xs border border-gray-200 dark:border-dark-border rounded-lg px-2 py-1.5 bg-white dark:bg-dark-surface dark:text-dark-text"
           >
             <option value="info">Info</option>
@@ -208,6 +211,7 @@ export function AdminNotificationCenter() {
           <select
             value={bcScope}
             onChange={(e) => setBcScope(e.target.value as 'tenant' | 'system')}
+            aria-label={t('notifications.admin.scope')}
             className="text-xs border border-gray-200 dark:border-dark-border rounded-lg px-2 py-1.5 bg-white dark:bg-dark-surface dark:text-dark-text"
             disabled={!isSystemAdmin}
             title={
@@ -249,10 +253,13 @@ export function AdminNotificationCenter() {
               : t('notifications.admin.tenant_feed', { defaultValue: 'Tenant feed' })}
           </h3>
           <button
+            type="button"
             onClick={load}
+            aria-label={t('common.refresh')}
+            title={t('common.refresh')}
             className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           </button>
         </div>
         {items.length === 0 ? (
@@ -379,6 +386,9 @@ function DeliveryDetailModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('notifications.admin.delivery_details')}
         className="bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-gray-200 dark:border-dark-border w-full max-w-2xl max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -399,10 +409,12 @@ function DeliveryDetailModal({
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

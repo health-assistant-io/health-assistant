@@ -233,6 +233,7 @@ function TaskManager() {
           <Filter className="w-4 h-4 text-gray-400" />
           <select 
             value={filterStatus}
+            aria-label={t('common.status')}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="px-3 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm"
           >
@@ -247,6 +248,7 @@ function TaskManager() {
           <input 
             type="text"
             placeholder={t('task_monitor.search_placeholder')}
+            aria-label={t('common.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg text-sm"
@@ -338,11 +340,13 @@ function TaskManager() {
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end space-x-2">
                       <button 
+                        type="button"
                         onClick={() => openLogs(doc.examination_id || doc.id)}
                         className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-sm text-blue-600 transition-colors"
                         title={t('common.view_technical_logs')}
+                        aria-label={t('common.view_technical_logs')}
                       >
-                        <Terminal className="w-4 h-4" />
+                        <Terminal className="w-4 h-4" aria-hidden="true" />
                       </button>
                       <button 
                         onClick={() => retryDocument(doc.id)}
@@ -461,11 +465,13 @@ function TaskManager() {
                   <td className="px-6 py-4 text-right">
                     <div className="flex items-center justify-end space-x-2">
                       <button 
+                        type="button"
                         onClick={() => openLogs(exam.id)}
                         className="p-2 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-sm text-indigo-600 transition-colors"
                         title={t('common.view_technical_logs')}
+                        aria-label={t('common.view_technical_logs')}
                       >
-                        <Terminal className="w-4 h-4" />
+                        <Terminal className="w-4 h-4" aria-hidden="true" />
                       </button>
                       {exam.status !== 'completed' && (
                         <button 

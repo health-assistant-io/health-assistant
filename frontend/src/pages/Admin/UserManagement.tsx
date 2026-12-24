@@ -333,6 +333,7 @@ function UserManagement() {
               <div>
                 <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.role')}</label>
                 <select
+                  aria-label={t('admin.role')}
                   className="w-full px-5 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-2xl outline-hidden focus:ring-2 focus:ring-blue-500/20 dark:text-dark-text"
                   value={createFormData.role}
                   onChange={(e) => setCreateFormData({ ...createFormData, role: e.target.value as UserRole })}

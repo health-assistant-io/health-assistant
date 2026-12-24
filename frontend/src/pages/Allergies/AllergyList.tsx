@@ -127,11 +127,13 @@ function AllergyList() {
 
       <StickyToolbar
         center={
-          <div className="flex items-center space-x-3">
-            <div className="flex items-center bg-gray-100 dark:bg-dark-bg/50 p-1 rounded-2xl border border-gray-100 dark:border-dark-border">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+            <div className="flex flex-wrap items-center bg-gray-100 dark:bg-dark-bg/50 p-1 rounded-2xl border border-gray-100 dark:border-dark-border max-w-full">
               {['all', 'active', 'inactive', 'resolved'].map(s => (
                 <button
                   key={s}
+                  type="button"
+                  aria-pressed={statusFilter === s}
                   onClick={() => setStatusFilter(s)}
                   className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${statusFilter === s ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400 hover:text-gray-600'}`}
                 >
@@ -140,20 +142,24 @@ function AllergyList() {
               ))}
             </div>
 
-            <div className="flex items-center bg-gray-100 dark:bg-dark-bg/50 p-1 rounded-2xl border border-gray-100 dark:border-dark-border">
+            <div className="flex shrink-0 items-center bg-gray-100 dark:bg-dark-bg/50 p-1 rounded-2xl border border-gray-100 dark:border-dark-border">
               <button
+                type="button"
                 onClick={() => setViewMode('grid')}
                 className={`p-1.5 rounded-xl transition-all ${viewMode === 'grid' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400'}`}
                 aria-label={t('common.grid_view')}
+                aria-pressed={viewMode === 'grid'}
               >
-                <LayoutGrid className="w-4 h-4" />
+                <LayoutGrid className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('list')}
                 className={`p-1.5 rounded-xl transition-all ${viewMode === 'list' ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-md' : 'text-gray-400'}`}
                 aria-label={t('common.list_view')}
+                aria-pressed={viewMode === 'list'}
               >
-                <List className="w-4 h-4" />
+                <List className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -161,21 +167,23 @@ function AllergyList() {
         actions={
           <>
             <button
+              type="button"
               onClick={() => navigate('/catalogs?type=allergy')}
-              className="flex items-center space-x-2 px-6 py-2.5 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-brand-navy dark:text-dark-text rounded-xl font-bold text-sm hover:bg-gray-50 transition-all shadow-xs active:scale-95"
+              className="flex shrink-0 items-center space-x-2 whitespace-nowrap px-6 py-2.5 bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border text-brand-navy dark:text-dark-text rounded-xl font-bold text-sm hover:bg-gray-50 transition-all shadow-xs active:scale-95"
             >
-              <ListTree className="w-5 h-5 text-blue-500" />
-              <span className="hidden sm:inline">{t('allergies.open_catalog', 'Open Catalog')}</span>
+              <ListTree className="w-5 h-5 text-blue-500" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('allergies.open_catalog', 'Open Catalog')}</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 setSelectedAllergy(undefined);
                 setIsModalOpen(true);
               }}
-              className="flex items-center space-x-2 px-8 py-2.5 bg-rose-600 text-white rounded-xl font-bold text-sm hover:bg-rose-700 transition-all shadow-lg shadow-rose-200/50 dark:shadow-none active:scale-95"
+              className="flex shrink-0 items-center space-x-2 whitespace-nowrap px-8 py-2.5 bg-rose-600 text-white rounded-xl font-bold text-sm hover:bg-rose-700 transition-all shadow-lg shadow-rose-200/50 dark:shadow-none active:scale-95"
             >
-              <Plus className="w-5 h-5" />
-              <span className="hidden sm:inline">{t('allergies.add_allergy', 'Add Allergy')}</span>
+              <Plus className="w-5 h-5" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{t('allergies.add_allergy', 'Add Allergy')}</span>
             </button>
           </>
         }

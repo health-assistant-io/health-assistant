@@ -321,7 +321,8 @@
     "tabs": {
       "chat": "Chat",
       "insights": "Erkenntnisse",
-      "actions": "Aktionen"
+      "actions": "Aktionen",
+      "label": "Assistentenbereiche"
     },
     "header": {
       "title": "Medizinischer Assistent",
@@ -501,7 +502,11 @@
     },
     "attachments": {
       "add": "Bilder anhängen",
-      "drop": "Bilder zum Anhängen hier ablegen"
+      "drop": "Bilder zum Anhängen hier ablegen",
+      "previous": "Vorheriges Bild",
+      "next": "Nächstes Bild",
+      "preview": "Bildvorschau",
+      "remove": "Bild entfernen"
     },
     "voice": {
       "record": "Zum Sprechen halten · zum Umschalten tippen",
@@ -517,7 +522,8 @@
     },
     "history": {
       "title": "Sitzungsverlauf"
-    }
+    },
+    "more": "Weitere Aktionen"
   },
   "consent": {
     "delta": {
@@ -871,7 +877,8 @@
     "toast_export_failed": "Export fehlgeschlagen",
     "toast_export_warnings": "Export mit Warnungen abgeschlossen",
     "toast_export_timeout": "Zeitüberschreitung beim Abrufen des Exportstatus — aktualisieren, um den Status zu prüfen",
-    "toast_import_complete": "Import abgeschlossen — {{count}} Datensätze wiederhergestellt"
+    "toast_import_complete": "Import abgeschlossen — {{count}} Datensätze wiederhergestellt",
+    "tabs_label": "Exportieren oder importieren"
   },
   "filters": {
     "active_count_one": "{{count}} Filter",
@@ -1034,7 +1041,8 @@
     "expand_sidebar": "Seitenleiste ausklappen",
     "primary": "Hauptnavigation",
     "layer_app": "App",
-    "layer_switcher": "Navigationsebenen"
+    "layer_switcher": "Navigationsebenen",
+    "open_sidebar": "Seitenleiste öffnen"
   },
   "sponsor": {
     "title": "Hilf Health Assistant zu wachsen"
@@ -1118,7 +1126,8 @@
     "layout_save_failed": "Layout konnte nicht gespeichert werden.",
     "layout_name_label": "Layoutname",
     "smart_overview_name": "Intelligente Übersicht",
-    "toggle_sparkline": "Sparkline umschalten"
+    "toggle_sparkline": "Sparkline umschalten",
+    "change_icon": "Kartensymbol ändern"
   },
   "patients": {
     "directory": "Patientenverzeichnis",
@@ -2958,7 +2967,11 @@
     "cost_scope_global": "Alle Mandanten",
     "cost_scope_tenant": "Aktueller Mandant",
     "cost_global_notice": "Instanzweite schreibgeschützte Ansicht. Preisüberschreibungen bleiben mandantenspezifisch und werden auf der Seite „Daten & Kosten“ jedes Mandanten verwaltet.",
-    "nav_notifications": "Benachrichtigungen"
+    "nav_notifications": "Benachrichtigungen",
+    "tools_title_global": "Systemwerkzeuge",
+    "tools_title_tenant": "Mandantenwerkzeuge",
+    "tools_title_user": "Meine Werkzeuge",
+    "notifications_kind_locked": "Dieser Benachrichtigungstyp kann nicht geändert werden"
   },
   "account": {
     "mrn": "MRN",
@@ -3166,7 +3179,8 @@
     "atlas_empty_title": "Noch keine Körperabbildungen",
     "atlas_empty_description": "Fügen Sie Ihre erste Abbildung hinzu, um Anatomiemarker zu platzieren.",
     "atlas_add_first": "Erste Abbildung hinzufügen",
-    "atlas_delete_failed": "Die Abbildung konnte nicht gelöscht werden."
+    "atlas_delete_failed": "Die Abbildung konnte nicht gelöscht werden.",
+    "figure_select": "Anatomische Abbildung"
   },
   "notifications": {
     "center": "Mitteilungszentrale",
@@ -3217,7 +3231,8 @@
       "title_override": "Benutzerdefinierter Titel (optional)",
       "delete_failed": "Die Regel konnte nicht gelöscht werden.",
       "toggle_failed": "Die Regel konnte nicht aktualisiert werden.",
-      "test_failed": "Die Regel konnte nicht getestet werden."
+      "test_failed": "Die Regel konnte nicht getestet werden.",
+      "toggle_rule": "Regel aktivieren"
     },
     "admin": {
       "sources": "Quellen",
@@ -3237,8 +3252,14 @@
       "no_deliveries": "Keine Zustellversuche",
       "title_required": "Ein Titel ist erforderlich.",
       "total": "Benachrichtigungen",
-      "recipients": "Empfänger"
+      "recipients": "Empfänger",
+      "severity": "Schweregrad",
+      "scope": "Geltungsbereich",
+      "notice_title": "Titel der Mitteilung",
+      "notice_body": "Nachricht",
+      "delivery_details": "Zustelldetails"
     },
+    "detail_title": "Benachrichtigungsdetails",
     "mark_selected_read": "Ausgewählte als gelesen markieren",
     "dismiss_selected": "Ausgewählte ausblenden",
     "filters_all_sources": "Alle Quellen",
@@ -3285,7 +3306,8 @@
       "subscribed": "Abonniert",
       "not_subscribed": "Nicht abonniert",
       "error": "Fehler"
-    }
+    },
+    "select_item": "Benachrichtigung auswählen"
   },
   "catalogs": {
     "scope_all": "Alle",

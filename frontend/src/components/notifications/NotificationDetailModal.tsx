@@ -51,7 +51,7 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
   return (
     <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div
-        role="dialog" aria-modal="true"
+        role="dialog" aria-modal="true" aria-label={t('notifications.detail_title')}
         className="bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-gray-200 dark:border-dark-border w-full max-w-2xl max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -78,10 +78,13 @@ export function NotificationDetailModal({ item, dateLocale, onClose, onMarkRead 
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg shrink-0"
+            aria-label={t('common.close')}
+            title={t('common.close')}
+            className="p-1.5 text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-dark-border rounded-lg shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

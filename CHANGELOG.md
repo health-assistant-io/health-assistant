@@ -110,6 +110,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Tenant ADMIN remains tenant-scoped; unscoped human SYSTEM_ADMIN sessions
   retain cross-tenant price administration.
 
+### Fixed
+
+- **Accessible names, labels, switch semantics and form associations (0022 W1).**
+  Icon-only controls in the W1-enumerated shell, settings, notification, admin,
+  record, treatment/event and AI files now carry static translated accessible
+  names; the mobile header menu/search expose expanded state; settings,
+  notification and upload switches use `role="switch"` with `aria-checked` and
+  associated labels; W1-owned selects (including the added
+  UserManagement/TenantDetail/AtlasManager/CorrelativeAnalytics files),
+  upload/dropzones and filter/view/action controls are labelled, while
+  pre-existing Admin form controls outside the W1 set remain owned by
+  0026/0027; AI/patient-summary/analytics controls are named and view toggles
+  expose `aria-pressed`; the AI phone toolbar uses labelled mode tabs and a More
+  menu, keeps phone History + New Chat + More while desktop keeps a single
+  SessionList New Chat, and replaces the vertical session-history sliver with a
+  header history button and a keyboard-contained bottom sheet with focus
+  restoration; ExportImport uses library segmented tabs and a labelled
+  focus/drag dropzone with 12px helper copy; CatalogManagement labels its URL
+  and file inputs; AgentSettings labels its range/number controls and disables
+  Save when clean; ToolsConfig page titles are localized. The tools scope/IA
+  summary link (`UX-ADM-S-23`) and inherited-default indicator remain tracked
+  follow-ups (`UX-ADM-S-16` partial). New copy ships in all six locales and the
+  W1 contract suite (`frontend/src/tests/ux/a11y-contract.test.tsx`) covers axe
+  renders, negative fixtures, the raw-select inventory over the enumerated W1
+  files and regression assertions.
+
 ## [v0.18.2] - 2026-12-22
 
 ### Changed

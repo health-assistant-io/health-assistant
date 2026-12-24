@@ -9,6 +9,7 @@
  */
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   ConceptGraphView,
   RELATION_COLORS,
@@ -42,6 +43,7 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
   showMiniMap = true,
 }) => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const [depth, setDepth] = useState(2);
   const [view, setView] = useState<'graph' | 'cards'>('graph');
   const [data, setData] = useState<CatalogRelationResponse | null>(null);
@@ -118,10 +120,11 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
   return (
     <div className="flex flex-col h-full gap-3">
       <div className="flex flex-wrap items-center gap-3 shrink-0">
-        <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
-          Depth
+        <label htmlFor="catalog-relations-depth" className="text-xs font-medium text-gray-600 dark:text-gray-400">
+          {t('catalogs.graph_depth')}
         </label>
         <select
+          id="catalog-relations-depth"
           value={depth}
           onChange={(e) => setDepth(Number(e.target.value))}
           className="rounded-sm border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm"
@@ -136,6 +139,8 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
         {/* Graph / Cards sub-tab toggle */}
         <div className="ml-auto flex items-center rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden">
           <button
+            type="button"
+            aria-pressed={view === 'graph'}
             onClick={() => setView('graph')}
             className={`px-3 py-1 text-xs font-medium ${
               view === 'graph'
@@ -146,6 +151,8 @@ export const CatalogRelationsGraph: React.FC<CatalogRelationsGraphProps> = ({
             Graph
           </button>
           <button
+            type="button"
+            aria-pressed={view === 'cards'}
             onClick={() => setView('cards')}
             className={`px-3 py-1 text-xs font-medium ${
               view === 'cards'

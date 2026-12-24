@@ -557,6 +557,7 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
                 <td className="px-4 py-3">
                   <select
                     value={u.role}
+                    aria-label={t('admin.role')}
                     onChange={(e) => handleRoleChange(u, e.target.value as any)}
                     className="text-xs px-2 py-1 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-md font-bold"
                   >
@@ -615,8 +616,9 @@ function UsersPanel({ tenantId }: { tenantId: string }) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">Role</label>
+                  <label htmlFor="tenant-invite-role" className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2">{t('admin.role')}</label>
                   <select
+                    id="tenant-invite-role"
                     className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl dark:text-dark-text font-bold"
                     value={inviteForm.role}
                     onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value as any })}

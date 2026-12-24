@@ -265,6 +265,8 @@ export const AnatomyExplorer: React.FC = () => {
             return (
               <button
                 key={cat}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => toggleCategory(cat)}
                 className={`px-2.5 py-1 text-[10px] font-bold rounded-full transition-all ${
                   isActive
@@ -279,6 +281,7 @@ export const AnatomyExplorer: React.FC = () => {
           })}
           {activeCategories.size > 0 && (
             <button
+              type="button"
               onClick={() => setActiveCategories(new Set())}
               className="flex items-center gap-1 text-[10px] text-gray-400 hover:text-red-500 ml-1"
             >
@@ -298,6 +301,7 @@ export const AnatomyExplorer: React.FC = () => {
               </p>
               <select
                 value={figureSlug}
+                aria-label={t('anatomy.figure_select')}
                 onChange={(e) => setFigureSlug(e.target.value)}
                 className="text-[10px] font-black uppercase bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted rounded-lg px-2 py-1 outline-hidden cursor-pointer"
               >

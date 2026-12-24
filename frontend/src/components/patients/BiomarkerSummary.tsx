@@ -311,14 +311,16 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
             {/* Fill empty slots with a "view all" prompt if we have fewer than 4 tiles */}
             {trackedCount > MAX_TILES && (
               <button
+                type="button"
                 onClick={() => navigate('/biomarkers')}
                 title={t('common.open_x', { x: t('common.biomarker_trends') })}
+                aria-label={t('common.open_x', { x: t('common.biomarker_trends') })}
                 className="rounded-xl border border-dashed border-gray-200 dark:border-dark-border p-3 flex flex-col items-center justify-center text-center hover:border-blue-300 hover:bg-blue-50/30 dark:hover:bg-blue-900/10 transition-all group"
               >
                 <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-0.5">
                   +{trackedCount - MAX_TILES}
                 </span>
-                <ArrowUpRight className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowUpRight className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
               </button>
             )}
           </div>

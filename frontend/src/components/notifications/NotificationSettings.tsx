@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -56,6 +56,8 @@ export function NotificationSettings() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [savingKind, setSavingKind] = useState<string | null>(null);
+  const masterLabelId = useId();
+  const masterStatusId = useId();
 
   const refreshPushStatus = useCallback(async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -261,16 +263,27 @@ export function NotificationSettings() {
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-6 space-y-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm font-medium text-gray-900 dark:text-dark-text">
+            <p
+              id={masterLabelId}
+              className="text-sm font-medium text-gray-900 dark:text-dark-text"
+            >
               {t('settings.notifications_enabled', { defaultValue: 'Notifications' })}
             </p>
-            <p className="text-sm text-gray-500 dark:text-dark-muted">
+            <p
+              id={masterStatusId}
+              className="text-sm text-gray-500 dark:text-dark-muted"
+            >
               {notificationsEnabled
                 ? t('admin.active', { defaultValue: 'Enabled' })
                 : t('common.inactive', { defaultValue: 'Disabled' })}
             </p>
           </div>
           <button
+            type="button"
+            role="switch"
+            aria-checked={notificationsEnabled}
+            aria-labelledby={masterLabelId}
+            aria-describedby={masterStatusId}
             onClick={() => setNotificationsEnabled(!notificationsEnabled)}
             disabled={busy}
             className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
@@ -502,19 +515,25 @@ function KindToggle({
   saving: boolean;
   onChange: () => void;
 }) {
+  const { t } = useTranslation();
   const disabled = !kind.mutable;
+  const labelId = useId();
   return (
     <div className="flex items-start justify-between gap-3 py-1.5">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-gray-900 dark:text-dark-text">{kind.label}</p>
+        <p id={labelId} className="text-sm font-semibold text-gray-900 dark:text-dark-text">{kind.label}</p>
       </div>
       <button
+        type="button"
+        role="switch"
+        aria-checked={kind.enabled}
+        aria-labelledby={labelId}
         onClick={onChange}
         disabled={disabled || saving}
         className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
           kind.enabled ? 'bg-blue-600' : 'bg-gray-300 dark:bg-dark-border'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-        title={disabled ? 'Cannot be disabled' : undefined}
+        title={disabled ? t('settings.notifications_kind_locked') : undefined}
       >
         <span
           className={`inline-block h-4 w-4 bg-white rounded-full shadow transform transition-transform mt-0.5 ${

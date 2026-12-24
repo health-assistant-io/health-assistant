@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SegmentedTabs } from '@neuronection/assistant-ui';
 import { toast } from 'react-toastify';
 import {
   Database,
@@ -60,9 +61,11 @@ const ExportImport: React.FC = () => {
   const { user } = useAuthStore();
   const showConfirmation = useUIStore((s) => s.showConfirmation);
   const { currentPatient } = usePatientStore();
+  const fieldPrefix = React.useId();
 
   const [activeTab, setActiveTab] = useState<PageTab>('export');
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
 
   const [exportJobs, setExportJobs] = useState<ExportJob[]>([]);
   const [importJobs, setImportJobs] = useState<ImportJob[]>([]);
@@ -436,27 +439,17 @@ const ExportImport: React.FC = () => {
         }
       />
 
-      {/* Tab switcher (inline pattern from AIConfig) */}
-      <div className="flex space-x-2 border-b border-gray-200 dark:border-dark-border">
-        <button
-          onClick={() => setActiveTab('export')}
-          className={`px-4 py-2 font-medium rounded-t-lg ${
-            activeTab === 'export'
-              ? 'bg-blue-600 text-white'
-              : 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-dark-text hover:bg-gray-200 dark:hover:bg-dark-bg/50'
-          }`}
-        >
-          <Download className="w-4 h-4 inline mr-2" />{t('export_import.tab_export')}</button>
-        <button
-          onClick={() => setActiveTab('import')}
-          className={`px-4 py-2 font-medium rounded-t-lg ${
-            activeTab === 'import'
-              ? 'bg-blue-600 text-white'
-              : 'bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-dark-text hover:bg-gray-200 dark:hover:bg-dark-bg/50'
-          }`}
-        >
-          <Upload className="w-4 h-4 inline mr-2" />{t('export_import.tab_import')}</button>
-      </div>
+      {/* Tab switcher */}
+      <SegmentedTabs
+        className="w-fit"
+        items={[
+          { value: 'export', label: t('export_import.tab_export'), icon: Download },
+          { value: 'import', label: t('export_import.tab_import'), icon: Upload },
+        ]}
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as PageTab)}
+        ariaLabel={t('export_import.tabs_label')}
+      />
 
       {activeTab === 'export' && (
         <div className="space-y-6">
@@ -472,10 +465,14 @@ const ExportImport: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Scope */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-2">
+                <label
+                  htmlFor={`${fieldPrefix}-scope`}
+                  className="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-2"
+                >
                   {t('export_import.scope')}
                 </label>
                 <select
+                  id={`${fieldPrefix}-scope`}
                   value={scope}
                   onChange={(e) => handleScopeChange(e.target.value as ExportScope)}
                   className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-hidden dark:text-dark-text"
@@ -490,7 +487,7 @@ const ExportImport: React.FC = () => {
                     {!canUseSystemScope ? t('export_import.scope_system_locked') : ''}
                   </option>
                 </select>
-                <p className="mt-1 text-[11px] text-gray-400">
+                <p className="mt-1 text-xs text-[var(--as-muted-fg)]">
                   {t('export_import.smart_scope')}{' '}
                   <code className="bg-gray-100 dark:bg-dark-border px-1 rounded-sm">
                     {scope === 'patient'
@@ -504,10 +501,14 @@ const ExportImport: React.FC = () => {
 
               {/* Export type */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-2">
+                <label
+                  htmlFor={`${fieldPrefix}-format`}
+                  className="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-2"
+                >
                   {t('export_import.format')}
                 </label>
                 <select
+                  id={`${fieldPrefix}-format`}
                   value={exportType}
                   onChange={(e) => setExportType(e.target.value as ExportType)}
                   className="w-full px-4 py-3 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-hidden dark:text-dark-text"
@@ -516,7 +517,7 @@ const ExportImport: React.FC = () => {
                   <option value="full_backup">{t(EXPORT_TYPE_LABEL_KEYS.full_backup)}</option>
                   <option value="catalog_only">{t(EXPORT_TYPE_LABEL_KEYS.catalog_only)}</option>
                 </select>
-                <p className="mt-1 text-[11px] text-gray-400">
+                <p className="mt-1 text-xs text-[var(--as-muted-fg)]">
                   {exportType === 'fhir_only' && t('export_import.type_fhir_only_hint')}
                   {exportType === 'full_backup' && t('export_import.type_full_backup_hint')}
                   {exportType === 'catalog_only' && t('export_import.type_catalog_only_hint')}
@@ -527,11 +528,14 @@ const ExportImport: React.FC = () => {
             {/* Patient selection (patient/group scope) */}
             {(scope === 'patient' || scope === 'group') && (
               <div className="mt-6">
-                <label className="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-2">
+                <p
+                  id={`${fieldPrefix}-patient-label`}
+                  className="block text-xs font-bold uppercase tracking-widest text-gray-500 dark:text-dark-muted mb-2"
+                >
                   {scope === 'patient'
                     ? t('export_import.patient')
                     : t('export_import.patients_select')}
-                </label>
+                </p>
                 {scope === 'patient' && role === 'USER' ? (
                   <div className="text-sm text-gray-600 dark:text-dark-muted px-4 py-3 bg-gray-50 dark:bg-dark-bg rounded-xl border border-gray-200 dark:border-dark-border">
                     {currentPatient
@@ -543,7 +547,11 @@ const ExportImport: React.FC = () => {
                 ) : availablePatients.length === 0 ? (
                   <div className="text-sm text-gray-400 px-4 py-3 bg-gray-50 dark:bg-dark-bg rounded-xl border border-gray-200 dark:border-dark-border">{t('export_import.no_patients')}</div>
                 ) : (
-                  <div className="max-h-48 overflow-y-auto border border-gray-200 dark:border-dark-border rounded-xl divide-y divide-gray-100 dark:divide-dark-border">
+                  <div
+                    role="group"
+                    aria-labelledby={`${fieldPrefix}-patient-label`}
+                    className="max-h-48 overflow-y-auto border border-gray-200 dark:border-dark-border rounded-xl divide-y divide-gray-100 dark:divide-dark-border"
+                  >
                     {availablePatients.map((p) => {
                       const checked = patientIds.includes(p.id);
                       return (
@@ -564,7 +572,7 @@ const ExportImport: React.FC = () => {
                               ? `, ${p.name.given.join(' ')}`
                               : ''}
                             {p.mrn ? (
-                              <span className="ml-2 text-[11px] text-gray-400">
+                              <span className="ml-2 text-xs text-[var(--as-muted-fg)]">
                                 {t('export_import.mrn')} {p.mrn}
                               </span>
                             ) : null}
@@ -601,7 +609,7 @@ const ExportImport: React.FC = () => {
                   <span className="text-sm text-gray-900 dark:text-dark-text">
                     {t('export_import.include_telemetry')}{' '}
                     {scope === 'patient' && (
-                      <span className="text-[11px] text-amber-600">
+                      <span className="text-xs text-amber-600">
                         {t('export_import.telemetry_excluded_hint')}
                       </span>
                     )}
@@ -777,49 +785,62 @@ const ExportImport: React.FC = () => {
               </label>
               
               <div className={`flex items-start space-x-3 px-4 py-3 bg-gray-50 dark:bg-dark-bg rounded-xl border border-gray-200 dark:border-dark-border ${!autoMapBiomarkers ? 'opacity-50' : ''}`}>
-                <label className="flex items-start cursor-pointer mt-0.5">
-                  <input
-                    type="checkbox"
-                    checked={useAiNormalization}
-                    onChange={(e) => setUseAiNormalization(e.target.checked)}
-                    disabled={!autoMapBiomarkers}
-                    className="w-4 h-4 text-blue-600 focus:ring-blue-500 disabled:opacity-50 cursor-pointer"
-                  />
-                </label>
+                <input
+                  id={`${fieldPrefix}-ai-normalization`}
+                  type="checkbox"
+                  checked={useAiNormalization}
+                  onChange={(e) => setUseAiNormalization(e.target.checked)}
+                  disabled={!autoMapBiomarkers}
+                  className="w-4 h-4 mt-0.5 text-blue-600 focus:ring-blue-500 disabled:opacity-50 cursor-pointer"
+                />
                 <div className="text-sm text-gray-900 dark:text-dark-text flex-1">
                   <div className="flex items-center space-x-2 mb-0.5">
-                    <label 
-                      className="font-bold cursor-pointer" 
-                      onClick={() => {
-                         if (autoMapBiomarkers) {
-                           setUseAiNormalization(!useAiNormalization);
-                         }
-                      }}
+                    <label
+                      htmlFor={`${fieldPrefix}-ai-normalization`}
+                      className="font-bold cursor-pointer"
                     >{t('export_import.ai_normalization')}</label>
                     <div className="inline-flex">
                       <ActiveTaskBadge workflow="fhir_import_normalization" />
                     </div>
                   </div>
-                  <span className="text-xs text-gray-500 dark:text-dark-muted block">{t('export_import.ai_normalization_hint')}</span>
+                  <p className="text-xs text-[var(--as-muted-fg)] block">{t('export_import.ai_normalization_hint')}</p>
                 </div>
               </div>
             </div>
 
-            <div className="border-2 border-dashed border-gray-200 dark:border-dark-border rounded-2xl p-8 text-center hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors relative">
+            <div
+              className={`border-2 border-dashed rounded-2xl p-8 text-center hover:bg-gray-50 dark:hover:bg-dark-bg/50 transition-colors relative focus-within:ring-2 focus-within:ring-[var(--as-focus-ring)] focus-within:ring-offset-2 ${
+                dragActive
+                  ? 'border-[var(--as-primary)] bg-[var(--as-primary-tint)]'
+                  : 'border-gray-200 dark:border-dark-border'
+              }`}
+              onDragEnter={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragActive(true);
+              }}
+              onDragLeave={() => setDragActive(false)}
+              onDrop={() => setDragActive(false)}
+            >
               <input
+                id={`${fieldPrefix}-import-file`}
                 type="file"
                 accept=".zip,.json"
                 onChange={handleConfirmImport}
                 disabled={isImporting}
+                aria-label={t('export_import.drop_hint')}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
               />
               {isImporting ? (
-                <Loader2 className="w-8 h-8 text-blue-600 mx-auto mb-3 animate-spin" />
+                <Loader2 className="w-8 h-8 text-blue-600 mx-auto mb-3 animate-spin" aria-hidden="true" />
               ) : (
-                <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" />
+                <Upload className="w-8 h-8 text-gray-400 mx-auto mb-3" aria-hidden="true" />
               )}
               <p className="text-sm font-bold text-gray-700 dark:text-dark-text">{t('export_import.drop_hint')}</p>
-              <p className="text-[10px] text-gray-400 uppercase tracking-widest mt-1">
+              <p className="text-xs text-[var(--as-muted-fg)] uppercase tracking-widest mt-1">
                 {t('export_import.drop_formats')}
               </p>
             </div>
@@ -852,10 +873,12 @@ const ExportImport: React.FC = () => {
                   <p className="text-xs opacity-90">{importMessage.text}</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setImportMessage(null)}
+                  aria-label={t('common.dismiss')}
                   className="opacity-60 hover:opacity-100"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
             )}

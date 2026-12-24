@@ -218,11 +218,15 @@ function Header({ focused = false }: HeaderProps) {
     <header className="bg-white dark:bg-dark-surface border-b border-gray-100 dark:border-dark-border px-4 md:px-6 py-2 md:py-2.5 safe-top flex items-center justify-between z-500 sticky top-0 shadow-xs transition-all duration-300">
       <div className="flex items-center space-x-2 md:space-x-4 min-w-0">
         {/* Mobile/Tablet Sidebar Toggle */}
-        <button 
+        <button
+          type="button"
           onClick={toggleSidebar}
+          aria-label={sidebarOpen ? t('nav.close_sidebar') : t('nav.open_sidebar')}
+          aria-expanded={sidebarOpen}
+          aria-controls="app-sidebar-nav"
           className="lg:hidden p-2 -ml-2 text-gray-400 hover:text-gray-600 dark:text-dark-muted dark:hover:text-dark-text transition-colors shrink-0"
         >
-          {sidebarOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+          {sidebarOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
         </button>
 
         {/* Dynamic Header Section (Title/Icon/Back) — hidden on phones where
@@ -231,11 +235,13 @@ function Header({ focused = false }: HeaderProps) {
           {pageHeaderConfig?.showBackButton && (
             <>
               <button 
+                type="button"
                 onClick={() => navigate(-1)}
                 className="hidden sm:flex w-9 h-9 items-center justify-center text-gray-500 hover:text-blue-600 dark:text-gray-400 dark:hover:text-blue-400 transition-all hover:bg-white dark:hover:bg-dark-surface rounded-xl active:scale-90 group/back ml-0.5 shrink-0"
-                title="Go Back"
+                title={t('common.back')}
+                aria-label={t('common.back')}
               >
-                <ArrowLeft className="w-5 h-5 group-hover/back:-translate-x-1 transition-transform" />
+                <ArrowLeft className="w-5 h-5 group-hover/back:-translate-x-1 transition-transform" aria-hidden="true" />
               </button>
               <div className="hidden sm:block w-px h-6 bg-gray-200/60 dark:bg-dark-border/60 mx-2 shrink-0" />
             </>
@@ -276,11 +282,16 @@ function Header({ focused = false }: HeaderProps) {
       {/* Right Section: Global Tools ONLY (Actions moved to Toolbar) */}
       <div className="flex items-center space-x-2 md:space-x-4">
         {/* Mobile Search Toggle */}
-        <button 
+        <button
+          type="button"
           className={`md:hidden p-2 transition-colors relative ${pageSearchTerm && !isSearchLauncherOpen ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 hover:text-gray-500'}`}
           onClick={() => useUIStore.getState().setSearchLauncherOpen(true)}
+          aria-label={t('common.search')}
+          title={t('common.search')}
+          aria-haspopup="dialog"
+          aria-expanded={isSearchLauncherOpen}
         >
-          <Search className="h-5 w-5" />
+          <Search className="h-5 w-5" aria-hidden="true" />
           {pageSearchTerm && !isSearchLauncherOpen && (
             <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full border border-white dark:border-dark-surface" />
           )}
@@ -297,45 +308,54 @@ function Header({ focused = false }: HeaderProps) {
             {pageSearchTerm && !isSearchLauncherOpen ? (
               <div className="flex items-stretch bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl min-h-[36px]">
                 <button
+                  type="button"
                   onClick={() => useUIStore.getState().setSearchLauncherOpen(true)}
                   className="flex items-center pl-2 pr-1.5 py-1 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-l-xl transition-colors text-left"
                   title={t('common.edit_search', 'Edit search')}
                 >
-                  <Search className="w-3.5 h-3.5 shrink-0 mt-0.5 self-start" />
+                  <Search className="w-3.5 h-3.5 shrink-0 mt-0.5 self-start" aria-hidden="true" />
                   <span className="text-[10px] sm:text-xs font-bold w-16 sm:w-24 md:w-32 whitespace-normal wrap-break-word line-clamp-2 leading-tight ml-1.5">
                     {pageSearchTerm}
                   </span>
                 </button>
                 <div className="w-px bg-blue-200 dark:bg-blue-800 my-1" />
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setPageSearchTerm('');
                   }}
                   className="flex items-center justify-center px-1.5 hover:text-blue-600 dark:hover:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-r-xl transition-colors text-blue-400 shrink-0"
                   title={t('common.clear_search', 'Clear search')}
+                  aria-label={t('common.clear_search')}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
             ) : (
               <button
+                type="button"
                 onClick={() => useUIStore.getState().setSearchLauncherOpen(true)}
                 className="flex items-center space-x-2 px-3 h-9 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border hover:border-gray-200 dark:hover:border-gray-700 rounded-xl text-gray-500 dark:text-dark-muted transition-colors active:scale-95 group"
                 title={t('common.search', 'Search')}
+                aria-label={t('common.search')}
+                aria-haspopup="dialog"
+                aria-expanded={isSearchLauncherOpen}
               >
-                <Search className="w-4 h-4 group-hover:text-blue-500 transition-colors" />
+                <Search className="w-4 h-4 group-hover:text-blue-500 transition-colors" aria-hidden="true" />
                 <span className="hidden lg:inline text-xs font-medium mr-1">{t('common.search', 'Search...')}</span>
               </button>
             )}
           </div>
 
           <button 
+            type="button"
             onClick={() => isMobile ? navigate('/ai-assistant') : toggleAIDrawer()}
             className="relative p-2 text-indigo-400 hover:text-indigo-600 dark:text-indigo-500/80 dark:hover:text-indigo-400 transition-all hover:scale-110 active:scale-95"
-            title="AI Assistant"
+            title={t('common.ai_assistant')}
+            aria-label={t('common.ai_assistant')}
           >
-            <Sparkles className="h-5 w-5" />
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
             <span className="absolute top-0.5 right-0.5 flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-indigo-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>

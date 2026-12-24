@@ -101,25 +101,34 @@ export const MedicationSummary: React.FC<Props> = ({ patientId }) => {
             <div className="flex items-center justify-end mb-4">
               <div className="flex bg-gray-100 dark:bg-dark-bg p-0.5 rounded-lg">
                 <button
+                  type="button"
                   onClick={() => setViewMode('compact')}
                   className={`p-1.5 rounded-md transition-all ${viewMode === 'compact' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted hover:text-gray-600'}`}
                   title={t('allergies.compact_view')}
+                  aria-label={t('allergies.compact_view')}
+                  aria-pressed={viewMode === 'compact'}
                 >
-                  <List className="w-3.5 h-3.5" />
+                  <List className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => setViewMode('timeline')}
                   className={`p-1.5 rounded-md transition-all ${viewMode === 'timeline' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted hover:text-gray-600'}`}
                   title={t('allergies.timeline_view')}
+                  aria-label={t('allergies.timeline_view')}
+                  aria-pressed={viewMode === 'timeline'}
                 >
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => setViewMode('calendar')}
                   className={`p-1.5 rounded-md transition-all ${viewMode === 'calendar' ? 'bg-white dark:bg-dark-surface shadow-xs text-blue-600' : 'text-gray-400 dark:text-dark-muted hover:text-gray-600'}`}
                   title={t('dashboard.cards.unified_schedule')}
+                  aria-label={t('dashboard.cards.unified_schedule')}
+                  aria-pressed={viewMode === 'calendar'}
                 >
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -483,7 +483,8 @@
     "tabs": {
       "chat": "Chat",
       "insights": "Analyses",
-      "actions": "Actions"
+      "actions": "Actions",
+      "label": "Sections de l’assistant"
     },
     "header": {
       "title": "Assistant médical",
@@ -550,7 +551,11 @@
     },
     "attachments": {
       "add": "Joindre des images",
-      "drop": "Déposez des images pour les joindre"
+      "drop": "Déposez des images pour les joindre",
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "preview": "Aperçu de l'image",
+      "remove": "Supprimer l'image"
     },
     "voice": {
       "record": "Maintenez pour parler • touchez pour activer ou désactiver",
@@ -663,7 +668,8 @@
       "delete_body": "Cette action supprimera définitivement la consultation et ses messages. Elle est irréversible.",
       "delete_confirm": "Supprimer",
       "name_aria": "Titre de la consultation"
-    }
+    },
+    "more": "Plus d’actions"
   },
   "consent": {
     "delta": {
@@ -1023,7 +1029,8 @@
     "errors_count_many": "{{count}} erreurs",
     "toast_import_complete_many": "Importation terminée — {{count}} entrées restaurées",
     "toast_import_partial_many": "Importation partielle — {{count}} échecs",
-    "warnings_count_many": "{{count}} avertissements"
+    "warnings_count_many": "{{count}} avertissements",
+    "tabs_label": "Exporter ou importer"
   },
   "filters": {
     "active_count_one": "{{count}} filtre",
@@ -1046,7 +1053,8 @@
     "expand_sidebar": "Développer la barre latérale",
     "primary": "Navigation principale",
     "layer_app": "Application",
-    "layer_switcher": "Niveaux de navigation"
+    "layer_switcher": "Niveaux de navigation",
+    "open_sidebar": "Ouvrir la barre latérale"
   },
   "sponsor": {
     "title": "Aidez Health Assistant à se développer"
@@ -1130,7 +1138,8 @@
     "layout_save_failed": "Impossible d'enregistrer la mise en page.",
     "layout_name_label": "Nom de la mise en page",
     "smart_overview_name": "Vue d'ensemble intelligente",
-    "toggle_sparkline": "Afficher/masquer le sparkline"
+    "toggle_sparkline": "Afficher/masquer le sparkline",
+    "change_icon": "Changer l’icône de la carte"
   },
   "patients": {
     "directory": "Répertoire des patients",
@@ -2970,7 +2979,11 @@
     "cost_scope_global": "Tous les locataires",
     "cost_scope_tenant": "Locataire actuel",
     "cost_global_notice": "Vue en lecture seule à l'échelle de l'instance. Les remplacements de prix restent limités au locataire et se gèrent depuis la page Données et coûts de chaque locataire.",
-    "nav_notifications": "Notifications"
+    "nav_notifications": "Notifications",
+    "tools_title_global": "Outils système",
+    "tools_title_tenant": "Outils du tenant",
+    "tools_title_user": "Mes outils",
+    "notifications_kind_locked": "Ce type de notification ne peut pas être modifié"
   },
   "account": {
     "title": "Mon compte",
@@ -3178,7 +3191,8 @@
     "atlas_empty_title": "Aucune figure corporelle pour l'instant",
     "atlas_empty_description": "Ajoutez votre première figure pour commencer à placer des marqueurs anatomiques.",
     "atlas_add_first": "Ajouter une première figure",
-    "atlas_delete_failed": "Impossible de supprimer la figure."
+    "atlas_delete_failed": "Impossible de supprimer la figure.",
+    "figure_select": "Figure anatomique"
   },
   "notifications": {
     "center": "Centre de notifications",
@@ -3229,7 +3243,8 @@
       "title_override": "Titre personnalisé (facultatif)",
       "delete_failed": "Impossible de supprimer la règle.",
       "toggle_failed": "Impossible de mettre à jour la règle.",
-      "test_failed": "Impossible de tester la règle."
+      "test_failed": "Impossible de tester la règle.",
+      "toggle_rule": "Activer la règle"
     },
     "admin": {
       "sources": "Sources",
@@ -3249,8 +3264,14 @@
       "no_deliveries": "Aucune tentative de distribution",
       "title_required": "Un titre est obligatoire.",
       "total": "Notifications",
-      "recipients": "Destinataires"
+      "recipients": "Destinataires",
+      "severity": "Gravité",
+      "scope": "Portée",
+      "notice_title": "Titre de l’avis",
+      "notice_body": "Message",
+      "delivery_details": "Détails de la livraison"
     },
+    "detail_title": "Détails de la notification",
     "mark_selected_read": "Marquer la sélection comme lue",
     "dismiss_selected": "Ignorer la sélection",
     "filters_all_sources": "Toutes les sources",
@@ -3297,7 +3318,8 @@
       "subscribed": "Abonné",
       "not_subscribed": "Non abonné",
       "error": "Erreur"
-    }
+    },
+    "select_item": "Sélectionner la notification"
   },
   "catalogs": {
     "scope_all": "Tout",
