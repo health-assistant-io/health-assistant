@@ -127,6 +127,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dashboard biomarker cards: no empty-state CTA or redundant status chip, fuller titles.**
+  Removed the dashboard card “Log Reading” buttons and the “No data available”
+  status chip (the value already shows “--”); long biomarker names now wrap up
+  to two lines before clamping instead of truncating on one line.
 - **Contrast tokens and AA theme sweep (0022 W3).** Replaced the inherited
   dark primary/foreground pair with explicit AA values in `theme.css`, added
   semantic contrast tokens (`fg`, `muted-fg`, `surface`, `primary`, status
