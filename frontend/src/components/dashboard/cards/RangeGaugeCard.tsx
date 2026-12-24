@@ -170,23 +170,10 @@ export const RangeGaugeCard = React.forwardRef((props: any, ref: any) => {
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm text-muted-fg dark:text-dark-muted">
-          <span className="rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-gray-600 dark:border-dark-border dark:bg-dark-bg dark:text-dark-muted">
-            {t('common.no_data')}
-          </span>
-          {selectedBiomarker && !isEditMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/biomarkers/details/${selectedBiomarker}`);
-              }}
-              className="inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-            >
-              {t('biomarkers.log_reading.button')}
-            </button>
-          )}
-          {isEditMode && (
+          {isEditMode ? (
             <span>{t('dashboard.config.select_biomarker')}</span>
+          ) : (
+            <span className="text-4xl font-black tracking-tight text-muted-fg">--</span>
           )}
         </div>
       )}

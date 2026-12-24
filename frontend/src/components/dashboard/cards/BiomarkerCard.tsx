@@ -110,8 +110,8 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
         </div>
       )}
 
-      <div className="flex justify-between items-start mb-6">
-        <div className="flex items-center space-x-3 min-w-0">
+      <div className="flex justify-between items-start gap-3 mb-6">
+        <div className="flex flex-1 items-center space-x-3 min-w-0">
           <div className="relative shrink-0">
             {isEditMode ? (
               <button
@@ -172,7 +172,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
             ) : (
               <>
                 <div className="flex items-center space-x-1">
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{displayBiomarkerName}</h3>
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text break-words leading-tight line-clamp-2">{displayBiomarkerName}</h3>
                   {info && (
                     <button 
                       type="button"
@@ -213,7 +213,7 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
         </div>
 
         {!isEditMode && (
-          <div className="flex flex-col items-end">
+          <div className="flex shrink-0 flex-col items-end">
             <BiomarkerStatusIndicator interpretation={status} compact={true} />
             {changeInfo && (
               <span className={`text-[10px] font-black mt-1.5 flex items-center ${changeInfo.color}`}>
@@ -237,18 +237,6 @@ export const BiomarkerCard = React.forwardRef((props: any, ref: any) => {
               </span>
             )}
           </div>
-          {!latestPoint && !isEditMode && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/biomarkers/details/${targetId || config.biomarker}`);
-              }}
-              className="mt-2 inline-flex items-center rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-            >
-              {t('biomarkers.log_reading.button')}
-            </button>
-          )}
         </div>
 
         {showSparkline && isNumericValue && (

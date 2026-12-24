@@ -1725,6 +1725,26 @@ describe('W1 accessible names, labels and switch semantics', () => {
     });
   });
 
+  it('BiomarkerCard: empty state shows only a dash, keeps full titles and has no log-reading CTA', () => {
+    renderWithProviders(
+      <BiomarkerCard
+        id="card-empty"
+        config={{ biomarker: 'systolic-bp', icon: 'activity', showSparkline: false }}
+        isEditMode={false}
+        availableBiomarkers={[{ slug: 'systolic-bp', name: 'Systolic blood pressure' }]}
+        data={[]}
+        onUpdateConfig={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(en.common.no_data)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: en.biomarkers.log_reading.button })).not.toBeInTheDocument();
+    expect(screen.getByText('--')).toBeInTheDocument();
+    const title = screen.getByRole('heading', { level: 3, name: 'Systolic blood pressure' });
+    expect(title.className).toContain('line-clamp-2');
+    expect(title.className).toContain('break-words');
+    expect(title.className).not.toContain('truncate');
+  });
+
   it('BiomarkerCard: decorative icon is not a button and edit controls are named', async () => {
     const config = { biomarker: 'glucose', icon: 'activity', showSparkline: false };
     const data = [
