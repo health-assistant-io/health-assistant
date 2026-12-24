@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getPatient, deletePatient } from '../../services/patientService';
@@ -39,6 +39,36 @@ function PatientDetail() {
   const [patient, setPatient] = useState<Patient | null>(null);
   const [loading, setLoading] = useState(true);
   const tab = activeTab === 'access' ? 'access' : 'overview';
+  const tabRefs = useRef<Record<PatientDetailTab, HTMLButtonElement | null>>({
+    overview: null,
+    access: null,
+  });
+
+  const navigateToTab = (nextTab: PatientDetailTab) => {
+    navigate(nextTab === 'overview' ? `/patients/${patientId}` : `/patients/${patientId}/${nextTab}`);
+  };
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    let nextIndex: number;
+    if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + PATIENT_DETAIL_TABS.length) % PATIENT_DETAIL_TABS.length;
+    } else if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % PATIENT_DETAIL_TABS.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = PATIENT_DETAIL_TABS.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextTab = PATIENT_DETAIL_TABS[nextIndex].id;
+    navigateToTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
 
   // Sync global patient when this patient is loaded
   useEffect(() => {
@@ -121,11 +151,25 @@ function PatientDetail() {
         showBackButton={true}
       />
 
-      <div className="flex items-center gap-1 p-1 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-gray-100 dark:border-dark-border w-fit">
-        {PATIENT_DETAIL_TABS.map((tabItem) => (
+      <div
+        role="tablist"
+        aria-label={t('a11y.patient_tabs')}
+        className="flex items-center gap-1 p-1 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-gray-100 dark:border-dark-border w-fit"
+      >
+        {PATIENT_DETAIL_TABS.map((tabItem, index) => (
           <button
             key={tabItem.id}
-            onClick={() => navigate(tabItem.id === 'overview' ? `/patients/${patientId}` : `/patients/${patientId}/${tabItem.id}`)}
+            ref={(el) => {
+              tabRefs.current[tabItem.id] = el;
+            }}
+            type="button"
+            id={`patient-tab-${tabItem.id}`}
+            role="tab"
+            aria-selected={tab === tabItem.id}
+            aria-controls="patient-tabpanel"
+            tabIndex={tab === tabItem.id ? 0 : -1}
+            onClick={() => navigateToTab(tabItem.id)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
             className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
               tab === tabItem.id
                 ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs'
@@ -137,6 +181,12 @@ function PatientDetail() {
         ))}
       </div>
 
+      <div
+        id="patient-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`patient-tab-${tab}`}
+        className="space-y-6"
+      >
       {tab === 'access' ? (
         <PatientAccessPanel patient={patient} />
       ) : (
@@ -188,7 +238,7 @@ function PatientDetail() {
           <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-4xl p-6 2xl:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
             <div className="flex items-center space-x-2 mb-6">
               <User className="w-4 h-4 text-gray-400" />
-              <h4 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('patients.personal_info')}</h4>
+              <h2 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('patients.personal_info')}</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-4 2xl:block 2xl:space-y-6">
@@ -230,6 +280,7 @@ function PatientDetail() {
       </div>
         </>
       )}
+      </div>
 
       <PatientFormWizard
         isOpen={isModalOpen}

@@ -88,11 +88,11 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                     className="flex-1 text-left group/title min-w-0"
                     title={`View observation details for ${name}`}
                   >
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
                       <Activity className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-indigo-500 shrink-0" />
                       <span className="truncate">{name}</span>
                       <ExternalLink className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-0 group-hover/title:opacity-100 transition-opacity shrink-0" />
-                    </h4>
+                    </span>
                   </button>
                   <span className={`px-1 sm:px-1.5 py-0.5 rounded text-[7px] sm:text-[8px] font-black uppercase tracking-wider shrink-0 ${
                     item.interpretation?.toLowerCase() === 'normal' || !item.interpretation
@@ -135,11 +135,11 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                   title={`View biomarker definition for ${item.name}`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5">
                       <Info className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-indigo-500 shrink-0" />
                       {item.name}
                       <ExternalLink className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-0 group-hover/title:opacity-100 transition-opacity shrink-0" />
-                    </h4>
+                    </span>
                     <div className="flex flex-col items-end gap-1">
                       <span className="px-1 sm:px-1.5 py-0.5 rounded-sm bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 text-[7px] sm:text-[8px] font-black uppercase tracking-wider shrink-0">
                         Definition
@@ -180,11 +180,11 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                   title={`View medication details for ${name}`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
                       <Pill className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-indigo-500 shrink-0" />
                       <span className="truncate">{name}</span>
                       <ExternalLink className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-0 group-hover/title:opacity-100 transition-opacity shrink-0" />
-                    </h4>
+                    </span>
                     <span className="px-1 sm:px-1.5 py-0.5 rounded-sm bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 text-[7px] sm:text-[8px] font-black uppercase tracking-wider shrink-0">
                       {item.status || 'Active'}
                     </span>
@@ -213,11 +213,11 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                   title={`View examination details`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
                       <ClipboardList className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-indigo-500 shrink-0" />
                       <span className="truncate">{item.category || 'Clinical Examination'}</span>
                       <ExternalLink className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-0 group-hover/title:opacity-100 transition-opacity shrink-0" />
-                    </h4>
+                    </span>
                     <div className="flex items-center gap-1 text-[8px] sm:text-[9px] font-bold text-gray-500 dark:text-dark-muted shrink-0">
                       <Calendar className="w-2.5 h-2.5" />
                       {date ? formatDate(new Date(date), DATE_MEDIUM) : 'N/A'}
@@ -248,11 +248,11 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                   title={`View details for ${item.title}`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
                       <Calendar className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-indigo-500 shrink-0" />
                       <span className="truncate">{item.title}</span>
                       <ExternalLink className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-0 group-hover/title:opacity-100 transition-opacity shrink-0" />
-                    </h4>
+                    </span>
                     <span className={`px-1 sm:px-1.5 py-0.5 rounded text-[7px] sm:text-[8px] font-black uppercase tracking-wider shrink-0 ${
                       item.status?.toLowerCase() === 'active'
                         ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400'
@@ -295,11 +295,11 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
                   title={`View details for ${item.filename}`}
                 >
                   <div className="flex justify-between items-start gap-2">
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight group-hover/title:text-indigo-600 dark:group-hover/title:text-indigo-400 transition-colors flex items-center gap-1 sm:gap-1.5 truncate">
                       <ClipboardList className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-indigo-500 shrink-0" />
                       <span className="truncate">{item.filename}</span>
                       <ExternalLink className="w-2 sm:w-2.5 h-2 sm:h-2.5 opacity-0 group-hover/title:opacity-100 transition-opacity shrink-0" />
-                    </h4>
+                    </span>
                     <span className="px-1 sm:px-1.5 py-0.5 rounded-sm bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 text-[7px] sm:text-[8px] font-black uppercase tracking-wider shrink-0">
                       Document
                     </span>
@@ -330,10 +330,10 @@ export const DataMiniPage: React.FC<DataMiniPageProps> = ({ data, toolName, onCl
               <div className="space-y-1.5 sm:space-y-2">
                 <div className="flex justify-between items-start gap-2">
                   <div className="flex-1 text-left min-w-0">
-                    <h4 className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight flex items-center gap-1 sm:gap-1.5 truncate">
+                    <span className="text-[10px] sm:text-[11px] font-black uppercase text-gray-900 dark:text-white leading-tight flex items-center gap-1 sm:gap-1.5 truncate">
                       <Activity className="w-2.5 sm:w-3 h-2.5 sm:h-3 text-amber-500 shrink-0" />
                       <span className="truncate">{name !== 'Unknown Record' ? name : toolName.replace(/get_aggregated_|trends|_/g, ' ')}</span>
-                    </h4>
+                    </span>
                   </div>
                   <span className={`px-1 sm:px-1.5 py-0.5 rounded-sm text-[7px] sm:text-[8px] font-black uppercase tracking-wider shrink-0 bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400`}>
                     Telemetry

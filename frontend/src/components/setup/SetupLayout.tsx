@@ -75,14 +75,14 @@ export const SetupLayout: React.FC<SetupLayoutProps> = ({
           </aside>
 
           {/* Right pane: active step panel */}
-          <main className="rounded-2xl bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border p-6 shadow-xs min-h-[400px]">
+          <section className="rounded-2xl bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border p-6 shadow-xs min-h-[400px]">
             {children}
             {footer && (
               <div className="mt-8 pt-6 border-t border-gray-100 dark:border-dark-border flex items-center justify-between gap-3">
                 {footer}
               </div>
             )}
-          </main>
+          </section>
         </div>
       </div>
     </>

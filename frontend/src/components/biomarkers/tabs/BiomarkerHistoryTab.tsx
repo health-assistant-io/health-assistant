@@ -81,7 +81,12 @@ export const BiomarkerHistoryTab: React.FC<BiomarkerHistoryTabProps> = ({
 
   return (
     <div className="animate-in fade-in duration-300 h-full flex flex-col">
-      <div className="flex-1 overflow-x-auto">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={t('a11y.table_biomarker_history')}
+        className="flex-1 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+      >
         <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
           <thead className="bg-gray-50/50 dark:bg-dark-bg/50">
             <tr>

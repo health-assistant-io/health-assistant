@@ -670,7 +670,7 @@ function TriggersTab({
               </button>
             </div>
           </div>
-          <h3 className="font-bold text-gray-900 dark:text-dark-text mb-1">{trig.title}</h3>
+          <h2 className="font-bold text-gray-900 dark:text-dark-text mb-1">{trig.title}</h2>
           <p className="text-xs text-gray-500 dark:text-dark-muted mb-4 line-clamp-2">{trig.body}</p>
           <div className="space-y-2 pt-4 border-t border-gray-50 dark:border-dark-border">
             <div className="flex items-center justify-between text-[11px]">

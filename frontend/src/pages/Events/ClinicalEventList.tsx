@@ -152,9 +152,9 @@ export const ClinicalEventList = () => {
 
   const ListHeader = (
     <div className="flex flex-wrap items-center justify-between gap-2 w-full min-w-0">
-        <h3 className="min-w-0 text-xs font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
+        <h2 className="min-w-0 text-xs font-bold text-gray-400 dark:text-dark-muted uppercase tracking-wider">
           {t('events.showing_events', { count: filteredEvents.length, defaultValue: `Showing ${filteredEvents.length} events` })}
-        </h3>
+        </h2>
         <div className="flex flex-wrap items-center gap-2 min-w-0 shrink-0">
            <div className="flex shrink-0 items-center bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg p-1">
               <button 
@@ -222,7 +222,7 @@ export const ClinicalEventList = () => {
                 </div>
                  <div>
                     <Link to={`/events/${selectedEvent.id}`} className="group/title">
-                       <h3 className="text-xl font-black text-gray-900 dark:text-dark-text tracking-tight uppercase group-hover/title:text-blue-600 transition-colors">{selectedEvent.title}</h3>
+                       <h2 className="text-xl font-black text-gray-900 dark:text-dark-text tracking-tight uppercase group-hover/title:text-blue-600 transition-colors">{selectedEvent.title}</h2>
                     </Link>
                     <div className="flex items-center space-x-2 text-[10px] font-black text-gray-400 uppercase tracking-widest mt-0.5">
                        <Calendar className="w-3 h-3" />
@@ -248,9 +248,14 @@ export const ClinicalEventList = () => {
           </div>
        </div>
 
-      <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label={t('a11y.event_preview')}
+        className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+      >
          <div className="space-y-4">
-             <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] ml-1">{t('events.overview', 'Event Overview')}</h4>
+             <h3 className="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em] ml-1">{t('events.overview', 'Event Overview')}</h3>
              <div className="bg-gray-50/50 dark:bg-dark-bg/30 p-6 rounded-3xl border border-gray-100 dark:border-dark-border text-sm text-gray-700 dark:text-dark-text leading-relaxed italic prose prose-sm dark:prose-invert max-w-none">
                 {selectedEvent.description || t('events.no_description', 'No detailed narrative provided for this event.')}
              </div>
@@ -258,7 +263,7 @@ export const ClinicalEventList = () => {
 
          {selectedEvent.occurrences && selectedEvent.occurrences.length > 0 && (
             <div className="space-y-4 animate-in fade-in slide-in-from-top-4">
-               <h4 className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-[0.3em] ml-1">{t('events.recent_activity', 'Recent Activity')}</h4>
+               <h3 className="text-[10px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-[0.3em] ml-1">{t('events.recent_activity', 'Recent Activity')}</h3>
                <div className="space-y-3">
                  {selectedEvent.occurrences.slice(-3).reverse().map((occ, i) => (
                    <div key={i} className="flex items-center justify-between p-4 bg-gray-50 dark:bg-dark-bg/20 rounded-2xl border border-gray-100 dark:border-dark-border">
@@ -275,7 +280,7 @@ export const ClinicalEventList = () => {
          )}
 
            <div className="space-y-4">
-             <h4 className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.3em] ml-1">{t('events.connected_visits', 'Connected Visits')}</h4>
+             <h3 className="text-[10px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.3em] ml-1">{t('events.connected_visits', 'Connected Visits')}</h3>
              <div className="space-y-3">
                {selectedEvent.examinations && selectedEvent.examinations.length > 0 ? (
                  selectedEvent.examinations.map((link, idx) => (

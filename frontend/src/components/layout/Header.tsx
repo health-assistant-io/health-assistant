@@ -266,9 +266,9 @@ function Header({ focused = false }: HeaderProps) {
                   />
                 </div>
               )}
-              <h1 className="text-sm sm:text-base md:text-lg font-black text-brand-navy dark:text-dark-text tracking-tight leading-tight sm:leading-none truncate" title={getPageTitle()}>
+              <p className="text-sm sm:text-base md:text-lg font-black text-brand-navy dark:text-dark-text tracking-tight leading-tight sm:leading-none truncate" title={getPageTitle()}>
                 {getPageTitle()}
-              </h1>
+              </p>
               {pageHeaderConfig?.subtitle && (
                 <div className="hidden md:block truncate text-gray-400 dark:text-dark-muted text-[9px] font-bold uppercase tracking-[0.2em] mt-1 opacity-70 leading-normal" title={typeof pageHeaderConfig.subtitle === 'string' ? pageHeaderConfig.subtitle : undefined}>
                   {pageHeaderConfig.subtitle}

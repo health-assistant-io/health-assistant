@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   X,
   MessageSquare,
@@ -204,6 +204,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const tabBaseId = useId();
   const [internalTab, setInternalTab] = useState<'chat' | 'insights' | 'actions'>('chat');
   const [inspectingTool, setInspectingTool] = useState<ToolCallInfo | null>(null);
   const [inspectorViewMode, setInspectorViewMode] = useState<'raw' | 'table'>('table');
@@ -613,6 +614,34 @@ const AIChatInterfaceInner: React.FC<Props> = ({
     { id: 'insights', icon: BarChart2, label: t('ai_chat.tabs.insights') },
     { id: 'actions', icon: Sparkles, label: t('ai_chat.tabs.actions') },
   ] as const;
+  const tabPanelId = `${tabBaseId}-panel`;
+  const activeTabLabel =
+    tabs.find((tab) => tab.id === activeTab)?.label ?? t('ai_chat.tabs.chat');
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    instance: 'desktop' | 'mobile',
+    currentId: (typeof tabs)[number]['id'],
+  ) => {
+    const index = tabs.findIndex((tab) => tab.id === currentId);
+    if (index < 0) return;
+    let nextIndex: number;
+    if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % tabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabs.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextId = tabs[nextIndex].id;
+    setActiveTab(nextId);
+    document.getElementById(`${tabBaseId}-${instance}-${nextId}`)?.focus();
+  };
 
   return (
     <div
@@ -643,14 +672,23 @@ const AIChatInterfaceInner: React.FC<Props> = ({
             </div>
 
             {isFullScreen && (
-              <div className="hidden sm:flex items-center bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl border border-gray-200 dark:border-dark-border mx-2 md:mx-4">
+              <div
+                role="tablist"
+                aria-label={t('ai_chat.tabs.label')}
+                className="hidden sm:flex items-center bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl border border-gray-200 dark:border-dark-border mx-2 md:mx-4"
+              >
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
+                    id={`${tabBaseId}-desktop-${tab.id}`}
+                    role="tab"
                     aria-label={tab.label}
-                    aria-pressed={activeTab === tab.id}
+                    aria-selected={activeTab === tab.id}
+                    aria-controls={tabPanelId}
+                    tabIndex={activeTab === tab.id ? 0 : -1}
                     onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(event) => handleTabKeyDown(event, 'desktop', tab.id)}
                     className={`flex items-center gap-1.5 md:gap-2 px-3 md:px-6 py-1.5 md:py-2 rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest transition-all ${
                       activeTab === tab.id
                         ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none'
@@ -799,14 +837,23 @@ const AIChatInterfaceInner: React.FC<Props> = ({
           </div>
 
           {isMobile && (
-            <div className={`flex border-b border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/50 px-2 shrink-0 ${isFullScreen ? 'sm:hidden' : ''}`}>
+            <div
+              role="tablist"
+              aria-label={t('ai_chat.tabs.label')}
+              className={`flex border-b border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/50 px-2 shrink-0 ${isFullScreen ? 'sm:hidden' : ''}`}
+            >
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
+                  id={`${tabBaseId}-mobile-${tab.id}`}
+                  role="tab"
                   aria-label={tab.label}
-                  aria-pressed={activeTab === tab.id}
+                  aria-selected={activeTab === tab.id}
+                  aria-controls={tabPanelId}
+                  tabIndex={activeTab === tab.id ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, 'mobile', tab.id)}
                   className={`flex-1 py-3 md:py-4 flex flex-col items-center justify-center space-y-1 relative transition-all ${
                     activeTab === tab.id
                       ? 'text-indigo-600 dark:text-indigo-400'
@@ -863,7 +910,12 @@ const AIChatInterfaceInner: React.FC<Props> = ({
           </>
         )}
 
-        <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <div
+          id={hideHeader ? undefined : tabPanelId}
+          role={hideHeader ? undefined : 'tabpanel'}
+          aria-label={hideHeader ? undefined : activeTabLabel}
+          className="flex-1 flex flex-col min-w-0 min-h-0"
+        >
           {activeTab === 'chat' && (
             <ChatPanel
               variant={isFullScreen ? 'page' : 'sidebar'}
@@ -891,14 +943,19 @@ const AIChatInterfaceInner: React.FC<Props> = ({
           )}
 
           {activeTab === 'insights' && (
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t('a11y.ai_insights')}
+              className="flex-1 overflow-y-auto custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+            >
               <div className="max-w-4xl mx-auto w-full p-4 md:p-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                 <div className="p-6 md:p-8 rounded-2xl md:rounded-4xl border shadow-2xl bg-amber-50 dark:bg-amber-900/10 border-amber-100 dark:border-amber-900/30 text-amber-900 dark:text-amber-200">
                   <div className="flex items-center gap-3 md:gap-4 mb-4">
                     <div className="p-2 md:p-2.5 bg-amber-500 text-white rounded-xl shadow-lg shadow-amber-500/20">
                       <BarChart2 className="w-5 h-5 md:w-5.5 md:h-5.5" />
                     </div>
-                    <h3 className="text-lg md:text-xl font-black uppercase tracking-[0.2em]">{t('ai_chat.insights.title')}</h3>
+                    <h2 className="text-lg md:text-xl font-black uppercase tracking-[0.2em]">{t('ai_chat.insights.title')}</h2>
                   </div>
                   <p className="text-base md:text-lg font-medium leading-relaxed opacity-80">
                     {currentPatient
@@ -913,9 +970,14 @@ const AIChatInterfaceInner: React.FC<Props> = ({
           )}
 
           {activeTab === 'actions' && (
-            <div className="flex-1 overflow-y-auto custom-scrollbar">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label={t('a11y.ai_actions')}
+              className="flex-1 overflow-y-auto custom-scrollbar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+            >
               <div className="max-w-4xl mx-auto w-full p-4 md:p-6 space-y-4 md:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-                <h3 className="text-[10px] md:text-xs font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.4em] mb-4 md:mb-6 px-4 text-center">{t('ai_chat.actions.title')}</h3>
+                <h2 className="text-[10px] md:text-xs font-black text-gray-400 dark:text-dark-muted uppercase tracking-[0.4em] mb-4 md:mb-6 px-4 text-center">{t('ai_chat.actions.title')}</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                   {CLINICAL_WORKFLOWS.map((action) => (
                     <button

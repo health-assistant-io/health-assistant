@@ -121,7 +121,9 @@ describe('admin truth contracts', () => {
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByText('target@example.com')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 2, name: 'target@example.com' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Inactive')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.queryByText('System Owner')).not.toBeInTheDocument();
@@ -138,7 +140,7 @@ describe('admin truth contracts', () => {
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByText('target@example.com');
+    await screen.findByRole('heading', { level: 2, name: 'target@example.com' });
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.click(screen.getByRole('button', { name: /System Owner/ }));
     const save = screen.getByRole('button', { name: 'Save' });
@@ -159,7 +161,7 @@ describe('admin truth contracts', () => {
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByText('target@example.com');
+    await screen.findByRole('heading', { level: 2, name: 'target@example.com' });
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.click(screen.getByRole('button', { name: /Administrator/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));

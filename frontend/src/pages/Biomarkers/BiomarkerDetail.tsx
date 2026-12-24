@@ -8,6 +8,7 @@ import { getFinalStatus, getStatusColorClass, formatReferenceRangeText } from '.
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { TabInfoButton } from '../../components/ui/TabInfoButton';
+import { ScrollRegion } from '@neuronection/assistant-ui';
 import biomarkerService from '../../services/biomarkerService';
 import { getBiomarkerTrends } from '../../services/analyticsService';
 import { usePatientStore } from '../../store/slices/patientSlice';
@@ -97,6 +98,7 @@ const BiomarkerDetail: React.FC = () => {
   const initialTab: BiomarkerTabId = sanitizeTab(routeTab);
   const [activeTab, setActiveTab] = useState<BiomarkerTabId>(initialTab);
   const tabsRef = React.useRef<HTMLDivElement>(null);
+  const tabRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   useTabScroll(tabsRef, activeTab);
 
   // Keep local tab in sync if the URL changes (back/forward navigation) or
@@ -444,6 +446,30 @@ const BiomarkerDetail: React.FC = () => {
   };
   const activeTabInfo = TAB_INFO[activeTab] ?? { title: '', description: '' };
 
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentId: BiomarkerTabId,
+  ) => {
+    const index = TABS.findIndex((tab) => tab.id === currentId);
+    if (index < 0) return;
+    let nextIndex: number;
+    if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + TABS.length) % TABS.length;
+    } else if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % TABS.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = TABS.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const nextId = TABS[nextIndex].id;
+    handleTabChange(nextId);
+    tabRefs.current[nextId]?.focus();
+  };
+
   return (
     <div className="max-w-6xl mx-auto pb-20">
       <PageHeader
@@ -492,30 +518,41 @@ const BiomarkerDetail: React.FC = () => {
           <div ref={tabsRef} className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs flex flex-col scroll-mt-32">
             <div className="px-4 sm:px-8 pt-6 sm:pt-8 pb-4 border-b border-gray-50 dark:border-dark-border">
               <div className="flex items-center gap-2">
-                <div
-                  role="tablist"
-                  aria-label={t('biomarkers.title', 'Biomarkers')}
-                  className="flex flex-nowrap items-center gap-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl min-w-0 max-w-full overflow-x-auto no-scrollbar"
+                <ScrollRegion
+                  label={t('a11y.biomarker_tabs')}
+                  className="min-w-0 max-w-full rounded-2xl"
                 >
-                  {TABS.map(tabItem => {
-                    const Icon = tabItem.icon;
-                    const selected = activeTab === tabItem.id;
-                    return (
-                      <button
-                        key={tabItem.id}
-                        id={`biomarker-tab-${tabItem.id}`}
-                        role="tab"
-                        aria-selected={selected}
-                        aria-controls="biomarker-tabpanel"
-                        onClick={() => handleTabChange(tabItem.id)}
-                        className={`flex shrink-0 items-center space-x-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${selected ? 'bg-white dark:bg-dark-surface text-blue-700 dark:text-blue-300 shadow-xs' : 'text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text'}`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{tabItem.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                  <div
+                    role="tablist"
+                    aria-label={t('a11y.biomarker_tabs')}
+                    className="flex flex-nowrap items-center gap-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-2xl min-w-0 max-w-full"
+                  >
+                    {TABS.map((tabItem) => {
+                      const Icon = tabItem.icon;
+                      const selected = activeTab === tabItem.id;
+                      return (
+                        <button
+                          key={tabItem.id}
+                          ref={(el) => {
+                            tabRefs.current[tabItem.id] = el;
+                          }}
+                          type="button"
+                          id={`biomarker-tab-${tabItem.id}`}
+                          role="tab"
+                          aria-selected={selected}
+                          aria-controls="biomarker-tabpanel"
+                          tabIndex={selected ? 0 : -1}
+                          onClick={() => handleTabChange(tabItem.id)}
+                          onKeyDown={(event) => handleTabKeyDown(event, tabItem.id)}
+                          className={`flex shrink-0 items-center space-x-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${selected ? 'bg-white dark:bg-dark-surface text-blue-700 dark:text-blue-300 shadow-xs' : 'text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text'}`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{tabItem.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </ScrollRegion>
                 <TabInfoButton
                   title={activeTabInfo.title}
                   description={activeTabInfo.description}

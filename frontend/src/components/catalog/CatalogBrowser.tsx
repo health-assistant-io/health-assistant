@@ -202,22 +202,50 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
     return null;
   };
 
-  /** Keyboard navigation: ↑/↓ moves selection, Esc clears it. */
+  /** Keyboard navigation: ↑/↓ moves focus+selection, Esc clears once. */
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (sortedItems.length === 0) return;
+    const target = e.target as HTMLElement;
+    const isContainer = target === e.currentTarget;
+    const isRowButton = target.closest('[data-catalog-row-button]');
+    // Only steer navigation from the list container or a row's primary button;
+    // never hijack typing in search or activation of badges/actions/Load more.
+    if (!isContainer && !isRowButton) return;
+
+    const focusRowButton = (id: string) => {
+      const root = scrollRef.current;
+      if (!root) return;
+      const buttons = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('[data-catalog-row-button]'),
+      );
+      buttons.find((el) => el.getAttribute('data-row-id') === id)?.focus();
+    };
+
     const curIdx = selectedItemId
       ? sortedItems.findIndex((it) => String(it.id) === selectedItemId)
       : -1;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      const next = sortedItems[Math.min(curIdx + 1, sortedItems.length - 1)];
-      if (next) onSelectItem(String(next.id));
+      const nextIdx = curIdx < 0 ? 0 : Math.min(curIdx + 1, sortedItems.length - 1);
+      const next = sortedItems[nextIdx];
+      if (next) {
+        onSelectItem(String(next.id));
+        focusRowButton(String(next.id));
+      }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      const prev = sortedItems[Math.max(curIdx - 1, 0)];
-      if (prev) onSelectItem(String(prev.id));
+      const prevIdx =
+        curIdx < 0
+          ? sortedItems.length - 1
+          : Math.max(curIdx - 1, 0);
+      const prev = sortedItems[prevIdx];
+      if (prev) {
+        onSelectItem(String(prev.id));
+        focusRowButton(String(prev.id));
+      }
     } else if (e.key === 'Escape' && selectedItemId) {
       e.preventDefault();
+      e.stopPropagation();
       onSelectItem('');
     }
   };
@@ -273,10 +301,12 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
 
       <div
         ref={scrollRef}
+        role="region"
+        aria-label={t('a11y.catalog_items')}
         tabIndex={0}
         onKeyDown={handleKeyDown}
         title={t('catalogs.keyboard_hint', '↑↓ navigate · Esc clear')}
-        className="flex-1 overflow-y-auto min-h-0 custom-scrollbar outline-hidden focus:ring-1 focus:ring-blue-200 dark:focus:ring-blue-900 rounded-lg"
+        className="flex-1 overflow-y-auto min-h-0 custom-scrollbar outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] rounded-lg"
       >
       {/* Items */}
       {loading ? (
@@ -362,14 +392,19 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
               <li
                 key={String(item.id)}
                 data-item-id={String(item.id)}
-                onClick={() => onSelectItem(String(item.id))}
-                className={`flex items-start gap-3 px-4 py-3.5 cursor-pointer ${
+                className={`flex items-start gap-3 px-4 py-3.5 ${
                   active
                     ? 'bg-blue-50 dark:bg-blue-900/30 shadow-[inset_3px_0_0_0_#3b82f6]'
                     : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'
                 }`}
               >
-                <div className="flex-1 text-left min-w-0">
+                <button
+                  type="button"
+                  data-catalog-row-button=""
+                  data-row-id={String(item.id)}
+                  onClick={() => onSelectItem(String(item.id))}
+                  className="flex-1 text-left min-w-0 rounded-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                >
                   <span className="font-semibold text-sm block truncate">
                     <Highlight text={itemLabel(item)} term={searchTerm} />
                   </span>
@@ -390,9 +425,9 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                       )}
                     </span>
                   )}
-                </div>
+                </button>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  <div className="flex flex-col items-end gap-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex flex-col items-end gap-1">
                     <ClassBadge
                       item={item}
                       activeValues={activeClasses}
@@ -413,11 +448,11 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                   {route && (
                     <a
                       href={route}
-                      onClick={(e) => e.stopPropagation()}
-                      className="p-1.5 text-gray-400 hover:text-blue-500"
+                      className="p-1.5 text-gray-400 hover:text-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] rounded"
                       title={t('catalogs.open_in_domain', 'Open in domain view')}
+                      aria-label={t('catalogs.open_in_domain', 'Open in domain view')}
                     >
-                      <ExternalLink className="w-4 h-4" />
+                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
                     </a>
                   )}
                 </div>
@@ -442,15 +477,20 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
               <div
                 key={String(item.id)}
                 data-item-id={String(item.id)}
-                onClick={() => onSelectItem(String(item.id))}
-                className={`rounded-xl border p-4 flex flex-col gap-2 min-h-28 transition-all cursor-pointer ${
+                className={`rounded-xl border p-4 flex flex-col gap-2 min-h-28 transition-all ${
                   active
                     ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/30 ring-1 ring-inset ring-blue-300 dark:ring-blue-700'
                     : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 hover:shadow-xs'
                 }`}
               >
                 <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <div className="text-left min-w-0 flex-1">
+                  <button
+                    type="button"
+                    data-catalog-row-button=""
+                    data-row-id={String(item.id)}
+                    onClick={() => onSelectItem(String(item.id))}
+                    className="text-left min-w-0 flex-1 rounded-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                  >
                     <span className="font-semibold text-sm block wrap-break-word">
                       <Highlight text={itemLabel(item)} term={searchTerm} />
                     </span>
@@ -459,8 +499,8 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                         <Highlight text={desc} term={searchTerm} />
                       </span>
                     ) : null}
-                  </div>
-                  <div className="flex flex-col items-end gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  </button>
+                  <div className="flex flex-col items-end gap-1 shrink-0">
                     <ClassBadge
                       item={item}
                       activeValues={activeClasses}
@@ -493,11 +533,11 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                   {route && (
                     <a
                       href={route}
-                      onClick={(e) => e.stopPropagation()}
-                      className="p-1.5 text-gray-400 hover:text-blue-500 shrink-0"
+                      className="p-1.5 text-gray-400 hover:text-blue-500 shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
                       title={t('catalogs.open_in_domain', 'Open in domain view')}
+                      aria-label={t('catalogs.open_in_domain', 'Open in domain view')}
                     >
-                      <ExternalLink className="w-4 h-4" />
+                      <ExternalLink className="w-4 h-4" aria-hidden="true" />
                     </a>
                   )}
                 </div>
