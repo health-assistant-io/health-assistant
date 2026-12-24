@@ -157,7 +157,10 @@ def _event_eager_loads():
 async def _refetch_with_relations(db: AsyncSession, event_id: UUID) -> dict[str, Any]:
     """Re-fetch an event with the full eager-load chain and serialize it."""
     result = await db.execute(
-        select(ClinicalEvent).where(ClinicalEvent.id == event_id).options(*_event_eager_loads())
+        select(ClinicalEvent)
+        .where(ClinicalEvent.id == event_id)
+        .options(*_event_eager_loads())
+        .execution_options(populate_existing=True)
     )
     return result.scalar_one().to_dict()
 
