@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Integration setup wizard: selectable steps and clear Back navigation.** The
+  setup step pills (Details, Permissions, Configure, Done) are now buttons:
+  users can jump back to any visited step (current step marked `aria-current`;
+  unreached or blocked steps disabled), and the embedded Configure step labels
+  its back action “Back” instead of “Cancel”.
 - **API reference auth examples use explicit token placeholders.** The register/login response snippets in `docs/dev/api.md` now show `<single-use-invite-token>`, `<access-token>` and `<refresh-token>` instead of JWT-shaped sample strings, keeping the documentation safe for secret scanners.
 
 ### Added

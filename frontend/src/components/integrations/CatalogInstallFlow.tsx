@@ -70,6 +70,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
   const { t: rawT, i18n } = useTranslation();
   const t = makeTranslate(rawT);
   const [step, setStep] = useState<Step>(initialStep);
+  const [visitedSteps, setVisitedSteps] = useState<Set<Step>>(() => new Set([initialStep]));
   const [missing, setMissing] = useState<string[]>(missingCapabilities);
   const [consentPayload, setConsentPayload] = useState<ConsentPayload | null>(null);
   const [docsOpen, setDocsOpen] = useState(false);
@@ -81,7 +82,18 @@ const CatalogInstallFlow: React.FC<Props> = ({
 
   useEffect(() => {
     setStep(initialStep);
+    setVisitedSteps(new Set([initialStep]));
   }, [initialStep]);
+
+  const moveToStep = (next: Step) => {
+    setVisitedSteps((prev) => {
+      if (prev.has(next)) return prev;
+      const expanded = new Set(prev);
+      expanded.add(next);
+      return expanded;
+    });
+    setStep(next);
+  };
 
   useEffect(() => {
     setMissing(missingCapabilities);
@@ -123,6 +135,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
       (step === 'permissions' || step === 'configure')
     ) {
       setStep('details');
+      setVisitedSteps(new Set<Step>(['details']));
     }
   }, [entryStatus.installed, repair, step]);
 
@@ -133,6 +146,15 @@ const CatalogInstallFlow: React.FC<Props> = ({
     { id: 'done', label: t('integrationCatalog.flow.steps.done', 'Done') },
   ];
   const stepIndex = steps.findIndex((item) => item.id === step);
+  const canSelectStep = (target: Step): boolean => {
+    if (target === step) return true;
+    if (repairing) return false;
+    if (!visitedSteps.has(target)) return false;
+    if ((target === 'permissions' || target === 'configure') && entryStatus.installed && !repair) {
+      return false;
+    }
+    return true;
+  };
 
   return (
     <>
@@ -160,20 +182,32 @@ const CatalogInstallFlow: React.FC<Props> = ({
             {steps.map((item, index) => {
               const active = item.id === step;
               const complete = index < stepIndex;
+              const selectable = canSelectStep(item.id);
               return (
-                <li
-                  key={item.id}
-                  aria-current={active ? 'step' : undefined}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${
-                    active
-                      ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
-                      : complete
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-900/20 dark:text-emerald-300'
-                        : 'border-gray-200 text-muted-fg dark:border-dark-border'
-                  }`}
-                >
-                  {complete && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                  {item.label}
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={active ? 'step' : undefined}
+                    disabled={!selectable}
+                    onClick={() => {
+                      if (selectable && item.id !== step) moveToStep(item.id);
+                    }}
+                    data-testid={`flow-step-tab-${item.id}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-60 ${
+                      active
+                        ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                        : complete
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-900/20 dark:text-emerald-300'
+                          : 'border-gray-200 text-muted-fg dark:border-dark-border'
+                    } ${
+                      selectable && !active
+                        ? 'cursor-pointer hover:border-blue-300 hover:bg-blue-50/60 dark:hover:border-blue-700 dark:hover:bg-blue-900/20'
+                        : ''
+                    }`}
+                  >
+                    {complete && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {item.label}
+                  </button>
                 </li>
               );
             })}
@@ -380,7 +414,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
                   {t('integrationCatalog.flow.cancel', 'Cancel')}
                 </Button>
                 <Button
-                  onClick={() => setStep('permissions')}
+                  onClick={() => moveToStep('permissions')}
                   disabled={!canInstall || (entryStatus.installed && !repair) || repairing}
                   data-testid="flow-details-continue"
                 >
@@ -406,12 +440,12 @@ const CatalogInstallFlow: React.FC<Props> = ({
                 missingCapabilities={missing}
                 initialPayload={missing.length > 0 ? null : consentPayload}
                 busy={repairing}
-                onBack={repair ? onClose : () => setStep('details')}
+                onBack={repair ? onClose : () => moveToStep('details')}
                 onCompleted={(payload) => {
                   setConsentPayload(payload);
                   setMissing([]);
                   if (entryStatus.installed && !repair) {
-                    setStep('details');
+                    moveToStep('details');
                     return;
                   }
                   if (repair) {
@@ -426,7 +460,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
                           repair.patientId,
                         );
                         onChanged?.();
-                        setStep('done');
+                        moveToStep('done');
                       } catch (err) {
                         const info = errorDetailOf(err);
                         setRepairError(
@@ -445,7 +479,7 @@ const CatalogInstallFlow: React.FC<Props> = ({
                     })();
                     return;
                   }
-                  setStep('configure');
+                  moveToStep('configure');
                 }}
               />
             </div>
@@ -459,16 +493,17 @@ const CatalogInstallFlow: React.FC<Props> = ({
               <ConfigFlowModal
                 domain={domain}
                 embedded
-                onClose={() => setStep('details')}
-                onBack={() => setStep('permissions')}
+                cancelLabel={t('integrationCatalog.flow.back', 'Back')}
+                onClose={() => moveToStep('details')}
+                onBack={() => moveToStep('permissions')}
                 onSuccess={() => {
                   onChanged?.();
-                  setStep('done');
+                  moveToStep('done');
                 }}
                 onConsentRequired={(missingCaps) => {
                   setMissing(missingCaps);
                   setConsentPayload(null);
-                  setStep('permissions');
+                  moveToStep('permissions');
                 }}
               />
             </section>
