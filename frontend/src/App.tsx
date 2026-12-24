@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect } from 'react';
-import { lazy, Suspense } from 'react';
+import { lazy } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 // Register the unified instance adapters once at app entry (side-effect import).
 // Centralizing this here avoids circular imports that arise when a component
@@ -14,15 +14,6 @@ import './features/instances/views';
 // preview, e.g. ExaminationPreview) for the InstanceCard "open" overlay.
 import './features/instances/details';
 import Layout from './components/layout/Layout';
-const RouteFallback = () => {
-  const { t } = useTranslation();
-  return (
-    <div className="flex h-[50vh] items-center justify-center text-sm text-muted-fg">
-      {t('common.loading')}
-    </div>
-  );
-};
-
 /** Legacy admin URL redirect that preserves query + hash (e.g. audit filters). */
 function RedirectWithSearch({ to }: { to: string }) {
   const location = useLocation();
@@ -264,7 +255,6 @@ function App() {
     <SessionGate>
       <StepUpProvider>
       <ToastContainer position="bottom-right" />
-      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -276,7 +266,7 @@ function App() {
           <Route path="/allergies/details/:allergyId" element={<AllergyDetail />} />
           <Route path="/notifications" element={<NotificationManagement />} />
           <Route path="/notifications/settings" element={<Navigate to="/settings/notifications" replace />} />
-          <Route path="/notifications/:tab" element={<NotificationManagement />} />
+          <Route path="/notifications/:tab?" element={<NotificationManagement />} />
           <Route path="/analytics/correlative" element={<CorrelativeAnalytics />} />
           <Route path="/biomarkers" element={<BiomarkerTrends />} />
           {/* Unified catalog workspace (Phase C) — replaces the per-type
@@ -285,25 +275,21 @@ function App() {
           <Route path="/biomarkers/catalog" element={<Navigate to="/catalogs?type=biomarker" replace />} />
           <Route path="/vaccines/catalog" element={<Navigate to="/catalogs?type=vaccine" replace />} />
           <Route path="/allergies/catalog" element={<Navigate to="/catalogs?type=allergy" replace />} />
-          <Route path="/biomarkers/details/:biomarkerId" element={<BiomarkerDetail />} />
-          <Route path="/biomarkers/details/:biomarkerId/:activeTab" element={<BiomarkerDetail />} />
+          <Route path="/biomarkers/details/:biomarkerId/:activeTab?" element={<BiomarkerDetail />} />
           <Route path="/biomarkers/:categoryParam" element={<BiomarkerTrends />} />
           <Route path="/documents" element={<Documents />} />
           <Route path="/documents/:documentId" element={<DocumentDetail />} />
           <Route path="/examinations" element={<Examinations />} />
           <Route path="/examinations/categories" element={<Navigate to="/catalogs?type=concept" replace />} />
           <Route path="/examinations/upload" element={<ExaminationUpload />} />
-          <Route path="/examinations/:examinationId" element={<ExaminationDetail />} />
-          <Route path="/examinations/:examinationId/:activeTab" element={<ExaminationDetail />} />
+          <Route path="/examinations/:examinationId/:activeTab?" element={<ExaminationDetail />} />
           <Route path="/task-monitor" element={<TaskManager />} />
           <Route path="/patients" element={<Patients />} />
-          <Route path="/patients/:patientId" element={<PatientDetail />} />
           <Route path="/patients/:patientId/setup" element={<PatientSetupWizard />} />
-          <Route path="/patients/:patientId/:activeTab" element={<PatientDetail />} />
+          <Route path="/patients/:patientId/:activeTab?" element={<PatientDetail />} />
           <Route path="/events" element={<ClinicalEventList />} />
           <Route path="/events/:eventId" element={<ClinicalEventDetail />} />
-          <Route path="/anatomy" element={<AnatomyExplorer />} />
-          <Route path="/anatomy/:slug" element={<AnatomyExplorer />} />
+          <Route path="/anatomy/:slug?" element={<AnatomyExplorer />} />
           <Route path="/medications" element={<MedicationList />} />
           <Route path="/vaccinations" element={<VaccinationList />} />
           <Route path="/medications/catalog" element={<Navigate to="/catalogs?type=medication" replace />} />
@@ -380,8 +366,7 @@ function App() {
           )}
 
 
-          <Route path="/ai-assistant" element={<AIChatPage />} />
-          <Route path="/ai-assistant/:sessionId" element={<AIChatPage />} />
+          <Route path="/ai-assistant/:sessionId?" element={<AIChatPage />} />
           {/* Pathless shell keeps the settings subnav mounted across ALL its
               tabs — including /profile, which previously sat outside and
               unmounted the whole shell on every Profile visit. */}
@@ -411,7 +396,6 @@ function App() {
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
-      </Suspense>
 
       {/* PWA Update / Offline Toast */}
       {(offlineReady || needRefresh) && !window.__HA_SCREENSHOT_CAPTURE__ && (

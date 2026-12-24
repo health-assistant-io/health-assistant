@@ -23,6 +23,7 @@ import { AuthenticatedDicomViewer } from '../../components/ui/AuthenticatedDicom
 import { AuthenticatedPdfViewer } from '../../components/ui/AuthenticatedPdfViewer';
 import { AuthenticatedTextViewer } from '../../components/ui/AuthenticatedTextViewer';
 import { User, Clock, FileText, Database, Shield, Download, Trash2, RotateCw, Maximize2, MoreVertical, RefreshCw } from 'lucide-react';
+import { LoadingState } from '../../components/ui/LoadingState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StickyToolbar } from '../../components/ui/StickyToolbar';
 import { ScrollRegion } from '@neuronection/assistant-ui';
@@ -295,7 +296,7 @@ export default function DocumentDetail() {
   }
 
   if (status === 'loading' && !docData) {
-    return <div className="flex items-center justify-center h-screen">Loading...</div>;
+    return <LoadingState variant="section" message={t('common.loading')} />;
   }
 
   return (

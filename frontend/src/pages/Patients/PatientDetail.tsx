@@ -22,6 +22,7 @@ import { SetupChecklistCard } from '../../components/setup/SetupChecklistCard';
 import { PatientAccessPanel } from '../../components/patients/PatientAccessPanel';
 import { toast } from 'react-toastify';
 import { apiDetail } from '../../api/axios';
+import { LoadingState } from '../../components/ui/LoadingState';
 
 type PatientDetailTab = 'overview' | 'access';
 
@@ -45,7 +46,7 @@ function PatientDetail() {
   });
 
   const navigateToTab = (nextTab: PatientDetailTab) => {
-    navigate(nextTab === 'overview' ? `/patients/${patientId}` : `/patients/${patientId}/${nextTab}`);
+    navigate(nextTab === 'overview' ? `/patients/${patientId}` : `/patients/${patientId}/${nextTab}`, { replace: true });
   };
 
   const handleTabKeyDown = (
@@ -123,11 +124,7 @@ function PatientDetail() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
-    );
+    return <LoadingState variant="section" message={t('common.loading')} />;
   }
 
   if (!patient) {
