@@ -141,7 +141,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
           aria-labelledby={titleId}
           data-testid="summary-modal"
           data-layer="modal"
-          className="bg-white dark:bg-dark-surface rounded-3xl sm:rounded-[2.5rem] w-full max-w-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/10 flex flex-col max-h-[92dvh] cursor-default"
+          className="bg-white dark:bg-dark-surface rounded-3xl sm:rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/10 flex flex-col max-h-[92dvh] cursor-default"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header Section */}
@@ -168,7 +168,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
               <div className="min-w-0 flex-1 pt-1">
                 <h2 id={titleId} className="text-2xl sm:text-4xl font-black tracking-tighter line-clamp-2 break-words leading-[1.1] mb-1">{title}</h2>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-white/70 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] break-words">
+                  <p data-testid="summary-modal-subtitle" className="text-white/70 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] break-words">
                     {subtitle || `${type} ${t('common.details')}`}
                   </p>
                   {status && (
@@ -183,7 +183,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
           </div>
           
           {/* Content Section */}
-          <div className="p-6 sm:p-10 space-y-6 sm:space-y-10 overflow-y-auto overscroll-contain custom-scrollbar flex-1">
+          <div className="p-6 sm:p-10 space-y-5 sm:space-y-7 overflow-y-auto overscroll-contain custom-scrollbar flex-1">
             {/* Critical Alert Slot */}
             {alert && (
               <div className={`p-5 rounded-3xl border flex items-start space-x-4 animate-pulse ${getAlertStyles(alert.type)}`}>
@@ -229,7 +229,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
 
             {/* Dynamic Fields Grid */}
             {fields.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 dark:bg-dark-bg/20 p-8 rounded-4xl border border-gray-100 dark:border-dark-border">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 dark:bg-dark-bg/20 p-5 sm:p-8 rounded-3xl sm:rounded-4xl border border-gray-100 dark:border-dark-border">
                 {fields.map((field, idx) => (
                   <div key={idx} className={`${field.fullWidth ? 'col-span-1 sm:col-span-2' : 'col-span-1'} group`}>
                     <div className="flex items-center space-x-2 mb-2 px-1">
@@ -248,12 +248,12 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
 
             {/* Description Section */}
             {description && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <h4 className="flex items-center space-x-2 text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest px-1">
                   <Info className="w-4 h-4 text-blue-600" />
                   <span>{descriptionLabel || t('common.info')}</span>
                 </h4>
-                <div className="p-8 bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs">
+                <div className="p-5 sm:p-8 bg-white dark:bg-dark-surface rounded-3xl sm:rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs">
                   <FormattedText value={description} className="leading-[1.6] font-medium text-sm sm:text-base" />
                 </div>
               </div>

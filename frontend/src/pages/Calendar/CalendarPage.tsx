@@ -148,7 +148,7 @@ const CalendarPage: React.FC = () => {
         }}
       >
         {event.type === 'examination' && event.originalData && (
-          <div className="mt-6 border-t border-gray-100 dark:border-dark-border pt-6">
+          <div className="mt-5 border-t border-gray-100 dark:border-dark-border pt-5">
             {loadingDocs ? (
               <div className="flex flex-col items-center justify-center py-10">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>

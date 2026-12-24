@@ -94,7 +94,7 @@ export const AssociatedEvents: React.FC<Props> = ({
         )}
       </div>
       
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
         {events.map(event => (
           <ClinicalEventCard 
             key={event.id}

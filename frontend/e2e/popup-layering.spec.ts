@@ -19,17 +19,25 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
 
   // Intercept only the calendar's GET examinations list with a deterministic
   // rich-text fixture; no database writes are needed.
+  const longToken = 'examination_service.create_examination_with_a_very_long_unbroken_identifier';
   const fixtureExam = {
     id: 'e2e-popup-exam',
     patient_id: patientId,
     examination_date: '2031-01-15',
     category: 'Clinical Examination',
-    notes: '<p>sdfsdfsdf</p>',
+    notes: `<p>Annual checkup. The engine writes this through ${longToken} as the source.</p><p><strong>sdfsdfsdf</strong></p>`,
     impressions: '**Mild** finding',
     extraction_status: 'completed',
     extraction_progress: 100,
     diagnoses: [],
     documents: [],
+  };
+  const longFilename = 'dev_dummy_demo_report_with_a_really_long_filename_that_needs_two_lines.pdf';
+  const fixtureDocument = {
+    id: 'e2e-popup-doc',
+    filename: longFilename,
+    status: 'completed',
+    entities: { document_category: 'Document' },
   };
   await page.route('**/api/v1/examinations**', async (route) => {
     const req = route.request();
@@ -39,7 +47,7 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([fixtureExam]) });
     }
     if (path.endsWith('/examinations/e2e-popup-exam/documents')) {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([fixtureDocument]) });
     }
     return route.continue();
   });
@@ -103,7 +111,7 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
       await page.waitForTimeout(250);
 
       // Examination card → SummaryModal + ExaminationPreview
-      const examTrigger = page.locator('main button').filter({ hasText: 'sdfsdfsdf' }).first();
+      const examTrigger = page.locator('main button').filter({ hasText: 'Clinical Examination' }).first();
       await examTrigger.waitFor({ state: 'visible', timeout: 15000 });
       await examTrigger.click();
       const dialog = page.getByRole('dialog');
@@ -113,6 +121,47 @@ test('@baseline @calendar @popup calendar card popups layer above shell and rend
       expect(examText, `plain exam subtitle @ ${vp.name}`).toContain('sdfsdfsdf');
       expect(examText, `no raw HTML in exam popup @ ${vp.name}`).not.toMatch(/<\/?[a-z][^>]*>/i);
       expect(examText, `rich impression rendered @ ${vp.name}`).toContain('Mild finding');
+      expect(examText, `attachment filename visible @ ${vp.name}`).toContain(longFilename);
+      const headerSubtitle = ((await page.getByTestId('summary-modal-subtitle').textContent()) ?? '').trim();
+      expect(headerSubtitle, `short type subtitle without ellipsis @ ${vp.name}`).toBe('Examination');
+      expect(headerSubtitle).not.toMatch(/(…|\.\.\.)$/);
+
+      const layout = await page.evaluate(() => {
+        const dialog = document.querySelector('[data-testid="summary-modal"]') as HTMLElement | null;
+        const notesCard = document.querySelector('[data-testid="exam-notes-card"]') as HTMLElement | null;
+        const attachments = document.querySelector('[data-testid="exam-attachments"]') as HTMLElement | null;
+        const card = document.querySelector('[data-testid="exam-attachment-card"]') as HTMLElement | null;
+        const filename = document.querySelector('[data-testid="exam-attachment-filename"]') as HTMLElement | null;
+        if (!dialog || !notesCard || !attachments || !card || !filename) return null;
+        const dr = dialog.getBoundingClientRect();
+        const gr = attachments.getBoundingClientRect();
+        const cr = card.getBoundingClientRect();
+        const nr = notesCard.getBoundingClientRect();
+        const fr = filename.getBoundingClientRect();
+        const style = getComputedStyle(filename);
+        const clamp = style.getPropertyValue('-webkit-line-clamp') || (style as any).webkitLineClamp;
+        return {
+          dialogWidth: dialog.offsetWidth,
+          notesOverflowX: notesCard.scrollWidth > notesCard.clientWidth + 1,
+          notesTextInsideCard: nr.right <= dr.right + 1 && nr.left >= dr.left - 1,
+          attachmentFitsDialog: cr.right <= dr.right + 1 && cr.left >= dr.left - 1,
+          filenameInsideCard: fr.right <= cr.right + 1 && fr.left >= cr.left - 1,
+          filenameClamp: clamp,
+          attachmentFullWidth: cr.width >= gr.width - 2,
+          dialogNoOverflowX: dialog.scrollWidth <= dialog.clientWidth + 1,
+        };
+      });
+      expect(layout, `layout metrics @ ${vp.name}`).not.toBeNull();
+      expect(layout!.notesOverflowX, `notes text wraps inside card @ ${vp.name}`).toBeFalsy();
+      expect(layout!.notesTextInsideCard, `notes card inside dialog @ ${vp.name}`).toBeTruthy();
+      expect(layout!.attachmentFitsDialog, `attachment inside dialog @ ${vp.name}`).toBeTruthy();
+      expect(layout!.filenameInsideCard, `filename inside attachment card @ ${vp.name}`).toBeTruthy();
+      expect(layout!.filenameClamp, `filename allows two lines @ ${vp.name}`).toBe('2');
+      expect(layout!.attachmentFullWidth, `attachment card uses full row width @ ${vp.name}`).toBeTruthy();
+      expect(layout!.dialogNoOverflowX, `dialog has no horizontal overflow @ ${vp.name}`).toBeTruthy();
+      if (vp.width >= 1366) {
+        expect(layout!.dialogWidth, `wider popup on desktop @ ${vp.name}`).toBeGreaterThanOrEqual(650);
+      }
       await assertLayered(`exam-${vp.name}`);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();

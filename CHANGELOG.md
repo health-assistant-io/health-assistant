@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Wider, safer calendar event popups.** Event popups now use a wider
+  `max-w-2xl` dialog and examination preview content switches to a single
+  column when embedded (container-query breakpoints instead of viewport
+  breakpoints), so notes and attachment cards use the full popup width.
+  Attachment filenames show up to two lines with word wrapping; long unbroken
+  notes/rich text wrap inside their cards app-wide (`FormattedText` and
+  examination notes/previews); examination/clinical-event popup header
+  subtitles show a short type label instead of a truncated notes snippet with
+  an ellipsis.
 - **Calendar popup layering and responsive display.** Calendar event popups
   now sit above the app shell with the standard modal layer token (full-viewport
   backdrop covers the header, sidebar and mobile navigation), use dialog
