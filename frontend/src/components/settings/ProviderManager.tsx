@@ -61,6 +61,15 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
   const [setupOpen, setSetupOpen] = useState(false);
   const [rerunProvider, setRerunProvider] = useState<AIProvider | null>(null);
   const [tests, setTests] = useState<Record<string, TestState>>({});
+  const [compactBadges, setCompactBadges] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 360px)');
+    const update = () => setCompactBadges(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   const runTest = async (provider: AIProvider) => {
     setTests((current) => ({ ...current, [provider.id]: { status: 'testing' } }));
@@ -181,7 +190,7 @@ export const ProviderManager: React.FC<ProviderManagerProps> = ({
               count: registeredModels.length,
             })}
             badges={[
-              { key: 'type', label: provider.provider_type },
+              ...(!compactBadges ? [{ key: 'type', label: provider.provider_type }] : []),
               {
                 key: 'hosting',
                 label: provider.is_local

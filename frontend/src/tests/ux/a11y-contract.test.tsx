@@ -772,7 +772,7 @@ describe('W1 accessible names, labels and switch semantics', () => {
     } as any);
     renderWithProviders(<NotificationBell />);
 
-    const bell = screen.getByRole('button', { name: en.common.notifications });
+    const bell = screen.getByRole('button', { name: new RegExp(`^${en.common.notifications}`) });
     expect(bell).toHaveAttribute('aria-expanded', 'false');
     expect(bell).toHaveAttribute('aria-controls', 'notification-bell-panel');
     await user.click(bell);

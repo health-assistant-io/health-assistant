@@ -1550,7 +1550,6 @@
     "info_text": "患者最偏离正常范围的生物标志物概览（异常项优先显示），并附有过去 30 天的迷你趋势图。点击卡片可查看完整的纵向趋势图。",
     "no_trends_yet": "暂无生物标志物数据",
     "single_reading": "仅有一条读数",
-    "trend_for": "{{name}}的趋势",
     "tab_relations": "关联",
     "tab_trend": "趋势",
     "tab_clinical": "临床",

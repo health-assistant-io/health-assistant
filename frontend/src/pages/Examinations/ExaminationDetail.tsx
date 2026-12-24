@@ -688,7 +688,7 @@ const ExaminationDetail = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto pb-20">
+    <div className="w-full max-w-7xl mx-auto pb-20">
       <PatientContextBanner recordPatientId={examination?.patient_id} />
 
       {/* Offline Data Banner */}
@@ -1038,15 +1038,15 @@ const ExaminationDetail = () => {
 
             {/* Key Biomarkers Widget */}
             <div className="xl:col-span-2 bg-white dark:bg-dark-surface rounded-4xl p-8 border border-gray-100 dark:border-dark-border shadow-xs flex flex-col">
-               <div className="flex items-center justify-between mb-8">
-                  <div className="flex items-center space-x-3">
+               <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
+                  <div className="flex min-w-0 items-center space-x-3">
                      <div className="p-2 bg-red-50 dark:bg-red-900/20 rounded-xl">
                         <Activity className="w-5 h-5 text-red-500" />
                      </div>
                      <h2 className="text-lg font-black text-brand-navy dark:text-dark-text tracking-tight uppercase">{t('examination_detail.widgets.critical_biomarkers')}</h2>
                   </div>
                   
-                  <div className="flex items-center space-x-6">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="flex bg-gray-100 dark:bg-dark-bg p-1 rounded-xl border border-gray-200 dark:border-dark-border">
                         <button 
                           onClick={() => setBiomarkerDataMode('normalized')}

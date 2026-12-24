@@ -271,16 +271,22 @@ function DocumentList() {
         <div className="flex items-center space-x-2">
            <div className="flex items-center bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-lg p-1">
               <button 
+                type="button"
                 onClick={() => setViewMode('grid')}
+                aria-label={t('common.grid_view')}
+                aria-pressed={viewMode === 'grid'}
                 className={`p-1.5 rounded-md transition-all ${viewMode === 'grid' ? 'bg-gray-100 dark:bg-dark-bg shadow-xs text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
               >
-                <Grid className="w-4 h-4" />
+                <Grid className="w-4 h-4" aria-hidden="true" />
               </button>
               <button 
+                type="button"
                 onClick={() => setViewMode('list')}
+                aria-label={t('common.list_view')}
+                aria-pressed={viewMode === 'list'}
                 className={`p-1.5 rounded-md transition-all ${viewMode === 'list' ? 'bg-gray-100 dark:bg-dark-bg shadow-xs text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
               >
-                <ListIcon className="w-4 h-4" />
+                <ListIcon className="w-4 h-4" aria-hidden="true" />
               </button>
            </div>
         </div>
@@ -487,10 +493,13 @@ function DocumentList() {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto shrink-0 pt-2 sm:pt-0">
             <div className="relative">
                <button 
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     setIsFilterMenuOpen(!isFilterMenuOpen);
                   }}
+                  aria-label={t('common.file_type')}
+                  aria-expanded={isFilterMenuOpen}
                   className={`w-full sm:w-auto flex items-center justify-between px-4 py-2 bg-white dark:bg-dark-surface rounded-xl border transition-all ${!fileTypeFilters.includes('All') ? 'border-blue-500 ring-2 ring-blue-500/10' : 'border-gray-200 dark:border-dark-border hover:border-blue-200'}`}
                >
                   <div className="flex items-center space-x-2">

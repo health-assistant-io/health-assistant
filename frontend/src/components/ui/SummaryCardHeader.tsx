@@ -111,9 +111,9 @@ const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
 
   return (
     <div className="px-4 sm:px-6 py-4 border-b border-gray-50 dark:border-dark-border bg-white dark:bg-dark-surface">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         {/* Left: icon + title (wraps inline), tags wrapped below */}
-        <div className="flex items-start gap-2 min-w-0 flex-1">
+        <div className="flex items-start gap-2 min-w-[9rem] flex-1">
           <Icon className={`w-5 h-5 ${iconClassName} shrink-0 mt-0.5`} />
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-bold text-gray-900 dark:text-dark-text leading-tight">
@@ -143,7 +143,7 @@ const SummaryCardHeader: React.FC<SummaryCardHeaderProps> = ({
 
         {/* Right: actions stacked vertically (open on top, add below) */}
         {hasActions && (
-          <div className="flex flex-col items-end gap-1.5 shrink-0">
+          <div className="ml-auto flex flex-col items-end gap-1.5 shrink-0">
             {onOpen && <OpenPageButton onClick={onOpen} label={openLabel || ''} />}
             {onAdd && (
               <button

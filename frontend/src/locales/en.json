@@ -780,7 +780,6 @@
     "info_text": "Snapshot of the patient's most out-of-range biomarkers (highlighted first) with sparkline trends over the last 30 days. Click a tile to open the full longitudinal chart.",
     "no_trends_yet": "No biomarker data yet",
     "single_reading": "Single reading",
-    "trend_for": "Trend for {{name}}",
     "tab_relations": "Relations",
     "tab_trend": "Trend",
     "tab_clinical": "Clinical",
