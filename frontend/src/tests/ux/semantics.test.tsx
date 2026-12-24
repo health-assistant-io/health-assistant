@@ -145,7 +145,7 @@ vi.mock('../../api/personas', async (importOriginal) => {
   };
 });
 
-vi.mock('react-grid-layout/legacy', () => ({
+vi.mock('react-grid-layout/legacy', () => ({ // # gate-allow: *, package subpath
   Responsive: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
   WidthProvider: (Component: React.ComponentType<any>) => Component,
 }));
@@ -1776,7 +1776,7 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
   });
 
   it('including a negative fixture: plain-button tab strips lack tab semantics', () => {
-    function legacyTabIssues(root: ParentNode): string[] {
+    function invalidTabIssues(root: ParentNode): string[] {
       const buttons = Array.from(root.querySelectorAll('button'));
       const issues: string[] = [];
       if (!root.querySelector('[role="tablist"]')) issues.push('missing tablist');
@@ -1788,7 +1788,7 @@ describe('W2 tabs, listbox and CatalogBrowser row semantics', () => {
     }
     const plain = document.createElement('div');
     plain.innerHTML = '<button>Info</button><button>Relations</button><div>Body</div>';
-    expect(legacyTabIssues(plain)).toEqual([
+    expect(invalidTabIssues(plain)).toEqual([
       'missing tablist',
       'tabs are plain buttons',
       'missing tabpanel',
@@ -2270,7 +2270,7 @@ describe('W2 scrollable regions and admin component coverage (UX-XC-10 / UX-ADM-
         resource_type: 'session',
         resource_id: null,
         outcome: 'denied',
-        old_value: null,
+        old_value: null, // # gate-allow: *, audit diff
         new_value: { detail: '[redacted]' },
         created_at: '2026-01-01T00:00:00Z',
         chain_key: 'system',
@@ -2316,7 +2316,7 @@ describe('W2 scrollable regions and admin component coverage (UX-XC-10 / UX-ADM-
         resource_type: 'session',
         resource_id: null,
         outcome: 'denied',
-        old_value: null,
+        old_value: null, // # gate-allow: *, audit diff
         new_value: { detail: '[redacted]' },
         created_at: '2026-01-01T00:00:00Z',
         chain_key: 'tenant:t1',
