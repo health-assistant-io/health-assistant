@@ -9,7 +9,7 @@ the nouns.
 ## Contents
 
 [Directory & files](#the-directory-one-builtin-folder) ·
-[manifest.json](#1-manifestjson-the-charter-envelope) ·
+[manifest.json](#1-manifestjson--the-charter-envelope) ·
 [config_flow.py](#2-configflowpy) · [provider.py](#3-providerpy) ·
 [Pull data + cursors](#pull-data-and-cursors) ·
 [Webhook handlers](#webhook-handlers-opt-in-push) ·
@@ -25,7 +25,7 @@ the nouns.
 [Catalog proposals](#catalog-proposals-auto-applied) ·
 [HITL proposals](#hitl-proposals-human-review) ·
 [Document pull](#document-pull) ·
-[Treatment resources](#medications-allergies-immunizations) ·
+[Treatment resources](#medications-allergies--immunizations) ·
 [Webhook signatures](#webhook-signature-verification-reusable-helpers) ·
 [Building FHIR observations](#building-fhir-observations) ·
 [Enabling](#enabling-your-integration)

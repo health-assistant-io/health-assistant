@@ -40,7 +40,7 @@ An **extension** is the deployed module: one directory under
 every lookup accepts either form
 (`app/extensions/registry.py::domain_of`). A deployed copy bound to a
 patient is an **instance** — its own
-[Instance](#instance) noun below.
+[per-instance model](#extension--the-per-instance-model) below.
 
 ### Kind
 

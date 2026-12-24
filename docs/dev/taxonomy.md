@@ -125,7 +125,7 @@ unique per tenant, so the `kind` argument is optional (a safety filter).
 
 ## API endpoints (`backend/app/api/v1/endpoints/concepts.py`)
 
-All under `/api/v1`, standard JWT auth, tenancy-scoped. The full endpoint table — listing, hybrid search (`/concepts/search`), create/update with multi-`kinds`, soft-delete/restore, one-hop `neighbors` traversal, and `concept-edges` CRUD — lives in the [REST API reference](api.md#concepts--concept-edges-unified-taxonomy--knowledge-graph).
+All under `/api/v1`, standard JWT auth, tenancy-scoped. The full endpoint table — listing, hybrid search (`/concepts/search`), create/update with multi-`kinds`, soft-delete/restore, one-hop `neighbors` traversal, and `concept-edges` CRUD — lives in the [REST API reference](api.md#concepts--concept-edges--unified-taxonomy--knowledge-graph).
 
 The response shape carries `kinds: List[str]` and `primary_kind: str | null`
 (not a single `kind`). The create endpoint accepts either `kinds: [...]`

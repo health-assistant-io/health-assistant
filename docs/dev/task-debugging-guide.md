@@ -5,7 +5,7 @@ Covers the `/task-monitor` operator surface, the underlying Celery pipeline,
 structured-log inspection, and the retry workflow.
 
 **Frontend page:** `http://localhost:8000/task-monitor` (operator UI)
-**API surface:** [`/api/v1/task-monitor/*`](API.md#operations)
+**API surface:** [`/api/v1/task-monitor/*`](api.md#operations)
 **Implementation:** `backend/app/workers/task_logger.py`, `backend/app/workers/ai_tasks.py`
 
 > The AI/OCR pipeline runs in Celery workers (separate process from the FastAPI

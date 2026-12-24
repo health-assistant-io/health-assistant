@@ -1,6 +1,6 @@
 # Integrations Framework
 
-Health Assistant includes a pluggable Integrations Framework inspired by Home Assistant. It allows users to securely connect third-party platforms (like wearables, labs, or notifications) through one extension surface. Developers: the **Integration SDK doc set** starts at [`dev/sdk/overview.md`](dev/sdk/overview.md).
+Health Assistant includes a pluggable Integrations Framework inspired by Home Assistant. It allows users to securely connect third-party platforms (like wearables, labs, or notifications) through one extension surface. Developers: the **Integration SDK doc set** starts at [`sdk/overview.md`](sdk/overview.md).
 
 The framework implements the family extension charter: extensions are
 versioned artifacts with **declared** capabilities, gated at registration,
@@ -311,7 +311,7 @@ curated metadata and `devices.json`, Ed25519-signed and verified against
 `trust-anchor.json`) is the authority for integration metadata and the ranked
 device catalog. The complete
 [signing guide — why the catalog is signed, architecture, key generation and
-custody, signing, rotation, revocation and troubleshooting](../backend/app/extensions/catalog/KEY_ROTATION.md)
+custody, signing, rotation, revocation and troubleshooting](https://github.com/health-assistant-io/health-assistant/blob/main/backend/app/extensions/catalog/KEY_ROTATION.md)
 covers the trust model, trust-anchor schema, key rotation, emergency key
 revocation, entry revocation and baseline-snapshot rules; the ranked device
 list, provenance and sources are in the

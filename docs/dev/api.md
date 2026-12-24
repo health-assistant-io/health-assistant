@@ -724,7 +724,7 @@ dependencies and `RoutePolicy` cannot drift).
 ### `tenants` — tenant self-service
 
 > Tenant **create / list / hard-delete / deactivate / reactivate / switch** are
-> SYSTEM_ADMIN-only and live under `/admin/tenants` (see [Admin](#admin--admin-tenants)).
+> SYSTEM_ADMIN-only and live under `/admin/tenants` (see [Admin](#admintenants--tenant-operator-console)).
 > This router exposes only what a tenant member needs to see / update their own
 > tenant.
 
@@ -1647,7 +1647,7 @@ patient-record kinds (`create_event`, `create_examination`, `add_medication`,
 
 ### Notifications (actionable push)
 
-Per-integration-instance notification preferences are managed via the unified [`/notifications/preferences`](#notifications) endpoints — not integration-scoped endpoints. Each integration instance's kinds are addressable as `integration:{integration_id}:{type_id}`.
+Per-integration-instance notification preferences are managed via the unified [`/notifications/preferences`](#notifications--unified-multi-source-notifications) endpoints — not integration-scoped endpoints. Each integration instance's kinds are addressable as `integration:{integration_id}:{type_id}`.
 
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|

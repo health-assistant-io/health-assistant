@@ -294,7 +294,7 @@ new version lands instead of being skipped silently. The lane's schema
 landed in migration `0015_seed_packs` (sources, digest-pinned versions,
 plan/apply runs with per-item outcomes, per-row provenance, deferred refs).
 
-### The source lane (program Phase 10): transport, approval, apply
+### The source lane: transport, approval, apply
 
 **Sources.** `seed_sources` rows are `default | file | git | registry`
 origins (`default` is the image-baked catalog: system-only, priority 0, no

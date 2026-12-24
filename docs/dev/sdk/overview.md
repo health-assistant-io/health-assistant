@@ -65,7 +65,7 @@ effectively a contributor to this repo, which is why the authoring bar is
 "reviewed with the product". External clients meet the *already written*
 surface: the bridge kind and its client SDKs are how outside parties join
 the data — see the
-[bridge recipe](examples-and-use-cases.md#recipe-5--the-bridge-as-the-mobile-headless-transport)
+[bridge recipe](examples-and-use-cases.md#recipe-5--the-bridge-as-the-mobileheadless-transport)
 and the per-SDK quickstarts under `integrations/health-assistant-bridge/`.
 
 ## Where to go next

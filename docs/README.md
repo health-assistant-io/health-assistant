@@ -43,7 +43,7 @@ machine-readable navigation source of truth is `docs-tree.json`.
 
 ## Repo-only notes
 
-- [Security policy](../SECURITY.md)
+- [Security policy](https://github.com/health-assistant-io/health-assistant/blob/main/SECURITY.md)
 - [UI capture pipeline](UI_CAPTURE_PIPELINE.md)
 - [Security notes (internal)](dev/security.md)
 - [Authorization matrix (internal)](dev/AUTHZ_MATRIX.md)

@@ -280,7 +280,7 @@ Environment names renamed in v0.9.0 (a stale name is ignored; the
 | `OAUTH_ISSUER`, `AI_CHECKPOINT_RETENTION_DAYS` | retired |
 
 The PostgreSQL data directory is also not compatible (v0.8.0 ran pg14,
-v0.9.0 runs pg16) — see [`docker/README.md` → "Upgrading from pg14"](../docker/README.md#upgrading-from-pg14).
+v0.9.0 runs pg16) — see [`docker/README.md` → "Upgrading from pg14"](https://github.com/health-assistant-io/health-assistant/blob/main/docker/README.md#upgrading-from-pg14).
 
 The bundle updater moves the image pins forward; it does **not** migrate a
 pre-0.9 database — the migration chain refusal above still applies.

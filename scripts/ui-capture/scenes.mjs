@@ -4,8 +4,8 @@
  * Each scene describes one screenshot to capture. The runner (capture.mjs)
  * iterates this list, authenticates, optionally runs interactions, and saves
  * a screenshot per viewport into docs/images/. The gallery generator then
- * emits two separate tour docs from this catalog: docs/screenshots.md
- * (desktop, primary) and docs/screenshots.mobile.md (mobile companion,
+ * emits two separate tour docs from this catalog: docs/user/visual-tour.md
+ * (desktop, primary) and docs/user/visual-tour.mobile.md (mobile companion,
  * written only when mobile PNGs exist).
  *
  * Add a page = add an object here. No other code changes required.
