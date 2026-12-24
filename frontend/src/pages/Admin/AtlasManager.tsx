@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus, Trash2, Upload, Save, X, Loader2, Image as ImageIcon } from 'lucide-react';
 import { anatomyService } from '../../services/anatomyService';
@@ -202,6 +202,12 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
   const [error, setError] = useState<string | null>(null);
   const isEdit = !!figure;
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const idPrefix = useId();
+  const labelId = `${idPrefix}-label`;
+  const slugId = `${idPrefix}-slug`;
+  const figureKeyId = `${idPrefix}-figure-key`;
+  const viewKeyId = `${idPrefix}-view-key`;
+  const sortId = `${idPrefix}-sort`;
 
   // Derive existing groups / views from all figures for the dropdowns.
   const existingGroups = useMemo(
@@ -342,25 +348,25 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={labelCls}>{t('anatomy.atlas_label', { defaultValue: 'Label' })}</label>
-            <input className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Male — Front" />
+            <label htmlFor={labelId} className={labelCls}>{t('anatomy.atlas_label', { defaultValue: 'Label' })}</label>
+            <input id={labelId} className={field} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="Male — Front" />
           </div>
           {!isEdit && (
             <div>
-              <label className={labelCls}>{t('anatomy.atlas_slug', { defaultValue: 'Slug (optional)' })}</label>
-              <input className={field} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="man-front" />
+              <label htmlFor={slugId} className={labelCls}>{t('anatomy.atlas_slug', { defaultValue: 'Slug (optional)' })}</label>
+              <input id={slugId} className={field} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} placeholder="man-front" />
             </div>
           )}
           <div>
-            <label className={labelCls}>{t('anatomy.atlas_figure_key', { defaultValue: 'Figure group' })}</label>
+            <label htmlFor={figureKeyId} className={labelCls}>{t('anatomy.atlas_figure_key', { defaultValue: 'Figure group' })}</label>
             {figureKeyNew ? (
               <div className="flex gap-2">
-                <input className={field} value={form.figure_key} onChange={(e) => setForm({ ...form, figure_key: e.target.value })} placeholder="new-group" autoFocus />
+                <input id={figureKeyId} className={field} value={form.figure_key} onChange={(e) => setForm({ ...form, figure_key: e.target.value })} placeholder="new-group" autoFocus />
                 <button type="button" onClick={() => { setFigureKeyNew(false); setForm({ ...form, figure_key: existingGroups[0] ?? '' }); }} className="px-2 text-[10px] text-gray-400 hover:text-gray-600">list</button>
               </div>
             ) : (
               <div className="flex gap-2">
-                <select aria-label={t('anatomy.atlas_figure_key')} className={field} value={form.figure_key} onChange={(e) => { if (e.target.value === '__new__') { setFigureKeyNew(true); setForm({ ...form, figure_key: '' }); } else setForm({ ...form, figure_key: e.target.value }); }}>
+                <select id={figureKeyId} aria-label={t('anatomy.atlas_figure_key')} className={field} value={form.figure_key} onChange={(e) => { if (e.target.value === '__new__') { setFigureKeyNew(true); setForm({ ...form, figure_key: '' }); } else setForm({ ...form, figure_key: e.target.value }); }}>
                   <option value="" disabled>Select…</option>
                   {existingGroups.map((g) => <option key={g} value={g}>{g}</option>)}
                   <option value="__new__">+ New group…</option>
@@ -372,15 +378,15 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
             )}
           </div>
           <div>
-            <label className={labelCls}>{t('anatomy.atlas_view_key', { defaultValue: 'View' })}</label>
+            <label htmlFor={viewKeyId} className={labelCls}>{t('anatomy.atlas_view_key', { defaultValue: 'View' })}</label>
             {viewKeyNew ? (
               <div className="flex gap-2">
-                <input className={field} value={form.view_key} onChange={(e) => setForm({ ...form, view_key: e.target.value })} placeholder="new-view" autoFocus />
+                <input id={viewKeyId} className={field} value={form.view_key} onChange={(e) => setForm({ ...form, view_key: e.target.value })} placeholder="new-view" autoFocus />
                 <button type="button" onClick={() => { setViewKeyNew(false); setForm({ ...form, view_key: existingViews[0] ?? '' }); }} className="px-2 text-[10px] text-gray-400 hover:text-gray-600">list</button>
               </div>
             ) : (
               <div className="flex gap-2">
-                <select aria-label={t('anatomy.atlas_view_key')} className={field} value={form.view_key} onChange={(e) => { if (e.target.value === '__new__') { setViewKeyNew(true); setForm({ ...form, view_key: '' }); } else setForm({ ...form, view_key: e.target.value }); }}>
+                <select id={viewKeyId} aria-label={t('anatomy.atlas_view_key')} className={field} value={form.view_key} onChange={(e) => { if (e.target.value === '__new__') { setViewKeyNew(true); setForm({ ...form, view_key: '' }); } else setForm({ ...form, view_key: e.target.value }); }}>
                   <option value="" disabled>Select…</option>
                   {existingViews.map((v) => <option key={v} value={v}>{v}</option>)}
                   <option value="__new__">+ New view…</option>
@@ -446,7 +452,7 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div><label className={labelCls}>{t('anatomy.atlas_sort', { defaultValue: 'Sort order' })}</label><input type="number" aria-label={t('anatomy.atlas_sort')} className={field} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></div>
+          <div><label htmlFor={sortId} className={labelCls}>{t('anatomy.atlas_sort', { defaultValue: 'Sort order' })}</label><input id={sortId} type="number" aria-label={t('anatomy.atlas_sort')} className={field} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></div>
           <div className="flex items-end pb-1">
             <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-dark-muted cursor-pointer">
               <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />

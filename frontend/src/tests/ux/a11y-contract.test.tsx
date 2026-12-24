@@ -1189,7 +1189,7 @@ describe('W1 accessible names, labels and switch semantics', () => {
     await expectNoAxeViolations();
   });
 
-  it('AtlasManager: delete control and hidden upload input are named and pass axe', async () => {
+  it('AtlasManager: list delete, figure-form fields and hidden upload input are labelled and pass axe', async () => {
     const user = userEvent.setup();
     fx.atlasState.figures = {
       'heart-front': {
@@ -1214,15 +1214,42 @@ describe('W1 accessible names, labels and switch semantics', () => {
     await user.click(
       screen.getByRole('button', { name: en.anatomy.atlas_add }),
     );
-    const uploadInput = await screen.findByLabelText(
-      en.anatomy.atlas_upload,
+    const labelInput = await screen.findByLabelText(en.anatomy.atlas_label);
+    expect(labelInput).toHaveAttribute('placeholder', 'Male — Front');
+    const slugInput = screen.getByLabelText(en.anatomy.atlas_slug);
+    expect(slugInput).toHaveAttribute('placeholder', 'man-front');
+    const groupSelect = screen.getByLabelText(en.anatomy.atlas_figure_key);
+    expect(groupSelect.tagName).toBe('SELECT');
+    const viewSelect = screen.getByLabelText(en.anatomy.atlas_view_key);
+    expect(viewSelect.tagName).toBe('SELECT');
+    expect(screen.getByLabelText(en.anatomy.atlas_source_image)).toHaveAttribute(
+      'aria-label',
+      en.anatomy.atlas_source_image,
     );
+    const uploadInput = screen.getByLabelText(en.anatomy.atlas_upload);
     expect(uploadInput).toHaveAttribute('type', 'file');
     expect(uploadInput).toHaveAttribute(
       'aria-label',
       en.anatomy.atlas_upload,
     );
-    await expectNoAxeViolations();
+    expect(screen.getByLabelText(en.anatomy.atlas_sort)).toHaveAttribute(
+      'type',
+      'number',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: en.common.active }),
+    ).toBeInTheDocument();
+    await expectNoAxeViolations(document.body);
+
+    await user.selectOptions(groupSelect, '__new__');
+    await user.selectOptions(viewSelect, '__new__');
+    expect(screen.getByLabelText(en.anatomy.atlas_figure_key).tagName).toBe(
+      'INPUT',
+    );
+    expect(screen.getByLabelText(en.anatomy.atlas_view_key).tagName).toBe(
+      'INPUT',
+    );
+    await expectNoAxeViolations(document.body);
   });
 
   it('ExaminationUpload: Smart/Bulk toggles are switches and upload input keeps accept/onChange', async () => {
