@@ -249,7 +249,7 @@ const CorrelativeAnalytics: React.FC = () => {
   }
 
   return (
-    <div className="max-w-[1600px] mx-auto pb-20 px-4 sm:px-6">
+    <div className="w-full max-w-[1600px] mx-auto pb-20 px-4 sm:px-6">
       <PageHeader
         title={t('analytics.title')}
         subtitle={t('analytics.subtitle')}
@@ -262,7 +262,7 @@ const CorrelativeAnalytics: React.FC = () => {
       
       <div className="flex flex-col lg:flex-row gap-8 mt-6">
         {/* SIDE PANEL */}
-        <aside className="w-full lg:w-96 flex flex-col gap-6 shrink-0">
+        <aside className="w-full min-w-0 lg:w-96 flex flex-col gap-6 shrink-0">
           
           {/* Active Selections */}
           <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-6 shadow-xs">
@@ -477,16 +477,16 @@ const CorrelativeAnalytics: React.FC = () => {
         {/* MAIN CONTENT AREA */}
         <div className="flex-1 min-w-0 flex flex-col gap-6">
           {/* Main Chart Card */}
-          <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-8 shadow-xs flex flex-col h-full">
-            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-10">
-              <div>
-                <div className="flex items-center gap-3 mb-2">
+          <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border p-4 sm:p-8 shadow-xs flex flex-col h-full min-w-0">
+            <div className="flex flex-col md:flex-row justify-between items-start gap-6 mb-10 min-w-0">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-3 mb-2">
                   <h2 className="text-3xl font-black text-brand-navy dark:text-dark-text tracking-tight">{t('analytics.visualizer')}</h2>
                   <div className="px-2 py-0.5 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[9px] font-black uppercase rounded-sm border border-indigo-100 dark:border-indigo-800">{t('analytics.high_res')}</div>
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex items-center gap-2 text-sm text-gray-500 font-medium bg-gray-50 dark:bg-dark-bg px-4 py-1.5 rounded-full border border-gray-100 dark:border-dark-border">
+                  <div className="flex max-w-full flex-wrap items-center gap-2 text-sm text-gray-500 font-medium bg-gray-50 dark:bg-dark-bg px-4 py-1.5 rounded-full border border-gray-100 dark:border-dark-border">
                     <Calendar className="w-4 h-4 text-blue-500" aria-hidden="true" />
                     <label htmlFor="correlative-date-range" className="text-xs uppercase font-black tracking-widest text-gray-400 mr-2">{t('analytics.timeline')}</label>
                     <select 

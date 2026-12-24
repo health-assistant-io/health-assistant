@@ -115,7 +115,6 @@ const AIChatPageContent: React.FC<AIChatPageContentProps> = ({
             value={activeTab}
             onValueChange={(value) => setActiveTab(value as AITab)}
             ariaLabel={t('ai_chat.tabs.label')}
-            wrap
           />
         }
         actions={

@@ -621,10 +621,12 @@ function ExaminationList() {
             )}
 
             <button
+              type="button"
               onClick={() => {
                 setIsEditMode(!isEditMode);
                 setSelectedIds([]);
               }}
+              aria-label={isEditMode ? t('examinations.finish_editing') : t('examinations.edit_timeline')}
               className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all shadow-xs active:scale-95 border ${
                 isEditMode 
                   ? 'bg-blue-600 text-white border-blue-700 shadow-lg shadow-blue-200/50' 
@@ -640,6 +642,7 @@ function ExaminationList() {
                 <Calendar className="h-4 w-4 text-gray-400" />
               </div>
               <select
+                aria-label={t('common.date')}
                 className="block w-full pl-10 pr-3 py-2 border border-gray-200 dark:border-dark-border rounded-xl leading-5 bg-white dark:bg-dark-surface dark:text-dark-text focus:outline-hidden focus:ring-1 focus:ring-blue-500 focus:border-blue-500 sm:text-sm appearance-none"
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value)}
@@ -657,7 +660,9 @@ function ExaminationList() {
             </div>
 
             <button 
+              type="button"
               onClick={() => setIsCreateOpen(true)}
+              aria-label={t('common.new_examination')}
               className="w-full sm:w-auto flex items-center justify-center space-x-2 px-6 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none font-bold active:scale-95 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />

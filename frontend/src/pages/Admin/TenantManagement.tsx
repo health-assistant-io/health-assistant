@@ -131,7 +131,7 @@ function TenantManagement() {
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="w-full space-y-6 pb-20">
       <PageHeader
         title={t('admin.tenants.title')}
         subtitle={t('admin.tenants.subtitle')}
@@ -140,20 +140,20 @@ function TenantManagement() {
 
       <StickyToolbar
         actions={
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:flex-none">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <input
                 type="text"
                 placeholder={t('admin.tenants.search_placeholder')}
                 value={search}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="pl-9 pr-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 outline-hidden dark:text-dark-text w-64"
+                className="pl-9 pr-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-100 dark:border-dark-border rounded-xl text-sm focus:ring-2 focus:ring-indigo-500/20 outline-hidden dark:text-dark-text w-full sm:w-64"
               />
             </div>
             <button
               onClick={openCreate}
-              className="flex items-center space-x-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200/50 dark:shadow-none font-bold active:scale-95"
+              className="flex shrink-0 items-center space-x-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200/50 dark:shadow-none font-bold active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>{t('admin.tenants.new')}</span>

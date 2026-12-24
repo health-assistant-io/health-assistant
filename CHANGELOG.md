@@ -127,6 +127,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Visual verification pass across 320–2560px, tablet, mobile and dark themes.**
+  Removed horizontal clipping on biomarkers, task monitor, examination detail,
+  correlative analytics, tenant management, AI provider cards and document
+  detail (0/756 route-viewport overflow runs); patient summary card headers
+  wrap instead of overlapping their action buttons; the AI phone toolbar keeps
+  its mode tabs on one row; provider cards stay within 320px; and W1/W2
+  accessibility follow-ups label the offline-toast close, document view/filter
+  controls, examination edit/new/date controls, biomarker perspective trigger,
+  notification bell count, sidebar family link and user-menu trigger, and
+  patient biomarker tiles without label-content-name mismatches.
 - **Accessible names, labels, switch semantics and form associations (0022 W1).**
   Icon-only controls in the W1-enumerated shell, settings, notification, admin,
   record, treatment/event and AI files now carry static translated accessible

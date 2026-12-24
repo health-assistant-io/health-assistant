@@ -259,7 +259,6 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
                   type="button"
                   onClick={() => handleTileClick(obs)}
                   disabled={!isClickable}
-                  aria-label={`${t('biomarkers.trend_for', { name: obs.displayName })}: ${formatBiomarkerValue(obs.value.normalized ?? obs.value.raw, precisionProfile)} ${obs.unit?.normalizedSymbol || obs.unit?.rawSymbol || ''}`}
                   className={`relative text-left rounded-xl border p-3 transition-all bg-gray-50/50 dark:bg-dark-bg/30 border-gray-100 dark:border-dark-border ${isClickable ? 'hover:border-blue-200 dark:hover:border-blue-900 hover:shadow-xs cursor-pointer' : 'cursor-default'}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">

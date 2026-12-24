@@ -1591,7 +1591,6 @@
     "info_text": "Aperçu des biomarqueurs du patient les plus éloignés des valeurs normales (mis en évidence en premier), avec leur évolution sur les 30 derniers jours. Cliquez sur une vignette pour afficher le graphique longitudinal complet.",
     "no_trends_yet": "Aucune donnée de biomarqueur pour le moment",
     "single_reading": "Mesure unique",
-    "trend_for": "Évolution de {{name}}",
     "tab_relations": "Relations",
     "tab_trend": "Évolution",
     "tab_clinical": "Clinique",

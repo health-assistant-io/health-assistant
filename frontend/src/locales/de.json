@@ -1560,7 +1560,6 @@
     "info_text": "Übersicht der Biomarker des Patienten mit den stärksten Abweichungen vom Normbereich (zuerst hervorgehoben) und ihren Trendverläufen der letzten 30 Tage. Klicken Sie auf eine Kachel, um den vollständigen Langzeitverlauf zu öffnen.",
     "no_trends_yet": "Noch keine Biomarkerdaten",
     "single_reading": "Einzelmessung",
-    "trend_for": "Trend für {{name}}",
     "tab_relations": "Zusammenhänge",
     "tab_trend": "Trend",
     "tab_clinical": "Klinik",
