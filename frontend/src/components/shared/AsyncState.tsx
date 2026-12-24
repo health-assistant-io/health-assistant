@@ -62,15 +62,15 @@ export const AsyncState: React.FC<AsyncStateProps> = ({
       )}
       {state === 'empty' && (
         <div className="flex min-h-52 w-full flex-col items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-gray-50/50 px-6 py-10 text-center dark:border-dark-border dark:bg-dark-bg/30">
-          <Inbox className="mb-3 h-8 w-8 text-gray-400" aria-hidden="true" />
+          <Inbox className="mb-3 h-8 w-8 text-muted-fg" aria-hidden="true" />
           <h3 className="text-sm font-bold text-gray-800 dark:text-dark-text">{emptyTitle}</h3>
-          {emptyDescription && <p className="mt-1 max-w-md text-sm text-gray-500 dark:text-dark-muted">{emptyDescription}</p>}
+          {emptyDescription && <p className="mt-1 max-w-md text-sm text-muted-fg dark:text-dark-muted">{emptyDescription}</p>}
           {emptyAction && <div className="mt-4">{emptyAction}</div>}
         </div>
       )}
       {state === 'error' && (
         <div role="alert" className="flex min-h-52 w-full flex-col items-center justify-center rounded-2xl border border-red-100 bg-red-50/40 px-6 py-10 text-center dark:border-red-900/40 dark:bg-red-900/10">
-          <AlertCircle className="mb-3 h-8 w-8 text-red-500" aria-hidden="true" />
+          <AlertCircle className="mb-3 h-8 w-8 text-red-700 dark:text-red-400" aria-hidden="true" />
           <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text">{errorMessage}</h3>
           {onRetry && (
             <button

@@ -181,13 +181,13 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
         <div className="absolute top-2 right-2 flex items-center space-x-1 z-50 opacity-0 group-hover:opacity-100 transition-opacity">
           <button
             onClick={(e) => { e.stopPropagation(); setIsSettingsOpen(!isSettingsOpen); }}
-            className={`p-1.5 rounded-lg border shadow-xs transition-all active:scale-95 ${isSettingsOpen ? 'bg-blue-600 text-white border-blue-700' : 'bg-white dark:bg-dark-surface text-gray-400 border-gray-100 dark:border-dark-border hover:bg-gray-50'}`}
+            className={`p-1.5 rounded-lg border shadow-xs transition-all active:scale-95 ${isSettingsOpen ? 'bg-blue-600 text-white border-blue-700' : 'bg-white dark:bg-dark-surface text-muted-fg border-gray-100 dark:border-dark-border hover:bg-gray-50'}`}
           >
             <SettingsIcon className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-            className="p-1.5 bg-white dark:bg-dark-surface text-red-400 rounded-lg border border-gray-100 dark:border-dark-border shadow-xs hover:bg-red-50 transition-all active:scale-95"
+            className="p-1.5 bg-white dark:bg-dark-surface text-red-700 dark:text-red-400 rounded-lg border border-gray-100 dark:border-dark-border shadow-xs hover:bg-red-50 transition-all active:scale-95"
           >
             <CloseIcon className="w-3.5 h-3.5" />
           </button>
@@ -198,18 +198,18 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
         <div className="absolute inset-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-xs z-60 p-6 animate-in fade-in duration-200 overflow-y-auto custom-scrollbar">
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-sm font-black uppercase tracking-widest text-gray-900 dark:text-dark-text flex items-center">
-              <SettingsIcon className="w-4 h-4 mr-2 text-blue-500" />
+              <SettingsIcon className="w-4 h-4 mr-2 text-blue-600" />
               Calendar Settings
             </h3>
             <button onClick={() => setIsSettingsOpen(false)} className="p-1.5 hover:bg-gray-100 dark:hover:bg-dark-bg rounded-lg transition-colors">
-              <CloseIcon className="w-4 h-4 text-gray-400" />
+              <CloseIcon className="w-4 h-4 text-muted-fg" />
             </button>
           </div>
 
           <div className="space-y-6">
             {/* View Mode */}
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Default View Mode</label>
+              <label className="text-[10px] font-black text-muted-fg uppercase tracking-wider">Default View Mode</label>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { id: 'timeline', icon: Layout, label: 'Timeline' },
@@ -220,7 +220,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                   <button
                     key={mode.id}
                     onClick={() => updateConfig({ viewType: mode.id })}
-                    className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl border text-xs transition-all ${viewType === mode.id ? 'bg-blue-600 text-white border-blue-700 shadow-lg shadow-blue-500/20' : 'bg-gray-50 dark:bg-dark-bg text-gray-600 dark:text-gray-400 border-transparent hover:border-gray-200'}`}
+                    className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl border text-xs transition-all ${viewType === mode.id ? 'bg-blue-600 text-white border-blue-700 shadow-lg shadow-blue-500/20' : 'bg-gray-50 dark:bg-dark-bg text-gray-600 dark:text-muted-fg border-transparent hover:border-gray-200'}`}
                   >
                     <mode.icon className="w-3.5 h-3.5" />
                     <span className="font-bold">{mode.label}</span>
@@ -231,14 +231,14 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
 
             {/* Display Options */}
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Display Options</label>
+              <label className="text-[10px] font-black text-muted-fg uppercase tracking-wider">Display Options</label>
               <div className="space-y-2">
                 <button
                   onClick={() => updateConfig({ compactMode: !compactMode })}
                   className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
                 >
                   <div className="flex items-center space-x-3">
-                    {compactMode ? <Minimize2 className="w-4 h-4 text-blue-500" /> : <Maximize2 className="w-4 h-4 text-gray-400" />}
+                    {compactMode ? <Minimize2 className="w-4 h-4 text-blue-600" /> : <Maximize2 className="w-4 h-4 text-muted-fg" />}
                     <span className="text-xs font-bold text-gray-700 dark:text-dark-text">Compact Card Mode</span>
                   </div>
                   <div className={`w-8 h-4 rounded-full transition-colors relative ${compactMode ? 'bg-blue-600' : 'bg-gray-300'}`}>
@@ -251,7 +251,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                   className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
                 >
                   <div className="flex items-center space-x-3">
-                    {hideHeader ? <EyeOff className="w-4 h-4 text-blue-500" /> : <Eye className="w-4 h-4 text-gray-400" />}
+                    {hideHeader ? <EyeOff className="w-4 h-4 text-blue-600" /> : <Eye className="w-4 h-4 text-muted-fg" />}
                     <span className="text-xs font-bold text-gray-700 dark:text-dark-text">Hide Calendar Header</span>
                   </div>
                   <div className={`w-8 h-4 rounded-full transition-colors relative ${hideHeader ? 'bg-blue-600' : 'bg-gray-300'}`}>
@@ -265,7 +265,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                     className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
                   >
                     <div className="flex items-center space-x-3">
-                      <Layout className={`w-4 h-4 ${fitToContainer ? 'text-blue-500' : 'text-gray-400'}`} />
+                      <Layout className={`w-4 h-4 ${fitToContainer ? 'text-blue-600' : 'text-muted-fg'}`} />
                       <span className="text-xs font-bold text-gray-700 dark:text-dark-text">Fit Month to Container</span>
                     </div>
                     <div className={`w-8 h-4 rounded-full transition-colors relative ${fitToContainer ? 'bg-blue-600' : 'bg-gray-300'}`}>
@@ -278,13 +278,13 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
 
             {/* Content Categories */}
             <div className="space-y-3">
-              <label className="text-[10px] font-black text-gray-400 uppercase tracking-wider">Enabled Categories</label>
+              <label className="text-[10px] font-black text-muted-fg uppercase tracking-wider">Enabled Categories</label>
               <div className="space-y-2">
                 {[
-                  { id: 'medications', icon: Pill, label: 'Medications', color: 'text-blue-500' },
-                  { id: 'allergies', icon: ShieldAlert, label: 'Allergies', color: 'text-red-500' },
-                  { id: 'examinations', icon: FileText, label: 'Examinations', color: 'text-indigo-500' },
-                  { id: 'clinical-events', icon: Activity, label: 'Clinical Events', color: 'text-amber-500' }
+                  { id: 'medications', icon: Pill, label: 'Medications', color: 'text-blue-600' },
+                  { id: 'allergies', icon: ShieldAlert, label: 'Allergies', color: 'text-red-700 dark:text-red-400' },
+                  { id: 'examinations', icon: FileText, label: 'Examinations', color: 'text-indigo-600' },
+                  { id: 'clinical-events', icon: Activity, label: 'Clinical Events', color: 'text-amber-700 dark:text-amber-400' }
                 ].map(cat => (
                   <button
                     key={cat.id}
@@ -292,7 +292,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                     className="w-full flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-dark-bg border border-transparent hover:border-gray-200 transition-all"
                   >
                     <div className="flex items-center space-x-3">
-                      <cat.icon className={`w-4 h-4 ${selectedCategories.includes(cat.id) ? cat.color : 'text-gray-400'}`} />
+                      <cat.icon className={`w-4 h-4 ${selectedCategories.includes(cat.id) ? cat.color : 'text-muted-fg'}`} />
                       <span className="text-xs font-bold text-gray-700 dark:text-dark-text">{cat.label}</span>
                     </div>
                     {selectedCategories.includes(cat.id) ? (
@@ -359,7 +359,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                     {loadingDocs ? (
                       <div className="flex flex-col items-center justify-center py-10">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
-                        <p className="text-xs text-gray-400">{t('common.loading_examination_details')}</p>
+                        <p className="text-xs text-muted-fg">{t('common.loading_examination_details')}</p>
                       </div>
                     ) : (
                       <ExaminationPreview 
@@ -375,10 +375,10 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
 
                 {event.type === 'allergy' && event.originalData?.reactions && (
                   <div className="mt-4">
-                    <h4 className="text-[10px] font-black text-red-400 uppercase tracking-widest mb-3">Observed Reactions</h4>
+                    <h4 className="text-[10px] font-black text-red-700 dark:text-red-400 uppercase tracking-widest mb-3">Observed Reactions</h4>
                     <div className="flex flex-wrap gap-2">
                       {event.originalData.reactions.map((r: any, idx: number) => (
-                        <span key={idx} className="px-4 py-2 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl text-xs font-black uppercase tracking-wider border border-red-100 dark:border-red-900/30">
+                        <span key={idx} className="px-4 py-2 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl text-xs font-black uppercase tracking-wider border border-red-100 dark:border-red-900/30">
                           {r.manifestation}
                         </span>
                       ))}

@@ -20,7 +20,7 @@ interface AllowedStatesFieldProps {
 
 export const AllowedStatesField: React.FC<AllowedStatesFieldProps> = ({ value }) => {
   if (!Array.isArray(value) || value.length === 0) {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
   const states = value as AllowedState[];
 
@@ -54,13 +54,13 @@ export const AllowedStatesField: React.FC<AllowedStatesFieldProps> = ({ value })
               {isNormal && <Check className="w-3 h-3" aria-hidden />}
               <span>{s.display || s.code || s.state_slug}</span>
               {s.code && s.code !== s.display && (
-                <span className="font-mono opacity-60">· {s.code}</span>
+                <span className="font-mono">· {s.code}</span>
               )}
             </span>
           );
         })}
       </div>
-      <p className="text-[10px] text-gray-400 dark:text-dark-muted italic">
+      <p className="text-[10px] text-muted-fg dark:text-dark-muted italic">
         {sorted.filter((s) => s.is_normal).length} normal · {sorted.length} total
       </p>
     </div>

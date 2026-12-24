@@ -119,7 +119,7 @@ export function ScimTokensCard({ tenantId, canWrite }: ScimTokensCardProps) {
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text tracking-tight">
             {t('enterprise.scim.title', 'SCIM directory tokens')}
           </h3>
-          <p className="text-sm text-gray-500 dark:text-dark-muted mt-1">
+          <p className="text-sm text-muted-fg dark:text-dark-muted mt-1">
             {t('enterprise.scim.subtitle', 'Let a directory connector provision and deprovision users. The secret is shown once.')}
           </p>
         </div>
@@ -138,15 +138,15 @@ export function ScimTokensCard({ tenantId, canWrite }: ScimTokensCardProps) {
 
       <div className="p-8 space-y-4">
         {loadError && (
-          <p className="text-sm text-red-600 dark:text-red-400" data-testid="scim-load-error">{loadError}</p>
+          <p className="text-sm text-red-700 dark:text-red-400" data-testid="scim-load-error">{loadError}</p>
         )}
 
         {tokens === null ? (
-          <div className="flex items-center justify-center py-6 text-gray-400">
+          <div className="flex items-center justify-center py-6 text-muted-fg">
             <Loader2 className="w-5 h-5 animate-spin" />
           </div>
         ) : tokens.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-dark-muted" data-testid="scim-empty">
+          <p className="text-sm text-muted-fg dark:text-dark-muted" data-testid="scim-empty">
             {t('enterprise.scim.empty', 'No SCIM tokens yet.')}
           </p>
         ) : (
@@ -155,13 +155,13 @@ export function ScimTokensCard({ tenantId, canWrite }: ScimTokensCardProps) {
               <li key={token.id} className="py-3 flex items-center justify-between gap-4" data-testid={`scim-token-${token.id}`}>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <KeyRound className="w-4 h-4 text-gray-400 shrink-0" />
+                    <KeyRound className="w-4 h-4 text-muted-fg shrink-0" />
                     <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{token.name}</p>
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide ${
                         token.active
                           ? 'bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400'
-                          : 'bg-gray-100 text-gray-500 dark:bg-dark-bg dark:text-dark-muted'
+                          : 'bg-gray-100 text-muted-fg dark:bg-dark-bg dark:text-dark-muted'
                       }`}
                     >
                       {token.active
@@ -169,7 +169,7 @@ export function ScimTokensCard({ tenantId, canWrite }: ScimTokensCardProps) {
                         : t('enterprise.scim.inactive', 'Revoked')}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">
+                  <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">
                     {t('enterprise.scim.last_used', 'Last used')}: {formatDate(token.last_used_at)} ·{' '}
                     {t('enterprise.scim.expires', 'Expires')}: {formatDate(token.expires_at)}
                   </p>
@@ -178,7 +178,7 @@ export function ScimTokensCard({ tenantId, canWrite }: ScimTokensCardProps) {
                   <button
                     type="button"
                     onClick={() => revoke(token)}
-                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-900/20"
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg border border-red-200 text-red-700 hover:bg-red-50 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-900/20"
                     data-testid={`scim-revoke-${token.id}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -227,7 +227,7 @@ export function ScimTokensCard({ tenantId, canWrite }: ScimTokensCardProps) {
               className="w-full px-3 py-2 border border-gray-300 dark:border-dark-border rounded-lg dark:bg-dark-border dark:text-dark-text"
             />
           </div>
-          {createError && <p className="text-sm text-red-600 dark:text-red-400">{createError}</p>}
+          {createError && <p className="text-sm text-red-700 dark:text-red-400">{createError}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

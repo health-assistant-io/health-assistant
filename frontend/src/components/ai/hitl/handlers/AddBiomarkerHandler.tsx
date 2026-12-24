@@ -59,7 +59,7 @@ export function renderAddBiomarkerSummary(task: TaskInfo): React.ReactNode {
             key={i}
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border text-[10px] font-bold text-gray-600 dark:text-dark-text"
           >
-            <c.icon className="w-2.5 h-2.5 text-emerald-500 dark:text-emerald-400" />
+            <c.icon className="w-2.5 h-2.5 text-emerald-700 dark:text-emerald-400" />
             <span className="truncate max-w-[160px]">{c.label}</span>
           </span>
         ))
@@ -171,8 +171,8 @@ export const AddBiomarkerHandler: React.FC<HitlHandlerProps> = ({ task, sessionI
         </div>
       )}
       {examLabel && (
-        <div className="mx-4 mt-4 flex items-center gap-2 text-[11px] text-gray-500 dark:text-dark-muted">
-          <Calendar className="w-3 h-3 text-emerald-500 dark:text-emerald-400 shrink-0" />
+        <div className="mx-4 mt-4 flex items-center gap-2 text-[11px] text-muted-fg dark:text-dark-muted">
+          <Calendar className="w-3 h-3 text-emerald-700 dark:text-emerald-400 shrink-0" />
           <span>
             {t('ai_chat.hitl.add_biomarker.adding_to', 'Adding to:')}{' '}
             <span className="font-semibold text-gray-700 dark:text-dark-text">{examLabel}</span>

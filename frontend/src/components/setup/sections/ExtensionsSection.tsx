@@ -76,7 +76,7 @@ export const ExtensionsSection: React.FC<SectionProps> = ({ patient, activeField
         optional
       />
 
-      {!catalog && <p className="text-sm text-gray-400">{t('setup.form.loading_options')}</p>}
+      {!catalog && <p className="text-sm text-muted-fg">{t('setup.form.loading_options')}</p>}
 
       {catalog && (
         <>

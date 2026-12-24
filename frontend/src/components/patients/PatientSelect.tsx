@@ -78,28 +78,28 @@ export const PatientSelect: React.FC<Props> = ({
             <div className="text-xs font-black text-brand-navy dark:text-dark-text truncate leading-tight">
               {getPatientName(currentPatient)}
             </div>
-            <div className="text-[9px] text-gray-400 dark:text-dark-muted font-black uppercase tracking-widest leading-tight mt-0.5 opacity-80">
+            <div className="text-[9px] text-muted-fg dark:text-dark-muted font-black uppercase tracking-widest leading-tight mt-0.5">
               {formatAge(currentPatient.birth_date)}
             </div>
           </div>
         ) : (
-          <span className="text-gray-400 text-xs font-bold flex-1 truncate">
+          <span className="text-muted-fg text-xs font-bold flex-1 truncate">
             {t('common.select_patient')}
           </span>
         )}
         
-        <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`w-3.5 h-3.5 text-muted-fg transition-transform shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
       </div>
 
       {isOpen && (
         <div className={`absolute z-600 w-72 mt-2 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 ${align === 'right' ? 'right-0' : 'left-0'}`}>
           <div className="p-3 border-b border-gray-50 dark:border-dark-border sticky top-0 bg-white/95 dark:bg-dark-surface/95 backdrop-blur-md z-10">
             <div className="flex items-center justify-between mb-2 px-1">
-              <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('common.patients')}</span>
-              <span className="text-[10px] font-bold text-blue-500 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">{patients.length} {t('common.total', { defaultValue: 'Total' })}</span>
+              <span className="text-[10px] font-black text-muted-fg uppercase tracking-widest">{t('common.patients')}</span>
+              <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded-full">{patients.length} {t('common.total', { defaultValue: 'Total' })}</span>
             </div>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-fg" />
               <input
                 type="text"
                 autoFocus
@@ -122,7 +122,7 @@ export const PatientSelect: React.FC<Props> = ({
                     onClick={() => handlePatientSelect(patient)}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all ${isSelected ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-gray-100 text-gray-400 dark:bg-dark-bg group-hover:bg-blue-100 group-hover:text-blue-500'}`}>
+                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all ${isSelected ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-gray-100 text-muted-fg dark:bg-dark-bg group-hover:bg-blue-100 group-hover:text-blue-500'}`}>
                         <span className="text-[11px] font-black uppercase">
                           {patient.name?.given?.[0]?.[0]}{patient.name?.family?.[0]}
                         </span>
@@ -132,11 +132,11 @@ export const PatientSelect: React.FC<Props> = ({
                           {getPatientName(patient)}
                         </span>
                         <div className="flex items-center space-x-2 mt-0.5">
-                           <span className="text-[9px] text-gray-400 font-bold uppercase tracking-tighter opacity-70">
+                           <span className="text-[9px] text-muted-fg font-bold uppercase tracking-tighter">
                             {formatAge(patient.birth_date)}
                           </span>
                           <span className="w-1 h-1 bg-gray-300 rounded-full" />
-                          <span className="text-[9px] text-gray-400 font-bold uppercase tracking-tighter opacity-70">
+                          <span className="text-[9px] text-muted-fg font-bold uppercase tracking-tighter">
                             {patient.mrn || 'NO MRN'}
                           </span>
                         </div>
@@ -147,9 +147,9 @@ export const PatientSelect: React.FC<Props> = ({
                 );
               })
             ) : (
-              <div className="px-4 py-10 text-xs text-gray-400 italic text-center">
+              <div className="px-4 py-10 text-xs text-muted-fg italic text-center">
                 <Users className="w-10 h-10 mx-auto mb-3 opacity-10" />
-                <p className="font-bold uppercase tracking-widest text-[10px] opacity-60">{t('patients.no_patients')}</p>
+                <p className="font-bold uppercase tracking-widest text-[10px]">{t('patients.no_patients')}</p>
               </div>
             )}
           </div>

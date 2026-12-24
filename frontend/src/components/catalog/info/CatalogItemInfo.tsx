@@ -147,14 +147,14 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
     const TypeIcon = catalogType ? CATALOG_TYPE_ICONS[catalogType] : Database;
     return (
       <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-600 p-8 text-center">
-        <TypeIcon className="w-8 h-8 mx-auto text-gray-300 dark:text-gray-600 mb-2" aria-hidden />
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <TypeIcon className="w-8 h-8 mx-auto text-muted-fg mb-2" aria-hidden />
+        <p className="text-sm text-muted-fg">
           {t('catalogs.overview_empty', {
             defaultValue: 'No item selected. {{total}} items in this catalog.',
             total,
           })}
         </p>
-        <p className="text-xs text-gray-400 mt-1">
+        <p className="text-xs text-muted-fg mt-1">
           {t('catalogs.overview_hint', 'Pick an item above to see its details.')}
         </p>
       </div>
@@ -213,7 +213,7 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
         );
       default: {
         const text = formatRawValue(raw);
-        if (text === null) return <span className="text-gray-400">—</span>;
+        if (text === null) return <span className="text-muted-fg">—</span>;
         return (
           <span className="inline-flex items-center gap-1.5">
             <span className={d.mono ? 'font-mono break-all' : 'wrap-break-word'}>{text}</span>
@@ -230,7 +230,7 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
     <div className="space-y-3">
       {/* Tier B: in-preview field filter. */}
       <div className="relative">
-        <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" aria-hidden />
+        <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-fg pointer-events-none" aria-hidden />
         <input
           type="search"
           value={query}
@@ -243,7 +243,7 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
           <button
             type="button"
             onClick={() => setQuery('')}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-fg hover:text-gray-600 dark:hover:text-gray-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-sm"
             aria-label={t('common.clear', 'Clear')}
           >
             <X className="w-3.5 h-3.5" />
@@ -293,7 +293,7 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
             <dl className="divide-y divide-gray-100 dark:divide-gray-700">
               {section.descriptors.map((d) => (
                 <div key={d.key} className="py-1.5 grid grid-cols-3 gap-3 text-sm">
-                  <dt className="text-gray-500 dark:text-gray-400 col-span-1">
+                  <dt className="text-muted-fg col-span-1">
                     {labelForDescriptor(d)}
                   </dt>
                   <dd className="text-gray-800 dark:text-gray-100 col-span-2 min-w-0">
@@ -322,7 +322,7 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
         </InfoSection>
       )}
       <div className="flex items-center justify-between gap-2 pt-1">
-        <p className="text-[11px] text-gray-400">
+        <p className="text-[11px] text-muted-fg">
           {updated ? `${t('catalogs.updated_ago', 'Updated')} ${updated}` : ''}
         </p>
         <CopyButton
@@ -355,7 +355,7 @@ export const CatalogItemInfo: React.FC<CatalogItemInfoProps> = ({
             />
           </div>
           {item.slug && item.slug !== item.name && (
-            <p className="text-xs text-gray-400 font-mono mt-0.5">{String(item.slug)}</p>
+            <p className="text-xs text-muted-fg font-mono mt-0.5">{String(item.slug)}</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">

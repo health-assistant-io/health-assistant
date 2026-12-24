@@ -131,7 +131,7 @@ function PatientDetail() {
   }
 
   if (!patient) {
-    return <div className="text-center py-10 text-gray-500">{t('patients.patient_not_found')}</div>;
+    return <div className="text-center py-10 text-muted-fg">{t('patients.patient_not_found')}</div>;
   }
 
   return (
@@ -172,8 +172,8 @@ function PatientDetail() {
             onKeyDown={(event) => handleTabKeyDown(event, index)}
             className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
               tab === tabItem.id
-                ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs'
-                : 'text-gray-400 hover:text-gray-600 dark:hover:text-dark-text'
+                ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                : 'text-muted-fg hover:text-gray-600 dark:hover:text-dark-text'
             }`}
           >
             {t(tabItem.labelKey, tabItem.fallback)}
@@ -204,7 +204,7 @@ function PatientDetail() {
             <button 
               type="button"
               onClick={handleDeletePatient}
-              className="p-2.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
+              className="p-2.5 text-muted-fg hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-xl transition-colors border border-transparent hover:border-red-100 dark:hover:border-red-900/40 active:scale-95"
               title={t('patients.delete_patient')}
               aria-label={t('patients.delete_patient')}
             >
@@ -237,20 +237,20 @@ function PatientDetail() {
         <div className="2xl:col-span-1 order-1 2xl:order-2">
           <div className="bg-gray-50 dark:bg-dark-bg/30 rounded-4xl p-6 2xl:p-8 border border-gray-100 dark:border-dark-border shadow-xs">
             <div className="flex items-center space-x-2 mb-6">
-              <User className="w-4 h-4 text-gray-400" />
-              <h2 className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('patients.personal_info')}</h2>
+              <User className="w-4 h-4 text-muted-fg" />
+              <h2 className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('patients.personal_info')}</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-4 2xl:block 2xl:space-y-6">
               <div>
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-2">{t('patients.mrn')}</p>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2">{t('patients.mrn')}</p>
                 <div className="flex items-baseline space-x-2">
                   <span className="text-[10px] font-mono font-black bg-white dark:bg-dark-surface px-3 py-1.5 rounded-lg border border-gray-200 dark:border-dark-border shadow-xs text-gray-700 dark:text-dark-text tracking-tight">{patient.mrn || '—'}</span>
                 </div>
               </div>
 
               <div>
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-2">{t('patients.dob')}</p>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-2">{t('patients.dob')}</p>
                 <div className="flex flex-col">
                   <span className="text-sm font-black text-gray-700 dark:text-dark-text leading-none">
                     {patient.birth_date || '—'}
@@ -264,7 +264,7 @@ function PatientDetail() {
               </div>
 
               <div className="pt-0 2xl:pt-4 border-t-0 2xl:border-t border-gray-100 dark:border-white/5 col-span-2 2xl:col-span-1">
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-1">{t('patients.gender')}</p>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-1">{t('patients.gender')}</p>
                 <p className="text-sm font-black text-gray-700 dark:text-dark-text capitalize leading-none">
                   {patient.gender || t('patients.unknown')}
                 </p>

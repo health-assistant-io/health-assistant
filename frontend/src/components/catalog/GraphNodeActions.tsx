@@ -46,20 +46,20 @@ export const GraphNodeActions: React.FC<GraphNodeActionsProps> = ({
           onClick={openInCatalog}
           className="flex items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-blue-50 dark:hover:bg-blue-900/20 text-gray-700 dark:text-gray-200"
         >
-          <Database className="w-3.5 h-3.5 text-blue-500" />{t('catalogs.open_in_catalog')}</button>
+          <Database className="w-3.5 h-3.5 text-blue-600" />{t('catalogs.open_in_catalog')}</button>
         {domainRoute && (
           <a
             href={domainRoute}
             className="flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-blue-50 dark:hover:bg-blue-900/20 text-gray-700 dark:text-gray-200"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-blue-500" />{t('catalogs.open_in_domain')}</a>
+            <ExternalLink className="w-3.5 h-3.5 text-blue-600" />{t('catalogs.open_in_domain')}</a>
         )}
         {onFocus && (
           <button
             onClick={onFocus}
             className="flex items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-blue-50 dark:hover:bg-blue-900/20 text-gray-700 dark:text-gray-200"
           >
-            <Crosshair className="w-3.5 h-3.5 text-gray-400" />
+            <Crosshair className="w-3.5 h-3.5 text-muted-fg" />
             Focus
           </button>
         )}
@@ -91,7 +91,7 @@ export const GraphNodeActions: React.FC<GraphNodeActionsProps> = ({
         <button
           onClick={onFocus}
           title="Focus"
-          className="flex items-center justify-center w-7 h-7 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+          className="flex items-center justify-center w-7 h-7 text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
         >
           <Crosshair className="w-3.5 h-3.5" />
         </button>

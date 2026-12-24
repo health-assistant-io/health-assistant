@@ -135,7 +135,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
 
   const valueColorClass = (interpretation: string): string => {
     const s = interpretation.toLowerCase();
-    if (s.includes('high') || s.includes('abnormal')) return 'text-red-600 dark:text-red-400';
+    if (s.includes('high') || s.includes('abnormal')) return 'text-red-700 dark:text-red-400';
     if (s.includes('low')) return 'text-blue-600 dark:text-blue-400';
     return 'text-gray-900 dark:text-dark-text';
   };
@@ -166,7 +166,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full flex flex-col">
         <SummaryCardHeader
           icon={Activity}
-          iconClassName="text-gray-400"
+          iconClassName="text-muted-fg"
           title={t('common.biomarkers')}
           info={{
             title: t('common.biomarkers'),
@@ -178,8 +178,8 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
           addLabel={t('biomarkers.log_reading.button', 'Log Reading')}
         />
         <div className="p-6 flex flex-col items-center justify-center text-center">
-          <AlertTriangle className="w-8 h-8 text-amber-400 mb-2" />
-          <p className="text-sm text-gray-500 dark:text-dark-muted mb-3">{t('common.error')}</p>
+          <AlertTriangle className="w-8 h-8 text-amber-700 dark:text-amber-400 mb-2" />
+          <p className="text-sm text-muted-fg dark:text-dark-muted mb-3">{t('common.error')}</p>
           <button
             onClick={fetchTrends}
             className="flex items-center space-x-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/30 transition-all text-xs font-bold"
@@ -209,7 +209,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
     <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border overflow-hidden w-full h-full flex flex-col">
       <SummaryCardHeader
         icon={Activity}
-        iconClassName="text-blue-500"
+        iconClassName="text-blue-600"
         title={t('common.biomarkers')}
         info={{
           title: t('common.biomarkers'),
@@ -227,7 +227,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
         {trackedCount === 0 ? (
           <div className="flex flex-col items-center justify-center text-center py-6">
             <Activity className="w-10 h-10 text-gray-200 dark:text-dark-border mb-2" />
-            <p className="text-sm text-gray-400 dark:text-dark-muted italic mb-3">{t('biomarkers.no_trends_yet')}</p>
+            <p className="text-sm text-muted-fg dark:text-dark-muted italic mb-3">{t('biomarkers.no_trends_yet')}</p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 onClick={() => setIsLogReadingOpen(true)}
@@ -262,7 +262,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
                   className={`relative text-left rounded-xl border p-3 transition-all bg-gray-50/50 dark:bg-dark-bg/30 border-gray-100 dark:border-dark-border ${isClickable ? 'hover:border-blue-200 dark:hover:border-blue-900 hover:shadow-xs cursor-pointer' : 'cursor-default'}`}
                 >
                   <div className="flex items-start justify-between gap-2 mb-1.5">
-                    <p className="text-[10px] font-black text-gray-500 dark:text-dark-muted uppercase tracking-widest truncate leading-tight">
+                    <p className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest truncate leading-tight">
                       {obs.displayName}
                     </p>
                     {isAbnormal(obs.interpretation) && (
@@ -275,7 +275,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
                       {formatBiomarkerValue(obs.value.normalized ?? obs.value.raw, precisionProfile)}
                     </span>
                     {(obs.unit?.normalizedSymbol || obs.unit?.rawSymbol) && (
-                      <span className="text-[9px] font-bold text-gray-400 dark:text-dark-muted uppercase">
+                      <span className="text-[9px] font-bold text-muted-fg dark:text-dark-muted uppercase">
                         {formatUnit(obs.unit?.normalizedSymbol || obs.unit?.rawSymbol || '')}
                       </span>
                     )}
@@ -299,7 +299,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
                       />
                     </div>
                   ) : (
-                    <div className="h-8 flex items-center text-[9px] text-gray-400 dark:text-dark-muted italic">
+                    <div className="h-8 flex items-center text-[9px] text-muted-fg dark:text-dark-muted italic">
                       {t('biomarkers.single_reading')}
                     </div>
                   )}
@@ -316,7 +316,7 @@ const BiomarkerSummary: React.FC<Props> = ({ patientId }) => {
                 aria-label={t('common.open_x', { x: t('common.biomarker_trends') })}
                 className="rounded-xl border border-dashed border-gray-200 dark:border-dark-border p-3 flex flex-col items-center justify-center text-center hover:border-blue-300 hover:bg-blue-50/30 dark:hover:bg-blue-900/10 transition-all group"
               >
-                <span className="text-[10px] font-black text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-0.5">
+                <span className="text-[10px] font-black text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-0.5">
                   +{trackedCount - MAX_TILES}
                 </span>
                 <ArrowUpRight className="w-3 h-3 text-blue-600 dark:text-blue-400 group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />

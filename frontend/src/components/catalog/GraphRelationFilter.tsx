@@ -107,7 +107,7 @@ export const GraphRelationFilter: React.FC<GraphRelationFilterProps> = ({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+      <span className="text-xs font-medium text-muted-fg">
         {t('catalogs.graph_relations', 'Relations')}:
       </span>
       {groups.map((g) => (
@@ -122,7 +122,7 @@ export const GraphRelationFilter: React.FC<GraphRelationFilterProps> = ({
                 title={`${r.label}${isHidden ? ' (hidden)' : ''}`}
                 className={`flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full border transition-all ${
                   isHidden
-                    ? 'border-gray-200 dark:border-gray-600 text-gray-300 dark:text-gray-600 opacity-40 line-through hover:opacity-70'
+                    ? 'border-gray-200 dark:border-gray-600 text-muted-fg opacity-40 line-through hover:opacity-70'
                     : 'text-white border-transparent hover:brightness-110'
                 }`}
                 style={!isHidden ? { backgroundColor: color } : undefined}

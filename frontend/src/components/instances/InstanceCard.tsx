@@ -166,12 +166,12 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
       <div
         className={`flex items-center gap-3 rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-900/10 px-4 py-3 ${className}`}
       >
-        <AlertCircle className="w-5 h-5 text-amber-500 shrink-0" />
+        <AlertCircle className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 truncate">
             {fallbackLabel}
           </p>
-          <p className="text-[11px] text-amber-600 dark:text-amber-400">
+          <p className="text-[11px] text-amber-700 dark:text-amber-400">
             {t('instances.card_unavailable', 'Record unavailable')}
           </p>
         </div>
@@ -179,7 +179,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
           <button
             type="button"
             onClick={onRemove}
-            className="p-1 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
+            className="p-1 rounded-full text-muted-fg hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
             title={t('common.remove', 'Remove')}
           >
             <X className="w-3.5 h-3.5" />
@@ -208,7 +208,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
         {/* Body */}
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-500">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-blue-600">
               {t(`instances.type_${row.type}`, row.type)}
             </span>
           {row.status && (
@@ -224,7 +224,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
             </span>
           )}
             {relDate && (
-              <span className="inline-flex items-center gap-0.5 text-[11px] text-gray-400">
+              <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-fg">
                 <Calendar className="w-3 h-3" /> {relDate}
               </span>
             )}
@@ -233,7 +233,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
           {safeText(row.label)}
         </p>
         {row.subtitle && (
-          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">
+          <p className="text-xs text-muted-fg truncate mt-0.5">
             {toPlainText(safeText(row.subtitle))}
           </p>
         )}
@@ -242,7 +242,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
               {row.badges.map((b, i) => (
               <span
                 key={i}
-                className="text-[10px] font-bold uppercase tracking-wide rounded-sm px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400"
+                className="text-[10px] font-bold uppercase tracking-wide rounded-sm px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-muted-fg"
                 style={
                   b.color
                     ? { backgroundColor: `${b.color}1a`, color: b.color }
@@ -263,7 +263,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
             <button
               type="button"
               onClick={() => setDetailOpen(true)}
-              className="p-1.5 text-gray-400 hover:text-blue-500"
+              className="p-1.5 text-muted-fg hover:text-blue-500"
               title={t('instances.open_in_domain', 'Open in domain view')}
               aria-label={t('instances.open_in_domain', 'Open in domain view')}
             >
@@ -274,7 +274,7 @@ export const InstanceCard: React.FC<InstanceCardProps> = ({
             <button
               type="button"
               onClick={onRemove}
-              className="p-1 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
+              className="p-1 rounded-full text-muted-fg hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
               title={t('common.remove', 'Remove')}
             >
               <X className="w-3.5 h-3.5" />

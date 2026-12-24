@@ -89,7 +89,7 @@ const StorageStatusPage: React.FC = () => {
           'storage_status.description',
           'Read-only deployment facts for object storage.',
         )}
-        icon={<HardDrive className="h-8 w-8 text-blue-500" />}
+        icon={<HardDrive className="h-8 w-8 text-blue-600 dark:text-blue-400" />}
       />
       <section
         className="rounded-xl border border-gray-200 bg-white p-5 dark:border-dark-border dark:bg-dark-surface"
@@ -97,7 +97,7 @@ const StorageStatusPage: React.FC = () => {
       >
         <header className="flex flex-wrap items-start gap-2">
           <div className="min-w-0 flex-1">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-fg">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-dark-text">
               {t('storage_status.title', 'Storage status')}
               {data ? (
                 <Badge variant="outline" className="font-mono">
@@ -105,7 +105,7 @@ const StorageStatusPage: React.FC = () => {
                 </Badge>
               ) : null}
             </h2>
-            <p className="mt-1 text-xs text-gray-500 dark:text-dark-muted">
+            <p className="mt-1 text-xs text-muted-fg dark:text-dark-muted">
               {t(
                 'storage_status.read_only_description',
                 'Read-only deployment facts. Credentials live in the environment and switching backends is a verified migration, not a settings save.',
@@ -117,14 +117,14 @@ const StorageStatusPage: React.FC = () => {
         <div className="mt-4 space-y-3">
           {loading ? (
             <p
-              className="text-xs text-gray-500 dark:text-dark-muted"
+              className="text-xs text-muted-fg dark:text-dark-muted"
               role="status"
             >
               {t('storage_status.loading', 'Reading deployment storage status…')}
             </p>
           ) : null}
           {error ? (
-            <p className="text-xs text-red-600 dark:text-red-400" role="alert">
+            <p className="text-xs text-red-700 dark:text-red-400" role="alert">
               {error}
             </p>
           ) : null}
@@ -132,13 +132,13 @@ const StorageStatusPage: React.FC = () => {
             <>
               <dl className="divide-y divide-gray-200 rounded-md border border-gray-200 text-xs dark:divide-dark-border dark:border-dark-border">
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.backend', 'Backend')}
                   </dt>
                   <dd className="font-mono">{data.backend}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.target', 'Bucket / container')}
                   </dt>
                   <dd className="truncate font-mono">
@@ -149,7 +149,7 @@ const StorageStatusPage: React.FC = () => {
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.prefix', 'Key prefix')}
                   </dt>
                   <dd className="truncate font-mono">
@@ -157,13 +157,13 @@ const StorageStatusPage: React.FC = () => {
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.location', 'Region / endpoint')}
                   </dt>
                   <dd className="truncate text-right font-mono">{location}</dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.sse', 'Encryption')}
                   </dt>
                   <dd className="font-mono">
@@ -173,7 +173,7 @@ const StorageStatusPage: React.FC = () => {
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.max_object', 'Max object size')}
                   </dt>
                   <dd className="font-mono">
@@ -183,7 +183,7 @@ const StorageStatusPage: React.FC = () => {
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <dt className="text-gray-500 dark:text-dark-muted">
+                  <dt className="text-muted-fg dark:text-dark-muted">
                     {t('storage_status.presign_ttl', 'Presign TTL')}
                   </dt>
                   <dd className="font-mono">
@@ -212,7 +212,7 @@ const StorageStatusPage: React.FC = () => {
                 onTest={() => void load(true)}
                 disabled={loading || testing}
               />
-              <p className="text-xs text-gray-500 dark:text-dark-muted">
+              <p className="text-xs text-muted-fg dark:text-dark-muted">
                 {t(
                   'storage_status.read_only',
                   'Read-only. A backend switch runs migrate-objects; it is never a save button.',

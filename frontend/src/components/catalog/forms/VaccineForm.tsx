@@ -114,7 +114,7 @@ export const VaccineForm: React.FC<CatalogItemFormProps> = ({
       {/* Dose Schedule */}
       <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-900/40 p-3 space-y-3">
         <div className="flex items-center gap-2">
-          <Syringe className="w-4 h-4 text-blue-500" />
+          <Syringe className="w-4 h-4 text-blue-600" />
           <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">
             {t('catalogs.field_dose_schedule', 'Dose Schedule')}
           </p>

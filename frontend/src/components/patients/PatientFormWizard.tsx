@@ -198,7 +198,7 @@ export const PatientFormWizard: React.FC<PatientFormWizardProps> = ({
                 onClick={() => idx === 0 || canProceedStep0 || patient ? setActiveStep(idx) : null}
                 disabled={idx > 0 && !canProceedStep0 && !patient}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                  isActive ? 'bg-blue-600 text-white' : isPast ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-gray-100 text-gray-400 dark:bg-dark-border'
+                  isActive ? 'bg-blue-600 text-white' : isPast ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-gray-100 text-muted-fg dark:bg-dark-border'
                 } ${idx > 0 && !canProceedStep0 && !patient ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 {isPast ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
@@ -211,7 +211,7 @@ export const PatientFormWizard: React.FC<PatientFormWizardProps> = ({
 
       {/* Error */}
       {error && (
-        <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/40 text-red-600 dark:text-red-400 text-sm rounded-xl">
+        <div className="mx-6 mt-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/40 text-red-700 dark:text-red-400 text-sm rounded-xl">
           {error}
         </div>
       )}
@@ -234,7 +234,7 @@ export const PatientFormWizard: React.FC<PatientFormWizardProps> = ({
         <button
           type="button"
           onClick={activeStep === 0 ? onClose : goPrev}
-          className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-700 dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border/50"
+          className="px-4 py-2 text-sm font-semibold text-muted-fg hover:text-gray-700 dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border/50"
         >
           {activeStep === 0 ? t('common.cancel') : (<><ChevronLeft className="w-4 h-4 inline mr-1" />{t('setup.previous')}</>)}
         </button>
@@ -255,7 +255,7 @@ export const PatientFormWizard: React.FC<PatientFormWizardProps> = ({
               type="button"
               onClick={handleSave}
               disabled={saving || (activeStep === 0 && !canProceedStep0)}
-              className="px-4 py-2 text-sm font-semibold text-gray-500 hover:text-gray-700 dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border/50"
+              className="px-4 py-2 text-sm font-semibold text-muted-fg hover:text-gray-700 dark:text-dark-muted rounded-xl hover:bg-gray-100 dark:hover:bg-dark-border/50"
             >
               {t('patient_form.skip_finish', 'Skip & finish')}
             </button>
@@ -265,7 +265,7 @@ export const PatientFormWizard: React.FC<PatientFormWizardProps> = ({
               type="button"
               onClick={handleSave}
               disabled={saving || (activeStep === 0 && !canProceedStep0)}
-              className="px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50 inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-green-700 text-white rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50 inline-flex items-center gap-1.5"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               {patient ? t('common.save') : t('patients.create_patient')}
@@ -326,7 +326,7 @@ const ContactInfoStep: React.FC<{ draft: DraftState; patch: (p: Partial<DraftSta
       {/* Address */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-gray-400">{t('patient_form.address', 'Address')}</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wide text-muted-fg">{t('patient_form.address', 'Address')}</h4>
           <button type="button" onClick={() => patch({ addresses: [...draft.addresses, {}] })} className="text-xs font-semibold text-blue-600">+ {t('patient_form.add', 'Add')}</button>
         </div>
         {draft.addresses.map((a, i) => (
@@ -336,7 +336,7 @@ const ContactInfoStep: React.FC<{ draft: DraftState; patch: (p: Partial<DraftSta
             <SetupField label="Postal code"><SetupInput value={a.postalCode ?? ''} onChange={(e) => patchAddr(i, 'postalCode', e.target.value)} /></SetupField>
             <SetupField label="Country"><SetupInput value={a.country ?? ''} onChange={(e) => patchAddr(i, 'country', e.target.value)} /></SetupField>
             {draft.addresses.length > 1 && (
-              <button type="button" onClick={() => patch({ addresses: draft.addresses.filter((_, idx) => idx !== i) })} className="text-xs text-red-400 hover:text-red-600 self-end">Remove</button>
+              <button type="button" onClick={() => patch({ addresses: draft.addresses.filter((_, idx) => idx !== i) })} className="text-xs text-red-700 dark:text-red-400 hover:text-red-600 self-end">Remove</button>
             )}
           </div>
         ))}
@@ -345,7 +345,7 @@ const ContactInfoStep: React.FC<{ draft: DraftState; patch: (p: Partial<DraftSta
       {/* Telecom */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-gray-400">{t('patient_form.phone_email', 'Phone & email')}</h4>
+          <h4 className="text-xs font-bold uppercase tracking-wide text-muted-fg">{t('patient_form.phone_email', 'Phone & email')}</h4>
           <button type="button" onClick={() => patch({ telecom: [...draft.telecom, {}] })} className="text-xs font-semibold text-blue-600">+ {t('patient_form.add', 'Add')}</button>
         </div>
         {draft.telecom.map((tc, i) => (
@@ -358,7 +358,7 @@ const ContactInfoStep: React.FC<{ draft: DraftState; patch: (p: Partial<DraftSta
             </SetupField>
             <SetupField label="Value"><SetupInput value={tc.value ?? ''} onChange={(e) => patchTel(i, 'value', e.target.value)} placeholder="+30 ..." /></SetupField>
             {draft.telecom.length > 1 && (
-              <button type="button" onClick={() => patch({ telecom: draft.telecom.filter((_, idx) => idx !== i) })} className="text-xs text-red-400 hover:text-red-600 pb-2.5">✕</button>
+              <button type="button" onClick={() => patch({ telecom: draft.telecom.filter((_, idx) => idx !== i) })} className="text-xs text-red-700 dark:text-red-400 hover:text-red-600 pb-2.5">✕</button>
             )}
           </div>
         ))}
@@ -366,7 +366,7 @@ const ContactInfoStep: React.FC<{ draft: DraftState; patch: (p: Partial<DraftSta
 
       {/* Emergency contact */}
       <div>
-        <h4 className="text-xs font-bold uppercase tracking-wide text-gray-400 mb-2">{t('patient_form.emergency_contact', 'Emergency contact')}</h4>
+        <h4 className="text-xs font-bold uppercase tracking-wide text-muted-fg mb-2">{t('patient_form.emergency_contact', 'Emergency contact')}</h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <SetupField label="Name"><SetupInput value={draft.emergency.name ?? ''} onChange={(e) => patchEmerg('name', e.target.value)} /></SetupField>
           <SetupField label="Relationship"><SetupInput value={draft.emergency.relationship ?? ''} onChange={(e) => patchEmerg('relationship', e.target.value)} placeholder="Spouse" /></SetupField>

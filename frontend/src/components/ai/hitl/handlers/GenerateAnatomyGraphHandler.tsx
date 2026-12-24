@@ -115,7 +115,7 @@ export function renderAnatomyGraphSummary(task: TaskInfo): React.ReactNode {
             key={i}
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border text-[10px] font-bold text-gray-600 dark:text-dark-text"
           >
-            <c.icon className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+            <c.icon className="w-2.5 h-2.5 text-indigo-600 dark:text-indigo-400" />
             <span className="truncate max-w-[160px]">{c.label}</span>
           </span>
         ))
@@ -155,19 +155,19 @@ const AnatomyOutcomeDetail: React.FC<{ task: TaskInfo }> = ({ task }) => {
       <div className="flex flex-wrap gap-1.5 mt-2 pt-2 border-t border-gray-100 dark:border-dark-border">
         {nodeTotal > 0 && (
           <button type="button" onClick={() => setView('nodes')} className={chipBtn}>
-            <Network className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+            <Network className="w-2.5 h-2.5 text-indigo-600 dark:text-indigo-400" />
             <span>{nodeTotal} {t('ai_chat.hitl.generate_anatomy_graph.nodes', 'Nodes')}</span>
           </button>
         )}
         {edgeTotal > 0 && (
           <button type="button" onClick={() => setView('edges')} className={chipBtn}>
-            <Share2 className="w-2.5 h-2.5 text-indigo-500 dark:text-indigo-400" />
+            <Share2 className="w-2.5 h-2.5 text-indigo-600 dark:text-indigo-400" />
             <span>{edgeTotal} {t('ai_chat.hitl.generate_anatomy_graph.edges', 'Edges')}</span>
           </button>
         )}
         {errors > 0 && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-900/20 text-[10px] font-bold text-rose-600 dark:text-rose-400">
-            <AlertTriangle className="w-2.5 h-2.5 text-rose-500" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-900/20 text-[10px] font-bold text-rose-700 dark:text-rose-400">
+            <AlertTriangle className="w-2.5 h-2.5 text-rose-700 dark:text-rose-400" />
             <span>{errors} errors</span>
           </span>
         )}
@@ -181,7 +181,7 @@ const AnatomyOutcomeDetail: React.FC<{ task: TaskInfo }> = ({ task }) => {
         icon={Network}
       >
         {nodes.length === 0 ? (
-          <p className="text-xs text-gray-400">{t('ai_chat.hitl.generate_anatomy_graph.empty', 'No items.')}</p>
+          <p className="text-xs text-muted-fg">{t('ai_chat.hitl.generate_anatomy_graph.empty', 'No items.')}</p>
         ) : (
           <ul className="space-y-1.5">
             {nodes.map((n, i) => (
@@ -190,10 +190,10 @@ const AnatomyOutcomeDetail: React.FC<{ task: TaskInfo }> = ({ task }) => {
                   {n.name || n.slug}
                 </span>
                 {n.slug && n.slug !== n.name && (
-                  <span className="text-gray-400 dark:text-dark-muted truncate">/{n.slug}</span>
+                  <span className="text-muted-fg dark:text-dark-muted truncate">/{n.slug}</span>
                 )}
                 {n.class_concept_slug && (
-                  <span className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-dark-bg text-[10px] font-bold text-gray-500 dark:text-dark-muted truncate">
+                  <span className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-dark-bg text-[10px] font-bold text-muted-fg dark:text-dark-muted truncate">
                     {n.class_concept_slug}
                   </span>
                 )}
@@ -211,15 +211,15 @@ const AnatomyOutcomeDetail: React.FC<{ task: TaskInfo }> = ({ task }) => {
         icon={Share2}
       >
         {edges.length === 0 ? (
-          <p className="text-xs text-gray-400">{t('ai_chat.hitl.generate_anatomy_graph.empty', 'No items.')}</p>
+          <p className="text-xs text-muted-fg">{t('ai_chat.hitl.generate_anatomy_graph.empty', 'No items.')}</p>
         ) : (
           <ul className="space-y-1.5">
             {edges.map((e, i) => (
               <li key={`${e.source_slug}-${e.target_slug}-${e.relation_type}-${i}`} className="flex items-center gap-2 text-xs min-w-0">
                 <span className="font-semibold text-gray-800 dark:text-dark-text truncate">{e.source_slug}</span>
-                <ArrowRight className="w-3 h-3 text-gray-400 shrink-0" />
+                <ArrowRight className="w-3 h-3 text-muted-fg shrink-0" />
                 <span className="font-semibold text-gray-800 dark:text-dark-text truncate">{e.target_slug}</span>
-                <span className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-dark-bg text-[10px] font-bold text-gray-500 dark:text-dark-muted truncate shrink-0">
+                <span className="ml-auto inline-flex items-center px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-dark-bg text-[10px] font-bold text-muted-fg dark:text-dark-muted truncate shrink-0">
                   {RELATION_LABELS[e.relation_type] ?? e.relation_type}
                 </span>
               </li>
@@ -503,7 +503,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
         </div>
 
         {generating && (
-          <div className="flex items-center gap-2 text-[12px] text-gray-500 dark:text-dark-muted py-8 justify-center">
+          <div className="flex items-center gap-2 text-[12px] text-muted-fg dark:text-dark-muted py-8 justify-center">
             <RefreshCw className="w-4 h-4 animate-spin" />
             <span>
               {t('ai_chat.hitl.generate_anatomy_graph.generating', 'Generating anatomy graph…')}
@@ -512,14 +512,14 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
         )}
 
         {!generating && !draft && !genError && (
-          <div className="text-[12px] text-gray-500 dark:text-dark-muted py-8 text-center">
+          <div className="text-[12px] text-muted-fg dark:text-dark-muted py-8 text-center">
             {t('ai_chat.hitl.generate_anatomy_graph.empty', 'No graph generated yet.')}
           </div>
         )}
 
         {!generating && !draft && genError && (
           <div className="flex flex-col items-center gap-3 py-8">
-            <span className="text-[12px] text-gray-500 dark:text-dark-muted">
+            <span className="text-[12px] text-muted-fg dark:text-dark-muted">
               {t('ai_chat.hitl.generate_anatomy_graph.retry_hint', 'Generation failed. You can retry.')}
             </span>
             <button
@@ -543,7 +543,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
                 className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${
                   view === 'graph'
                     ? 'bg-white dark:bg-dark-bg text-indigo-600 dark:text-indigo-400 shadow-xs'
-                    : 'text-gray-500 dark:text-dark-muted'
+                    : 'text-muted-fg dark:text-dark-muted'
                 }`}
               >
                 {t('ai_chat.hitl.generate_anatomy_graph.view_graph', 'Graph')}
@@ -554,14 +554,14 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
                 className={`px-3 py-1 text-[11px] font-bold rounded-md transition-colors ${
                   view === 'table'
                     ? 'bg-white dark:bg-dark-bg text-indigo-600 dark:text-indigo-400 shadow-xs'
-                    : 'text-gray-500 dark:text-dark-muted'
+                    : 'text-muted-fg dark:text-dark-muted'
                 }`}
               >
                 {t('ai_chat.hitl.generate_anatomy_graph.view_table', 'Table')}
               </button>
             </div>
             {/* Legend */}
-            <div className="flex items-center gap-4 text-[10px] text-gray-400">
+            <div className="flex items-center gap-4 text-[10px] text-muted-fg">
               <span className="flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: NEW_NODE_COLOR }} />
                 {t('ai_chat.hitl.generate_anatomy_graph.legend_new', 'New')}
@@ -596,9 +596,9 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
             {/* Nodes table */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h4 className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+                <h4 className="text-[11px] font-bold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                   {t('ai_chat.hitl.generate_anatomy_graph.nodes', 'Nodes')}{' '}
-                  <span className="text-gray-400">({draft.nodes.length})</span>
+                  <span className="text-muted-fg">({draft.nodes.length})</span>
                 </h4>
                 <button
                   type="button"
@@ -610,7 +610,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
                 </button>
               </div>
               <div className="space-y-1.5">
-                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wide text-gray-400 dark:text-dark-muted">
+                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                   <span>{t('ai_chat.hitl.generate_anatomy_graph.slug', 'Slug')}</span>
                   <span>{t('ai_chat.hitl.generate_anatomy_graph.name', 'Name')}</span>
                   <span>{t('ai_chat.hitl.generate_anatomy_graph.class', 'Class')}</span>
@@ -639,7 +639,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
                     <button
                       type="button"
                       onClick={() => removeNode(i)}
-                      className="p-1 text-gray-400 hover:text-rose-500 transition-colors"
+                      className="p-1 text-muted-fg hover:text-rose-500 transition-colors"
                       title={t('common.delete', 'Delete')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -652,9 +652,9 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
             {/* Edges table */}
             <div>
               <div className="flex items-center justify-between mb-2">
-                <h4 className="text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-dark-muted">
+                <h4 className="text-[11px] font-bold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                   {t('ai_chat.hitl.generate_anatomy_graph.edges', 'Edges')}{' '}
-                  <span className="text-gray-400">({draft.edges.length})</span>
+                  <span className="text-muted-fg">({draft.edges.length})</span>
                 </h4>
                 <button
                   type="button"
@@ -666,14 +666,14 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
                 </button>
               </div>
               <div className="space-y-1.5">
-                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wide text-gray-400 dark:text-dark-muted">
+                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-1.5 px-1 text-[10px] font-bold uppercase tracking-wide text-muted-fg dark:text-dark-muted">
                   <span>{t('ai_chat.hitl.generate_anatomy_graph.source', 'Source')}</span>
                   <span>{t('ai_chat.hitl.generate_anatomy_graph.target', 'Target')}</span>
                   <span>{t('ai_chat.hitl.generate_anatomy_graph.relation', 'Relation')}</span>
                   <span />
                 </div>
                 {draft.edges.length === 0 && (
-                  <p className="text-[11px] text-gray-400 px-1">
+                  <p className="text-[11px] text-muted-fg px-1">
                     {t('ai_chat.hitl.generate_anatomy_graph.no_edges', 'No edges.')}
                   </p>
                 )}
@@ -707,7 +707,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
                     <button
                       type="button"
                       onClick={() => removeEdge(i)}
-                      className="p-1 text-gray-400 hover:text-rose-500 transition-colors"
+                      className="p-1 text-muted-fg hover:text-rose-500 transition-colors"
                       title={t('common.delete', 'Delete')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -727,7 +727,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
           type="button"
           onClick={handleReject}
           disabled={submitting}
-          className="px-5 py-2.5 text-sm font-bold text-rose-600 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-5 py-2.5 text-sm font-bold text-rose-700 hover:text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {t('ai_chat.hitl.reject', 'Reject')}
         </button>
@@ -736,7 +736,7 @@ export const GenerateAnatomyGraphHandler: React.FC<HitlHandlerProps> = ({
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-5 py-2.5 text-sm font-bold text-gray-500 hover:text-gray-700 dark:text-dark-muted transition-colors disabled:opacity-50"
+            className="px-5 py-2.5 text-sm font-bold text-muted-fg hover:text-gray-700 dark:text-dark-muted transition-colors disabled:opacity-50"
           >
             {t('common.cancel', 'Cancel')}
           </button>

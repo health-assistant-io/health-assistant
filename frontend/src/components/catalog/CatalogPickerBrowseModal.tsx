@@ -213,7 +213,7 @@ export function useCatalogPickerBrowse({
       if (!item) {
         return (
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="w-20 shrink-0 text-[10px] font-bold uppercase tracking-wide text-blue-500">
+            <span className="w-20 shrink-0 text-[10px] font-bold uppercase tracking-wide text-blue-600">
               {option.category}
             </span>
             <span className="min-w-0 flex-1 truncate">
@@ -234,12 +234,12 @@ export function useCatalogPickerBrowse({
               <Highlight text={itemLabel(item)} term={rowCtx.search} />
             </span>
             {desc ? (
-              <span className="mt-1 block line-clamp-2 text-xs leading-snug text-gray-500 dark:text-gray-400">
+              <span className="mt-1 block line-clamp-2 text-xs leading-snug text-muted-fg">
                 <Highlight text={desc} term={rowCtx.search} />
               </span>
             ) : null}
             {(updated || relCount !== null) && (
-              <span className="mt-1.5 block text-[11px] text-gray-400">
+              <span className="mt-1.5 block text-[11px] text-muted-fg">
                 {updated && (
                   <>
                     {t('catalogs.updated_ago', 'Updated')} {updated}
@@ -290,7 +290,7 @@ export function useCatalogPickerBrowse({
             className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium ${
               viewMode === 'list'
                 ? 'bg-blue-600 text-white'
-                : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
           >
             <List className="h-3.5 w-3.5" />
@@ -302,7 +302,7 @@ export function useCatalogPickerBrowse({
             className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium ${
               viewMode === 'graph'
                 ? 'bg-blue-600 text-white'
-                : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
           >
             <GitBranch className="h-3.5 w-3.5" />
@@ -358,7 +358,7 @@ export function useCatalogPickerBrowse({
                     className={`px-2.5 py-1.5 text-xs font-medium ${
                       scope === opt.v
                         ? 'bg-blue-600 text-white'
-                        : 'text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        : 'text-muted-fg dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                     }`}
                   >
                     {t(opt.k, opt.f)}
@@ -374,7 +374,7 @@ export function useCatalogPickerBrowse({
                   ctx.onSearchChange('');
                   pickerFilter.clearAll();
                 }}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-300 dark:hover:bg-red-900/20"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-fg hover:bg-red-50 hover:text-red-600 dark:text-gray-300 dark:hover:bg-red-900/20"
               >
                 <X className="h-3.5 w-3.5" />
                 {t('common.clear_filters', 'Clear filters')}
@@ -398,11 +398,11 @@ export function useCatalogPickerBrowse({
           </div>
           {allHint ? (
             <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-              <Search className="mb-2 h-8 w-8 text-gray-300 dark:text-gray-600" />
+              <Search className="mb-2 h-8 w-8 text-muted-fg" />
               <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                 {t('catalogs.picker_all_hint_title', 'Search across all catalogs')}
               </p>
-              <p className="mt-1 text-xs text-gray-400">
+              <p className="mt-1 text-xs text-muted-fg">
                 {t(
                   'catalogs.picker_all_hint',
                   'Type at least 2 characters, or pick a specific catalog type to browse it.',

@@ -14,12 +14,12 @@ interface Props {
 }
 
 const TONE_CLASSES: Record<string, { ring: string; chip: string; icon: string }> = {
-  indigo: { ring: 'border-indigo-200 dark:border-indigo-500/30', chip: 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300', icon: 'text-indigo-500' },
-  blue: { ring: 'border-blue-200 dark:border-blue-500/30', chip: 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300', icon: 'text-blue-500' },
-  emerald: { ring: 'border-emerald-200 dark:border-emerald-500/30', chip: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-300', icon: 'text-emerald-500' },
-  amber: { ring: 'border-amber-200 dark:border-amber-500/30', chip: 'bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-300', icon: 'text-amber-500' },
-  rose: { ring: 'border-rose-200 dark:border-rose-500/30', chip: 'bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300', icon: 'text-rose-500' },
-  gray: { ring: 'border-gray-200 dark:border-dark-border', chip: 'bg-gray-100 dark:bg-dark-bg text-gray-500 dark:text-dark-muted', icon: 'text-gray-400' },
+  indigo: { ring: 'border-indigo-200 dark:border-indigo-500/30', chip: 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-300', icon: 'text-indigo-600' },
+  blue: { ring: 'border-blue-200 dark:border-blue-500/30', chip: 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300', icon: 'text-blue-600' },
+  emerald: { ring: 'border-emerald-200 dark:border-emerald-500/30', chip: 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300', icon: 'text-emerald-700' },
+  amber: { ring: 'border-amber-200 dark:border-amber-500/30', chip: 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300', icon: 'text-amber-700' },
+  rose: { ring: 'border-rose-200 dark:border-rose-500/30', chip: 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300', icon: 'text-rose-700' },
+  gray: { ring: 'border-gray-200 dark:border-dark-border', chip: 'bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-muted', icon: 'text-muted-fg' },
 };
 
 export const HitlTaskCard: React.FC<Props> = ({ task, sessionId, onResolved }) => {
@@ -41,7 +41,7 @@ export const HitlTaskCard: React.FC<Props> = ({ task, sessionId, onResolved }) =
             {t('ai_chat.hitl.unknown_title', 'Unsupported action')}
           </span>
         </div>
-        <p className="mt-1 opacity-80">
+        <p className="mt-1">
           {t('ai_chat.hitl.unknown_desc', {
             defaultValue: 'An action of type "{{type}}" was proposed but is not supported in this view.',
             type: task.task_type,
@@ -72,7 +72,7 @@ export const HitlTaskCard: React.FC<Props> = ({ task, sessionId, onResolved }) =
         <div className="flex items-center gap-3">
           <StatusIcon className={`w-4 h-4 shrink-0 ${tone.icon}`} />
           <div className="min-w-0 flex-1">
-            <div className="text-[9px] font-black uppercase tracking-[0.2em] opacity-60">
+            <div className="text-[9px] font-black uppercase tracking-[0.2em]">
               {t(statusMeta.labelKey)}
             </div>
             <div className="text-xs font-bold text-gray-800 dark:text-dark-text truncate">{label}</div>
@@ -81,7 +81,7 @@ export const HitlTaskCard: React.FC<Props> = ({ task, sessionId, onResolved }) =
         {hasDetail && (
           <div className="min-w-0">
             {errorMsg ? (
-              <div className="flex items-start gap-1.5 mt-2 pt-2 border-t border-gray-100 dark:border-dark-border text-[10px] text-rose-600 dark:text-rose-400">
+              <div className="flex items-start gap-1.5 mt-2 pt-2 border-t border-gray-100 dark:border-dark-border text-[10px] text-rose-700 dark:text-rose-400">
                 <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
                 <span className="wrap-break-word">{errorMsg}</span>
               </div>
@@ -145,7 +145,7 @@ export const HitlTaskCard: React.FC<Props> = ({ task, sessionId, onResolved }) =
             </div>
           ) : (
             <>
-              <div className="hitl-hint text-[11px] text-gray-500 dark:text-dark-muted leading-relaxed">
+              <div className="hitl-hint text-[11px] text-muted-fg dark:text-dark-muted leading-relaxed">
                 {t('ai_chat.hitl.review_hint', {
                   defaultValue: 'Review the AI-prepared draft and edit before saving.',
                 })}
@@ -156,7 +156,7 @@ export const HitlTaskCard: React.FC<Props> = ({ task, sessionId, onResolved }) =
                 <button
                   type="button"
                   onClick={handleReject}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                   <span>{t('ai_chat.hitl.reject', 'Reject')}</span>

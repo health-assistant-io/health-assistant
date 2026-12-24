@@ -55,10 +55,10 @@ export const ClassBadge: React.FC<{
 
   if (!label) return null;
 
-  const cls = `inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${
+  const cls = `inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide text-fg ${
     onClick ? 'cursor-pointer ring-1 ring-inset ring-transparent hover:ring-current' : ''
   }`;
-  const style = { backgroundColor: `${color}1a`, color, ...(active ? { boxShadow: `inset 0 0 0 2px ${color}` } : {}) };
+  const style = { backgroundColor: `${color}1a`, ...(active ? { boxShadow: `inset 0 0 0 2px ${color}` } : {}) };
   if (onClick && value) {
     return (
       <button type="button" onClick={() => onClick(value)} className={cls} style={style} title={value}>
@@ -283,7 +283,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                 className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
                   activeSort
                     ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
+                    : 'text-muted-fg hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'
                 }`}
               >
                 <Icon className="w-3 h-3" />
@@ -292,7 +292,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
             );
           })}
         </div>
-        <span className="text-[11px] text-gray-400 shrink-0">
+        <span className="text-[11px] text-muted-fg shrink-0">
           {items.length === total
             ? `${total} ${t('catalogs.total', 'total')}`
             : t('catalogs.count_of', { count: items.length, total, defaultValue: `${items.length} of ${total}` })}
@@ -347,11 +347,11 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
         <div className="flex flex-col items-center justify-center py-14 px-4 text-center">
           {hasActiveFilters ? (
             <>
-              <SearchX className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+              <SearchX className="w-8 h-8 text-muted-fg mb-2" />
               <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                 {t('catalogs.no_matches', 'No matches')}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-fg mt-1">
                 {t('catalogs.no_matches_hint', 'Try adjusting your search or filters.')}
               </p>
               {onClearFilters && (
@@ -365,11 +365,11 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
             </>
           ) : (
             <>
-              <Inbox className="w-8 h-8 text-gray-300 dark:text-gray-600 mb-2" />
+              <Inbox className="w-8 h-8 text-muted-fg mb-2" />
               <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
                 {t('catalogs.empty_title', 'No items yet')}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-muted-fg mt-1">
                 {t('catalogs.empty_hint', 'Use the New button to create one.')}
               </p>
             </>
@@ -409,12 +409,12 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                     <Highlight text={itemLabel(item)} term={searchTerm} />
                   </span>
                   {desc ? (
-                    <span className="block text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-snug mt-1">
+                    <span className="block text-xs text-muted-fg line-clamp-2 leading-snug mt-1">
                       <Highlight text={desc} term={searchTerm} />
                     </span>
                   ) : null}
                   {(updated || relCount !== null) && (
-                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-400">
+                    <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-fg">
                       {updated && <span className="whitespace-nowrap">{t('catalogs.updated_ago', 'Updated')} {updated}</span>}
                       {updated && relCount !== null && <span aria-hidden="true">·</span>}
                       {relCount !== null && (
@@ -448,7 +448,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                   {route && (
                     <a
                       href={route}
-                      className="p-1.5 text-gray-400 hover:text-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] rounded"
+                      className="p-1.5 text-muted-fg hover:text-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] rounded"
                       title={t('catalogs.open_in_domain', 'Open in domain view')}
                       aria-label={t('catalogs.open_in_domain', 'Open in domain view')}
                     >
@@ -495,7 +495,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                       <Highlight text={itemLabel(item)} term={searchTerm} />
                     </span>
                     {desc ? (
-                      <span className="block text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mt-1">
+                      <span className="block text-xs text-muted-fg line-clamp-2 mt-1">
                         <Highlight text={desc} term={searchTerm} />
                       </span>
                     ) : null}
@@ -520,7 +520,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                   </div>
                 </div>
                 <div className="flex items-end justify-between gap-2 pt-2 mt-1 border-t border-gray-100 dark:border-gray-700/60">
-                  <div className="flex items-center gap-2 text-[11px] text-gray-400 min-w-0">
+                  <div className="flex items-center gap-2 text-[11px] text-muted-fg min-w-0">
                     {updated && <span className="truncate whitespace-nowrap">{t('catalogs.updated_ago', 'Updated')} {updated}</span>}
                     {updated && relCount !== null && <span aria-hidden="true">·</span>}
                     {relCount !== null && (
@@ -533,7 +533,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({
                   {route && (
                     <a
                       href={route}
-                      className="p-1.5 text-gray-400 hover:text-blue-500 shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+                      className="p-1.5 text-muted-fg hover:text-blue-500 shrink-0 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
                       title={t('catalogs.open_in_domain', 'Open in domain view')}
                       aria-label={t('catalogs.open_in_domain', 'Open in domain view')}
                     >

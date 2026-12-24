@@ -169,7 +169,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
 
         {/* Depth stepper */}
         <div className="flex items-center gap-1.5 bg-gray-100 dark:bg-dark-bg rounded-lg px-1.5 py-1">
-          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 ml-1">
+          <span className="text-[10px] font-black uppercase tracking-widest text-muted-fg ml-1">
             {t('anatomy.graph_depth')}
           </span>
           <button
@@ -196,7 +196,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
       <div className="relative h-[58vh] rounded-xl overflow-hidden border border-gray-100 dark:border-dark-border bg-gray-50 dark:bg-dark-bg">
         {isLoading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 dark:bg-dark-surface/50 backdrop-blur-xs">
-            <Activity className="w-7 h-7 text-blue-500 animate-spin" />
+            <Activity className="w-7 h-7 text-blue-600 animate-spin" />
           </div>
         )}
 
@@ -222,7 +222,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
                 {selectedNode.name}
               </span>
               {selectedNode.id !== rootStructure.id && (
-                <span className="text-[9px] font-black uppercase tracking-wider text-gray-400 shrink-0">
+                <span className="text-[9px] font-black uppercase tracking-wider text-muted-fg shrink-0">
                   L{selectedNode.depth}
                 </span>
               )}
@@ -264,7 +264,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
                 title={anatomyCategoryLabel(t, { category: cat, name: cat })}
                 className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold transition-all ${
                   hidden
-                    ? 'bg-gray-100 dark:bg-dark-bg text-gray-300 dark:text-dark-border line-through'
+                    ? 'bg-gray-100 dark:bg-dark-bg text-muted-fg dark:text-dark-border line-through'
                     : 'bg-gray-100 dark:bg-dark-bg text-gray-600 dark:text-dark-muted'
                 }`}
               >
@@ -280,7 +280,7 @@ export const AnatomyGraphModal: React.FC<Props> = ({
             );
           })}
         </div>
-        <p className="text-[10px] text-gray-400 dark:text-dark-muted">
+        <p className="text-[10px] text-muted-fg dark:text-dark-muted">
           {t('anatomy.graph_inspect_hint')}
         </p>
       </div>

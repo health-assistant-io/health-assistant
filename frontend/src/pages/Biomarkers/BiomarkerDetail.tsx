@@ -247,7 +247,7 @@ const BiomarkerDetail: React.FC = () => {
   const subtitle = React.useMemo(() => (
     <div className="flex flex-col space-y-2">
       <div className="flex items-center flex-wrap gap-2">
-        <span className="px-3 py-1 bg-gray-100 dark:bg-dark-bg rounded-full text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-dark-muted border border-gray-200 dark:border-dark-border w-fit">
+        <span className="px-3 py-1 bg-gray-100 dark:bg-dark-bg rounded-full text-[10px] font-black uppercase tracking-widest text-muted-fg dark:text-dark-muted border border-gray-200 dark:border-dark-border w-fit">
           {biomarker?.class_concept_name || 'General'}
         </span>
         {biomarker?.is_telemetry ? (
@@ -256,7 +256,7 @@ const BiomarkerDetail: React.FC = () => {
             <span>Telemetry</span>
           </span>
         ) : (
-          <span className="flex items-center space-x-1 px-2.5 py-1 bg-slate-50 dark:bg-slate-900/20 text-slate-500 dark:text-slate-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-slate-200 dark:border-slate-800 w-fit" title={t('biomarkers.fhir_standard_hint')}>
+          <span className="flex items-center space-x-1 px-2.5 py-1 bg-slate-50 dark:bg-slate-900/20 text-slate-600 dark:text-slate-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-slate-200 dark:border-slate-800 w-fit" title={t('biomarkers.fhir_standard_hint')}>
             <Box className="w-3 h-3" />
             <span>FHIR</span>
           </span>
@@ -382,10 +382,10 @@ const BiomarkerDetail: React.FC = () => {
     return (
       <div className="max-w-3xl mx-auto py-20 text-center">
         <div className="w-20 h-20 bg-gray-50 dark:bg-dark-bg rounded-full flex items-center justify-center mx-auto mb-6">
-          <Activity className="w-10 h-10 text-gray-300" />
+          <Activity className="w-10 h-10 text-muted-fg" />
         </div>
         <h2 className="text-2xl font-bold text-gray-900 dark:text-dark-text">Biomarker Not Found</h2>
-        <p className="text-gray-500 mt-2">The metric you are looking for does not exist in our clinical catalog.</p>
+        <p className="text-muted-fg mt-2">The metric you are looking for does not exist in our clinical catalog.</p>
         <button
           onClick={() => navigate('/biomarkers')}
           className="mt-6 px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200/50 dark:shadow-none active:scale-95"
@@ -544,7 +544,7 @@ const BiomarkerDetail: React.FC = () => {
                           tabIndex={selected ? 0 : -1}
                           onClick={() => handleTabChange(tabItem.id)}
                           onKeyDown={(event) => handleTabKeyDown(event, tabItem.id)}
-                          className={`flex shrink-0 items-center space-x-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${selected ? 'bg-white dark:bg-dark-surface text-blue-700 dark:text-blue-300 shadow-xs' : 'text-gray-500 dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text'}`}
+                          className={`flex shrink-0 items-center space-x-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${selected ? 'bg-white dark:bg-dark-surface text-blue-700 dark:text-blue-300 shadow-xs' : 'text-muted-fg dark:text-dark-muted hover:text-gray-700 dark:hover:text-dark-text'}`}
                         >
                           <Icon className="w-3.5 h-3.5" />
                           <span>{tabItem.label}</span>

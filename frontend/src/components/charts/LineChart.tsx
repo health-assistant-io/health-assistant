@@ -294,7 +294,7 @@ const LineChart = React.memo(({
         <div className="absolute top-0 right-10 z-50 flex items-center space-x-2">
            <button 
             onClick={() => setZoomIndices(null)}
-            className="p-1.5 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-xs border border-gray-100 dark:border-dark-border rounded-lg shadow-xs text-gray-400 hover:text-blue-500 transition-all flex items-center space-x-1"
+            className="p-1.5 bg-white/80 dark:bg-dark-surface/80 backdrop-blur-xs border border-gray-100 dark:border-dark-border rounded-lg shadow-xs text-muted-fg hover:text-blue-500 transition-all flex items-center space-x-1"
             title="Reset Zoom"
           >
             <RefreshCw className="w-3 h-3" />
@@ -367,23 +367,23 @@ const LineChart = React.memo(({
                       <div className="bg-black/80 backdrop-blur-xs px-2 py-1.5 rounded-lg border border-white/10 shadow-xl flex flex-col items-center">
                         <div className="flex items-baseline space-x-1">
                           <p className="text-[10px] font-black text-white">{formatBiomarkerValue(dataObj[dataKey], precisionProfile)}</p>
-                          {unit && <p className="text-[8px] font-bold text-gray-400 uppercase">{unit}</p>}
+                          {unit && <p className="text-[8px] font-bold text-muted-fg uppercase">{unit}</p>}
                         </div>
                         {(dataObj.tooltipLabel || dataObj.name) && (
-                          <p className="text-[8px] font-medium text-gray-400 mt-0.5">{dataObj.tooltipLabel || dataObj.name}</p>
+                          <p className="text-[8px] font-medium text-muted-fg mt-0.5">{dataObj.tooltipLabel || dataObj.name}</p>
                         )}
                       </div>
                     );
                   } else {
                     return (
                       <div className={`p-3 rounded-xl shadow-xl flex flex-col space-y-1 ${isDark ? 'bg-dark-surface border border-dark-border text-dark-text' : 'bg-white border border-gray-100 text-gray-900'}`}>
-                        <p className="text-xs font-bold text-gray-500 mb-1">{dataObj.tooltipLabel || dataObj.name}</p>
+                        <p className="text-xs font-bold text-muted-fg mb-1">{dataObj.tooltipLabel || dataObj.name}</p>
                         <div className="flex items-baseline space-x-1.5">
                           <p className="text-lg font-black" style={{ color: color }}>{formatBiomarkerValue(dataObj[dataKey], precisionProfile)}</p>
-                          {unit && <p className="text-xs font-bold text-gray-400">{unit}</p>}
+                          {unit && <p className="text-xs font-bold text-muted-fg">{unit}</p>}
                         </div>
                         {showSpikes && dataObj.min_value !== undefined && dataObj.max_value !== undefined && (
-                          <div className="flex justify-between items-center text-[10px] font-medium text-gray-500 mt-2 pt-2 border-t border-gray-100 dark:border-dark-border">
+                          <div className="flex justify-between items-center text-[10px] font-medium text-muted-fg mt-2 pt-2 border-t border-gray-100 dark:border-dark-border">
                             <span>Min: <strong>{formatBiomarkerValue(dataObj.min_value, precisionProfile)}</strong></span>
                             <span>Max: <strong>{formatBiomarkerValue(dataObj.max_value, precisionProfile)}</strong></span>
                           </div>

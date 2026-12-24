@@ -286,7 +286,7 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
               placeholder="••••••••"
             />
             {confirmPassword && !passwordsMatch && (
-              <p className="mt-1 text-xs text-red-500">{t('auth.setup_passwords_mismatch')}</p>
+              <p className="mt-1 text-xs text-red-700 dark:text-red-400">{t('auth.setup_passwords_mismatch')}</p>
             )}
           </div>
 
@@ -304,7 +304,7 @@ function Setup({ onSignedIn, onAlreadyInitialized, embedded = false }: SetupProp
                 className="w-full px-4 py-2 border border-gray-300 dark:border-dark-border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-dark-border dark:text-dark-text font-mono"
                 placeholder="xxxx-xxxx"
               />
-              <p className="mt-1 text-xs text-gray-500 dark:text-dark-muted">
+              <p className="mt-1 text-xs text-muted-fg dark:text-dark-muted">
                 {tokenMode === 'env' && (
                   <>
                     {t('auth.setup_token_env_before')}<code>?token=…</code>{t('auth.setup_token_env_after')}

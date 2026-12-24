@@ -60,7 +60,7 @@ export function LayerSwitcher() {
             className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] ${
               active
                 ? 'bg-white dark:bg-dark-surface text-brand-navy dark:text-dark-text shadow-xs'
-                : 'text-gray-500 dark:text-dark-muted hover:text-gray-800 dark:hover:text-dark-text'
+                : 'text-muted-fg dark:text-dark-muted hover:text-gray-800 dark:hover:text-dark-text'
             }`}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden />

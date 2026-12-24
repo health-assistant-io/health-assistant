@@ -185,7 +185,7 @@ export function AddSourceWizard({
         'seed_sources.wizard.subtitle',
         'Choose where the pack comes from. Nothing changes the catalog until you review and approve it.',
       )}
-      headerIcon={<PackagePlus className="h-5 w-5 text-blue-500" />}
+      headerIcon={<PackagePlus className="h-5 w-5 text-blue-600" />}
       footer={
         <div className="flex justify-end gap-2">
           <Button
@@ -241,7 +241,7 @@ export function AddSourceWizard({
               </button>
             ))}
           </div>
-          <p className="text-xs text-gray-500 dark:text-dark-muted">
+          <p className="text-xs text-muted-fg dark:text-dark-muted">
             {t(KIND_HINT_KEYS[kind], KIND_HINTS[kind])}
           </p>
         </fieldset>
@@ -378,7 +378,7 @@ export function AddSourceWizard({
                 </button>
               ))}
             </div>
-            <p className="text-xs text-gray-500 dark:text-dark-muted">
+            <p className="text-xs text-muted-fg dark:text-dark-muted">
               {t(
                 'seed_sources.wizard.scope_hint',
                 'System sources are shared by all tenants; tenant overlays only extend your own tenant.',
@@ -393,7 +393,7 @@ export function AddSourceWizard({
               <CloudUpload className="h-4 w-4" aria-hidden />
               {t('seed_sources.wizard.first_pack', 'First pack (optional now)')}
             </div>
-            <p className="text-xs text-gray-500 dark:text-dark-muted">
+            <p className="text-xs text-muted-fg dark:text-dark-muted">
               {t(
                 'seed_sources.wizard.upload_hint',
                 'A full pack zip (manifest.json + items/) or a single item-file JSON. The parsed digest lands as a pending version.',

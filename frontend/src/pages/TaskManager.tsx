@@ -177,12 +177,12 @@ function TaskManager() {
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <span className="text-xs text-gray-500">{t('task_monitor.processing')}</span>
+              <span className="text-xs text-muted-fg">{t('task_monitor.processing')}</span>
               <span className="text-sm font-bold">{stats?.documents.by_status['processing'] || 0}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-xs text-gray-500">{t('task_monitor.stalled')}</span>
-              <span className="text-sm font-bold text-red-600">{stats?.documents.stalled || 0}</span>
+              <span className="text-xs text-muted-fg">{t('task_monitor.stalled')}</span>
+              <span className="text-sm font-bold text-red-700 dark:text-red-400">{stats?.documents.stalled || 0}</span>
             </div>
           </div>
         </div>
@@ -196,12 +196,12 @@ function TaskManager() {
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <span className="text-xs text-gray-500">{t('task_monitor.processing')}</span>
+              <span className="text-xs text-muted-fg">{t('task_monitor.processing')}</span>
               <span className="text-sm font-bold">{stats?.examinations.by_status['processing'] || 0}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-xs text-gray-500">{t('task_monitor.stalled')}</span>
-              <span className="text-sm font-bold text-red-600">{stats?.examinations.stalled || 0}</span>
+              <span className="text-xs text-muted-fg">{t('task_monitor.stalled')}</span>
+              <span className="text-sm font-bold text-red-700 dark:text-red-400">{stats?.examinations.stalled || 0}</span>
             </div>
           </div>
         </div>
@@ -209,18 +209,18 @@ function TaskManager() {
         <div className="bg-white dark:bg-dark-surface rounded-xl p-6 border border-gray-100 dark:border-dark-border">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center space-x-3">
-              <Clock className="w-5 h-5 text-amber-600" />
+              <Clock className="w-5 h-5 text-amber-700 dark:text-amber-400" />
               <h3 className="text-sm font-bold uppercase">{t('task_monitor.system_health')}</h3>
             </div>
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <span className="text-xs text-gray-500">{t('task_monitor.total_stalled')}</span>
-              <span className="text-sm font-bold text-red-600">
+              <span className="text-xs text-muted-fg">{t('task_monitor.total_stalled')}</span>
+              <span className="text-sm font-bold text-red-700 dark:text-red-400">
                 {(stats?.documents.stalled || 0) + (stats?.examinations.stalled || 0)}
               </span>
             </div>
-            <div className="text-xs text-gray-400 mt-2">
+            <div className="text-xs text-muted-fg mt-2">
               Tasks running {'>'} 10 minutes
             </div>
           </div>
@@ -230,7 +230,7 @@ function TaskManager() {
       {/* Filters */}
       <div className="flex items-center space-x-4 mb-6 bg-gray-50 dark:bg-dark-bg p-4 rounded-xl">
         <div className="flex items-center space-x-2">
-          <Filter className="w-4 h-4 text-gray-400" />
+          <Filter className="w-4 h-4 text-muted-fg" />
           <select 
             value={filterStatus}
             aria-label={t('common.status')}
@@ -244,7 +244,7 @@ function TaskManager() {
           </select>
         </div>
         <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-fg" />
           <input 
             type="text"
             placeholder={t('task_monitor.search_placeholder')}
@@ -261,7 +261,7 @@ function TaskManager() {
         <div className="p-4 border-b border-gray-100 dark:border-dark-border flex items-center justify-between">
           <h2 className="text-lg font-bold">Processing Documents ({filteredDocs.length})</h2>
           {stats && stats.documents.stalled > 0 && (
-            <div className="flex items-center space-x-2 text-red-600">
+            <div className="flex items-center space-x-2 text-red-700 dark:text-red-400">
               <AlertCircle className="w-4 h-4" />
               <span className="text-sm font-bold">{stats.documents.stalled} stalled</span>
             </div>
@@ -269,7 +269,7 @@ function TaskManager() {
           {stats && stats.documents.stalled > 0 && (
             <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30 rounded-lg p-4 mt-4">
               <div className="flex items-start space-x-3">
-                <AlertCircle className="w-5 h-5 text-amber-600" />
+                <AlertCircle className="w-5 h-5 text-amber-700 dark:text-amber-400" />
                 <div className="text-xs text-amber-800 dark:text-amber-200">
                   <p className="font-bold mb-2">{t('task_monitor.stalled_title')}</p>
                   <ul className="list-disc list-inside space-y-1">
@@ -323,16 +323,16 @@ function TaskManager() {
                         <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-sm text-[9px] font-bold uppercase">{t('task_monitor.badge_stalled')}</span>
                       )}
                       {doc.age_minutes > 10 && doc.age_minutes <= 60 && (
-                        <Clock className="w-3 h-3 text-amber-600" />
+                        <Clock className="w-3 h-3 text-amber-700 dark:text-amber-400" />
                       )}
                       <span>{Math.round(doc.age_minutes)} min</span>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-xs max-w-48">
                     {doc.error_message ? (
-                      <span className="text-red-600 truncate">{doc.error_message}</span>
+                      <span className="text-red-700 dark:text-red-400 truncate">{doc.error_message}</span>
                     ) : (
-                      <span className="text-amber-600">
+                      <span className="text-amber-700 dark:text-amber-400">
                         {doc.age_minutes > 60 ? 'Stalled (>1 hour)' : 'Processing'}
                       </span>
                     )}
@@ -361,7 +361,7 @@ function TaskManager() {
               ))}
               {filteredDocs.length === 0 && (
                 <tr>
-<td className="px-6 py-8 text-center text-gray-400" colSpan={6}>
+<td className="px-6 py-8 text-center text-muted-fg" colSpan={6}>
                   {t('task_monitor.no_documents')}
                 </td>
                 </tr>
@@ -397,7 +397,7 @@ function TaskManager() {
         )}
         <div>
           {stats && stats.examinations.stalled > 0 && (
-            <div className="flex items-center space-x-2 text-red-600">
+            <div className="flex items-center space-x-2 text-red-700 dark:text-red-400">
               <AlertCircle className="w-4 h-4" />
               <span className="text-sm font-bold">{stats.examinations.stalled} stalled</span>
             </div>
@@ -438,13 +438,13 @@ function TaskManager() {
                   </td>
                   <td className="px-6 py-4 text-xs">
                     <div className="flex items-center space-x-1">
-                      {exam.age_minutes > 10 && <Clock className="w-3 h-3 text-amber-600" />}
+                      {exam.age_minutes > 10 && <Clock className="w-3 h-3 text-amber-700 dark:text-amber-400" />}
                       <span>{Math.round(exam.age_minutes)} {t('task_monitor.minutes_short')}</span>
                     </div>
                   </td>
                   <td className="px-6 py-4 text-xs max-w-48">
                     {exam.error_message ? (
-                      <span className="text-red-600 truncate" title={exam.error_message}>{exam.error_message}</span>
+                      <span className="text-red-700 dark:text-red-400 truncate" title={exam.error_message}>{exam.error_message}</span>
                     ) : (
                       <span className="text-indigo-600">
                         {exam.status === 'aggregating'
@@ -487,7 +487,7 @@ function TaskManager() {
               ))}
               {filteredExams.length === 0 && (
                 <tr>
-<td className="px-6 py-8 text-center text-gray-400" colSpan={5}>
+<td className="px-6 py-8 text-center text-muted-fg" colSpan={5}>
                   {t('task_monitor.no_examinations')}
                 </td>
                 </tr>

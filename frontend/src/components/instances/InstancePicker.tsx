@@ -285,7 +285,7 @@ export const InstancePicker: React.FC<InstancePickerProps> = ({
     <div className={`flex flex-col gap-2 ${className}`}>
       {/* Input + browse button */}
       <div ref={inputWrapRef} className={`relative ${block ? 'w-full' : ''}`}>
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
+        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-fg pointer-events-none" />
         <input
           type="text"
           value={query}
@@ -307,7 +307,7 @@ export const InstancePicker: React.FC<InstancePickerProps> = ({
           onClick={() => setBrowseOpen(true)}
           disabled={disabled}
           title={t('instances.picker_browse', 'Browse records')}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md text-gray-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 disabled:opacity-50"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md text-muted-fg hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 disabled:opacity-50"
         >
           <LayoutGrid className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">
@@ -327,11 +327,11 @@ export const InstancePicker: React.FC<InstancePickerProps> = ({
               }}
             >
               {searching && results.length === 0 ? (
-                <p className="px-3 py-2 text-xs text-gray-400">
+                <p className="px-3 py-2 text-xs text-muted-fg">
                   {t('common.searching', 'Searching…')}
                 </p>
               ) : results.length === 0 ? (
-                <p className="px-3 py-2 text-xs text-gray-400">
+                <p className="px-3 py-2 text-xs text-muted-fg">
                   {t('instances.no_results', 'No matches.')}
                 </p>
               ) : (
@@ -349,12 +349,12 @@ export const InstancePicker: React.FC<InstancePickerProps> = ({
                     }}
                     className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-blue-50 dark:hover:bg-blue-900/20"
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-blue-500 w-20 shrink-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-blue-600 w-20 shrink-0">
                       {t(`instances.type_${r.type}`, r.type)}
                     </span>
                     <span className="truncate flex-1">{r.label}</span>
                     {r.subtitle && (
-                      <span className="text-[10px] text-gray-400 truncate max-w-40">
+                      <span className="text-[10px] text-muted-fg truncate max-w-40">
                         {r.subtitle}
                       </span>
                     )}
@@ -404,7 +404,7 @@ export const InstancePicker: React.FC<InstancePickerProps> = ({
                   options={relationGroups}
                 />
               ) : (
-                <span className="text-[10px] font-bold uppercase tracking-wide text-blue-500 shrink-0">
+                <span className="text-[10px] font-bold uppercase tracking-wide text-blue-600 shrink-0">
                   {t(`instances.type_${sel.type}`, sel.type)}
                 </span>
               )}
@@ -414,7 +414,7 @@ export const InstancePicker: React.FC<InstancePickerProps> = ({
               <button
                 type="button"
                 onClick={() => removeAt(idx)}
-                className="ml-0.5 p-0.5 rounded-full text-gray-400 hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
+                className="ml-0.5 p-0.5 rounded-full text-muted-fg hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-900/30"
                 title={t('common.remove', 'Remove')}
               >
                 <X className="w-3 h-3" />

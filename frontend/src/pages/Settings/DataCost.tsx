@@ -28,7 +28,7 @@ export const DataCost: React.FC<DataCostProps> = ({ scope = 'tenant' }) => {
           <DataCostTab tenantId={isGlobal ? undefined : tenantId} scope={scope} />
         </div>
       ) : (
-        <p className="text-sm text-gray-500">{t('settings.cost_select_tenant')}</p>
+        <p className="text-sm text-muted-fg">{t('settings.cost_select_tenant')}</p>
       )}
     </div>
   );

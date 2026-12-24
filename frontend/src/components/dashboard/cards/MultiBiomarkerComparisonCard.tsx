@@ -90,7 +90,7 @@ export const MultiBiomarkerComparisonCard = React.forwardRef((props: any, ref: a
       {isEditMode && onRemove && (
         <button
           onClick={(e) => { e.stopPropagation(); onRemove(id); }}
-          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
+          className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full p-1 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity z-60 hover:bg-red-600 active:scale-95"
         >
           <X className="w-3 h-3" />
         </button>
@@ -103,11 +103,11 @@ export const MultiBiomarkerComparisonCard = React.forwardRef((props: any, ref: a
           titleClassName="text-sm font-black text-gray-900 dark:text-dark-text tracking-tight"
           icon={
             <div className="p-1.5 bg-purple-50 dark:bg-purple-900/30 rounded-lg">
-              <GitCompareArrows className="w-4 h-4 text-purple-500" />
+              <GitCompareArrows className="w-4 h-4 text-purple-600" />
             </div>
           }
         />
-                 <button onClick={() => setSelectedInfo({ info: t('dashboard.cards.multi_biomarker_comparison_info', { defaultValue: 'Each biomarker is normalized to **% of its reference range** (0% = at minimum, 100% = at maximum). This lets you compare trends across biomarkers with different units.' }), name: t('dashboard.cards.multi_biomarker_comparison', { defaultValue: 'Biomarker Comparison' }) })} className="p-1.5 text-blue-400 hover:text-blue-600 transition-colors">
+                 <button onClick={() => setSelectedInfo({ info: t('dashboard.cards.multi_biomarker_comparison_info', { defaultValue: 'Each biomarker is normalized to **% of its reference range** (0% = at minimum, 100% = at maximum). This lets you compare trends across biomarkers with different units.' }), name: t('dashboard.cards.multi_biomarker_comparison', { defaultValue: 'Biomarker Comparison' }) })} className="p-1.5 text-blue-600 hover:text-blue-600 transition-colors">
           <Info className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -130,8 +130,8 @@ export const MultiBiomarkerComparisonCard = React.forwardRef((props: any, ref: a
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={series.data} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-gray-100 dark:stroke-dark-border" />
-              <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'currentColor' }} className="text-gray-400" tickFormatter={(d) => { try { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return d; } }} />
-              <YAxis tick={{ fontSize: 9, fill: 'currentColor' }} className="text-gray-400" domain={[-50, 150]} ticks={[0, 50, 100]} unit="%" width={40} />
+              <XAxis dataKey="date" tick={{ fontSize: 9, fill: 'currentColor' }} className="text-muted-fg" tickFormatter={(d) => { try { return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); } catch { return d; } }} />
+              <YAxis tick={{ fontSize: 9, fill: 'currentColor' }} className="text-muted-fg" domain={[-50, 150]} ticks={[0, 50, 100]} unit="%" width={40} />
               <Tooltip
                 contentStyle={{ fontSize: 11, borderRadius: 12, border: 'none', boxShadow: '0 4px 24px rgba(0,0,0,0.1)' }}
                 labelFormatter={(d) => { try { return new Date(d as string).toLocaleDateString(uiLocale()); } catch { return d; } }}
@@ -161,7 +161,7 @@ export const MultiBiomarkerComparisonCard = React.forwardRef((props: any, ref: a
           </ResponsiveContainer>
         </div>
       ) : (
-        <div className="flex-1 flex items-center justify-center text-gray-400 text-sm py-8">
+        <div className="flex-1 flex items-center justify-center text-muted-fg text-sm py-8">
           {selectedBiomarkers.length === 0
             ? t('dashboard.config.select_biomarkers', { defaultValue: 'Select biomarkers to compare' })
             : t('common.no_data', { defaultValue: 'No data available' })}

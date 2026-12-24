@@ -127,7 +127,7 @@ export const GraphNodeDetail: React.FC<GraphNodeDetailProps> = ({
           <button
             onClick={onClose}
             title="Close"
-            className="p-0.5 -mt-0.5 -mr-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 rounded-sm"
+            className="p-0.5 -mt-0.5 -mr-0.5 text-muted-fg hover:text-gray-700 dark:hover:text-gray-200 rounded-sm"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -145,11 +145,11 @@ export const GraphNodeDetail: React.FC<GraphNodeDetailProps> = ({
           </span>
         )}
         {kindLabel && (
-          <span className="text-[10px] text-gray-400 dark:text-gray-500 truncate">
+          <span className="text-[10px] text-muted-fg truncate">
             {kindLabel}
           </span>
         )}
-        <span className="text-[10px] text-gray-400 dark:text-gray-500">
+        <span className="text-[10px] text-muted-fg">
           · {degree} {degree === 1 ? 'relation' : 'relations'}
         </span>
       </div>
@@ -164,12 +164,12 @@ export const GraphNodeDetail: React.FC<GraphNodeDetailProps> = ({
             </div>
           )}
           {!loading && description && (
-            <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-snug line-clamp-3">
+            <p className="text-[11px] text-muted-fg leading-snug line-clamp-3">
               {description}
             </p>
           )}
           {!loading && code && (
-            <p className="text-[10px] text-gray-400 dark:text-gray-500">
+            <p className="text-[10px] text-muted-fg">
               code: <span className="font-mono">{code}</span>
             </p>
           )}

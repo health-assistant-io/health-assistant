@@ -118,7 +118,7 @@ function PatientSetupWizard() {
   if (error || !patient || !checklist || !activeStep) {
     return (
       <div className="max-w-md mx-auto py-20 text-center">
-        <p className="text-gray-500 dark:text-dark-muted">{error ?? t('common.not_found', 'Not found.')}</p>
+        <p className="text-muted-fg dark:text-dark-muted">{error ?? t('common.not_found', 'Not found.')}</p>
         <button
           onClick={() => navigate(`/patients/${patientId}`)}
           className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold"
@@ -160,14 +160,14 @@ function PatientSetupWizard() {
               type="button"
               onClick={minimizeToPopup}
               title={t('setup.minimize', 'Minimize')}
-              className="inline-flex items-center justify-center w-9 h-9 text-gray-400 hover:text-gray-600 dark:hover:text-dark-text rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/50"
+              className="inline-flex items-center justify-center w-9 h-9 text-muted-fg hover:text-gray-600 dark:hover:text-dark-text rounded-xl hover:bg-gray-50 dark:hover:bg-dark-border/50"
             >
               <PanelRightClose className="w-4 h-4" />
             </button>
           </div>
           <div className="flex items-center gap-2">
             {allComplete && (
-              <span className="inline-flex items-center gap-1 text-sm text-green-600 dark:text-green-400">
+              <span className="inline-flex items-center gap-1 text-sm text-green-700 dark:text-green-400">
                 <CheckCircle2 className="w-4 h-4" /> {t('setup.all_complete')}
               </span>
             )}
@@ -183,7 +183,7 @@ function PatientSetupWizard() {
               <button
                 type="button"
                 onClick={() => navigate(`/patients/${patientId}`)}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700"
+                className="inline-flex items-center gap-1 px-4 py-2 bg-green-700 text-white rounded-xl text-sm font-semibold hover:bg-green-700"
               >
                 <CheckCircle2 className="w-4 h-4" /> {t('setup.finish')}
               </button>

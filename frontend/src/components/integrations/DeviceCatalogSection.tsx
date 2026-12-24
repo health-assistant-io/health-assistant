@@ -97,7 +97,7 @@ const DeviceCatalogSection: React.FC<Props> = ({
             >
               {t('integrationCatalog.devices.title', 'Devices')}
             </h2>
-            <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
+            <p className="mt-0.5 text-sm text-muted-fg">
               {t(
                 'integrationCatalog.devices.subtitle',
                 'Find how a device connects to Health Assistant on each platform.',
@@ -118,7 +118,7 @@ const DeviceCatalogSection: React.FC<Props> = ({
             </label>
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-fg"
                 aria-hidden="true"
               />
               <input
@@ -159,7 +159,7 @@ const DeviceCatalogSection: React.FC<Props> = ({
           </div>
         </div>
 
-        <div aria-live="polite" className="text-xs text-gray-500 dark:text-gray-400" data-testid="device-catalog-count">
+        <div aria-live="polite" className="text-xs text-muted-fg" data-testid="device-catalog-count">
           {loading
             ? t('integrationCatalog.devices.loading', 'Loading devices…')
             : t('integrationCatalog.devices.resultCount', 'Showing {{shown}} of {{total}} devices', {
@@ -169,7 +169,7 @@ const DeviceCatalogSection: React.FC<Props> = ({
         </div>
 
         {loading ? (
-          <div role="status" className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+          <div role="status" className="py-8 text-center text-sm text-muted-fg">
             {t('integrationCatalog.devices.loading', 'Loading devices…')}
           </div>
         ) : error ? (
@@ -177,18 +177,18 @@ const DeviceCatalogSection: React.FC<Props> = ({
             {error}
           </div>
         ) : devices.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400" data-testid="device-catalog-empty">
+          <p className="py-8 text-center text-sm text-muted-fg" data-testid="device-catalog-empty">
             {t('integrationCatalog.devices.empty', 'No devices in the catalog.')}
           </p>
         ) : filtered.length === 0 ? (
-          <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400" data-testid="device-catalog-no-matches">
+          <p className="py-8 text-center text-sm text-muted-fg" data-testid="device-catalog-no-matches">
             {t('integrationCatalog.devices.noMatches', 'No matching devices.')}
           </p>
         ) : (
           <div className="space-y-5">
             {groups.map((group) => (
               <div key={group.category} data-testid={`device-group-${group.category}`}>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-fg">
                   {deviceCategoryLabel(group.category, t)}
                 </h3>
                 <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -212,7 +212,7 @@ const DeviceCatalogSection: React.FC<Props> = ({
                           <span className="block text-sm font-semibold text-gray-900 dark:text-white">
                             {device.model}
                           </span>
-                          <span className="block text-xs text-gray-500 dark:text-gray-400">
+                          <span className="block text-xs text-muted-fg">
                             {device.vendor}
                             {' · '}
                             {deviceCategoryLabel(device.category, t)}

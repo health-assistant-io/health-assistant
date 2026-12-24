@@ -32,7 +32,7 @@ function toIconConfig(value: unknown): IconConfig | string | null {
 export const IconPreviewField: React.FC<IconPreviewFieldProps> = ({ value, color }) => {
   const config = toIconConfig(value);
   if (!config) {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
   const caption =
     typeof config === 'string' ? config : config.value;
@@ -45,7 +45,7 @@ export const IconPreviewField: React.FC<IconPreviewFieldProps> = ({ value, color
           color={color ?? undefined}
         />
       </span>
-      <span className="font-mono text-xs text-gray-500 dark:text-gray-400">
+      <span className="font-mono text-xs text-muted-fg">
         {caption}
       </span>
     </span>

@@ -273,7 +273,7 @@ export default function DocumentDetail() {
   if (loadError && !docData) {
     return (
       <div role="alert" className="mx-auto max-w-lg space-y-4 py-20 text-center">
-        <p className="text-sm font-semibold text-red-600 dark:text-red-400">{loadError}</p>
+        <p className="text-sm font-semibold text-red-700 dark:text-red-400">{loadError}</p>
         <div className="flex justify-center gap-2">
           <button
             type="button"
@@ -304,8 +304,8 @@ export default function DocumentDetail() {
         title={docData?.filename || 'Document'}
         subtitle={
           <div className="flex items-center space-x-2">
-            <p className="text-sm text-gray-500 dark:text-dark-muted font-medium">Clinical Document ID: {documentId?.substring(0,8)}</p>
-            <span className="text-gray-300 dark:text-dark-border">•</span>
+            <p className="text-sm text-muted-fg dark:text-dark-muted font-medium">Clinical Document ID: {documentId?.substring(0,8)}</p>
+            <span className="text-muted-fg dark:text-dark-border">•</span>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
               status === 'completed' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' :
               status === 'failed' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
@@ -332,7 +332,7 @@ export default function DocumentDetail() {
           role="note"
           className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
         >
-          <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+          <span className="rounded-full bg-amber-700 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
             {t('documents_explorer.demo_mock_badge', { defaultValue: 'Demo mock document' })}
           </span>
           {docData?.entities?.provenance?.source_filename && (
@@ -359,7 +359,7 @@ export default function DocumentDetail() {
             <button
               onClick={handleReprocess}
               disabled={isReprocessing}
-              className="flex items-center px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 rounded-xl hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all font-bold text-sm border border-amber-100 dark:border-amber-900/30 disabled:opacity-50 active:scale-95"
+              className="flex items-center px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 rounded-xl hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all font-bold text-sm border border-amber-100 dark:border-amber-900/30 disabled:opacity-50 active:scale-95"
               title={t('documents_explorer.reprocess')}
             >
               <RefreshCw className={`w-4 h-4 mr-2 ${isReprocessing ? 'animate-spin' : ''}`} />
@@ -368,7 +368,7 @@ export default function DocumentDetail() {
             
             <button
               onClick={handleDelete}
-              className="flex items-center px-4 py-2.5 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl hover:bg-red-100 dark:hover:bg-red-900/40 transition-all font-bold text-sm border border-red-100 dark:border-red-900/30 active:scale-95"
+              className="flex items-center px-4 py-2.5 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-xl hover:bg-red-100 dark:hover:bg-red-900/40 transition-all font-bold text-sm border border-red-100 dark:border-red-900/30 active:scale-95"
             >
               <Trash2 className="w-4 h-4 mr-2" />
               {t('common.delete')}
@@ -407,10 +407,10 @@ export default function DocumentDetail() {
               />
             </div>
           ) : (
-            <div className="text-gray-400 dark:text-dark-muted text-center">
+            <div className="text-muted-fg dark:text-dark-muted text-center">
               <FileText className="w-16 h-16 mx-auto mb-4 opacity-50" />
               <p>{t('documents.preview_unavailable')}</p>
-              <button onClick={handleDownload} className="text-blue-400 hover:text-blue-300 hover:underline mt-2 inline-block text-sm">Download File</button>
+              <button onClick={handleDownload} className="text-blue-600 hover:text-blue-300 hover:underline mt-2 inline-block text-sm">Download File</button>
             </div>
           )
         ) : (
@@ -464,7 +464,7 @@ export default function DocumentDetail() {
                   <User className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-blue-500 dark:text-blue-400 uppercase tracking-widest mb-1">{t('documents_explorer.context')}</p>
+                  <p className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest mb-1">{t('documents_explorer.context')}</p>
                   <p className="font-bold text-gray-900 dark:text-dark-text text-lg">{t('documents_explorer.patient_profile')}</p>
                 </div>
               </div>
@@ -480,7 +480,7 @@ export default function DocumentDetail() {
       <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
           <div className="space-y-1">
-            <h3 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest flex items-center justify-between">
+            <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest flex items-center justify-between">
               {t('documents_explorer.categories')}
               {!isEditingCategory && (
                 <button
@@ -507,7 +507,7 @@ export default function DocumentDetail() {
                 </select>
                 <button
                   onClick={saveCategory}
-                  className="p-1.5 bg-green-50 text-green-600 dark:bg-green-900/20 dark:text-green-400 rounded-lg hover:bg-green-100 transition-colors"
+                  className="p-1.5 bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-400 rounded-lg hover:bg-green-100 transition-colors"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
                 </button>
@@ -515,30 +515,30 @@ export default function DocumentDetail() {
             ) : (
               <p className="text-sm font-bold text-gray-900 dark:text-dark-text capitalize">
                 {docData?.entities?.document_category || 'Uncategorized'}
-                {docData?.entities?.document_sub_category && <span className="block text-[10px] text-gray-400 font-medium">({docData.entities.document_sub_category})</span>}
+                {docData?.entities?.document_sub_category && <span className="block text-[10px] text-muted-fg font-medium">({docData.entities.document_sub_category})</span>}
               </p>
             )}
           </div>
           <div className="space-y-1">
-            <h3 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('common.current_patient')}</h3>
+            <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('common.current_patient')}</h3>
             <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">
               {patientData ? (
                 <span className="flex items-center">
                    {patientData.name?.given?.join(' ')} {patientData.name?.family}
-                   <span className="ml-1 text-[10px] text-gray-400 font-medium">(MRN: {patientData.mrn || 'N/A'})</span>
+                   <span className="ml-1 text-[10px] text-muted-fg font-medium">(MRN: {patientData.mrn || 'N/A'})</span>
                 </span>
               ) : 'Unassigned'}
             </p>
           </div>
           <div className="space-y-1">
-            <h3 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('common.account')}</h3>
+            <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('common.account')}</h3>
             <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{docData?.owner_email || 'System'}</p>
           </div>
           <div className="space-y-1">
-            <h3 className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('examinations.metadata')}</h3>
+            <h3 className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('examinations.metadata')}</h3>
             <p className="text-sm font-bold text-gray-900 dark:text-dark-text">
               {docData?.file_size ? (docData.file_size / 1024).toFixed(1) : '0'} KB
-              <span className="ml-2 px-1.5 py-0.5 bg-gray-100 dark:bg-dark-bg text-[10px] rounded-sm text-gray-500 uppercase">
+              <span className="ml-2 px-1.5 py-0.5 bg-gray-100 dark:bg-dark-bg text-[10px] rounded-sm text-muted-fg uppercase">
                 {docData?.filename?.split('.').pop()}
               </span>
             </p>
@@ -551,7 +551,7 @@ export default function DocumentDetail() {
                 <Clock className="w-4 h-4" />
              </div>
              <div>
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.audit_info')}</p>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.audit_info')}</p>
                 <div className="mt-1 space-y-0.5">
                    <p className="text-xs text-gray-600 dark:text-dark-text">{t('documents_explorer.created')}: <span className="font-bold">{docData?.created_at ? formatTimestamp(new Date(docData.created_at)) : '-'}</span></p>
                    <p className="text-xs text-gray-600 dark:text-dark-text">{t('documents_explorer.updated')}: <span className="font-bold">{docData?.updated_at ? formatTimestamp(new Date(docData.updated_at)) : '-'}</span></p>
@@ -563,18 +563,18 @@ export default function DocumentDetail() {
                 <Database className="w-4 h-4" />
              </div>
              <div>
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.storage_path')}</p>
-                <p className="mt-1 text-xs font-mono text-gray-500 dark:text-dark-muted truncate max-w-[200px]" title={docData?.file_path}>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.storage_path')}</p>
+                <p className="mt-1 text-xs font-mono text-muted-fg dark:text-dark-muted truncate max-w-[200px]" title={docData?.file_path}>
                    .../{docData?.file_path?.split('/').slice(-2).join('/')}
                 </p>
              </div>
           </div>
           <div className="flex items-start space-x-3">
-             <div className="p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg text-amber-600 dark:text-amber-400">
+             <div className="p-2 bg-amber-50 dark:bg-amber-900/20 rounded-lg text-amber-700 dark:text-amber-400">
                 <Shield className="w-4 h-4" />
              </div>
              <div>
-                <p className="text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.access_control')}</p>
+                <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.access_control')}</p>
                 <p className="mt-1 text-xs text-gray-600 dark:text-dark-text">
                    {t('documents_explorer.resource_id')}: <span className="font-mono font-bold">{docData?.id?.substring(0,8)}...</span>
                    <br/>
@@ -601,11 +601,11 @@ export default function DocumentDetail() {
                 <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border">
                   <thead className="bg-gray-50 dark:bg-dark-bg">
                     <tr>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('biomarker_catalog.table.name')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.latest_result')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.standard_unit')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.clinical_reference')}</th>
-                      <th className="px-6 py-3 text-left text-[10px] font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.method')}</th>
+                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarker_catalog.table.name')}</th>
+                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.latest_result')}</th>
+                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.standard_unit')}</th>
+                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('biomarkers.clinical_reference')}</th>
+                      <th className="px-6 py-3 text-left text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('documents_explorer.method')}</th>
                     </tr>
                   </thead>
                   <tbody className="bg-white dark:bg-dark-surface divide-y divide-gray-50 dark:divide-dark-border">
@@ -620,9 +620,9 @@ export default function DocumentDetail() {
                             </span>
                           )}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-dark-muted">{b.unit.rawSymbol}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-dark-muted font-medium">{b.referenceRange.displayText}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-400 dark:text-dark-muted italic">{b.method || '--'}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted">{b.unit.rawSymbol}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted font-medium">{b.referenceRange.displayText}</td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-fg dark:text-dark-muted italic">{b.method || '--'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -634,7 +634,7 @@ export default function DocumentDetail() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {docData?.entities && docData.entities.diagnoses && docData.entities.diagnoses.length > 0 && (
               <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
-                <h2 className="text-sm font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-6">
+                <h2 className="text-sm font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-6">
                   {t('documents_explorer.diagnoses_found')}
                 </h2>
                 <ul className="space-y-4">
@@ -652,7 +652,7 @@ export default function DocumentDetail() {
 
             {docData?.entities && docData.entities.medications && docData.entities.medications.length > 0 && (
               <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
-                <h2 className="text-sm font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-6">
+                <h2 className="text-sm font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-6">
                   {t('documents_explorer.medications_noted')}
                 </h2>
                 <ul className="space-y-4">
@@ -671,7 +671,7 @@ export default function DocumentDetail() {
 
           {(docData?.extracted_text) && (
             <div className="bg-white dark:bg-dark-surface rounded-2xl shadow-xs border border-gray-100 dark:border-dark-border p-8">
-              <h2 className="text-sm font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest mb-6">
+              <h2 className="text-sm font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest mb-6">
                 {t('documents_explorer.clinical_text')}
               </h2>
               <div
@@ -749,12 +749,12 @@ export default function DocumentDetail() {
                   <h3 className="text-xl font-bold text-gray-900 dark:text-dark-text">
                     Raw Extracted Text
                   </h3>
-                  <p className="text-xs text-gray-500 dark:text-dark-muted mt-1">{t('documents.ocr_hint')}</p>
+                  <p className="text-xs text-muted-fg dark:text-dark-muted mt-1">{t('documents.ocr_hint')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowRawText(false)}
-                  className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 inline-flex justify-center items-center dark:hover:bg-dark-border dark:hover:text-white"
+                  className="text-muted-fg bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 inline-flex justify-center items-center dark:hover:bg-dark-border dark:hover:text-white"
                 >
                   <svg className="w-3 h-3" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14">
                     <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6"/>
@@ -772,7 +772,7 @@ export default function DocumentDetail() {
                       <FileText className="w-5 h-5 text-blue-600" />
                       <span className="text-sm font-bold text-gray-700 dark:text-dark-text">Extracted Content</span>
                     </div>
-                    <span className="text-xs text-gray-500 dark:text-dark-muted">
+                    <span className="text-xs text-muted-fg dark:text-dark-muted">
                       {docData.extracted_text.length} characters
                     </span>
                   </div>

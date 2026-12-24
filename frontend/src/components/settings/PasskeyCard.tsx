@@ -118,12 +118,12 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
     >
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
-          <Fingerprint className="w-4 h-4 text-gray-400" />
+          <Fingerprint className="w-4 h-4 text-muted-fg" />
           <div>
             <p className="text-sm font-medium text-gray-900 dark:text-dark-text">
               {t('settings.passkeys_title', 'Passkeys')}
             </p>
-            <p className="text-sm text-gray-500 dark:text-dark-muted">
+            <p className="text-sm text-muted-fg dark:text-dark-muted">
               {t('settings.passkeys_desc', 'Sign in and prove sensitive actions with Touch ID, Windows Hello or a security key.')}
             </p>
           </div>
@@ -147,10 +147,10 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
         </p>
       )}
 
-      {loadError && <p className="text-sm text-red-600 dark:text-red-400">{loadError}</p>}
+      {loadError && <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>}
 
       {supported && passkeys !== null && passkeys.length === 0 && (
-        <p className="text-sm text-gray-500 dark:text-dark-muted" data-testid="passkeys-empty">
+        <p className="text-sm text-muted-fg dark:text-dark-muted" data-testid="passkeys-empty">
           {t('settings.passkeys_empty', 'No passkeys registered yet.')}
         </p>
       )}
@@ -163,16 +163,16 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
                 <p className="text-sm font-medium text-gray-900 dark:text-dark-text truncate">
                   {passkey.name}
                   {passkey.disabled && (
-                    <span className="ml-2 text-[10px] font-black uppercase tracking-wide text-red-600 dark:text-red-400">
+                    <span className="ml-2 text-[10px] font-black uppercase tracking-wide text-red-700 dark:text-red-400">
                       {t('settings.passkeys_disabled', 'Disabled')}
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-gray-500 dark:text-dark-muted">
+                <p className="text-xs text-muted-fg dark:text-dark-muted">
                   {t('settings.passkeys_created', 'Added')}: {formatDate(passkey.created_at)} ·{' '}
                   {t('settings.passkeys_last_used', 'Last used')}: {formatDate(passkey.last_used_at)}
                 </p>
-                <p className="text-[11px] text-gray-400">
+                <p className="text-[11px] text-muted-fg">
                   {passkey.backup_eligible
                     ? t('settings.passkeys_synced', ' Synced / backup-eligible credential')
                     : t('settings.passkeys_device_bound', ' Device-bound credential')}
@@ -181,7 +181,7 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
               <button
                 type="button"
                 onClick={() => remove(passkey)}
-                className="shrink-0 p-1.5 text-gray-400 hover:text-red-600 rounded-lg"
+                className="shrink-0 p-1.5 text-muted-fg hover:text-red-600 rounded-lg"
                 aria-label={t('common.delete', 'Delete')}
                 data-testid={`passkey-delete-${passkey.id}`}
               >
@@ -192,7 +192,7 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
         </ul>
       )}
 
-      <p className="text-[11px] text-gray-400 flex items-start gap-1.5">
+      <p className="text-[11px] text-muted-fg flex items-start gap-1.5">
         <KeyRound className="w-3.5 h-3.5 shrink-0 mt-0.5" />
         {t('settings.passkeys_uv_note', 'User verification (biometric or PIN) is required for every passkey ceremony.')}
       </p>
@@ -204,7 +204,7 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
         className="max-w-md"
       >
         <form onSubmit={register} className="p-6 space-y-4" data-testid="passkey-register-form">
-          <p className="text-sm text-gray-500 dark:text-dark-muted">
+          <p className="text-sm text-muted-fg dark:text-dark-muted">
             {t('settings.passkeys_add_hint', 'Your browser will ask for biometric or PIN verification. Name the credential so you can recognise it later.')}
           </p>
           <div>
@@ -221,7 +221,7 @@ export function PasskeyCard({ onChanged }: PasskeyCardProps) {
               placeholder={t('settings.passkeys_name_placeholder', 'MacBook Touch ID')}
             />
           </div>
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+          {error && <p className="text-sm text-red-700 dark:text-red-400">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"

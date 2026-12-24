@@ -43,7 +43,7 @@ export const RedirectStep: React.FC<RedirectStepProps> = ({
     <div className="space-y-4">
       <div className="flex items-start gap-3">
         {step.completed ? (
-          <CheckCircle2 className="w-6 h-6 text-green-500 shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-6 h-6 text-green-700 dark:text-green-400 shrink-0 mt-0.5" />
         ) : (
           <div className="w-6 h-6 rounded-full border-2 border-blue-300 bg-blue-50 dark:border-blue-700 dark:bg-blue-900/30 shrink-0 mt-0.5 flex items-center justify-center">
             <span className="w-2 h-2 rounded-full bg-blue-500" />
@@ -52,7 +52,7 @@ export const RedirectStep: React.FC<RedirectStepProps> = ({
         <div className="flex-1">
           <h3 className="text-lg font-bold text-brand-navy dark:text-dark-text">{title}</h3>
           {step.optional && (
-            <span className="inline-block mt-1 text-[11px] font-medium uppercase tracking-wide text-gray-400 dark:text-dark-muted">
+            <span className="inline-block mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-fg dark:text-dark-muted">
               {t('setup.optional', 'optional')}
             </span>
           )}

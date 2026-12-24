@@ -46,7 +46,7 @@ export const KindChips: React.FC<KindChipsProps> = ({ value, onChange }) => {
             className={`px-2 py-0.5 text-[11px] font-bold rounded-full border transition-all ${
               active
                 ? 'text-white border-transparent'
-                : 'border-gray-200 dark:border-gray-600 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
+                : 'border-gray-200 dark:border-gray-600 text-muted-fg hover:bg-gray-50 dark:hover:bg-gray-700'
             }`}
             style={active ? { backgroundColor: color } : undefined}
           >
@@ -55,7 +55,7 @@ export const KindChips: React.FC<KindChipsProps> = ({ value, onChange }) => {
         );
       })}
       {value.length === 0 && (
-        <p className="w-full text-[11px] text-amber-500">{t('catalogs.kind_required')}</p>
+        <p className="w-full text-[11px] text-amber-700 dark:text-amber-400">{t('catalogs.kind_required')}</p>
       )}
     </div>
   );

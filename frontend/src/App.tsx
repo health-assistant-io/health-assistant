@@ -17,7 +17,7 @@ import Layout from './components/layout/Layout';
 const RouteFallback = () => {
   const { t } = useTranslation();
   return (
-    <div className="flex h-[50vh] items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+    <div className="flex h-[50vh] items-center justify-center text-sm text-muted-fg">
       {t('common.loading')}
     </div>
   );
@@ -420,7 +420,7 @@ function App() {
             <span className="text-sm font-medium text-slate-900 dark:text-white">
               {offlineReady ? 'App is ready for offline use' : 'A new version is available!'}
             </span>
-            <button onClick={close} aria-label={t('common.close')} className="text-slate-400 hover:text-slate-500 transition-colors">
+            <button onClick={close} aria-label={t('common.close')} className="text-slate-600 hover:text-slate-500 transition-colors">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>

@@ -398,7 +398,7 @@ const Integrations: React.FC = () => {
           role="status"
           aria-live="polite"
           aria-busy="true"
-          className="flex min-h-[200px] items-center justify-center rounded-lg border border-gray-200 bg-white text-sm text-gray-500 shadow-sm dark:border-dark-border dark:bg-dark-surface dark:text-gray-400"
+          className="flex min-h-[200px] items-center justify-center rounded-lg border border-gray-200 bg-white text-sm text-muted-fg shadow-sm dark:border-dark-border dark:bg-dark-surface"
         >
           {t('integrationCatalog.catalog.loading', 'Loading official integrations…')}
         </div>
@@ -480,7 +480,7 @@ const Integrations: React.FC = () => {
               <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {t('integrationCatalog.catalog.yourTitle', 'Your Integrations')}
               </h2>
-              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-sm text-muted-fg">
                 {t('integrations.subtitle', 'Manage your connected health data sources.')}
               </p>
             </div>
@@ -605,7 +605,7 @@ const Integrations: React.FC = () => {
                   <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                     {t('integrations.browse.title', 'Browse & Connect')}
                   </h2>
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                  <p className="mt-1 text-sm text-muted-fg">
                     {t(
                       'integrationCatalog.catalog.fallbackBrowseHint',
                       'Browse integrations already installed on this server.',

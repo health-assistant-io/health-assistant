@@ -302,7 +302,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
           {!allergy && (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-bold text-gray-400 dark:text-dark-muted uppercase tracking-widest px-1 flex items-center">
+                <label className="text-xs font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest px-1 flex items-center">
                   <Search className="w-3 h-3 mr-2" />
                   {t('allergies.modal.select_from_catalog', 'Select from catalog')}
                 </label>
@@ -383,7 +383,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
 
           {allergy && (
             <div className="p-6 bg-gray-50 dark:bg-dark-bg rounded-2xl border border-gray-100 dark:border-dark-border">
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">
+              <p className="text-xs font-bold text-muted-fg uppercase tracking-widest mb-1">
                 {t('allergies.modal.editing_record_for', 'Editing record for')}
               </p>
               <h3 className="text-xl font-bold text-gray-900 dark:text-dark-text">{allergy.code.text}</h3>
@@ -393,7 +393,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
           {/* Status + criticality */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">
+              <label className="text-[10px] font-bold text-muted-fg uppercase tracking-widest px-1">
                 {t('allergies.modal.clinical_status')}
               </label>
               <div className="flex bg-gray-50 dark:bg-dark-bg p-1 rounded-xl">
@@ -404,8 +404,8 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
                     onClick={() => setFormData({ ...formData, clinical_status: s })}
                     className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
                       formData.clinical_status === s
-                        ? 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs'
-                        : 'text-gray-400 dark:text-dark-muted'
+                        ? 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                        : 'text-muted-fg dark:text-dark-muted'
                     }`}
                   >
                     {s}
@@ -414,7 +414,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
               </div>
             </div>
             <div className="space-y-3">
-              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1">
+              <label className="text-[10px] font-bold text-muted-fg uppercase tracking-widest px-1">
                 {t('allergies.modal.criticality')}
               </label>
               <div className="flex bg-gray-50 dark:bg-dark-bg p-1 rounded-xl">
@@ -427,8 +427,8 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
                       formData.criticality === c
                         ? c === 'HIGH'
                           ? 'bg-red-600 text-white shadow-xs'
-                          : 'bg-white dark:bg-dark-surface text-blue-600 shadow-xs'
-                        : 'text-gray-400 dark:text-dark-muted'
+                          : 'bg-white dark:bg-dark-surface text-blue-600 dark:text-blue-400 shadow-xs'
+                        : 'text-muted-fg dark:text-dark-muted'
                     }`}
                   >
                     {c.replace('_', ' ')}
@@ -447,14 +447,14 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
           {/* Timeline */}
           <div className="space-y-4">
             <div className="flex items-center space-x-2 border-b border-gray-50 dark:border-dark-border pb-2">
-              <Clock className="w-4 h-4 text-blue-500" />
+              <Clock className="w-4 h-4 text-blue-600" />
               <h3 className="text-sm font-bold text-gray-900 dark:text-dark-text tracking-tight">
                 {t('allergies.clinical_timeline')}
               </h3>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50/50 dark:bg-dark-bg/30 p-6 rounded-2xl border border-gray-50 dark:border-dark-border">
               <div className="space-y-2">
-                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 flex items-center">
+                <label className="text-[10px] font-bold text-muted-fg uppercase tracking-widest px-1 flex items-center">
                   <Calendar className="w-3 h-3 mr-2" />
                   {t('allergies.modal.onset_date')}
                 </label>
@@ -462,7 +462,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
                   placeholder={t('common.select_date', 'Select date')} value={formData.onset_date} onChange={v => setFormData({ ...formData, onset_date: v })} />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 flex items-center">
+                <label className="text-[10px] font-bold text-muted-fg uppercase tracking-widest px-1 flex items-center">
                   <Calendar className="w-3 h-3 mr-2" />
                   {t('allergies.modal.resolved_date')}
                 </label>
@@ -474,7 +474,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 flex items-center">
+                <label className="text-[10px] font-bold text-muted-fg uppercase tracking-widest px-1 flex items-center">
                   <Calendar className="w-3 h-3 mr-2" />
                   {t('allergies.modal.last_occurrence')}
                 </label>
@@ -489,7 +489,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
 
           {/* Reaction episodes */}
           <div className="space-y-4">
-            <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">
+            <h3 className="text-xs font-bold text-muted-fg uppercase tracking-widest px-1">
               {t('allergies.modal.reaction_episodes')}
             </h3>
             <div className="bg-gray-50/50 dark:bg-dark-bg/30 p-6 rounded-2xl border border-gray-50 dark:border-dark-border space-y-4">
@@ -547,7 +547,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
                     <button
                       type="button"
                       onClick={() => removeReaction(i)}
-                      className="text-gray-400 hover:text-red-500 ml-1"
+                      className="text-muted-fg hover:text-red-500 ml-1"
                       aria-label={`Remove ${r.manifestation}`}
                     >
                       ✕
@@ -560,7 +560,7 @@ export const AllergyForm = forwardRef<AllergyFormHandle, AllergyFormProps>(
 
           {/* Notes */}
           <div className="space-y-3">
-            <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-1 flex items-center">
+            <label className="text-[10px] font-bold text-muted-fg uppercase tracking-widest px-1 flex items-center">
               <Info className="w-3 h-3 mr-2" />
               {t('allergies.clinical_notes')}
             </label>

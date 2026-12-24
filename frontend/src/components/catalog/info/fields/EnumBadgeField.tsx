@@ -27,7 +27,7 @@ export const EnumBadgeField: React.FC<EnumBadgeFieldProps> = ({
   defaultTone = 'neutral',
 }) => {
   if (value === null || value === undefined || value === '') {
-    return <span className="text-gray-400">—</span>;
+    return <span className="text-muted-fg">—</span>;
   }
   const raw = String(value);
   // Case-insensitive option lookup (enum values arrive as serialized .value,

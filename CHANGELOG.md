@@ -127,6 +127,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Contrast tokens and AA theme sweep (0022 W3).** Replaced the inherited
+  dark primary/foreground pair with explicit AA values in `theme.css`, added
+  semantic contrast tokens (`fg`, `muted-fg`, `surface`, `primary`, status
+  tones) to the Tailwind theme, fixed brand-cyan and its hover token to pass
+  white text contrast, switched the dark focus outline to `--as-focus-ring`,
+  and upgraded the brand-header persona switcher tokens. Replaced low-contrast
+  raw grays, semantic text colors and dimmed text opacity across app surfaces
+  with AA tokens/tones in light and dark themes, fixed the 404 numeral, and
+  added continuously enforced `theme-contrast.test.ts` CSS/cascade/contrast
+  fixtures, a source scanner and component checks. Tenant security policy now
+  shows explicit ON/OFF role states and default placeholders for empty session
+  limits; deferred treatment/event contrast work remains under HITL-UX-12 A.
 - **Visual verification pass across 320–2560px, tablet, mobile and dark themes.**
   Removed horizontal clipping on biomarkers, task monitor, examination detail,
   correlative analytics, tenant management, AI provider cards and document

@@ -41,7 +41,7 @@ export const ChatLedgerOverlay: React.FC<ChatLedgerOverlayProps> = ({
         </div>
         <button 
           onClick={onClose} 
-          className="p-3 hover:bg-gray-100 dark:hover:bg-dark-surface rounded-full transition-colors text-gray-400 hover:text-gray-600 dark:hover:text-white"
+          className="p-3 hover:bg-gray-100 dark:hover:bg-dark-surface rounded-full transition-colors text-muted-fg hover:text-gray-600 dark:hover:text-white"
         >
           <X className="w-6 h-6" />
         </button>
