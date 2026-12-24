@@ -314,7 +314,7 @@ alarm and delete is audited (`mfa.passkey_register`, `mfa.passkey_delete`,
   "email": "newmember@family.com",
   "password": "securepassword123",
   "tenant_id": "123e4567-e89b-12d3-a456-426614174001",
-  "invite_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  "invite_token": "<single-use-invite-token>"
 }
 ```
 
@@ -322,8 +322,8 @@ Login response shape:
 
 ```json
 {
-  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "access_token": "<access-token>",
+  "refresh_token": "<refresh-token>",
   "token_type": "Bearer",
   "expires_in": 3600
 }
