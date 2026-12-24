@@ -195,7 +195,7 @@ function resolveOptions(cli) {
     cdp: cli.cdp ?? envName(appCfg.env?.cdp) ?? appCfg.cdp ?? "http://localhost:9222",
     out,
     manifest: cfg.capture?.manifest ? resolve(ROOT, cfg.capture.manifest) : join(out, "tour.manifest.json"),
-    gallery: cli.gallery ? resolve(ROOT, cli.gallery) : resolve(ROOT, cfg.capture?.gallery ?? "docs/SCREENSHOTS.md"),
+    gallery: cli.gallery ? resolve(ROOT, cli.gallery) : resolve(ROOT, cfg.capture?.gallery ?? "docs/user/visual-tour.md"),
     scene: cli.scene,
     viewport: cli.viewport,
     galleryOnly: cli.galleryOnly,

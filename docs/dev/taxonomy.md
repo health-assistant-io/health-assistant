@@ -25,7 +25,7 @@ concept via a direct FK (single-valued classification) or via a
 | `name` | Display name |
 | `primary_kind` | Denormalized mirror of one kind tag — for cheap single-badge rendering / coloring |
 | `parent_id` | Self-FK for hierarchical concepts (e.g. an ATC class under its parent class) |
-| `coding_system` / `code` | External terminology binding (`loinc`, `snomed`, `atc`, `icd10`, …) — `coding_system` is a free string whose ids are defined by the [coding-system registry](CODING_SYSTEMS.md), not an enum |
+| `coding_system` / `code` | External terminology binding (`loinc`, `snomed`, `atc`, `icd10`, …) — `coding_system` is a free string whose ids are defined by the [coding-system registry](coding-systems.md), not an enum |
 | `aliases` | JSONB array of synonyms (drives AI/OCR matching + search) |
 | `icon` / `color` | UI rendering hints (Lucide icon config + hex color) |
 | `status` | `draft` / `active` / `retired` (mirrors FHIR CodeSystem concept status) |
@@ -70,7 +70,7 @@ medication class `PART_OF` its parent ATC class.
 |---|---|
 | `specialty` | Cardiology, Neurology |
 | `examination_category` | Blood Laboratory, Imaging & Radiology |
-| `event_category` | Clinical event groupings (see [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md)) |
+| `event_category` | Clinical event groupings (see [CLINICAL_EVENTS.md](clinical-events.md)) |
 | `biomarker_class` | Blood Laboratory, Vital Signs (shared with exam categories) |
 | `biomarker_panel` | Lipid Panel, Complete Blood Count |
 | `anatomy_class` | Anatomy region/organ/tissue groupings |
@@ -125,7 +125,7 @@ unique per tenant, so the `kind` argument is optional (a safety filter).
 
 ## API endpoints (`backend/app/api/v1/endpoints/concepts.py`)
 
-All under `/api/v1`, standard JWT auth, tenancy-scoped. The full endpoint table — listing, hybrid search (`/concepts/search`), create/update with multi-`kinds`, soft-delete/restore, one-hop `neighbors` traversal, and `concept-edges` CRUD — lives in the [REST API reference](API.md#concepts--concept-edges-unified-taxonomy--knowledge-graph).
+All under `/api/v1`, standard JWT auth, tenancy-scoped. The full endpoint table — listing, hybrid search (`/concepts/search`), create/update with multi-`kinds`, soft-delete/restore, one-hop `neighbors` traversal, and `concept-edges` CRUD — lives in the [REST API reference](api.md#concepts--concept-edges--unified-taxonomy--knowledge-graph).
 
 The response shape carries `kinds: List[str]` and `primary_kind: str | null`
 (not a single `kind`). The create endpoint accepts either `kinds: [...]`
@@ -222,5 +222,5 @@ with all endpoints resolved to display payloads. This powers the headline
 cross-catalog query: "which organ does this biomarker affect? → what diseases
 affect that organ? → what treats them?"
 
-Legacy link tables (`biomarker_relationships`, `anatomy_relations`) were folded into `concept_edges` — schema details in the [Development Guide](DEVELOPMENT.md#taxonomy-internals-schema--naming).
+Legacy link tables (`biomarker_relationships`, `anatomy_relations`) were folded into `concept_edges` — schema details in the [Development Guide](development.md#taxonomy-internals-schema--naming).
 

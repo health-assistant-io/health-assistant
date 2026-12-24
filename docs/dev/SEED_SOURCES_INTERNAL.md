@@ -1,8 +1,8 @@
 # Seed sources — internal implementation notes (program Phase 10A)
 
 Maintainer-facing notes for the seed source lane.
-Public documentation lives in `docs/SEEDING_AND_DEMOS.md` (§4, "The source
-lane") and `docs/API.md` (§`admin/seed-sources`); this file carries the
+Public documentation lives in `docs/dev/seeding-and-demos.md` (§4, "The source
+lane") and `docs/dev/api.md` (§`admin/seed-sources`); this file carries the
 shapes and decisions a contributor (notably the Sources UI) needs.
 
 ## Module map
@@ -124,7 +124,7 @@ per-item outcomes from `seed_import_run_items` (`entity_type`, `seed_key`,
 `action`, `content_hash`, `conflict`).
 
 Errors: every failure is `{"detail": {"code": "<TYPED_CODE>",
-"message": "…"}}` with the codes listed in `docs/API.md`; transport codes
+"message": "…"}}` with the codes listed in `docs/dev/api.md`; transport codes
 map to 409 except `PACK_INVALID` (422), grammar/`INVALID_*` (400) and
 `SOURCE_NOT_FOUND` (404).
 

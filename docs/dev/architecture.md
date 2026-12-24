@@ -34,7 +34,7 @@ The frontend talks to **domain endpoints** optimized for the UI; external system
 
 ## Repository layout
 
-```
+```text
 core/
 ├── backend/       # FastAPI app (app/), alembic migrations, tests/, scripts/
 ├── integrations/  # bridge client SDK satellites (python/ts/kotlin) — the extension subsystem itself lives in backend/app/extensions/
@@ -52,24 +52,24 @@ core/
 - **users**: Identity & Auth (id, tenant_id, email, role, settings)
 - **fhir_organizations**: Hierarchical grouping (id, tenant_id, name, org_type, part_of_id, created_at, updated_at, deleted_at)
 - **fhir_patients**: Clinical profiles (id, tenant_id, user_id, name, gender, sex_at_birth (optional clinical sex; reference ranges stratify on it and fall back to gender only while unset), birth_date, mrn)
-- **clinical_event_types**: Blueprint for specific journeys. Contains `metadata_schema` for dynamic field rendering, `schedule_kind` for calendar rendering, and a NOT NULL `category_concept_id` FK → `concepts.id` (event_category). See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md) for the seed JSON schema and field reference.
-- **clinical_events**: Longitudinal health journeys (patient_id, type_id, status, `event_metadata`). Episodes live in the child table `clinical_event_occurrences` (the former JSONB `occurrences` column is gone — one source of truth). See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md).
+- **clinical_event_types**: Blueprint for specific journeys. Contains `metadata_schema` for dynamic field rendering, `schedule_kind` for calendar rendering, and a NOT NULL `category_concept_id` FK → `concepts.id` (event_category). See [CLINICAL_EVENTS.md](clinical-events.md) for the seed JSON schema and field reference.
+- **clinical_events**: Longitudinal health journeys (patient_id, type_id, status, `event_metadata`). Episodes live in the child table `clinical_event_occurrences` (the former JSONB `occurrences` column is gone — one source of truth). See [CLINICAL_EVENTS.md](clinical-events.md).
 - **event_examination_links**: Many-to-many relationship between events and examinations with clinical reasoning.
 - **examinations**: Clinical visit containers (id, patient_id, organization_id, examination_date, notes, patient_notes, `category_concept_id` FK → `concepts.id`)
 - **doctors**: Care team profiles (id, tenant_id, user_id, name, `specialty_concept_id` FK → `concepts.id`, license_number, contact_info)
 - **documents**: File tracking (id, owner_id, filename, file_path, status, progress, extracted_text, entities, `category_concept_id` FK → `concepts.id`)
 - **fhir_observations**: Biomarkers/Vitals (id, `patient_id` FK → `fhir_patients.id` ON DELETE CASCADE, `document_id` FK → `documents.id` ON DELETE SET NULL, `source_integration_id` + `external_id` integration identity (partial unique index — a corrected result updates its row), biomarker_id, raw_value, normalized_value, relative_score, `meta_data` write-path flags (e.g. `unit_unconverted`), `reading_id` (nullable key grouping the rows of ONE reading — a blood-pressure panel or its separate systolic/diastolic rows; rows are never merged), effective_datetime, `origin` = `ai|manual|verified|rejected`). Stores numeric results in `value_quantity` (preferred unit), free-text in `value_string`, and categorical STATE biomarker values in `value_codeableConcept`. Multi-state panels use `component[]`.
 - **units**: Smart units with conversion logic (id, symbol, quantity_type, conversion_multiplier)
-- **biomarker_definitions**: Global catalog (id, slug, coding_system, code, name, aliases, preferred_unit_id, `class_concept_id` FK → `concepts.id`, `value_type` discriminator `quantity|state`, `supports_multi_state` for component[] panels). STATE biomarkers carry an `allowed_states` join set with `is_normal` flags. See [STATE_BIOMARKERS.md](STATE_BIOMARKERS.md).
+- **biomarker_definitions**: Global catalog (id, slug, coding_system, code, name, aliases, preferred_unit_id, `class_concept_id` FK → `concepts.id`, `value_type` discriminator `quantity|state`, `supports_multi_state` for component[] panels). STATE biomarkers carry an `allowed_states` join set with `is_normal` flags. See [STATE_BIOMARKERS.md](state-biomarkers.md).
 - **biomarker_states**: Universal catalog of categorical biomarker values (Positive/Negative/Detected/...) drawn from HL7 v3-ObservationInterpretation, SNOMED CT, and FHIR DataAbsentReason. Referenced by STATE biomarkers via `biomarker_allowed_states`.
 - **laboratories**: Source tracking for lab reports (id, name, location)
 - **telemetry_data**: Long-format TimescaleDB hypertable — one row per `(timestamp, device, slug)` with `value` + `unit`, composite PK `(id, timestamp)`, `tenant_id`/`patient_id` NOT NULL. A new metric is a row-only change (`BiomarkerDefinition.is_telemetry`), never DDL. The aggregate ladder (`telemetry_hourly`/`_daily`/`_monthly`, realtime, 7-day chunks, refresh + 2-year retention policies) is created once by `0002_telemetry`.
-- **concepts** + **concept_kind_tags** + **concept_edges**: the unified multi-kind taxonomy / knowledge graph that classifies every entity above. One concept carries multiple domain tags (e.g. "Blood Laboratory" is an examination category, a biomarker class, and a document category). See [TAXONOMY.md](TAXONOMY.md).
+- **concepts** + **concept_kind_tags** + **concept_edges**: the unified multi-kind taxonomy / knowledge graph that classifies every entity above. One concept carries multiple domain tags (e.g. "Blood Laboratory" is an examination category, a biomarker class, and a document category). See [TAXONOMY.md](taxonomy.md).
 - **notification_triggers**: Scheduling rules for TIME/RECURRING reminders (medication / exam). `TriggerType.EVENT` and the legacy `biomarker_update` hook were removed (use the rules engine below).
 - **notifications**: Immutable notification **event** (1 row per emission). Source/category/severity/type, title/body/payload, nullable `patient_id`/`tenant_id` for system broadcasts, optional `communication_id` + `trigger_id`.
 - **notification_recipients**: Inbox state (N rows, 1 per resolved user). `user_id`, `status` (unread/read/dismissed). Indexed `(user_id, status)`.
 - **notification_deliveries**: Per-channel delivery log (N rows per recipient). `channel` (IN_APP/PUSH/EMAIL/SMS), `status` (pending/sent/delivered/failed), timestamps, error.
-- **notification_rules**: Event-driven biomarker threshold rules — replaces the removed `alerts` table. Evaluated on observation ingestion (`fhir_service.create_observation` → `evaluate_and_fire`). One seeded wildcard `OUT_OF_NORMAL_RANGE` rule per patient/owner is ensured lazily on first evaluation (W2.0.6).
+- **notification_rules**: Event-driven biomarker threshold rules — replaces the removed `alerts` table. Evaluated on observation ingestion (`fhir_service.create_observation` → `evaluate_and_fire`). One seeded wildcard `OUT_OF_NORMAL_RANGE` rule per patient/owner is ensured lazily on first evaluation.
 - **notification_subscriptions**: Web Push (VAPID) credentials per user. Dead-endpoint self-pruning on HTTP 410/404.
 - **user_integrations** + **integration_credentials** + **integration_sync_state**: connector framework. `user_integrations.user_config` is **configuration only**; sealed secrets live in `integration_credentials` (one slot per `(instance, kind)` — `oauth2|api_key|signed`, the at-rest cipher wrapper in `sealed_blob`, its key fingerprint in `kid`, `scopes`, access/refresh expiry, `rotated_at`/`revoked_at`), and cursors + sync health live in `integration_sync_state` (`stream` = `observations|documents|appointments|labs|telemetry`, `cursor_key` for provider-scoped sub-cursors, `cursor_kind` = `timestamp|page_token|etag|commit`, `cursor_value`, `last_success_at`/`last_error_at`/`last_error_class`, `consecutive_failures`, `next_retry_at`). Backoff is data: the beat reads `next_retry_at`. Every connector write goes through `services/integration/integration_ingest.py`.
 - **proposals** + **proposal_kinds**: the one HITL proposal store. Every AI-proposed write — chat cards, extension `pull_hitl_proposals` specs, automation jobs — is one row: `source` (`chat|extension|automation`, CHECK-mirrored) + `source_ref` (chat message / integration instance / job) + `ordinal` (card order), `kind_id` FK → the seeded `proposal_kinds` vocabulary, `status` (the seven-state machine `proposed|approved|rejected|applied|failed|expired|superseded`), the versioned card document (`payload` + `payload_schema_version`), the user-approved `final_payload`, a tenant-unique `dedup_key`, the state timestamps and the audit-grade `resolution_trace`. `proposal_kinds` is seeded at boot from `contracts/hitl-proposal-kinds.json` (canonical in the shared family contract set, vendored at `backend/app/extensions/`); a new kind is a contract entry plus a row, never DDL.
@@ -162,7 +162,7 @@ truth and every migration matches it exactly.
   that no longer exists. Those databases are refused by the `alembic/env.py`
   preflight with the supported routes (fresh install, or back up and restore
   into a fresh pg16 database) — see
-  [INSTALL.md → Upgrading from v0.8.0](./INSTALL.md#upgrading-from-v080).
+  [INSTALL.md → Upgrading from v0.8.0](../user/install.md#upgrading-from-v080).
 
 #### Migration notes (newest first)
 
@@ -314,10 +314,10 @@ convention adopted; the CAGG ladder created once.
 The project follows the **HL7 FHIR** standard but enhances it with a high-performance **Biomarker Engine**:
 - **Patient**: Demographic and administrative data.
 - **Observation**: The primary model for biomarkers. Linked to a **BiomarkerDefinition** for standardized identity.
-- **Dynamic Ontology**: The application uses a pluggable Clinical Ontology system. Rather than hardcoding LOINC mappings in Python, administrators can import massive custom catalogs (like the official Open Source Community Catalog via JSON). All biomarker definitions specify their exact `CodingSystem` Enum (e.g., `LOINC`, `SNOMED`, `CUSTOM`) allowing precise FHIR JSON serialization suited for external interoperability. (See [Ontology Catalog Schema](ONTOLOGY_CATALOG.md))
+- **Dynamic Ontology**: The application uses a pluggable Clinical Ontology system. Rather than hardcoding LOINC mappings in Python, administrators can import massive custom catalogs (like the official Open Source Community Catalog via JSON). All biomarker definitions specify their exact `CodingSystem` Enum (e.g., `LOINC`, `SNOMED`, `CUSTOM`) allowing precise FHIR JSON serialization suited for external interoperability. (See [Ontology Catalog Schema](ontology-catalog.md))
 - **Normalized Value**: All measurements are automatically converted to a "System Unit" using database-driven multipliers, enabling smooth longitudinal charts across different labs.
 - **Relative Score (0.0 - 1.0)**: Tracks a result's position within its specific lab's reference range, allowing for lab-agnostic trend analysis.
-- **Clinical Grouping**: Biomarkers are organized into **panels** (e.g., Lipid Panel, CBC) via `biomarker_panel` concepts linked through `MEMBER_OF` `concept_edges` — see [TAXONOMY.md](TAXONOMY.md).
+- **Clinical Grouping**: Biomarkers are organized into **panels** (e.g., Lipid Panel, CBC) via `biomarker_panel` concepts linked through `MEMBER_OF` `concept_edges` — see [TAXONOMY.md](taxonomy.md).
 
 ### Catalog Registry & Cross-Domain Knowledge Graph (`app/catalogs/`)
 
@@ -331,7 +331,7 @@ The **patient-scoped counterpart** is the unified instance search (`app/instance
 
 To maintain absolute data privacy, Health Assistant relies on a "headless" mobile sync architecture rather than querying third-party clouds (like Google Fit or Apple iCloud). 
 High-frequency device data is routed into TimescaleDB using dynamic `is_telemetry` flags on Biomarker definitions. This enables rapid querying of millions of rows while avoiding FHIR observation bloat. **Note:** This represents an architectural tradeoff—telemetry data is stored outside of strict FHIR compliance for performance reasons and is currently excluded from standard FHIR patient exports.
-The shipped mobile-bridge surface is the [`health_assistant_bridge`](../backend/app/extensions/builtin/health_assistant_bridge/) extension, whose client SDK satellites live under [`integrations/health-assistant-bridge/`](../integrations/health-assistant-bridge/) and ship Python + TS SDKs for pushing on-device health data (Android Health Connect, iOS HealthKit) directly to the self-hosted instance through the standard Integrations Framework, bypassing third-party clouds entirely.
+The shipped mobile-bridge surface is the [`health_assistant_bridge`](https://github.com/health-assistant-io/health-assistant/tree/main/backend/app/extensions/builtin/health_assistant_bridge/) extension, whose client SDK satellites live under [`integrations/health-assistant-bridge/`](https://github.com/health-assistant-io/health-assistant/tree/main/integrations/health-assistant-bridge/) and ship Python + TS SDKs for pushing on-device health data (Android Health Connect, iOS HealthKit) directly to the self-hosted instance through the standard Integrations Framework, bypassing third-party clouds entirely.
 
 **CGM storage boundary:** glucose (CGM-family) definitions are canonical in `fhir_observations`, not telemetry. `telemetry_data` is operational storage — TimescaleDB chunks with 730-day retention and no foreign keys, RLS, soft-delete or external identity — so enabling `is_telemetry` on a CGM-family definition is refused with typed `400 cgm_telemetry_not_supported` on API, catalog and proposal write paths; AI ontology auto-create skips such a definition per item (warning, no slug mapping) so the extraction batch continues; catalog restore/import rejects a telemetry-row relabel onto a CGM code as a per-item failure; and the `migrate_biomarker_data` worker refuses a legacy CGM-family row instead of converting readings and deleting the clinical observations. There is no SQL union across the two stores. If telemetry ever becomes a first-class CGM store, a later migration must first provide equivalent dedup, correction, retention, access and RLS parity; until then CGM analytics reads `fhir_observations` only. Webhook glucose events coded LOINC `15074-8` are outside the closed CGM family and are not mapped by default.
 
@@ -341,12 +341,12 @@ Health Assistant bridges the gap between discrete clinical visits and long-term 
 - **Journeys**: Events represent a "Health Journey" (e.g., a 9-month pregnancy or a 2-year dental alignment) that spans multiple examinations.
 - **Categorized Experience**: Journeys are grouped into clinical categories (Reproductive, Acute & Chronic, Routine, etc.) with specialized UI tabs for filtering.
 - **Schema-Driven UI**: Instead of hardcoded logic, each journey type uses a flexible **JSONB Metadata Schema**. The frontend dynamically renders the correct inputs (Numeric Metrics, Temporal Fields, Boolean Flags) based on this blueprint.
-- **Episodes/Occurrences**: Allows tracking of specific points in time within a journey (e.g., a specific migraine during a chronic pain journey) with high-precision time and intensity logging. See [CLINICAL_EVENTS.md § Occurrences](CLINICAL_EVENTS.md#9-occurrences-point-in-time-episodes).
+- **Episodes/Occurrences**: Allows tracking of specific points in time within a journey (e.g., a specific migraine during a chronic pain journey) with high-precision time and intensity logging. See [CLINICAL_EVENTS.md § Occurrences](clinical-events.md#9-occurrences-point-in-time-episodes).
 - **Association Mapping**: Examinations are linked to journeys with a `reason` field, providing clinical context for how a particular visit contributed to the overall health goal.
 
 ## Notification Framework
 
-The platform's unified notification system is a multi-source, multi-recipient, multi-channel, role-aware platform with real-time delivery. See [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md) for the full architecture.
+The platform's unified notification system is a multi-source, multi-recipient, multi-channel, role-aware platform with real-time delivery. See [NOTIFICATION_SYSTEM.md](notification-system.md) for the full architecture.
 
 - **Fan-out model** (GitHub/Slack-style): one immutable `Notification` event row → N `NotificationRecipient` inbox-state rows → N `NotificationDelivery` channel-log rows. A single `notification_service.emit()` API is the entry point every source calls.
 - **Multi-source**: SCHEDULED reminders, RULE (event-driven biomarker thresholds), AGENT (HITL proposals), INTEGRATION (sync outcomes), CLINICAL (clinical-event lifecycle), SYSTEM (admin broadcasts).
@@ -359,7 +359,7 @@ The platform's unified notification system is a multi-source, multi-recipient, m
 
 ## AI / OCR Processing Pipeline
 
-Health Assistant uses a unified, provider-agnostic AI architecture. For a deep dive into the design and how to extend it, see [AI_SYSTEM.md](./AI_SYSTEM.md).
+Health Assistant uses a unified, provider-agnostic AI architecture. For a deep dive into the design and how to extend it, see [AI_SYSTEM.md](../user/ai-system.md).
 
 1. **Ingestion**: File is stored securely and a background task is queued.
 2. **Model Resolution**: `AIProviderService` resolves the active model for the task (OCR/NLP) based on database configurations and multitenancy rules.
@@ -413,11 +413,11 @@ Health Assistant also **acts as** a conformant FHIR R4 REST server at `/api/v1/f
 
 **Provenance-on-write**: every facade `POST`/`PUT`/`DELETE` records a `Provenance` targeting the affected resource (best-effort — never aborts the parent write on Provenance failure). Agents are the OAuth client (api tokens carry a `client_id`; the agent display is `OAuth Client: <client_id>`) or the integration.
 
-**Authentication (external-only)**: the facade is the public interop surface and authenticates external systems via the OAuth2 **client-credentials** grant (`POST /api/v1/oauth/token`, RFC 6749 §4.4) with **SMART-on-FHIR scopes**. Admin-managed clients (`POST /api/v1/oauth/clients` — the Admin "API Clients" UI) are tenant-bound and carry granted scopes; every CRUD interaction is scope-gated by `require_fhir_scopes` (read vs write per resource), and `patient/`-scoped clients are compartment-narrowed to their bound patient. Discovery at `GET /.well-known/smart-configuration` + the CapabilityStatement `rest.security` SMART extension. **Session JWTs (the frontend) are rejected on the facade; api tokens are rejected on the domain REST API** — see [API_LAYERS.md](API_LAYERS.md). The interactive OAuth2 *authorize* flow (`user/` context, `launch`) is the Stage-4 roadmap; today the facade serves backend service flows via client-credentials.
+**Authentication (external-only)**: the facade is the public interop surface and authenticates external systems via the OAuth2 **client-credentials** grant (`POST /api/v1/oauth/token`, RFC 6749 §4.4) with **SMART-on-FHIR scopes**. Admin-managed clients (`POST /api/v1/oauth/clients` — the Admin "API Clients" UI) are tenant-bound and carry granted scopes; every CRUD interaction is scope-gated by `require_fhir_scopes` (read vs write per resource), and `patient/`-scoped clients are compartment-narrowed to their bound patient. Discovery at `GET /.well-known/smart-configuration` + the CapabilityStatement `rest.security` SMART extension. **Session JWTs (the frontend) are rejected on the facade; api tokens are rejected on the domain REST API** — see [API_LAYERS.md](api-layers.md). The interactive OAuth2 *authorize* flow (`user/` context, `launch`) is the Stage-4 roadmap; today the facade serves backend service flows via client-credentials.
 
 **Error shape**: every error response is a FHIR `OperationOutcome` resource with `issue[]` blocks (severity, code, diagnostics). The existing global exception handler still wraps unexpected 500s with a correlation id; facade-specific errors map to 400/404/405/410 with OperationOutcome bodies.
 
-Developer guide: [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md).
+Developer guide: [FHIR_R4_FACADE.md](fhir-r4-facade.md).
 
 ## Frontend Architecture
 
@@ -456,7 +456,7 @@ Fully containerized environment via `docker-compose`:
 - **FastAPI**: Main API service.
 - **React**: Served via Vite in development / Nginx in production.
 
-Deployment flavors (standalone with bundled gateway vs. bring-your-own-proxy), TLS, and the security checklist: [INSTALL.md](INSTALL.md).
+Deployment flavors (standalone with bundled gateway vs. bring-your-own-proxy), TLS, and the security checklist: [INSTALL.md](../user/install.md).
 
 ## HTTP security surface (rate limiting + headers)
 

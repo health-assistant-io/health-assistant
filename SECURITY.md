@@ -819,7 +819,7 @@ clinical storage, the tool surface, or exports without passing those
 gates. BYOK provider keys are Fernet-sealed at rest
 (`ai_providers.api_key`) and are read only at the moment of an outbound
 call; they are masked in every response. See
-[docs/AI_SYSTEM.md](docs/AI_SYSTEM.md) and [docs/API.md](docs/API.md).
+[docs/user/ai-system.md](docs/user/ai-system.md) and [docs/dev/api.md](docs/dev/api.md).
 
 ## Supported versions
 

@@ -418,7 +418,7 @@ const RefQuestion: React.FC<{
           );
           // Single-select answers are stored as a single object (or null),
           // multi-select as an array. Matches the documented answer shape
-          // (docs/AI_SYSTEM.md §4.2) and the backend's _stringify_answer.
+          // (docs/user/ai-system.md §4.2) and the backend's _stringify_answer.
           onChange(multi ? merged : (merged[0] ?? null));
         }}
         mode={multi ? 'multi' : 'single'}

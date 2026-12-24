@@ -132,5 +132,5 @@ Reload nginx after saving: `docker compose exec nginx nginx -s reload`.
 
 ## See also
 
-- [Installation Guide](./INSTALL.md) — deployment flavors (standalone vs. bring-your-own-proxy), the security checklist, first-run seeding, and updates.
-- [Development Guide](./DEVELOPMENT.md) — running the test suite locally.
+- [Installation Guide](../user/install.md) — deployment flavors (standalone vs. bring-your-own-proxy), the security checklist, first-run seeding, and updates.
+- [Development Guide](development.md) — running the test suite locally.

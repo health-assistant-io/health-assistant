@@ -1874,9 +1874,9 @@ describe('W1 negative fixture — the detector reports broken controls', () => {
     expect(ruleIds).toContain('aria-required-attr');
 
     // A toggle that is not a switch also fails the switch contract helper.
-    const legacyToggle = document.createElement('button');
-    legacyToggle.textContent = 'Smart mode';
-    expect(switchContractViolations(legacyToggle)).toEqual([
+    const nonSwitchToggle = document.createElement('button');
+    nonSwitchToggle.textContent = 'Smart mode';
+    expect(switchContractViolations(nonSwitchToggle)).toEqual([
       'missing role="switch"',
       'missing aria-checked',
     ]);

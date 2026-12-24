@@ -4,7 +4,7 @@ The token endpoint speaks the OAuth2 client-credentials grant (RFC 6749 §4.4)
 with SMART-on-FHIR scopes; the client-management endpoints let tenant
 administrators register, rotate, and revoke facade clients.
 
-See ``docs/API_LAYERS.md`` and ``docs/FHIR_R4_FACADE.md``.
+See ``docs/dev/api-layers.md`` and ``docs/dev/fhir-r4-facade.md``.
 """
 
 from uuid import UUID

@@ -4,7 +4,7 @@
   "project": "Health Assistant",
   "generatedBy": "scripts/ui-capture (Neuronection family template)",
   "gallery": {
-    "desktop": "docs/SCREENSHOTS.md",
+    "desktop": "docs/user/visual-tour.md",
     "mobile": null
   },
   "gif": "docs/images/visual-tour.gif",

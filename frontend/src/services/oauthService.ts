@@ -4,7 +4,7 @@
  * revocation + admin client CRUD). The FHIR R4 facade is the public interop
  * surface; external systems authenticate via these clients.
  *
- * @see docs/API_LAYERS.md, docs/FHIR_R4_FACADE.md
+ * @see docs/dev/api-layers.md, docs/dev/fhir-r4-facade.md
  */
 import api from '../api/axios';
 import type {

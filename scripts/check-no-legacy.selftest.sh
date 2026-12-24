@@ -44,7 +44,7 @@ fixture_clean() {
   mkdir -p "$d/scripts/lib" "$d/scripts/gate-patterns" \
            "$d/backend/app/facade" "$d/backend/app/api/v1/endpoints" \
            "$d/backend/app/models" "$d/backend/scripts" \
-           "$d/docs" "$d/frontend/src/components" "$d/frontend/src/tests"
+           "$d/docs/dev" "$d/frontend/src/components" "$d/frontend/src/tests"
 
   cp "$GATE" "$d/scripts/"
   cp "$HERE/check-no-legacy.selftest.sh" "$d/scripts/"
@@ -59,7 +59,7 @@ fixture_clean() {
     printf '> 347 HTTP/WS handlers across 42 router modules (fixture).\n'
     printf -- '- [FHIR R4 facade](#fhir) — canonical interop surface (20 resource types)\n'
     printf '**20 registered resource types:** %s\n' "$joined"
-  } > "$d/docs/API.md"
+  } > "$d/docs/dev/api.md"
 
   {
     echo 'class ResourceEntry:'
@@ -141,10 +141,10 @@ sed -i 's/\*\*20 resources\*\*/**19 resources**/' "$WORKDIR/README.md"
 run_gate "$WORKDIR"
 expect "N3 red host: stale FHIR count" 1 "N3 documented counts drift"
 sed -i 's/\*\*19 resources\*\*/**20 resources**/' "$WORKDIR/README.md"
-sed -i 's/347 HTTP\/WS handlers across 42 router modules/330+ HTTP\/WS handlers across 41 router modules/' "$WORKDIR/docs/API.md"
+sed -i 's/347 HTTP\/WS handlers across 42 router modules/330+ HTTP\/WS handlers across 41 router modules/' "$WORKDIR/docs/dev/api.md"
 run_gate "$WORKDIR"
 expect "N3 red host: stale router counts" 1 "N3 documented counts drift"
-sed -i 's/330+ HTTP\/WS handlers across 41 router modules/347 HTTP\/WS handlers across 42 router modules/' "$WORKDIR/docs/API.md"
+sed -i 's/330+ HTTP\/WS handlers across 41 router modules/347 HTTP\/WS handlers across 42 router modules/' "$WORKDIR/docs/dev/api.md"
 run_gate "$WORKDIR"
 expect "N3 restored" 0 "RESULT: OK"
 

@@ -11,7 +11,7 @@ are registrable. The ``user/`` context and the ``launch``* / OpenID scopes
 are tied to the interactive authorize flow (Stage 4) and are rejected at
 registration.
 
-See ``docs/FHIR_R4_FACADE.md`` (Authentication & SMART scopes).
+See ``docs/dev/fhir-r4-facade.md`` (Authentication & SMART scopes).
 """
 
 from __future__ import annotations

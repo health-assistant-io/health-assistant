@@ -82,9 +82,9 @@ umask 077
 cp .env.example .env
 ```
 
-Set `APP_URL=http://127.0.0.1:8090`, `HTTP_BIND=127.0.0.1`, `HTTP_PORT=8090` and leave `SETUP_TOKEN_MODE=log` for the standalone stack. Set `IMAGE_TAG` to a matching published image tag, using the [registry instructions](../INSTALL.md#container-images--custom-registries). Leaving it empty can pull a moving image. Keep demo mode disabled and remove the sample demo credentials.
+Set `APP_URL=http://127.0.0.1:8090`, `HTTP_BIND=127.0.0.1`, `HTTP_PORT=8090` and leave `SETUP_TOKEN_MODE=log` for the standalone stack. Set `IMAGE_TAG` to a matching published image tag, using the [registry instructions](../user/install.md#container-images--custom-registries). Leaving it empty can pull a moving image. Keep demo mode disabled and remove the sample demo credentials.
 
-Set independent values for `HA_SESSION_KEY`, `HA_REFRESH_KEY`, `POSTGRES_PASSWORD`, `HA_DB_PASSWORD`, `REDIS_PASSWORD`, and `FLOWER_PASSWORD`. Generate the Web Push keys and configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_ADMIN_EMAIL` using the [security checklist](../INSTALL.md#security-checklist). The database owner and application passwords must differ.
+Set independent values for `HA_SESSION_KEY`, `HA_REFRESH_KEY`, `POSTGRES_PASSWORD`, `HA_DB_PASSWORD`, `REDIS_PASSWORD`, and `FLOWER_PASSWORD`. Generate the Web Push keys and configure `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_ADMIN_EMAIL` using the [security checklist](../user/install.md#security-checklist). The database owner and application passwords must differ.
 
 Run this once for each password, token and signing key. Keep the results private.
 
@@ -133,19 +133,19 @@ From the installation directory, privately check the latest backend startup log 
 docker compose --env-file .env -f docker/docker-compose.standalone.yml logs backend
 ```
 
-For deployments that explicitly forward both setup variables, follow the [setup-token modes](../INSTALL.md#setup-token-modes) for your configuration.
+For deployments that explicitly forward both setup variables, follow the [setup-token modes](../user/install.md#setup-token-modes) for your configuration.
 
 ## Reverse proxy (bring your own)
 
-For public access, terminate HTTPS at the proxy and set `APP_URL` to your public HTTPS address. On the same host, forward to `http://127.0.0.1:8090`. Recreate the containers after changing settings. Follow the [TLS checklist](../INSTALL.md#tls) before inviting users.
+For public access, terminate HTTPS at the proxy and set `APP_URL` to your public HTTPS address. On the same host, forward to `http://127.0.0.1:8090`. Recreate the containers after changing settings. Follow the [TLS checklist](../user/install.md#tls) before inviting users.
 
 ## Updating a bundle install
 
-Back up first. Follow the [release updates](../INSTALL.md#updates) instructions for a release installation. For manual Compose, keep the same working directory, credentials and data volumes when updating the checkout and images.
+Back up first. Follow the [release updates](../user/install.md#updates) instructions for a release installation. For manual Compose, keep the same working directory, credentials and data volumes when updating the checkout and images.
 
 ## Backups
 
-Store `.env` privately with the database and file backups. Follow the [backup and migration guide](../BACKUP_AND_MIGRATION.md) and test a restore before relying on it.
+Store `.env` privately with the database and file backups. Follow the [backup and migration guide](../user/backup-and-migration.md) and test a restore before relying on it.
 
 ## Troubleshooting
 
@@ -156,4 +156,4 @@ docker compose --env-file .env -f docker/docker-compose.standalone.yml ps -a
 docker compose --env-file .env -f docker/docker-compose.standalone.yml logs --tail=80 migrate
 ```
 
-See [installation troubleshooting](../INSTALL.md#troubleshooting) for additional help.
+See [installation troubleshooting](../user/install.md#troubleshooting) for additional help.

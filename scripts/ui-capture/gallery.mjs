@@ -4,9 +4,9 @@
  * Reads the scene catalog (scenes.mjs, repo-owned) and the PNG files present
  * in the output dir, then emits TWO separate tour documents:
  *
- *   - docs/SCREENSHOTS.md        — desktop tour (primary, linked from README)
- *   - docs/SCREENSHOTS.MOBILE.md — mobile tour, written only when at least
- *                                  one *-mobile.png exists on disk
+ *   - docs/user/visual-tour.md        — desktop tour (primary, linked from README)
+ *   - docs/user/visual-tour.mobile.md — mobile tour, written only when at least
+ *                                       one *-mobile.png exists on disk
  *
  * Titles, intro copy and the regeneration hint come from
  * `ui-capture.config.json` (`gallery.title`, `gallery.intro`,
@@ -21,7 +21,7 @@
  */
 import { writeFile, unlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { relative } from "node:path";
+import { dirname, relative } from "node:path";
 
 const GENERATED_BANNER = [
   "<!--",
@@ -31,9 +31,10 @@ const GENERATED_BANNER = [
   "-->",
 ].join("\n");
 
-// Gallery lives in docs/, images in docs/images/ → relative "images/<file>"
-function relImagePath(file) {
-  return `images/${file}`;
+// Images live in outDir; compute the path relative to the gallery document's
+// directory (e.g. docs/user/visual-tour.md → "../images/<file>").
+function relImagePath(imageBase, file) {
+  return imageBase ? `${imageBase}/${file}` : file;
 }
 
 // Derive the mobile doc path from the primary gallery path. Keeps the CLI
@@ -42,7 +43,7 @@ function mobileGalleryPath(gallery) {
   return gallery.replace(/\.md$/i, ".mobile.md");
 }
 
-function sceneBlock(scene, galleryViewport, outDir, regenCommand) {
+function sceneBlock(scene, galleryViewport, outDir, regenCommand, imageBase) {
   const viewport = primaryViewport(scene, galleryViewport);
   if (!viewport) return "";
   const still = sceneStill(scene, viewport);
@@ -55,7 +56,7 @@ function sceneBlock(scene, galleryViewport, outDir, regenCommand) {
   lines.push(`_${scene.caption}_`);
   lines.push("");
   if (has) {
-    lines.push(`![${scene.name} — ${scene.caption}](${relImagePath(still)})`);
+    lines.push(`![${scene.name} — ${scene.caption}](${relImagePath(imageBase, still)})`);
   } else {
     lines.push(
       `> ⚠️ No ${viewport} screenshot yet for **${scene.name}**. Run \`${regenCommand} -- --scene ${scene.name} --viewport ${viewport}\`.`,
@@ -69,7 +70,7 @@ function sceneBlock(scene, galleryViewport, outDir, regenCommand) {
       .map(({ beat, index }) => {
         const file = beatFileName(scene, viewport, beat, index);
         if (!existsSync(`${outDir}/${file}`)) return null;
-        return `**${beat.caption ?? beat.id ?? `Frame ${index + 1}`}**\n\n![${scene.name} — ${beat.caption ?? beat.id ?? index + 1}](${relImagePath(file)})`;
+        return `**${beat.caption ?? beat.id ?? `Frame ${index + 1}`}**\n\n![${scene.name} — ${beat.caption ?? beat.id ?? index + 1}](${relImagePath(imageBase, file)})`;
       })
       .filter(Boolean);
     if (frames.length > 0) {
@@ -184,13 +185,14 @@ async function writeViewportGallery(cfg, scenes, groups, { out, galleryPath, vie
   }
 
   const md = [...buildFrontMatter(cfg, viewport, siblingDoc, hasSibling)];
+  const imageBase = relative(dirname(galleryPath), out).replaceAll("\\", "/");
   const groupList = groups ?? [...new Set(scenes.map((s) => s.group))];
   for (const group of groupList) {
     const inGroup = scenes.filter((s) => s.group === group);
     if (inGroup.length === 0) continue;
     md.push(`## ${group}`);
     md.push("");
-    for (const s of inGroup) md.push(sceneBlock(s, viewport, out, regenCommand));
+    for (const s of inGroup) md.push(sceneBlock(s, viewport, out, regenCommand, imageBase));
   }
 
   await writeFile(galleryPath, md.join("\n"), "utf8");

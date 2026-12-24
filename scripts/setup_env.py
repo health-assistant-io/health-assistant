@@ -472,7 +472,7 @@ try:
         
         if config.get("HA_APP_ENV") == "production":
             print("\n⚠️  Next steps (Production):")
-            print("   1. Please review the 'Production Deployment' section in docs/INSTALL.md")
+            print("   1. Please review the 'Production Deployment' section in docs/user/install.md")
             print("      (or https://health-assistant.io/docs/install#production-deployment)")
             print("   2. Once ready, you can start the application with:")
             print("      docker compose --env-file .env -f docker/docker-compose.standalone.yml up -d")
@@ -487,7 +487,7 @@ try:
         print("\n⚠️  Next steps:")
         print("   Please open the newly created '.env' file in your text editor and review")
         print("   the remaining configurations (such as APP_URL, ports, or optional settings).")
-        print("   Once configured, refer to docs/INSTALL.md or https://health-assistant.io/docs/install")
+        print("   Once configured, refer to docs/user/install.md or https://health-assistant.io/docs/install")
         print("   for the correct start commands based on your environment.")
 
 except Exception as e:

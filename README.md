@@ -13,7 +13,7 @@ Manage health records on your own server and pair an Android device.
 
 Part of the <a href="https://neuronection.com/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://neuronection.com/logos/neuronection-dark.png?v=4"><img src="https://neuronection.com/logos/neuronection.png?v=4" height="22" align="middle" alt=""></picture>&nbsp;<picture><source media="(prefers-color-scheme: dark)" srcset="https://neuronection.com/logos/neuronection-wordmark-dark.png?v=4"><img src="https://neuronection.com/logos/neuronection-wordmark.png?v=4" height="14" align="middle" alt="Neuronection"></picture></a> family
 
-<a href="docs/SCREENSHOTS.md"><img src="docs/images/visual-tour.gif" width="720" alt="Health Assistant visual tour"></a>
+<a href="docs/user/visual-tour.md"><img src="docs/images/visual-tour.gif" width="720" alt="Health Assistant visual tour"></a>
 
 </div>
 <!-- NEURONECTION:HEADER:END -->
@@ -99,8 +99,8 @@ Wait for the installer to report success, then [check readiness](docs/dev/instal
 #### 5. First steps
 
 1. Open [the setup wizard](http://127.0.0.1:8090/setup) and enter the [active setup token](docs/dev/installation.md#first-administrator). Choose your administrator email, password and organization name.
-2. Follow the [getting started guide](docs/GETTING_STARTED_GUIDE.md) to create a patient profile.
-3. Configure [HTTPS](docs/INSTALL.md#tls) and [backups](docs/BACKUP_AND_MIGRATION.md) before sharing access or [pairing Android](https://github.com/health-assistant-io/health-assistant-android).
+2. Follow the [getting started guide](docs/user/getting-started-guide.md) to create a patient profile.
+3. Configure [HTTPS](docs/user/install.md#tls) and [backups](docs/user/backup-and-migration.md) before sharing access or [pairing Android](https://github.com/health-assistant-io/health-assistant-android).
 
 **Installation & maintenance**
 
@@ -111,11 +111,11 @@ Wait for the installer to report success, then [check readiness](docs/dev/instal
 
 | Task | What you can do |
 | --- | --- |
-| [Build a record](docs/GETTING_STARTED_GUIDE.md) | Add a person, upload a lab report and compare biomarker trends. |
+| [Build a record](docs/user/getting-started-guide.md) | Add a person, upload a lab report and compare biomarker trends. |
 | [Connect devices](docs/user/connect-integrations.md) | Link integrations and sync selected measurements from Android. |
-| [Review documents](docs/AI_SYSTEM.md) | Configure optional text extraction and check the results against the original. |
-| [Review AI proposals](docs/AI_SYSTEM.md#41-human-in-the-loop-hitl-proposals) | Inspect and edit a proposed record change before you approve it. |
-| [Exchange records](docs/FHIR_R4_FACADE.md) | Check which FHIR R4 resources and operations the server supports before connecting another system. |
+| [Review documents](docs/user/ai-system.md) | Configure optional text extraction and check the results against the original. |
+| [Review AI proposals](docs/user/ai-system.md#41-human-in-the-loop-hitl-proposals) | Inspect and edit a proposed record change before you approve it. |
+| [Exchange records](docs/dev/fhir-r4-facade.md) | Check which FHIR R4 resources and operations the server supports before connecting another system. |
 | [Manage reference data](https://github.com/health-assistant-io/health-assistant-seeds) | Review catalog updates and approve the exact pack before applying it. |
 
 <details>
@@ -134,7 +134,7 @@ The API at `/api/v1/fhir/R4/` exposes **20 resources** (Patient, Observation, Co
 | Document processing | Tesseract for OCR and spaCy for text processing |
 <!-- NEURONECTION:PROVIDERS:END -->
 
-[Configure providers and assign models](docs/AI_SYSTEM.md). Review where each task sends data before enabling it for health records.
+[Configure providers and assign models](docs/user/ai-system.md). Review where each task sends data before enabling it for health records.
 
 <!-- NEURONECTION:LANGUAGES:START -->
 ## Languages
@@ -147,16 +147,16 @@ English · Ελληνικά · español · Deutsch · français · 简体中文
 
 | Task | Guides |
 | --- | --- |
-| Get started | [First steps](docs/GETTING_STARTED_GUIDE.md) · [Setup wizard](docs/SETUP_WIZARD.md) · [AI settings](docs/AI_SYSTEM.md) |
-| Run a server | [Installation](docs/dev/installation.md) · [Operations](docs/INSTALL.md) · [Backups](docs/BACKUP_AND_MIGRATION.md) |
-| Build and contribute | [Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [All guides](docs/README.md) |
+| Get started | [First steps](docs/user/getting-started-guide.md) · [Setup wizard](docs/user/setup-wizard.md) · [AI settings](docs/user/ai-system.md) |
+| Run a server | [Installation](docs/dev/installation.md) · [Operations](docs/user/install.md) · [Backups](docs/user/backup-and-migration.md) |
+| Build and contribute | [Development](docs/dev/development.md) · [Architecture](docs/dev/architecture.md) · [All guides](docs/README.md) |
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=flat&logo=fastapi)](https://fastapi.tiangolo.com/) [![React](https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB)](https://react.dev/) [![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white)](https://www.docker.com/)
 <!-- NEURONECTION:DOCUMENTATION:END -->
 
 ## Privacy & data
 
-Records and uploaded files live on your infrastructure. Hosted AI services can receive health information from documents or chat. Review [integration permissions](docs/user/integration-security.md) and the [security checklist](docs/INSTALL.md#security-checklist) before connecting services. Keep backups, logs and setup tokens private.
+Records and uploaded files live on your infrastructure. Hosted AI services can receive health information from documents or chat. Review [integration permissions](docs/user/integration-security.md) and the [security checklist](docs/user/install.md#security-checklist) before connecting services. Keep backups, logs and setup tokens private.
 
 <!-- NEURONECTION:SECURITY:START -->
 ## Security
@@ -167,7 +167,7 @@ Report vulnerabilities privately using the [security policy](SECURITY.md).
 ## Scope & limitations
 
 - The [server stack](docs/dev/deployment.md) uses TimescaleDB for time-series data and Celery workers for extraction, reminders and synchronization. Running the API alone leaves background work queued.
-- FHIR R4 support is partial. Check the [supported resources](docs/FHIR_R4_FACADE.md) before planning an integration.
+- FHIR R4 support is partial. Check the [supported resources](docs/dev/fhir-r4-facade.md) before planning an integration.
 - Health Assistant is independent of Home Assistant and Nabu Casa.
 
 ### Disclaimer

@@ -14,7 +14,7 @@ your server, never anywhere else.
 > The app lives in a sibling repo (`app/`). The Bridge integration, the Kotlin
 > SDK, and the backend push path live in this repo (`core/`). This doc covers
 > the sync architecture; the wire contract is in
-> [`backend/app/extensions/builtin/health_assistant_bridge/docs/`](../backend/app/extensions/builtin/health_assistant_bridge/docs/).
+> [`backend/app/extensions/builtin/health_assistant_bridge/docs/`](https://github.com/health-assistant-io/health-assistant/tree/main/backend/app/extensions/builtin/health_assistant_bridge/docs/).
 
 ---
 
@@ -38,7 +38,7 @@ probe, answered with a minimal `{status, server_time}` liveness payload.
 
 ## The sync pipeline
 
-```
+```text
 Health Connect ──▶ HealthConnectSource ──▶ HealthSyncPipeline ──▶ SQLite outbox
                   (1-day walking window)   (map RawSample →          (/sync items)
                                             bridge ClientRecord)            │
@@ -140,7 +140,7 @@ The same Bridge connection is a full record client for the bound patient — all
 - **Notifications** — the Kotlin SDK also wraps the notification inbox, preferences, triggers, and Web Push device registration.
 
 The wire contract (request/response shapes for every path above) lives in
-[`backend/app/extensions/builtin/health_assistant_bridge/docs/`](../backend/app/extensions/builtin/health_assistant_bridge/docs/).
+[`backend/app/extensions/builtin/health_assistant_bridge/docs/`](https://github.com/health-assistant-io/health-assistant/tree/main/backend/app/extensions/builtin/health_assistant_bridge/docs/).
 
 ---
 
@@ -235,6 +235,6 @@ ignored (forward tolerance).
 
 ## See also
 
-- [Integrations Framework](INTEGRATIONS_FRAMEWORK.md) · [integration SDK](dev/sdk/overview.md) — the SDK the Bridge uses.
-- [API Access Layers](API_LAYERS.md) — the three API surfaces, incl. the bridge proxy.
-- [`backend/app/extensions/builtin/health_assistant_bridge/docs/`](../backend/app/extensions/builtin/health_assistant_bridge/docs/) — the bridge wire contract.
+- [Integrations Framework](../dev/integrations-framework.md) · [integration SDK](../dev/sdk/overview.md) — the SDK the Bridge uses.
+- [API Access Layers](../dev/api-layers.md) — the three API surfaces, incl. the bridge proxy.
+- [`backend/app/extensions/builtin/health_assistant_bridge/docs/`](https://github.com/health-assistant-io/health-assistant/tree/main/backend/app/extensions/builtin/health_assistant_bridge/docs/) — the bridge wire contract.

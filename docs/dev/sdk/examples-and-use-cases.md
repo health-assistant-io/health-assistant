@@ -78,13 +78,13 @@ alert service) into Health Assistant.
 ### When NOT to use
 
 If you need the *client* to also read data back, that's the two-way API
-([recipe 5](#recipe-5--the-bridge-as-the-mobile-headless-transport)). If
+([recipe 5](#recipe-5--the-bridge-as-the-mobileheadless-transport)). If
 you push standard FHIR from a SMART server, use
 [recipe 3](#recipe-3--a-smart-on-fhir-sync-pull-and-push).
 
 ### Complete code
 
-```
+```text
 backend/app/extensions/builtin/hbpulse/
 ├── manifest.json
 ├── config_flow.py

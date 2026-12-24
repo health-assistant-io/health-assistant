@@ -9,8 +9,8 @@ the nouns.
 ## Contents
 
 [Directory & files](#the-directory-one-builtin-folder) ·
-[manifest.json](#1-manifestjson-the-charter-envelope) ·
-[config_flow.py](#2-configflowpy) · [provider.py](#3-providerpy) ·
+[manifest.json](#1-manifestjson--the-charter-envelope) ·
+[config_flow.py](#2-config_flowpy) · [provider.py](#3-providerpy) ·
 [Pull data + cursors](#pull-data-and-cursors) ·
 [Webhook handlers](#webhook-handlers-opt-in-push) ·
 [Two-way API proxy](#two-way-api-proxy-opt-in-bridge-kind) ·
@@ -25,7 +25,7 @@ the nouns.
 [Catalog proposals](#catalog-proposals-auto-applied) ·
 [HITL proposals](#hitl-proposals-human-review) ·
 [Document pull](#document-pull) ·
-[Treatment resources](#medications-allergies-immunizations) ·
+[Treatment resources](#medications-allergies--immunizations) ·
 [Webhook signatures](#webhook-signature-verification-reusable-helpers) ·
 [Building FHIR observations](#building-fhir-observations) ·
 [Enabling](#enabling-your-integration)
@@ -967,7 +967,7 @@ a contract entry plus a row, never a migration); `dedup_key` is unique per
 **State machine.** The closed lifecycle is
 `proposed | approved | rejected | applied | failed | expired | superseded`:
 
-```
+```text
 proposed ──approve──▶ approved ──apply ok──▶ applied
    │                      └────apply error──▶ failed
    ├──reject/cancel──▶ rejected
@@ -1253,7 +1253,7 @@ obs_categorical = (
 > use `set_value_codeable_concept(code, system, display?)` instead — the
 > hard validator rejects `value_string` on STATE biomarkers; only
 > `valueCodeableConcept` with a coding from the biomarker's
-> `allowed_states` set is accepted. See `docs/STATE_BIOMARKERS.md`.
+> `allowed_states` set is accepted. See `docs/dev/state-biomarkers.md`.
 
 ```python
 obs_state = (

@@ -6,8 +6,8 @@ the **production supervisor** (honcho is dev-only): every `Procfile.dev`
 process maps to a service (uvicorn → `backend`; celery worker/beat/flower →
 own services; vite → served by the `frontend` image).
 
-For full installation instructions see [docs/INSTALL.md](../docs/INSTALL.md)
-and [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md); for host-based
+For full installation instructions see [docs/user/install.md](../docs/user/install.md)
+and [docs/dev/development.md](../docs/dev/development.md); for host-based
 development use `../scripts/run-dev.sh` with the dev-db stack below.
 
 ### Source-free deploy bundle (release assets)
@@ -221,7 +221,7 @@ available on the pinned pg16 tag, so nothing else changes.
 
 A v0.8.0 database also predates the v0.9.0 migration squash, so restoring it
 as-is is not enough: `alembic upgrade head` refuses it by design. Recreate the
-volume and follow [INSTALL.md → Upgrading from v0.8.0](../docs/INSTALL.md#upgrading-from-v080)
+volume and follow [INSTALL.md → Upgrading from v0.8.0](../docs/user/install.md#upgrading-from-v080)
 for the supported data routes; `scripts/upgrade-check.sh` reports both the
 pg14 volume and the old revision before anything is pulled.
 

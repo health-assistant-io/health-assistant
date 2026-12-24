@@ -3,7 +3,7 @@
     "version": "3.1.0",
     "source": "Health Assistant",
     "last_updated": "2026-07-20",
-    "schema_note": "Field descriptors use the typed MetadataFieldType/CatalogType enums. See docs/DEVELOPMENT.md 'Extending Clinical Events'. schedule_kind values: state | range | recurring | point."
+    "schema_note": "Field descriptors use the typed MetadataFieldType/CatalogType enums. See docs/dev/development.md 'Extending Clinical Events'. schedule_kind values: state | range | recurring | point."
   },
   "items": [
     {

@@ -341,7 +341,7 @@ member roles through the same `group_role_map` (audited). The local
 password path and the break-glass runbook are untouched — an SSO outage
 can only fail the SSO flow.
 
-### Scoped personal access tokens (Program Phase 12C2B)
+### Scoped personal access tokens
 
 An account can mint **personal access tokens** (`api_tokens`, `pat` token
 kind) for CLI/scripts/home-automation clients. They are tenant-bounded on
@@ -363,7 +363,7 @@ Token management is strictly self-service (`/me/api-tokens`): one owner,
 one tenant, owner-only listing/update/rotation/revocation (another owner's
 id is a hidden 404), and a PAT itself can never manage tokens.
 
-### Scoped integration & extension principals (Program Phase 13)
+### Scoped integration & extension principals
 
 Integrations and extensions are tenant-bounded **service identities**
 (`integration_principals`), not owner sessions:

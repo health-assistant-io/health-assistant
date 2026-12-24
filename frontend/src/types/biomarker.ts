@@ -3,7 +3,7 @@ export type CodingSystemType = 'loinc' | 'snomed' | 'custom';
 /** Discriminator — every Biomarker is either a numeric measurement
  * (``quantity`` — the default) or a categorical state drawn from a
  * controlled vocabulary (``state`` — Positive/Negative/Detected/…). See
- * docs/STATE_BIOMARKERS.md. Drives branch points in ``useBiomarkers``,
+ * docs/dev/state-biomarkers.md. Drives branch points in ``useBiomarkers``,
  * the dashboard cards, and ``BiomarkerForm``. */
 export type BiomarkerValueType = 'quantity' | 'state';
 

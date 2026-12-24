@@ -203,7 +203,7 @@ check_database() {
         fine "database '${DATABASE_NAME}' is at supported migration '${version}'"
     else
         OLD_REVISION="$version"
-        blocker "database '${DATABASE_NAME}' records migration '${version}', which is not part of this release. v0.9.0 replaced the published v0.8.0 chain with 0001_baseline, so there is no in-place upgrade. Back up first, then follow docs/INSTALL.md -> Updates -> 'Upgrading from v0.8.0' (dump, fresh PostgreSQL 16 volume, restore)."
+        blocker "database '${DATABASE_NAME}' records migration '${version}', which is not part of this release. v0.9.0 replaced the published v0.8.0 chain with 0001_baseline, so there is no in-place upgrade. Back up first, then follow docs/user/install.md -> Updates -> 'Upgrading from v0.8.0' (dump, fresh PostgreSQL 16 volume, restore)."
     fi
 
     server_version="$(run_compose exec -T postgres \

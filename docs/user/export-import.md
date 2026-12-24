@@ -30,7 +30,7 @@ Scopes mirror the FHIR [Bulk Data Access](https://hl7.org/fhir/uv/bulkdata/) lev
 
 ### ZIP layout (`full_backup`)
 
-```
+```text
 <job_id>.zip
 ├── manifest.json              # BackupManifest: schema_version, exported_at, tenant_id, fhir_version, scope, export_type, smart_scope, counts{}, files[]{path,sha256,size}, options, notes
 ├── manifest-sha256.txt        # <sha256>  <path>  (BagIt-style, one line per file)
@@ -108,7 +108,7 @@ All under `/api/v1`, JWT-auth required.
   - `Medication` ORM → FHIR `MedicationStatement`; `DoctorModel` → FHIR `Practitioner`.
   - Cardinality fixes for R4B: `Organization.type`, `DiagnosticReport.conclusionCode`/`presentedForm`/`category` wrapped as lists; `Observation.comment` → `note`; `MedicationStatement.timing.repeat.timeOfDay` padded to `HH:MM:SS`. (`Observation.interpretation` is now stored natively as the canonical FHIR `0..*` CodeableConcept list — JSONB column — so export is a pass-through; `Observation.component` is also stored + exported natively.)
 - Every exported resource carries `meta.versionId`, `meta.lastUpdated`, `meta.source`, and a provenance `meta.tag` (`{system: "https://healthassistant.local/fhir/export", code: "ha-export"}`).
-- On import, each entry is validated with `fhir.resources.R4B.get_fhir_model_class(rt).model_validate(...)`; invalid entries are recorded as errors and skipped. All 14 importable FHIR resource types are handled (`Patient`, `Observation`, `MedicationStatement`, `MedicationRequest`, `AllergyIntolerance`, `Immunization`, `DiagnosticReport`, `Organization`, `Practitioner`, `Condition`, `Encounter`, `Device`, `Communication`, `Provenance`; `DocumentReference` is intentionally skipped on import with a warning since binary content lives in the `documents/` sidecar). The FHIR R4 facade exposes 19 resource types overall — see [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md).
+- On import, each entry is validated with `fhir.resources.R4B.get_fhir_model_class(rt).model_validate(...)`; invalid entries are recorded as errors and skipped. All 14 importable FHIR resource types are handled (`Patient`, `Observation`, `MedicationStatement`, `MedicationRequest`, `AllergyIntolerance`, `Immunization`, `DiagnosticReport`, `Organization`, `Practitioner`, `Condition`, `Encounter`, `Device`, `Communication`, `Provenance`; `DocumentReference` is intentionally skipped on import with a warning since binary content lives in the `documents/` sidecar). The FHIR R4 facade exposes 19 resource types overall — see [FHIR_R4_FACADE.md](../dev/fhir-r4-facade.md).
 
 ---
 

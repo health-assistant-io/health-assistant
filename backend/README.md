@@ -19,7 +19,7 @@ Health Assistant features a modular, provider-agnostic AI architecture:
 - **NLP**: Uses LangChain and specialized clinical models to extract structured FHIR data from raw medical text.
 - **Service Integration**: The `AIProviderService` manages dynamic model configuration per tenant and task type.
 
-For detailed documentation on the AI system, see the [AI System Architecture](../docs/AI_SYSTEM.md) guide.
+For detailed documentation on the AI system, see the [AI System Architecture](../docs/user/ai-system.md) guide.
 
 ### Clinical Ontology & Biomarker Management
 A robust, metadata-driven system for managing medical definitions:

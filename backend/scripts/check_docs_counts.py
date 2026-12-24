@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Documented counts drift gate — the README/API.md numbers are facts.
+"""Documented counts drift gate — the README and docs/dev/api.md numbers are facts.
 
 Derives the real numbers from the source tree and checks every doc that states
 one:
 
 * FHIR facade resource types  ← ``app/facade/registry.py`` (``ResourceEntry``
   registrations) — README's "exposes **N resources** (…)" paragraph and
-  ``docs/API.md``'s "N registered resource types" list.
+  ``docs/dev/api.md``'s "N registered resource types" list.
 * router modules + HTTP/WS handlers ← ``app/api/v1/endpoints/*.py`` —
-  ``docs/API.md``'s "N HTTP/WS handlers across M router modules" line.
+  ``docs/dev/api.md``'s "N HTTP/WS handlers across M router modules" line.
 
 ``backend/tests/test_docs_counts.py`` asserts the same ``check()`` result, so a
 code change without the doc update fails both the gate and the suite.
@@ -88,28 +88,28 @@ def check(repo: Path) -> list[str]:
                 f"README resource list differs from the registry (missing={missing} extra={extra})"
             )
 
-    api_doc = (repo / "docs" / "API.md").read_text(encoding="utf-8")
+    api_doc = (repo / "docs" / "dev" / "api.md").read_text(encoding="utf-8")
     types_match = API_TYPES_MARKER.search(api_doc)
     if not types_match:
-        problems.append("docs/API.md no longer lists the registered resource types")
+        problems.append("docs/dev/api.md no longer lists the registered resource types")
     else:
         if int(types_match.group(1)) != len(registry):
             problems.append(
-                f"docs/API.md says {types_match.group(1)} resource types; "
+                f"docs/dev/api.md says {types_match.group(1)} resource types; "
                 f"the registry has {len(registry)}"
             )
         section = api_doc[types_match.end() :].split("\n\n", 1)[0]
         for resource in registry:
             if not re.search(rf"\b{resource}\b", section):
-                problems.append(f"docs/API.md's resource list omits {resource}")
+                problems.append(f"docs/dev/api.md's resource list omits {resource}")
 
     modules, handlers = len(router_modules(repo)), handler_count(repo)
     routers_match = API_ROUTERS.search(api_doc)
     if not routers_match:
-        problems.append("docs/API.md no longer states the router/handler count")
+        problems.append("docs/dev/api.md no longer states the router/handler count")
     elif (int(routers_match.group(1)), int(routers_match.group(2))) != (handlers, modules):
         problems.append(
-            f"docs/API.md says {routers_match.group(1)} handlers across "
+            f"docs/dev/api.md says {routers_match.group(1)} handlers across "
             f"{routers_match.group(2)} router modules; the tree has {handlers} across {modules}"
         )
 

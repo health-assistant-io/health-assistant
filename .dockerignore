@@ -1,4 +1,4 @@
-# Root .dockerignore — the build context is the repo root (docs/INSTALL.md).
+# Root .dockerignore — the build context is the repo root (docs/user/install.md).
 # Keeps PHI (uploads/), secrets (.env*), the local virtualenv, caches, and
 # dev artifacts out of image layers (audit 2026-08 C-5).
 

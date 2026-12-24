@@ -39,7 +39,7 @@ Health Assistant uses a strict, database-driven configuration for all AI process
 ### The one task registry (the AI task registry work)
 `backend/app/ai/providers/task_registry.py` declares each task once as a `TaskDef` `{id, label_key, capability, scope_policy, trigger, phi_class, accepts_priority, decision_kinds?, enabled, route, capability_default}`. Everything else is derived and never hand-maintained:
 
-```
+```text
 TaskDef registry (Python, the source of truth)
    ├─ TaskType enum            → backend/app/ai/providers/task_types.py   (generated)
    ├─ capability map / setup slot map → providers/capabilities.py, providers/setup.py (derived functions)
@@ -241,7 +241,7 @@ proposals to `expired`.
 | `create_biomarker_definition` | `propose_define_biomarker` | shipped |
 | `create_medication_definition` | `propose_define_medication` | shipped |
 | `create_allergy_definition` | `propose_define_allergy` | shipped |
-| `generate_anatomy_graph` | `propose_anatomy_graph_generation` | shipped (AI-defined anatomy sub-graphs via the `define_anatomy_graph` assistance task + `/anatomy/import` pipeline. Dedup at two layers: the LLM is prompted to search the existing catalog first (`search_catalogs` + `explore_catalog_relations`), and the tool embeds a pre-flight existing-graph snapshot so the generation fills gaps. The graph is generated at **proposal time** so the review card opens instantly; the frontend renders a **Graph/Table view** with proposed nodes (indigo) vs existing nodes (slate) color-coded. SYSTEM_ADMIN-gated. See [SEEDING_AND_DEMOS.md §6.4](SEEDING_AND_DEMOS.md#64-ai-driven-graph-expansion)) |
+| `generate_anatomy_graph` | `propose_anatomy_graph_generation` | shipped (AI-defined anatomy sub-graphs via the `define_anatomy_graph` assistance task + `/anatomy/import` pipeline. Dedup at two layers: the LLM is prompted to search the existing catalog first (`search_catalogs` + `explore_catalog_relations`), and the tool embeds a pre-flight existing-graph snapshot so the generation fills gaps. The graph is generated at **proposal time** so the review card opens instantly; the frontend renders a **Graph/Table view** with proposed nodes (indigo) vs existing nodes (slate) color-coded. SYSTEM_ADMIN-gated. See [SEEDING_AND_DEMOS.md §6.4](../dev/seeding-and-demos.md#64-ai-driven-graph-expansion)) |
 | `create_examination` | — | deferred (exams are upload-driven; low chat value) |
 
 > **Naming note:** the tool *function* names use scope-explicit verbs

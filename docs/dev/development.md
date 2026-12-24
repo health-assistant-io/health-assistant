@@ -1,6 +1,6 @@
 # Health Assistant — Development Guide
 
-This guide covers local development for Health Assistant — a self-hosted, open-source health records platform built on FastAPI, React, and PostgreSQL/TimescaleDB. See [ARCHITECTURE.md](ARCHITECTURE.md) for the system design.
+This guide covers local development for Health Assistant — a self-hosted, open-source health records platform built on FastAPI, React, and PostgreSQL/TimescaleDB. See [ARCHITECTURE.md](architecture.md) for the system design.
 
 ## Development Setup
 
@@ -97,7 +97,7 @@ docker compose --env-file .env -f docker/docker-compose.dev.yml up --build
 *(Note: This approach isolates your environment completely, but hot-reloading may be slightly slower depending on your operating system's file-sharing performance with Docker).*
 
 ### Environment Configuration
-- **Backend**: AI features need a provider — `OPENAI_API_KEY` is the quickest path, but any OpenAI-compatible endpoint works and providers can be configured per tenant at runtime (see [AI_SYSTEM.md](AI_SYSTEM.md)). Everything else runs without one.
+- **Backend**: AI features need a provider — `OPENAI_API_KEY` is the quickest path, but any OpenAI-compatible endpoint works and providers can be configured per tenant at runtime (see [AI_SYSTEM.md](../user/ai-system.md)). Everything else runs without one.
 - **Frontend**: Configured via `VITE_API_URL`.
 
 Requirements: **Python 3.12+** (uv manages the backend environment — `uv sync --frozen`, `uv run …`) and **Node 26+** for the frontend.
@@ -173,7 +173,7 @@ pnpm run build
 # Lint check
 pnpm run lint
 
-# UX viewport/a11y matrix (0020 W1; advisory CI job until HITL-UX-08)
+# UX viewport/a11y matrix (advisory CI job)
 # Requires the demo API/app running with HA_DEMO_EMAIL / HA_DEMO_PASSWORD set.
 pnpm run test:ux -- --grep "@baseline"
 pnpm run test:ux:negative
@@ -297,7 +297,7 @@ Rules that keep the catalogue honest:
 
 ## Seed System
 
-All reference/catalog data (medications, clinical event types, allergies, anatomy, the taxonomy, the default biomarker catalog, biomarker panel memberships) ships as a **seed pack**. Its **one authoring home is the published seeds repository** (`health-assistant-seeds`); the app carries no second catalog copy and resolves the home through `seed_content_home` (`HA_SEEDS_DIR`, then the image-baked `HA_SEED_BUNDLE_DIR`, then a sibling checkout). The image bakes the published, lock-verified pack at `/app/seed_bundle`, pinned by `backend/seed_bundle.lock.json` to `v2026.12.04.3`, and the build fails closed on a wrong or absent lock. Boot writes **no** catalog rows — it seeds only the app-required vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`); the SYSTEM_ADMIN install of the image-baked `default` source (`install-default`) applies it through the planner/applier lane (audited, one transaction per stage, provenance, precedence, deferred-reference retries and retirement — see [SEEDING_AND_DEMOS.md §0b](SEEDING_AND_DEMOS.md)). The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first (e.g. `concepts` before `concept_edges`; `body_parts` before `concept_edges` which resolve anatomy slugs).
+All reference/catalog data (medications, clinical event types, allergies, anatomy, the taxonomy, the default biomarker catalog, biomarker panel memberships) ships as a **seed pack**. Its **one authoring home is the published seeds repository** (`health-assistant-seeds`); the app carries no second catalog copy and resolves the home through `seed_content_home` (`HA_SEEDS_DIR`, then the image-baked `HA_SEED_BUNDLE_DIR`, then a sibling checkout). The image bakes the published, lock-verified pack at `/app/seed_bundle`, pinned by `backend/seed_bundle.lock.json` to `v2026.12.04.3`, and the build fails closed on a wrong or absent lock. Boot writes **no** catalog rows — it seeds only the app-required vocabularies (`retention_policies`, `proposal_kinds`, `ai_task_defs`); the SYSTEM_ADMIN install of the image-baked `default` source (`install-default`) applies it through the planner/applier lane (audited, one transaction per stage, provenance, precedence, deferred-reference retries and retirement — see [SEEDING_AND_DEMOS.md §0b](seeding-and-demos.md)). The stage order is declared in `_SEED_STAGE_NAMES` so dependencies land first (e.g. `concepts` before `concept_edges`; `body_parts` before `concept_edges` which resolve anatomy slugs).
 
 Each stage returns a standard stats contract `{added, updated, skipped, errors}` and is **idempotent** — re-runs reconcile existing rows to the JSON (including a concept's multi-kind tags), so editing the pack and re-applying is the normal way to evolve catalog data. Seed files use a standard `{metadata, items}` envelope.
 
@@ -336,9 +336,9 @@ python scripts/unpack_seeds_zip.py seeds.zip --dir <loose-tree>  # unpack a down
 There's also a UI path for instances on another machine: the **Export seeds**
 button in the Catalogs workspace toolbar (`/catalogs`, SYSTEM_ADMIN-gated)
 downloads a ZIP, which you transfer to the dev machine and unpack. See
-[SEEDING_AND_DEMOS.md §7](SEEDING_AND_DEMOS.md#7-exporting-an-instance-back-to-seeds).
+[SEEDING_AND_DEMOS.md §7](seeding-and-demos.md#7-exporting-an-instance-back-to-seeds).
 
-See [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) for the anatomy graph, demo data, and screenshot-friendly frozen-date seeding.
+See [SEEDING_AND_DEMOS.md](seeding-and-demos.md) for the anatomy graph, demo data, and screenshot-friendly frozen-date seeding.
 
 ## Extending Clinical Events
 
@@ -395,7 +395,7 @@ The `concept_kind` filter is applied by `search_catalogs(kind=…)` (`GET /catal
 
 ## Extending Notifications
 
-The notification framework is unified and multi-source — every kind of notice (scheduled reminders, biomarker thresholds, HITL proposals, integration sync, clinical events, system broadcasts) flows through one `notification_service.emit()` API. For detailed instructions on adding a new source or wiring new triggers, see [NOTIFICATION_SYSTEM.md](./NOTIFICATION_SYSTEM.md).
+The notification framework is unified and multi-source — every kind of notice (scheduled reminders, biomarker thresholds, HITL proposals, integration sync, clinical events, system broadcasts) flows through one `notification_service.emit()` API. For detailed instructions on adding a new source or wiring new triggers, see [NOTIFICATION_SYSTEM.md](notification-system.md).
 
 ## Project Versioning
 
@@ -550,7 +550,7 @@ await emit(
 
 3. (Frontend) add a category icon case in `frontend/src/components/layout/NotificationBell.tsx` if you added a category.
 
-The bell, WebSocket fan-out, inbox, admin feed, delivery log, and detail modals all light up automatically — they're driven by the unified tables. See [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md) for the operator view.
+The bell, WebSocket fan-out, inbox, admin feed, delivery log, and detail modals all light up automatically — they're driven by the unified tables. See [NOTIFICATION_SYSTEM.md](notification-system.md) for the operator view.
 
 ### Taxonomy internals (schema + naming)
 

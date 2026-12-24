@@ -16,7 +16,7 @@ carrying SMART-on-FHIR scopes.
 * ``POST /oauth/clients/{id}/rotate-secret`` — new plaintext secret.
 * ``PATCH /oauth/clients/{id}`` / ``DELETE`` — edit / revoke.
 
-See ``docs/API_LAYERS.md`` and ``docs/FHIR_R4_FACADE.md``.
+See ``docs/dev/api-layers.md`` and ``docs/dev/fhir-r4-facade.md``.
 """
 
 import base64

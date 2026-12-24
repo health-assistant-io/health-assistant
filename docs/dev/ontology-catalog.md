@@ -4,7 +4,7 @@ The Health Assistant platform uses a dynamic, JSON-based clinical ontology. This
 
 Catalogs can be imported via the **System Administration -> Clinical Ontology** UI by providing a URL to a JSON file (e.g., a raw GitHub URL) or uploading a `.json` file directly.
 
-> Biomarker definitions, medication, allergy, vaccine, anatomy and concept catalogs are unified under a declarative `CatalogRegistry` (`app/catalogs/`) with one CRUD/scope-tier-access/search/FHIR/edge contract, reachable via the `/catalogs/{type}` meta-layer, unified search (`GET /catalogs/search`), and the cross-domain knowledge graph (`GET /catalogs/{type}/{id}/relations`). See [ARCHITECTURE.md § Catalog Registry](ARCHITECTURE.md#catalog-registry--cross-domain-knowledge-graph-appcatalogs) and [API.md § Catalogs & Search](API.md). The import flow below remains the primary path for bulk-loading LOINC biomarker definitions.
+> Biomarker definitions, medication, allergy, vaccine, anatomy and concept catalogs are unified under a declarative `CatalogRegistry` (`app/catalogs/`) with one CRUD/scope-tier-access/search/FHIR/edge contract, reachable via the `/catalogs/{type}` meta-layer, unified search (`GET /catalogs/search`), and the cross-domain knowledge graph (`GET /catalogs/{type}/{id}/relations`). See [ARCHITECTURE.md § Catalog Registry](architecture.md#catalog-registry--cross-domain-knowledge-graph-appcatalogs) and [API.md § Catalogs & Search](api.md). The import flow below remains the primary path for bulk-loading LOINC biomarker definitions.
 
 ## Code map
 
@@ -184,13 +184,13 @@ Defines the medical tests, vital signs, and measurements.
   - `custom` (For proprietary hospital codes or unstandardized metrics)
 - **`code`** (String, Optional): The exact identifier from the `coding_system` (e.g., `"2345-7"` for LOINC Glucose).
 - **`name`** (String, Required): The clean, display name of the biomarker.
-- **`class_concept_slug`** (String, Optional): The biomarker-class **concept** slug (e.g., `blood-laboratory`, `vital-signs`), resolved to `biomarker_definitions.class_concept_id` (see [TAXONOMY.md](TAXONOMY.md)). It is the only class key the import accepts — there is no free-text `category` column and no name translation; an explicit `class_concept_id` wins over the slug.
+- **`class_concept_slug`** (String, Optional): The biomarker-class **concept** slug (e.g., `blood-laboratory`, `vital-signs`), resolved to `biomarker_definitions.class_concept_id` (see [TAXONOMY.md](taxonomy.md)). It is the only class key the import accepts — there is no free-text `category` column and no name translation; an explicit `class_concept_id` wins over the slug.
 - **`preferred_unit_symbol`** (String, Optional): The `symbol` of the unit defined in the `units` array that this biomarker should default to for rendering charts.
 - **`aliases`** (Array of Strings, Optional): Synonyms or common abbreviations used by the AI to match OCR data to this definition (e.g., `["WBC", "White Count"]`).
 - **`reference_range_min`** (Float, Optional): The standard clinical lower bound. QUANTITY biomarkers only — STATE biomarkers use `allowed_states` with `is_normal` flags instead.
 - **`reference_range_max`** (Float, Optional): The standard clinical upper bound. QUANTITY biomarkers only.
 - **`info`** (String, Optional): Markdown-formatted text explaining the clinical significance of the biomarker to the patient.
-- **`value_type`** (String, Optional): Discriminator — `quantity` (default, numeric) or `state` (categorical, drawn from a controlled vocabulary). STATE biomarkers carry no `preferred_unit_symbol` / `reference_range_min` / `reference_range_max`; instead they declare `allowed_states`. See [STATE_BIOMARKERS.md](STATE_BIOMARKERS.md).
+- **`value_type`** (String, Optional): Discriminator — `quantity` (default, numeric) or `state` (categorical, drawn from a controlled vocabulary). STATE biomarkers carry no `preferred_unit_symbol` / `reference_range_min` / `reference_range_max`; instead they declare `allowed_states`. See [STATE_BIOMARKERS.md](state-biomarkers.md).
 - **`supports_multi_state`** (Boolean, Optional, default false): STATE biomarkers only. When true, the biomarker accepts `Observation.component[]` (one `valueCodeableConcept` per sub-context, e.g. one organism per row in a microbiology panel) instead of a single top-level value.
 - **`allowed_states`** (Array of Objects, Optional): STATE biomarkers only. Each entry is `{state_slug: <biomarker_states.slug>, is_normal: <bool>, sort_order: <int>}`. Required non-empty for STATE biomarkers. The slugs resolve to the universal `biomarker_states` catalog at import time; an unknown slug fails the import.
 

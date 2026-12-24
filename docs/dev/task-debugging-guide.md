@@ -5,11 +5,11 @@ Covers the `/task-monitor` operator surface, the underlying Celery pipeline,
 structured-log inspection, and the retry workflow.
 
 **Frontend page:** `http://localhost:8000/task-monitor` (operator UI)
-**API surface:** [`/api/v1/task-monitor/*`](API.md#operations)
+**API surface:** [`/api/v1/task-monitor/*`](api.md#operations)
 **Implementation:** `backend/app/workers/task_logger.py`, `backend/app/workers/ai_tasks.py`
 
 > The AI/OCR pipeline runs in Celery workers (separate process from the FastAPI
-> app — see [DEVELOPMENT.md](DEVELOPMENT.md)). A stuck task is almost always one
+> app — see [DEVELOPMENT.md](development.md)). A stuck task is almost always one
 > of: the worker crashed, the upstream OCR/LLM provider is unreachable, the
 > source file is missing on disk, or the AI config is mis-bound. This guide walks
 > all four.
@@ -22,7 +22,7 @@ Documents and examinations carry **separate** status vocabularies — a document
 moves through `uploaded → processing → completed|failed`, while the examination
 moves through the extraction phases. The full state machine, with the phase
 vocabulary and progress values, is in
-[EXTRACTION_PIPELINE.md §8](EXTRACTION_PIPELINE.md#8-status-progress-and-observability).
+[EXTRACTION_PIPELINE.md §8](extraction-pipeline.md#8-status-progress-and-observability).
 
 ```mermaid
 stateDiagram-v2
@@ -165,7 +165,7 @@ Expected shape:
 
 If `provider` is `null` or `is_active: false`, configure it via
 `/ai/providers` + `/ai/tasks` (or the AI Configuration admin page; the old
-`/ai-config` paths remain for one compatibility window). See [AI_SYSTEM.md](AI_SYSTEM.md).
+`/ai-config` paths remain for one compatibility window). See [AI_SYSTEM.md](../user/ai-system.md).
 
 ---
 
@@ -305,10 +305,10 @@ LIMIT 50;
 
 ## See also
 
-- [API.md → Operations](API.md#operations) — `/task-monitor/*` route reference
-- [AI_SYSTEM.md](AI_SYSTEM.md) — the AI provider factory + OCR/NLP pipeline
-- [DEVELOPMENT.md](DEVELOPMENT.md) — running the full dev stack (API + worker + beat)
-- [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) — deterministic demo data
+- [API.md → Operations](api.md#operations) — `/task-monitor/*` route reference
+- [AI_SYSTEM.md](../user/ai-system.md) — the AI provider factory + OCR/NLP pipeline
+- [DEVELOPMENT.md](development.md) — running the full dev stack (API + worker + beat)
+- [SEEDING_AND_DEMOS.md](seeding-and-demos.md) — deterministic demo data
 
 ---
 

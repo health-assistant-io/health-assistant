@@ -38,7 +38,7 @@ All routes require a Bearer token via `get_api_principal`, **OAuth2
 client-credentials only** — the facade is the external-only interop surface
 and the frontend does not call it. External systems obtain a token from
 `POST /api/v1/oauth/token` (RFC 6749 §4.4) carrying SMART-on-FHIR scopes;
-see [API_LAYERS.md](API_LAYERS.md) and
+see [API_LAYERS.md](api-layers.md) and
 [Authentication & SMART scopes](#authentication--smart-scopes). **Exception:**
 `GET /metadata` is unauthenticated per the FHIR spec.
 
@@ -86,7 +86,7 @@ Status codes: `400` (invalid FHIR), `404` (not found / unknown resource type),
 ## Authentication & SMART scopes
 
 The facade is the **external-only** interop surface (the frontend never calls
-it — see [API_LAYERS.md](API_LAYERS.md)). Authentication is OAuth2
+it — see [API_LAYERS.md](api-layers.md)). Authentication is OAuth2
 **client-credentials** (RFC 6749 §4.4), the machine-to-machine grant.
 
 ### Getting a token
@@ -96,7 +96,7 @@ it — see [API_LAYERS.md](API_LAYERS.md)). Authentication is OAuth2
    scopes. The response returns a `client_id` and a `client_secret` (shown
    once).
 2. The external system exchanges its credentials for an access token:
-   ```
+   ```http
    POST /api/v1/oauth/token
    Content-Type: application/x-www-form-urlencoded
 
@@ -107,7 +107,7 @@ it — see [API_LAYERS.md](API_LAYERS.md)). Authentication is OAuth2
    ```
    The `scope` request is intersected with the client's registered scopes.
 3. Use the token against the facade:
-   ```
+   ```http
    GET /api/v1/fhir/R4/Observation?patient=Patient/{id}
    Authorization: Bearer <access_token>
    ```
@@ -153,7 +153,7 @@ names the OAuth client, so external writes are auditable end-to-end.
 | Resource | Backed by | Notes |
 |----------|-----------|-------|
 | `Patient` | `fhir_patients` | |
-| `Observation` | `fhir_observations` | Search params: `patient`, `code`, `date`, `status`, `category`, `value-quantity`, `value-concept` (STATE biomarkers — token search on `valueCodeableConcept.coding[].code`), `value-string`, `component-code` (multi-state panels). See [STATE_BIOMARKERS.md](STATE_BIOMARKERS.md). |
+| `Observation` | `fhir_observations` | Search params: `patient`, `code`, `date`, `status`, `category`, `value-quantity`, `value-concept` (STATE biomarkers — token search on `valueCodeableConcept.coding[].code`), `value-string`, `component-code` (multi-state panels). See [STATE_BIOMARKERS.md](state-biomarkers.md). |
 | `Condition` | `clinical_events` | Projected via `ClinicalEvent.to_fhir_condition_dict()`. Metadata-driven JSONB stays untouched. |
 | `EpisodeOfCare` | `clinical_events` | Projected via `ClinicalEvent.to_fhir_episode_of_care_dict()` from the **same row** as Condition. `Condition` = the diagnosis fact; `EpisodeOfCare` = the longitudinal journey view (status, period, diagnosis list). |
 | `Encounter` | `examinations` | Projected via `ExaminationModel.to_fhir_dict()`. Default status `finished`, class `AMB`. |
@@ -324,7 +324,7 @@ which return ORM-shape dicts (snake_case + app fields):
 
 ## File map
 
-```
+```text
 backend/app/
 ├── facade/                                 # the facade package (outside api/v1 — no circular imports)
 │   ├── __init__.py                         # docstring
@@ -382,7 +382,7 @@ backend/tests/                              # 131 new tests across 6 files
 |------|-------|--------|
 | `POST /fhir/R4/{Resource}/_search` | Phase 8 | Useful for long query strings; no users asking yet. |
 | `_format=xml` | Phase 8 | Adds `lxml` dependency; JSON is sufficient for interop. |
-| Transaction/batch Bundle (`POST /fhir/R4` with `type=transaction\|batch`) | Phase 8 | Complex; low priority, deferred. Note: the **import path** (`/import/*`, see `docs/EXPORT_IMPORT.md` §6) already honors `entry.request.method` (`PUT`/`POST`/`DELETE`/`ifNoneExist`) for round-tripping third-party transaction Bundles — this deferred item is specifically the facade's *system-level* `POST /fhir/R4` endpoint (audit G4), a separate surface. |
+| Transaction/batch Bundle (`POST /fhir/R4` with `type=transaction\|batch`) | Phase 8 | Complex; low priority, deferred. Note: the **import path** (`/import/*`, see `docs/user/export-import.md` §6) already honors `entry.request.method` (`PUT`/`POST`/`DELETE`/`ifNoneExist`) for round-tripping third-party transaction Bundles — this deferred item is specifically the facade's *system-level* `POST /fhir/R4` endpoint (audit G4), a separate surface. |
 | User-facing OAuth2 authorize flow (`grant_type=authorization_code`, PKCE, `launch`/`launch/patient`, `user/*` scopes) | Stage 4 | The facade serves backend service flows via client-credentials today; the interactive authorize flow (for SMART apps launched inside an EHR, or a mobile app acting for a user) is roadmap. |
 | US Core profile validation | Stage 4 | Profiles are an internal-best-practice, not required for interop. |
 | `_include` / `_revinclude` chained search params | Phase 8 | Default to depth=1; no recursion for v1. |
@@ -392,5 +392,5 @@ backend/tests/                              # 131 new tests across 6 files
 
 ## References
 
-- **Architecture**: `docs/ARCHITECTURE.md` "FHIR R4 Facade (Stage 3)".
+- **Architecture**: `docs/dev/architecture.md` "FHIR R4 Facade (Stage 3)".
 - **FHIR R4 spec**: <https://hl7.org/fhir/R4/>

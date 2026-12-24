@@ -139,7 +139,7 @@ def test_unknown_recorded_revision_is_refused_with_the_runbook(scratch_db, scrat
     assert "v0.8.0" in output
     assert "0001_baseline" in output
     assert "not supported" in output
-    assert "docs/INSTALL.md" in output, "the refusal must point at the runbook"
+    assert "docs/user/install.md" in output, "the refusal must point at the runbook"
     assert "install.sh --reset --yes" in output, "the empty-install route is named"
 
 
