@@ -8,6 +8,7 @@ import { NoPatientState } from '../../components/ui/NoPatientState';
 import { getStatusColorClass, isAbnormal } from '../../utils/biomarkerUtils';
 import { filterBiomarkers } from '../../utils/searchUtils';
 import { useLocalStorage } from '../../hooks/useUtils';
+import { LoadingState } from '../../components/ui/LoadingState';
 import { 
   Activity,
   Calendar, 
@@ -529,10 +530,7 @@ const CorrelativeAnalytics: React.FC = () => {
             </div>
 
             {isLoading ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-40">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-6"></div>
-                <p className="text-muted-fg font-black uppercase tracking-[0.3em] text-[10px]">{t('analytics.syncing')}</p>
-              </div>
+              <LoadingState variant="section" message={t('analytics.syncing')} />
             ) : selectedBiomarkers.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-40 text-center">
                 <div className="w-32 h-32 bg-gray-50 dark:bg-dark-bg rounded-[3rem] flex items-center justify-center mb-8 border-2 border-dashed border-gray-200 dark:border-dark-border relative group">

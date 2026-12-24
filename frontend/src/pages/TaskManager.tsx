@@ -8,6 +8,7 @@ import { StickyToolbar } from '../components/ui/StickyToolbar';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { apiDetail } from '../api/axios';
+import { LoadingState } from '../components/ui/LoadingState';
 
 interface ProcessingDocument {
   id: string;
@@ -137,11 +138,7 @@ function TaskManager() {
   });
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-40">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-      </div>
-    );
+    return <LoadingState variant="section" message={t('common.loading')} />;
   }
 
   return (

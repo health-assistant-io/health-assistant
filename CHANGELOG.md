@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Smooth, shell-preserving page and tab transitions.** URL-synced detail tabs
+  no longer remount the page on click (Biomarkers, Examinations, Patients,
+  Notifications, AI Assistant, Anatomy), so tab switches are instant with no
+  blank flash; the layout keeps the shell mounted, resets content scroll only
+  on real page changes, and uses a layout-stable content skeleton inside the
+  shell while lazy routes load. Page-level loading states across the app now
+  share that skeleton instead of blank spinners, and tab auto-scroll targets
+  the actual scroll container and respects reduced-motion preferences.
 - **Integration setup wizard: selectable steps and clear Back navigation.** The
   setup step pills (Details, Permissions, Configure, Done) are now buttons:
   users can jump back to any visited step (current step marked `aria-current`;

@@ -13,6 +13,7 @@ import { useCreateIntent } from '../../hooks/useCreateIntent';
 import { PatientFormWizard } from '../../components/patients/PatientFormWizard';
 import { toast } from 'react-toastify';
 import { apiDetail } from '../../api/axios';
+import { LoadingState } from '../../components/ui/LoadingState';
 
 function Patients() {
   const { t } = useTranslation();
@@ -177,10 +178,7 @@ function Patients() {
       />
 
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-          <p className="text-muted-fg animate-pulse">{t('patients.loading_data')}</p>
-        </div>
+        <LoadingState variant="section" message={t('patients.loading_data')} />
       ) : linkablePatients.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {linkablePatients.map((patient) => (
