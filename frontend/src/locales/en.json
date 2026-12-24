@@ -1429,7 +1429,8 @@
       "drop": "Drop images to attach",
       "previous": "Previous image",
       "next": "Next image",
-      "preview": "Preview attachment"
+      "preview": "Preview image",
+      "remove": "Remove image"
     },
     "voice": {
       "record": "Hold to talk • tap to toggle",
@@ -2978,8 +2979,10 @@
       "severity": "Severity",
       "scope": "Scope",
       "notice_title": "Notice title",
-      "notice_body": "Message"
+      "notice_body": "Message",
+      "delivery_details": "Delivery details"
     },
+    "detail_title": "Notification details",
     "mark_selected_read": "Mark selected as read",
     "dismiss_selected": "Dismiss selected",
     "filters_all_sources": "All sources",
@@ -3027,7 +3030,7 @@
       "not_subscribed": "Not subscribed",
       "error": "Error"
     },
-    "select_item": "Select {{name}}"
+    "select_item": "Select notification"
   },
   "catalogs": {
     "scope_all": "All",

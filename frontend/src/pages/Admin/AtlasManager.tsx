@@ -137,10 +137,13 @@ export const AtlasManager: React.FC = () => {
                     <Upload className="w-3 h-3" /> {t('common.edit', { defaultValue: 'Edit' })}
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDelete(f.slug)}
+                    aria-label={t('common.delete')}
+                    title={t('common.delete')}
                     className="flex items-center justify-center gap-1 px-2 py-1.5 bg-red-50 dark:bg-red-900/20 text-red-500 rounded-lg text-[10px] font-black uppercase hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors"
                   >
-                    <Trash2 className="w-3 h-3" />
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -406,7 +409,7 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
             </div>
           )}
           <div className="flex gap-2 mb-2 flex-wrap items-center">
-            <input ref={fileInputRef} type="file" accept="image/png,image/webp,image/jpeg" className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+            <input ref={fileInputRef} type="file" accept="image/png,image/webp,image/jpeg" aria-label={t('anatomy.atlas_upload')} className="hidden" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
             {sourceUrl ? (
               <span className="text-[10px] text-gray-400">
                 {cropMode === 'original' ? 'original loaded — drag to re-crop'
@@ -443,7 +446,7 @@ const FigureForm: React.FC<FigureFormProps> = ({ isOpen, onClose, figure, onSave
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div><label className={labelCls}>{t('anatomy.atlas_sort', { defaultValue: 'Sort order' })}</label><input type="number" className={field} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></div>
+          <div><label className={labelCls}>{t('anatomy.atlas_sort', { defaultValue: 'Sort order' })}</label><input type="number" aria-label={t('anatomy.atlas_sort')} className={field} value={form.sort_order} onChange={(e) => setForm({ ...form, sort_order: Number(e.target.value) })} /></div>
           <div className="flex items-end pb-1">
             <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-dark-muted cursor-pointer">
               <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />

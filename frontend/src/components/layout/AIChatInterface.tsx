@@ -200,6 +200,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
   interfaceRef,
 }) => {
   const chat = useHealthChatContext();
+  const { isHistoryOpen, setIsHistoryOpen } = chat;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -209,6 +210,10 @@ const AIChatInterfaceInner: React.FC<Props> = ({
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
   const [isToolsModalOpen, setIsToolsModalOpen] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const historyTriggerRef = useRef<HTMLButtonElement>(null);
+  const historySheetRef = useRef<HTMLDivElement>(null);
+  const historyCloseRef = useRef<HTMLButtonElement>(null);
+  const historyRestoreRef = useRef<HTMLElement | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
 
@@ -251,6 +256,54 @@ const AIChatInterfaceInner: React.FC<Props> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [chat]);
+
+  useEffect(() => {
+    if (!isFullScreen || !isHistoryOpen) return;
+    const trigger = historyTriggerRef.current;
+    historyRestoreRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : trigger;
+    const sheet = historySheetRef.current;
+    (historyCloseRef.current ?? sheet)?.focus();
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsHistoryOpen(false);
+        return;
+      }
+      if (e.key !== 'Tab' || !sheet) return;
+      const focusable = Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusable.length === 0) {
+        e.preventDefault();
+        sheet.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !sheet.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !sheet.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      const target =
+        trigger ??
+        (historyRestoreRef.current?.isConnected ? historyRestoreRef.current : null);
+      target?.focus();
+    };
+  }, [isFullScreen, isHistoryOpen, setIsHistoryOpen]);
 
   const handleExecuteAction = (action: ClinicalAction) => {
     setActiveTab('chat');
@@ -616,6 +669,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
 
               {isFullScreen && (
                 <button
+                  ref={historyTriggerRef}
                   type="button"
                   onClick={() => chat.setIsHistoryOpen((prev) => !prev)}
                   className={`lg:hidden p-1.5 md:p-2 rounded-lg md:rounded-xl transition-all ${
@@ -780,10 +834,12 @@ const AIChatInterfaceInner: React.FC<Props> = ({
               onClick={() => chat.setIsHistoryOpen(false)}
             />
             <div
+              ref={historySheetRef}
               id="ai-chat-history-sheet"
               role="dialog"
               aria-modal="true"
               aria-label={t('ai_chat.history.title')}
+              tabIndex={-1}
               className="lg:hidden fixed inset-x-0 bottom-0 z-1041 max-h-[75vh] w-full bg-white dark:bg-dark-bg border-t border-gray-100 dark:border-dark-border shadow-2xl rounded-t-2xl animate-in slide-in-from-bottom-2 duration-300 flex flex-col p-2"
             >
               <div className="flex items-center justify-between px-2 pb-2 border-b border-gray-100 dark:border-dark-border shrink-0">
@@ -791,6 +847,7 @@ const AIChatInterfaceInner: React.FC<Props> = ({
                   {t('ai_chat.history.title')}
                 </h2>
                 <button
+                  ref={historyCloseRef}
                   type="button"
                   onClick={() => chat.setIsHistoryOpen(false)}
                   aria-label={t('common.close')}

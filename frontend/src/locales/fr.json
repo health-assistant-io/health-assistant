@@ -554,7 +554,8 @@
       "drop": "Déposez des images pour les joindre",
       "previous": "Image précédente",
       "next": "Image suivante",
-      "preview": "Aperçu de la pièce jointe"
+      "preview": "Aperçu de l'image",
+      "remove": "Supprimer l'image"
     },
     "voice": {
       "record": "Maintenez pour parler • touchez pour activer ou désactiver",
@@ -3267,8 +3268,10 @@
       "severity": "Gravité",
       "scope": "Portée",
       "notice_title": "Titre de l’avis",
-      "notice_body": "Message"
+      "notice_body": "Message",
+      "delivery_details": "Détails de la livraison"
     },
+    "detail_title": "Détails de la notification",
     "mark_selected_read": "Marquer la sélection comme lue",
     "dismiss_selected": "Ignorer la sélection",
     "filters_all_sources": "Toutes les sources",
@@ -3316,7 +3319,7 @@
       "not_subscribed": "Non abonné",
       "error": "Erreur"
     },
-    "select_item": "Sélectionner {{name}}"
+    "select_item": "Sélectionner la notification"
   },
   "catalogs": {
     "scope_all": "Tout",

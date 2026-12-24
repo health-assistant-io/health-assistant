@@ -227,6 +227,7 @@ const AttachmentThumb: React.FC<{
           type="button"
           onClick={onOpen}
           aria-label={t('ai_chat.attachments.preview')}
+          title={t('ai_chat.attachments.preview')}
           className="w-full h-full block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
         >
           {media}
@@ -240,8 +241,8 @@ const AttachmentThumb: React.FC<{
           e.stopPropagation();
           onRemove(attachment.id);
         }}
-        aria-label={t('common.remove_named', { name: attachment.name })}
-        title={t('common.remove_named', { name: attachment.name })}
+        aria-label={t('ai_chat.attachments.remove')}
+        title={t('ai_chat.attachments.remove')}
         className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/60 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]"
       >
         <X className="w-2.5 h-2.5" aria-hidden="true" />

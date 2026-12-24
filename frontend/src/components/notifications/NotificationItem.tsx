@@ -52,7 +52,7 @@ export function NotificationItem({
             checked={selected}
             onChange={() => onToggleSelect(item.recipient_id)}
             className="mt-1 shrink-0"
-            aria-label={t('notifications.select_item', { name: n.title })}
+            aria-label={t('notifications.select_item')}
             onClick={(e) => e.stopPropagation()}
           />
         )}

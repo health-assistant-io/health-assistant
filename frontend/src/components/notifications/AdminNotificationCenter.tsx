@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useId } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Megaphone,
@@ -380,7 +380,6 @@ function DeliveryDetailModal({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const titleId = useId();
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -389,13 +388,13 @@ function DeliveryDetailModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-label={t('notifications.admin.delivery_details')}
         className="bg-white dark:bg-dark-surface rounded-2xl shadow-xl border border-gray-200 dark:border-dark-border w-full max-w-2xl max-h-[85vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between p-5 border-b border-gray-100 dark:border-dark-border">
           <div className="min-w-0 flex-1">
-            <h3 id={titleId} className="text-base font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
+            <h3 className="text-base font-bold text-gray-900 dark:text-dark-text flex items-center gap-2">
               <InboxIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               {loading
                 ? 'Loading…'

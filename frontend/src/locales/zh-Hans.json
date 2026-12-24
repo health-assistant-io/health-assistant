@@ -446,7 +446,8 @@
       "drop": "拖放图片即可添加",
       "previous": "上一张图片",
       "next": "下一张图片",
-      "preview": "预览附件"
+      "preview": "预览图片",
+      "remove": "移除图片"
     },
     "branches": {
       "label": "对话分支",
@@ -3243,8 +3244,10 @@
       "severity": "严重程度",
       "scope": "范围",
       "notice_title": "通知标题",
-      "notice_body": "消息"
+      "notice_body": "消息",
+      "delivery_details": "送达详情"
     },
+    "detail_title": "通知详情",
     "mark_selected_read": "将所选项标为已读",
     "dismiss_selected": "忽略所选项",
     "filters_all_sources": "所有来源",
@@ -3292,7 +3295,7 @@
       "not_subscribed": "未订阅",
       "error": "错误"
     },
-    "select_item": "选择{{name}}"
+    "select_item": "选择通知"
   },
   "catalogs": {
     "scope_tenant": "租户",

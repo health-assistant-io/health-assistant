@@ -51,6 +51,18 @@ const fx = vi.hoisted(() => ({
   createExamination: vi.fn(async () => ({ id: 'exam-1' })),
   importBackupFile: vi.fn(),
   createExportJob: vi.fn(),
+  atlasState: {
+    figures: {} as Record<string, any>,
+    figureOrder: [] as string[],
+    imageUrls: {} as Record<string, string>,
+    loaded: true,
+    loading: false,
+    error: null as string | null,
+    load: vi.fn(async () => undefined),
+    ensureLoaded: vi.fn(async () => undefined),
+    getImage: vi.fn(async () => null),
+    reset: vi.fn(),
+  },
   getPersonaBootstrap: vi.fn(async () => ({
     enabled: false,
     personas: [],
@@ -344,26 +356,13 @@ vi.mock('../../api/personas', async (importOriginal) => {
   };
 });
 
-vi.mock('../../components/anatomy/atlas', () => {
-  const state = {
-    figures: {},
-    figureOrder: [],
-    imageUrls: {},
-    loaded: true,
-    loading: false,
-    error: null,
-    load: vi.fn(),
-    ensureLoaded: vi.fn(),
-    getImage: vi.fn(),
-    reset: vi.fn(),
-  };
-  return {
-    useAnatomyAtlas: (selector: (s: typeof state) => unknown) => selector(state),
-    figuresByGroup: () => ({}),
-    getMarker: () => null,
-    markerForStructure: () => ({}),
-  };
-});
+vi.mock('../../components/anatomy/atlas', () => ({
+  useAnatomyAtlas: (selector: (s: typeof fx.atlasState) => unknown) =>
+    selector(fx.atlasState),
+  figuresByGroup: () => ({}),
+  getMarker: () => null,
+  markerForStructure: () => ({}),
+}));
 
 vi.mock('../../components/anatomy/AnatomySearchPopup', () => ({ AnatomySearchPopup: () => null }));
 vi.mock('../../components/anatomy/BodyMapSVG', () => ({ BodyMapSVG: () => null }));
@@ -422,6 +421,7 @@ import { ToolsConfig } from '../../pages/Settings/ToolsConfig';
 import CorrelativeAnalytics from '../../pages/Analytics/CorrelativeAnalytics';
 import CatalogManagement from '../../pages/Admin/CatalogManagement';
 import { AnatomyExplorer } from '../../pages/Anatomy/AnatomyExplorer';
+import { AtlasManager } from '../../pages/Admin/AtlasManager';
 import ExaminationUpload from '../../pages/Examinations/ExaminationUpload';
 import NotificationManagement from '../../pages/Notifications/NotificationManagement';
 import MedicationList from '../../pages/Medications/MedicationList';
@@ -555,6 +555,9 @@ beforeEach(async () => {
   ];
   fx.adminFeed = [];
   fx.deliveryDetail = null;
+  fx.atlasState.figures = {};
+  fx.atlasState.figureOrder = [];
+  fx.atlasState.imageUrls = {};
   vi.mocked(listChatSessions).mockResolvedValue([]);
   vi.mocked(getChatSessionMessages).mockResolvedValue([]);
   fx.preferences = [
@@ -780,8 +783,11 @@ describe('W1 accessible names, labels and switch semantics', () => {
     await expectNoAxeViolations();
 
     await user.click(within(panel).getByText('Appointment reminder'));
+    const detailDialog = await screen.findByRole('dialog', {
+      name: en.notifications.detail_title,
+    });
     expect(
-      await screen.findByRole('dialog', { name: 'Appointment reminder' }),
+      within(detailDialog).getByText('Appointment reminder'),
     ).toBeInTheDocument();
     await expectNoAxeViolations();
   });
@@ -923,8 +929,11 @@ describe('W1 accessible names, labels and switch semantics', () => {
     await expectNoAxeViolations();
 
     await user.click(screen.getByText('Maintenance notice'));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', {
+      name: en.notifications.admin.delivery_details,
+    });
     expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText('Maintenance notice')).toBeInTheDocument();
     await expectNoAxeViolations();
   });
 
@@ -1010,6 +1019,23 @@ describe('W1 accessible names, labels and switch semantics', () => {
     const dropFormats = screen.getByText(en.export_import.drop_formats);
     expect(dropFormats.className).toContain('text-xs');
     expect(dropFormats.className).toContain('text-[var(--as-muted-fg)]');
+
+    const showConfirmation = useUIStore.getState().showConfirmation as any;
+    vi.mocked(fx.importBackupFile).mockResolvedValue({
+      id: 'import-job-1',
+      status: 'PENDING',
+      processed_records: 0,
+      failed_records: 0,
+    } as any);
+    const file = new File(['{}'], 'backup.json', { type: 'application/json' });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    expect(showConfirmation).toHaveBeenCalledTimes(1);
+    const confirmOptions = showConfirmation.mock.calls[0][0];
+    expect(confirmOptions.onConfirm).toEqual(expect.any(Function));
+    confirmOptions.onConfirm();
+    await waitFor(() =>
+      expect(fx.importBackupFile).toHaveBeenCalledWith(file, true, false),
+    );
 
     await expectNoAxeViolations();
     unmount();
@@ -1160,6 +1186,42 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(select).toBeInTheDocument();
     const filter = screen.getAllByRole('button', { name: /Organ/i })[0];
     expect(filter).toHaveAttribute('aria-pressed', 'false');
+    await expectNoAxeViolations();
+  });
+
+  it('AtlasManager: delete control and hidden upload input are named and pass axe', async () => {
+    const user = userEvent.setup();
+    fx.atlasState.figures = {
+      'heart-front': {
+        slug: 'heart-front',
+        label: 'Heart',
+        figure_key: 'heart',
+        view_key: 'front',
+        sort_order: 1,
+        is_active: true,
+      },
+    };
+    fx.atlasState.figureOrder = ['heart-front'];
+    fx.atlasState.imageUrls = {
+      'heart-front': 'data:image/png;base64,AAAA',
+    };
+    renderWithProviders(<AtlasManager />);
+    expect(
+      await screen.findByRole('button', { name: en.common.delete }),
+    ).toHaveAttribute('aria-label', en.common.delete);
+    await expectNoAxeViolations();
+
+    await user.click(
+      screen.getByRole('button', { name: en.anatomy.atlas_add }),
+    );
+    const uploadInput = await screen.findByLabelText(
+      en.anatomy.atlas_upload,
+    );
+    expect(uploadInput).toHaveAttribute('type', 'file');
+    expect(uploadInput).toHaveAttribute(
+      'aria-label',
+      en.anatomy.atlas_upload,
+    );
     await expectNoAxeViolations();
   });
 
@@ -1354,7 +1416,10 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(toolbarNewChat).toBeDefined();
     expect(toolbarNewChat?.className).toContain('lg:hidden');
     expect(newChatButtons.filter((button) => button.closest('aside') === null)).toHaveLength(1);
-    expect(vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1' || pid === undefined)).toBe(true);
+    expect(vi.mocked(listChatSessions)).toHaveBeenCalledWith('patient-1');
+    expect(
+      vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1'),
+    ).toBe(true);
     await expectNoAxeViolations();
 
     const moreButton = screen.getByRole('button', { name: en.ai_chat.more });
@@ -1380,11 +1445,50 @@ describe('W1 accessible names, labels and switch semantics', () => {
       name: en.ai_chat.history.title,
     });
     expect(sheet).toBeInTheDocument();
+    const closeButton = within(sheet).getByRole('button', {
+      name: en.common.close,
+    });
+    expect(closeButton).toHaveFocus();
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    expect(vi.mocked(listChatSessions)).toHaveBeenCalledWith('patient-1');
     expect(
-      within(sheet).getByRole('button', { name: en.common.close }),
-    ).toBeInTheDocument();
-    expect(vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1' || pid === undefined)).toBe(true);
+      vi.mocked(listChatSessions).mock.calls.every(([pid]) => pid === 'patient-1'),
+    ).toBe(true);
     await expectNoAxeViolations();
+
+    const sheetFocusables = Array.from(
+      sheet.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const lastFocusable = sheetFocusables[sheetFocusables.length - 1];
+    lastFocusable.focus();
+    await user.tab();
+    expect(closeButton).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: en.ai_chat.history.title }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(historyButton).toHaveFocus();
+
+    await user.click(historyButton);
+    const reopenedSheet = await screen.findByRole('dialog', {
+      name: en.ai_chat.history.title,
+    });
+    const closeReopened = within(reopenedSheet).getByRole('button', {
+      name: en.common.close,
+    });
+    expect(closeReopened).toHaveFocus();
+    await user.click(closeReopened);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: en.ai_chat.history.title }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(historyButton).toHaveFocus();
   });
 
   it('AIChat page phone New Chat starts fresh without reopening the old session (scoping unchanged)', async () => {
@@ -1656,16 +1760,23 @@ describe('W1 accessible names, labels and switch semantics', () => {
     expect(
       screen.getAllByRole('button', { name: en.ai_chat.attachments.preview }),
     ).toHaveLength(2);
-    const removeFirst = screen.getByRole('button', {
-      name: en.common.remove_named.replace('{{name}}', 'scan.png'),
+    expect(screen.getByAltText('scan.png')).toBeInTheDocument();
+    const removeButtons = screen.getAllByRole('button', {
+      name: en.ai_chat.attachments.remove,
     });
+    expect(removeButtons).toHaveLength(2);
+    const removeFirst = removeButtons[0];
     await expectNoAxeViolations();
-    await user.click(removeFirst);
+    removeFirst.focus();
+    expect(removeFirst).toHaveFocus();
+    await user.keyboard('{Enter}');
     expect(onRemove).toHaveBeenCalledWith('a1');
 
-    await user.click(
-      screen.getAllByRole('button', { name: en.ai_chat.attachments.preview })[0],
-    );
+    const firstPreview = screen.getAllByRole('button', {
+      name: en.ai_chat.attachments.preview,
+    })[0];
+    firstPreview.focus();
+    await user.keyboard(' ');
     expect(
       screen.getByRole('button', { name: en.ai_chat.attachments.previous }),
     ).toHaveAttribute('aria-label', en.ai_chat.attachments.previous);
@@ -1809,14 +1920,65 @@ function attributeValue(tag: string, name: string): string | null {
   return match[1] ?? match[2] ?? match[3] ?? null;
 }
 
+function hasNonEmptyAriaName(tag: string): boolean {
+  for (const name of ['aria-label', 'aria-labelledby']) {
+    const match = tag.match(
+      new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)'|\\{\\s*([\\s\\S]*?)\\s*\\})`),
+    );
+    if (!match) continue;
+    if (match[1] !== undefined) {
+      if (match[1].trim().length > 0) return true;
+      continue;
+    }
+    if (match[2] !== undefined) {
+      if (match[2].trim().length > 0) return true;
+      continue;
+    }
+    const expression = (match[3] ?? '').trim();
+    if (expression.length === 0) continue;
+    const quoted = expression.match(/^(['"])([\s\S]*)\1$/);
+    if (quoted) {
+      if (quoted[2].trim().length > 0) return true;
+      continue;
+    }
+    const template = expression.match(/^`([\s\S]*)`$/);
+    if (template) {
+      if (template[1].includes('${') || template[1].trim().length > 0) {
+        return true;
+      }
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+function hasEncapsulatingLabel(source: string, selectIndex: number): boolean {
+  const before = source.slice(0, selectIndex);
+  const lastOpen = before.lastIndexOf('<label');
+  if (lastOpen === -1) return false;
+  let depth = 0;
+  const tagPattern = /<label\b|<\/label\s*>/g;
+  tagPattern.lastIndex = lastOpen;
+  let tagMatch: RegExpExecArray | null;
+  while ((tagMatch = tagPattern.exec(source)) !== null) {
+    if (tagMatch[0].startsWith('</')) {
+      depth -= 1;
+      if (depth === 0) return tagMatch.index > selectIndex;
+    } else {
+      depth += 1;
+    }
+  }
+  return false;
+}
+
 function unlabelledSelects(source: string): number[] {
   const lines: number[] = [];
   const selectPattern = /<select\b/g;
   let match: RegExpExecArray | null;
   while ((match = selectPattern.exec(source)) !== null) {
     const { tag } = openingTag(source, match.index);
-    const hasAria =
-      /\baria-label(?:ledby)?=/.test(tag);
+    const hasAria = hasNonEmptyAriaName(tag);
     const id = attributeValue(tag, 'id');
     const hasMatchingLabel =
       id !== null &&
@@ -1826,10 +1988,7 @@ function unlabelledSelects(source: string): number[] {
         source.includes(`htmlFor={"${id}"}`) ||
         source.includes(`htmlFor={'${id}'}`));
     const before = source.slice(0, match.index);
-    const lastOpen = before.lastIndexOf('<label');
-    const lastClose = before.lastIndexOf('</label>');
-    const encapsulated =
-      lastOpen > lastClose && source.indexOf('</label>', match.index) !== -1;
+    const encapsulated = hasEncapsulatingLabel(source, match.index);
     if (!hasAria && !hasMatchingLabel && !encapsulated) {
       lines.push(before.split('\n').length);
     }
@@ -1863,6 +2022,43 @@ describe('W1 raw-select inventory', () => {
     ).toEqual([]);
     expect(
       unlabelledSelects('<select aria-label="X"><option>A</option></select>'),
+    ).toEqual([]);
+    expect(
+      unlabelledSelects('<select aria-label=""><option>A</option></select>'),
+    ).toEqual([1]);
+    expect(
+      unlabelledSelects("<select aria-label={''}><option>A</option></select>"),
+    ).toEqual([1]);
+    expect(
+      unlabelledSelects('<select aria-label="   "><option>A</option></select>'),
+    ).toEqual([1]);
+    expect(
+      unlabelledSelects('<select aria-label={t("x")}><option>A</option></select>'),
+    ).toEqual([]);
+    expect(
+      unlabelledSelects(
+        '<select aria-labelledby={titleId}><option>A</option></select>',
+      ),
+    ).toEqual([]);
+    expect(
+      unlabelledSelects(
+        '<label>X</label><select id="other"><option>A</option></select>',
+      ),
+    ).toEqual([1]);
+    expect(
+      unlabelledSelects(
+        '<label>X</label><select id="other"><option>A</option></select></label>',
+      ),
+    ).toEqual([1]);
+    expect(
+      unlabelledSelects(
+        '<label>X<select><option>A</option></select><label>Y</label>',
+      ),
+    ).toEqual([1]);
+    expect(
+      unlabelledSelects(
+        '<label>X<select><option>A</option></select></label>',
+      ),
     ).toEqual([]);
   });
 });

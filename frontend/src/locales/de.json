@@ -505,7 +505,8 @@
       "drop": "Bilder zum Anhängen hier ablegen",
       "previous": "Vorheriges Bild",
       "next": "Nächstes Bild",
-      "preview": "Anhangsvorschau"
+      "preview": "Bildvorschau",
+      "remove": "Bild entfernen"
     },
     "voice": {
       "record": "Zum Sprechen halten · zum Umschalten tippen",
@@ -3255,8 +3256,10 @@
       "severity": "Schweregrad",
       "scope": "Geltungsbereich",
       "notice_title": "Titel der Mitteilung",
-      "notice_body": "Nachricht"
+      "notice_body": "Nachricht",
+      "delivery_details": "Zustelldetails"
     },
+    "detail_title": "Benachrichtigungsdetails",
     "mark_selected_read": "Ausgewählte als gelesen markieren",
     "dismiss_selected": "Ausgewählte ausblenden",
     "filters_all_sources": "Alle Quellen",
@@ -3304,7 +3307,7 @@
       "not_subscribed": "Nicht abonniert",
       "error": "Fehler"
     },
-    "select_item": "{{name}} auswählen"
+    "select_item": "Benachrichtigung auswählen"
   },
   "catalogs": {
     "scope_all": "Alle",
