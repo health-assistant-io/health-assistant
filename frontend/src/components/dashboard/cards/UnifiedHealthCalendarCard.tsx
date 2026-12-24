@@ -32,6 +32,7 @@ import { ExaminationPreview } from '../../examinations/ExaminationPreview';
 import { getExaminationDocuments } from '../../../services/examinationService';
 import { UniversalCalendar } from '../../ui/UniversalCalendar';
 import { getEventSummaryProps } from '../../../utils/summaryModalUtils';
+import { toPlainText, toSnippet } from '../../../utils/textFormat';
 
 export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any) => {
   const { t } = useTranslation();
@@ -100,8 +101,8 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
           rawId: occ.record.id,
           navigationPath: `/medications/details/${medicationId}`,
           type: 'medication',
-          title: occ.name,
-          subtitle: occ.dosage,
+          title: toPlainText(occ.name),
+          subtitle: occ.dosage ? toSnippet(occ.dosage, 80) : undefined,
           date: occ.date,
           time: occ.time,
           icon: Pill,
@@ -121,7 +122,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
             rawId: allergy.id,
             navigationPath: `/patients/${allergy.patient_id}`,
             type: 'allergy',
-            title: allergy.code.text,
+            title: toPlainText(allergy.code.text),
             subtitle: `${t('allergies.modal.criticality')}: ${allergy.criticality || t('common.unknown')} - ${t('documents_explorer.status')}: ${allergy.clinical_status}`,
             date: date,
             time: format(date, 'HH:mm'),
@@ -142,8 +143,8 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
             rawId: exam.id,
             navigationPath: `/examinations/${exam.id}`,
             type: 'examination',
-            title: exam.category || t('examinations.clinical_examination'),
-            subtitle: exam.notes ? exam.notes.substring(0, 50) + '...' : t('examinations.no_notes'),
+            title: toPlainText(exam.category) || t('examinations.clinical_examination'),
+            subtitle: toSnippet(exam.notes, 80) || toSnippet(exam.impressions, 80) || t('examinations.no_notes'),
             date: date,
             time: format(date, 'HH:mm'),
             icon: FileText,

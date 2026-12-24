@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, ExternalLink, Calendar, Clock, Info, ChevronRight, AlertTriangle, ShieldCheck, Tag, User, MapPin, Hash, Activity } from 'lucide-react';
 import { parseISO, isValid } from 'date-fns';
 import { Portal } from '../ui/Portal';
+import { FormattedText } from '../ui/FormattedText';
 import { formatDate, DATE_LONG } from '../../lib/dateFormats';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 export interface SummaryModalAction {
   label: string;
@@ -84,6 +86,8 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
   children
 }) => {
   const { t } = useTranslation();
+  const titleId = useId();
+  useModalA11y(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -126,15 +130,22 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
   return (
     <Portal>
       <div 
-        className="fixed inset-0 bg-black/70 backdrop-blur-md z-250 flex items-center justify-center p-4 animate-in fade-in duration-300 overflow-hidden cursor-pointer"
+        data-testid="summary-modal-overlay"
+        data-layer="modal"
+        className="fixed inset-0 bg-black/70 backdrop-blur-md z-modal flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-300 overflow-hidden cursor-pointer overscroll-contain"
         onClick={onClose}
       >
         <div 
-          className="bg-white dark:bg-dark-surface rounded-[2.5rem] w-full max-w-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/10 flex flex-col max-h-[90vh] cursor-default"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          data-testid="summary-modal"
+          data-layer="modal"
+          className="bg-white dark:bg-dark-surface rounded-3xl sm:rounded-[2.5rem] w-full max-w-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/10 flex flex-col max-h-[92dvh] cursor-default"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header Section */}
-          <div className={`p-8 sm:p-10 text-white relative shrink-0 ${getTypeStyles()} overflow-hidden`}>
+          <div className={`p-6 sm:p-10 text-white relative shrink-0 ${getTypeStyles()} overflow-hidden`}>
             {/* Background Decorative Icon */}
             <Icon className="absolute -right-8 -bottom-8 w-48 h-48 opacity-10 rotate-12 pointer-events-none" />
             
@@ -155,9 +166,9 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
                 <Icon className="w-8 h-8 sm:w-10 sm:h-10 text-white drop-shadow-lg" />
               </div>
               <div className="min-w-0 flex-1 pt-1">
-                <h2 className="text-2xl sm:text-4xl font-black tracking-tighter truncate leading-[1.1] mb-1">{title}</h2>
+                <h2 id={titleId} className="text-2xl sm:text-4xl font-black tracking-tighter line-clamp-2 break-words leading-[1.1] mb-1">{title}</h2>
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-white/70 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em]">
+                  <p className="text-white/70 text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] break-words">
                     {subtitle || `${type} ${t('common.details')}`}
                   </p>
                   {status && (
@@ -172,7 +183,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
           </div>
           
           {/* Content Section */}
-          <div className="p-8 sm:p-10 space-y-10 overflow-y-auto custom-scrollbar flex-1">
+          <div className="p-6 sm:p-10 space-y-6 sm:space-y-10 overflow-y-auto overscroll-contain custom-scrollbar flex-1">
             {/* Critical Alert Slot */}
             {alert && (
               <div className={`p-5 rounded-3xl border flex items-start space-x-4 animate-pulse ${getAlertStyles(alert.type)}`}>
@@ -243,9 +254,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
                   <span>{descriptionLabel || t('common.info')}</span>
                 </h4>
                 <div className="p-8 bg-white dark:bg-dark-surface rounded-[2.5rem] border border-gray-100 dark:border-dark-border shadow-xs">
-                  <p className="text-gray-700 dark:text-dark-text leading-[1.6] font-medium text-sm sm:text-base">
-                    {description}
-                  </p>
+                  <FormattedText value={description} className="leading-[1.6] font-medium text-sm sm:text-base" />
                 </div>
               </div>
             )}
@@ -267,7 +276,7 @@ export const SummaryModal: React.FC<SummaryModalProps> = ({
           </div>
 
           {/* Footer Section */}
-          <div className="p-8 sm:p-10 bg-gray-50 dark:bg-dark-bg/40 border-t border-gray-100 dark:border-dark-border flex flex-col sm:flex-row justify-between items-center gap-6 shrink-0">
+          <div className="p-5 sm:p-8 sm:pb-10 bg-gray-50 dark:bg-dark-bg/40 border-t border-gray-100 dark:border-dark-border flex flex-col sm:flex-row justify-between items-center gap-4 sm:gap-6 shrink-0">
             <div className="w-full sm:w-auto flex flex-wrap gap-3">
                {secondaryActions.map((action, idx) => (
                 <button 

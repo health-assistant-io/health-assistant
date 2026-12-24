@@ -5,10 +5,10 @@ import { getExaminationDocuments, getExamination, updateExamination, getExaminat
 import { TaskProgressIndicator } from '../../components/ui/TaskProgressIndicator';
 import { DynamicIcon } from '../../components/ui/DynamicIcon';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { FormattedText } from '../../components/ui/FormattedText';
 import { uploadDocument, getDocumentDownloadUrl, updateDocument } from '../../services/documentService';
 import { offlineService } from '../../services/offlineService';
 import { RichTextEditor } from '../../components/ui/RichTextEditor';
-import ReactMarkdown from 'react-markdown';
 import { ActiveTaskBadge } from '../../components/ui/ActiveTaskBadge';
 import { 
   Edit2, Check, X, Trash2, LayoutGrid, List, Table as TableIcon,
@@ -1200,8 +1200,8 @@ const ExaminationDetail = () => {
                              </div>
                              <ActiveTaskBadge />
                            </div>
-                           <div className="prose prose-sm dark:prose-invert max-w-none text-gray-700 dark:text-dark-text leading-relaxed">
-                             <ReactMarkdown>{examination.impressions}</ReactMarkdown>
+                           <div className="text-gray-700 dark:text-dark-text leading-relaxed">
+                             <FormattedText value={examination.impressions} />
                            </div>
                          </div>
                        )}

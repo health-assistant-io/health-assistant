@@ -13,6 +13,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Calendar popup layering and responsive display.** Calendar event popups
+  now sit above the app shell with the standard modal layer token (full-viewport
+  backdrop covers the header, sidebar and mobile navigation), use dialog
+  semantics + Escape/scroll-lock, and adapt padding/height on narrow windows.
+  Low-z overlays across the app (delivery details, persona generate dialog,
+  patient picker, calendar fallback modal, mobile graph filters) were aligned
+  to the modal layer; card action menus and task popovers use the popover
+  layer. Examination impressions in popups render through `FormattedText` too.
+- **Calendar cards no longer show raw HTML/Markdown text.** Calendar event
+  subtitles (clinical events, examinations, medications, occurrences) are
+  collapsed to plain-text snippets at the adapter boundary, so timeline,
+  month, schedule, history, and dashboard cards never display markup such as
+  `<p>…</p>` or `**…**`; full rich descriptions render safely through
+  `FormattedText` in the event summary modal and clinical event detail page.
 - **Smooth, shell-preserving page and tab transitions.** URL-synced detail tabs
   no longer remount the page on click (Biomarkers, Examinations, Patients,
   Notifications, AI Assistant, Anatomy), so tab switches are instant with no

@@ -61,6 +61,11 @@
   --color-dark-primary: #3b82f6;
   --color-dark-hover: #1e293b;
 
+  /* Layer scale (low -> high): content < sticky toolbar (450) < header (500)
+     < header popovers/panels (550-600) < mobile sidebar backdrop (900) <
+     sidebar (950) < modal/backdrop (1000) < popover menus (1050) < drawers
+     (1100) < toasts (1200). Modals/popovers must use the tokens below so the
+     app shell (header, sidebar, side panels) always stays underneath them. */
   --z-index-dropdown: 100;
   --z-index-modal: 1000;
   --z-index-popover: 1050;

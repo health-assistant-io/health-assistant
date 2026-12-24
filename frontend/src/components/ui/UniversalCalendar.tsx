@@ -42,6 +42,7 @@ import {
 import { CalendarEvent, CalendarConfig, CalendarEventType } from '../../types/calendar';
 import { useCalendarData } from '../../hooks/useCalendarData';
 import { getActiveConditions } from '../../utils/calendarUtils';
+import { toPlainText } from '../../utils/textFormat';
 import { Portal } from './Portal';
 import { useNavigate } from 'react-router-dom';
 import { formatDate, DATE_FULL, DATE_LONG, DATE_MEDIUM, DATE_MONTH_YEAR, DATE_SHORT, WEEKDAY_LONG } from '../../lib/dateFormats';
@@ -277,6 +278,15 @@ export const UniversalCalendar: React.FC<Props> = ({
 
   const displayEvents = useMemo(() => {
     let source = config?.patientId ? dynamicEvents : (staticEvents || []);
+
+    // Card/agenda/search text is always plain: strip any HTML or Markdown from
+    // titles/subtitles so compact views never show raw markup. Rich descriptions
+    // stay on `originalData` and render via FormattedText in detail surfaces.
+    source = source.map(event => ({
+      ...event,
+      title: toPlainText(event.title),
+      subtitle: event.subtitle ? (toPlainText(event.subtitle) || undefined) : undefined,
+    }));
     
     return source.filter(event => {
         const matchesSearch = searchTerm === '' || 
@@ -1173,8 +1183,8 @@ export const UniversalCalendar: React.FC<Props> = ({
           renderModal(selectedEvent, () => setSelectedEvent(null))
         ) : (
           <Portal>
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-150 flex items-center justify-center p-4 animate-in fade-in duration-300">
-              <div className="bg-white dark:bg-dark-surface rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
+            <div data-layer="modal" className="fixed inset-0 bg-black/60 backdrop-blur-md z-modal flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-300">
+              <div role="dialog" aria-modal="true" data-layer="modal" className="bg-white dark:bg-dark-surface rounded-3xl sm:rounded-[2.5rem] w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
                 <div className={`p-8 text-white relative ${
                   selectedEvent.type === 'medication' ? 'bg-blue-600' : 
                   selectedEvent.type === 'allergy' ? 'bg-red-600' : 'bg-indigo-600'
@@ -1193,7 +1203,7 @@ export const UniversalCalendar: React.FC<Props> = ({
                   </div>
                 </div>
                 
-                <div className="p-10 space-y-8 max-h-[60vh] overflow-y-auto no-scrollbar text-gray-900 dark:text-dark-text">
+                <div className="p-6 sm:p-10 space-y-6 sm:space-y-8 overflow-y-auto overscroll-contain no-scrollbar flex-1 text-gray-900 dark:text-dark-text">
                   <div className="flex items-center space-x-6">
                     <div className="flex flex-col">
                       <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">{t('common.date')}</span>
