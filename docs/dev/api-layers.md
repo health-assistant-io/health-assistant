@@ -15,7 +15,7 @@ can evolve without breaking the others.
 
 ## The three layers at a glance
 
-```
+```text
                        ┌──────────────────────────────────────────────┐
    Web frontend ──────▶│  Layer 1 — Internal domain REST API          │
    Mobile companion ──▶│  /api/v1/*  (ORM-shape, 330+ handlers)       │
@@ -54,12 +54,12 @@ can evolve without breaking the others.
 - **An external clinical system, EHR, lab, or HL7 importer?** → Layer 2. Use
   the FHIR R4 facade (`/api/v1/fhir/R4/*`) with an OAuth2 client-credentials
   token carrying SMART-on-FHIR scopes. See
-  [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md) and the
+  [FHIR_R4_FACADE.md](fhir-r4-facade.md) and the
   [Authentication & scopes](#authentication--scopes) section below.
 - **Connecting a wearable, a push-based service, or a platform with its own
   OAuth or polling model?** → Layer 3. Write an integration module under
   `backend/app/extensions/builtin/` using the SDK. See
-  [INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md).
+  [INTEGRATIONS_FRAMEWORK.md](integrations-framework.md).
 - **A non-FHIR partner with no provider-specific sync model?** → Today, use
   Layer 2 (the facade is the only public REST surface). A curated non-FHIR
   REST subset exists only if/when a concrete partner requires it; it is not
@@ -104,7 +104,7 @@ and a `jti` registered in the server-side session store — logout, user deletio
 and role changes revoke it immediately (default TTL: **1 hour**; refresh tokens
 are separate, typed, rotated on use, and re-validate the user row from the DB).
 Tenant and patient scoping is enforced on every
-endpoint — see [TENANCY_AND_USER_MANAGEMENT.md](TENANCY_AND_USER_MANAGEMENT.md).
+endpoint — see [TENANCY_AND_USER_MANAGEMENT.md](tenancy-and-user-management.md).
 
 Session tokens are rejected on the FHIR facade (Layer 2 is external-only) and
 are the only kind accepted on the domain REST API.
@@ -123,7 +123,7 @@ supported.
 
 The **full walkthrough** — client registration, SMART scope syntax and
 examples, token claims, and the scope-enforcement matrix — lives in
-[FHIR_R4_FACADE.md](FHIR_R4_FACADE.md).
+[FHIR_R4_FACADE.md](fhir-r4-facade.md).
 
 > The user-facing OAuth2 authorize flow (`grant_type=authorization_code`,
 > PKCE, `launch` context) is on the roadmap; today the facade serves backend
@@ -134,7 +134,7 @@ examples, token claims, and the scope-enforcement matrix — lives in
 Each integration stores its own credentials (encrypted at rest) and manages
 its own auth model — an OAuth2 token for a wearable, an API key for a lab, or
 an HMAC-shared-secret webhook. See
-[INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md).
+[INTEGRATIONS_FRAMEWORK.md](integrations-framework.md).
 
 ## Versioning & stability
 
@@ -146,10 +146,10 @@ an HMAC-shared-secret webhook. See
 
 ## See also
 
-- [REST API Reference](API.md) — the Layer 1 domain endpoint reference
+- [REST API Reference](api.md) — the Layer 1 domain endpoint reference
   (frontend / mobile).
-- [FHIR R4 Facade](FHIR_R4_FACADE.md) — the Layer 2 public interop surface,
+- [FHIR R4 Facade](fhir-r4-facade.md) — the Layer 2 public interop surface,
   SMART scopes, and CapabilityStatement.
-- [Integrations Framework](INTEGRATIONS_FRAMEWORK.md) · [integration SDK](dev/sdk/overview.md) — building an integration module.
-- [Users, Tenants & Roles](TENANCY_AND_USER_MANAGEMENT.md) — the tenant +
+- [Integrations Framework](integrations-framework.md) · [integration SDK](sdk/overview.md) — building an integration module.
+- [Users, Tenants & Roles](tenancy-and-user-management.md) — the tenant +
   role model that underpins all three layers.

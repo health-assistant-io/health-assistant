@@ -3,7 +3,7 @@
 Document extraction is deliberately conservative but not perfect. This page
 lists every known limitation of the document pipeline, so a result that looks
 wrong is not mistaken for intended behaviour. The pipeline itself is described
-in [EXTRACTION_PIPELINE.md](EXTRACTION_PIPELINE.md).
+in [EXTRACTION_PIPELINE.md](extraction-pipeline.md).
 
 Each limitation carries an owner and a one-line status:
 

@@ -8,11 +8,11 @@ failure point.
 Scope: the **document → examination** path (uploaded PDFs, photos, DICOM). The
 integration/wearable path (FHIR observations arriving from a sync provider)
 shares the `Observation` write contract but not this pipeline — see
-[INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md).
+[INTEGRATIONS_FRAMEWORK.md](integrations-framework.md).
 
 - **API:** `POST /api/v1/documents/{id}/extract`,
   `POST /api/v1/examinations/{id}/extract`, `GET /api/v1/examinations/{id}/logs`
-- **Operator UI:** `/task-monitor` ([TASK_DEBUGGING_GUIDE.md](TASK_DEBUGGING_GUIDE.md))
+- **Operator UI:** `/task-monitor` ([TASK_DEBUGGING_GUIDE.md](task-debugging-guide.md))
 - **Code:** `backend/app/workers/ai_tasks.py`, `backend/app/ai/pipeline/`,
   `backend/app/ai/processors/`
 
@@ -543,14 +543,14 @@ Stall thresholds — all three act on **examinations**, never on documents:
 
 A document stuck in `processing` is never cleaned up by any of them, and it keeps
 the examination's cascade gate waiting. See
-[TASK_DEBUGGING_GUIDE.md](TASK_DEBUGGING_GUIDE.md) for the triage flow.
+[TASK_DEBUGGING_GUIDE.md](task-debugging-guide.md) for the triage flow.
 
 ---
 
 ## 9. Limitations and known gaps
 
 Documented so they are not mistaken for intended behaviour. Each gap is tracked
-with an owner and a one-line status in [EXTRACTION_GAPS.md](EXTRACTION_GAPS.md).
+with an owner and a one-line status in [EXTRACTION_GAPS.md](extraction-gaps.md).
 
 1. **A numeric result for a state biomarker is not rejected.** The state branch
    validates membership, but the numeric branch does not check the matched
@@ -610,8 +610,8 @@ with an owner and a one-line status in [EXTRACTION_GAPS.md](EXTRACTION_GAPS.md).
 
 ## See also
 
-- [AI_SYSTEM.md](AI_SYSTEM.md) — provider/model resolution, task registry, call auditing
-- [ONTOLOGY_CATALOG.md](ONTOLOGY_CATALOG.md) — catalog schema and write contract
-- [STATE_BIOMARKERS.md](STATE_BIOMARKERS.md) — categorical results and their contract
-- [TASK_DEBUGGING_GUIDE.md](TASK_DEBUGGING_GUIDE.md) — diagnosing stuck OCR/NLP tasks
-- [ARCHITECTURE.md](ARCHITECTURE.md) — where this pipeline sits in the system
+- [AI_SYSTEM.md](../user/ai-system.md) — provider/model resolution, task registry, call auditing
+- [ONTOLOGY_CATALOG.md](ontology-catalog.md) — catalog schema and write contract
+- [STATE_BIOMARKERS.md](state-biomarkers.md) — categorical results and their contract
+- [TASK_DEBUGGING_GUIDE.md](task-debugging-guide.md) — diagnosing stuck OCR/NLP tasks
+- [ARCHITECTURE.md](architecture.md) — where this pipeline sits in the system

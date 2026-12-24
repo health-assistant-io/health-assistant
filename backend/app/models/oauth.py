@@ -10,8 +10,8 @@ Access tokens are **stateless JWTs** (see ``create_api_access_token`` in
 short token TTL (``OAUTH_ACCESS_TOKEN_TTL_MINUTES``) plus optional jti
 revocation via ``token_store`` provide the lifecycle controls.
 
-See ``docs/API_LAYERS.md`` for the layered model and
-``docs/FHIR_R4_FACADE.md`` for the SMART scope vocabulary.
+See ``docs/dev/api-layers.md`` for the layered model and
+``docs/dev/fhir-r4-facade.md`` for the SMART scope vocabulary.
 """
 
 from sqlalchemy import (

@@ -2,7 +2,7 @@
 
 Health Assistant tracks **clinical events** — longitudinal, multi-visit health journeys that span days, months, or years. A pregnancy, a chronic-pain cycle, a surgical recovery, an ongoing medication regimen: each is a single `ClinicalEvent` row that aggregates related examinations, observations, anatomy links, and discrete episodes into one navigable timeline. This doc is the canonical reference for the seed JSON format, the type-blueprint fields (`schedule_kind`, `metadata_schema`, journey templates), the category system, and how to localize everything.
 
-Clinical events are FHIR `Condition` resources under the hood (exposed via the `/fhir/R4/Condition` facade) — see [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md). For the REST endpoints that create / update / list them, see [API.md](API.md).
+Clinical events are FHIR `Condition` resources under the hood (exposed via the `/fhir/R4/Condition` facade) — see [FHIR_R4_FACADE.md](fhir-r4-facade.md). For the REST endpoints that create / update / list them, see [API.md](api.md).
 
 ## 1. The two-layer model
 
@@ -15,7 +15,7 @@ A type declares the contract; an instance fills it in. The type's `metadata_sche
 
 ## 2. Seed JSON — envelope and example
 
-Each type is a row in the seeds repository pack's `items/clinical_event_types/clinical_event_types.json`. The file uses the standard `{metadata, items}` envelope consumed by `SeedService.seed_clinical_event_types` when the default catalog is installed (or an imported pack is applied) — the boot pipeline never applies it (see [INSTALL.md § First-run seeding & catalogs](INSTALL.md#first-run-seeding--catalogs) and [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md)).
+Each type is a row in the seeds repository pack's `items/clinical_event_types/clinical_event_types.json`. The file uses the standard `{metadata, items}` envelope consumed by `SeedService.seed_clinical_event_types` when the default catalog is installed (or an imported pack is applied) — the boot pipeline never applies it (see [INSTALL.md § First-run seeding & catalogs](../user/install.md#first-run-seeding--catalogs) and [SEEDING_AND_DEMOS.md](seeding-and-demos.md)).
 
 ```json
 {
@@ -155,7 +155,7 @@ These are read by `clinical_event_service.get_event_insights`. They don't affect
 
 ## 7. Category system — `event_category` concepts
 
-Every `ClinicalEventType` belongs to exactly one **category** — a `Concept` of kind `event_category` (see [TAXONOMY.md](TAXONOMY.md)). Categories are seeded in the seeds repository pack's `items/concepts/concepts.json`:
+Every `ClinicalEventType` belongs to exactly one **category** — a `Concept` of kind `event_category` (see [TAXONOMY.md](taxonomy.md)). Categories are seeded in the seeds repository pack's `items/concepts/concepts.json`:
 
 ```json
 {
@@ -190,7 +190,7 @@ The `general-event` category is **always present** (seeded by `concepts.json` + 
 
 The seed stores **English source strings** (`name`, `description` for both types and categories). The frontend translates them at display time via two slug-keyed i18n namespaces in each shipped locale file (`frontend/src/locales/{en,el,es,de,fr,zh-Hans}.json`):
 
-```
+```text
 events.type.{slug}.name           → "Pregnancy" / "Εγκυμοσύνη"
 events.type.{slug}.description    → "Monitor pregnancy milestones..." / "Παρακολούθηση οροσημείων εγκυμοσύνης..."
 events.category.{slug}.name       → "Reproductive Health" / "Αναπαραγωγική Υγεία"
@@ -241,7 +241,7 @@ To see the full JSON for any of these, look at the pack's `items/clinical_event_
 
 ## 12. Endpoints (summary)
 
-The full REST contract is in [API.md](API.md). The key endpoints:
+The full REST contract is in [API.md](api.md). The key endpoints:
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -256,8 +256,8 @@ The full REST contract is in [API.md](API.md). The key endpoints:
 
 ## See also
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — where clinical events fit in the overall data model.
-- [SEEDING_AND_DEMOS.md](SEEDING_AND_DEMOS.md) — the seed pipeline (clinical_event_types is stage 5).
-- [TAXONOMY.md](TAXONOMY.md) — the concept + edge system that categories are part of.
-- [API.md](API.md) — the full REST API reference.
-- [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md) — clinical events are exposed as FHIR `Condition` resources.
+- [ARCHITECTURE.md](architecture.md) — where clinical events fit in the overall data model.
+- [SEEDING_AND_DEMOS.md](seeding-and-demos.md) — the seed pipeline (clinical_event_types is stage 5).
+- [TAXONOMY.md](taxonomy.md) — the concept + edge system that categories are part of.
+- [API.md](api.md) — the full REST API reference.
+- [FHIR_R4_FACADE.md](fhir-r4-facade.md) — clinical events are exposed as FHIR `Condition` resources.

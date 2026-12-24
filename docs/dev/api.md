@@ -8,13 +8,13 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 
 > **External integrators:** this router is **not** a public API. It returns
 > internal ORM-shape JSON and is intended for first-party clients only. To
-> integrate an external system, use the [FHIR R4 facade](FHIR_R4_FACADE.md)
+> integrate an external system, use the [FHIR R4 facade](fhir-r4-facade.md)
 > (`/api/v1/fhir/R4/*`) with OAuth2 client-credentials + SMART-on-FHIR scopes
-> — see [API Access Layers](API_LAYERS.md) for the decision guide.
+> — see [API Access Layers](api-layers.md) for the decision guide.
 
 **Base URL:** `http://localhost:8000/api/v1`
 **Interactive docs (when running):** `http://localhost:8000/docs` (Swagger) and `http://localhost:8000/redoc`
-**FHIR R4 interop surface:** `/api/v1/fhir/R4/*` — see [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md)
+**FHIR R4 interop surface:** `/api/v1/fhir/R4/*` — see [FHIR_R4_FACADE.md](fhir-r4-facade.md)
 
 > This reference documents every router module mounted under
 > `backend/app/api/v1/endpoints/`. Each section mirrors the FastAPI tag/grouping.
@@ -46,7 +46,7 @@ patient-scoped routes additionally verify ownership for the `USER` role.
 > Per-surface security posture (which endpoints are public, cookie/CSRF
 > semantics, the user-client classes incl. the integrations HMAC
 > machine/device credential, and known gaps) is codified in
-> [SECURITY.md](../SECURITY.md).
+> [SECURITY.md](https://github.com/health-assistant-io/health-assistant/blob/main/SECURITY.md).
 
 ### JWT
 
@@ -75,7 +75,7 @@ health/docs.
 
 **User clients — Bearer:** keep sending the header:
 
-```
+```http
 Authorization: Bearer <your-jwt-token>
 ```
 
@@ -105,7 +105,7 @@ only; verification is family-locked, so a token signed by the "wrong"
 key always fails. The Fernet `HA_DATA_KEY` encrypts secrets at rest and
 never signs anything. Servers must pin all three via env (weak/missing/
 shared values refuse to boot) — see the key-separation note in
-[INSTALL.md](INSTALL.md#security-checklist).
+[INSTALL.md](../user/install.md#security-checklist).
 
 ### Tenant & patient scoping
 
@@ -114,7 +114,7 @@ list/read/write endpoints are **tenant-scoped** — a caller can only see rows w
 `tenant_id` matches their own. Cross-tenant calls return `404` (not `403`) so the
 existence of a row in another tenant is not leaked. The deliberate exception is
 the **`SYSTEM_ADMIN`** role, which bypasses the tenant filter (operator visibility
-— see [TENANCY_AND_USER_MANAGEMENT.md](TENANCY_AND_USER_MANAGEMENT.md)).
+— see [TENANCY_AND_USER_MANAGEMENT.md](tenancy-and-user-management.md)).
 
 For patient-scoped endpoints (anything that takes a `patient_id`), a `USER`-role
 caller must additionally be the patient's linked user
@@ -124,7 +124,7 @@ tenant (a `manager_scope=assigned` tenant narrows its MANAGERs to own +
 grants). The canonical check is `check_patient_access` in
 `app/services/auth/access.py` — grant permission ranks as `read` < `write`
 < `admin`, and a `read` grant never satisfies a write operation. See
-[TENANCY_AND_USER_MANAGEMENT.md §2b](TENANCY_AND_USER_MANAGEMENT.md).
+[TENANCY_AND_USER_MANAGEMENT.md §2b](tenancy-and-user-management.md).
 
 ### Rate limiting
 
@@ -329,7 +329,7 @@ Login response shape:
 }
 ```
 
-See [TENANCY_AND_USER_MANAGEMENT.md](TENANCY_AND_USER_MANAGEMENT.md) for the full
+See [TENANCY_AND_USER_MANAGEMENT.md](tenancy-and-user-management.md) for the full
 invite + bootstrap flow and curl examples.
 
 ### `oauth` — FHIR facade client auth (OAuth2 + SMART)
@@ -340,7 +340,7 @@ External systems authenticate against the public FHIR R4 facade
 Admin "API Clients" UI or `POST /oauth/clients`); the external system then
 exchanges its credentials for a short-lived access token and sends it as a
 Bearer against the facade. The domain REST API above does **not** accept
-these tokens — see [API Access Layers](API_LAYERS.md).
+these tokens — see [API Access Layers](api-layers.md).
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
@@ -358,7 +358,7 @@ these tokens — see [API Access Layers](API_LAYERS.md).
 flow); `resource` is any registered FHIR type or `*`; `permission` is
 `read`/`write`/`*`. Examples: `system/Observation.read`, `system/*.*`,
 `patient/Condition.read`. Read/search needs a `.read` scope; create/update/
-delete needs `.write`. See [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md) for the
+delete needs `.write`. See [FHIR_R4_FACADE.md](fhir-r4-facade.md) for the
 full scope model and the patient-compartment rules.
 
 Token mint:
@@ -553,7 +553,7 @@ curl -s -X POST "http://localhost:8000/api/v1/integrations/instance/$INTEGRATION
 
 For OAuth-based providers (Garmin, Withings, Apple Health), substitute steps 4–6
 with the OAuth start/callback flow — see
-[INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md).
+[INTEGRATIONS_FRAMEWORK.md](integrations-framework.md).
 
 ### Flow 6 — Export the full patient record and re-import it
 
@@ -587,7 +587,7 @@ curl -s -X POST http://localhost:8000/api/v1/import/backup \
   -F "file=@backup.zip" | jq
 ```
 
-See [EXPORT_IMPORT.md](EXPORT_IMPORT.md) for format details, scopes, and
+See [EXPORT_IMPORT.md](../user/export-import.md) for format details, scopes, and
 cross-tenant id remapping.
 
 ---
@@ -615,7 +615,7 @@ curl -H "Authorization: Bearer $ACCESS" /api/v1/me/access
 #  "pending_grants":[]}
 ```
 
-### `me/api-tokens` — scoped personal access tokens (Program Phase 12C2B)
+### `me/api-tokens` — scoped personal access tokens
 
 Opaque, owner-bound credentials for CLI/scripts/home-automation clients
 (`pat` token kind). The plaintext is returned **once**;
@@ -652,7 +652,7 @@ credential-management route (`/auth/*`, password, MFA/passkeys, sessions,
 token management, step-up) answers `403`; a step-up-gated action answers
 `403 step_up_required`.
 
-### `integration-principals` — scoped service identities (Program Phase 13)
+### `integration-principals` — scoped service identities
 
 Integrations and extensions act as a scoped principal, never
 as their owner's role. A principal carries a permission subset (also bounded
@@ -816,7 +816,7 @@ Remote sources sync on a 6-hour worker beat (`sync-seed-sources`, per-task
 lock); boot seeds only the three app-required vocabularies (`seed_system`) and
 writes no catalog rows. The image-baked `default` source is available for an
 admin to install, approve and apply; nothing is fetched at boot. See
-`docs/SEEDING_AND_DEMOS.md` for the pack format, precedence, approval
+`docs/dev/seeding-and-demos.md` for the pack format, precedence, approval
 lifecycle and threat model.
 
 ### `admin/tenants` — tenant operator console
@@ -845,7 +845,7 @@ All routes `SYSTEM_ADMIN`-only. Audit-logged.
 
 All routes `SYSTEM_ADMIN`-only. Audit-logged.
 
-#### Per-tenant SSO config (Program Phase 12B) — `/admin/tenants/{tenant_id}/sso`
+#### Per-tenant SSO config — `/admin/tenants/{tenant_id}/sso`
 
 `ADMIN` manages its **own** tenant (a foreign id answers a hidden `404`,
 audited); `SYSTEM_ADMIN` anywhere. Route doors: reads `settings:read`,
@@ -863,7 +863,7 @@ refused for `default_role`/`group_role_map` values (SSO never grants it).
 | `DELETE` | `/admin/tenants/{tenant_id}/sso/{config_id}` | — | `{message}` | Unbind the provider (existing links keep their rows; the flow is off). Audited. |
 | `POST` | `/admin/tenants/{tenant_id}/sso/{config_id}/test-connection` | — | `SSOTestConnectionResponse` | Discovery + secret-slot probe — one bit per check, redacted error text; never echoes the secret or the discovery dump. Audited. |
 
-#### SCIM tokens (Program Phase 12B) — `/admin/tenants/{tenant_id}/scim-tokens`
+#### SCIM tokens — `/admin/tenants/{tenant_id}/scim-tokens`
 
 Same tenant boundary; door `tenant:manage` (TENANT scope).
 
@@ -873,7 +873,7 @@ Same tenant boundary; door `tenant:manage` (TENANT scope).
 | `POST` | `/api/v1/admin/tenants/{tenant_id}/scim-tokens` | `SCIMTokenCreate` (`{name, expires_at?}`) | `SCIMTokenCreatedResponse` (`201`) | The **one-time plaintext** `token` (`ha_scim_…`) rides this response only; only the sha256 is stored. Audited (`scim.token_created`). |
 | `DELETE` | `/admin/tenants/{tenant_id}/scim-tokens/{token_id}` | — | `{message}` | Revoke (`active=false`): the bearer stops resolving on the next request. Audited (`scim.token_revoked`). Double-revoke answers `409`. |
 
-### `auth/sso` — per-tenant OIDC sign-in (Program Phase 12B)
+### `auth/sso` — per-tenant OIDC sign-in
 
 `status`/`authorize`/`callback` are unauthenticated auth-bootstrap routes
 (rate-limited with the login budget); `/auth/sso/link` is a session route.
@@ -888,7 +888,7 @@ role map, IdP down never touches the local password path).
 | `GET` | `/auth/sso/callback` | query: `code`, `state`; `browser=1` for the redirect flavor | `TokenResponse` (+ §10 cookies) or `302` to the SPA | Verifies the ID token (JWKS RS256, `iss`/`aud`/`exp`/`nonce`), resolves the link, JIT-provisions or refuses: `400 sso_state_invalid` (unknown/expired/replayed state), `401 sso_token_invalid` / `sso_nonce_mismatch`, `403 sso_email_unverified` / `sso_domain_not_allowed` / `sso_jit_disabled`, `409 sso_link_required` (body carries the one-time `link_token`) / `sso_email_conflict`. Session `auth_mode="oidc"`. **Tenant policy parity (12C1):** the IP allowlist is checked before provisioning (`403 ip_not_allowed`, audited); when the tenant policy, an enrolled TOTP secret or `mfa_enforced` requires MFA and the ID token does **not** assert a second factor (`amr` RFC 8176 values, or a multi-factor `acr`), the callback answers `401 {"detail": "mfa_required", "mfa_token", "enrollment_needed", "origin": "sso"}` instead of tokens — complete at `/auth/mfa/verify`, which mints the `auth_mode="oidc"` session. The `browser=1` redirect flavor answers that challenge as JSON too (a challenge cannot ride a redirect safely) — SPAs that support MFA-over-SSO should use the JSON flavor (fetch) for the callback. |
 | `POST` | `/auth/sso/link` | `{link_token}` (session) | `{linked, identity}` | The authenticated link flow: the signed-in local user confirms while the intent is fresh (10-minute, single-use, actor must own the intent's email + tenant). Audited (`auth.sso_link`). |
 
-### `scim/v2` — SCIM 2.0 directory surface (Program Phase 12B)
+### `scim/v2` — SCIM 2.0 directory surface
 
 Bearer-token principal (`token_scim` route class): a tenant-bounded
 `scim_tokens` credential — never a session, never a JWT. Bad/missing/
@@ -989,7 +989,7 @@ Multi-layout dashboard persistence per `(patient_id, user_id)`. All routes pass
 
 The clinical-visit container. Holds documents, observations, medications, doctors,
 category concept, organization, and event links. Patient-access is enforced via
-`check_examination_access` (chains through `check_patient_access`; see [write hooks](dev/sdk/authoring-and-configuration.md#clinical-events--examinations-write-hooks)).
+`check_examination_access` (chains through `check_patient_access`; see [write hooks](sdk/authoring-and-configuration.md#clinical-events--examinations-write-hooks)).
 Responses include two optional integration-provenance fields
 (`source_integration_id`, `external_id`) populated only on rows written by an
 integration sync.
@@ -1028,7 +1028,7 @@ integration sync.
 
 ### `clinical-events` — journeys and episodes
 
-> See [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md) for the type-blueprint schema
+> See [CLINICAL_EVENTS.md](clinical-events.md) for the type-blueprint schema
 > (`schedule_kind`, `metadata_schema`, category system) and how event instances
 > render on the calendar.
 
@@ -1042,7 +1042,7 @@ integration sync.
 | `POST` | `/clinical-events/types/{type_id}/biomarkers` | `get_current_user` | `BiomarkerCorrelationCreate` | — | Bind a biomarker (idempotent on pair). |
 | `DELETE` | `/clinical-events/types/{type_id}/biomarkers/{biomarker_id}` | `get_current_user` | — | `{message}` | Remove a correlation. |
 
-**Event instances** (the journey); see [write hooks](dev/sdk/authoring-and-configuration.md#clinical-events--examinations-write-hooks)).
+**Event instances** (the journey); see [write hooks](sdk/authoring-and-configuration.md#clinical-events--examinations-write-hooks)).
 Responses include two optional integration-provenance fields
 (`source_integration_id`, `external_id`) populated only on rows written by an
 integration sync.
@@ -1118,7 +1118,7 @@ refs (migration `0012` dropped the JSONB column) — queryable via
 `GET /catalogs/{type}/{id}/relations`, not a row field (the write/read schemas
 carry no `target_diseases`; sending one is a 422).
 
-```
+```text
 # Catalog CRUD (POST/PUT bodies are the typed write schemas, extra="forbid";
 # the slug is derived server-side from the name — clients never send it)
 GET    /api/v1/vaccines/catalog?search=            → List[VaccineCatalogResponse]
@@ -1143,7 +1143,7 @@ Vaccines also appear in the unified catalog endpoints (`/catalogs/vaccine`,
 
 ### `notifications` — unified multi-source notifications
 
-> See [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md) for the full architecture
+> See [NOTIFICATION_SYSTEM.md](notification-system.md) for the full architecture
 > (fan-out model, target resolution, rules engine, real-time WS).
 
 | Method | Path | Auth | Body / Query | Response | Notes |
@@ -1320,7 +1320,7 @@ treat an absent field as no report tab.
 
 ### `concepts` + `concept-edges` — unified taxonomy / knowledge graph
 
-> See [TAXONOMY.md](TAXONOMY.md) for the full taxonomy model.
+> See [TAXONOMY.md](taxonomy.md) for the full taxonomy model.
 > `ConceptService` is the sole concept write authority (audit + restore + RBAC +
 > scope invariant). Concept writes dispatch to it from both doors — the domain
 > `/concepts` routes and the generic `/catalogs/concept` routes (restore
@@ -1502,7 +1502,7 @@ telemetry enter here. Tenant-scoped via `current_user.tenant_id`. This router is
 **ingest only**: reads live under `analytics` (web) and the bridge's
 schema-pinned sub-API. The TimescaleDB telemetry split, device registry,
 canonical units + provenance, and CAgg anomaly engine are documented in
-[TELEMETRY_AND_AGGREGATION.md](TELEMETRY_AND_AGGREGATION.md).
+[TELEMETRY_AND_AGGREGATION.md](telemetry-and-aggregation.md).
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
@@ -1514,7 +1514,7 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 
 ### `ai` — provider/model/task-assignment CRUD
 
-> See [AI_SYSTEM.md](AI_SYSTEM.md) for the factory, model resolution, and the
+> See [AI_SYSTEM.md](../user/ai-system.md) for the factory, model resolution, and the
 > 3-table config model. Scope checks (`verify_provider_access` /
 > `verify_model_access` / `check_scope_access`) are enforced on every entry point.
 >
@@ -1561,7 +1561,7 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 > The chatbot is agentic with a hard human-in-the-loop wall: the AI proposes
 > actions via task cards, the user reviews them in a modal and explicitly
 > approves/cancels/rejects. The AI never writes clinical data directly. See
-> [AI_SYSTEM.md](AI_SYSTEM.md).
+> [AI_SYSTEM.md](../user/ai-system.md).
 >
 > **Canonical paths:** `/chat/*` and
 > `/tools/catalog`. The former `/ai-assistance/*` paths remain as deprecated
@@ -1590,7 +1590,7 @@ canonical units + provenance, and CAgg anomaly engine are documented in
 ## Integrations
 
 The integrations surface lives at `/api/v1/integrations/*` (see
-[INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md) and the [integration SDK](dev/sdk/overview.md) for building
+[INTEGRATIONS_FRAMEWORK.md](integrations-framework.md) and the [integration SDK](sdk/overview.md) for building
 custom providers). Two **tokenless** inbound routes are exposed for external
 systems that don't carry the platform JWT.
 
@@ -1637,7 +1637,7 @@ to the kind's server-side resolver — `catalog_proposal_service.apply_proposal`
 for catalog kinds, or the canonical clinical service for the four
 patient-record kinds (`create_event`, `create_examination`, `add_medication`,
 `add_biomarker_to_examination`). See
-[HITL proposals](dev/sdk/authoring-and-configuration.md#hitl-proposals-human-review).
+[HITL proposals](sdk/authoring-and-configuration.md#hitl-proposals-human-review).
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
@@ -1664,7 +1664,7 @@ rejected with 401 (fail-closed). Bodies are capped at 40 MiB.
 | Method | Path | Auth | Body | Response | Notes |
 |---|---|---|---|---|---|
 | `POST` | `/integrations/{domain}/webhook/{integration_id}` | **mandatory** HMAC via `webhook_secret` | raw Request body (≤40 MiB) | `{message, metrics_synced}` | Signature headers: `X-Webhook-Signature`, `X-Webhook-Signature-256`, `X-Hub-Signature-256` (GitHub; `sha256=<hex>` tolerated). **Replay protection:** with `X-Webhook-Timestamp` the canonical timestamped scheme applies (±5-min skew); bare body-MACs are deduplicated via a 10-minute Redis replay guard. After signature/secret/revocation checks, bundled official providers require current-digest consent for every declared capability (`409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`; audited) before calling `provider.handle_webhook`, mapping observations, splitting telemetry vs FHIR, writing `IntegrationSyncLog` and dispatching post-sync notifications. |
-| `ANY` | `/integrations/{domain}/api/{integration_id}/{path:path}` | **mandatory** HMAC via `api_secret` | raw Request body (≤40 MiB) | provider-defined | Two-way API proxy. Requires `X-Api-Signature` = HMAC-SHA256 of `METHOD\n<path>[?query]\n<timestamp>\n<raw_body>` **and** a mandatory `X-Api-Timestamp` (±5-min skew; no timestamp → 401). The MAC covers the **query string**, so query params can't be tampered on a captured request. `GET /status` without a signature returns only `{status, server_time}` (pairing probe + clock resync) without executing the provider. Every signed route (including signed `/status`, `/schema`, contract routes and AI routes) checks current-digest bundled consent after HMAC/replay/revocation checks and before schema/provider/AI-budget work (`409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`; audited). The bridge's signed `GET /catalog` (behind `BRIDGE_CATALOG_ENABLED`, off → typed `404 feature_disabled`) returns the flattened verified catalog + device catalog + bound-`(tenant_id, user_id, patient_id)` overlay: `{schemaVersion: 1, feature: "device_catalog", catalogVersion, catalogDigest, catalogEtag, generatedAt, integrations[], devices, installed[{integrationId, enabled, status}]}`; requires `patient:read` + live reach (hidden 404 outside reach); `catalogEtag` is the canonical response SHA-256; ≤256 KiB (`503 catalog_unavailable`); no secrets/other patients/PHI. Old cores omit the route and clients fall back to their bundled catalog. The signed `GET /analytics/cgm` (behind `BRIDGE_CGM_ANALYTICS_ENABLED`, off → typed `404 feature_disabled`, advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`) returns the web CGM `schemaVersion: 1` summary payload for the bound patient with the same typed 400 validation codes; requires `clinical:read` + live reach (hidden 404 outside reach) and old cores are treated as unavailable while clients keep the raw glucose curve. See [the typed errors](dev/sdk/reference.md#the-bridge-error-vocabulary-bridgeerror)
+| `ANY` | `/integrations/{domain}/api/{integration_id}/{path:path}` | **mandatory** HMAC via `api_secret` | raw Request body (≤40 MiB) | provider-defined | Two-way API proxy. Requires `X-Api-Signature` = HMAC-SHA256 of `METHOD\n<path>[?query]\n<timestamp>\n<raw_body>` **and** a mandatory `X-Api-Timestamp` (±5-min skew; no timestamp → 401). The MAC covers the **query string**, so query params can't be tampered on a captured request. `GET /status` without a signature returns only `{status, server_time}` (pairing probe + clock resync) without executing the provider. Every signed route (including signed `/status`, `/schema`, contract routes and AI routes) checks current-digest bundled consent after HMAC/replay/revocation checks and before schema/provider/AI-budget work (`409 {code: "consent_required", reasonKey: "consent_required", missingCapabilities: [...]}`; audited). The bridge's signed `GET /catalog` (behind `BRIDGE_CATALOG_ENABLED`, off → typed `404 feature_disabled`) returns the flattened verified catalog + device catalog + bound-`(tenant_id, user_id, patient_id)` overlay: `{schemaVersion: 1, feature: "device_catalog", catalogVersion, catalogDigest, catalogEtag, generatedAt, integrations[], devices, installed[{integrationId, enabled, status}]}`; requires `patient:read` + live reach (hidden 404 outside reach); `catalogEtag` is the canonical response SHA-256; ≤256 KiB (`503 catalog_unavailable`); no secrets/other patients/PHI. Old cores omit the route and clients fall back to their bundled catalog. The signed `GET /analytics/cgm` (behind `BRIDGE_CGM_ANALYTICS_ENABLED`, off → typed `404 feature_disabled`, advertised as `surface_flags.cgm_analytics` and `bridge_features.cgm_analytics`) returns the web CGM `schemaVersion: 1` summary payload for the bound patient with the same typed 400 validation codes; requires `clinical:read` + live reach (hidden 404 outside reach) and old cores are treated as unavailable while clients keep the raw glucose curve. See [the typed errors](sdk/reference.md#the-bridge-error-vocabulary-bridgeerror)
 for the notification-action contract.
 
 ---
@@ -1701,7 +1701,7 @@ Auth via the `["bearer", <jwt>]` `Sec-WebSocket-Protocol` subprotocol (deprecate
 
 ### `export`
 
-See [EXPORT_IMPORT.md](EXPORT_IMPORT.md) for the full format/scopes/restore spec.
+See [EXPORT_IMPORT.md](../user/export-import.md) for the full format/scopes/restore spec.
 
 | Method | Path | Auth | Body / Query | Response | Notes |
 |---|---|---|---|---|---|
@@ -1747,7 +1747,7 @@ See [EXPORT_IMPORT.md](EXPORT_IMPORT.md) for the full format/scopes/restore spec
 
 > **Interop surface only** — the frontend uses the domain endpoints above.
 > Canonical FHIR R4 for external systems, export/import, and SMART-on-FHIR.
-> See [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md) for the developer guide.
+> See [FHIR_R4_FACADE.md](fhir-r4-facade.md) for the developer guide.
 
 | Method | Path | Auth | Notes |
 |---|---|---|---|
@@ -1821,15 +1821,15 @@ text for easier debugging.
 
 ## See also
 
-- [FHIR_R4_FACADE.md](FHIR_R4_FACADE.md) — canonical FHIR R4 interop surface
-- [TENANCY_AND_USER_MANAGEMENT.md](TENANCY_AND_USER_MANAGEMENT.md) — tenant isolation, RBAC, invite/bootstrap flows
-- [CLINICAL_EVENTS.md](CLINICAL_EVENTS.md) — clinical-events type blueprint + journey schema
-- [NOTIFICATION_SYSTEM.md](NOTIFICATION_SYSTEM.md) — unified notification fan-out model
-- [TELEMETRY_AND_AGGREGATION.md](TELEMETRY_AND_AGGREGATION.md) — TimescaleDB telemetry split + OHLC aggregation
-- [TAXONOMY.md](TAXONOMY.md) — unified taxonomy / knowledge graph
-- [AI_SYSTEM.md](AI_SYSTEM.md) — AI provider factory, agentic chat, HITL wall
-- [INTEGRATIONS_FRAMEWORK.md](INTEGRATIONS_FRAMEWORK.md) — integrations discovery; the [integration SDK doc set](dev/sdk/overview.md) covers the SDK
-- [EXPORT_IMPORT.md](EXPORT_IMPORT.md) — backup format / scopes / restore
+- [FHIR_R4_FACADE.md](fhir-r4-facade.md) — canonical FHIR R4 interop surface
+- [TENANCY_AND_USER_MANAGEMENT.md](tenancy-and-user-management.md) — tenant isolation, RBAC, invite/bootstrap flows
+- [CLINICAL_EVENTS.md](clinical-events.md) — clinical-events type blueprint + journey schema
+- [NOTIFICATION_SYSTEM.md](notification-system.md) — unified notification fan-out model
+- [TELEMETRY_AND_AGGREGATION.md](telemetry-and-aggregation.md) — TimescaleDB telemetry split + OHLC aggregation
+- [TAXONOMY.md](taxonomy.md) — unified taxonomy / knowledge graph
+- [AI_SYSTEM.md](../user/ai-system.md) — AI provider factory, agentic chat, HITL wall
+- [INTEGRATIONS_FRAMEWORK.md](integrations-framework.md) — integrations discovery; the [integration SDK doc set](sdk/overview.md) covers the SDK
+- [EXPORT_IMPORT.md](../user/export-import.md) — backup format / scopes / restore
 
 When running locally, visit **http://localhost:8000/docs** (Swagger UI) or
 **http://localhost:8000/redoc** for the always-up-to-date OpenAPI rendering of

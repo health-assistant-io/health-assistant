@@ -73,7 +73,7 @@ The dev loop edits the **seeds repository** pack, not an in-repo copy:
 
 A boot no longer applies a changed pack. The published baseline is pinned by `backend/seed_bundle.lock.json` (pinned to `v2026.12.04.3`): the image runs `backend/scripts/vendor_seed_bundle.py --fetch --lock … --dest /app/seed_bundle`, verifies the tag commit, both whole-pack digests and every per-file sha, and bakes the **derived** manifest (system scope, priority 0). `--verify-lock` is the offline check; a wrong or absent lock fails the image build closed. The offline test fixture under `backend/tests/fixtures/seed_catalog/` is a frozen snapshot for the suite — never an authoring home.
 
-To re-run a single stage against a running DB without restarting, see [DEVELOPMENT.md §Seed System](DEVELOPMENT.md).
+To re-run a single stage against a running DB without restarting, see [DEVELOPMENT.md §Seed System](development.md).
 
 ## 1. Avoid Raw SQL or `.zip` Imports for Core Seeds
 
@@ -394,7 +394,7 @@ transition digest-bound and audited. Approval flips the status only; the
 pointer advances on a successful apply. Revocation **re-applies the previous
 approved version** (the applier's retirement-restore flips what the revoked
 version had retired back to `active`) or leaves the source pointer-less. The
-admin API (`/api/v1/admin/seed-sources` — see `docs/API.md`) carries sync,
+admin API (`/api/v1/admin/seed-sources` — see `docs/dev/api.md`) carries sync,
 upload, approve/reject/revoke, the plan preview (`GET /versions/{id}/plan` —
 it records the plan-mode run, its one documented side effect), the apply door
 (plan-only default, `{"apply": true}`

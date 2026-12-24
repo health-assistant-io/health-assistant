@@ -193,7 +193,7 @@ class TokenData(BaseModel):
     and are dropped at refresh, so freshness decays with the sign-in.
 
     API-token claims (only present on OAuth2 client-credentials tokens issued
-    for the FHIR facade — see ``docs/API_LAYERS.md``):
+    for the FHIR facade — see ``docs/dev/api-layers.md``):
       * ``scope``      — space-separated SMART-on-FHIR scopes.
       * ``client_id``  — the OAuth client id.
       * ``aud`` / ``iss`` — JWT audience / issuer.

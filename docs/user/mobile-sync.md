@@ -38,7 +38,7 @@ probe, answered with a minimal `{status, server_time}` liveness payload.
 
 ## The sync pipeline
 
-```
+```text
 Health Connect ──▶ HealthConnectSource ──▶ HealthSyncPipeline ──▶ SQLite outbox
                   (1-day walking window)   (map RawSample →          (/sync items)
                                             bridge ClientRecord)            │
@@ -235,6 +235,6 @@ ignored (forward tolerance).
 
 ## See also
 
-- [Integrations Framework](INTEGRATIONS_FRAMEWORK.md) · [integration SDK](dev/sdk/overview.md) — the SDK the Bridge uses.
-- [API Access Layers](API_LAYERS.md) — the three API surfaces, incl. the bridge proxy.
+- [Integrations Framework](../dev/integrations-framework.md) · [integration SDK](../dev/sdk/overview.md) — the SDK the Bridge uses.
+- [API Access Layers](../dev/api-layers.md) — the three API surfaces, incl. the bridge proxy.
 - [`backend/app/extensions/builtin/health_assistant_bridge/docs/`](../backend/app/extensions/builtin/health_assistant_bridge/docs/) — the bridge wire contract.

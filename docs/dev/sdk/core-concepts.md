@@ -3,7 +3,7 @@
 Every noun the rest of this set uses is defined here, once. The ASCII
 diagram first, then the nouns in the order they connect.
 
-```
+```text
  extension registry (read-only after boot)
  ┌───────────────────────────────────────────────────────────────────────┐
  │  builtin/{domain}/                                                    │

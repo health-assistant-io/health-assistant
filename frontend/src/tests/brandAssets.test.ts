@@ -317,7 +317,7 @@ describe('brand assets', () => {
 
   it('documents PNG-only brand assets in docs/CHANGELOG/README', () => {
     const readme = readFileSync(resolve(ROOT, 'README.md'), 'utf8');
-    const devDoc = readFileSync(resolve(ROOT, 'docs/DEVELOPMENT.md'), 'utf8');
+    const devDoc = readFileSync(resolve(ROOT, 'docs/dev/development.md'), 'utf8');
     const changelog = readFileSync(resolve(ROOT, 'CHANGELOG.md'), 'utf8');
 
     expect(readme).toContain('frontend/public/icon.png');

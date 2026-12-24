@@ -206,7 +206,7 @@ class Settings(BaseSettings):
                 "boot development defaults (ephemeral keys, no production "
                 "guards) and sealed credentials would stop decrypting. Rename "
                 "APP_ENV to HA_APP_ENV (same value) and restart — see "
-                "docs/INSTALL.md -> Updates -> 'Upgrading from v0.8.0'."
+                "docs/user/install.md -> Updates -> 'Upgrading from v0.8.0'."
             )
         return self
 
@@ -703,7 +703,7 @@ class Settings(BaseSettings):
 
     # OAuth2 / SMART-on-FHIR — the FHIR R4 facade is the public interop
     # surface; external systems authenticate via the client-credentials grant
-    # (RFC 6749 §4.4) with SMART scopes. See docs/API_LAYERS.md.
+    # (RFC 6749 §4.4) with SMART scopes. See docs/dev/api-layers.md.
     OAUTH_ACCESS_TOKEN_TTL_MINUTES: int = 60
     # Audience api tokens must carry. Session JWTs (frontend) have no ``aud``
     # and are rejected on the facade; api tokens without this audience are

@@ -967,7 +967,7 @@ a contract entry plus a row, never a migration); `dedup_key` is unique per
 **State machine.** The closed lifecycle is
 `proposed | approved | rejected | applied | failed | expired | superseded`:
 
-```
+```text
 proposed ──approve──▶ approved ──apply ok──▶ applied
    │                      └────apply error──▶ failed
    ├──reject/cancel──▶ rejected
@@ -1253,7 +1253,7 @@ obs_categorical = (
 > use `set_value_codeable_concept(code, system, display?)` instead — the
 > hard validator rejects `value_string` on STATE biomarkers; only
 > `valueCodeableConcept` with a coding from the biomarker's
-> `allowed_states` set is accepted. See `docs/STATE_BIOMARKERS.md`.
+> `allowed_states` set is accepted. See `docs/dev/state-biomarkers.md`.
 
 ```python
 obs_state = (

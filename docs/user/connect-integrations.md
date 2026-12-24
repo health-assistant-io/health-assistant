@@ -10,7 +10,7 @@ Health Assistant — nothing third-party is loaded into your server.
 **Settings → Integrations** lists what's available from the server's
 signed official catalog (bundled with the image; a system admin can opt
 into a signed remote source or import one offline — see the
-[Integrations Framework](../INTEGRATIONS_FRAMEWORK.md#catalog-operations-runbook)).
+[Integrations Framework](../dev/integrations-framework.md#catalog-operations-runbook)).
 Seven integrations ship today:
 
 | Integration | What it does |

@@ -7,7 +7,7 @@ is ``"read"`` (covers ``search-type`` + ``read``) or ``"write"`` (covers
 ``patient/`` scoped principals) is applied in :mod:`app.facade.crud` via the
 principal's ``bound_patient_id``.
 
-See ``docs/FHIR_R4_FACADE.md`` (Authentication & SMART scopes).
+See ``docs/dev/fhir-r4-facade.md`` (Authentication & SMART scopes).
 """
 
 from __future__ import annotations

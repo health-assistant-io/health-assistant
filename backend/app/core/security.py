@@ -858,7 +858,7 @@ def verify_invite_token(
 # ---------------------------------------------------------------------------
 # OAuth2 client-credentials — api tokens for the FHIR R4 facade
 # ---------------------------------------------------------------------------
-# The facade is the external-only interop surface (see docs/API_LAYERS.md).
+# The facade is the external-only interop surface (see docs/dev/api-layers.md).
 # External systems authenticate with the OAuth2 client-credentials grant
 # (RFC 6749 §4.4) and receive a short-lived JWT carrying SMART-on-FHIR scopes.
 # Session JWTs (frontend/mobile) are rejected on the facade; api tokens are

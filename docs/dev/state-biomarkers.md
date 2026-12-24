@@ -177,7 +177,7 @@ ObservationBuilder(tenant_id, patient_id)
 
 ## See also
 
-- [Architecture](ARCHITECTURE.md) — the Biomarker Engine section.
-- [Ontology & Catalog](ONTOLOGY_CATALOG.md) — the JSON catalog format (gains optional `value_type` + `allowed_states` per biomarker).
-- [Telemetry & TimescaleDB](TELEMETRY_AND_AGGREGATION.md) — why STATE biomarkers are excluded from telemetry.
-- [FHIR R4 Facade](FHIR_R4_FACADE.md) — search params and the external API surface.
+- [Architecture](architecture.md) — the Biomarker Engine section.
+- [Ontology & Catalog](ontology-catalog.md) — the JSON catalog format (gains optional `value_type` + `allowed_states` per biomarker).
+- [Telemetry & TimescaleDB](telemetry-and-aggregation.md) — why STATE biomarkers are excluded from telemetry.
+- [FHIR R4 Facade](fhir-r4-facade.md) — search params and the external API surface.

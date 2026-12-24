@@ -64,8 +64,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   record action vocabulary is aligned; allergy typical reactions, medication
   Discontinue globally and clinical-event status actions are wired; document/
   print labels are corrected. Six-locale dictionaries updated.
+- **User and developer documentation information architecture.** Split the
+  public docs into user and developer guides (`docs/user/`, `docs/dev/`),
+  converted the navigation tree to the audiences form, added the getting
+  started, glossary, FAQ, general troubleshooting and developer overview
+  pages, and updated relative links across the documentation set.
 
 ### Changed
+
+- **Documentation paths and generated visual tour location updated.** Moved the
+  core guides under `docs/user/` and `docs/dev/`, repointed README, security,
+  deployment and installer messages to the new paths, tagged remaining code
+  fences, and updated the UI capture config, gallery generator and tour
+  manifest to write `docs/user/visual-tour.md`.
 
 - **Shared UI library bumped to `@neuronection/assistant-ui@0.102.1`.** Picks up
   the enterprise kit (DataTable, ScrollRegion, Pagination, labelled Select/

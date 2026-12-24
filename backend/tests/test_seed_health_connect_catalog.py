@@ -10,7 +10,7 @@ Pins the seed half of the Android Health Connect expansion:
   ``mapping_gaps`` against the **seed** rows — no tenant-scoped definition is
   auto-created to rescue an unmatched name.
 
-The spec is ``docs/HEALTH_CONNECT_TYPE_MAP.md``.
+The spec is ``docs/dev/health-connect-type-map.md``.
 """
 
 from __future__ import annotations

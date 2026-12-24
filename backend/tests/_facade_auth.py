@@ -1,7 +1,7 @@
 """Shared helper: mint an OAuth2 api token for FHIR facade tests.
 
 The FHIR R4 facade is api-only (session JWTs are rejected — see
-``docs/API_LAYERS.md``). Facade tests therefore need an api token. Minting
+``docs/dev/api-layers.md``). Facade tests therefore need an api token. Minting
 directly via ``create_api_access_token`` keeps these tests focused on facade
 behavior; the OAuth client-credentials flow itself is covered in
 ``test_oauth_client_credentials.py``.

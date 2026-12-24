@@ -1,7 +1,7 @@
 """The docs' code maps and status vocabulary stay tied to real code.
 
-``docs/EXTRACTION_PIPELINE.md``, ``docs/ONTOLOGY_CATALOG.md`` and
-``docs/STATE_BIOMARKERS.md`` each anchor their claims to a module + symbol
+``docs/dev/extraction-pipeline.md``, ``docs/dev/ontology-catalog.md`` and
+``docs/dev/state-biomarkers.md`` each anchor their claims to a module + symbol
 instead of a line number. Symbols still move (renames, moves between modules),
 and the extraction page's status table can drift from the statuses the pipeline
 actually sets — so both are machine-checked here rather than trusted. The pages
@@ -23,7 +23,7 @@ from scripts.check_docs_anchors import (
 )
 
 REPO = Path(__file__).resolve().parents[2]
-EXTRACTION = REPO / "docs/EXTRACTION_PIPELINE.md"
+EXTRACTION = REPO / "docs/dev/extraction-pipeline.md"
 
 
 def _text(page: str) -> str:
@@ -46,14 +46,14 @@ def test_every_opted_in_page_carries_a_real_map():
 def test_the_three_ai_mental_pages_stay_opted_in():
     """Dropping a page from the gate is the quiet way to lose the gate."""
     assert {
-        "docs/EXTRACTION_PIPELINE.md",
-        "docs/ONTOLOGY_CATALOG.md",
-        "docs/STATE_BIOMARKERS.md",
+        "docs/dev/extraction-pipeline.md",
+        "docs/dev/ontology-catalog.md",
+        "docs/dev/state-biomarkers.md",
     } <= set(PAGES)
 
 
 def test_code_map_covers_the_pipeline_stages():
-    symbols = {symbol for symbol, _ in rows_from_text(_text("docs/EXTRACTION_PIPELINE.md"))}
+    symbols = {symbol for symbol, _ in rows_from_text(_text("docs/dev/extraction-pipeline.md"))}
     for expected in (
         "ocr_document",
         "_check_trigger_cumulative",

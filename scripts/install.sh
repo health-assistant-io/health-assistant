@@ -462,7 +462,7 @@ else
         set_env_value VAPID_PRIVATE_KEY "$(printf '%s\n' "$VAPID_PAIR" | sed -n 2p)"
         set_env_value VAPID_ADMIN_EMAIL "$VAPID_EMAIL"
     else
-        echo -e "${YELLOW}Could not generate the VAPID Web Push keys (openssl?). The app refuses to boot in production without them — generate a pair and set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in ${ENV_FILE} (see docs/INSTALL.md).${NC}"
+        echo -e "${YELLOW}Could not generate the VAPID Web Push keys (openssl?). The app refuses to boot in production without them — generate a pair and set VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY in ${ENV_FILE} (see docs/user/install.md).${NC}"
     fi
     # Setup token (D12): env mode with a generated bootstrap token. .env at
     # 0600 is the one permitted storage; the summary prints the one-click URL

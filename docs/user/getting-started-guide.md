@@ -5,7 +5,7 @@ This guide takes you from a fresh login to a working record in about an
 hour: add the first person, upload a lab report, read your biomarker
 trends, and — if you want AI features — connect an LLM. It assumes
 someone has already installed the app; if not, start with the
-[Installation Guide](./INSTALL.md).
+[Installation Guide](install.md).
 
 ```mermaid
 flowchart TD
@@ -259,7 +259,7 @@ selected in the header.
 - Once connected, it shows under **Active** and starts syncing on a
   schedule. High-frequency data (heart rate, steps) goes into the time-series
   store so it doesn't bloat your clinical records; CGM-family glucose stays
-  in the clinical record store (see [Integrations](INTEGRATIONS_FRAMEWORK.md#cgm-analytics-stored-glucose-observations)).
+  in the clinical record store (see [Integrations](../dev/integrations-framework.md#cgm-analytics-stored-glucose-observations)).
 
 You can also receive data from any custom script via the **webhook**
 integration (HMAC-verified).
@@ -311,15 +311,15 @@ review, edit, and approve.
 
 ## 12. Where to go next
 
-- [Setup Wizard](./SETUP_WIZARD.md) — the guided onboarding checklist that tracks first-time configuration per role (and stays reopenable).
-- [Architecture Overview](./ARCHITECTURE.md) — system diagram, data model,
+- [Setup Wizard](setup-wizard.md) — the guided onboarding checklist that tracks first-time configuration per role (and stays reopenable).
+- [Architecture Overview](../dev/architecture.md) — system diagram, data model,
   biomarker engine, AI pipeline.
-- [AI System & Configuration](./AI_SYSTEM.md) — providers, models, the
+- [AI System & Configuration](ai-system.md) — providers, models, the
   agentic chat tools, per-tenant model config.
-- [Integrations Framework](./INTEGRATIONS_FRAMEWORK.md) — wearables,
+- [Integrations Framework](../dev/integrations-framework.md) — wearables,
   labs, webhooks, FHIR server sync, MCP.
-- [REST API Reference](./API.md) and [FHIR R4 Facade](./FHIR_R4_FACADE.md)
+- [REST API Reference](../dev/api.md) and [FHIR R4 Facade](../dev/fhir-r4-facade.md)
   — for building on top of Health Assistant.
-- [Seeding & Demo Data](./SEEDING_AND_DEMOS.md) — populate a scratch instance with realistic demo data in minutes.
-- [Task Debugging Guide](./TASK_DEBUGGING_GUIDE.md) — what to do when an upload or extraction is stuck or failed.
-- [Visual Tour](./SCREENSHOTS.md) — a guided screenshot tour.
+- [Seeding & Demo Data](../dev/seeding-and-demos.md) — populate a scratch instance with realistic demo data in minutes.
+- [Task Debugging Guide](../dev/task-debugging-guide.md) — what to do when an upload or extraction is stuck or failed.
+- [Visual Tour](visual-tour.md) — a guided screenshot tour.

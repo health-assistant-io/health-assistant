@@ -1,27 +1,54 @@
 # Documentation
 
 Health Assistant is a self-hosted, privacy-first health records platform.
-Start with the introduction, then install it, or jump to the developer
-guides for the architecture and API.
+Start with the [user guide](user/README.md) or the
+[developer guide](dev/README.md). This file is a repo-only index; the
+machine-readable navigation source of truth is `docs-tree.json`.
 
-## Start here
+## User guide
 
-- [Introduction](../README.md)
-- [Visual tour](SCREENSHOTS.md)
-- [Self-hosted installation](INSTALL.md)
+- [Getting started](user/README.md)
+- [Visual tour](user/visual-tour.md)
+- [Self-hosted installation](user/install.md)
+- [Getting started guide](user/getting-started-guide.md)
+- [Guided onboarding](user/setup-wizard.md)
 - [Operations: install, update and restore](user/operations.md)
-- [Getting started guide](GETTING_STARTED_GUIDE.md)
-- [Guided onboarding](SETUP_WIZARD.md)
-- [Architecture](ARCHITECTURE.md)
+- [Backup, restore and migration](user/backup-and-migration.md)
+- [Export and import](user/export-import.md)
+- [Glossary](user/glossary.md)
+- [Frequently asked questions](user/faq.md)
+- [Troubleshooting](user/troubleshooting.md)
+- [Connecting an integration](user/connect-integrations.md)
+- [What you grant when you connect](user/integration-security.md)
+- [Integration troubleshooting](user/integration-troubleshooting.md)
+- [Cloud calendars](user/cloud-calendars.md)
+- [Mobile sync](user/mobile-sync.md)
+- [Personas](user/personas.md)
+- [AI system](user/ai-system.md)
 
-## Reference
+## Developer guide
 
-- [API](API.md)
-- [AI system](AI_SYSTEM.md)
-- [Security](SECURITY.md)
-- [Testing](TESTING.md)
-- [Deployment](DEPLOYMENT.md)
+- [Developer guide](dev/README.md)
+- [Development](dev/development.md)
+- [Server installation](dev/installation.md)
+- [Deployment](dev/deployment.md)
+- [CI/CD deployment](dev/ci-cd-setup.md)
+- [Architecture](dev/architecture.md)
+- [API access layers](dev/api-layers.md)
+- [REST API reference](dev/api.md)
+- [FHIR R4 facade](dev/fhir-r4-facade.md)
+- [Integrations framework](dev/integrations-framework.md)
 - [Object storage](dev/storage.md)
+- [Extension SDK overview](dev/sdk/overview.md)
 
-The machine-readable navigation source of truth is `docs-tree.json`; every
-page listed there exists in this tree.
+## Repo-only notes
+
+- [Security policy](../SECURITY.md)
+- [UI capture pipeline](UI_CAPTURE_PIPELINE.md)
+- [Security notes (internal)](dev/security.md)
+- [Authorization matrix (internal)](dev/AUTHZ_MATRIX.md)
+- [Route policies (internal)](dev/AUTHZ_ROUTE_POLICIES.md)
+- [Seed sources notes (internal)](dev/SEED_SOURCES_INTERNAL.md)
+
+Every page listed in `docs-tree.json` exists in this tree; internal repo-only
+pages are not part of the published navigation.

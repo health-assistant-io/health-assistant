@@ -84,7 +84,7 @@ you push standard FHIR from a SMART server, use
 
 ### Complete code
 
-```
+```text
 backend/app/extensions/builtin/hbpulse/
 ├── manifest.json
 ├── config_flow.py

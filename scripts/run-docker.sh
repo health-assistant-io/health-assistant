@@ -8,7 +8,7 @@
 # ``docker/docker-compose.dev.yml`` using the root ``.env`` (auto-detects
 # ``docker compose`` vs the legacy ``docker-compose`` standalone binary).
 # This is the dev-flavor stack (frontend served by Vite, hot reload, debug
-# logging). For production see docs/INSTALL.md and use
+# logging). For production see docs/user/install.md and use
 # ``docker/docker-compose.standalone.yml`` / ``docker-compose.prod.yml``
 # directly.
 #

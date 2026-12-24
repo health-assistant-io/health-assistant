@@ -1,6 +1,6 @@
 # UI Capture & Screenshots Pipeline
 
-The Health Assistant project uses an automated Playwright-based pipeline to capture and maintain its visual documentation (`docs/SCREENSHOTS.md`). This ensures the UI tour stays up-to-date with codebase changes and acts as a visual regression safety net.
+The Health Assistant project uses an automated Playwright-based pipeline to capture and maintain its visual documentation (`docs/user/visual-tour.md`). This ensures the UI tour stays up-to-date with codebase changes and acts as a visual regression safety net.
 
 ## 1. Quick Start
 
@@ -22,7 +22,7 @@ brew install pngquant gifsicle ffmpeg
 
 ### Running the Pipeline
 
-To capture all scenes and rebuild the `SCREENSHOTS.md` gallery, ensure your stack is running, and simply execute the wrapper script from the project root:
+To capture all scenes and rebuild the `visual-tour.md` gallery, ensure your stack is running, and simply execute the wrapper script from the project root:
 
 ```bash
 # Starts the stack (if not already running)
@@ -37,7 +37,7 @@ By default, this will:
 2. Install Playwright chromium (if missing).
 3. Authenticate against the frontend.
 4. Capture `desktop` screenshots for all defined scenes into `docs/images/`.
-5. Auto-generate the `docs/SCREENSHOTS.md` gallery file.
+5. Auto-generate the `docs/user/visual-tour.md` gallery file.
 
 ### Useful Flags
 
@@ -45,7 +45,7 @@ By default, this will:
 # Capture only a specific scene
 ./scripts/capture_ui.sh --scene dashboard
 
-# Capture only the mobile viewport (will create docs/SCREENSHOTS.MOBILE.md)
+# Capture only the mobile viewport (will create docs/user/visual-tour.mobile.md)
 ./scripts/capture_ui.sh --viewport mobile
 
 # Fail immediately if a page throws an error (useful in CI)

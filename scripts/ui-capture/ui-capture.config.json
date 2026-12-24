@@ -65,7 +65,7 @@
   },
   "capture": {
     "outDir": "docs/images",
-    "gallery": "docs/SCREENSHOTS.md",
+    "gallery": "docs/user/visual-tour.md",
     "fixedNow": "2026-06-15T10:00:00Z",
     "settleMs": 800,
     "headless": false,

@@ -97,7 +97,7 @@ class TelemetryDataModel(Base, TenantMixin, AuditMixin, VersionedMixin):
     telemetry biomarker is a row-only change: flip
     ``BiomarkerDefinition.is_telemetry = True`` and the integration sync
     starts emitting rows here with no DDL or service-layer branching. See
-    ``docs/TELEMETRY_AND_AGGREGATION.md``; the aggregate ladder is created by
+    ``docs/dev/telemetry-and-aggregation.md``; the aggregate ladder is created by
     ``0002_telemetry``.
 
     ``value`` is canonicalized at ingest to the biomarker's preferred unit;

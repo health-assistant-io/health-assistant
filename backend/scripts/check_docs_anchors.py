@@ -24,9 +24,9 @@ from pathlib import Path
 
 #: Pages that opt in to the code-map gate. Each MUST carry a parseable table.
 PAGES: tuple[str, ...] = (
-    "docs/EXTRACTION_PIPELINE.md",
-    "docs/ONTOLOGY_CATALOG.md",
-    "docs/STATE_BIOMARKERS.md",
+    "docs/dev/extraction-pipeline.md",
+    "docs/dev/ontology-catalog.md",
+    "docs/dev/state-biomarkers.md",
 )
 
 TABLE_HEADER = "| Stage | Entry symbol | Module |"
@@ -165,12 +165,12 @@ def check(repo: Path) -> list[str]:
     for page in PAGES:
         problems.extend(check_page(repo, page))
 
-    extraction = repo / "docs/EXTRACTION_PIPELINE.md"
+    extraction = repo / "docs/dev/extraction-pipeline.md"
     documented = (
         documented_statuses(extraction.read_text(encoding="utf-8")) if extraction.is_file() else []
     )
     if not documented:
-        problems.append("docs/EXTRACTION_PIPELINE.md has no parseable status table")
+        problems.append("docs/dev/extraction-pipeline.md has no parseable status table")
     else:
         problems.extend(status_violations(documented, code_set_statuses(repo / "backend/app")))
     return problems
@@ -186,7 +186,7 @@ def main() -> int:
         return 1
     anchors = sum(len(rows_from_text((repo / page).read_text(encoding="utf-8"))) for page in PAGES)
     statuses = documented_statuses(
-        (repo / "docs/EXTRACTION_PIPELINE.md").read_text(encoding="utf-8")
+        (repo / "docs/dev/extraction-pipeline.md").read_text(encoding="utf-8")
     )
     print(f"docs gates OK — {len(PAGES)} pages, {anchors} code-map rows, {len(statuses)} statuses")
     return 0

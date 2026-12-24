@@ -62,7 +62,7 @@ UNSUPPORTED_CHAIN_MESSAGE = (
     "Back up the database first, then choose one route:\n"
     "  - no real data yet: recreate the stack with "
     "./scripts/install.sh --reset --yes\n"
-    "  - keep your data: docs/INSTALL.md -> Updates -> 'Upgrading from v0.8.0'\n"
+    "  - keep your data: docs/user/install.md -> Updates -> 'Upgrading from v0.8.0'\n"
     "    (dump, fresh PostgreSQL 16 volume, restore; the pre-0.9 schema is not\n"
     "    migrated in place).\n"
     "Nothing was changed."

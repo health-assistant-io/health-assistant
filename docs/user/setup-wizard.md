@@ -2,7 +2,7 @@
 
 Health Assistant has a modular, in-app **guided setup** system that walks every user through initial configuration — and stays available for later reconfiguration. It is **backend-derived** (completion is computed from live data, not stored in a state table) and **always reopenable** (no first-run-only gate).
 
-> **Not to be confused with the first-run setup wizard:** right after installing, a fresh instance redirects to a one-time **admin-creation wizard** (`/setup?token=…`) where you claim the instance and pick the first admin's email/password. That flow is part of [INSTALL.md](INSTALL.md) (first-run); on success it continues directly into this guided onboarding checklist (`/setup/wizard`), whose first incomplete step is usually **Install the catalog**. *This* document is about the **guided onboarding checklist** the admin (and every user) sees afterwards at `/setup/wizard`.
+> **Not to be confused with the first-run setup wizard:** right after installing, a fresh instance redirects to a one-time **admin-creation wizard** (`/setup?token=…`) where you claim the instance and pick the first admin's email/password. That flow is part of [INSTALL.md](install.md) (first-run); on success it continues directly into this guided onboarding checklist (`/setup/wizard`), whose first incomplete step is usually **Install the catalog**. *This* document is about the **guided onboarding checklist** the admin (and every user) sees afterwards at `/setup/wizard`.
 
 ## How it works — the 30-second mental model
 
@@ -65,7 +65,7 @@ The full-page wizard (`/setup/wizard`) has a **minimize button** (PanelRightClos
 
 ### `GET /api/v1/setup/checklist`
 
-```
+```http
 GET /api/v1/setup/checklist
 GET /api/v1/setup/checklist?entity=patient&entity_id=<uuid>
 ```

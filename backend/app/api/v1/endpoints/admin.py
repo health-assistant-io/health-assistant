@@ -410,7 +410,7 @@ async def list_audit_events(
     )
 
 
-#: Export caps (documented in docs/API.md): the export streams newest-first
+#: Export caps (documented in docs/dev/api.md): the export streams newest-first
 #: in bounded pages, never the whole table into memory. When the filter set
 #: matches more rows than the cap, the stream is truncated and the response
 #: says so via ``X-Audit-Export-Truncated`` / ``X-Audit-Export-Total``.

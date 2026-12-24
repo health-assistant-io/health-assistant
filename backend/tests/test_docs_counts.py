@@ -1,7 +1,7 @@
 """Documented counts are facts, not prose — pin them to the code.
 
 The 2026-10-21 audit found the README claiming 19 FHIR resources while the
-facade registry exposed 20, and ``docs/API.md`` advertising a router/handler
+facade registry exposed 20, and ``docs/dev/api.md`` advertising a router/handler
 count that had drifted. ``backend/scripts/check_docs_counts.py`` derives the
 real numbers from the source tree (the same check the no-legacy gate runs);
 this test keeps it in the suite.

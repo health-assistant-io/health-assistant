@@ -77,7 +77,7 @@ cd frontend && npm run build && npm run lint   # build = tsc && vite build
   gate (Traditional characters, 您/你 mixing, placeholders, untranslated
   strings, absent/empty catalogue). Never leave
   an English `defaultValue` where a key belongs: a missing key renders the raw
-  key to the user. See `docs/DEVELOPMENT.md § Internationalization`.
+  key to the user. See `docs/dev/development.md § Internationalization`.
 
 ## Git & GitHub
 

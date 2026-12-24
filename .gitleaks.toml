@@ -1,6 +1,6 @@
 # Narrow fingerprints for known findings, so the scan can keep full history.
 # Reviewed 2026-11-30 (plan 73 P2 triage):
-#  - docs/API.md token examples use ellipsis placeholders;
+#  - docs/dev/api.md token examples use ellipsis placeholders;
 #  - settings_definitions.py matches on setting keys (`appearance.*`), not values;
 #  - the quickstart `webhook_secret` / `api_secret` pair is the documented example
 #    pair, byte-identical to the one in neuronection.com's health quickstart.
@@ -13,7 +13,7 @@ useDefault = true
 
 [[allowlists]]
 description = "documented token examples"
-paths = ['''docs/API\.md''']
+paths = ['''docs/dev/api\.md''']
 regexTarget = "line"
 regexes = ['''(?i)"(access|refresh|invite)_token"\s*:\s*"[^"]*(…|\.\.\.)''']
 

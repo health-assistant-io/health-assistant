@@ -6,7 +6,7 @@
  * renderer component. The `completed` bit is authoritative (backend-derived
  * from live data, design D2 — no onboarding-state table).
  *
- * See `the family audit notes/setup-wizard-design.md` and `docs/SETUP_WIZARD.md`.
+ * See `the family audit notes/setup-wizard-design.md` and `docs/user/setup-wizard.md`.
  */
 
 export type SetupStepKind = 'redirect' | 'inline_form' | 'external_config' | 'derived';
