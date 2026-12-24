@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dashboard calendar view dropdown now works and stays in sync.** The
+  calendar card exposes a view-style dropdown; selecting a view previously
+  snapped back to the configured default because `UniversalCalendar` reset its
+  uncontrolled state on every render, and the card did not wire the dropdown to
+  its layout config. The dropdown now updates the card config (and the edit-mode
+  settings view) immediately, and `defaultView` only re-syncs when the prop
+  actually changes.
 - **Wider, safer calendar event popups.** Event popups now use a wider
   `max-w-2xl` dialog and examination preview content switches to a single
   column when embedded (container-query breakpoints instead of viewport

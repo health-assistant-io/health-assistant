@@ -137,4 +137,12 @@ describe('UniversalCalendar responsive card views', () => {
     expect(screen.getByText('Bold details')).toBeInTheDocument();
     expect(screen.queryByText(/<\/?[a-z]/i)).not.toBeInTheDocument();
   });
+
+  it('keeps a view selected from the dropdown when rendered with defaultView (card mode)', () => {
+    renderCalendar({ events: [], defaultView: 'timeline', timelineDays: 3, mode: 'card' });
+    fireEvent.click(screen.getByRole('button', { name: /timeline/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^calendar$/i }));
+    expect(screen.getAllByTestId('calendar-cell').length).toBeGreaterThanOrEqual(28);
+    expect(screen.queryByTestId('timeline-empty')).not.toBeInTheDocument();
+  });
 });

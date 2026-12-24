@@ -10,13 +10,17 @@ vi.mock('../../ui/UniversalCalendar', () => ({
   UniversalCalendar: (props: any) => (
     <div
       data-testid="mock-calendar"
-      data-view={props.defaultView}
+      data-view={props.view ?? props.defaultView}
       data-days={props.timelineDays}
       data-mode={props.mode}
       data-compact={String(props.compact)}
       data-hide-header={String(props.hideHeader)}
       data-events={JSON.stringify((props.events ?? []).map((e: any) => ({ title: e.title, subtitle: e.subtitle })))}
-    />
+    >
+      <button type="button" data-testid="mock-calendar-set-classic" onClick={() => props.onViewChange?.('classic')}>
+        set classic
+      </button>
+    </div>
   ),
 }));
 
@@ -134,5 +138,41 @@ describe('UnifiedHealthCalendarCard', () => {
     const events = JSON.parse(screen.getByTestId('mock-calendar').getAttribute('data-events') || '[]');
     expect(events[0].subtitle).toBe('sdfsdfsdf');
     expect(JSON.stringify(events)).not.toContain('<p>');
+  });
+
+  it('wires the calendar view dropdown to layout config updates', () => {
+    const onUpdate = vi.fn();
+    render(<Harness onUpdate={onUpdate} />);
+    fireEvent.click(screen.getByTestId('mock-calendar-set-classic'));
+    expect(onUpdate).toHaveBeenLastCalledWith(
+      'calendar',
+      expect.objectContaining({ viewType: 'classic' }),
+    );
+    expect(screen.getByTestId('mock-calendar')).toHaveAttribute('data-view', 'classic');
+  });
+
+  it('allows changing view in view mode (not only edit settings)', () => {
+    const onUpdate = vi.fn();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <UnifiedHealthCalendarCard
+            id="calendar"
+            config={{ viewType: 'timeline', timelineDays: 3, categories: ['examinations'] }}
+            isEditMode={false}
+            onUpdateConfig={onUpdate}
+            medications={[]}
+            allergies={[]}
+            examinations={[]}
+            clinicalEvents={[]}
+          />
+        </MemoryRouter>
+      </I18nextProvider>,
+    );
+    fireEvent.click(screen.getByTestId('mock-calendar-set-classic'));
+    expect(onUpdate).toHaveBeenCalledWith(
+      'calendar',
+      expect.objectContaining({ viewType: 'classic' }),
+    );
   });
 });
