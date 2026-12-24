@@ -123,6 +123,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Creating a clinical event with a `coding_system` no longer answers 500 after saving it.**
+  `POST /api/v1/clinical-events` committed the event and then failed serialising it
+  (`'str' object has no attribute 'value'`), because the post-commit re-fetch returned the
+  session's copy still holding the request's plain string. The re-fetch now reloads the row, so
+  the create answers with the event instead of an error that made clients retry and duplicate it.
+
 - **Accessible names, labels, switch semantics and form associations (0022 W1).**
   Icon-only controls in the W1-enumerated shell, settings, notification, admin,
   record, treatment/event and AI files now carry static translated accessible
