@@ -347,6 +347,8 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
           title={t('dashboard.cards.health_timeline')}
           subtitle={t('dashboard.cards.unified_schedule')}
           titleTo="/calendar"
+          view={viewType as any}
+          onViewChange={(next) => updateConfig({ viewType: next })}
           defaultView={viewType as any}
           hideHeader={hideHeader}
           fitToContainer={fitToContainer}
@@ -381,7 +383,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                 }}
               >
                 {event.type === 'examination' && event.originalData && (
-                  <div className="mt-6 border-t border-gray-100 dark:border-dark-border pt-6">
+                  <div className="mt-5 border-t border-gray-100 dark:border-dark-border pt-5">
                     {loadingDocs ? (
                       <div className="flex flex-col items-center justify-center py-10">
                         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mb-2"></div>
@@ -391,6 +393,7 @@ export const UnifiedHealthCalendarCard = React.forwardRef((props: any, ref: any)
                       <ExaminationPreview 
                         selectedExam={event.originalData}
                         examDocuments={selectedEventDocs}
+                        embedded
                         hideHeader={true}
                         onDocumentClick={(doc) => navigate(`/documents/${doc.id}`)}
                         onInfoClick={(b) => b.definitionId && navigate(`/biomarkers/details/${b.definitionId}`)}

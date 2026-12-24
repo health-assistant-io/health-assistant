@@ -93,7 +93,7 @@ export const DocumentCard: React.FC<DocumentCardProps> = ({
                 <GripVertical className="w-3 h-3 text-gray-300" />
             </div>
         )}
-        <p className="text-[10px] font-bold text-gray-700 dark:text-dark-text truncate pl-2" title={file.name}>
+        <p className="text-[10px] font-bold text-gray-700 dark:text-dark-text line-clamp-2 break-words pl-2" title={file.name}>
           {file.name}
         </p>
         <div className="flex items-center justify-between mt-1 pl-2">

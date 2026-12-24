@@ -28,7 +28,7 @@ export const FormattedText: React.FC<FormattedTextProps> = ({ value, className =
   if (format === 'html') {
     return (
       <div
-        className={`prose dark:prose-invert max-w-none prose-sm text-gray-700 dark:text-dark-muted ${className}`}
+        className={`prose dark:prose-invert max-w-none prose-sm text-gray-700 dark:text-dark-muted break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto ${className}`}
         dangerouslySetInnerHTML={{ __html: sanitizeHtml(value) }}
       />
     );
@@ -36,13 +36,13 @@ export const FormattedText: React.FC<FormattedTextProps> = ({ value, className =
 
   if (format === 'markdown') {
     return (
-      <div className={`prose dark:prose-invert max-w-none prose-sm text-gray-700 dark:text-dark-muted ${className}`}>
+      <div className={`prose dark:prose-invert max-w-none prose-sm text-gray-700 dark:text-dark-muted break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto ${className}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{value}</ReactMarkdown>
       </div>
     );
   }
 
-  return <span className={`text-gray-700 dark:text-dark-muted whitespace-pre-wrap ${className}`}>{value}</span>;
+  return <span className={`text-gray-700 dark:text-dark-muted whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${className}`}>{value}</span>;
 };
 
 export default FormattedText;

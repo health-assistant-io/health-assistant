@@ -51,7 +51,8 @@ export const getEventNavigationPath = (event: CalendarEvent): string | undefined
  * Standardizes CalendarEvent data into SummaryModal props
  */
 export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
-  const { type, originalData, subtitle, title, date, time } = event;
+  const { type, originalData, subtitle: eventSubtitle, title, date, time } = event;
+  let subtitle = eventSubtitle;
 
   const fields = [];
   let description = undefined;
@@ -83,6 +84,9 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
       break;
 
     case 'examination':
+      // Header subtitle is a short type label; the full notes live in the
+      // description section (never echo a truncated notes snippet with “…”).
+      subtitle = t('calendar.event_types.examination');
       fields.push(
         { label: t('examinations.doctor'), value: originalData?.doctor_name, icon: User },
         { label: t('organizations.address'), value: originalData?.location_name, icon: MapPin }
@@ -91,6 +95,7 @@ export const getEventSummaryProps = (event: CalendarEvent, t: TFunction) => {
       break;
 
     case 'clinical-event':
+      subtitle = originalData?.type_details?.name || t('calendar.event_types.clinical-event');
       fields.push(
         { label: t('common.category'), value: originalData?.type_details?.category?.name || 'General', icon: Activity },
         { label: t('documents_explorer.status'), value: originalData?.status || 'Active' }

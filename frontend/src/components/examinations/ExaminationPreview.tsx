@@ -30,6 +30,8 @@ interface ExaminationPreviewProps {
   onDocumentClick: (doc: any) => void;
   onInfoClick: (biomarker: any) => void;
   hideHeader?: boolean;
+  /** Inside a parent modal/sheet: no nested scroll height, single-column, full-width rows. */
+  embedded?: boolean;
 }
 
 export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
@@ -38,6 +40,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
   onDocumentClick,
   onInfoClick,
   hideHeader = false,
+  embedded = false,
 }) => {
   const { t } = useTranslation();
   const precisionProfile = useBiomarkerPrecisionProfile();
@@ -84,7 +87,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full min-h-0 overflow-hidden">
+    <div className={`@container flex min-w-0 flex-col ${embedded ? '' : 'h-full min-h-0 overflow-hidden'}`}>
       {!hideHeader && (
         <div className="p-4 px-6 border-b border-gray-100 dark:border-dark-border flex items-start justify-between bg-white dark:bg-dark-surface sticky top-0 z-10">
           <div className="flex items-start space-x-4 min-w-0">
@@ -137,7 +140,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto min-h-0 p-5 space-y-5 custom-scrollbar">
+      <div className={embedded ? 'min-w-0 space-y-4' : 'flex-1 overflow-y-auto min-h-0 p-5 space-y-5 custom-scrollbar'}>
           {selectedExam && selectedExam.extraction_status && selectedExam.extraction_status !== 'completed' && (
             <div className="mb-4">
               <TaskProgressIndicator 
@@ -151,16 +154,16 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
 
           <AssociatedEvents examinationId={selectedExam.id} patientId={selectedExam.patient_id} />
         
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-6">
             {selectedExam.notes && stripHtml(selectedExam.notes) && (
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <div className="flex items-center space-x-2 text-gray-900 dark:text-dark-text">
                   <ClipboardList className="w-4 h-4 text-blue-600" />
                   <h3 className="text-sm font-bold uppercase tracking-wider">{t('examinations.examination_notes')}</h3>
                 </div>
-                <div className="bg-gray-50/50 dark:bg-dark-bg/30 border border-gray-100 dark:border-dark-border rounded-2xl p-5">
+                <div data-testid="exam-notes-card" className="min-w-0 overflow-hidden bg-gray-50/50 dark:bg-dark-bg/30 border border-gray-100 dark:border-dark-border rounded-2xl p-4 sm:p-5">
                   <div 
-                    className="text-gray-700 dark:text-dark-text leading-relaxed prose prose-sm max-w-none prose-blue dark:prose-invert"
+                    className="prose prose-sm max-w-none break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto prose-blue dark:prose-invert text-gray-700 dark:text-dark-text leading-relaxed"
                     dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedExam.notes) }}
                   />
                 </div>
@@ -168,14 +171,14 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
             )}
 
             {selectedExam.patient_notes && stripHtml(selectedExam.patient_notes) && (
-              <div className="space-y-3">
+              <div className="min-w-0 space-y-3">
                 <div className="flex items-center space-x-2 text-gray-900 dark:text-dark-text">
                   <User className="w-4 h-4 text-green-700 dark:text-green-400" />
                   <h3 className="text-sm font-bold uppercase tracking-wider">{t('examinations.personal_notes')}</h3>
                 </div>
-                <div className="bg-green-50/30 dark:bg-green-900/10 border border-green-100/50 dark:border-green-900/30 rounded-2xl p-5">
+                <div className="min-w-0 overflow-hidden bg-green-50/30 dark:bg-green-900/10 border border-green-100/50 dark:border-green-900/30 rounded-2xl p-4 sm:p-5">
                   <div 
-                    className="text-gray-700 dark:text-dark-text leading-relaxed prose prose-sm max-w-none prose-green dark:prose-invert"
+                    className="prose prose-sm max-w-none break-words [overflow-wrap:anywhere] [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto prose-green dark:prose-invert text-gray-700 dark:text-dark-text leading-relaxed"
                     dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedExam.patient_notes) }}
                   />
                 </div>
@@ -226,12 +229,12 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                     </div>
                     <ActiveTaskBadge />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
                     {selectedExam.medications.map((m: any, idx: number) => (
                       <div key={idx} className="bg-gray-50/50 dark:bg-dark-bg/30 p-4 rounded-xl border border-gray-100 dark:border-dark-border shadow-xs group relative">
                         <div className="flex justify-between items-start">
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-black text-gray-900 dark:text-dark-text truncate">{m.code?.text}</p>
+                            <p className="text-xs font-black text-gray-900 dark:text-dark-text line-clamp-2 break-words">{m.code?.text}</p>
                             <div className="flex flex-wrap gap-x-3 mt-1">
                               {m.dosage && <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase">{m.dosage}</span>}
                               {m.frequency?.display && <span className="text-[10px] font-bold text-muted-fg uppercase">{m.frequency.display}</span>}
@@ -275,7 +278,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
               </div>
             </div>
             <div className="bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl overflow-hidden shadow-xs">
-              <div className="max-h-64 overflow-y-auto custom-scrollbar">
+              <div className="max-h-64 overflow-y-auto overflow-x-auto custom-scrollbar">
                 <table className="min-w-full divide-y divide-gray-100 dark:divide-dark-border relative">
                   <thead className="bg-gray-50 dark:bg-dark-bg sticky top-0 z-10 shadow-xs">
                     <tr>
@@ -330,7 +333,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                   <ImageIcon className="w-4 h-4 text-purple-600" />
                   <h3 className="text-sm font-bold uppercase tracking-wider">{t('examinations.medical_imaging')}</h3>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4 gap-4">
                   {examDocuments.filter(d => d.filename.match(/\.(png|jpe?g|webp|gif|bmp|dcm)$/i)).map((doc) => (
                     <div key={doc.id} className="group relative aspect-square bg-gray-100 dark:bg-dark-bg rounded-xl overflow-hidden cursor-pointer border-2 border-transparent hover:border-blue-500 transition-all shadow-xs" onClick={() => onDocumentClick(doc)}>
                       <AuthenticatedThumbnail documentId={doc.id} filename={doc.filename} className="transition-transform duration-500 group-hover:scale-110" />
@@ -338,7 +341,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                          <Search className="w-6 h-6 text-white" />
                       </div>
                       <div className="absolute bottom-0 left-0 right-0 p-2 bg-linear-to-t from-black/60 to-transparent z-10">
-                        <p className="text-[10px] text-white font-medium truncate">{doc.filename}</p>
+                        <p className="text-[10px] text-white font-medium line-clamp-2 break-words" title={doc.filename}>{doc.filename}</p>
                       </div>
                     </div>
                   ))}
@@ -352,17 +355,17 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
                   <Download className="w-4 h-4 text-blue-600" />
                   <h3 className="text-sm font-bold uppercase tracking-wider">{t('examinations.attachments_reports')}</h3>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div data-testid="exam-attachments" className="grid grid-cols-1 @2xl:grid-cols-2 gap-3">
                   {examDocuments.filter(d => !d.filename.match(/\.(png|jpe?g|webp|gif|bmp|dcm)$/i)).map((doc) => (
-                    <div key={doc.id} className="flex items-center p-4 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl hover:border-blue-200 dark:hover:border-blue-900 hover:bg-blue-50/30 dark:hover:bg-blue-900/20 transition-all cursor-pointer group shadow-xs" onClick={() => onDocumentClick(doc)}>
+                    <div key={doc.id} data-testid="exam-attachment-card" className="flex min-w-0 items-center p-3.5 sm:p-4 bg-white dark:bg-dark-surface border border-gray-100 dark:border-dark-border rounded-2xl hover:border-blue-200 dark:hover:border-blue-900 hover:bg-blue-50/30 dark:hover:bg-blue-900/20 transition-all cursor-pointer group shadow-xs" onClick={() => onDocumentClick(doc)}>
                       <div className="w-10 h-10 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-xl flex items-center justify-center shrink-0 mr-3 group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50 transition-colors">
                         <FileText className="w-5 h-5" />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-gray-900 dark:text-dark-text truncate">{doc.filename}</p>
+                        <p data-testid="exam-attachment-filename" className="text-sm font-bold text-gray-900 dark:text-dark-text line-clamp-2 break-words [overflow-wrap:anywhere]" title={doc.filename}>{doc.filename}</p>
                         <p className="text-[10px] text-muted-fg dark:text-dark-muted font-bold uppercase tracking-tighter">{doc.entities?.document_category || 'Document'}</p>
                       </div>
-                      <ExternalLink className="w-4 h-4 text-muted-fg dark:text-dark-border group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors" />
+                      <ExternalLink className="w-4 h-4 shrink-0 text-muted-fg dark:text-dark-border group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors" />
                     </div>
                   ))}
                 </div>
@@ -372,7 +375,7 @@ export const ExaminationPreview: React.FC<ExaminationPreviewProps> = ({
         )}
       </div>
 
-      <div className="p-4 px-6 border-t border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/50 flex items-center justify-between">
+      <div className={embedded ? 'flex items-center justify-between border-t border-gray-100 dark:border-dark-border pt-4' : 'p-4 px-6 border-t border-gray-100 dark:border-dark-border bg-gray-50/50 dark:bg-dark-bg/50 flex items-center justify-between'}>
         <div className="flex flex-col">
           <p className="text-[10px] font-bold text-muted-fg dark:text-dark-muted uppercase tracking-widest">{t('examinations.metadata')}</p>
           <p className="text-xs text-muted-fg dark:text-dark-muted">{t('examinations.recorded')}: {formatTimestamp(new Date(selectedExam.created_at))}</p>

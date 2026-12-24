@@ -194,14 +194,17 @@ export const UniversalCalendar: React.FC<Props> = ({
     if (controlledCategories === undefined) setSelectedCategoriesState(next);
   };
   
-  // Sync defaultView → internal state (uncontrolled mode only). When the
-  // parent passes `view`, the parent is the source of truth and defaultView
-  // is ignored.
+  // Sync defaultView → internal state (uncontrolled mode only) when the
+  // defaultView prop itself changes. Do not depend on viewState: otherwise an
+  // internal user selection would be immediately reset back to defaultView.
+  const prevDefaultView = useRef<ViewType>(defaultView);
   useEffect(() => {
-    if (controlledView === undefined && defaultView !== viewState) {
+    if (controlledView !== undefined) return;
+    if (prevDefaultView.current !== defaultView) {
+      prevDefaultView.current = defaultView;
       setViewState(defaultView);
     }
-  }, [defaultView, controlledView, viewState]);
+  }, [defaultView, controlledView]);
   const viewDropdownRef = useRef<HTMLDivElement>(null);
   const filterDropdownRef = useRef<HTMLDivElement>(null);
 

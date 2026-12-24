@@ -1350,7 +1350,7 @@ const ExaminationDetail = () => {
                          </div>
                       </div>
                       <div className="p-5 border-t border-gray-50 dark:border-dark-border">
-                         <p className="text-xs font-black text-gray-900 dark:text-dark-text truncate mb-1">{doc.filename}</p>
+                         <p className="text-xs font-black text-gray-900 dark:text-dark-text line-clamp-2 break-words mb-1" title={doc.filename}>{doc.filename}</p>
                          <div className="flex items-center justify-between">
                             <span className="text-[9px] font-black text-blue-600 dark:text-blue-400 uppercase tracking-widest">{doc.entities?.document_category || t('examination_detail.imaging.clinical_scan')}</span>
                             <Clock className="w-3 h-3 text-muted-fg" />
@@ -1510,7 +1510,7 @@ const ExaminationDetail = () => {
                              {doc.status !== 'completed' && <div className="absolute inset-0 bg-white/60 backdrop-blur-[2px] flex items-center justify-center"><div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div></div>}
                           </div>
                            <div className="w-full px-1">
-                              <p className="text-[10px] font-black text-gray-900 dark:text-dark-text truncate leading-tight">{doc.filename}</p>
+                              <p className="text-[10px] font-black text-gray-900 dark:text-dark-text line-clamp-2 break-words leading-tight" title={doc.filename}>{doc.filename}</p>
                               <p className="text-[8px] font-black text-muted-fg uppercase tracking-tighter mt-0.5 mb-3">{doc.entities?.document_category || t('examination_detail.repository.medical_file')}</p>
                               
                               <button
