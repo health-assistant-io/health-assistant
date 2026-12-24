@@ -10,7 +10,7 @@ the nouns.
 
 [Directory & files](#the-directory-one-builtin-folder) ·
 [manifest.json](#1-manifestjson--the-charter-envelope) ·
-[config_flow.py](#2-configflowpy) · [provider.py](#3-providerpy) ·
+[config_flow.py](#2-config_flowpy) · [provider.py](#3-providerpy) ·
 [Pull data + cursors](#pull-data-and-cursors) ·
 [Webhook handlers](#webhook-handlers-opt-in-push) ·
 [Two-way API proxy](#two-way-api-proxy-opt-in-bridge-kind) ·
